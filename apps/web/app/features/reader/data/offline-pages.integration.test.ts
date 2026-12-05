@@ -10,7 +10,7 @@ import {
 import { createSqlJsHarness } from '@app/db/testing';
 import { err, ok } from '@app/shared';
 
-import { formatUnavailableOfflinePages } from '@app/reader';
+import { formatUnavailableOfflinePages } from '@app/reader/core';
 
 const CHAPTER = { providerId: 'mangadex', mangaId: 'dev-md-abc', chapterId: 'chapter-1' };
 

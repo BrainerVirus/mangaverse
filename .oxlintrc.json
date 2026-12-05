@@ -194,6 +194,34 @@
       "rules": { "no-restricted-imports": ["error", { "patterns": ["@app/**"] }] }
     },
     {
+      "files": ["**/packages/reader/src/**"],
+      "rules": { "no-restricted-imports": ["error", { "patterns": ["@app/db", "@app/db/**"] }] }
+    },
+    {
+      // Core may use its siblings and shared domain contracts, not an outer layer.
+      // tsconfig.core.json also typechecks the engine without DOM types.
+      "files": ["**/packages/reader/src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@app/**",
+              "!@app/shared",
+              "../**",
+              "react",
+              "react/**",
+              "react-dom",
+              "react-dom/**",
+              "@types/react*",
+              "@testing-library/**",
+              "jsdom"
+            ]
+          }
+        ]
+      }
+    },
+    {
       // @app/design-system imports no feature packages: only @app/shared.
       "files": ["**/packages/design-system/**"],
       "rules": {

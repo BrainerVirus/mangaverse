@@ -57,7 +57,7 @@ vi.mock('../../queries/provider-query-options.js', () => ({
 }));
 
 let screenProps: Record<string, unknown> = {};
-vi.mock('@app/reader', () => ({
+vi.mock('@app/reader/core', () => ({
   applyPageShapeDecision: (data: unknown) => data,
   isUsableMeasurement: () => false,
   pageHasSize: () => false,
@@ -85,6 +85,8 @@ vi.mock('@app/reader', () => ({
         : { globalSettings: { ...data.globalSettings, ...patch }, titleOverrides }),
     };
   },
+}));
+vi.mock('@app/reader/react', () => ({
   ReaderScreen: (props: Record<string, unknown>) => {
     screenProps = props;
     return null;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useStateReducer } from '@app/design-system';
-import { findActiveScrollPage, type ScrollPageMetric } from '../scroll-layout.js';
+import { findActiveScrollPage, type ScrollPageMetric } from '../core/scroll-layout.js';
 
 /** The pages whose rows overlap the scroll viewport, in index order. */
 export interface VisibleRange {

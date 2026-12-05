@@ -1,18 +1,18 @@
 /* oxlint-disable shadcn/no-inline-styles -- the tap-zone debug overlay draws measured pixel rectangles, which cannot be static classes. */
 import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import type { CoverCacheContextValue } from '@app/cache';
-import type { ReaderPageMeasurement } from '../measured-page-shape.js';
-import type { PageFitInput } from '../page-fit.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
+import type { PageFitInput } from '../core/page-fit.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 import { readerStageTone } from '../stage-tone.js';
-import { calculateTapZones } from '../tap-zones.js';
+import { calculateTapZones } from '../core/tap-zones.js';
 import type {
   ReaderNavigationAction,
   ReaderOverlayInsets,
   ReaderPage,
   ReaderSessionInput,
   ReaderState,
-} from '../types.js';
+} from '../core/types.js';
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
 import type { ReaderScrollViewHandle } from './ReaderScrollView.js';
 import { ReaderScrollLayer } from './ReaderScrollLayer.js';

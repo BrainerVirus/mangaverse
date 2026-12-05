@@ -55,9 +55,9 @@ import {
   applyPageShapeDecision,
   resolveAutoStripSwitch,
   type ReaderPageMeasurement,
-} from '../measured-page-shape.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+} from '../core/measured-page-shape.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 function buildData(
   patch: Partial<ReaderSettings> = {},

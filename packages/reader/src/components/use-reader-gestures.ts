@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { isDoubleTap, pinchScale, pointerDistance, resolveGestureThresholds } from '../gestures.js';
-import { calculateTapZones } from '../tap-zones.js';
+import {
+  isDoubleTap,
+  pinchScale,
+  pointerDistance,
+  resolveGestureThresholds,
+} from '../core/gestures.js';
+import { calculateTapZones } from '../core/tap-zones.js';
 import {
   applyDoubleTapZoom,
   applyPan,
   applyPinchZoom,
   clampZoomScale,
   clampZoomTransform,
-} from '../zoom.js';
+} from '../core/zoom.js';
 import type {
   ReaderNavigationAction,
   ReaderOverlayInsets,
   ReaderSessionInput,
   ReaderState,
   TapZoneRegion,
-} from '../types.js';
+} from '../core/types.js';
 import type { ReaderZoomController } from './use-reader-zoom.js';
 import { measureZoomBox, type ZoomBox } from './zoom-box.js';
 

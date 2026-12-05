@@ -15,7 +15,7 @@ import {
 } from '@app/db/browser';
 import { createSqlJsHarness } from '@app/db/testing';
 import { toChapterId, toChapterPageId, toProviderId, type ChapterId } from '@app/shared';
-import { buildProgressEvent } from '@app/reader';
+import { buildProgressEvent } from '@app/reader/core';
 import { persistReaderProgress } from './persist-reader-progress.js';
 
 describe('persistReaderProgress', () => {

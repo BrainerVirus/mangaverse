@@ -1,6 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import type { ChapterId, MangaId } from '@app/shared';
-import type { ReaderProgressEvent } from '@app/reader';
+import type { ReaderProgressEvent } from '@app/reader/core';
 
 /**
  * Per-chapter write chains serialize this tab's writes. The SQLite upserts

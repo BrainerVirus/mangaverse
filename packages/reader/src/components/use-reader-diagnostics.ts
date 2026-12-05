@@ -3,7 +3,7 @@ import {
   createReaderMetricsCollector,
   EMPTY_READER_METRICS,
   type ReaderMetricsSnapshot,
-} from '../reader-metrics.js';
+} from '../core/reader-metrics.js';
 
 export interface ReaderPageMetric {
   readonly pageIndex: number;

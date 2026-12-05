@@ -3,17 +3,20 @@ import {
   applyNavigationAction,
   isChapterEndNavigation,
   resolveNavigationAction,
-} from '../navigation.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+} from '../core/navigation.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 import { markReaderPageTurn } from '../reader-timing.js';
-import { createReaderState } from '../state.js';
-import { toReaderEngineSettings, withAutoStripDecision } from '../to-reader-engine-settings.js';
+import { createReaderState } from '../core/state.js';
+import {
+  toReaderEngineSettings,
+  withAutoStripDecision,
+} from '../core/to-reader-engine-settings.js';
 import type {
   ReaderNavigationAction,
   ReaderSessionInput,
   ReaderState,
   ReaderViewport,
-} from '../types.js';
+} from '../core/types.js';
 
 export interface ReaderSession {
   sessionInput: ReaderSessionInput | null;

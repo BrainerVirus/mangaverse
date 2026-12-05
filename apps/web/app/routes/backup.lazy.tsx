@@ -14,7 +14,7 @@ import {
 import { extensionsQueryKeys } from '@app/extensions';
 import { libraryQueryKeys } from '@/features/library';
 import { migrationQueryKeys } from '@/features/migration/index.js';
-import { readerQueryKeys } from '@app/reader';
+import { readerQueryKeys } from '@app/reader/core';
 import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
 import { settingsQueryKeys } from '@/features/settings';
 import { themeQueryKeys } from '@/features/theme';

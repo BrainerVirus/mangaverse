@@ -11,10 +11,10 @@ import { EmptyState, ErrorState, GlassSurface, ReaderBackPill } from '@app/desig
 import { useReducedMotion } from '@app/design-system/motion';
 import type { ReaderSettings } from '@app/shared';
 import { useCoverCacheContext, CachedPageImage } from '@app/cache';
-import type { ReaderPageMeasurement } from '../measured-page-shape.js';
-import { READER_CHROME_INSETS, resolvePagedFitInput } from '../page-fit.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import { withPagedDirectionOnLeavingStrip } from '../reader-settings-change.js';
+import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
+import { READER_CHROME_INSETS, resolvePagedFitInput } from '../core/page-fit.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import { withPagedDirectionOnLeavingStrip } from '../core/reader-settings-change.js';
 import { ReaderOverlays } from './ReaderOverlays.js';
 import {
   ReaderPendingStage,
@@ -48,7 +48,7 @@ import type {
   ReaderSessionInput,
   ReaderState,
   ReaderViewport,
-} from '../types.js';
+} from '../core/types.js';
 
 type ChromeMode = 'single' | 'double' | 'scroll';
 

@@ -11,7 +11,7 @@ import {
   type PageShapeDecision,
   type ReaderPageData,
   type ReaderPageMeasurement,
-} from '@app/reader';
+} from '@app/reader/core';
 import type { ChapterId } from '@app/shared';
 import { usePageDimensionWriter } from './use-page-dimension-writer.js';
 

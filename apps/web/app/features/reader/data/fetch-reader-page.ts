@@ -4,7 +4,7 @@ import {
   mapChapterToReaderChapter,
   toReaderEngineSettings,
   type ReaderPageData,
-} from '@app/reader';
+} from '@app/reader/core';
 
 export async function fetchReaderPage(
   db: AppDrizzleDb,

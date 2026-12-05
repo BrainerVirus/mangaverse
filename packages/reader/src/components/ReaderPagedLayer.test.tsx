@@ -15,10 +15,10 @@ vi.mock('@app/cache', () => ({
 }));
 
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
-import type { PageFitInput } from '../page-fit.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import { createReaderState } from '../state.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
+import type { PageFitInput } from '../core/page-fit.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import { createReaderState } from '../core/state.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 
 const CACHE = {} as CoverCacheContextValue;
 

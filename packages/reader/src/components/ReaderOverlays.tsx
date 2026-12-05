@@ -10,7 +10,7 @@ import {
   ReaderChrome,
 } from '@app/design-system';
 import type { ReaderSettings } from '@app/shared';
-import type { ReaderMetricsSnapshot } from '../reader-metrics.js';
+import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import { ReaderSettingsSheet, type ReaderSettingsChangeHandler } from './reader-settings-sheet.js';
 
 export interface ReaderOverlaysProps {

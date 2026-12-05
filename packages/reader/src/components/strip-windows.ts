@@ -1,5 +1,5 @@
-import { resolveScrollPreloadAhead, windowedScrollPages } from '../scroll-layout.js';
-import type { ReaderPage } from '../types.js';
+import { resolveScrollPreloadAhead, windowedScrollPages } from '../core/scroll-layout.js';
+import type { ReaderPage } from '../core/types.js';
 import type { VisibleRange } from './use-scroll-activity.js';
 
 interface NaturalSize {

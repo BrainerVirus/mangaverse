@@ -15,8 +15,8 @@ import {
   useReducedMotion,
 } from '@app/design-system/motion';
 import { READER_STRIP_GAP_MAX, type ReaderSettings } from '@app/shared';
-import type { ReaderMetricsSnapshot } from '../reader-metrics.js';
-import type { ReaderSettingsScope } from '../types.js';
+import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
+import type { ReaderSettingsScope } from '../core/types.js';
 
 export type ReaderSettingsChangeHandler = (
   patch: Partial<ReaderSettings>,

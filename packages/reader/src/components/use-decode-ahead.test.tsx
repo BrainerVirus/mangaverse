@@ -19,8 +19,8 @@ vi.mock('@app/cache', () => ({
 }));
 
 import { useDecodeAhead } from './use-decode-ahead.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 function buildData(overrides: Partial<ReaderSettings>): ReaderPageData {
   const settings = { ...getDefaultReaderSettings(), ...overrides };

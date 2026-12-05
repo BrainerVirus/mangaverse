@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react';
-import type { ReaderState, ZoomStateSummary } from '../types.js';
+import type { ReaderState, ZoomStateSummary } from '../core/types.js';
 
 export interface ReaderZoomController {
   /** The live zoom, including frames not yet committed to React state. */

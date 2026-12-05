@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db';
-import type { PageSource, ProgressStore } from '@app/reader';
+import type { PageSource, ProgressStore } from '@app/reader/core';
 import { fetchReaderPage } from './data/fetch-reader-page.js';
 import { persistReaderProgress } from './data/persist-reader-progress.js';
 

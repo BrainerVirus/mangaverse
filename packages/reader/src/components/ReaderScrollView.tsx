@@ -2,9 +2,9 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from '
 import { CachedPageImage } from '@app/cache';
 import { PanelSketch, useStateReducer } from '@app/design-system';
 import { READER_NEXT_CHAPTER_THRESHOLD_DEFAULT_PERCENT } from '@app/shared';
-import type { ReaderPageMeasurement } from '../measured-page-shape.js';
-import type { ResolvedFitMode } from '../resolve-reader-settings.js';
-import type { ReaderPage } from '../types.js';
+import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
+import type { ResolvedFitMode } from '../core/resolve-reader-settings.js';
+import type { ReaderPage } from '../core/types.js';
 import { tailSpacerPx, useChapterEndThreshold } from './use-chapter-end-threshold.js';
 import { useScrollActivity } from './use-scroll-activity.js';
 import { resolveStripWindows } from './strip-windows.js';
@@ -22,7 +22,7 @@ import {
   type PageTile,
   type ScrollPageMetric,
   type StripRowFit,
-} from '../scroll-layout.js';
+} from '../core/scroll-layout.js';
 
 export interface ReaderScrollViewHandle {
   scrollToPage: (index: number, behavior?: ScrollBehavior) => void;

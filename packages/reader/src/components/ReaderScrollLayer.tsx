@@ -1,10 +1,10 @@
 import type { CoverCacheContextValue } from '@app/cache';
 import { READER_NEXT_CHAPTER_THRESHOLD_DEFAULT_PERCENT } from '@app/shared';
 import { ReaderScrollView, type ReaderScrollViewHandle } from './ReaderScrollView.js';
-import { STRIP_TILE_AUTO_THRESHOLD_PX } from '../scroll-layout.js';
-import type { ReaderPageMeasurement } from '../measured-page-shape.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import type { ReaderState } from '../types.js';
+import { STRIP_TILE_AUTO_THRESHOLD_PX } from '../core/scroll-layout.js';
+import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import type { ReaderState } from '../core/types.js';
 
 export interface ReaderScrollLayerProps {
   readonly data: ReaderPageData;

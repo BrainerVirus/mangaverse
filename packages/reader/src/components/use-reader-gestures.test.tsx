@@ -4,10 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
-import type { ReaderEngineSettings } from '../types.js';
-import { createReaderState } from '../state.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderSessionInput, ReaderState } from '../types.js';
+import type { ReaderEngineSettings } from '../core/types.js';
+import { createReaderState } from '../core/state.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderSessionInput, ReaderState } from '../core/types.js';
 import { useReaderGestures } from './use-reader-gestures.js';
 import { useReaderZoom } from './use-reader-zoom.js';
 

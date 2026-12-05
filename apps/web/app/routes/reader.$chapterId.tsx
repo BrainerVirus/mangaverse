@@ -17,12 +17,12 @@ import { libraryQueryKeys } from '@/features/library';
 import type { ReaderSettings, ReaderSettingsOverride } from '@app/shared';
 import {
   applyReaderSettingsChange,
-  ReaderScreen,
   readerQueryKeys,
   type ReaderPageData,
   type ReaderProgressEvent,
   type ReaderSettingsScope,
-} from '@app/reader';
+} from '@app/reader/core';
+import { ReaderScreen } from '@app/reader/react';
 import { toChapterId, type ChapterId } from '@app/shared';
 import {
   useLocalDb,
