@@ -1001,8 +1001,10 @@ Honest accounting. Nothing below is aspirational; §13 is where the gap closes.
   (`default`/Minimal first); `--surface` and `--surface-raised` are not repainted, and not every repainted
   value comes from a preset token (`--muted-foreground` is hardcoded in `apply-theme.ts`).
 - **Components:** 16 `ui/*` primitives (button, card, dialog, sheet, command, badge, skeleton, input,
-  label, switch, select, slider, tabs, alert, separator, tooltip) plus PageHeader, MangaCard,
-  ReaderChrome, ReaderProgressRail, SettingsSection, ThemePreview, EmptyState, LoadingState, ErrorState.
+  label, switch, select, slider, tabs, alert, separator, tooltip) plus PageHeader, SettingsSection,
+  ThemePreview, EmptyState, LoadingState, ErrorState. Product views live where they are consumed:
+  MangaCard and the cover views in `apps/web/app/components/manga`; ReaderChrome, ReaderBackPill,
+  ReaderProgressRail and readingLabel in `@app/reader/ui`; UpdatePill in the app shell.
 - **Glass chrome (shipped):** the reader chrome is stage glass with plates under both control rows, a
   thin mode pill and a stage-glass preview/offline note (#102); the mobile bottom bar and command-palette
   panel are thick glass with the shared 55%/8px scrim (#105). The reader keeps its black

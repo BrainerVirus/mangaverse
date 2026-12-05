@@ -28,6 +28,9 @@ Enforced by `.oxlintrc.json` (`no-restricted-imports`; `pnpm lint` fails on a vi
 - No raw SQL outside `@app/db`.
 - No provider-specific hacks outside `@app/extensions/core`, `@app/extensions-sdk` or a provider's module under `@app/extensions`.
 - No business logic inside visual components or animation code when it belongs in a feature service, domain package, repository or shared model.
+- `@app/reader/core` is Node-only: it imports only its own modules and `@app/shared`; no React, DOM, `@app/db` or `@app/design-system`. `@app/reader/react` and `@app/reader/ui` are the React/UI entries; the root re-exports all three.
+- `@app/cache` imports no design system. Styled cache views live with their consumers; resource lifecycle stays in cache.
+- Product components live with their consumers. `@app/design-system` owns generic primitives, patterns and motion, not manga or reader product views.
 
 ## Design System Rules
 
