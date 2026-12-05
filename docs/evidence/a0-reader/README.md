@@ -25,6 +25,8 @@ controls, and resize. The WebKit-style reduced-motion state is the OS
 ## Baseline
 
 `baseline.md` records the cached-open, cached-turn and long-strip memory numbers
-from `reader-performance.spec.ts` and the long-strip flow. The long strip now uses
-a real 800x6000 raster PNG, not a synthetic SVG. The 300 ms / 50 ms budgets are
+from `reader-performance.spec.ts`, the long-strip flow, and
+`apps/web/e2e-production/long-strip-baseline.mjs`. The long strip uses a real
+800x6000 raster PNG, not a synthetic SVG, and the baseline reports both JS heap
+and renderer RSS (which includes decoded images). The 300 ms / 50 ms budgets are
 A3 (#401); nothing here claims them.
