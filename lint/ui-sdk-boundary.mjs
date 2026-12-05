@@ -3,8 +3,8 @@ import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = process.cwd();
-const ALLOWED_JS_PREFIX = `packages/design-system/src/behaviors${sep}`;
-const ALLOWED_CSS = `packages/design-system/src/styles/globals.css`;
+const ALLOWED_JS_PREFIX = "packages/design-system/src/behaviors/";
+const ALLOWED_CSS = "packages/design-system/src/styles/globals.css";
 const SKIP = new Set([
   "node_modules",
   "dist",
@@ -27,8 +27,19 @@ const SOURCE_EXTENSIONS = new Set([
   ".cjs",
   ".css",
 ]);
-const IMPORT_UI_SDK = /(?:from\s*|import\s*\(|require\s*\(|import\s+)['"]@ui-sdk\//;
-const CSS_LAYER_IMPORT = /@import\s+["']@ui-sdk\/core\/layer\.css["']/;
+const UI_SDK_IMPORT =
+  /(?:from\s*|import\s*\(|require\s*\(|import\s+|export\s+)[\s\S]{0,300}?['"]@ui-sdk\/[^'"]+['"]/g;
+const UI_SDK_REFERENCE = "@ui-sdk/";
+const ALLOWED_CSS_IMPORT = /@import\s+["']@ui-sdk\/core\/layer\.css["'];?/g;
+
+/** Git paths are POSIX; Windows `path.relative` returns backslashes. */
+export function toPosixPath(path) {
+  return path.replaceAll("\\", "/").replaceAll(sep, "/");
+}
+
+function lineAt(content, index) {
+  return content.slice(0, index).split("\n").length;
+}
 
 /**
  * UI SDK is a behavior engine, not a second design system. Only the adapter
@@ -56,26 +67,41 @@ export function findUiSdkViolations(root = ROOT) {
       const extension = entry.name.slice(entry.name.lastIndexOf("."));
       if (!SOURCE_EXTENSIONS.has(extension)) continue;
 
-      const relativePath = relative(root, path);
-      const lines = readFileSync(path, "utf8").split("\n");
-      for (const [index, line] of lines.entries()) {
-        if (!line.includes("@ui-sdk/")) continue;
-        const location = `${relativePath}:${index + 1}`;
-        if (extension === ".css") {
-          if (relativePath === ALLOWED_CSS && CSS_LAYER_IMPORT.test(line)) continue;
+      const relativePath = toPosixPath(relative(root, path));
+      const content = readFileSync(path, "utf8");
+
+      if (extension === ".css") {
+        if (relativePath === ALLOWED_CSS) {
+          // Keep newlines so a later finding reports the original line.
+          const remaining = content.replaceAll(ALLOWED_CSS_IMPORT, (match) =>
+            match.replace(/[^\n]/g, " "),
+          );
+          const index = remaining.indexOf(UI_SDK_REFERENCE);
+          if (index !== -1) {
+            findings.push({
+              location: `${relativePath}:${lineAt(remaining, index)}`,
+              message: "The global stylesheet may import only @ui-sdk/core/layer.css from UI SDK.",
+            });
+          }
+          continue;
+        }
+        const index = content.indexOf(UI_SDK_REFERENCE);
+        if (index !== -1) {
           findings.push({
-            location,
+            location: `${relativePath}:${lineAt(content, index)}`,
             message:
               "UI SDK CSS is imported only by the global stylesheet as @ui-sdk/core/layer.css.",
           });
-          continue;
         }
-        if (!relativePath.startsWith(ALLOWED_JS_PREFIX) && IMPORT_UI_SDK.test(line)) {
-          findings.push({
-            location,
-            message: `UI SDK imports are allowed only under ${ALLOWED_JS_PREFIX.replaceAll(sep, "/")}.`,
-          });
-        }
+        continue;
+      }
+
+      if (relativePath.startsWith(ALLOWED_JS_PREFIX)) continue;
+      for (const match of content.matchAll(UI_SDK_IMPORT)) {
+        findings.push({
+          location: `${relativePath}:${lineAt(content, match.index ?? 0)}`,
+          message: `UI SDK imports are allowed only under ${ALLOWED_JS_PREFIX}.`,
+        });
       }
     }
   };

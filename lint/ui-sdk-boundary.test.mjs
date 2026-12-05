@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 
-import { findUiSdkViolations } from "./ui-sdk-boundary.mjs";
+import { findUiSdkViolations, toPosixPath } from "./ui-sdk-boundary.mjs";
 
 const roots = [];
 
@@ -64,5 +64,24 @@ describe("ui-sdk boundary", () => {
     });
 
     assert.deepEqual(findUiSdkViolations(root), []);
+  });
+
+  it("fails multiline static and dynamic imports", () => {
+    const root = fixture({
+      "apps/web/app/features/reader/bad.ts":
+        "import {\n  Switch,\n} from '@ui-sdk/react/switch';\nvoid import(\n  '@ui-sdk/react/toast'\n);\n",
+    });
+
+    const findings = findUiSdkViolations(root);
+    assert.equal(findings.length, 2);
+    assert.match(findings[0].location, /bad\.ts:1$/);
+    assert.match(findings[1].location, /bad\.ts:4$/);
+  });
+
+  it("normalizes Windows separators for the CSS exception", () => {
+    assert.equal(
+      toPosixPath("packages\\design-system\\src\\styles\\globals.css"),
+      "packages/design-system/src/styles/globals.css",
+    );
   });
 });
