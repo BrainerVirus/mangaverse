@@ -21,15 +21,15 @@ React + TanStack Router, as a client-rendered shell; TanStack DB (pinned) for lo
 
 ## Package Boundary Rules
 
-Enforced by `.oxlintrc.json` (`no-restricted-imports`; `pnpm lint` fails on a violation): `@app/shared` and `@app/design-system/motion` import no app package; the rest of `@app/design-system` imports only `@app/shared` and its own motion module; `@app/reader` imports no `@app/db`; `@app/reader/core` imports only its own modules and `@app/shared` (no React, DOM, database or design system); `@app/cache` imports no design system. The remaining rules below are not machine-checked.
+Enforced by `.oxlintrc.json` (`no-restricted-imports`; `pnpm lint` fails on a violation): `@app/shared` and `@app/design-system/motion` import no app package; the rest of `@app/design-system` imports only `@app/shared` and its own motion module; `@app/reader` imports no `@app/db`; `@app/reader/core` imports only its own modules and `@app/shared` (no React, database or design system); `@app/cache` imports no design system. `tsconfig.core.json` also typechecks core without DOM types. The remaining rules below are not machine-checked.
 
 - App features consume stable package APIs.
 - No reaching into provider, database, reader, platform or Electron internals from a feature.
 - No raw SQL outside `@app/db`.
 - No provider-specific hacks outside `@app/extensions/core`, `@app/extensions-sdk` or a provider's module under `@app/extensions`.
 - No business logic inside visual components or animation code when it belongs in a feature service, domain package, repository or shared model.
-- `@app/reader/core` is Node-only: it imports only its own modules and `@app/shared`; no React, DOM, `@app/db` or `@app/design-system`. `@app/reader/react` and `@app/reader/ui` are the React/UI entries; the root re-exports all three.
-- `@app/cache` imports no design system. Styled cache views live with their consumers; resource lifecycle stays in cache.
+- `@app/reader/core` is the Node-only engine (enforced above); `@app/reader/react` and `@app/reader/ui` are the React/UI entries; the root re-exports all three.
+- Styled cache views live with their consumers; resource lifecycle stays in `@app/cache` (the design-system import rule is enforced above).
 - Product components live with their consumers. `@app/design-system` owns generic primitives, patterns and motion, not manga or reader product views.
 
 ## Design System Rules
