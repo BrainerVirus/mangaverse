@@ -49,20 +49,31 @@ fixture size.
 ## Long-strip memory
 
 Vertical mode, strip opened at page 1, then the strip scrolled to 25/50/75/100%
-with 1.2 s to settle at each step. Chromium CDP `Performance.getMetrics`
-(`JSHeapUsedSize`, `JSHeapTotalSize`). The JS heap does **not** include decoded
-image memory; the image dimensions and mounted-row counts are reported beside it.
+with 1.2 s to settle at each step. Two measurements:
 
-| Step             | Heap used | Heap total | Rows mounted | Rows with an image | Tiles | Decoded page |
-| ---------------- | --------: | ---------: | -----------: | -----------------: | ----: | ------------ |
-| Library (before) |  19.7 MiB |   27.6 MiB |            0 |                  0 |     0 | -            |
-| Strip opened     |  24.0 MiB |   43.2 MiB |            7 |                  2 |     7 | 800x6000     |
-| Scrolled 25%     |  28.4 MiB |   43.5 MiB |           13 |                  3 |    13 | 800x6000     |
-| Scrolled 50%     |  32.2 MiB |   44.3 MiB |           13 |                  3 |    13 | 800x6000     |
-| Scrolled 75%     |  36.0 MiB |   48.0 MiB |           13 |                  3 |    13 | 800x6000     |
-| Scrolled 100%    |  15.9 MiB |   50.3 MiB |            7 |                  2 |     7 | 800x6000     |
+- **JS heap** from Chromium CDP `Performance.getMetrics`
+  (`JSHeapUsedSize`, `JSHeapTotalSize`). This excludes decoded images.
+- **Renderer RSS** from CDP `SystemInfo.getProcessInfo` plus `ps -o rss=` for
+  every renderer process. This includes decoded images, Chromium's renderer
+  baseline and the page cache; it is a total, not a per-page figure.
+
+| Step             | JS heap used | JS heap total | Renderer RSS | Rows mounted | Rows with an image | Tiles | Decoded page |
+| ---------------- | -----------: | ------------: | -----------: | -----------: | -----------------: | ----: | ------------ |
+| Library (before) |     18.9 MiB |      26.6 MiB |    250.1 MiB |            0 |                  0 |     0 | -            |
+| Strip opened     |     21.3 MiB |      40.2 MiB |    326.1 MiB |            7 |                  2 |     7 | 800x6000     |
+| Scrolled 25%     |     25.6 MiB |      44.3 MiB |    419.5 MiB |           13 |                  3 |    13 | 800x6000     |
+| Scrolled 50%     |     15.2 MiB |      39.3 MiB |    465.5 MiB |           13 |                  3 |    13 | 800x6000     |
+| Scrolled 75%     |     19.0 MiB |      39.3 MiB |    529.0 MiB |           13 |                  3 |    13 | 800x6000     |
+| Scrolled 100%    |     22.3 MiB |      39.3 MiB |    572.3 MiB |            7 |                  2 |     7 | 800x6000     |
 
 Mounted rows stay bounded (13 placeholders, at most 3 images) for the whole
-37-page strip; used heap moves between 15.9 and 36.0 MiB and drops when rows
-leave the window, with no monotonic growth. Reproduce the cached numbers with
-`reader-performance.spec.ts` and the long-strip flow in `reader-features.spec.ts`.
+37-page strip. The JS heap does not grow monotonically (15.2-25.6 MiB), but
+renderer RSS rises from 250 MiB to 572 MiB because the page cache keeps decoded
+800x6000 images; row unmounting does not release those decoded bytes. That is a
+baseline for A3 (#401), not a pass.
+
+Reproduce with `apps/web/e2e-production/long-strip-baseline.mjs` against a
+production web build
+(`PORT=5201 pnpm --filter @app/web start`, then `node apps/web/e2e-production/long-strip-baseline.mjs`).
+Reproduce the cached numbers with `reader-performance.spec.ts` and the
+long-strip flow in `reader-features.spec.ts`.

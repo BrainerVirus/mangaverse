@@ -20,19 +20,27 @@ export const WINDOW_CHROME_CHANNELS = [
   PLATFORM_IPC.WINDOW_SET_TITLE_BAR_COLORS,
 ] as const;
 
-type FullScreenEvent =
+type WindowChromeEvent =
   | 'enter-full-screen'
   | 'leave-full-screen'
   | 'enter-html-full-screen'
-  | 'leave-html-full-screen';
+  | 'leave-html-full-screen'
+  | 'resize';
 
 /** The part of a `BrowserWindow` the title bar touches. */
 export interface ChromeWindow {
   isDestroyed(): boolean;
   isFullScreen(): boolean;
+  /** macOS simple fullscreen: a real window mode without the Spaces transition. */
+  isSimpleFullScreen?(): boolean;
   setTitleBarOverlay(options: TitleBarOverlayOptions): void;
-  on(event: FullScreenEvent, listener: () => void): unknown;
+  on(event: WindowChromeEvent, listener: () => void): unknown;
   readonly webContents: { send(channel: string, ...args: unknown[]): void };
+}
+
+/** Native fullscreen or macOS simple fullscreen: both cover the screen. */
+function isWindowFullScreen(window: ChromeWindow): boolean {
+  return window.isFullScreen() || window.isSimpleFullScreen?.() === true;
 }
 
 export interface WindowChromeIpcDeps {
@@ -72,7 +80,7 @@ export function registerWindowChromeIpc(deps: WindowChromeIpcDeps): void {
         return toIpcAppResult(err(platformInvalidUrl('IPC request payload is invalid.')));
       }
       const window = deps.windowFor(event);
-      const fullScreen = window !== null && !window.isDestroyed() && window.isFullScreen();
+      const fullScreen = window !== null && !window.isDestroyed() && isWindowFullScreen(window);
       return ok(chromeOf(deps.platform, fullScreen));
     },
   );
@@ -117,13 +125,20 @@ export function registerWindowChromeIpc(deps: WindowChromeIpcDeps): void {
  * F11) or the page's (the reader's DOM fullscreen): the native controls go away, so the strip does.
  */
 export function watchWindowChrome(window: ChromeWindow, platform: NodeJS.Platform): void {
+  let current = isWindowFullScreen(window);
   const publish = (fullScreen: boolean) => {
+    current = fullScreen;
     if (window.isDestroyed()) return;
     window.webContents.send(WINDOW_CHROME_IPC, chromeOf(platform, fullScreen));
   };
   window.on('enter-full-screen', () => publish(true));
-  window.on('leave-full-screen', () => publish(false));
+  window.on('leave-full-screen', () => publish(isWindowFullScreen(window)));
   window.on('enter-html-full-screen', () => publish(true));
   // Leaving the page's fullscreen can land back in the window's own.
-  window.on('leave-html-full-screen', () => publish(window.isFullScreen()));
+  window.on('leave-html-full-screen', () => publish(isWindowFullScreen(window)));
+  // macOS simple fullscreen has no full-screen event; it resizes the window.
+  window.on('resize', () => {
+    const next = isWindowFullScreen(window);
+    if (next !== current) publish(next);
+  });
 }
