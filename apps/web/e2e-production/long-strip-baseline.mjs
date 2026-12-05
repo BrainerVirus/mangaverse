@@ -113,14 +113,14 @@ async function sample(label) {
           : `${image.naturalWidth}x${image.naturalHeight}`,
     };
   });
-  console.log(
-    JSON.stringify({
+  process.stdout.write(
+    `${JSON.stringify({
       label,
       jsHeapUsedMiB: Math.round((value("JSHeapUsedSize") / 1048576) * 10) / 10,
       jsHeapTotalMiB: Math.round((value("JSHeapTotalSize") / 1048576) * 10) / 10,
       rendererRssMiB: Math.round(rendererRss * 10) / 10,
       ...dom,
-    }),
+    })}\n`,
   );
 }
 
@@ -146,5 +146,5 @@ for (const fraction of [0.25, 0.5, 0.75, 1]) {
   await sample(`strip scrolled ${fraction * 100}%`);
 }
 
-console.log("browser", browser.version());
+process.stdout.write(`browser ${browser.version()}\n`);
 await browser.close();
