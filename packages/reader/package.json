@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@app/cache": "workspace:*",
-    "@app/db": "workspace:*",
     "@app/design-system": "workspace:*",
     "@app/shared": "workspace:*",
     "react": "^19.3.0"

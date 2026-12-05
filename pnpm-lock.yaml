@@ -517,9 +517,6 @@ importers:
       '@app/cache':
         specifier: workspace:*
         version: link:../cache
-      '@app/db':
-        specifier: workspace:*
-        version: link:../db
       '@app/design-system':
         specifier: workspace:*
         version: link:../design-system

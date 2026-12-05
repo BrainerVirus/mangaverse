@@ -82,6 +82,7 @@ export { createPreloadPlan, recordPageLoadResult, type PreloadPlanOptions } from
 
 // Progress functions
 export {
+  buildProgressEvent,
   createProgressEvent,
   shouldCheckpointOnUnmount,
   shouldPersistProgress,
@@ -99,9 +100,9 @@ export {
 
 // Feature page integration
 export { ReaderScreen, type ReaderScreenProps } from './components/ReaderScreen.js';
-export { fetchReaderPage } from './fetch-reader-page.js';
+export type { PageSource, ProgressStore } from './data-ports.js';
 export { mapChapterToReaderChapter } from './map-chapter.js';
-export { buildProgressEvent, persistReaderProgress } from './persist-reader-progress.js';
+export { formatUnavailableOfflinePages } from './offline-pages.js';
 export { readerQueryKeys } from './query-keys.js';
 export { toReaderEngineSettings } from './to-reader-engine-settings.js';
 export { applyReaderSettingsChange } from './reader-settings-change.js';

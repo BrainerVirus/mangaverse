@@ -62,8 +62,6 @@ vi.mock('@app/reader', () => ({
   isUsableMeasurement: () => false,
   pageHasSize: () => false,
   resolveAutoStripSwitch: () => undefined,
-  fetchReaderPage,
-  persistReaderProgress,
   readerQueryKeys: {
     chapter: (id: string) => ['reader', 'chapter', id],
     chapterHydration: (id: string) => ['reader', 'chapter-hydration', id],
@@ -92,6 +90,8 @@ vi.mock('@app/reader', () => ({
     return null;
   },
 }));
+vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
+vi.mock('@/features/reader/data/persist-reader-progress.js', () => ({ persistReaderProgress }));
 
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',

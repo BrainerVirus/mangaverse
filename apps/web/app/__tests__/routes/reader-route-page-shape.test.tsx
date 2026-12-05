@@ -37,12 +37,12 @@ vi.mock('../../queries/provider-query-options.js', () => ({
 // The Auto switch and its merge are the reader's own; only the screen is a stand-in.
 vi.mock('@app/reader', async (importOriginal) => ({
   ...(await importOriginal<typeof ReaderModule>()),
-  fetchReaderPage,
   ReaderScreen: (props: Record<string, unknown>) => {
     screenProps = props;
     return null;
   },
 }));
+vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',
   saveReaderSettingsPatch: vi.fn<() => Promise<void>>(async () => {}),

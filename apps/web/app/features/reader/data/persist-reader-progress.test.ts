@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
   addLibraryEntry,
@@ -14,7 +15,8 @@ import {
 } from '@app/db/browser';
 import { createSqlJsHarness } from '@app/db/testing';
 import { toChapterId, toChapterPageId, toProviderId, type ChapterId } from '@app/shared';
-import { buildProgressEvent, persistReaderProgress } from './persist-reader-progress.js';
+import { buildProgressEvent } from '@app/reader';
+import { persistReaderProgress } from './persist-reader-progress.js';
 
 describe('persistReaderProgress', () => {
   it('writes chapter read state and library resume metadata', async () => {

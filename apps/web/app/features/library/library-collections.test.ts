@@ -19,7 +19,8 @@ import {
   type DataHostClient,
 } from '@app/db';
 import { createDataHost } from '@app/db/host';
-import { buildProgressEvent, persistReaderProgress } from '@app/reader';
+import { buildProgressEvent } from '@app/reader';
+import { persistReaderProgress } from '@/features/reader';
 import { createLiveQueryCollection, eq } from '@tanstack/db';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
