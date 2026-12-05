@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows
 - In-app nightly updates without a signing account: a script-installed nightly checks GitHub
   Releases and hands the update to a staged copy of the bundled installer after the app quits.
 
+### Fixed
+
+- The reader now shows a not-found state for a chapter that is not on this device, runs the
+  settings sheet's exit transition, exposes the mode switch's pressed state to assistive tech,
+  and keeps the mobile chrome on two compact rows instead of three.
+
 ## [0.0.3] - Unreleased
 
 Third unsigned preview. Fixes Discover density and the repeated "source isn't responding"

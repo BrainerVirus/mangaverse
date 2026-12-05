@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EmptyState } from '../components/empty-state.js';
 
@@ -69,6 +69,20 @@ describe('EmptyState', () => {
 
     expect(screen.getByText('Provider not found')).toBeInTheDocument();
     expect(screen.queryByText('No provider installed')).toBeNull();
+  });
+
+  it('shows a chapter not-found state with its action', () => {
+    const action = vi.fn<() => void>();
+    render(
+      <EmptyState
+        type="chapter-not-found"
+        action={{ label: 'Back to library', onClick: action }}
+      />,
+    );
+
+    expect(screen.getByText('Chapter not found')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to library' }));
+    expect(action).toHaveBeenCalledTimes(1);
   });
 
   it('renders no-chapters type correctly', () => {

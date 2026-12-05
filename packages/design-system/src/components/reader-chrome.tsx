@@ -141,7 +141,7 @@ export function ReaderChrome({
 
       <div
         data-reader-chrome-row="top"
-        className="safe-area-x safe-area-top relative isolate flex flex-wrap items-center justify-between gap-2 pb-3"
+        className="safe-area-x safe-area-top relative isolate flex items-center justify-between gap-2 pb-3"
       >
         <div
           aria-hidden="true"
@@ -149,10 +149,9 @@ export function ReaderChrome({
           className="glass-plate pointer-events-none absolute inset-0 -z-10"
         />
         {/*
-          The back pill carries what is being read; without a way out the title stands alone. The
-          group sits at the top of the row (not centred against the taller mode switcher), so the
-          pill is where the pending header and the hidden-chrome exit put it and never moves when
-          the chrome toggles.
+          The back pill carries what is being read; without a way out the title stands alone. It
+          sits at the top of the row, where the pending header and the hidden-chrome exit put it,
+          so it never moves when the chrome toggles.
         */}
         <div className="flex min-w-0 flex-1 items-center gap-2 self-start">
           {onClose ? (
@@ -164,7 +163,7 @@ export function ReaderChrome({
           ) : null}
           {sourceName ? (
             <span
-              className="type-meta min-w-0 truncate text-stage-muted-foreground"
+              className="type-meta hidden min-w-0 truncate text-stage-muted-foreground sm:inline"
               title={sourceName}
               data-testid="reader-source"
             >
@@ -183,41 +182,7 @@ export function ReaderChrome({
           ) : null}
         </div>
 
-        <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
-          {mode && onModeChange && (
-            <div ref={modeBarRef} className="relative">
-              <GlassSurface
-                level="thin"
-                plate
-                className="flex items-center gap-1 rounded-full p-1"
-                data-testid="reader-mode-switcher"
-              >
-                <div
-                  ref={modeHighlightRef}
-                  aria-hidden
-                  data-testid="reader-mode-highlight"
-                  className="pointer-events-none absolute top-1 bottom-1 left-0 w-0 rounded-full border border-glass-specular bg-stage-selected opacity-0"
-                />
-                {readerModes.map((m) => (
-                  <button
-                    key={m.value}
-                    ref={(node) => {
-                      modeButtonRefs.current[m.value] = node;
-                    }}
-                    onClick={() => onModeChange(m.value)}
-                    className={cn(
-                      // 24px keeps the segment on the WCAG 2.5.8 target floor;
-                      // the old 21px pill was shorter than the minimum.
-                      'relative z-10 flex min-h-6 items-center rounded-full px-3 py-1 type-micro transition-colors',
-                      mode === m.value ? 'text-stage-selected-foreground' : 'text-stage-foreground',
-                    )}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </GlassSurface>
-            </div>
-          )}
+        <div className="flex shrink-0 items-center justify-end gap-2">
           {onOpenChapterActions ? (
             <Button
               size="icon"
@@ -253,7 +218,7 @@ export function ReaderChrome({
 
       <div
         data-reader-chrome-row="rail"
-        className="safe-area-x relative isolate flex items-center justify-between py-2"
+        className="safe-area-x relative isolate flex items-center justify-between gap-1 py-2 sm:gap-2"
       >
         <div
           aria-hidden="true"
@@ -265,14 +230,62 @@ export function ReaderChrome({
           variant="ghost"
           onClick={handlePrevious}
           disabled={currentPage <= 1}
-          className="text-stage-foreground hover:bg-primary/20 disabled:opacity-30"
+          className="shrink-0 text-stage-foreground hover:bg-primary/20 disabled:opacity-30"
           aria-label="Previous page"
         >
           <SkipBack className="size-5" />
         </Button>
 
-        <div className="flex flex-1 items-center gap-4 px-4">
-          <span className="type-meta text-stage-muted-foreground">{currentPage}</span>
+        {/*
+          On phones the mode switch shares the rail row with the page slider, so
+          the top row stays one line. The rail's duplicate page numbers give up
+          their space there; the top-row badge already carries the count.
+        */}
+        {mode && onModeChange && (
+          <div ref={modeBarRef} className="relative shrink-0">
+            <GlassSurface
+              level="thin"
+              plate
+              className="rounded-full p-1"
+              data-testid="reader-mode-switcher"
+            >
+              <fieldset
+                aria-label="Page layout"
+                className="m-0 flex min-w-0 items-center gap-1 border-0 p-0"
+              >
+                <div
+                  ref={modeHighlightRef}
+                  aria-hidden
+                  data-testid="reader-mode-highlight"
+                  className="pointer-events-none absolute top-1 bottom-1 left-0 w-0 rounded-full border border-glass-specular bg-stage-selected opacity-0"
+                />
+                {readerModes.map((m) => (
+                  <button
+                    key={m.value}
+                    ref={(node) => {
+                      modeButtonRefs.current[m.value] = node;
+                    }}
+                    onClick={() => onModeChange(m.value)}
+                    aria-pressed={mode === m.value}
+                    className={cn(
+                      // 24px keeps the segment on the WCAG 2.5.8 target floor;
+                      // the old 21px pill was shorter than the minimum.
+                      'relative z-10 flex min-h-6 items-center rounded-full px-2 py-1 type-micro transition-colors sm:px-3',
+                      mode === m.value ? 'text-stage-selected-foreground' : 'text-stage-foreground',
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </fieldset>
+            </GlassSurface>
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-1 items-center gap-2 px-1 sm:gap-4 sm:px-4">
+          <span className="type-meta hidden text-stage-muted-foreground sm:inline">
+            {currentPage}
+          </span>
           <ReaderProgressRail
             value={currentPage}
             min={1}
@@ -281,7 +294,9 @@ export function ReaderChrome({
             reducedMotion={reducedMotion}
             {...(renderPagePreview !== undefined ? { renderPreview: renderPagePreview } : {})}
           />
-          <span className="type-meta text-stage-muted-foreground">{totalPages}</span>
+          <span className="type-meta hidden text-stage-muted-foreground sm:inline">
+            {totalPages}
+          </span>
         </div>
 
         <Button
@@ -289,7 +304,7 @@ export function ReaderChrome({
           variant="ghost"
           onClick={handleNext}
           disabled={currentPage >= totalPages && !onChapterEnd}
-          className="text-stage-foreground hover:bg-primary/20 disabled:opacity-30"
+          className="shrink-0 text-stage-foreground hover:bg-primary/20 disabled:opacity-30"
           aria-label="Next page"
         >
           <SkipForward className="size-5" />
