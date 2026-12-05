@@ -75,6 +75,7 @@ const PAGED_DIRECTION_LABEL = {
 type ReaderGate =
   | 'loading'
   | 'error'
+  | 'not-found'
   | 'hydrating'
   | 'hydration-error'
   | 'offline'
@@ -147,6 +148,15 @@ function readerGateView({
           {...retryProps(onRetry)}
         />
       );
+    case 'not-found':
+      return (
+        <EmptyState
+          type="chapter-not-found"
+          {...(onClose === undefined
+            ? {}
+            : { action: { label: 'Back to library', onClick: onClose } })}
+        />
+      );
     case 'hydration-error':
       return (
         <ReaderHydrationErrorStage title={title} seriesTitle={seriesTitle} onClose={onClose}>
@@ -187,6 +197,7 @@ function retryProps(onRetry: (() => void) | undefined): { readonly onRetry?: () 
 function resolveReaderGate(input: {
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly isChapterMissing: boolean;
   readonly isOffline: boolean;
   readonly hasSession: boolean;
   readonly pageCount: number;
@@ -194,6 +205,9 @@ function resolveReaderGate(input: {
   readonly isHydrationError: boolean;
 }): ReaderGate {
   if (input.isLoading) return 'loading';
+  // A chapter that is not on this device is not a failure to retry: the same
+  // read will return the same answer until the link or the library changes.
+  if (input.isChapterMissing) return 'not-found';
   if (input.isError) return 'error';
   // A locally empty chapter is hydrating before it is empty: the metadata is
   // already here, the pages are not, and 'No chapters' would be a lie.
@@ -222,6 +236,8 @@ export interface ReaderScreenProps {
   data: ReaderPageData | undefined;
   isLoading: boolean;
   isError: boolean;
+  /** True when the chapter is not in local data: a not-found state, never a retry. */
+  isChapterMissing?: boolean;
   /** True while provider pages are being fetched for a locally empty chapter. */
   isHydrating?: boolean;
   /** True when provider hydration failed; the local chapter metadata still exists. */
@@ -250,6 +266,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
     data,
     isLoading,
     isError,
+    isChapterMissing = false,
     isHydrating = false,
     isHydrationError = false,
     isOffline = false,
@@ -273,6 +290,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
   const gate = resolveReaderGate({
     isLoading,
     isError,
+    isChapterMissing,
     isOffline,
     hasSession: data !== undefined && readerState !== null,
     pageCount: data?.chapter.pageCount ?? 0,

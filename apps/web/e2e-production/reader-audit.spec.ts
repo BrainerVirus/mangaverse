@@ -221,6 +221,23 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
     expect(button.x).toBeGreaterThanOrEqual(0);
     expect(button.x + button.width).toBeLessThanOrEqual(390);
   }
+  // The top row is one compact line, not a second wrapped row over the page.
+  const chrome = await page.evaluate(() => {
+    const toolbar = document.querySelector<HTMLElement>('[role="toolbar"]');
+    const top = document.querySelector<HTMLElement>('[data-reader-chrome-row="top"]');
+    const rows = [...(top?.children ?? [])]
+      .filter((element) => !element.hasAttribute('data-glass-plate'))
+      .map((element) => element.getBoundingClientRect().y);
+    return {
+      toolbarHeight: toolbar?.getBoundingClientRect().height ?? 0,
+      topHeight: top?.getBoundingClientRect().height ?? 0,
+      rowSpread: rows.length === 0 ? 0 : Math.max(...rows) - Math.min(...rows),
+    };
+  });
+  expect(chrome.topHeight).toBeLessThanOrEqual(72);
+  expect(chrome.toolbarHeight).toBeLessThanOrEqual(132);
+  // Every group in the top row shares one line instead of wrapping onto a second.
+  expect(chrome.rowSpread).toBeLessThanOrEqual(8);
   await page.screenshot({ path: testInfo.outputPath('mobile-chrome.png') });
 
   await blurControl(page);
@@ -259,6 +276,23 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`));
 });
 
+test('Given a chapter that is not on this device, When the reader opens, Then it is a not-found state with no retry', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.goto('/reader/dev-md-ch-not-on-this-device');
+  await expect(page.getByRole('heading', { name: 'Chapter not found' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Back to library' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('chapter-not-found.png') });
+
+  await page.getByRole('button', { name: 'Back to library' }).click();
+  await expect(page).toHaveURL(/\/library/);
+});
+
 test('fit width starts at the top, original scrolls, and landscape strips have only the configured gap', async ({
   page,
   quickOnboarding,
@@ -284,6 +318,7 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   const dialog = await settings(page);
   await dialog.getByRole('button', { name: 'Original size' }).click();
   await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
   await expect
     .poll(() =>
       page.getByTestId('reader-page-box').evaluate((box) => box.getBoundingClientRect().width),
@@ -297,6 +332,7 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   const again = await settings(page);
   await again.getByRole('button', { name: 'Fit width' }).click();
   await page.keyboard.press('Escape');
+  await expect(again).toBeHidden();
   expect((await page.getByTestId('reader-page-box').boundingBox())!.y).toBeGreaterThanOrEqual(0);
 
   await page.getByRole('button', { name: 'Scroll', exact: true }).click();

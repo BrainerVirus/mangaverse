@@ -84,6 +84,58 @@ for (const viewport of [
   });
 }
 
+test('Given the reader settings sheet, When it is closed, Then its exit transition runs before unmounting', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(sheet).toBeVisible();
+
+  // Record every frame of the close, including the frame the popup leaves on.
+  await page.evaluate(() => {
+    const frames: { present: boolean; transform: string | null }[] = [];
+    let count = 0;
+    const tick = () => {
+      const dialog = document.querySelector('[role="dialog"][aria-label="Reader settings"]');
+      frames.push({
+        present: dialog !== null,
+        transform: dialog === null ? null : getComputedStyle(dialog).transform,
+      });
+      count += 1;
+      if (count < 45) requestAnimationFrame(tick);
+    };
+    (window as unknown as { __sheetCloseFrames?: typeof frames }).__sheetCloseFrames = frames;
+    requestAnimationFrame(tick);
+  });
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden({ timeout: 2_000 });
+
+  // At least one frame paints the popup away from its open position. A
+  // synchronous unmount records no such frame.
+
+  const frames = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __sheetCloseFrames?: { present: boolean; transform: string | null }[];
+        }
+      ).__sheetCloseFrames ?? [],
+  );
+  const identity = ['none', 'matrix(1, 0, 0, 1, 0, 0)'];
+  const movedWhilePresent = frames.some(
+    (frame) => frame.present && frame.transform !== null && !identity.includes(frame.transform),
+  );
+  expect(movedWhilePresent).toBe(true);
+});
+
 test('mobile More and library filters retain their sheet surface and close controls', async ({
   page,
   quickOnboarding,

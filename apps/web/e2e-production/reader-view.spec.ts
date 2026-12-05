@@ -39,6 +39,9 @@ async function switchToVertical(page: Page) {
   await vertical.click();
   await expect(vertical).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
+  // The exit transition keeps the sheet modal until it finishes; keyboard
+  // shortcuts stay disabled until then.
+  await expect(dialog).toBeHidden();
   await expect(page.getByTestId('reader-scroll-view')).toBeVisible({ timeout: 20_000 });
 }
 

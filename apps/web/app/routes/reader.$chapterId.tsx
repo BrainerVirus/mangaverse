@@ -398,7 +398,8 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         key={chapterId}
         data={readerData ?? undefined}
         isLoading={dbStatus === 'loading' || isLoading}
-        isError={dbStatus === 'error' || isError || isMissingChapter}
+        isError={dbStatus === 'error' || isError}
+        isChapterMissing={isMissingChapter}
         isHydrating={isHydrating}
         isHydrationError={isHydrationError}
         chromeVisible={readerChromeVisible}

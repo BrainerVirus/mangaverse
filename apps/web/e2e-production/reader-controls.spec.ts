@@ -168,6 +168,13 @@ test('Given the mode switcher, When changing modes, Then the highlight morphs to
   const highlight = page.getByTestId('reader-mode-highlight');
   const single = page.getByRole('button', { name: 'Single' });
   const double = page.getByRole('button', { name: 'Double' });
+  const scroll = page.getByRole('button', { name: 'Scroll' });
+
+  // The switch is a real toggle group for assistive tech: every option exposes
+  // its pressed state, and exactly one is pressed.
+  await expect(single).toHaveAttribute('aria-pressed', 'false');
+  await expect(double).toHaveAttribute('aria-pressed', 'true');
+  await expect(scroll).toHaveAttribute('aria-pressed', 'false');
 
   // Auto layout in this landscape viewport resolves to Double, so the highlight
   // starts there; choosing Single must move it.
@@ -179,6 +186,8 @@ test('Given the mode switcher, When changing modes, Then the highlight morphs to
     .toBeLessThan(4);
 
   await single.click();
+  await expect(single).toHaveAttribute('aria-pressed', 'true');
+  await expect(double).toHaveAttribute('aria-pressed', 'false');
   await expect(single).toHaveText('Single');
   // Wait for the tween to settle, then the highlight sits over Single.
   await page.waitForTimeout(600);

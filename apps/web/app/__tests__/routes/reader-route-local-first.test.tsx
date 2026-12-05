@@ -218,6 +218,18 @@ describe('/reader/$chapterId local-first hydration', () => {
     container.remove();
   });
 
+  it('Given a chapter that is not on this device, When the reader mounts, Then it is missing, not retryable', async () => {
+    fetchReaderPage.mockResolvedValue(null);
+    const { root, container } = await renderRoute('missing-chapter');
+
+    await waitForReader(() => screenProps.isChapterMissing === true);
+    expect(screenProps.isError).toBe(false);
+    expect(ensureProviderChapterPages).not.toHaveBeenCalled();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
   it('Given a chapter no provider binding owns, When it has no pages, Then the provider is never called', async () => {
     fetchReaderPage.mockResolvedValue(readerData(0, 'other-ch-1'));
     const { root, container } = await renderRoute('other-ch-1');

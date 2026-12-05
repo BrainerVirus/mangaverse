@@ -194,13 +194,31 @@ export function ReaderSettingsSheet({
   onClearDiagnostics,
 }: ReaderSettingsSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  const closeRequestedRef = useRef(false);
   const reducedMotion = useReducedMotion();
   useGsapContext(sheetRef, () => {
     if (!open || sheetRef.current === null) return;
     settingsDrawerTransition(sheetRef.current, 'open', { reducedMotion });
   }, [open, reducedMotion]);
+  // The parent unmounts the sheet when `open` flips, so the exit transition has
+  // to finish first. Escape, the backdrop and the Close button all land here.
+  // The latch resets when the tween completes: a completed close must not make
+  // the next opening unclosable.
   const handleOpenChange = (next: boolean) => {
-    if (!next) onClose();
+    if (next || closeRequestedRef.current) return;
+    closeRequestedRef.current = true;
+    if (reducedMotion || sheetRef.current === null) {
+      closeRequestedRef.current = false;
+      onClose();
+      return;
+    }
+    const tween = settingsDrawerTransition(sheetRef.current, 'close', { reducedMotion });
+    // The public options type loses GSAP's callback keys in its declaration
+    // emit, so attach the completion after the tween is built.
+    tween.eventCallback('onComplete', () => {
+      closeRequestedRef.current = false;
+      onClose();
+    });
   };
 
   if (!open) return null;

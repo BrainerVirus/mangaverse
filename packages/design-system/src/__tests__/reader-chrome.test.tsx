@@ -201,6 +201,23 @@ describe('ReaderChrome', () => {
     expect(screen.getByText('Scroll')).toBeInTheDocument();
   });
 
+  it('Given a mode, When the switch renders, Then exactly one option is pressed for assistive tech', () => {
+    render(
+      <ReaderChrome
+        visible={true}
+        currentPage={1}
+        totalPages={10}
+        mode="double"
+        onModeChange={vi.fn<(mode: unknown) => void>()}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Page layout' })).toBeInTheDocument();
+    expect(screen.getByText('Single')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Double')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Scroll')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('calls onModeChange when mode button is clicked', async () => {
     const user = userEvent.setup();
     const onModeChange = vi.fn<(mode: unknown) => void>();

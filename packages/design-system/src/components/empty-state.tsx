@@ -14,6 +14,7 @@ type EmptyStateType =
   | 'no-results'
   | 'search-prompt'
   | 'manga-not-found'
+  | 'chapter-not-found'
   | 'provider-not-found'
   | 'no-chapters'
   | 'no-backups';
@@ -55,6 +56,12 @@ const emptyStateConfig: Record<
     title: 'Manga not found',
     description:
       'This title is not saved on this device. It may have been removed, or the link is wrong.',
+  },
+  'chapter-not-found': {
+    icon: <BookX className="size-12 text-muted-foreground" />,
+    title: 'Chapter not found',
+    description:
+      'This chapter is not saved on this device. It may have been removed, or the link is wrong.',
   },
   'provider-not-found': {
     icon: <Database className="size-12 text-muted-foreground" />,
