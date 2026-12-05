@@ -209,6 +209,9 @@ Theme rules:
 - Dialogs, sheets, and drawers must have accessible titles.
 - Forms use structured field components and associated labels.
 - Icons inside buttons use the project's icon conventions and must have accessible names where needed.
+- UI SDK is the behavior engine for new work: only `packages/design-system/src/behaviors/**` imports
+  `@ui-sdk/*`, public components keep their API, and Base UI remains the fallback until a family passes
+  parity ([ADR 0002](overhaul/adr/0002-ui-sdk.md)). Do not import UI SDK from a feature or a provider.
 
 ### Buttons
 

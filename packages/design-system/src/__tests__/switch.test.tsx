@@ -21,7 +21,7 @@ describe('Switch', () => {
     expect(control).toHaveAttribute('aria-checked', 'true');
     expect(control).toHaveClass('bg-primary');
     expect(control).toHaveClass('border-transparent');
-    expect(control.firstElementChild).toHaveClass('bg-background');
+    expect(control.querySelector('[data-slot="switch-thumb"]')).toHaveClass('bg-background');
   });
 
   it('flips the checked state once per click and ignores clicks while disabled', () => {

@@ -197,6 +197,19 @@
       // @app/design-system imports no feature packages: only @app/shared.
       "files": ["**/packages/design-system/**"],
       "rules": {
+        "no-restricted-imports": [
+          "error",
+          { "patterns": ["@app/**", "!@app/shared", "@ui-sdk/*"] }
+        ]
+      }
+    },
+    {
+      // UI SDK is a behavior engine, not a second design system: only the adapter
+      // that owns a public component may import it. A version bump stays a one-file
+      // change and a Base UI fallback stays possible. Later overrides win, so this
+      // block re-allows @ui-sdk inside behaviors without relaxing the @app boundary.
+      "files": ["**/packages/design-system/src/behaviors/**"],
+      "rules": {
         "no-restricted-imports": ["error", { "patterns": ["@app/**", "!@app/shared"] }]
       }
     },
@@ -204,7 +217,9 @@
       // The motion module of @app/design-system holds no business logic, so it imports
       // no app package at all. It stays after the block above: later overrides win.
       "files": ["**/packages/design-system/src/motion/**"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": ["@app/**"] }] }
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": ["@app/**", "@ui-sdk/*"] }]
+      }
     },
     {
       // Provider location (AGENTS.md: no provider-specific hacks outside the generic
