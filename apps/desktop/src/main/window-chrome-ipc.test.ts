@@ -14,9 +14,12 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 const trusted = { url: 'app://app/' } as WebFrameMain;
 const other = { url: 'https://evil.example/' } as WebFrameMain;
 
-function fakeWindow(options: { fullScreen?: boolean; overlayThrows?: boolean } = {}) {
+function fakeWindow(
+  options: { fullScreen?: boolean; simpleFullScreen?: boolean; overlayThrows?: boolean } = {},
+) {
   const listeners = new Map<string, () => void>();
   let fullScreen = options.fullScreen ?? false;
+  let simpleFullScreen = options.simpleFullScreen ?? false;
   const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
   const setTitleBarOverlay = vi.fn<(overlay: TitleBarOverlayOptions) => void>(() => {
     if (options.overlayThrows === true) throw new Error('C:\\secret\\path');
@@ -24,6 +27,7 @@ function fakeWindow(options: { fullScreen?: boolean; overlayThrows?: boolean } =
   const window: ChromeWindow = {
     isDestroyed: () => false,
     isFullScreen: () => fullScreen,
+    isSimpleFullScreen: () => simpleFullScreen,
     setTitleBarOverlay,
     on: (event, listener) => listeners.set(event, listener),
     webContents: { send },
@@ -35,6 +39,10 @@ function fakeWindow(options: { fullScreen?: boolean; overlayThrows?: boolean } =
     emit: (event: string, nowFullScreen: boolean) => {
       fullScreen = nowFullScreen;
       listeners.get(event)?.();
+    },
+    setSimpleFullScreen: (value: boolean) => {
+      simpleFullScreen = value;
+      listeners.get('resize')?.();
     },
   };
 }
@@ -70,6 +78,14 @@ describe('window chrome IPC', () => {
       });
     }
     expect(isFullScreen).not.toHaveBeenCalled();
+  });
+
+  it('Given a macOS simple fullscreen window, Then GET reports fullscreen', async () => {
+    const { invoke } = register('darwin', fakeWindow({ simpleFullScreen: true }).window);
+    expect(await invoke(PLATFORM_IPC.WINDOW_CHROME_GET, trusted)).toMatchObject({
+      ok: true,
+      value: { platform: 'darwin', fullScreen: true },
+    });
   });
 
   it('Given the app frame, Then GET answers the platform, the fullscreen state and the strip height', async () => {
@@ -183,6 +199,16 @@ describe('watchWindowChrome', () => {
         { platform: 'darwin', fullScreen: false, height: TITLE_BAR_HEIGHTS.darwin },
       ],
     ]);
+  });
+
+  it('Given macOS simple fullscreen, Then the resize tells the page each way', () => {
+    const fake = fakeWindow();
+    watchWindowChrome(fake.window, 'darwin');
+    fake.setSimpleFullScreen(true);
+    fake.setSimpleFullScreen(false);
+    expect(
+      fake.send.mock.calls.map(([, chrome]) => (chrome as { fullScreen: boolean }).fullScreen),
+    ).toEqual([true, false]);
   });
 
   it("Given the page's own fullscreen ends inside the window's, Then the strip stays hidden", () => {
