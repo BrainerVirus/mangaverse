@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
-import { act, useState, type ReactNode } from 'react';
+import { act, useState } from 'react';
 import type { CachedPageImageProps } from '@app/cache';
 import { getDefaultReaderSettings, toChapterPageId, type ReaderSettings } from '@app/shared';
 
@@ -26,69 +26,6 @@ vi.mock('@app/cache', () => ({
   prefetchChapterPages: async () => {},
   useCoverCacheContext: () => cacheContext,
 }));
-
-vi.mock('@app/design-system', async () => {
-  const { useId, useReducer } = await import('react');
-  return {
-    Button: () => null,
-    EmptyState: () => null,
-    ErrorState: () => null,
-    GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    LoadingState: () => null,
-    ReaderChrome: ({ currentPage }: { currentPage: number }) => (
-      <output data-testid="chrome-page">{currentPage}</output>
-    ),
-    Sheet: () => null,
-    SheetContent: () => null,
-    SheetHeader: () => null,
-    SheetTitle: () => null,
-    // The sketch and the back pill as plain markup: enough to find them and drive them.
-    PanelSketch: ({ seed, animate = true, revealed = false }: Record<string, unknown>) => (
-      <div
-        data-panel-sketch={String(seed)}
-        data-animate={String(animate)}
-        data-revealed={String(revealed)}
-        aria-hidden="true"
-      />
-    ),
-    ReaderBackPill: ({
-      label,
-      variant = 'pill',
-      onClick,
-    }: {
-      label?: string;
-      variant?: string;
-      onClick?: () => void;
-    }) => {
-      const round = variant === 'round' || label === undefined || label === '';
-      const descriptionId = useId();
-      return (
-        /* The pill's GlassSurface wrapper, so the header sees one child as it does in the app. */
-        <div>
-          <button
-            type="button"
-            aria-label={round ? 'Close reader' : undefined}
-            aria-describedby={round ? undefined : descriptionId}
-            data-variant={round ? 'round' : variant}
-            onClick={onClick}
-          >
-            {round ? null : label}
-          </button>
-          {round ? null : (
-            <span id={descriptionId} className="sr-only">
-              Closes the reader
-            </span>
-          )}
-        </div>
-      );
-    },
-    readingLabel: (series: string | undefined, chapter: string | undefined) =>
-      [series, chapter].filter((part) => part !== undefined && part !== '').join(' · ') ||
-      undefined,
-    useStateReducer: (reducer: (state: unknown, event: unknown) => unknown, initial: unknown) =>
-      useReducer(reducer as never, initial),
-  };
-});
 
 class ResizeObserverStub {
   observe() {}
@@ -200,7 +137,10 @@ function strip(container: HTMLElement): HTMLElement | null {
 }
 
 function shownPage(container: HTMLElement): string | null | undefined {
-  return container.querySelector('[data-testid="chrome-page"]')?.textContent;
+  return container
+    .querySelector('[data-testid="reader-page-number"]')
+    ?.textContent?.split('/')[0]
+    ?.trim();
 }
 
 describe('ReaderScreen first-decode page shape (R6)', () => {

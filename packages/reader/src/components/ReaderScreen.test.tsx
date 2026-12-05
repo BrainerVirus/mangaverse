@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
-import { act, type ComponentProps, type ReactNode } from 'react';
+import { act, type ComponentProps } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 
 const cacheState = vi.hoisted(() => ({
@@ -27,89 +27,6 @@ vi.mock('@app/cache', () => ({
   prefetchChapterPages: vi.fn<() => Promise<void>>(async () => {}),
   useCoverCacheContext: () => cacheState.context,
 }));
-
-vi.mock('@app/design-system', async () => {
-  const { useId, useReducer } = await import('react');
-  return {
-    Button: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => (
-      <button {...props}>{children}</button>
-    ),
-    Dialog: ({ children }: { children: ReactNode }) => <dialog open>{children}</dialog>,
-    DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    DialogHeader: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
-    EmptyState: () => null,
-    ErrorState: ({
-      title,
-      message,
-      onRetry,
-    }: {
-      title: string;
-      message: string;
-      onRetry?: () => void;
-    }) => (
-      <div>
-        <span>{title}</span>
-        <span>{message}</span>
-        {onRetry ? <button onClick={onRetry}>Retry</button> : null}
-      </div>
-    ),
-    GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    Skeleton: ({ className, ...props }: { className?: string } & Record<string, unknown>) => (
-      <div className={className} {...props} />
-    ),
-    ReaderChrome: () => null,
-    Sheet: () => null,
-    SheetContent: () => null,
-    SheetHeader: () => null,
-    SheetTitle: () => null,
-    // The sketch and the back pill as plain markup: enough to find them and drive them.
-    PanelSketch: ({ seed, animate = true, revealed = false }: Record<string, unknown>) => (
-      <div
-        data-panel-sketch={String(seed)}
-        data-animate={String(animate)}
-        data-revealed={String(revealed)}
-        aria-hidden="true"
-      />
-    ),
-    ReaderBackPill: ({
-      label,
-      variant = 'pill',
-      onClick,
-    }: {
-      label?: string;
-      variant?: string;
-      onClick?: () => void;
-    }) => {
-      const round = variant === 'round' || label === undefined || label === '';
-      const descriptionId = useId();
-      return (
-        /* The pill's GlassSurface wrapper, so the header sees one child as it does in the app. */
-        <div>
-          <button
-            type="button"
-            aria-label={round ? 'Close reader' : undefined}
-            aria-describedby={round ? undefined : descriptionId}
-            data-variant={round ? 'round' : variant}
-            onClick={onClick}
-          >
-            {round ? null : label}
-          </button>
-          {round ? null : (
-            <span id={descriptionId} className="sr-only">
-              Closes the reader
-            </span>
-          )}
-        </div>
-      );
-    },
-    readingLabel: (series: string | undefined, chapter: string | undefined) =>
-      [series, chapter].filter((part) => part !== undefined && part !== '').join(' · ') ||
-      undefined,
-    useStateReducer: (reducer: (state: unknown, event: unknown) => unknown, initial: unknown) =>
-      useReducer(reducer as never, initial),
-  };
-});
 
 class ResizeObserverStub {
   observe() {}
@@ -211,9 +128,9 @@ function renderScreen(overrides: Partial<ComponentProps<typeof ReaderScreen>> = 
   return { root, container };
 }
 
-function buttonNamed(container: HTMLElement, name: string): HTMLButtonElement | undefined {
+function buttonNamed(scope: ParentNode, name: string): HTMLButtonElement | undefined {
   // The accessible name: an aria-label (the round exit's "Close reader") wins over the text.
-  return [...container.querySelectorAll('button')].find(
+  return [...scope.querySelectorAll('button')].find(
     (button) => (button.getAttribute('aria-label') ?? button.textContent) === name,
   ) as HTMLButtonElement | undefined;
 }
@@ -449,9 +366,9 @@ describe('ReaderScreen close and chapter transition', () => {
     pressKey('End');
     pressKey('ArrowRight');
 
-    const dialog = container.querySelector('dialog');
+    const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Chapter complete');
-    act(() => buttonNamed(container, 'Read next chapter')?.click());
+    act(() => buttonNamed(document, 'Read next chapter')?.click());
     expect(onNextChapter).toHaveBeenCalledTimes(1);
 
     act(() => root.unmount());
@@ -463,10 +380,10 @@ describe('ReaderScreen close and chapter transition', () => {
     pressKey('End');
     pressKey('ArrowRight');
 
-    expect(container.querySelector('dialog')?.textContent).toContain(
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
       'You reached the last available chapter.',
     );
-    expect(buttonNamed(container, 'Read next chapter')).toBeUndefined();
+    expect(buttonNamed(document, 'Read next chapter')).toBeUndefined();
 
     act(() => root.unmount());
     container.remove();

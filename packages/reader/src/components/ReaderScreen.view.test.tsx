@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
-import { act, type ReactNode } from 'react';
+import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import type { ReaderSettings } from '@app/shared';
 
@@ -21,67 +21,6 @@ vi.mock('@app/cache', () => ({
   prefetchChapterPages: vi.fn<() => Promise<void>>(async () => {}),
   useCoverCacheContext: () => null,
 }));
-
-vi.mock('@app/design-system', async () => {
-  const { useId, useReducer } = await import('react');
-  return {
-    Button: () => null,
-    EmptyState: () => null,
-    ErrorState: () => null,
-    GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    Skeleton: () => null,
-    ReaderChrome: () => null,
-    Sheet: () => null,
-    SheetContent: () => null,
-    SheetHeader: () => null,
-    SheetTitle: () => null,
-    // The sketch and the back pill as plain markup: enough to find them and drive them.
-    PanelSketch: ({ seed, animate = true, revealed = false }: Record<string, unknown>) => (
-      <div
-        data-panel-sketch={String(seed)}
-        data-animate={String(animate)}
-        data-revealed={String(revealed)}
-        aria-hidden="true"
-      />
-    ),
-    ReaderBackPill: ({
-      label,
-      variant = 'pill',
-      onClick,
-    }: {
-      label?: string;
-      variant?: string;
-      onClick?: () => void;
-    }) => {
-      const round = variant === 'round' || label === undefined || label === '';
-      const descriptionId = useId();
-      return (
-        /* The pill's GlassSurface wrapper, so the header sees one child as it does in the app. */
-        <div>
-          <button
-            type="button"
-            aria-label={round ? 'Close reader' : undefined}
-            aria-describedby={round ? undefined : descriptionId}
-            data-variant={round ? 'round' : variant}
-            onClick={onClick}
-          >
-            {round ? null : label}
-          </button>
-          {round ? null : (
-            <span id={descriptionId} className="sr-only">
-              Closes the reader
-            </span>
-          )}
-        </div>
-      );
-    },
-    readingLabel: (series: string | undefined, chapter: string | undefined) =>
-      [series, chapter].filter((part) => part !== undefined && part !== '').join(' · ') ||
-      undefined,
-    useStateReducer: (reducer: (state: unknown, event: unknown) => unknown, initial: unknown) =>
-      useReducer(reducer as never, initial),
-  };
-});
 
 const resizeCallbacks: ResizeObserverCallback[] = [];
 
