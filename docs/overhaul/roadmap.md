@@ -15,6 +15,8 @@ tracked on [GitHub](https://github.com/BrainerVirus/mangaverse/milestones) under
 | 8   | Web                   | 10      | Invite-only website with gateway and offline PWA             | Gateway test; legal advice    |
 
 Milestones 3 and 4 can run in parallel, and concept screens for milestone 7 can start at any time.
+Milestone 5's current delivery order and exit proofs are in
+[reader-first-plan.md](reader-first-plan.md); it defers to this table for every other milestone.
 
 ## Rules for every milestone
 

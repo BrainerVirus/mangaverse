@@ -1,3 +1,7 @@
+/* Declares the ui-sdk cascade layer before every other layer, so app styles and
+   Tailwind utilities win over the behavior layer. Do not import its web.css:
+   the app's tokens and motion presets are authoritative. */
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 /* The UI faces ship with the app: fontsource bundles the woff2 files and their @font-face
