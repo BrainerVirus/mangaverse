@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ReaderBackPill } from '../components/reader-back-pill.js';
-import { readingLabel } from '../components/reading-label.js';
+import { ReaderBackPill, readingLabel } from './index.js';
 
 describe('ReaderBackPill', () => {
   afterEach(cleanup);

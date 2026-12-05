@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
+import { createReaderDataPorts } from '@/features/reader';
 import {
   READER_SETTINGS_MUTATION_SCOPE,
   saveReaderSettingsPatch,
@@ -16,13 +17,12 @@ import { libraryQueryKeys } from '@/features/library';
 import type { ReaderSettings, ReaderSettingsOverride } from '@app/shared';
 import {
   applyReaderSettingsChange,
-  fetchReaderPage,
-  persistReaderProgress,
-  ReaderScreen,
   readerQueryKeys,
   type ReaderPageData,
+  type ReaderProgressEvent,
   type ReaderSettingsScope,
-} from '@app/reader';
+} from '@app/reader/core';
+import { ReaderScreen } from '@app/reader/react';
 import { toChapterId, type ChapterId } from '@app/shared';
 import {
   useLocalDb,
@@ -171,6 +171,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   const chapterId = toChapterId(chapterIdParam);
   const queryClient = useQueryClient();
   const db = useLocalDb();
+  const ports = useMemo(() => (db === null ? null : createReaderDataPorts(db)), [db]);
   const dbStatus = useLocalDbStatus();
   const retryDb = useLocalDbRetry();
   const reportPersistenceError = useReportPersistenceError();
@@ -183,8 +184,8 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
     // Local-first: the reader renders SQLite only. Provider pages arrive through
     // the hydration command below, never from the read that gates the surface.
     // A chapter that is not on this device is `null`, never undefined.
-    queryFn: async () => (await fetchReaderPage(db!, chapterId)) ?? null,
-    enabled: dbStatus === 'ready' && db !== null,
+    queryFn: async () => (await ports!.pageSource(chapterId)) ?? null,
+    enabled: dbStatus === 'ready' && ports !== null,
     // Progress and chapter data change behind the reader's back (checkpoint on
     // leave, another tab); a cached mount must never show a stale page.
     staleTime: 0,
@@ -342,9 +343,9 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   // query stays stale, and page turns would otherwise re-walk the cache.
   const markedLibraryStale = useRef(false);
   const handlePersistProgress = useCallback(
-    (event: Parameters<typeof persistReaderProgress>[1]) => {
-      if (db === null) return;
-      void persistReaderProgress(db, event).then(
+    (event: ReaderProgressEvent) => {
+      if (ports === null) return;
+      void ports.progressStore(event).then(
         () => {
           // `refetchType: 'none'` marks stale without pulling the library back
           // into the reader; the library route refetches when it mounts again.
@@ -363,7 +364,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         },
       );
     },
-    [db, queryClient, reportPersistenceError],
+    [ports, queryClient, reportPersistenceError],
   );
 
   const handleRetry = useCallback(() => {

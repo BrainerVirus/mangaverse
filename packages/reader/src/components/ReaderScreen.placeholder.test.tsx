@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, type ReactNode } from 'react';
-import type { CachedPageImageProps } from '@app/cache';
+import type { CachedPageImageProps } from '../ui/CachedPageImage.js';
 import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 import { getDefaultReaderSettings, toChapterPageId, type ReaderSettings } from '@app/shared';
 
@@ -10,12 +10,14 @@ const images = vi.hoisted(() => [] as CachedPageImageProps[]);
 // One identity for the whole file: the prefetch effect keys on the context.
 const cacheContext = vi.hoisted(() => ({ db: {}, adapter: {}, cacheLimitBytes: 1024 }));
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   // A page whose image never arrives: the box keeps its placeholder.
   CachedPageImage: (props: CachedPageImageProps) => {
     images.push(props);
     return null;
   },
+}));
+vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
@@ -53,8 +55,8 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 /** Every element reports this box: the reader surface and the strip's scroller alike. */
 const viewport = { width: 1280, height: 800 };

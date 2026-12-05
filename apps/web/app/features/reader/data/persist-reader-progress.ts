@@ -1,7 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import type { ChapterId, MangaId } from '@app/shared';
-import { createProgressEvent } from './progress.js';
-import type { ReaderProgressEvent } from './types.js';
+import type { ReaderProgressEvent } from '@app/reader/core';
 
 /**
  * Per-chapter write chains serialize this tab's writes. The SQLite upserts
@@ -96,13 +95,4 @@ export async function persistReaderProgress(
     run.catch(() => undefined),
   );
   return run;
-}
-
-export function buildProgressEvent(
-  chapterId: string,
-  mangaId: string,
-  pageIndex: number,
-  totalPages: number,
-): ReaderProgressEvent {
-  return createProgressEvent(chapterId, mangaId, pageIndex, totalPages);
 }

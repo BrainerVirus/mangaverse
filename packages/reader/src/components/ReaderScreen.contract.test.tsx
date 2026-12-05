@@ -10,8 +10,10 @@ import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
  * contract tests render the real Sheet, EmptyState and ReaderChrome, so a
  * regression in the shared components reaches the reader tests.
  */
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: () => null,
+}));
+vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
@@ -51,8 +53,8 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;

@@ -2,18 +2,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
-import type { CachedPageImageProps } from '@app/cache';
+import type { CachedPageImageProps } from '../ui/CachedPageImage.js';
 import { getDefaultReaderSettings, toChapterPageId, type ReaderSettings } from '@app/shared';
 
 const images = vi.hoisted(() => new Map<number, CachedPageImageProps>());
 // One identity for the whole file: the prefetch effect keys on the context.
 const cacheContext = vi.hoisted(() => ({ db: {}, adapter: {}, cacheLimitBytes: 1024 }));
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: (props: CachedPageImageProps) => {
     images.set(props.pageIndex, props);
     return null;
   },
+}));
+vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
@@ -55,9 +57,9 @@ import {
   applyPageShapeDecision,
   resolveAutoStripSwitch,
   type ReaderPageMeasurement,
-} from '../measured-page-shape.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+} from '../core/measured-page-shape.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 function buildData(
   patch: Partial<ReaderSettings> = {},

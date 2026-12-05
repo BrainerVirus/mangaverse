@@ -6,8 +6,8 @@ import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import type { CoverCacheContextValue } from '@app/cache';
 
 import { useChapterPrefetch } from './use-chapter-cache.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 const mocks = vi.hoisted(() => ({
   holdReaderLocks: vi.fn<(chapter: unknown) => () => void>(() => vi.fn<() => void>()),

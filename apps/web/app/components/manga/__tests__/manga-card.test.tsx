@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
-import { MangaCard } from '../components/manga-card.js';
+import { MangaCard } from '../manga-card.js';
 import type {
   MangaId,
   ProviderMappingId,
@@ -30,6 +31,24 @@ const createMockManga = (overrides: Partial<MangaIdentity> = {}): MangaIdentity 
   defaultProviderMappingId: 'provider-map-1' as ProviderMappingId,
   merged: false,
   ...overrides,
+});
+
+describe('MangaCard source label', () => {
+  const mappedManga = createMockManga();
+  const providerId = 'test-provider';
+
+  it('Given a provider display name, Then the card shows it instead of the raw id', () => {
+    const html = renderToStaticMarkup(<MangaCard manga={mappedManga} sourceLabel="MangaDex" />);
+
+    expect(html).toContain('MangaDex');
+    expect(html).not.toContain(providerId);
+  });
+
+  it('Given no registered provider name, Then the card prints no raw id', () => {
+    const html = renderToStaticMarkup(<MangaCard manga={mappedManga} />);
+
+    expect(html).not.toContain(providerId);
+  });
 });
 
 describe('MangaCard', () => {

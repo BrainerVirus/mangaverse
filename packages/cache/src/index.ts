@@ -60,15 +60,8 @@ export {
   type CoverCacheContextValue,
 } from './components/CoverCacheProvider.js';
 
-export {
-  CachedCoverImage,
-  CachedMangaCardCover,
-  getDefaultProviderId,
-  type CachedCoverImageProps,
-  type CachedMangaCardCoverProps,
-} from './components/CachedCoverImage.js';
-
-export { CachedMangaCard } from './components/CachedMangaCard.js';
+export { useCoverObjectUrl } from './components/use-cover-object-url.js';
+export { getDefaultProviderId } from './cover-provider.js';
 
 export {
   createPageDecodePool,
@@ -87,8 +80,4 @@ export {
   type PageObjectUrlInput,
 } from './page-object-url-registry.js';
 
-export {
-  CachedPageImage,
-  type CachedPageImageMetric,
-  type CachedPageImageProps,
-} from './components/CachedPageImage.js';
+export { usePageObjectUrl, type CachedPageImageMetric } from './components/use-page-object-url.js';

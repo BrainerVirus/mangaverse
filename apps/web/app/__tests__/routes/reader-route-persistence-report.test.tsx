@@ -57,13 +57,11 @@ vi.mock('../../queries/provider-query-options.js', () => ({
 }));
 
 let screenProps: Record<string, unknown> = {};
-vi.mock('@app/reader', () => ({
+vi.mock('@app/reader/core', () => ({
   applyPageShapeDecision: (data: unknown) => data,
   isUsableMeasurement: () => false,
   pageHasSize: () => false,
   resolveAutoStripSwitch: () => undefined,
-  fetchReaderPage,
-  persistReaderProgress,
   readerQueryKeys: {
     chapter: (id: string) => ['reader', 'chapter', id],
     chapterHydration: (id: string) => ['reader', 'chapter-hydration', id],
@@ -87,11 +85,15 @@ vi.mock('@app/reader', () => ({
         : { globalSettings: { ...data.globalSettings, ...patch }, titleOverrides }),
     };
   },
+}));
+vi.mock('@app/reader/react', () => ({
   ReaderScreen: (props: Record<string, unknown>) => {
     screenProps = props;
     return null;
   },
 }));
+vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
+vi.mock('@/features/reader/data/persist-reader-progress.js', () => ({ persistReaderProgress }));
 
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',

@@ -6,11 +6,11 @@ import {
   DialogHeader,
   DialogTitle,
   GlassSurface,
-  ReaderBackPill,
-  ReaderChrome,
 } from '@app/design-system';
+import { ReaderBackPill } from '../ui/reader-back-pill.js';
+import { ReaderChrome } from '../ui/reader-chrome.js';
 import type { ReaderSettings } from '@app/shared';
-import type { ReaderMetricsSnapshot } from '../reader-metrics.js';
+import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import { ReaderSettingsSheet, type ReaderSettingsChangeHandler } from './reader-settings-sheet.js';
 
 export interface ReaderOverlaysProps {

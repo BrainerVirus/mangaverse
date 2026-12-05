@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import { useReaderSession } from './use-reader-session.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 const VIEWPORT = { width: 800, height: 600, orientation: 'portrait' } as const;
 

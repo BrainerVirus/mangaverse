@@ -5,8 +5,10 @@ import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import type { ReaderSettings } from '@app/shared';
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: () => null,
+}));
+vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
@@ -58,8 +60,8 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 const VIEWPORT_RECT = {
   width: 800,

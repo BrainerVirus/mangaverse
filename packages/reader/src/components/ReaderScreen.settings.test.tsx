@@ -9,13 +9,13 @@ import {
   type ReaderSettingsOverride,
 } from '@app/shared';
 
+vi.mock('../ui/CachedPageImage.js', () => ({ CachedPageImage: () => null }));
 vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
     dispose: () => {},
   }),
-  CachedPageImage: () => null,
   holdReaderLocks: vi.fn<(chapter: unknown) => () => void>(() => () => {}),
   evictCacheToLimit: vi.fn<() => Promise<{ evictedCount: number }>>(async () => ({
     evictedCount: 0,
@@ -57,10 +57,10 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { applyReaderSettingsChange } from '../reader-settings-change.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import type { ReaderSettingsScope } from '../types.js';
+import { applyReaderSettingsChange } from '../core/reader-settings-change.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import type { ReaderSettingsScope } from '../core/types.js';
 
 type Change = { readonly patch: Partial<ReaderSettings>; readonly scope: ReaderSettingsScope };
 

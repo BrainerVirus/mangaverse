@@ -358,9 +358,7 @@ function classRule({ check, files }) {
   };
 }
 
-const APPS_AND_NON_READER = (file) =>
-  !/(^|\/)packages\/reader\//.test(file) &&
-  !/(^|\/)packages\/design-system\/src\/components\/reader-/.test(file);
+const APPS_AND_NON_READER = (file) => !/(^|\/)packages\/reader\//.test(file);
 
 // Feature code: the places a panel is composed from primitives, as opposed to the primitives.
 const CONSUMER_FILE = /(^|\/)(apps|packages\/extensions)\//;

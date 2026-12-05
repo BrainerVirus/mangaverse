@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPageDecodePool, type CoverCacheContextValue, type PageDecodePool } from '@app/cache';
 
-import { createPreloadPlan } from '../preload.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import { resolveScrollPreloadAhead } from '../scroll-layout.js';
+import { createPreloadPlan } from '../core/preload.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import { resolveScrollPreloadAhead } from '../core/scroll-layout.js';
 
 const DECODE_AHEAD_WINDOW = 6;
 const DECODE_AHEAD_LOW_MEMORY_WINDOW = 2;

@@ -4,8 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: () => null,
+}));
+vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
@@ -45,10 +47,10 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import { computeScrollTargetTop } from '../scroll-navigation.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import type { ScrollPageMetric } from '../scroll-layout.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import { computeScrollTargetTop } from '../core/scroll-navigation.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import type { ScrollPageMetric } from '../core/scroll-layout.js';
 
 const PAGE_COUNT = 37;
 const PAGE_HEIGHT = 500;

@@ -2,16 +2,7 @@ import type { ReactNode } from 'react';
 import { Button, cn } from '@app/design-system';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
-import { useCoverCacheContext } from './CoverCacheProvider.js';
-import { usePageObjectUrl } from './use-page-object-url.js';
-
-export interface CachedPageImageMetric {
-  readonly status: 'loaded' | 'failed';
-  /** From the cache/network lookup to the decoded image (or its failure). */
-  readonly durationMs: number;
-  readonly fromCache: boolean;
-  readonly byteSize: number;
-}
+import { useCoverCacheContext, usePageObjectUrl, type CachedPageImageMetric } from '@app/cache';
 
 export interface CachedPageImageProps {
   readonly providerId: ProviderId | string;

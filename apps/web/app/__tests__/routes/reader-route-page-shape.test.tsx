@@ -5,8 +5,7 @@ import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getDefaultReaderSettings, toChapterPageId, type ReaderSettings } from '@app/shared';
 import type * as RouterModule from '@tanstack/react-router';
-import type * as ReaderModule from '@app/reader';
-import type { ReaderPageData, ReaderPageMeasurement } from '@app/reader';
+import type { ReaderPageData, ReaderPageMeasurement } from '@app/reader/core';
 
 const { fetchReaderPage, updateChapterPageDimensions } = vi.hoisted(() => ({
   fetchReaderPage: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -35,14 +34,13 @@ vi.mock('../../queries/provider-query-options.js', () => ({
   ensureProviderChapterPages: vi.fn<() => Promise<void>>(async () => {}),
 }));
 // The Auto switch and its merge are the reader's own; only the screen is a stand-in.
-vi.mock('@app/reader', async (importOriginal) => ({
-  ...(await importOriginal<typeof ReaderModule>()),
-  fetchReaderPage,
+vi.mock('@app/reader/react', () => ({
   ReaderScreen: (props: Record<string, unknown>) => {
     screenProps = props;
     return null;
   },
 }));
+vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',
   saveReaderSettingsPatch: vi.fn<() => Promise<void>>(async () => {}),
@@ -55,7 +53,7 @@ vi.mock('@app/db', () => ({
   markPreviousChaptersCompleted: vi.fn<() => Promise<unknown>>(async () => ({ ok: true })),
 }));
 
-import { readerQueryKeys, toReaderEngineSettings } from '@app/reader';
+import { readerQueryKeys, toReaderEngineSettings } from '@app/reader/core';
 import { Route } from '@/routes/reader.$chapterId.js';
 import { PAGE_DIMENSIONS_WRITE_DELAY_MS } from '@/lib/use-reader-page-shape.js';
 

@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
-import { resolveKeyboardAction, resolveWheelAction } from '../navigation.js';
-import { computeScrollTargetTop, resolveVerticalNavigationTarget } from '../scroll-navigation.js';
-import { applyPinchZoom, clampZoomTransform } from '../zoom.js';
+import { resolveKeyboardAction, resolveWheelAction } from '../core/navigation.js';
+import {
+  computeScrollTargetTop,
+  resolveVerticalNavigationTarget,
+} from '../core/scroll-navigation.js';
+import { applyPinchZoom, clampZoomTransform } from '../core/zoom.js';
 import type { ReaderZoomController } from './use-reader-zoom.js';
 import { measureZoomBox } from './zoom-box.js';
-import type { ReaderNavigationAction, ReaderSessionInput } from '../types.js';
+import type { ReaderNavigationAction, ReaderSessionInput } from '../core/types.js';
 import type { ReaderScrollViewHandle } from './ReaderScrollView.js';
 
 /**

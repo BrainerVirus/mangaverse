@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { CachedMangaCard } from '@app/cache';
+import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { librarySourceLabel } from '@app/shared';
 import type { MangaId, MangaIdentity } from '@app/shared';

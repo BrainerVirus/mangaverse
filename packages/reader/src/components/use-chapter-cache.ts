@@ -7,10 +7,10 @@ import {
   prefetchChapterPages,
   type CoverCacheContextValue,
 } from '@app/cache';
-import { formatUnavailableOfflinePages } from '../offline-pages.js';
-import { createPreloadPlan } from '../preload.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import { resolveScrollPreloadAhead } from '../scroll-layout.js';
+import { formatUnavailableOfflinePages } from '../core/offline-pages.js';
+import { createPreloadPlan } from '../core/preload.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import { resolveScrollPreloadAhead } from '../core/scroll-layout.js';
 
 /**
  * A rejected reader lock leaves this tab invisible to other tabs' eviction

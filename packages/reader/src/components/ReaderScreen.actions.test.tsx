@@ -5,6 +5,27 @@ import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import type { ReaderSettings } from '@app/shared';
 
+vi.mock('../ui/CachedPageImage.js', () => ({
+  CachedPageImage: (props: {
+    imageRendering?: string;
+    onMetric?: (metric: {
+      status: 'loaded';
+      fromCache: boolean;
+      durationMs: number;
+      byteSize: number;
+    }) => void;
+  }) => (
+    <div data-testid="page-image" data-image-rendering={props.imageRendering}>
+      <button
+        onClick={() =>
+          props.onMetric?.({ status: 'loaded', fromCache: true, durationMs: 5, byteSize: 100 })
+        }
+      >
+        Page loaded
+      </button>
+    </div>
+  ),
+}));
 vi.mock('@app/cache', () => {
   const context = { db: {}, adapter: {} };
   return {
@@ -13,25 +34,6 @@ vi.mock('@app/cache', () => {
       snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),
       dispose: () => {},
     }),
-    CachedPageImage: (props: {
-      imageRendering?: string;
-      onMetric?: (metric: {
-        status: 'loaded';
-        fromCache: boolean;
-        durationMs: number;
-        byteSize: number;
-      }) => void;
-    }) => (
-      <div data-testid="page-image" data-image-rendering={props.imageRendering}>
-        <button
-          onClick={() =>
-            props.onMetric?.({ status: 'loaded', fromCache: true, durationMs: 5, byteSize: 100 })
-          }
-        >
-          Page loaded
-        </button>
-      </div>
-    ),
     holdReaderLocks: vi.fn<(chapter: unknown) => () => void>(() => () => {}),
     evictCacheToLimit: vi.fn<() => Promise<{ evictedCount: number; failedBuckets: string[] }>>(
       async () => ({ evictedCount: 0, failedBuckets: [] }),
@@ -79,8 +81,8 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 
 function buildData(
   overrides: Partial<ReaderSettings> = {},

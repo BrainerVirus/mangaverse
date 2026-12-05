@@ -4,8 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { getDefaultReaderSettings } from '@app/shared';
 import type { KeyboardShortcut } from '@app/shared';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ReaderNavigationAction, ReaderSessionInput } from '../types.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ReaderNavigationAction, ReaderSessionInput } from '../core/types.js';
 import { useReaderKeyboard } from './use-reader-listeners.js';
 
 const sessionInput: ReaderSessionInput = {

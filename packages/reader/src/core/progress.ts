@@ -23,6 +23,15 @@ export function createProgressEvent(
   };
 }
 
+export function buildProgressEvent(
+  chapterId: string,
+  mangaId: string,
+  pageIndex: number,
+  totalPages: number,
+): ReaderProgressEvent {
+  return createProgressEvent(chapterId, mangaId, pageIndex, totalPages);
+}
+
 export interface UnmountCheckpointPolicy {
   initialPageIndex: number;
   lifetimeMs: number;

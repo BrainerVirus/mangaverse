@@ -1,11 +1,12 @@
 /* oxlint-disable shadcn/no-inline-styles -- the stage colour is the reader's own setting, a runtime value that cannot be a static class. */
 import type { CSSProperties } from 'react';
-import { ReaderBackPill, readingLabel } from '@app/design-system';
-import { resolvePagedFitInput } from '../page-fit.js';
-import { pendingVisiblePages } from '../pending-pages.js';
-import type { ReaderPageData } from '../reader-page-data.js';
+import { ReaderBackPill } from '../ui/reader-back-pill.js';
+import { readingLabel } from '../ui/reading-label.js';
+import { resolvePagedFitInput } from '../core/page-fit.js';
+import { pendingVisiblePages } from '../core/pending-pages.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
 import { readerStageTone } from '../stage-tone.js';
-import type { ReaderSessionInput, ReaderState } from '../types.js';
+import type { ReaderSessionInput, ReaderState } from '../core/types.js';
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
 import { ReaderScrollLayer } from './ReaderScrollLayer.js';
 

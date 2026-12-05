@@ -3,9 +3,9 @@ import {
   createProgressEvent,
   shouldCheckpointOnUnmount,
   shouldPersistProgress,
-} from '../progress.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import type { ReaderProgressEvent, ReaderState } from '../types.js';
+} from '../core/progress.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import type { ReaderProgressEvent, ReaderState } from '../core/types.js';
 
 const PROGRESS_DEBOUNCE_MS = 750;
 

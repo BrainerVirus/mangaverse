@@ -1,8 +1,10 @@
 import type { AppDrizzleDb } from '@app/db';
 import type { ChapterId } from '@app/shared';
-import { mapChapterToReaderChapter } from './map-chapter.js';
-import type { ReaderPageData } from './reader-page-data.js';
-import { toReaderEngineSettings } from './to-reader-engine-settings.js';
+import {
+  mapChapterToReaderChapter,
+  toReaderEngineSettings,
+  type ReaderPageData,
+} from '@app/reader/core';
 
 export async function fetchReaderPage(
   db: AppDrizzleDb,

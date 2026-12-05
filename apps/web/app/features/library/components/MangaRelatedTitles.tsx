@@ -1,4 +1,4 @@
-import { CachedMangaCard } from '@app/cache';
+import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import { EmptyNote, ErrorState, LoadingState } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
 

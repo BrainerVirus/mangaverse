@@ -1,7 +1,6 @@
 import * as React from 'react';
-import { DURATION, CSS_EASING } from '../motion/index.js';
-import { cn } from '../lib/cn.js';
-import { GlassSurface } from './glass-surface.js';
+import { cn, GlassSurface, useStateReducer } from '@app/design-system';
+import { DURATION, CSS_EASING } from '@app/design-system/motion';
 
 type ReaderProgressStyle = React.CSSProperties & {
   [variable: `--${string}`]: string | number | undefined;
@@ -26,6 +25,35 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+interface RailPointerState {
+  readonly scrubbing: boolean;
+  readonly hovering: boolean;
+  readonly hoverValue: number;
+  readonly hoverX: number;
+}
+
+type RailPointerEvent =
+  | { readonly type: 'move' | 'start'; readonly value: number; readonly x: number }
+  | { readonly type: 'hover'; readonly hovering: boolean }
+  | { readonly type: 'end' };
+
+function reduceRailPointer(state: RailPointerState, event: RailPointerEvent): RailPointerState {
+  switch (event.type) {
+    case 'start':
+      return { ...state, scrubbing: true, hoverValue: event.value, hoverX: event.x };
+    case 'move':
+      return state.hoverValue === event.value && state.hoverX === event.x
+        ? state
+        : { ...state, hoverValue: event.value, hoverX: event.x };
+    case 'hover':
+      return state.hovering === event.hovering ? state : { ...state, hovering: event.hovering };
+    case 'end':
+      return { ...state, scrubbing: false };
+    default:
+      return state;
+  }
+}
+
 /**
  * Reader progress rail: a filled, rounded track with a draggable thumb and an
  * optional hover/drag preview (YouTube-style scrubber). The fill and thumb move
@@ -44,10 +72,10 @@ export function ReaderProgressRail({
   ariaLabel = 'Page slider',
 }: ReaderProgressRailProps) {
   const trackRef = React.useRef<HTMLDivElement>(null);
-  const [scrubbing, setScrubbing] = React.useState(false);
-  const [hovering, setHovering] = React.useState(false);
-  const [hoverValue, setHoverValue] = React.useState(value);
-  const [hoverX, setHoverX] = React.useState(0);
+  const [{ scrubbing, hovering, hoverValue, hoverX }, dispatchPointer] = useStateReducer(
+    reduceRailPointer,
+    { scrubbing: false, hovering: false, hoverValue: value, hoverX: 0 },
+  );
   // Pointer moves fire faster than frames; one preview/commit per frame is
   // everything the reader can show, so moves queue and the frame loops over
   // the latest position only.
@@ -91,10 +119,9 @@ export function ReaderProgressRail({
     pendingRef.current = null;
     if (pending === null) return;
     const { next, x } = valueFromClientX(pending.clientX);
-    setHoverValue(next);
-    setHoverX(x);
+    dispatchPointer({ type: 'move', value: next, x });
     if (pending.commit) commit(next);
-  }, [commit, valueFromClientX]);
+  }, [commit, dispatchPointer, valueFromClientX]);
 
   const queuePointer = React.useCallback(
     (clientX: number, commitValue: boolean) => {
@@ -121,13 +148,11 @@ export function ReaderProgressRail({
       // turned elsewhere (keyboard, tap, scroll) can be scrubbed back to.
       committedRef.current = value;
       const { next, x } = valueFromClientX(event.clientX);
-      setScrubbing(true);
-      setHoverValue(next);
-      setHoverX(x);
+      dispatchPointer({ type: 'start', value: next, x });
       onScrubStart?.();
       commit(next);
     },
-    [commit, onScrubStart, value, valueFromClientX],
+    [commit, dispatchPointer, onScrubStart, value, valueFromClientX],
   );
 
   const handlePointerMove = React.useCallback(
@@ -146,10 +171,10 @@ export function ReaderProgressRail({
       // The release position always wins, even if its frame never ran.
       flushPending();
       rectRef.current = null;
-      setScrubbing(false);
+      dispatchPointer({ type: 'end' });
       onScrubEnd?.();
     },
-    [flushPending, onScrubEnd, scrubbing],
+    [dispatchPointer, flushPending, onScrubEnd, scrubbing],
   );
 
   const handleKeyDown = React.useCallback(
@@ -214,11 +239,11 @@ export function ReaderProgressRail({
         onPointerCancel={endScrub}
         onPointerEnter={(event) => {
           rectRef.current = event.currentTarget.getBoundingClientRect();
-          setHovering(true);
+          dispatchPointer({ type: 'hover', hovering: true });
         }}
         onPointerLeave={() => {
           rectRef.current = null;
-          setHovering(false);
+          dispatchPointer({ type: 'hover', hovering: false });
         }}
         onKeyDown={handleKeyDown}
       >

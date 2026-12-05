@@ -8,7 +8,13 @@ import {
   type PageObjectUrlInput as RegistryPageObjectUrlInput,
 } from '../page-object-url-registry.js';
 import type { CoverCacheContextValue } from './CoverCacheProvider.js';
-import type { CachedPageImageMetric } from './CachedPageImage.js';
+export interface CachedPageImageMetric {
+  readonly status: 'loaded' | 'failed';
+  /** From the cache/network lookup to the decoded image (or its failure). */
+  readonly durationMs: number;
+  readonly fromCache: boolean;
+  readonly byteSize: number;
+}
 
 export interface PageObjectUrlInput {
   readonly context: CoverCacheContextValue | null;

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
   buildPageBlobKey,
@@ -9,9 +10,8 @@ import {
 import { createSqlJsHarness } from '@app/db/testing';
 import { err, ok } from '@app/shared';
 
-import { formatUnavailableOfflinePages } from './offline-pages.js';
+import { formatUnavailableOfflinePages } from '@app/reader/core';
 
-const PAGES = [0, 1, 2, 3, 4];
 const CHAPTER = { providerId: 'mangadex', mangaId: 'dev-md-abc', chapterId: 'chapter-1' };
 
 function createAdapter(
@@ -41,23 +41,6 @@ function createAdapter(
 }
 
 describe('formatUnavailableOfflinePages', () => {
-  it('Given a fully cached chapter, When formatting, Then there is nothing to report', () => {
-    expect(formatUnavailableOfflinePages(PAGES, PAGES)).toBeNull();
-    expect(formatUnavailableOfflinePages(PAGES, [])).not.toBeNull();
-  });
-
-  it('Given one uncached page, When formatting, Then it is named in the reader numbering', () => {
-    expect(formatUnavailableOfflinePages(PAGES, [0, 1, 3, 4])).toBe(
-      'Offline: page 3 is not saved locally.',
-    );
-  });
-
-  it('Given several uncached pages, When formatting, Then every one is listed in order', () => {
-    expect(formatUnavailableOfflinePages(PAGES, [1, 2])).toBe(
-      'Offline: pages 1, 4 and 5 are not saved locally.',
-    );
-  });
-
   it('Given a chapter evicted with a failed blob delete, When formatting offline, Then every page is named', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createAdapter(

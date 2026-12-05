@@ -1,6 +1,5 @@
 import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
-import { cn } from '../lib/cn.js';
-import { Badge } from './ui/badge.js';
+import { Badge, cn } from '@app/design-system';
 
 export interface MangaCardProps {
   manga: MangaIdentity;

@@ -18,6 +18,8 @@ vi.mock('@app/design-system/motion', () => ({
 
 vi.mock('@app/design-system', () => ({
   cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
+}));
+vi.mock('@/components/manga/manga-card.js', () => ({
   MangaCard: ({
     manga,
     onClick,

@@ -32,7 +32,7 @@ import {
   shouldPersistProgress,
   // Diagnostics
   createReaderDiagnostics,
-} from './index';
+} from './index.js';
 
 describe('public API', () => {
   it('should export READER_ERROR_CODES as runtime constant', () => {

@@ -175,9 +175,6 @@
   "packages/cache/src/blob-writes.ts": {
     "no-try-catch": 1
   },
-  "packages/cache/src/components/CachedCoverImage.tsx": {
-    "no-use-state": 3
-  },
   "packages/cache/src/components/use-page-object-url.ts": {
     "no-use-state": 4
   },
@@ -204,9 +201,6 @@
   },
   "packages/db/src/repositories/library.ts": {
     "no-try-catch": 1
-  },
-  "packages/design-system/src/components/reader-progress-rail.tsx": {
-    "no-use-state": 4
   },
   "packages/extensions-sdk/src/contract-tests.ts": {
     "no-try-catch": 1

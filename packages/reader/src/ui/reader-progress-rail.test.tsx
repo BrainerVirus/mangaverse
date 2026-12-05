@@ -1,6 +1,10 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { ReaderProgressRail } from '../components/reader-progress-rail.js';
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { ReaderProgressRail } from './index.js';
+
+afterEach(cleanup);
 
 // jsdom ships no PointerEvent, so clientX would be dropped from fired events.
 if (typeof window.PointerEvent === 'undefined') {

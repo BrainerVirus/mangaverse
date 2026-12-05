@@ -2,12 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import type { CachedPageImageProps, CoverCacheContextValue } from '@app/cache';
+import type { CoverCacheContextValue } from '@app/cache';
+import type { CachedPageImageProps } from '../ui/CachedPageImage.js';
 import { getDefaultReaderSettings, toChapterPageId, type ReaderSettings } from '@app/shared';
 
 const rendered: CachedPageImageProps[] = [];
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: (props: CachedPageImageProps) => {
     rendered.push(props);
     return <img alt={`Page ${props.pageIndex + 1}`} className={props.className} />;
@@ -15,10 +16,10 @@ vi.mock('@app/cache', () => ({
 }));
 
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
-import type { PageFitInput } from '../page-fit.js';
-import type { ReaderPageData } from '../reader-page-data.js';
-import { createReaderState } from '../state.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
+import type { PageFitInput } from '../core/page-fit.js';
+import type { ReaderPageData } from '../core/reader-page-data.js';
+import { createReaderState } from '../core/state.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 
 const CACHE = {} as CoverCacheContextValue;
 

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import type { ReaderViewport } from '../types.js';
+import type { ReaderViewport } from '../core/types.js';
 
 const DEFAULT_VIEWPORT: ReaderViewport = {
   width: 800,

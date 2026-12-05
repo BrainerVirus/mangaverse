@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
-import type { ReaderPage } from '../types.js';
-import { toReaderEngineSettings } from '../to-reader-engine-settings.js';
-import type { ResolvedFitMode } from '../resolve-reader-settings.js';
+import type { ReaderPage } from '../core/types.js';
+import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
+import type { ResolvedFitMode } from '../core/resolve-reader-settings.js';
 import { ReaderScrollView, type ReaderScrollViewHandle } from './ReaderScrollView.js';
 
 const cacheRender = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ const cacheRender = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: (props: {
     pageIndex: number;
     maxDisplayEdge?: number | undefined;

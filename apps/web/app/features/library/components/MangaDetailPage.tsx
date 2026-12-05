@@ -17,7 +17,8 @@ import {
 } from '@app/design-system';
 import { ArrowLeft } from 'lucide-react';
 import { useSkeletonReveal } from '@app/design-system/motion';
-import { CachedCoverImage, getDefaultProviderId } from '@app/cache';
+import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
+import { getDefaultProviderId } from '@app/cache';
 import {
   LIBRARY_STATUS_OPTIONS,
   compareLibraryCategories,

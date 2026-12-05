@@ -3,12 +3,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 import { toChapterPageId } from '@app/shared';
-import type { ReaderPage } from '../types.js';
+import type { ReaderPage } from '../core/types.js';
 import { ReaderScrollView } from './ReaderScrollView.js';
 
 // A real strip with the real ink sketch: only what the viewport shows may run a timeline.
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   // A page image that never arrives, so the data saver window shows as mounted images.
   CachedPageImage: ({ pageIndex }: { pageIndex: number }) => (
     <img alt="" data-image-page={pageIndex} />
