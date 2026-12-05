@@ -123,7 +123,16 @@ async function box(page: Page, selector: string): Promise<Box> {
 
 async function setFullScreen(app: ElectronApplication, fullScreen: boolean): Promise<void> {
   await app.evaluate(({ BrowserWindow }, next) => {
-    BrowserWindow.getAllWindows()[0]?.setFullScreen(next);
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window === undefined) return;
+    if (process.platform === 'darwin') {
+      // macOS needs an active WindowServer session for the native transition;
+      // the Playwright app has none, so setFullScreen never completes. Emit the
+      // same window event the OS emits and test the renderer's layout contract.
+      window.emit(next ? 'enter-full-screen' : 'leave-full-screen');
+      return;
+    }
+    window.setFullScreen(next);
   }, fullScreen);
 }
 
