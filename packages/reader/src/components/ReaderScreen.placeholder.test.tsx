@@ -29,70 +29,6 @@ vi.mock('@app/cache', () => ({
   useCoverCacheContext: () => cacheContext,
 }));
 
-vi.mock('@app/design-system', async () => {
-  const { useId, useReducer } = await import('react');
-  return {
-    Button: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => (
-      <button {...props}>{children}</button>
-    ),
-    EmptyState: () => null,
-    ErrorState: () => null,
-    GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    ReaderChrome: ({ currentPage }: { currentPage: number }) => (
-      <output data-testid="chrome-page">{currentPage}</output>
-    ),
-    Sheet: () => null,
-    SheetContent: () => null,
-    SheetHeader: () => null,
-    SheetTitle: () => null,
-    // The sketch and the back pill as plain markup: enough to find them and drive them.
-    PanelSketch: ({ seed, animate = true, revealed = false }: Record<string, unknown>) => (
-      <div
-        data-panel-sketch={String(seed)}
-        data-animate={String(animate)}
-        data-revealed={String(revealed)}
-        aria-hidden="true"
-      />
-    ),
-    ReaderBackPill: ({
-      label,
-      variant = 'pill',
-      onClick,
-    }: {
-      label?: string;
-      variant?: string;
-      onClick?: () => void;
-    }) => {
-      const round = variant === 'round' || label === undefined || label === '';
-      const descriptionId = useId();
-      return (
-        /* The pill's GlassSurface wrapper, so the header sees one child as it does in the app. */
-        <div>
-          <button
-            type="button"
-            aria-label={round ? 'Close reader' : undefined}
-            aria-describedby={round ? undefined : descriptionId}
-            data-variant={round ? 'round' : variant}
-            onClick={onClick}
-          >
-            {round ? null : label}
-          </button>
-          {round ? null : (
-            <span id={descriptionId} className="sr-only">
-              Closes the reader
-            </span>
-          )}
-        </div>
-      );
-    },
-    readingLabel: (series: string | undefined, chapter: string | undefined) =>
-      [series, chapter].filter((part) => part !== undefined && part !== '').join(' · ') ||
-      undefined,
-    useStateReducer: (reducer: (state: unknown, event: unknown) => unknown, initial: unknown) =>
-      useReducer(reducer as never, initial),
-  };
-});
-
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -522,9 +458,9 @@ describe('ReaderScreen page placeholder look', () => {
 
   function sketches(container: HTMLElement) {
     return [...container.querySelectorAll<HTMLElement>('[data-panel-sketch]')].map((node) => ({
-      seed: node.dataset['panelSketch'],
-      animate: node.dataset['animate'],
-      revealed: node.dataset['revealed'],
+      seed: node.dataset['sketchSeed'],
+      animate: node.dataset['sketchAnimate'] === '' ? 'true' : 'false',
+      revealed: node.dataset['sketchRevealed'] === '' ? 'true' : 'false',
     }));
   }
 
@@ -699,7 +635,10 @@ describe('ReaderScreen input around the page placeholder', () => {
   }
 
   function currentPage(container: HTMLElement): string | null | undefined {
-    return container.querySelector('[data-testid="chrome-page"]')?.textContent;
+    return container
+      .querySelector('[data-testid="reader-page-number"]')
+      ?.textContent?.split('/')[0]
+      ?.trim();
   }
 
   it('Given pages pending, When the reader taps and presses keys, Then nothing navigates and the loaded chapter opens on its resume page', () => {
@@ -790,8 +729,10 @@ describe('ReaderScreen top controls and the desktop title bar', () => {
   function closeButtons(container: HTMLElement): HTMLButtonElement[] {
     return [...container.querySelectorAll('button')].filter(
       (button) =>
-        describedText(button, container) === 'Closes the reader' ||
-        button.getAttribute('aria-label') === 'Close reader',
+        // A hidden chrome keeps its pill in the DOM; it is not an available control.
+        button.closest('[aria-hidden="true"]') === null &&
+        (describedText(button, container) === 'Closes the reader' ||
+          button.getAttribute('aria-label') === 'Close reader'),
     );
   }
 

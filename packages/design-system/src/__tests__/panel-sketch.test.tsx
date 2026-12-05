@@ -97,6 +97,17 @@ describe('PanelSketch', () => {
     );
   });
 
+  it('Given a sketch, Then its seed and reveal state are observable for the placeholder contract', () => {
+    const { rerender, container } = render(
+      <PanelSketch seed="chapter-1:7" width={420} height={630} animate />,
+    );
+    expect(root(container).getAttribute('data-sketch-seed')).toBe('chapter-1:7');
+    expect(root(container).hasAttribute('data-sketch-revealed')).toBe(false);
+
+    rerender(<PanelSketch seed="chapter-1:7" width={420} height={630} animate revealed />);
+    expect(root(container).hasAttribute('data-sketch-revealed')).toBe(true);
+  });
+
   it('Given a visible pending page, Then it draws on a loop; held off screen, nothing runs', () => {
     const { rerender, container } = render(
       <PanelSketch seed="chapter-1:0" width={420} height={630} animate />,

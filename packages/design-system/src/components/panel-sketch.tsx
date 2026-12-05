@@ -77,8 +77,10 @@ export function PanelSketch({
     <div
       ref={rootRef}
       data-panel-sketch=""
+      data-sketch-seed={seed}
       data-sketch-kind={layout.kind}
       data-sketch-animate={animate && !revealed && !reducedMotion ? '' : undefined}
+      data-sketch-revealed={revealed ? '' : undefined}
       className="pointer-events-none absolute inset-0"
       aria-hidden="true"
     >

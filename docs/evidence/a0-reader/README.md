@@ -25,5 +25,6 @@ controls, and resize. The WebKit-style reduced-motion state is the OS
 ## Baseline
 
 `baseline.md` records the cached-open, cached-turn and long-strip memory numbers
-from `reader-performance.spec.ts` and the long-strip flow. The 300 ms / 50 ms
-budgets are A3 (#401); nothing here claims them.
+from `reader-performance.spec.ts` and the long-strip flow. The long strip now uses
+a real 800x6000 raster PNG, not a synthetic SVG. The 300 ms / 50 ms budgets are
+A3 (#401); nothing here claims them.
