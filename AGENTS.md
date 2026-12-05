@@ -21,7 +21,7 @@ React + TanStack Router, as a client-rendered shell; TanStack DB (pinned) for lo
 
 ## Package Boundary Rules
 
-Enforced by `.oxlintrc.json` (`no-restricted-imports`; `pnpm lint` fails on a violation): `@app/shared` and `@app/design-system/motion` import no app package; the rest of `@app/design-system` imports only `@app/shared` and its own motion module. The rules below are not machine-checked.
+Enforced by `.oxlintrc.json` (`no-restricted-imports`; `pnpm lint` fails on a violation): `@app/shared` and `@app/design-system/motion` import no app package; the rest of `@app/design-system` imports only `@app/shared` and its own motion module; `@app/reader` imports no `@app/db`; `@app/reader/core` imports only its own modules and `@app/shared` (no React, DOM, database or design system); `@app/cache` imports no design system. The remaining rules below are not machine-checked.
 
 - App features consume stable package APIs.
 - No reaching into provider, database, reader, platform or Electron internals from a feature.
