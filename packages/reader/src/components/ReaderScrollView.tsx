@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { CachedPageImage } from '@app/cache';
+import { CachedPageImage } from '../ui/CachedPageImage.js';
 import { PanelSketch, useStateReducer } from '@app/design-system';
 import { READER_NEXT_CHAPTER_THRESHOLD_DEFAULT_PERCENT } from '@app/shared';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';

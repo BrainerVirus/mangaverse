@@ -1,13 +1,14 @@
 import { useRef, useCallback, type ReactNode } from 'react';
 import { useGSAP } from '@gsap/react';
 import { Maximize2, MoreHorizontal, Settings, SkipBack, SkipForward } from 'lucide-react';
-import { cn } from '../lib/cn.js';
-import { chromeShow, chromeHide, readerModePill } from '../motion/index.js';
-import { useReducedMotion } from '../motion/index.js';
-import { Button } from './ui/button.js';
+import { Badge, Button, cn, GlassSurface } from '@app/design-system';
+import {
+  chromeShow,
+  chromeHide,
+  readerModePill,
+  useReducedMotion,
+} from '@app/design-system/motion';
 import { ReaderProgressRail } from './reader-progress-rail.js';
-import { Badge } from './ui/badge.js';
-import { GlassSurface } from './glass-surface.js';
 import { ReaderBackPill } from './reader-back-pill.js';
 import { readingLabel } from './reading-label.js';
 

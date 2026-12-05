@@ -15,7 +15,7 @@ import {
   Skeleton,
 } from '@app/design-system';
 import { useGridStaggerReveal, useSkeletonReveal } from '@app/design-system/motion';
-import { CachedMangaCard } from '@app/cache';
+import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import type { MangaId, MangaIdentity } from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';

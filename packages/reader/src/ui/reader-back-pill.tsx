@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { cn } from '../lib/cn.js';
-import { GlassSurface } from './glass-surface.js';
+import { cn, GlassSurface } from '@app/design-system';
 
 export interface ReaderBackPillProps extends Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,

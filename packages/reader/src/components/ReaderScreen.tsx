@@ -7,10 +7,12 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { EmptyState, ErrorState, GlassSurface, ReaderBackPill } from '@app/design-system';
+import { EmptyState, ErrorState, GlassSurface } from '@app/design-system';
+import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { useReducedMotion } from '@app/design-system/motion';
 import type { ReaderSettings } from '@app/shared';
-import { useCoverCacheContext, CachedPageImage } from '@app/cache';
+import { useCoverCacheContext } from '@app/cache';
+import { CachedPageImage } from '../ui/CachedPageImage.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import { READER_CHROME_INSETS, resolvePagedFitInput } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';

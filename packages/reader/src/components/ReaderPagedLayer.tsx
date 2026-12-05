@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-inline-styles -- the zoom transform and fitted page box are per-frame numeric values; they cannot be expressed as static classes. */
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { CachedPageImage, type CoverCacheContextValue } from '@app/cache';
+import type { CoverCacheContextValue } from '@app/cache';
+import { CachedPageImage } from '../ui/CachedPageImage.js';
 import { PanelSketch, useStateReducer } from '@app/design-system';
 import { resolvePageFit, type PageFitInput } from '../core/page-fit.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';

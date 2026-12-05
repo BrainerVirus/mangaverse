@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { UpdatePill } from '@app/design-system';
+import { UpdatePill } from './update-pill.js';
 import type { PlatformUpdateState, PlatformWindowChrome } from '@app/platform';
 
 import { titleBarUpdate } from '../../features/updates/describe-update.js';

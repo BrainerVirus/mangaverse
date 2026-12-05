@@ -1,10 +1,12 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ReaderChrome } from '../components/reader-chrome.js';
+import { ReaderChrome } from './index.js';
 
-vi.mock('../motion/index.js', async () => {
-  const actual = await vi.importActual('../motion/index.js');
+vi.mock('@app/design-system/motion', async () => {
+  const actual = await vi.importActual('@app/design-system/motion');
   return {
     ...actual,
     useReducedMotion: () => false,

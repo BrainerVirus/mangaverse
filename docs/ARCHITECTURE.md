@@ -116,6 +116,12 @@ Rules:
 
 Standalone reader package for manga, comics, and webtoons.
 
+- `@app/reader/core` is the Node-testable engine and defines the `PageSource` and `ProgressStore`
+  contracts. It depends on shared domain types, not React, the DOM, cache, or the database.
+- `@app/reader/react` renders a session from its data and callbacks. `@app/reader/ui` owns reader
+  chrome and page presentation. The root re-exports the reader entries.
+- The shared web/Electron renderer binds the ports to local repositories in `apps/web/app/features/reader`.
+
 Responsibilities:
 
 - Reader layout engine.
@@ -199,7 +205,6 @@ Responsibilities:
 - Layout primitives.
 - shadcn/ui wrappers.
 - App shell UI patterns.
-- Manga cards.
 - Settings patterns.
 - Empty/loading/error states.
 - Dialogs, sheets, drawers, command palette.
@@ -236,7 +241,8 @@ Rules:
 
 ### `@app/cache`
 
-Owns the page and cover cache: blob keys, cache entries, retention and blob locks. It stays a package because `@app/reader` imports it.
+Owns the page and cover cache: blob keys, cache entries, retention, blob locks, and object URL
+lifecycle. Styled page and cover views belong to their reader and app consumers.
 
 ### App Features
 
@@ -255,12 +261,14 @@ Rules:
 - `design-system` may import its own motion module and `shared`, but not app features.
 - `design-system/motion` may import GSAP and generic helpers, but not feature, db, provider, or app shell code.
 - `db` may import `shared`, Drizzle, SQLite driver abstractions, and validation helpers.
-- `cache` may import `shared`, `db`, `platform`, and `design-system`.
+- `cache` may import `shared`, `db`, and `platform`, but not the design system.
 - `extensions/core` may import `extensions-sdk`, `shared`, `db`, and `platform`.
 - `extensions/mangadex` may import `extensions-sdk` and `shared`.
 - The `extensions` root may also import `design-system`.
 - `extensions-sdk` should stay independent from app shell, db implementation, and UI.
-- `reader` may import `shared`, `db`, `cache`, `design-system`, and `design-system/motion` reader-safe helpers, but not app shell routes or provider internals.
+- `reader` may import `shared`; its React and UI layers may also import `cache`, `design-system`,
+  and `design-system/motion` reader-safe helpers. It does not import `db`, app shell routes, or
+  provider internals.
 
 ## Data Flow
 
@@ -286,7 +294,7 @@ Rules:
 - Manga detail or continue-reading flow resolves manga identity, provider mapping, chapter, and progress through package APIs.
 - Reader receives normalized chapter pages and settings.
 - Reader handles page layout, gestures, tap zones, zoom, preload, and progress events locally.
-- Progress events are debounced or batched to `@app/db`.
+- The reader debounces progress events. The app's `ProgressStore` adapter writes the checkpoints.
 - Reader never blocks navigation on persistence.
 
 ## Database Model

@@ -625,7 +625,7 @@ precision and speed. Feature parity is required, identical layouts are not.
 
 ### 6.1 Touch contract (mobile & tablet)
 
-Gesture thresholds are the shipped constants in `packages/reader/src/gestures.ts` and
+Gesture thresholds are the shipped constants in `packages/reader/src/core/gestures.ts` and
 `tap-zones.ts` — quoted here so no one re-invents them:
 
 | Gesture    | Threshold                                                                                                                                                     | Source         |

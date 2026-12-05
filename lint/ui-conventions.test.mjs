@@ -569,6 +569,28 @@ export function Green() {
     mkdirSync(join(dir, "apps/web/app"), { recursive: true });
     writeFileSync(join(dir, "apps/web/app/red.tsx"), red);
     writeFileSync(join(dir, "apps/web/app/green.tsx"), green);
+    mkdirSync(join(dir, "packages/reader/src/core"), { recursive: true });
+    mkdirSync(join(dir, "packages/cache/src"), { recursive: true });
+    writeFileSync(
+      join(dir, "packages/reader/src/core/boundary-red.ts"),
+      [
+        `export type { ReactNode } from 'react';`,
+        `export type { AppDrizzleDb } from '@app/db/browser';`,
+        `export { Button } from '@app/design-system';`,
+        `export { ReaderScreen } from '../react/index.js';`,
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(dir, "packages/reader/src/core/boundary-green.ts"),
+      `export type { ChapterId } from '@app/shared';\n`,
+    );
+    writeFileSync(
+      join(dir, "packages/cache/src/boundary-cache.ts"),
+      [
+        `export type { AppDrizzleDb } from '@app/db';`,
+        `export { DURATION } from '@app/design-system/motion';`,
+      ].join("\n"),
+    );
     diagnostics = oxlint(".oxlintrc.json", [rel]);
   });
 
@@ -602,6 +624,17 @@ export function Green() {
       diagnostics.filter((d) => d.file.endsWith("green.tsx")).map((d) => d.rule),
       [],
     );
+  });
+
+  it("blocks core and cache imports that cross their package boundaries", () => {
+    const restrictedLines = (name) =>
+      diagnostics
+        .filter((d) => d.file.endsWith(`/${name}.ts`) && d.rule.endsWith("(no-restricted-imports)"))
+        .map((d) => d.line)
+        .sort((left, right) => left - right);
+    assert.deepEqual(restrictedLines("boundary-red"), [1, 2, 3, 4]);
+    assert.deepEqual(restrictedLines("boundary-green"), []);
+    assert.deepEqual(restrictedLines("boundary-cache"), [2]);
   });
 });
 

@@ -17,7 +17,7 @@ const cacheRender = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: (props: {
     pageIndex: number;
     maxDisplayEdge?: number | undefined;

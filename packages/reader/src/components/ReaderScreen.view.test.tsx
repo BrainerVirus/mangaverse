@@ -5,8 +5,10 @@ import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import type { ReaderSettings } from '@app/shared';
 
-vi.mock('@app/cache', () => ({
+vi.mock('../ui/CachedPageImage.js', () => ({
   CachedPageImage: () => null,
+}));
+vi.mock('@app/cache', () => ({
   createPageDecodePool: () => ({
     setPlan: () => {},
     snapshot: () => ({ decoded: 0, pending: 0, released: 0, failures: 0 }),

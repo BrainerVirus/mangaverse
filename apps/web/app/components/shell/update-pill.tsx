@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Check, Clock, Download, RotateCw } from 'lucide-react';
-import { cn } from '@design-system/lib/cn.js';
+import { cn } from '@app/design-system';
 import {
   createUpdatePillMotion,
   useGsapContext,
@@ -8,7 +8,7 @@ import {
   type UpdatePillIcon,
   type UpdatePillKind,
   type UpdatePillMotion,
-} from '../motion/index.js';
+} from '@app/design-system/motion';
 
 // The ring is drawn in a 32-unit box shown at 16px: radius 14 plus a stroke of 3 (1.5px on screen)
 // leaves the arc inside the box.

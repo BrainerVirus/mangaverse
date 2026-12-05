@@ -76,16 +76,21 @@
       {
         "allow": [
           "glass-scrim",
+          "glass-plate",
           "palette-top",
           "select-list-min",
           "select-popup-max",
           "reader-stage-background",
           "reader-page-scroll",
+          "reader-progress-fill",
+          "reader-progress-preview",
+          "reader-progress-thumb",
           "scroll-fade-y",
           "scroll-fade-overlay-y",
           "expandable-box",
           "collapsible-grid",
           "rounded-badge",
+          "rounded-b-box",
           "rounded-box",
           "rounded-btn",
           "rounded-control",
@@ -96,7 +101,9 @@
           "type-display-lg",
           "type-heading",
           "type-label",
+          "type-meta",
           "type-micro",
+          "!type-rating-compact",
           "type-title",
           "width-transition",
           "title-bar",
@@ -198,6 +205,15 @@
       "rules": { "no-restricted-imports": ["error", { "patterns": ["@app/db", "@app/db/**"] }] }
     },
     {
+      "files": ["**/packages/cache/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          { "patterns": ["@app/design-system", "@app/design-system/**"] }
+        ]
+      }
+    },
+    {
       // Core may use its siblings and shared domain contracts, not an outer layer.
       // tsconfig.core.json also typechecks the engine without DOM types.
       "files": ["**/packages/reader/src/core/**"],
@@ -296,6 +312,16 @@
       "rules": {
         "shadcn/no-restyle": "off"
       }
+    },
+    {
+      // These product components formerly authored the same compositions inside
+      // the design-system exemption. A1 moves ownership without restyling them.
+      "files": [
+        "**/packages/reader/src/ui/reader-back-pill.tsx",
+        "**/packages/reader/src/ui/reader-chrome.tsx",
+        "**/apps/web/app/components/manga/manga-card.tsx"
+      ],
+      "rules": { "shadcn/no-restyle": "off" }
     },
     {
       // Measurement output that no class can carry: the virtualized grids position

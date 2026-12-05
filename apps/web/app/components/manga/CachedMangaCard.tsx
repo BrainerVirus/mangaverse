@@ -1,9 +1,9 @@
-import { MangaCard, type MangaCardProps } from '@app/design-system';
+import { MangaCard, type MangaCardProps } from './manga-card.js';
 import { cn } from '@app/design-system';
 import { getMangaCoverUrl } from '@app/shared';
 
 import { CachedMangaCardCover } from './CachedCoverImage.js';
-import { useCoverCacheContext } from './CoverCacheProvider.js';
+import { useCoverCacheContext } from '@app/cache';
 
 export function CachedMangaCard(props: MangaCardProps) {
   const context = useCoverCacheContext();

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { gsap } from 'gsap';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { UpdatePill } from '../components/update-pill.js';
-import { setInAppReducedMotionPreference } from '../motion/index.js';
+import { UpdatePill, type UpdatePillProps } from '../update-pill.js';
+import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 
 describe('UpdatePill markup', () => {
   it('Given a ready release, Then it is a filled pill button with the restart glyph first and no ring', () => {
@@ -41,13 +41,13 @@ describe('UpdatePill markup', () => {
     expect(html).toContain('focus-visible:ring-offset-0');
   });
 
-  it.each([
-    [0, 1],
-    [25, 0.75],
-    [100, 0],
-  ])('Given %i%, Then the arc leaves %f of the circle undrawn', (percent, left) => {
+  it.each<{ progress: NonNullable<UpdatePillProps['progress']>; left: number }>([
+    { progress: 0, left: 1 },
+    { progress: 25, left: 0.75 },
+    { progress: 100, left: 0 },
+  ])('Given $progress%, Then the arc leaves $left of the circle undrawn', ({ progress, left }) => {
     const html = renderToStaticMarkup(
-      <UpdatePill kind="downloading" label="x" progress={percent} />,
+      <UpdatePill kind="downloading" label="x" progress={progress} />,
     );
     const circumference = 2 * Math.PI * 14;
     expect(html).toContain('viewBox="0 0 32 32"');

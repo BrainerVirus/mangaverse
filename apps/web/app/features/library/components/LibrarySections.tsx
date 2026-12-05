@@ -1,5 +1,5 @@
 import { Badge, Button, ListRow } from '@app/design-system';
-import { CachedMangaCardCover } from '@app/cache';
+import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
 import { libraryStatusLabel } from '@app/shared';
 import { RefreshCw } from 'lucide-react';
