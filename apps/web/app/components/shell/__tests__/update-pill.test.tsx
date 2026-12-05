@@ -234,11 +234,13 @@ describe('UpdatePill wiring', () => {
       expect(clones(parent)).toHaveLength(1);
     });
 
-    it('Given reduced motion is switched on while mounted, Then leaving makes no copy', () => {
+    it('Given reduced motion is switched on while mounted, Then leaving makes no copy', async () => {
       setup();
       const { unmount, container } = render(<UpdatePill kind="ready" label="Go" aria-label="Go" />);
       vi.setSystemTime(Date.now() + 500);
-      act(() => setInAppReducedMotionPreference(true));
+      await act(async () => {
+        setInAppReducedMotionPreference(true);
+      });
       unmount();
       expect(clones(container)).toHaveLength(0);
     });
