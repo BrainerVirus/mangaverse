@@ -23,8 +23,10 @@ also has a release milestone in progress, so the UI SDK work must not block it.
 ## Decision
 
 1. **UI SDK-first for new behavior, behind one adapter.** Only
-   `packages/design-system/src/behaviors/**` may import `@ui-sdk/*`. Lint enforces it. Public
-   components keep their existing API and styling; the engine is an implementation detail.
+   `packages/design-system/src/behaviors/**` may import the UI SDK JavaScript/TypeScript entries.
+   The global stylesheet imports `@ui-sdk/core/layer.css` once; no other CSS file does.
+   `lint/ui-sdk-boundary.mjs`, run by `pnpm lint`, enforces both rules repo-wide. Public components
+   keep their existing API and styling; the engine is an implementation detail.
 2. **Exact pin.** Depend on `@ui-sdk/react@0.1.0-beta.24` and `@ui-sdk/core@0.1.0-beta.24` with
    exact versions, not a caret. A version bump is its own reviewed change.
 3. **Base UI stays the fallback.** A component migrates only after its UI SDK replacement passes the

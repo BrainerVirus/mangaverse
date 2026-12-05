@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Switch as UiSdkSwitch, SwitchThumb } from '@ui-sdk/react/switch';
+import { createSwitchController, Switch as UiSdkSwitch, SwitchThumb } from '@ui-sdk/react/switch';
 
 /**
  * The only place the design system imports UI SDK for a switch. The public
@@ -14,7 +14,8 @@ export interface BehaviorSwitchProps extends Omit<
   readonly defaultChecked?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly name?: string | undefined;
-  readonly value?: string | undefined;
+  /** The native button value type stays available on the public component. */
+  readonly value?: React.ButtonHTMLAttributes<HTMLButtonElement>['value'];
   readonly required?: boolean | undefined;
   readonly readOnly?: boolean | undefined;
   readonly form?: string | undefined;
@@ -38,16 +39,34 @@ export function BehaviorSwitch({
   style,
   thumbClassName,
   ref,
+  onKeyDown,
   ...props
 }: BehaviorSwitchProps) {
+  const controller = React.useMemo(() => createSwitchController(), []);
+  // UI SDK reserves Enter for implicit form submission. The previous native
+  // button toggled on Enter, and a switch is never the submit affordance, so
+  // keep the old activation and stop the implicit submit.
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    onKeyDown?.(event);
+    if (event.key === 'Enter' && !event.repeat && !event.defaultPrevented) {
+      event.preventDefault();
+      controller.toggle();
+    }
+  };
+  // UI SDK's form value is a string. The public button keeps its broader native
+  // value type; only the adapter narrows it for the SDK.
+  const stringValue = value === undefined ? undefined : String(value);
+
   return (
     <UiSdkSwitch
       {...props}
+      controller={controller}
+      onKeyDown={handleKeyDown}
       {...(checked !== undefined ? { checked } : {})}
       {...(defaultChecked !== undefined ? { defaultChecked } : {})}
       {...(disabled !== undefined ? { disabled } : {})}
       {...(name !== undefined ? { name } : {})}
-      {...(value !== undefined ? { value } : {})}
+      {...(stringValue !== undefined ? { value: stringValue } : {})}
       {...(required !== undefined ? { required } : {})}
       {...(readOnly !== undefined ? { readOnly } : {})}
       {...(form !== undefined ? { form } : {})}

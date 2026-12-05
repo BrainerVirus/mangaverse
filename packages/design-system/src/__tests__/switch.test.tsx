@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { Switch } from '../components/ui/switch.js';
 
@@ -38,5 +39,26 @@ describe('Switch', () => {
     onCheckedChange.mockClear();
     control.click();
     expect(onCheckedChange).not.toHaveBeenCalled();
+  });
+
+  it('toggles with Space and Enter and keeps focus', async () => {
+    const user = userEvent.setup();
+    const onCheckedChange = vi.fn<(checked: boolean) => void>();
+    const { rerender } = render(
+      <Switch aria-label="Motion" checked={false} onCheckedChange={onCheckedChange} />,
+    );
+    const control = screen.getByRole('switch', { name: 'Motion' });
+    control.focus();
+    expect(control).toHaveFocus();
+
+    await user.keyboard(' ');
+    expect(onCheckedChange).toHaveBeenLastCalledWith(true);
+
+    rerender(<Switch aria-label="Motion" checked onCheckedChange={onCheckedChange} />);
+    expect(control).toHaveAttribute('aria-checked', 'true');
+    onCheckedChange.mockClear();
+    await user.keyboard('{Enter}');
+    expect(onCheckedChange).toHaveBeenLastCalledWith(false);
+    expect(control).toHaveFocus();
   });
 });

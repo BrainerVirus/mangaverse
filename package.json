@@ -3,11 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "test": "turbo run test && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs scripts/install/install.test.mjs",
+    "test": "turbo run test && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/ui-sdk-boundary.test.mjs scripts/install/install.test.mjs",
     "test:e2e:production": "turbo run test:e2e:production",
     "test:watch": "vitest watch",
     "bootstrap": "pnpm install",
-    "lint": "oxlint apps packages vitest.config.ts && node lint/state-baseline.mjs && node lint/state-baseline.mjs --profile ui",
+    "lint": "oxlint apps packages vitest.config.ts && node lint/state-baseline.mjs && node lint/state-baseline.mjs --profile ui && node lint/ui-sdk-boundary.mjs",
     "lint:baseline": "node lint/state-baseline.mjs",
     "lint:ui-baseline": "node lint/state-baseline.mjs --profile ui",
     "lint:fix": "oxlint apps packages vitest.config.ts --fix",

@@ -2,13 +2,9 @@ import * as React from 'react';
 import { cn } from '@design-system/lib/cn.js';
 import { BehaviorSwitch } from '../../behaviors/switch.js';
 
-interface SwitchProps extends Omit<
-  React.ButtonHTMLAttributes<HTMLButtonElement>,
-  'role' | 'value'
-> {
+interface SwitchProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role'> {
   checked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
-  value?: string;
 }
 
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(

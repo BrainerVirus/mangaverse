@@ -58,7 +58,7 @@ Tests: `node --test lint/ui-conventions.test.mjs` (a red and a green fixture per
 
 - Components live in `packages/design-system` (Base UI `base-nova`; its `components.json` drives the CLI): `pnpm dlx shadcn@latest add <item> -c packages/design-system`. `cn` comes from the `cn` package.
 - `pnpm lint` runs `@shadcn/lint` (oxlint). Skills: `.agents/skills/shadcn` (the DESIGN.md workflow) + `migrate-radix-to-base`; MCP via `opencode.json` (registry tools need `components.json`).
-- UI SDK (`@ui-sdk/react` + `@ui-sdk/core`, exact `0.1.0-beta.24`) is the behavior engine for new work, behind `packages/design-system/src/behaviors/**`. Only that folder imports `@ui-sdk/*`; public components keep their API and styling. Read `node_modules/@ui-sdk/react/docs/llms.txt` before using it, and follow [ADR 0002](docs/overhaul/adr/0002-ui-sdk.md). Base UI remains the fallback until a family passes parity.
+- UI SDK (`@ui-sdk/react` + `@ui-sdk/core`, exact `0.1.0-beta.24`) is the behavior engine for new work, behind `packages/design-system/src/behaviors/**`. Only that folder imports its JavaScript/TypeScript entries; the global stylesheet imports `@ui-sdk/core/layer.css` once. `pnpm lint` checks the boundary. Public components keep their API and styling. Read `node_modules/@ui-sdk/react/docs/llms.txt` before using it, and follow [ADR 0002](docs/overhaul/adr/0002-ui-sdk.md). Base UI remains the fallback until a family passes parity.
 
 ## Motion Rules
 

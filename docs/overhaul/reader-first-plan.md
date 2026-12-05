@@ -184,4 +184,5 @@ it is the first reader slice, not a prerequisite for the adapter.
 - No new package count.
 - No second reader-settings schema.
 - No universal DataClient.
-- No UI SDK import outside `packages/design-system/src/behaviors/**`.
+- No UI SDK JavaScript/TypeScript import outside `packages/design-system/src/behaviors/**`; the
+  `@ui-sdk/core/layer.css` import lives only in the global stylesheet.
