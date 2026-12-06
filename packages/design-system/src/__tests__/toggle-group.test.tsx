@@ -39,6 +39,26 @@ describe('ToggleGroup', () => {
     await user.keyboard(' ');
     expect(screen.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Single' })).toHaveFocus();
+
+    screen.getByRole('button', { name: 'Double' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Double' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Double' })).toHaveFocus();
+  });
+
+  it('does not fire a change when the pressed item is pressed again', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn<(value: string) => void>();
+    render(
+      <ToggleGroup label="Page layout" value="single" onChange={onChange}>
+        <ToggleGroupItem value="single">Single</ToggleGroupItem>
+        <ToggleGroupItem value="double">Double</ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Single' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('keeps one tab stop and moves focus with the arrow keys before pressing', async () => {
