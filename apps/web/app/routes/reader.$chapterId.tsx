@@ -198,7 +198,10 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
     if (db === null || current == null) return;
     // As on the full settings page: drop this title's unsubmitted edits, keep a
     // queued global edit, and let the mutation scope order the reset after
-    // writes already submitted.
+    // writes already submitted. Flush the global edit first: the reset's
+    // refetch may settle before a still-queued global write, which would leave
+    // the screen showing the old default until another read.
+    settingsWriter.flush('global');
     settingsWriter.cancel('title');
     void queryClient.cancelQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
     queryClient.setQueryData<ReaderPageData | null>(
