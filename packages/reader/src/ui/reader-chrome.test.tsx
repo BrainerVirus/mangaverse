@@ -56,11 +56,10 @@ describe('ReaderChrome', () => {
         onClose={onClose}
       />,
     );
-    const back = screen.getByRole('button', {
-      name: 'Kuro no Shoukanshi · Ch. 1 - The Summoner',
-      description: 'Closes the reader',
-    });
+    const back = screen.getByRole('button', { description: 'Closes the reader' });
     expect(back).toHaveAttribute('data-variant', 'pill');
+    // Phones show the chapter first; the full label from `sm` up (only one is displayed).
+    expect(back).toContainElement(screen.getByText('Ch. 1 · Kuro no Shoukanshi'));
     // Top of the row, where the pending header and the hidden-chrome exit put the pill too.
     const group = back.closest('[data-glass-tier]')?.parentElement;
     expect(group?.className).toContain('self-start');

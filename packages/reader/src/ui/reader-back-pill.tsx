@@ -8,6 +8,11 @@ export interface ReaderBackPillProps extends Omit<
 > {
   /** What is being read, such as "Kuro no Shoukanshi · Ch. 1"; truncated when long. */
   label?: string | undefined;
+  /**
+   * The label below the `sm` breakpoint, chapter first, such as "Ch. 1 · Kuro no Shoukanshi", so a
+   * phone shows which chapter is open before the series title truncates. `label` from `sm` up.
+   */
+  compactLabel?: string | undefined;
   /** `round` is the chevron alone: the exit while the reader chrome is hidden. */
   variant?: 'pill' | 'round';
 }
@@ -22,8 +27,9 @@ export interface ReaderBackPillProps extends Omit<
  * their colour.
  */
 const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
-  ({ label, variant = 'pill', ...props }, ref) => {
+  ({ label, compactLabel, variant = 'pill', ...props }, ref) => {
     const round = variant === 'round' || label === undefined || label === '';
+    const compact = compactLabel !== undefined && compactLabel !== '' && compactLabel !== label;
     const descriptionId = React.useId();
     return (
       <GlassSurface
@@ -44,7 +50,15 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
           )}
         >
           <ChevronLeft className="size-5 shrink-0" aria-hidden="true" />
-          {round ? null : <span className="min-w-0 truncate">{label}</span>}
+          {round ? null : compact ? (
+            // Only one is displayed, so the name stays the visible text at every width.
+            <>
+              <span className="min-w-0 truncate sm:hidden">{compactLabel}</span>
+              <span className="hidden min-w-0 truncate sm:inline">{label}</span>
+            </>
+          ) : (
+            <span className="min-w-0 truncate">{label}</span>
+          )}
         </button>
         {round ? null : (
           <span id={descriptionId} className="sr-only">
