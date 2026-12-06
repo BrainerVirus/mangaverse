@@ -63,9 +63,10 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
 
   await page.goto('/settings/reader');
   const globalMode = page.getByRole('combobox', { name: 'Reading mode' });
-  await expect(globalMode).toHaveText('Right to left');
+  // The trigger's text also holds its chevron glyph.
+  await expect(globalMode).toContainText('Right to left');
   await page.getByRole('button', { name: 'Reset global settings' }).click();
-  await expect(globalMode).toHaveText('Auto');
+  await expect(globalMode).toContainText('Auto');
   await waitForPingQuiet(page);
   await page.goto(chapterUrl);
   await expect(page.getByTestId('reader-scroll-view')).toBeVisible();
