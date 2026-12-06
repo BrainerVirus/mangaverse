@@ -38,7 +38,7 @@ Milestones 3 and 4 followed:
 | 4 Local data, downloads | #220-#222  | Landed: paged SQL library with indexes and plan tests, local-first detail with a resumable refresh queue, explicit downloads with per-page resume, eviction protection and full-disk handling.                                         |
 | 3 Recipes               | #217, #218 | Owner-gated: two or three real sources must be chosen before the recipe format is frozen.                                                                                                                                              |
 
-Milestone 5 (reader) is in progress: #223 (priority loading, decode, virtualized strips, refs-based gestures) then #224 (Auto mode, quick panel, settings).
+Milestone 5 (reader): A0-A3 are landed - #223 (priority loading, decode, virtualized strips, refs-based gestures), #224 (Auto mode, quick panel, settings) and #401 (budgets, long-strip stress and packaged open/turn/resume proof). Remaining reader work is the UI SDK expansion (B1 #403) and the kit/catalog (B2 #229), both under #398.
 
 ## Data host events (#210 part 2)
 
@@ -244,9 +244,11 @@ search, settings, storage and theme. `theme` moved there because it imports `@ap
 - Downloads: a real `ENOSPC` was not induced in E2E (the typed seam is covered), two windows run
   independent engines, backup/restore does not carry download rows, and a failed blob delete leaves an
   orphan for the maintenance sweep. None of these block offline reading.
-- The reader budgets (50 ms cached page turn, 300 ms cached open) are still measured on this machine;
-  the reference laptop is an owner gate. Milestone 5 (#223/#224) is in progress; the budgets stay
-  provisional until that machine is confirmed.
+- The reader budgets (50 ms cached page turn, 300 ms cached open) were measured under budget at A3
+  (#401) on the owner-confirmed reference laptop (Apple M4, 32 GB, macOS 27.2.1): five cached opens
+  at 13.2-15.2 ms p50 and 24 cached turns at 25.7-25.8 ms p50 / 33.7-34.4 ms p95. The long-strip
+  stress and the packaged open/turn/offline-resume proof are in
+  `docs/evidence/a3-reader/README.md`.
 
 ### Open follow-ups
 

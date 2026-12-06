@@ -25,8 +25,14 @@ keeps every row in the DOM.
 | Measure                                | Budget                                        |
 | -------------------------------------- | --------------------------------------------- |
 | Cached page turn to paint              | 50ms                                          |
-| Open a cached chapter to first page    | 300ms (provisional)                           |
+| Open a cached chapter to first page    | 300ms                                         |
 | Open an uncached chapter to first page | Show progress; report timing to the local log |
+
+Measured at A3 (#401) on the owner-confirmed reference laptop (Apple M4, 32 GB,
+macOS 27.2.1) against the recorded fixtures served as 800x1200 rasters: five
+cached opens at 13.2-15.2 ms p50, 24 cached turns at 25.7-25.8 ms p50 and
+33.7-34.4 ms p95. The method, long-strip memory and packaged proof are in
+[../evidence/a3-reader/README.md](../evidence/a3-reader/README.md).
 
 ### Settings
 
