@@ -229,6 +229,9 @@
               "react/**",
               "react-dom",
               "react-dom/**",
+              "@gsap/**",
+              "lucide-react",
+              "lucide-react/**",
               "@types/react*",
               "@testing-library/**",
               "jsdom"
