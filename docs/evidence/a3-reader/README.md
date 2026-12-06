@@ -7,14 +7,14 @@ staying provisional.
 
 ## Machine and build
 
-| Item     | Value                                                              |
-| -------- | ------------------------------------------------------------------ |
-| Machine  | Apple M4, 32 GB, macOS 27.2.1 (build 26B131)                       |
-| Runtime  | Node 25.9.0, pnpm 11.0.0, Playwright 1.64.0 / Chromium 156.0.8078.4 |
-| Base     | `origin/main` at `635fd26e` (A2 follow-ups merged)                 |
-| Web      | production build (`pnpm --filter @app/web build`, `node .output/server/index.mjs`) |
-| Desktop  | packaged `MangaVerse-0.0.3-arm64.zip`, ad-hoc signed after fuses    |
-| Profile  | fresh browser context, onboarding completed without a provider     |
+| Item    | Value                                                                              |
+| ------- | ---------------------------------------------------------------------------------- |
+| Machine | Apple M4, 32 GB, macOS 27.2.1 (build 26B131)                                       |
+| Runtime | Node 25.9.0, pnpm 11.0.0, Playwright 1.64.0 / Chromium 156.0.8078.4                |
+| Base    | `origin/main` at `635fd26e` (A2 follow-ups merged)                                 |
+| Web     | production build (`pnpm --filter @app/web build`, `node .output/server/index.mjs`) |
+| Desktop | packaged `MangaVerse-0.0.3-arm64.zip`, ad-hoc signed after fuses                   |
+| Profile | fresh browser context, onboarding completed without a provider                     |
 
 ## Fixture
 
@@ -39,16 +39,16 @@ already-displayed page and waiting for the reader's measure.
 
 Two runs on the reference machine:
 
-| Measure             | Run | n  | p50    | p95    | max    | Budget |
-| ------------------- | --- | -- | ------ | ------ | ------ | ------ |
-| Cached chapter open | 1   | 5  | 13.2ms | 18.1ms | 18.1ms | 300ms  |
-| Cached chapter open | 2   | 5  | 15.2ms | 17.7ms | 17.7ms | 300ms  |
-| Cached page turn    | 1   | 24 | 25.8ms | 33.7ms | 35.9ms | 50ms   |
-| Cached page turn    | 2   | 24 | 25.7ms | 34.4ms | 36.6ms | 50ms   |
-| Uncached open       | 1   | 1  | 22.1ms | 22.1ms | 22.1ms | -      |
-| Uncached open       | 2   | 1  | 21.7ms | 21.7ms | 21.7ms | -      |
-| Uncached open, 120ms host delay | 1 | 1 | 140.7ms | 140.7ms | 140.7ms | - |
-| Uncached open, 120ms host delay | 2 | 1 | 143.8ms | 143.8ms | 143.8ms | - |
+| Measure                         | Run | n   | p50     | p95     | max     | Budget |
+| ------------------------------- | --- | --- | ------- | ------- | ------- | ------ |
+| Cached chapter open             | 1   | 5   | 13.2ms  | 18.1ms  | 18.1ms  | 300ms  |
+| Cached chapter open             | 2   | 5   | 15.2ms  | 17.7ms  | 17.7ms  | 300ms  |
+| Cached page turn                | 1   | 24  | 25.8ms  | 33.7ms  | 35.9ms  | 50ms   |
+| Cached page turn                | 2   | 24  | 25.7ms  | 34.4ms  | 36.6ms  | 50ms   |
+| Uncached open                   | 1   | 1   | 22.1ms  | 22.1ms  | 22.1ms  | -      |
+| Uncached open                   | 2   | 1   | 21.7ms  | 21.7ms  | 21.7ms  | -      |
+| Uncached open, 120ms host delay | 1   | 1   | 140.7ms | 140.7ms | 140.7ms | -      |
+| Uncached open, 120ms host delay | 2   | 1   | 143.8ms | 143.8ms | 143.8ms | -      |
 
 Both budgets pass with margin on this fixture: cached open is ~5% of 300 ms,
 cached turn p95 is ~70% of 50 ms. No product change was needed; the measured
