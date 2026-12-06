@@ -25,7 +25,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- reader settings can be reset from the quick panel, and the phone back pill leads with the chapter number.
+- Title settings can be reset from the quick panel again, and the phone back pill leads with the
+  chapter number on narrow screens.
 - The reader now shows a not-found state for a chapter that is not on this device, runs the
   settings sheet's exit transition, exposes the mode switch's pressed state to assistive tech,
   and keeps the mobile chrome compact instead of three rows.
