@@ -43,6 +43,8 @@ export { Skeleton } from './components/ui/skeleton.js';
 export { Input } from './components/ui/input.js';
 export { Label } from './components/ui/label.js';
 export { Switch } from './components/ui/switch.js';
+export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.js';
+export type { ToggleGroupItemProps, ToggleGroupProps } from './components/ui/toggle-group.js';
 export {
   Select,
   SelectGroup,
