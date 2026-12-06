@@ -292,7 +292,7 @@ function QuickSettings({
         onChange={(verticalGapPx) => change({ verticalGapPx })}
       />
       <ColorRow
-        label="Background"
+        label={READER_SETTING_PRESENTATION.backgroundColor.label}
         value={selected.backgroundColor}
         onChange={(backgroundColor) => change({ backgroundColor })}
       />

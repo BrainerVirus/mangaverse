@@ -319,7 +319,7 @@ describe('ReaderScreen settings', () => {
       expect(gap.getAttribute('max')).toBe('64');
       expect(gap.getAttribute('aria-valuetext')).toBe('0px');
       typeInto(gap, '24');
-      typeInto(inputLabelled(document, 'Background'), '#223344');
+      typeInto(inputLabelled(document, 'Background color'), '#223344');
 
       expect(changes.slice(-2)).toEqual([
         { patch: { verticalGapPx: 24 }, scope: 'title' },
@@ -335,7 +335,7 @@ describe('ReaderScreen settings', () => {
       click(buttonNamed(document, 'Settings'));
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
       typeInto(inputLabelled(document, 'Strip gap'), '8');
-      typeInto(inputLabelled(document, 'Background'), '#ffffff');
+      typeInto(inputLabelled(document, 'Background color'), '#ffffff');
 
       expect(changes.slice(-2)).toEqual([
         { patch: { verticalGapPx: 8 }, scope: 'global' },
