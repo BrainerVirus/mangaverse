@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ReaderBackPill, readingLabel } from './index.js';
+import { chapterNumberLabel, compactReadingLabel, ReaderBackPill, readingLabel } from './index.js';
 
 describe('ReaderBackPill', () => {
   afterEach(cleanup);
@@ -74,6 +74,48 @@ describe('ReaderBackPill', () => {
     await user.keyboard('{Enter}');
     await user.keyboard(' ');
     expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('Given a compact label, Then phones show it chapter first and sm up shows the full label, one at a time', () => {
+    render(
+      <ReaderBackPill
+        label="Kuro no Shoukanshi · Ch. 1 - The Summoner"
+        compactLabel="Ch. 1 · Kuro no Shoukanshi"
+      />,
+    );
+    const button = screen.getByRole('button', { description: 'Closes the reader' });
+    const compact = screen.getByText('Ch. 1 · Kuro no Shoukanshi');
+    const full = screen.getByText('Kuro no Shoukanshi · Ch. 1 - The Summoner');
+    // jsdom has no stylesheet, so the breakpoint shows in the classes: exactly one is displayed.
+    expect(compact.className.split(' ')).toEqual(expect.arrayContaining(['sm:hidden', 'truncate']));
+    expect(compact.className.split(' ')).not.toContain('hidden');
+    expect(full.className.split(' ')).toEqual(
+      expect.arrayContaining(['hidden', 'sm:inline', 'truncate']),
+    );
+    expect(button).toContainElement(compact);
+    expect(button).toContainElement(full);
+    expect(button).not.toHaveAttribute('aria-label');
+    expect(button.className).toContain('h-11');
+  });
+
+  it('Given a compact label equal to the label, Then one label is rendered', () => {
+    render(<ReaderBackPill label="Ch. 1" compactLabel="Ch. 1" />);
+    expect(screen.getAllByText('Ch. 1')).toHaveLength(1);
+  });
+
+  it('Given chapter titles, Then the chapter number is read from the common spellings', () => {
+    expect(chapterNumberLabel('Ch. 1 - The Summoner')).toBe('Ch. 1');
+    expect(chapterNumberLabel('Chapter 12: The Door')).toBe('Ch. 12');
+    expect(chapterNumberLabel('Vol. 2 Chap. 10.5')).toBe('Ch. 10.5');
+    expect(chapterNumberLabel('ch.7')).toBe('Ch. 7');
+    expect(chapterNumberLabel('The Door')).toBeUndefined();
+    expect(chapterNumberLabel('Chaos 3')).toBeUndefined();
+    expect(chapterNumberLabel(undefined)).toBeUndefined();
+    expect(compactReadingLabel('Kuro no Shoukanshi', 'Ch. 1 - The Summoner')).toBe(
+      'Ch. 1 · Kuro no Shoukanshi',
+    );
+    expect(compactReadingLabel(undefined, 'Chapter 12: The Door')).toBeUndefined();
+    expect(compactReadingLabel('Kuro no Shoukanshi', 'The Door')).toBeUndefined();
   });
 
   it('Given series and chapter, Then the label joins what is known', () => {

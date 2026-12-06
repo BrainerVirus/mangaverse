@@ -43,6 +43,7 @@ export interface ReaderOverlaysProps {
   readonly onToggleFullscreen: () => void;
   readonly onCloseSettings: () => void;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
+  readonly onResetTitleSettings: (() => void) | undefined;
   readonly onClearDiagnostics: () => void;
   readonly onChapterEndOpenChange: (open: boolean) => void;
   readonly onChapterActionsOpenChange: (open: boolean) => void;
@@ -79,6 +80,7 @@ export function ReaderOverlays({
   onToggleFullscreen,
   onCloseSettings,
   onChangeSettings,
+  onResetTitleSettings,
   onClearDiagnostics,
   onChapterEndOpenChange,
   onChapterActionsOpenChange,
@@ -119,6 +121,7 @@ export function ReaderOverlays({
         settings={settings}
         globalSettings={globalSettings}
         onChangeSettings={onChangeSettings}
+        onResetTitleSettings={onResetTitleSettings}
         onClose={onCloseSettings}
         settingsButtonRef={settingsButtonRef}
         moreSettingsLink={moreSettingsLink}

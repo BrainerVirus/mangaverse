@@ -107,7 +107,7 @@ export {
   type ReaderResolutionContext,
 } from './to-reader-engine-settings.js';
 export { resolveReaderPresentation, type ReaderPresentation } from './resolve-reader-settings.js';
-export { applyReaderSettingsChange } from './reader-settings-change.js';
+export { applyReaderSettingsChange, resetReaderTitleSettings } from './reader-settings-change.js';
 export {
   applyPageShapeDecision,
   isUsableMeasurement,

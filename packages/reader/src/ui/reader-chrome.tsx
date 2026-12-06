@@ -10,7 +10,7 @@ import {
 } from '@app/design-system/motion';
 import { ReaderProgressRail } from './reader-progress-rail.js';
 import { ReaderBackPill } from './reader-back-pill.js';
-import { readingLabel } from './reading-label.js';
+import { compactReadingLabel, readingLabel } from './reading-label.js';
 
 export type ReaderMode = 'single' | 'double' | 'scroll' | 'webtoon';
 
@@ -164,7 +164,11 @@ export function ReaderChrome({
         */}
           <div className="flex min-w-0 flex-1 items-center gap-2 md:self-start">
             {onClose ? (
-              <ReaderBackPill label={readingLabel(seriesTitle, chapterTitle)} onClick={onClose} />
+              <ReaderBackPill
+                label={readingLabel(seriesTitle, chapterTitle)}
+                compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
+                onClick={onClose}
+              />
             ) : chapterTitle ? (
               <span className="min-w-0 truncate text-sm font-medium text-stage-foreground">
                 {chapterTitle}

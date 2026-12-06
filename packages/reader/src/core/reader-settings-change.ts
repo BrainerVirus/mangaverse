@@ -54,6 +54,22 @@ export function applyReaderSettingsChange(
   const globalSettings = scope === 'global' ? { ...global, ...patch } : global;
   const titleOverrides =
     scope === 'title' ? { ...data.titleOverrides, ...patch } : (data.titleOverrides ?? {});
+  return withSettingsLayers(data, globalSettings, titleOverrides);
+}
+
+/**
+ * The reader data after "Reset title settings", before it is saved: the title
+ * keeps no choices of its own and reads the defaults. The defaults are untouched.
+ */
+export function resetReaderTitleSettings(data: ReaderPageData): ReaderPageData {
+  return withSettingsLayers(data, data.globalSettings ?? data.settings, {});
+}
+
+function withSettingsLayers(
+  data: ReaderPageData,
+  globalSettings: ReaderSettings,
+  titleOverrides: NonNullable<ReaderPageData['titleOverrides']>,
+): ReaderPageData {
   const settings = { ...globalSettings, ...titleOverrides };
   return {
     ...data,

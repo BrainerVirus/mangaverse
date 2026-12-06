@@ -249,6 +249,11 @@ export interface ReaderScreenProps {
   onPersistProgress?: (event: ReaderProgressEvent) => void;
   /** A settings change and where it is written: this title or every title. */
   onChangeSettings?: ReaderSettingsChangeHandler;
+  /**
+   * Clears this title's own settings so it reads the defaults again. The host
+   * owns the write (`patch: null` for the title scope) and drops queued title edits.
+   */
+  onResetTitleSettings?: (() => void) | undefined;
   /** App-owned link to the full settings for the open title. */
   moreSettingsLink?: ReactNode;
   onRetry?: () => void;
@@ -380,6 +385,7 @@ function ReaderReadyView({
   onToggleChrome,
   onPersistProgress,
   onChangeSettings,
+  onResetTitleSettings,
   moreSettingsLink,
   isOffline = false,
   onClose,
@@ -534,6 +540,11 @@ function ReaderReadyView({
     },
     [data.globalSettings, data.settings, onChangeSettings, shownMode],
   );
+  const handleResetTitleSettings = useCallback(() => {
+    if (!onResetTitleSettings) return;
+    onResetTitleSettings();
+    setStatus('This title now uses your default settings.');
+  }, [onResetTitleSettings]);
   const handleModeChange = useCallback(
     (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
       handleChangeSettings(readingModeChangePatch(mode), 'title'),
@@ -639,6 +650,9 @@ function ReaderReadyView({
         onToggleFullscreen={toggleFullscreen}
         onCloseSettings={() => setSettingsOpen(false)}
         onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
+        onResetTitleSettings={
+          onResetTitleSettings === undefined ? undefined : handleResetTitleSettings
+        }
         onClearDiagnostics={diagnostics.clear}
         onChapterEndOpenChange={onChapterEndOpenChange}
         onChapterActionsOpenChange={setChapterActionsOpen}

@@ -57,7 +57,10 @@ if (typeof window.matchMedia !== 'function') {
 }
 
 import { ReaderScreen } from './ReaderScreen.js';
-import { applyReaderSettingsChange } from '../core/reader-settings-change.js';
+import {
+  applyReaderSettingsChange,
+  resetReaderTitleSettings,
+} from '../core/reader-settings-change.js';
 import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import type { ReaderSettingsScope } from '../core/types.js';
@@ -89,7 +92,15 @@ function buildData(
 }
 
 /** Plays the route's part: every change lands in the data the reader renders next. */
-function Harness({ initial, changes }: { initial: ReaderPageData; changes: Change[] }) {
+function Harness({
+  initial,
+  changes,
+  resets,
+}: {
+  initial: ReaderPageData;
+  changes: Change[];
+  resets: 'title'[];
+}) {
   const [data, setData] = useState(initial);
   return (
     <ReaderScreen
@@ -103,6 +114,10 @@ function Harness({ initial, changes }: { initial: ReaderPageData; changes: Chang
         changes.push({ patch, scope });
         setData((current) => applyReaderSettingsChange(current, patch, scope));
       }}
+      onResetTitleSettings={() => {
+        resets.push('title');
+        setData(resetReaderTitleSettings);
+      }}
     />
   );
 }
@@ -111,13 +126,15 @@ function renderReader(initial: ReaderPageData): {
   root: Root;
   container: HTMLElement;
   changes: Change[];
+  resets: 'title'[];
 } {
   const changes: Change[] = [];
+  const resets: 'title'[] = [];
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => root.render(<Harness initial={initial} changes={changes} />));
-  return { root, container, changes };
+  act(() => root.render(<Harness initial={initial} changes={changes} resets={resets} />));
+  return { root, container, changes, resets };
 }
 
 /** A labelled choice group: a fieldset named by its legend. */
@@ -369,6 +386,55 @@ describe('ReaderScreen settings', () => {
       );
       expect(dialog.querySelector('a')?.getAttribute('href')).toBe(
         '/settings/reader?title=manga-1',
+      );
+      expect(dialog.querySelector('a')?.textContent).toBe('More settings');
+      act(() => root.unmount());
+    });
+
+    it('Given title choices, When Reset title settings is pressed in the quick panel, Then the title reads the defaults and the defaults are untouched', () => {
+      const { root, changes, resets } = renderReader(
+        buildData({ fitMode: 'contain' }, { fitMode: 'original', verticalGapPx: 24 }),
+      );
+
+      click(buttonNamed(document, 'Settings'));
+      expect(
+        buttonNamed(group(document, 'Page fit'), 'Original size').getAttribute('aria-pressed'),
+      ).toBe('true');
+      click(buttonNamed(document, 'Reset title settings'));
+
+      expect(resets).toEqual(['title']);
+      expect(
+        buttonNamed(group(document, 'Page fit'), 'Fit screen').getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(inputLabelled(document, 'Strip gap').getAttribute('aria-valuetext')).toBe('0px');
+      expect(document.querySelector('[data-testid="reader-status"]')?.textContent).toBe(
+        'This title now uses your default settings.',
+      );
+      // The defaults row was never written and still shows its own value.
+      click(buttonNamed(group(document, 'Applies to'), 'All titles'));
+      expect(
+        buttonNamed(group(document, 'Page fit'), 'Fit screen').getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(resets).toEqual(['title']);
+      expect(changes).toEqual([]);
+      act(() => root.unmount());
+    });
+
+    it('Given All titles, When the quick panel shows its scope, Then it offers no reset and points to More settings', () => {
+      const { root } = renderReader(buildData({}, { fitMode: 'original' }));
+
+      click(buttonNamed(document, 'Settings'));
+      const dialog = document.querySelector('[role="dialog"]')!;
+      expect(dialog.textContent).toContain('Changes apply to this title only.');
+      click(buttonNamed(group(dialog, 'Applies to'), 'All titles'));
+
+      expect(
+        [...dialog.querySelectorAll('button')].filter((button) =>
+          /reset/i.test(button.textContent),
+        ),
+      ).toEqual([]);
+      expect(dialog.textContent).toContain(
+        'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
       );
       expect(dialog.querySelector('a')?.textContent).toBe('More settings');
       act(() => root.unmount());

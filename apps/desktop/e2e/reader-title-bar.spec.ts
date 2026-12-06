@@ -181,7 +181,7 @@ test('the reader top controls start below the title bar, and at the window edge 
   await expect(page.getByTestId('reader-hydrating')).toBeVisible({ timeout: 30_000 });
   const header = '[data-testid="reader-stage-header"]';
   const pendingClose = await box(page, `${header} button`);
-  const pendingTitle = await box(page, `${header} button span`);
+  const pendingTitle = await box(page, `${header} button span:visible`);
   expect(pendingClose.top).toBeGreaterThanOrEqual(titleBar.bottom);
   expect(pendingTitle.left).toBeGreaterThanOrEqual(pendingClose.left);
   expect(pendingTitle.right).toBeLessThanOrEqual(pendingClose.right);
