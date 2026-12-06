@@ -578,6 +578,8 @@ export function Green() {
         `export type { AppDrizzleDb } from '@app/db/browser';`,
         `export { Button } from '@app/design-system';`,
         `export { ReaderScreen } from '../react/index.js';`,
+        `export { Search } from 'lucide-react';`,
+        `export { useGSAP } from '@gsap/react';`,
       ].join("\n"),
     );
     writeFileSync(
@@ -628,11 +630,16 @@ export function Green() {
 
   it("blocks core and cache imports that cross their package boundaries", () => {
     const restrictedLines = (name) =>
-      diagnostics
-        .filter((d) => d.file.endsWith(`/${name}.ts`) && d.rule.endsWith("(no-restricted-imports)"))
-        .map((d) => d.line)
-        .sort((left, right) => left - right);
-    assert.deepEqual(restrictedLines("boundary-red"), [1, 2, 3, 4]);
+      [
+        ...new Set(
+          diagnostics
+            .filter(
+              (d) => d.file.endsWith(`/${name}.ts`) && d.rule.endsWith("(no-restricted-imports)"),
+            )
+            .map((d) => d.line),
+        ),
+      ].sort((left, right) => left - right);
+    assert.deepEqual(restrictedLines("boundary-red"), [1, 2, 3, 4, 5, 6]);
     assert.deepEqual(restrictedLines("boundary-green"), []);
     assert.deepEqual(restrictedLines("boundary-cache"), [2]);
   });
