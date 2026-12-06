@@ -126,7 +126,7 @@ async function sample(label) {
 
 await page.goto(`${BASE}/settings/reader`);
 await page.getByRole("combobox", { name: "Reading mode", exact: true }).click();
-await page.getByRole("option", { name: "Vertical (webtoon)", exact: true }).click();
+await page.getByRole("option", { name: "Strip", exact: true }).click();
 await page.waitForTimeout(1200);
 await sample("library before reader");
 
