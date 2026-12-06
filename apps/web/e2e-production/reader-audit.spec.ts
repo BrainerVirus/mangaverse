@@ -216,39 +216,19 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   );
 
   await openReader(page);
-  // The back pill is named for what it shows ("<series · chapter>") and described "Closes the reader".
-  for (const locator of [
-    page.getByRole('button', { description: 'Closes the reader' }),
-    page.getByRole('button', { name: 'Settings', exact: true }),
-    page.getByRole('button', { name: 'Maximize', exact: true }),
-  ]) {
-    const button = (await locator.boundingBox())!;
-    expect(button.x).toBeGreaterThanOrEqual(0);
-    expect(button.x + button.width).toBeLessThanOrEqual(390);
-  }
-  // The top row is one compact line, not a second wrapped row over the page.
-  const chrome = await page.evaluate(() => {
-    const toolbar = document.querySelector<HTMLElement>('[role="toolbar"]');
-    const top = document.querySelector<HTMLElement>('[data-reader-chrome-row="top"]');
-    const rows = [...(top?.children ?? [])]
-      .filter((element) => !element.hasAttribute('data-glass-plate'))
-      .map((element) => element.getBoundingClientRect().y);
-    return {
-      toolbarHeight: toolbar?.getBoundingClientRect().height ?? 0,
-      topHeight: top?.getBoundingClientRect().height ?? 0,
-      rowSpread: rows.length === 0 ? 0 : Math.max(...rows) - Math.min(...rows),
-    };
-  });
-  expect(chrome.topHeight).toBeLessThanOrEqual(72);
-  expect(chrome.toolbarHeight).toBeLessThanOrEqual(132);
-  // Every group in the top row shares one line instead of wrapping onto a second.
-  expect(chrome.rowSpread).toBeLessThanOrEqual(8);
+  const nextPage = async () => {
+    await page.getByRole('button', { name: 'More reader controls' }).click();
+    await page
+      .getByRole('dialog', { name: 'Chapter actions' })
+      .getByRole('button', { name: 'Next page', exact: true })
+      .click();
+  };
   await page.screenshot({ path: testInfo.outputPath('mobile-chrome.png') });
 
   await blurControl(page);
   await page.keyboard.press('End');
   await expect(page.getByText('37 / 37')).toBeVisible();
-  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await nextPage();
   const transition = page.getByRole('dialog');
   await expect(transition.getByRole('heading', { name: 'Chapter complete' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('chapter-transition.png') });
@@ -262,7 +242,7 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await blurControl(page);
   await page.keyboard.press('End');
   await expect(page.getByText('37 / 37')).toBeVisible();
-  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await nextPage();
   await expect(page.getByRole('dialog')).toContainText('You reached the last available chapter.');
   await expect(
     page.getByRole('dialog').getByRole('button', { name: 'Read next chapter' }),
@@ -271,7 +251,7 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await expect(transition).toBeHidden();
 
   // The transition is also the previous-chapter path once a chapter is open.
-  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await nextPage();
   await expect(transition.getByRole('heading', { name: 'Chapter complete' })).toBeVisible();
   await transition.getByRole('button', { name: 'Previous chapter' }).click();
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });

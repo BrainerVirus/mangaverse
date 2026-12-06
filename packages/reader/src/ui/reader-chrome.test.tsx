@@ -109,7 +109,7 @@ describe('ReaderChrome', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('button', { name: 'More reader controls' }));
     expect(onOpenChapterActions).toHaveBeenCalledTimes(1);
   });
 

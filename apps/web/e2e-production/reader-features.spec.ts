@@ -38,7 +38,7 @@ test('marking a chapter read and unread persists into the resume position', asyn
 }) => {
   await openReader(page);
 
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   const actions = page.getByRole('dialog', { name: 'Chapter actions' });
   await actions.getByRole('button', { name: 'Mark chapter read' }).click();
   await expect(page.getByTestId('reader-status')).toContainText('Chapter marked read');
@@ -51,7 +51,7 @@ test('marking a chapter read and unread persists into the resume position', asyn
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   await page
     .getByRole('dialog', { name: 'Chapter actions' })
     .getByRole('button', { name: 'Mark chapter unread' })
@@ -91,7 +91,7 @@ test('marking previous chapters read persists the earlier chapter completion', a
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   await page
     .getByRole('dialog', { name: 'Chapter actions' })
     .getByRole('button', { name: 'Mark previous chapters read' })
@@ -162,7 +162,7 @@ test('source attribution, page transitions and diagnostics are visible in the re
   await expect(page.getByText('2 / 37')).toBeVisible();
 
   await showReaderControls(page);
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   const diagnostics = page
     .getByRole('dialog', { name: 'Chapter actions' })
     .getByTestId('reader-diagnostics');

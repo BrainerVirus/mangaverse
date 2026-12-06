@@ -190,14 +190,14 @@ describe('ReaderScreen chapter actions', () => {
     const onMarkRead = vi.fn<() => Promise<void>>(async () => {});
     const { root, container } = renderScreen({ onMarkRead });
 
-    act(() => buttonNamed(document, 'Chapter actions').click());
+    act(() => buttonNamed(document, 'More reader controls').click());
     await act(async () => buttonNamed(document, 'Mark chapter read').click());
     expect(onMarkRead).toHaveBeenCalledWith(true);
     expect(container.querySelector('[data-testid="reader-status"]')?.textContent).toContain(
       'Chapter marked read',
     );
 
-    act(() => buttonNamed(document, 'Chapter actions').click());
+    act(() => buttonNamed(document, 'More reader controls').click());
     await act(async () => buttonNamed(document, 'Mark chapter unread').click());
     expect(onMarkRead).toHaveBeenCalledWith(false);
     cleanup(root, container);
@@ -209,7 +209,7 @@ describe('ReaderScreen chapter actions', () => {
     });
     const { root, container } = renderScreen({ onMarkPreviousRead });
 
-    act(() => buttonNamed(document, 'Chapter actions').click());
+    act(() => buttonNamed(document, 'More reader controls').click());
     await act(async () => buttonNamed(document, 'Mark previous chapters read').click());
     expect(onMarkPreviousRead).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-testid="reader-status"]')?.textContent).toContain(
@@ -263,7 +263,7 @@ describe('ReaderScreen display settings', () => {
     });
 
     await act(async () => buttonNamed(document, 'Page loaded').click());
-    act(() => buttonNamed(document, 'Chapter actions').click());
+    act(() => buttonNamed(document, 'More reader controls').click());
     expect(document.querySelector('[data-testid="reader-diagnostics"]')?.textContent).toContain(
       'Reader diagnostics',
     );
@@ -375,7 +375,7 @@ describe('ReaderScreen strip next-chapter threshold', () => {
   });
 
   it('Given the settings sheet or the chapter menu is open, When the strip scrolls past the threshold, Then the transition stays closed', async () => {
-    for (const opener of ['Settings', 'Chapter actions']) {
+    for (const opener of ['Settings', 'More reader controls']) {
       const { root, container, strip } = renderStrip();
 
       act(() => buttonNamed(document, opener).click());
