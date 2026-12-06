@@ -71,3 +71,39 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   await page.goto(chapterUrl);
   await expect(page.getByTestId('reader-scroll-view')).toBeVisible();
 });
+
+test('Given title and global choices, When the quick panel resets the title, Then a queued title edit is dropped and the defaults are kept', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  const quick = await openQuickSettings(page);
+  await quick.getByRole('button', { name: 'All titles', exact: true }).click();
+  await expect(quick).toContainText('To reset the defaults, open More settings.');
+  await expect(quick.getByRole('button', { name: /reset/i })).toHaveCount(0);
+  await quick.getByRole('button', { name: 'Fit height', exact: true }).click();
+  await waitForPingQuiet(page);
+
+  await quick.getByRole('button', { name: 'This title', exact: true }).click();
+  await quick.getByRole('button', { name: 'Original size', exact: true }).click();
+  // Pressed before the coalesced title write fires: the reset must drop it.
+  await quick.getByRole('button', { name: 'Reset title settings' }).click();
+  await expect(quick.getByRole('button', { name: 'Fit height', pressed: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('quick-title-reset.png') });
+  await waitForPingQuiet(page);
+
+  await quick.getByRole('link', { name: 'More settings' }).click();
+  const fit = page.getByRole('group', { name: 'Page fit values' });
+  await expect(fit).toContainText('Title override: Inherits global');
+  await expect(fit).toContainText('Stored global: Fit height');
+  await page.reload();
+  await expect(fit).toContainText('Title override: Inherits global');
+  await expect(fit).toContainText('Stored global: Fit height');
+});

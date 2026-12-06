@@ -14,6 +14,7 @@ import type { ReaderSettings } from '@app/shared';
 import {
   applyReaderSettingsChange,
   readerQueryKeys,
+  resetReaderTitleSettings,
   type ReaderPageData,
   type ReaderProgressEvent,
   type ReaderSettingsScope,
@@ -190,6 +191,25 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
     },
     [chapterId, db, queryClient, settingsWriter],
   );
+  const handleResetTitleSettings = useCallback(() => {
+    const current = queryClient.getQueryData<ReaderPageData | null>(
+      readerQueryKeys.chapter(chapterId),
+    );
+    if (db === null || current == null) return;
+    // As on the full settings page: drop this title's unsubmitted edits, keep a
+    // queued global edit, and let the mutation scope order the reset after
+    // writes already submitted.
+    settingsWriter.cancel('title');
+    void queryClient.cancelQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
+    queryClient.setQueryData<ReaderPageData | null>(
+      readerQueryKeys.chapter(chapterId),
+      resetReaderTitleSettings(current),
+    );
+    saveSettings({
+      input: { scope: 'title', mangaId: current.mangaId, patch: null },
+      revision: ++writeRevision.current,
+    });
+  }, [chapterId, db, queryClient, saveSettings, settingsWriter]);
 
   // The library keeps a five-minute staleTime, so reading must mark it stale or
   // the user returns to old progress. One mark per mount is enough: a stale
@@ -260,6 +280,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         onToggleChrome={toggleReaderChrome}
         onPersistProgress={handlePersistProgress}
         onChangeSettings={handleChangeSettings}
+        onResetTitleSettings={handleResetTitleSettings}
         moreSettingsLink={
           data ? (
             <Link

@@ -35,6 +35,8 @@ export interface ReaderSettingsSheetProps {
   settings: ReaderSettings;
   globalSettings?: ReaderSettings | undefined;
   onChangeSettings?: ReaderSettingsChangeHandler | undefined;
+  /** Clears this title's own choices; the defaults for every title are untouched. */
+  onResetTitleSettings?: (() => void) | undefined;
   onClose: () => void;
   settingsButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
   moreSettingsLink?: ReactNode;
@@ -174,6 +176,7 @@ export function ReaderSettingsSheet({
   settings,
   globalSettings,
   onChangeSettings,
+  onResetTitleSettings,
   onClose,
   settingsButtonRef,
   moreSettingsLink,
@@ -228,6 +231,7 @@ export function ReaderSettingsSheet({
           settings={settings}
           globalSettings={globalSettings ?? settings}
           onChangeSettings={onChangeSettings}
+          onResetTitleSettings={onResetTitleSettings}
           moreSettingsLink={moreSettingsLink}
         />
       </SheetContent>
@@ -243,11 +247,13 @@ function QuickSettings({
   settings,
   globalSettings,
   onChangeSettings,
+  onResetTitleSettings,
   moreSettingsLink,
 }: {
   readonly settings: ReaderSettings;
   readonly globalSettings: ReaderSettings;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
+  readonly onResetTitleSettings: (() => void) | undefined;
   readonly moreSettingsLink: ReactNode;
 }) {
   const [scope, setScope] = useStateReducer<ReaderSettingsScope, ReaderSettingsScope>(
@@ -301,8 +307,14 @@ function QuickSettings({
         <p className="text-sm text-glass-muted-foreground">
           {scope === 'title'
             ? 'Changes apply to this title only.'
-            : 'Changes update your defaults for every title. Title overrides still apply.'}
+            : 'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.'}
         </p>
+        {/* Only the title is reset here; the defaults reset lives in More settings. */}
+        {scope === 'title' && onResetTitleSettings ? (
+          <Button variant="outline" size="sm" className="self-start" onClick={onResetTitleSettings}>
+            Reset title settings
+          </Button>
+        ) : null}
       </div>
       {moreSettingsLink}
     </div>

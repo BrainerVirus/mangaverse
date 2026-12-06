@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import {
   applyReaderSettingsChange,
+  resetReaderTitleSettings,
   withPagedDirectionOnLeavingStrip,
 } from './reader-settings-change.js';
 import { toReaderEngineSettings } from './to-reader-engine-settings.js';
@@ -46,6 +47,19 @@ describe('applyReaderSettingsChange', () => {
     expect(next.titleOverrides).toEqual({ readingMode: 'rtl', verticalGapPx: 16 });
     expect(next.settings.readingMode).toBe('rtl');
     expect(next.engineSettings.readingMode).toBe('rtl');
+  });
+});
+
+describe('resetReaderTitleSettings', () => {
+  it('Given title choices, When the title is reset, Then it reads the defaults and the defaults stay as they were', () => {
+    const data = buildData();
+    const next = resetReaderTitleSettings(data);
+
+    expect(next.titleOverrides).toEqual({});
+    expect(next.globalSettings).toEqual(data.globalSettings);
+    expect(next.settings.readingMode).toBe('ltr');
+    expect(next.settings.verticalGapPx).toBe(data.globalSettings?.verticalGapPx);
+    expect(next.engineSettings.readingMode).toBe('ltr');
   });
 });
 
