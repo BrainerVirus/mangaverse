@@ -62,6 +62,93 @@ test('Given reader settings, When an agent toggles Show page number, Then it per
   );
 });
 
+test('Given reader settings, When an agent picks a Reading mode in the select, Then it persists like a pointer or keyboard pick', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+
+  await page.goto('/settings/reader');
+  const mode = page.getByRole('combobox', { name: 'Reading mode', exact: true });
+  await expect(mode).toBeVisible({ timeout: 30_000 });
+  // The trigger's text also holds its chevron glyph.
+  await expect(mode).toContainText('Auto');
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+
+  const entry = await page.evaluate(() => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    const components = agent.snapshot() as {
+      component: string;
+      label?: string;
+      value?: unknown;
+      actions: string[];
+    }[];
+    return components.find(
+      (component) => component.component === 'select' && component.label === 'Reading mode',
+    );
+  });
+  expect(entry).toBeDefined();
+  expect(entry?.value).toBe('auto');
+  expect(entry?.actions).toEqual(expect.arrayContaining(['setOpen', 'setValue']));
+
+  const result = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Reading mode', action: 'setValue', args: ['ltr'] }] });
+  });
+  expect(result.ok).toBe(true);
+  await expect(mode).toContainText('Left to right');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await waitForPingQuiet(page);
+
+  // The agent's choice is the one a person's pick writes: it survives a reload.
+  await page.reload();
+  const reloaded = page.getByRole('combobox', { name: 'Reading mode', exact: true });
+  await expect(reloaded).toContainText('Left to right', { timeout: 30_000 });
+
+  // setOpen opens the same popup a person sees.
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+  const opened = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Reading mode', action: 'setOpen', args: [true] }] });
+  });
+  expect(opened.ok).toBe(true);
+  await expect(page.getByRole('option', { name: 'Left to right', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(reloaded).toBeFocused();
+
+  // The pointer path changes the same control.
+  await reloaded.click();
+  await page.getByRole('option', { name: 'Right to left', exact: true }).click();
+  await expect(reloaded).toContainText('Right to left');
+
+  // And the keyboard path: open, move to Strip, choose it.
+  await reloaded.focus();
+  await page.keyboard.press('ArrowDown');
+  const strip = page.getByRole('option', { name: 'Strip', exact: true });
+  await expect(strip).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(strip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(reloaded).toContainText('Strip');
+  await expect(reloaded).toBeFocused();
+  await waitForPingQuiet(page);
+
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Reading mode', exact: true })).toContainText(
+    'Strip',
+    { timeout: 30_000 },
+  );
+});
+
 test('Given production without the E2E flag, When the app loads, Then no agent bridge is exposed', async ({
   page,
   quickOnboarding,
