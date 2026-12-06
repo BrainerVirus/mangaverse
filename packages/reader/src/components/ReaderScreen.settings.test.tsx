@@ -98,6 +98,7 @@ function Harness({ initial, changes }: { initial: ReaderPageData; changes: Chang
       isError={false}
       chromeVisible
       onToggleChrome={() => {}}
+      moreSettingsLink={<a href="/settings/reader?title=manga-1">More settings</a>}
       onChangeSettings={(patch, scope) => {
         changes.push({ patch, scope });
         setData((current) => applyReaderSettingsChange(current, patch, scope));
@@ -197,7 +198,7 @@ describe('ReaderScreen settings', () => {
       const { root, changes } = renderReader(buildData({ readingMode: 'rtl' }));
 
       click(buttonNamed(document, 'Settings'));
-      click(buttonNamed(group(document, 'Reading mode'), 'Vertical scroll'));
+      click(buttonNamed(group(document, 'Reading mode'), 'Strip'));
       click(buttonNamed(group(document, 'Page layout'), 'Double page'));
 
       expect(changes.at(-1)?.patch).toEqual({ pageLayout: 'double', readingMode: 'rtl' });
@@ -343,56 +344,44 @@ describe('ReaderScreen settings', () => {
       act(() => root.unmount());
     });
 
-    it('Given a misaligned spread, When Offset by one is chosen, Then this title pairs from the first page', () => {
-      const { root, changes } = renderReader(buildData({}));
-
-      click(buttonNamed(document, 'Settings'));
-      const offset = group(document, 'Spread offset');
-      expect(buttonNamed(offset, 'Cover alone').getAttribute('aria-pressed')).toBe('true');
-      click(buttonNamed(offset, 'Offset by one'));
-
-      expect(changes.at(-1)).toEqual({ patch: { spreadOffset: 1 }, scope: 'title' });
-      expect(
-        buttonNamed(group(document, 'Spread offset'), 'Offset by one').getAttribute('aria-pressed'),
-      ).toBe('true');
-      act(() => root.unmount());
-    });
-
-    it('Given the default Isolate, When Split is chosen for wide pages, Then this title splits them, and All titles writes globally', () => {
-      const { root, changes } = renderReader(buildData({}));
-
-      click(buttonNamed(document, 'Settings'));
-      const wide = group(document, 'Wide pages');
-      expect(buttonNamed(wide, 'Isolate').getAttribute('aria-pressed')).toBe('true');
-      click(buttonNamed(wide, 'Split'));
-      expect(changes.at(-1)).toEqual({ patch: { widePageMode: 'split' }, scope: 'title' });
-
-      click(buttonNamed(group(document, 'Applies to'), 'All titles'));
-      click(buttonNamed(group(document, 'Wide pages'), 'Isolate'));
-      expect(changes.at(-1)).toEqual({ patch: { widePageMode: 'isolate' }, scope: 'global' });
-      act(() => root.unmount());
-    });
-
-    it('Given the quick panel, When rendered, Then smart spread, L-shaped zones and Auto choices are offered with pressed state', () => {
-      const { root, changes } = renderReader(
+    it('Given a saved Smart spread and L-shaped tap zones, When the quick panel opens, Then only quick choices and a title settings link are offered', () => {
+      const { root } = renderReader(
         buildData({ pageLayout: 'smartSpread', tapZoneLayout: 'lShaped' }),
       );
 
       click(buttonNamed(document, 'Settings'));
+      const dialog = document.querySelector('[role="dialog"]')!;
+      expect([...dialog.querySelectorAll('legend')].map((legend) => legend.textContent)).toEqual([
+        'Reading mode',
+        'Page layout',
+        'Page fit',
+        'Applies to',
+      ]);
+      expect(group(dialog, 'Page layout').textContent).toContain('Smart spread');
       expect(
-        buttonNamed(group(document, 'Page layout'), 'Smart spread').getAttribute('aria-pressed'),
-      ).toBe('true');
-      expect(
-        buttonNamed(group(document, 'Tap zones'), 'L-shaped').getAttribute('aria-pressed'),
-      ).toBe('true');
+        [...group(dialog, 'Page layout').querySelectorAll('button')].map((el) => el.textContent),
+      ).toEqual(['Auto', 'Single page', 'Double page']);
       expect(
         buttonNamed(group(document, 'Reading mode'), 'Auto').getAttribute('aria-pressed'),
       ).toBe('true');
       expect(buttonNamed(group(document, 'Page fit'), 'Auto').getAttribute('aria-pressed')).toBe(
         'true',
       );
-      click(buttonNamed(group(document, 'Tap zones'), 'Grid'));
-      expect(changes.at(-1)?.patch).toEqual({ tapZoneLayout: 'grid' });
+      expect(dialog.querySelector('a')?.getAttribute('href')).toBe(
+        '/settings/reader?title=manga-1',
+      );
+      expect(dialog.querySelector('a')?.textContent).toBe('More settings');
+      act(() => root.unmount());
+    });
+
+    it('Given different title and global fits, When the quick scope changes, Then the controls show values from that scope', () => {
+      const { root } = renderReader(buildData({ fitMode: 'contain' }, { fitMode: 'original' }));
+
+      click(buttonNamed(document, 'Settings'));
+      const fit = group(document, 'Page fit');
+      expect(buttonNamed(fit, 'Original size').getAttribute('aria-pressed')).toBe('true');
+      click(buttonNamed(group(document, 'Applies to'), 'All titles'));
+      expect(buttonNamed(fit, 'Fit screen').getAttribute('aria-pressed')).toBe('true');
       act(() => root.unmount());
     });
   });

@@ -1,4 +1,4 @@
-import { useId, useRef, type RefObject } from 'react';
+import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import {
   Button,
   Input,
@@ -14,7 +14,14 @@ import {
   useGsapContext,
   useReducedMotion,
 } from '@app/design-system/motion';
-import { READER_STRIP_GAP_MAX, type ReaderSettings } from '@app/shared';
+import {
+  READER_FIT_LABELS,
+  READER_LAYOUT_LABELS,
+  READER_MODE_LABELS,
+  READER_SETTING_PRESENTATION,
+  READER_STRIP_GAP_MAX,
+  type ReaderSettings,
+} from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import type { ReaderSettingsScope } from '../core/types.js';
 
@@ -26,12 +33,11 @@ export type ReaderSettingsChangeHandler = (
 export interface ReaderSettingsSheetProps {
   open: boolean;
   settings: ReaderSettings;
+  globalSettings?: ReaderSettings | undefined;
   onChangeSettings?: ReaderSettingsChangeHandler | undefined;
   onClose: () => void;
   settingsButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
-  onResetSettings?: (() => void) | undefined;
-  diagnostics?: ReaderMetricsSnapshot | undefined;
-  onClearDiagnostics?: (() => void) | undefined;
+  moreSettingsLink?: ReactNode;
 }
 
 function formatBytes(bytes: number): string {
@@ -40,44 +46,15 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-const READING_MODE_CHOICES = [
-  ['auto', 'Auto'],
-  ['rtl', 'Right to left'],
-  ['ltr', 'Left to right'],
-  ['vertical', 'Vertical scroll'],
-] as const;
+function choiceEntries<T extends string>(labels: Readonly<Record<T, string>>) {
+  return (Object.keys(labels) as T[]).map((key) => [key, labels[key]] as const);
+}
 
-const PAGE_LAYOUT_CHOICES = [
-  ['auto', 'Auto'],
-  ['single', 'Single page'],
-  ['double', 'Double page'],
-  ['smartSpread', 'Smart spread'],
-] as const;
-
-const FIT_MODE_CHOICES = [
-  ['auto', 'Auto'],
-  ['width', 'Fit width'],
-  ['height', 'Fit height'],
-  ['contain', 'Fit screen'],
-  ['cover', 'Fill screen'],
-  ['original', 'Original size'],
-] as const;
-
-const TAP_ZONE_CHOICES = [
-  ['leftRight', 'Left / right'],
-  ['lShaped', 'L-shaped'],
-  ['grid', 'Grid'],
-] as const;
-
-const SPREAD_OFFSET_CHOICES = [
-  ['0', 'Cover alone'],
-  ['1', 'Offset by one'],
-] as const;
-
-const WIDE_PAGE_CHOICES = [
-  ['isolate', 'Isolate'],
-  ['split', 'Split'],
-] as const;
+const READING_MODE_CHOICES = choiceEntries(READER_MODE_LABELS);
+const PAGE_LAYOUT_CHOICES = choiceEntries(READER_LAYOUT_LABELS).filter(
+  ([choice]) => choice !== 'smartSpread',
+);
+const FIT_MODE_CHOICES = choiceEntries(READER_FIT_LABELS);
 
 const SCOPE_CHOICES = [
   ['title', 'This title'],
@@ -90,11 +67,13 @@ function ChoiceGroup<T extends string>({
   choices,
   value,
   onChoose,
+  currentText,
 }: {
   readonly label: string;
   readonly choices: readonly (readonly [T, string])[];
   readonly value: T;
   readonly onChoose: (value: T) => void;
+  readonly currentText?: string | undefined;
 }) {
   return (
     <fieldset>
@@ -112,6 +91,9 @@ function ChoiceGroup<T extends string>({
           </Button>
         ))}
       </div>
+      {currentText ? (
+        <p className="mt-2 text-sm text-glass-muted-foreground">{currentText}</p>
+      ) : null}
     </fieldset>
   );
 }
@@ -141,7 +123,7 @@ function SliderRow({
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
-        <span className="text-sm tabular-nums text-muted-foreground">{format(value)}</span>
+        <span className="text-sm tabular-nums text-glass-muted-foreground">{format(value)}</span>
       </div>
       <Slider
         id={id}
@@ -186,12 +168,11 @@ function ColorRow({
 export function ReaderSettingsSheet({
   open,
   settings,
+  globalSettings,
   onChangeSettings,
   onClose,
   settingsButtonRef,
-  onResetSettings,
-  diagnostics,
-  onClearDiagnostics,
+  moreSettingsLink,
 }: ReaderSettingsSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRequestedRef = useRef(false);
@@ -241,14 +222,10 @@ export function ReaderSettingsSheet({
         </SheetHeader>
         <QuickSettings
           settings={settings}
+          globalSettings={globalSettings ?? settings}
           onChangeSettings={onChangeSettings}
-          onResetSettings={onResetSettings}
+          moreSettingsLink={moreSettingsLink}
         />
-        {settings.diagnosticsEnabled && diagnostics ? (
-          <div className="mt-6">
-            <DiagnosticsPanel diagnostics={diagnostics} onClear={onClearDiagnostics} />
-          </div>
-        ) : null}
       </SheetContent>
     </Sheet>
   );
@@ -260,42 +237,50 @@ export function ReaderSettingsSheet({
  */
 function QuickSettings({
   settings,
+  globalSettings,
   onChangeSettings,
-  onResetSettings,
+  moreSettingsLink,
 }: {
   readonly settings: ReaderSettings;
+  readonly globalSettings: ReaderSettings;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
-  readonly onResetSettings: (() => void) | undefined;
+  readonly moreSettingsLink: ReactNode;
 }) {
   const [scope, setScope] = useStateReducer<ReaderSettingsScope, ReaderSettingsScope>(
     (_current, next) => next,
     'title',
   );
   const change = (patch: Partial<ReaderSettings>) => onChangeSettings?.(patch, scope);
+  const selected = scope === 'title' ? settings : globalSettings;
 
   return (
     <div className="mt-6 flex flex-col gap-6">
       <ChoiceGroup
-        label="Reading mode"
+        label={READER_SETTING_PRESENTATION.readingMode.label}
         choices={READING_MODE_CHOICES}
-        value={settings.readingMode}
+        value={selected.readingMode}
         onChoose={(readingMode) => change({ readingMode })}
       />
       <ChoiceGroup
-        label="Page layout"
+        label={READER_SETTING_PRESENTATION.pageLayout.label}
         choices={PAGE_LAYOUT_CHOICES}
-        value={settings.pageLayout}
+        value={selected.pageLayout}
+        currentText={
+          selected.pageLayout === 'smartSpread'
+            ? `Current choice: ${READER_LAYOUT_LABELS.smartSpread}`
+            : undefined
+        }
         onChoose={(pageLayout) => change({ pageLayout })}
       />
       <ChoiceGroup
-        label="Page fit"
+        label={READER_SETTING_PRESENTATION.fitMode.label}
         choices={FIT_MODE_CHOICES}
-        value={settings.fitMode}
+        value={selected.fitMode}
         onChoose={(fitMode) => change({ fitMode })}
       />
       <SliderRow
-        label="Strip gap"
-        value={settings.verticalGapPx}
+        label={READER_SETTING_PRESENTATION.verticalGapPx.label}
+        value={selected.verticalGapPx}
         min={0}
         max={READER_STRIP_GAP_MAX}
         step={1}
@@ -304,45 +289,23 @@ function QuickSettings({
       />
       <ColorRow
         label="Background"
-        value={settings.backgroundColor}
+        value={selected.backgroundColor}
         onChange={(backgroundColor) => change({ backgroundColor })}
-      />
-      <ChoiceGroup
-        label="Tap zones"
-        choices={TAP_ZONE_CHOICES}
-        value={settings.tapZoneLayout}
-        onChoose={(tapZoneLayout) => change({ tapZoneLayout })}
-      />
-      <ChoiceGroup
-        label="Spread offset"
-        choices={SPREAD_OFFSET_CHOICES}
-        value={settings.spreadOffset === 1 ? '1' : '0'}
-        onChoose={(offset) => change({ spreadOffset: offset === '1' ? 1 : 0 })}
-      />
-      <ChoiceGroup
-        label="Wide pages"
-        choices={WIDE_PAGE_CHOICES}
-        value={settings.widePageMode}
-        onChoose={(widePageMode) => change({ widePageMode })}
       />
       <div className="flex flex-col gap-2">
         <ChoiceGroup label="Applies to" choices={SCOPE_CHOICES} value={scope} onChoose={setScope} />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-glass-muted-foreground">
           {scope === 'title'
             ? 'Changes apply to this title only.'
             : 'Changes update your defaults for every title.'}
         </p>
-        {onResetSettings ? (
-          <Button variant="outline" onClick={onResetSettings}>
-            Reset title settings
-          </Button>
-        ) : null}
       </div>
+      {moreSettingsLink}
     </div>
   );
 }
 
-function DiagnosticsPanel({
+export function ReaderDiagnosticsPanel({
   diagnostics,
   onClear,
 }: {

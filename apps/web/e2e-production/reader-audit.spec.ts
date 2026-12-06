@@ -116,16 +116,22 @@ test('RTL maps once, modal keys stay isolated, overrides reset, and hidden chrom
     reopened.getByRole('button', { name: 'Right to left', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 
-  await reopened.getByRole('button', { name: 'Reset title settings' }).click();
+  await reopened.getByRole('link', { name: 'More settings' }).click();
+  await expect(page).toHaveURL(/\/settings\/reader\?title=/);
+  await page.getByRole('button', { name: 'Reset title settings' }).click();
+  await waitForPingQuiet(page);
+  await page.goBack();
+  await expect(page.getByText('3 / 37')).toBeVisible({ timeout: 30_000 });
+  const reset = await settings(page);
   // The override is gone and the untouched global default is Auto (spec's new default).
-  await expect(reopened.getByRole('button', { name: 'Auto' }).first()).toHaveAttribute(
+  await expect(reset.getByRole('button', { name: 'Auto' }).first()).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await page.screenshot({ path: testInfo.outputPath('title-settings-reset.png') });
 
   await page.keyboard.press('Escape');
-  await expect(reopened).toBeHidden();
+  await expect(reset).toBeHidden();
   await blurControl(page);
 
   // Hidden chrome leaves no focusable controls behind, but the exit remains.

@@ -170,8 +170,11 @@ test('source attribution, page transitions and diagnostics are visible in the re
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('2 / 37')).toBeVisible();
 
-  const dialog = await openReaderSettings(page);
-  const diagnostics = dialog.getByTestId('reader-diagnostics');
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  const diagnostics = page
+    .getByRole('dialog', { name: 'Chapter actions' })
+    .getByTestId('reader-diagnostics');
   await expect(diagnostics).toBeVisible();
   await expect(diagnostics).toContainText('Reader diagnostics');
   await expect(diagnostics).toContainText('Cache hits');

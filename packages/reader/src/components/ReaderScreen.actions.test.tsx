@@ -263,7 +263,7 @@ describe('ReaderScreen display settings', () => {
     });
 
     await act(async () => buttonNamed(document, 'Page loaded').click());
-    act(() => buttonNamed(document, 'Settings').click());
+    act(() => buttonNamed(document, 'Chapter actions').click());
     expect(document.querySelector('[data-testid="reader-diagnostics"]')?.textContent).toContain(
       'Reader diagnostics',
     );

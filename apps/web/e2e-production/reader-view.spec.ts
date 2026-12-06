@@ -35,7 +35,7 @@ async function openSettings(page: Page) {
 
 async function switchToVertical(page: Page) {
   const dialog = await openSettings(page);
-  const vertical = dialog.getByRole('button', { name: 'Vertical scroll' });
+  const vertical = dialog.getByRole('button', { name: 'Strip', exact: true });
   await vertical.click();
   await expect(vertical).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');

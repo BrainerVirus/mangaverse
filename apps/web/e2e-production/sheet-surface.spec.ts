@@ -69,8 +69,8 @@ for (const viewport of [
       await page.screenshot({ path: testInfo.outputPath(`reader-${fraction}.png`) });
     }
     const padding = await sheet.evaluate((el) => {
-      const last = [...el.querySelectorAll('button')].find((button) =>
-        button.textContent?.includes('Reset title settings'),
+      const last = [...el.querySelectorAll('a')].find((link) =>
+        link.textContent?.includes('More settings'),
       )!;
       return el.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
     });

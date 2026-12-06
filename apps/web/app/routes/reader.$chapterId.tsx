@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { createReaderDataPorts } from '@/features/reader';
@@ -23,6 +23,7 @@ import {
   type ReaderSettingsScope,
 } from '@app/reader/core';
 import { ReaderScreen } from '@app/reader/react';
+import { buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { toChapterId, type ChapterId } from '@app/shared';
 import {
   useLocalDb,
@@ -407,6 +408,17 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         onToggleChrome={toggleReaderChrome}
         onPersistProgress={handlePersistProgress}
         onChangeSettings={handleChangeSettings}
+        moreSettingsLink={
+          data ? (
+            <Link
+              to="/settings/reader"
+              search={{ title: data.mangaId }}
+              className={cn(buttonVariants.outline, buttonSizes.default, 'self-start')}
+            >
+              More settings
+            </Link>
+          ) : undefined
+        }
         onPageMeasured={handlePageMeasured}
         isOffline={!isOnline}
         onRetry={handleRetry}

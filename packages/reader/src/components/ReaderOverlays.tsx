@@ -11,7 +11,11 @@ import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { ReaderChrome } from '../ui/reader-chrome.js';
 import type { ReaderSettings } from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
-import { ReaderSettingsSheet, type ReaderSettingsChangeHandler } from './reader-settings-sheet.js';
+import {
+  ReaderDiagnosticsPanel,
+  ReaderSettingsSheet,
+  type ReaderSettingsChangeHandler,
+} from './reader-settings-sheet.js';
 
 export interface ReaderOverlaysProps {
   readonly chapterTitle: string;
@@ -23,6 +27,8 @@ export interface ReaderOverlaysProps {
   readonly mode: 'single' | 'double' | 'scroll';
   readonly settingsOpen: boolean;
   readonly settings: ReaderSettings;
+  readonly globalSettings: ReaderSettings | undefined;
+  readonly moreSettingsLink: ReactNode;
   readonly status: string | null;
   readonly chapterEndOpen: boolean;
   readonly chapterActionsOpen: boolean;
@@ -37,7 +43,6 @@ export interface ReaderOverlaysProps {
   readonly onToggleFullscreen: () => void;
   readonly onCloseSettings: () => void;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
-  readonly onResetSettings: (() => void) | undefined;
   readonly onClearDiagnostics: () => void;
   readonly onChapterEndOpenChange: (open: boolean) => void;
   readonly onChapterActionsOpenChange: (open: boolean) => void;
@@ -58,6 +63,8 @@ export function ReaderOverlays({
   mode,
   settingsOpen,
   settings,
+  globalSettings,
+  moreSettingsLink,
   status,
   chapterEndOpen,
   chapterActionsOpen,
@@ -72,7 +79,6 @@ export function ReaderOverlays({
   onToggleFullscreen,
   onCloseSettings,
   onChangeSettings,
-  onResetSettings,
   onClearDiagnostics,
   onChapterEndOpenChange,
   onChapterActionsOpenChange,
@@ -109,12 +115,11 @@ export function ReaderOverlays({
       <ReaderSettingsSheet
         open={settingsOpen}
         settings={settings}
+        globalSettings={globalSettings}
         onChangeSettings={onChangeSettings}
         onClose={onCloseSettings}
         settingsButtonRef={settingsButtonRef}
-        onResetSettings={onResetSettings}
-        diagnostics={diagnostics}
-        onClearDiagnostics={onClearDiagnostics}
+        moreSettingsLink={moreSettingsLink}
       />
       <ReaderStatus message={status} />
       {chapterActionsOpen ? (
@@ -122,6 +127,8 @@ export function ReaderOverlays({
           onOpenChange={onChapterActionsOpenChange}
           onMarkRead={onMarkRead}
           onMarkPreviousRead={onMarkPreviousRead}
+          diagnostics={diagnostics}
+          onClearDiagnostics={onClearDiagnostics}
         />
       ) : null}
       <HiddenReaderExit visible={visible} onClose={onClose} />
@@ -178,10 +185,14 @@ function ChapterActions({
   onOpenChange,
   onMarkRead,
   onMarkPreviousRead,
+  diagnostics,
+  onClearDiagnostics,
 }: {
   onOpenChange: (open: boolean) => void;
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
+  diagnostics: ReaderMetricsSnapshot | undefined;
+  onClearDiagnostics: () => void;
 }) {
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -222,6 +233,9 @@ function ChapterActions({
             >
               Mark previous chapters read
             </Button>
+          ) : null}
+          {diagnostics ? (
+            <ReaderDiagnosticsPanel diagnostics={diagnostics} onClear={onClearDiagnostics} />
           ) : null}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
