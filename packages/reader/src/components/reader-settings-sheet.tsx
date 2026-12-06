@@ -7,6 +7,8 @@ import {
   SheetHeader,
   SheetTitle,
   Slider,
+  ToggleGroup,
+  ToggleGroupItem,
   useStateReducer,
 } from '@app/design-system';
 import {
@@ -81,26 +83,35 @@ function ChoiceGroup<T extends string>({
   readonly onChoose: (value: T) => void;
   readonly currentText?: string | undefined;
 }) {
+  const labelId = useId();
   return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-medium">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+    <div>
+      <p id={labelId} className="mb-2 text-sm font-medium">
+        {label}
+      </p>
+      <ToggleGroup
+        label={label}
+        labelId={labelId}
+        value={value}
+        onChange={onChoose}
+        spacing="loose"
+        className="flex-wrap"
+      >
         {choices.map(([choice, text]) => (
-          <Button
+          <ToggleGroupItem
             key={choice}
+            value={choice}
             size="sm"
             variant={value === choice ? 'default' : 'outline'}
-            aria-pressed={value === choice}
-            onClick={() => onChoose(choice)}
           >
             {text}
-          </Button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       {currentText ? (
         <p className="mt-2 text-sm text-glass-muted-foreground">{currentText}</p>
       ) : null}
-    </fieldset>
+    </div>
   );
 }
 

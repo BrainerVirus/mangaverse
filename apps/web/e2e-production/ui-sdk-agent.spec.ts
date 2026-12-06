@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, showReaderControls, test, waitForPingQuiet } from './helpers.js';
 
 interface AgentBridge {
   snapshot: () => unknown;
@@ -71,4 +71,63 @@ test('Given production without the E2E flag, When the app loads, Then no agent b
     timeout: 30_000,
   });
   await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent === undefined)).toBe(true);
+});
+
+test('Given the reader quick panel, When an agent picks a reading mode, Then the group updates and persists like a click', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  await showReaderControls(page);
+
+  const openQuick = async () => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    return dialog;
+  };
+
+  const quick = await openQuick();
+  const leftToRight = quick.getByRole('button', { name: 'Left to right', exact: true });
+  await expect(leftToRight).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+
+  const snapshot = await page.evaluate(() => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.snapshot();
+  });
+  expect(JSON.stringify(snapshot)).toContain('Reading mode');
+
+  const result = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Reading mode', action: 'toggle', args: ['ltr'] }] });
+  });
+  expect(result.ok).toBe(true);
+  await expect(leftToRight).toHaveAttribute('aria-pressed', 'true');
+  await waitForPingQuiet(page);
+
+  // The choice is the same one a click writes: it survives a reload.
+  await page.reload();
+  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  await showReaderControls(page);
+  const reloaded = await openQuick();
+  await expect(
+    reloaded.getByRole('button', { name: 'Left to right', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  // And the same control responds to the pointer path.
+  const auto = reloaded
+    .getByRole('group', { name: 'Reading mode' })
+    .getByRole('button', { name: 'Auto', exact: true });
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-pressed', 'true');
 });

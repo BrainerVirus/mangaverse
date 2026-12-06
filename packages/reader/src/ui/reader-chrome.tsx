@@ -1,7 +1,7 @@
 import { useRef, useCallback, type ReactNode } from 'react';
 import { useGSAP } from '@gsap/react';
 import { Maximize2, MoreHorizontal, Settings, SkipBack, SkipForward } from 'lucide-react';
-import { Badge, Button, cn, GlassSurface } from '@app/design-system';
+import { Badge, Button, cn, GlassSurface, ToggleGroup, ToggleGroupItem } from '@app/design-system';
 import {
   chromeShow,
   chromeHide,
@@ -261,9 +261,11 @@ export function ReaderChrome({
                 className="rounded-full p-1"
                 data-testid="reader-mode-switcher"
               >
-                <fieldset
-                  aria-label="Page layout"
-                  className="m-0 flex min-w-0 items-center gap-1 border-0 p-0"
+                <ToggleGroup
+                  label="Page layout"
+                  value={mode}
+                  onChange={onModeChange}
+                  className="m-0 flex min-w-0 items-center"
                 >
                   <div
                     ref={modeHighlightRef}
@@ -272,13 +274,12 @@ export function ReaderChrome({
                     className="pointer-events-none absolute top-1 bottom-1 left-0 w-0 rounded-full border border-glass-specular bg-stage-selected opacity-0"
                   />
                   {readerModes.map((m) => (
-                    <button
+                    <ToggleGroupItem
                       key={m.value}
                       ref={(node) => {
                         modeButtonRefs.current[m.value] = node;
                       }}
-                      onClick={() => onModeChange(m.value)}
-                      aria-pressed={mode === m.value}
+                      value={m.value}
                       className={cn(
                         'relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 py-1 type-micro transition-colors',
                         mode === m.value
@@ -287,9 +288,9 @@ export function ReaderChrome({
                       )}
                     >
                       {m.label}
-                    </button>
+                    </ToggleGroupItem>
                   ))}
-                </fieldset>
+                </ToggleGroup>
               </GlassSurface>
             </div>
           )}

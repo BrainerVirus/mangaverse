@@ -139,9 +139,17 @@ function renderReader(initial: ReaderPageData): {
 
 /** A labelled choice group: a fieldset named by its legend. */
 function group(container: ParentNode, label: string): HTMLElement {
-  const element = [...container.querySelectorAll('fieldset')].find(
-    (fieldset) => fieldset.querySelector('legend')?.textContent === label,
-  );
+  const element = [...container.querySelectorAll('[role="group"], fieldset')].find((candidate) => {
+    if (candidate.getAttribute('aria-label') === label) return true;
+    const labelledBy = candidate.getAttribute('aria-labelledby');
+    if (
+      labelledBy !== null &&
+      candidate.ownerDocument.getElementById(labelledBy)?.textContent === label
+    ) {
+      return true;
+    }
+    return candidate.querySelector('legend')?.textContent === label;
+  });
   if (!(element instanceof HTMLElement)) throw new Error(`Missing group: ${label}`);
   return element;
 }
@@ -215,8 +223,9 @@ describe('ReaderScreen settings', () => {
       const { root, changes } = renderReader(buildData({ readingMode: 'rtl' }));
 
       click(buttonNamed(document, 'Settings'));
+      const dialog = document.querySelector('[role="dialog"]')!;
       click(buttonNamed(group(document, 'Reading mode'), 'Strip'));
-      click(buttonNamed(group(document, 'Page layout'), 'Double page'));
+      click(buttonNamed(group(dialog, 'Page layout'), 'Double page'));
 
       expect(changes.at(-1)?.patch).toEqual({ pageLayout: 'double', readingMode: 'rtl' });
       act(() => root.unmount());
@@ -246,11 +255,12 @@ describe('ReaderScreen settings', () => {
 
     it('Given a strip, When Auto layout is chosen, Then the strip stays and no direction is written', () => {
       const { root, changes } = renderReader(
-        buildData({ readingMode: 'rtl' }, { readingMode: 'vertical' }),
+        buildData({ readingMode: 'rtl', pageLayout: 'single' }, { readingMode: 'vertical' }),
       );
 
       click(buttonNamed(document, 'Settings'));
-      click(buttonNamed(group(document, 'Page layout'), 'Auto'));
+      const dialog = document.querySelector('[role="dialog"]')!;
+      click(buttonNamed(group(dialog, 'Page layout'), 'Auto'));
 
       expect(changes.at(-1)?.patch).toEqual({ pageLayout: 'auto' });
       act(() => root.unmount());
@@ -285,7 +295,9 @@ describe('ReaderScreen settings', () => {
     });
 
     it('Given paged reading, When a layout is chosen, Then the direction is not touched', () => {
-      const { root, changes } = renderReader(buildData({ readingMode: 'rtl' }));
+      const { root, changes } = renderReader(
+        buildData({ readingMode: 'rtl', pageLayout: 'single' }),
+      );
 
       click(buttonNamed(document, 'Double'));
 
@@ -368,13 +380,15 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       const dialog = document.querySelector('[role="dialog"]')!;
-      expect([...dialog.querySelectorAll('legend')].map((legend) => legend.textContent)).toEqual([
-        'Reading mode',
-        'Page layout',
-        'Page fit',
-        'Applies to',
-      ]);
-      expect(group(dialog, 'Page layout').textContent).toContain('Smart spread');
+      expect(
+        [...dialog.querySelectorAll('[role="group"]')].map((element) => {
+          const labelledBy = element.getAttribute('aria-labelledby');
+          return labelledBy === null
+            ? element.getAttribute('aria-label')
+            : document.getElementById(labelledBy)?.textContent;
+        }),
+      ).toEqual(['Reading mode', 'Page layout', 'Page fit', 'Applies to']);
+      expect(dialog.textContent).toContain('Current choice: Smart spread');
       expect(
         [...group(dialog, 'Page layout').querySelectorAll('button')].map((el) => el.textContent),
       ).toEqual(['Auto', 'Single page', 'Double page']);
