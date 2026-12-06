@@ -73,7 +73,7 @@ const SECTIONS = [
   ['Advanced', 'Less common rendering, gesture, and diagnostic options.'],
 ] as const;
 
-type SettingKey = keyof ReaderSettings;
+type SettingKey = Extract<keyof ReaderSettings, string>;
 const SETTING_KEYS = Object.keys(READER_SETTING_PRESENTATION).filter((key): key is SettingKey =>
   Object.hasOwn(READER_SETTING_PRESENTATION, key),
 );

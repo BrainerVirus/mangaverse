@@ -188,7 +188,9 @@ describe('/reader/$chapterId persistence reporting', () => {
   it('Given a rejected settings patch, then the failure is reported and the durable value returns', async () => {
     writeReaderSettings.mockRejectedValueOnce(new Error('settings rejected'));
     await renderRoute();
-    act(() => reader().onChangeSettings?.({ readingMode: 'ltr' }, 'title'));
+    await act(async () => {
+      reader().onChangeSettings?.({ readingMode: 'ltr' }, 'title');
+    });
     await waitFor(() => expect(reader().data?.settings.readingMode).toBe('ltr'));
     await waitFor(() => expect(reported.join(' ')).toContain('could not be saved'));
     await waitFor(() => expect(reader().data?.settings.readingMode).toBe('rtl'));
