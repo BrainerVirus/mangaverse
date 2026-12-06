@@ -243,6 +243,25 @@ function ReaderSettingsHeader({
   );
 }
 
+function ReaderSettingsNote({
+  titleScoped,
+  chapterContext,
+}: {
+  readonly titleScoped: boolean;
+  readonly chapterContext: ReaderSettingsPageProps['chapterContext'];
+}) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      {titleScoped
+        ? 'Changes here apply only to this title.'
+        : 'Changes here update defaults without editing title overrides.'}
+      {chapterContext === undefined
+        ? ' Open More settings from a chapter to see how its pages affect Auto.'
+        : ' Effective values are for the chapter you opened.'}
+    </p>
+  );
+}
+
 const MODE_SOURCE_LABELS = {
   title: 'title override',
   pageShape: 'page shape',
@@ -480,6 +499,7 @@ export function ReaderSettingsPage({
       <PageContainer variant="read">
         <section aria-label="Reader settings" className="flex flex-col gap-6">
           {header}
+          <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
           <LoadingState type="sections" count={4} />
         </section>
       </PageContainer>
@@ -516,14 +536,7 @@ export function ReaderSettingsPage({
     <PageContainer variant="read">
       <section aria-label="Reader settings" className="flex flex-col gap-6">
         {header}
-        <p className="text-sm text-muted-foreground">
-          {titleScoped
-            ? 'Changes here apply only to this title.'
-            : 'Changes here update defaults without editing title overrides.'}
-          {chapterContext === undefined
-            ? ' Open More settings from a chapter to see how its pages affect Auto.'
-            : ' Effective values are for the chapter you opened.'}
-        </p>
+        <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
         {SECTIONS.map(([section, description]) => (
           <SettingsSection
             key={section}
