@@ -47,7 +47,7 @@ vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage 
 vi.mock('@/features/reader/data/persist-reader-progress.js', () => ({ persistReaderProgress }));
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',
-  saveReaderSettings: vi.fn<() => Promise<unknown>>(async () => ({ ok: true })),
+  writeReaderSettings: vi.fn<() => Promise<void>>(async () => {}),
   settingsQueryKeys: { reader: () => ['settings', 'reader'] },
 }));
 

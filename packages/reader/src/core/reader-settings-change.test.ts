@@ -39,13 +39,13 @@ describe('applyReaderSettingsChange', () => {
     expect(next.engineSettings.fitMode).toBe('height');
   });
 
-  it('Given All titles, When a key the title also chose changes, Then the global row moves and the title choice is dropped', () => {
+  it('Given All titles, When a key the title also chose changes, Then the default changes but the override still wins', () => {
     const next = applyReaderSettingsChange(buildData(), { readingMode: 'vertical' }, 'global');
 
     expect(next.globalSettings?.readingMode).toBe('vertical');
-    expect(next.titleOverrides).toEqual({ verticalGapPx: 16 });
-    expect(next.settings.readingMode).toBe('vertical');
-    expect(next.engineSettings.readingMode).toBe('vertical');
+    expect(next.titleOverrides).toEqual({ readingMode: 'rtl', verticalGapPx: 16 });
+    expect(next.settings.readingMode).toBe('rtl');
+    expect(next.engineSettings.readingMode).toBe('rtl');
   });
 });
 

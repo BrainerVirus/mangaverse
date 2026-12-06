@@ -14,11 +14,12 @@ import {
 import {
   fetchAppSettings,
   fetchReaderSettings,
+  READER_SETTINGS_MUTATION_SCOPE,
   saveAppSettings,
-  saveReaderSettings,
   settingsQueryKeys,
+  writeReaderSettings,
 } from '@/features/settings';
-import type { AppSettings, ReaderSettings } from '@app/shared';
+import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from '@app/shared';
 import { saveThemeSettings, themeQueryKeys } from '@/features/theme';
 
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -130,18 +131,18 @@ function OnboardingRoute() {
   });
 
   const persistReaderSettings = useMutation({
-    mutationFn: async (nextSettings: ReaderSettings) => {
-      const result = await saveReaderSettings(db!, nextSettings);
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
+    scope: { id: READER_SETTINGS_MUTATION_SCOPE },
+    mutationFn: async (patch: Partial<ReaderSettings>) => {
+      await writeReaderSettings(db!, { scope: 'global', patch });
     },
-    onMutate: async (nextSettings) => {
+    onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: settingsQueryKeys.reader() });
       const previous = queryClient.getQueryData<{ settings: ReaderSettings }>(
         settingsQueryKeys.reader(),
       );
-      queryClient.setQueryData(settingsQueryKeys.reader(), { settings: nextSettings });
+      queryClient.setQueryData(settingsQueryKeys.reader(), {
+        settings: { ...(previous?.settings ?? getDefaultReaderSettings()), ...patch },
+      });
       return { previous };
     },
     onError: (_error, _settings, context) => {

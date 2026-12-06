@@ -186,6 +186,83 @@ async function hostPid(app: ElectronApplication): Promise<number | undefined> {
   );
 }
 
+function storedReaderSettings(userDataDir: string, id: string): unknown {
+  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
+  const row = database.prepare('SELECT settings_json FROM reader_preferences WHERE id = ?').get(id);
+  database.close();
+  return typeof row?.settings_json === 'string' ? JSON.parse(row.settings_json) : undefined;
+}
+
+test('two windows patch reader settings without lost edits, reset independently, and reconnect', async () => {
+  test.setTimeout(90_000);
+  const userDataDir = await seededProfile();
+  const { app, first } = await launch(userDataDir);
+  const second = await secondWindow(app);
+  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
+  const identity = database
+    .prepare('SELECT id FROM manga_identities WHERE canonical_title = ?')
+    .get(TITLES[0]);
+  database.close();
+  if (typeof identity?.id !== 'string') throw new Error('Cannot find the seeded title.');
+  const titleId = `title:${identity.id}`;
+  const globalUrl = 'app://app/settings/reader';
+  const titleUrl = `${globalUrl}?title=${encodeURIComponent(identity.id)}`;
+
+  await Promise.all([first.goto(globalUrl), second.goto(globalUrl)]);
+  const preload = first.getByRole('slider', { name: 'Preload ahead' });
+  const dataSaver = second.getByRole('switch', { name: 'Data saver' });
+  await expect(preload).toHaveValue('4');
+  await expect(dataSaver).not.toBeChecked();
+  await Promise.all([preload.fill('7'), dataSaver.click()]);
+  await preload.blur();
+  await expect
+    .poll(() => storedReaderSettings(userDataDir, 'global'))
+    .toMatchObject({
+      preloadAhead: 7,
+      dataSaver: true,
+    });
+
+  await first.goto(titleUrl);
+  await first.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
+  await first.getByRole('option', { name: 'Right to left', exact: true }).click();
+  await expect
+    .poll(() => storedReaderSettings(userDataDir, titleId))
+    .toEqual({ readingMode: 'rtl' });
+  await second.getByRole('button', { name: 'Reset global settings' }).click();
+  await expect.poll(() => storedReaderSettings(userDataDir, 'global')).toBeUndefined();
+  expect(storedReaderSettings(userDataDir, titleId)).toEqual({ readingMode: 'rtl' });
+
+  // Refuse just the reader write inside the real native transaction.
+  const inject = new DatabaseSync(join(userDataDir, DATABASE));
+  inject.exec(`CREATE TRIGGER e2e_refuse_reader_insert BEFORE INSERT ON reader_preferences
+    BEGIN SELECT RAISE(ABORT, 'Reader test write refused'); END`);
+  inject.close();
+  await dataSaver.click();
+  await expect(second.getByText('Could not save settings.', { exact: false })).toBeVisible();
+  await expect(dataSaver).not.toBeChecked();
+  expect(storedReaderSettings(userDataDir, 'global')).toBeUndefined();
+  const repair = new DatabaseSync(join(userDataDir, DATABASE));
+  repair.exec('DROP TRIGGER e2e_refuse_reader_insert');
+  repair.close();
+
+  const previous = await hostPid(app);
+  if (previous === undefined) throw new Error('Cannot find the launched app data host.');
+  process.kill(previous, 'SIGKILL');
+  await replacedHost(app, previous);
+  for (const page of [first, second]) {
+    await expect(page.getByText(RESTARTED, { exact: false })).toBeVisible({ timeout: 20_000 });
+  }
+  await second.goto(titleUrl);
+  await second.getByRole('button', { name: 'Reset title settings' }).click();
+  await expect.poll(() => storedReaderSettings(userDataDir, titleId)).toBeUndefined();
+  await first.reload();
+  await expect(first.getByRole('group', { name: 'Reading mode values' })).toContainText(
+    'Title override: Inherits global',
+  );
+  expect(storedReaderSettings(userDataDir, 'global')).toBeUndefined();
+  await app.close();
+});
+
 test('two windows edit the library live, and a refused edit rolls back in place', async () => {
   const userDataDir = await seededProfile();
   const { app, first } = await launch(userDataDir);

@@ -1,0 +1,72 @@
+import { expect, type Page } from '@playwright/test';
+import { MANGADEX_APP_MANGA_ID, showReaderControls, test, waitForPingQuiet } from './helpers.js';
+
+test.describe.configure({ timeout: 90_000 });
+
+async function openQuickSettings(page: Page) {
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Reader settings' });
+}
+
+test('Auto explains decoded page shape; changing or resetting each scope preserves the other', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/*.mangadex.network/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="4000"><rect width="800" height="4000" fill="white"/></svg>',
+    }),
+  );
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await expect(page.getByTestId('reader-scroll-view')).toBeVisible({ timeout: 30_000 });
+  const chapterUrl = page.url();
+
+  const quick = await openQuickSettings(page);
+  await quick.getByRole('link', { name: 'More settings' }).click();
+  const mode = page.getByRole('group', { name: 'Reading mode values' });
+  await expect(mode).toContainText('Stored global: Auto');
+  await expect(mode).toContainText('Title override: Inherits global');
+  await expect(mode).toContainText('Effective: Strip (page shape)');
+  await expect(page.getByRole('group', { name: 'Page fit values' })).toContainText(
+    'Effective: Fit width',
+  );
+
+  await page.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
+  await page.getByRole('option', { name: 'Left to right', exact: true }).click();
+  await expect(mode).toContainText('Effective: Left to right (title override)');
+  await waitForPingQuiet(page);
+  await page.getByRole('link', { name: 'Back to chapter' }).click();
+  await expect(page).toHaveURL(chapterUrl);
+  await expect(page.getByTestId('reader-zoom-layer')).toBeVisible();
+  const scoped = await openQuickSettings(page);
+  await scoped.getByRole('button', { name: 'All titles', exact: true }).click();
+  await scoped.getByRole('button', { name: 'Right to left', exact: true }).click();
+  await scoped.getByRole('link', { name: 'More settings' }).click();
+  await expect(mode).toContainText('Stored global: Right to left');
+  await expect(mode).toContainText('Title override: Left to right');
+  await expect(mode).toContainText('Effective: Left to right (title override)');
+  await page.screenshot({ path: testInfo.outputPath('reader-three-settings-layers.png') });
+
+  await page.getByRole('button', { name: 'Reset title settings' }).click();
+  await expect(mode).toContainText('Title override: Inherits global');
+  await expect(mode).toContainText('Stored global: Right to left');
+  await expect(mode).toContainText('Effective: Strip (page shape)');
+  await waitForPingQuiet(page);
+  await page.reload();
+  await expect(mode).toContainText('Effective: Strip (page shape)');
+
+  await page.goto('/settings/reader');
+  const globalMode = page.getByRole('combobox', { name: 'Reading mode' });
+  await expect(globalMode).toHaveText('Right to left');
+  await page.getByRole('button', { name: 'Reset global settings' }).click();
+  await expect(globalMode).toHaveText('Auto');
+  await waitForPingQuiet(page);
+  await page.goto(chapterUrl);
+  await expect(page.getByTestId('reader-scroll-view')).toBeVisible();
+});

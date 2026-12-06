@@ -6,7 +6,7 @@ import {
   fetchReaderSettings,
   ReaderSettingsPage,
   saveAppSettings,
-  saveReaderSettings,
+  writeReaderSettings,
   SETTINGS_NAV_SECTIONS,
   SettingsIndexPage,
 } from './index.js';
@@ -16,7 +16,7 @@ describe('settings exports', () => {
     expect(fetchAppSettings).toBeTypeOf('function');
     expect(saveAppSettings).toBeTypeOf('function');
     expect(fetchReaderSettings).toBeTypeOf('function');
-    expect(saveReaderSettings).toBeTypeOf('function');
+    expect(writeReaderSettings).toBeTypeOf('function');
     expect(SettingsIndexPage).toBeTypeOf('function');
     expect(AppSettingsPage).toBeTypeOf('function');
     expect(ReaderSettingsPage).toBeTypeOf('function');

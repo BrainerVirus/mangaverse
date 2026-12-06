@@ -301,7 +301,7 @@ function QuickSettings({
         <p className="text-sm text-glass-muted-foreground">
           {scope === 'title'
             ? 'Changes apply to this title only.'
-            : 'Changes update your defaults for every title.'}
+            : 'Changes update your defaults for every title. Title overrides still apply.'}
         </p>
       </div>
       {moreSettingsLink}

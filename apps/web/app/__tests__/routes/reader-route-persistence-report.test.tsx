@@ -1,40 +1,26 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { createRoot, type Root } from 'react-dom/client';
-import { act } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { getDefaultReaderSettings } from '@app/shared';
+import { toReaderEngineSettings, type ReaderPageData } from '@app/reader/core';
+import type { ReaderScreenProps } from '@app/reader/react';
+import { getDefaultReaderSettings, toChapterId, toChapterPageId, toMangaId } from '@app/shared';
 import type * as RouterModule from '@tanstack/react-router';
 
 const {
   persistReaderProgress,
-  saveSettingsScope,
-  resetTitleSettings,
+  writeReaderSettings,
   fetchReaderPage,
   setChapterCompleted,
   markPreviousChaptersCompleted,
 } = vi.hoisted(() => ({
   persistReaderProgress: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
-  saveSettingsScope: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
-  resetTitleSettings: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  writeReaderSettings: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  fetchReaderPage: vi.fn<(...args: unknown[]) => Promise<ReaderPageData>>(),
   setChapterCompleted: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ ok: true })),
   markPreviousChaptersCompleted: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({
     ok: true,
     value: { updated: 0 },
-  })),
-  fetchReaderPage: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({
-    mangaId: 'dev-md-manga-1',
-    chapterId: 'dev-md-ch-1',
-    settings: { ...getDefaultReaderSettings(), readingMode: 'rtl' },
-    globalSettings: getDefaultReaderSettings(),
-    titleOverrides: { readingMode: 'rtl' },
-    chapter: {
-      id: 'dev-md-ch-1',
-      mangaId: 'dev-md-manga-1',
-      title: 'Ch. 1',
-      pages: [{ id: 'page-0', index: 0, image: { url: 'https://example.com/0.jpg' } }],
-      pageCount: 1,
-    },
   })),
 }));
 
@@ -49,483 +35,162 @@ vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDbRetry: () => () => {},
   useReportPersistenceError: () => (message: string) => reported.push(message),
 }));
-vi.mock('../../components/PersistenceErrorBanner.js', () => ({
-  PersistenceErrorBanner: () => null,
-}));
 vi.mock('../../queries/provider-query-options.js', () => ({
   ensureProviderChapterPages: vi.fn<() => Promise<void>>(async () => {}),
 }));
-
-let screenProps: Record<string, unknown> = {};
-vi.mock('@app/reader/core', () => ({
-  applyPageShapeDecision: (data: unknown) => data,
-  isUsableMeasurement: () => false,
-  pageHasSize: () => false,
-  resolveAutoStripSwitch: () => undefined,
-  readerQueryKeys: {
-    chapter: (id: string) => ['reader', 'chapter', id],
-    chapterHydration: (id: string) => ['reader', 'chapter-hydration', id],
-  },
-  // Mirrors the reader's scoped merge: an All-titles change also drops the
-  // keys it changed from this title's choices. Its own rules are in @app/reader.
-  applyReaderSettingsChange: (
-    data: Record<string, Record<string, unknown>>,
-    patch: Record<string, unknown>,
-    scope: 'title' | 'global',
-  ) => {
-    const titleOverrides = { ...data.titleOverrides };
-    if (scope === 'global') {
-      for (const key of Object.keys(patch)) delete titleOverrides[key];
-    }
-    return {
-      ...data,
-      settings: { ...data.settings, ...patch },
-      ...(scope === 'title'
-        ? { titleOverrides: { ...data.titleOverrides, ...patch } }
-        : { globalSettings: { ...data.globalSettings, ...patch }, titleOverrides }),
-    };
-  },
-}));
+let screenProps: ReaderScreenProps | undefined;
 vi.mock('@app/reader/react', () => ({
-  ReaderScreen: (props: Record<string, unknown>) => {
+  ReaderScreen: (props: ReaderScreenProps) => {
     screenProps = props;
     return null;
   },
 }));
 vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
 vi.mock('@/features/reader/data/persist-reader-progress.js', () => ({ persistReaderProgress }));
-
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',
-  saveReaderSettingsPatch: saveSettingsScope,
+  writeReaderSettings,
   settingsQueryKeys: { reader: () => ['settings', 'reader'] },
 }));
-vi.mock('@app/db', () => ({
-  resetTitleReaderSettings: resetTitleSettings,
-  setChapterCompleted,
-  markPreviousChaptersCompleted,
-}));
+vi.mock('@app/db', () => ({ setChapterCompleted, markPreviousChaptersCompleted }));
 
 import { Route } from '@/routes/reader.$chapterId.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 
-/** The route's `beforeLoad`, called the way the router calls it for an open or a preload. */
+const chapterId = toChapterId('dev-md-ch-1');
+const mangaId = toMangaId('dev-md-manga-1');
+const globalSettings = getDefaultReaderSettings();
+const titleOverrides = { readingMode: 'rtl' } as const;
+const settings = { ...globalSettings, ...titleOverrides };
+const baseData: ReaderPageData = {
+  mangaId,
+  chapterId,
+  settings,
+  globalSettings,
+  titleOverrides,
+  engineSettings: toReaderEngineSettings(settings, { globalSettings, titleOverrides }),
+  providerId: 'mangadex',
+  initialPageIndex: 0,
+  chapter: {
+    id: chapterId,
+    mangaId,
+    title: 'Ch. 1',
+    pages: [
+      { id: toChapterPageId('page-0'), index: 0, image: { url: 'https://example.test/0.jpg' } },
+    ],
+    pageCount: 1,
+  },
+};
+
+function reader() {
+  if (!screenProps) throw new Error('The reader screen did not render.');
+  return screenProps;
+}
+
+async function renderRoute() {
+  vi.spyOn(Route, 'useParams' as never).mockReturnValue({ chapterId } as never);
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <Route.options.component />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(reader().data).toBeDefined());
+}
+
 async function enterReader(preload: boolean): Promise<void> {
   const beforeLoad: unknown = Route.options.beforeLoad;
   if (typeof beforeLoad !== 'function') throw new Error('The reader route has no beforeLoad.');
   await (beforeLoad as (context: { preload: boolean }) => unknown)({ preload });
 }
 
-async function renderRoute(): Promise<{ root: Root; container: HTMLElement }> {
-  vi.spyOn(Route, 'useParams' as never).mockReturnValue({ chapterId: 'dev-md-ch-1' } as never);
-
-  const container = document.createElement('div');
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  await act(async () => {
-    root.render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <Route.options.component />
-      </QueryClientProvider>,
-    );
-  });
-  // Wait for the reader query so `data.settings` exists for the settings path.
-  await act(async () => {
-    await vi.waitFor(() => expect(screenProps.data).toBeDefined(), { timeout: 2_000 });
-  });
-  return { root, container };
-}
-
-/** Flushes the debounced write and the mutation's async tail. */
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-  });
-}
-
 describe('/reader/$chapterId persistence reporting', () => {
-  it('marks a chapter unread through the read-state repository without leaving the reader', async () => {
-    setChapterCompleted.mockClear();
-    const { root, container } = await renderRoute();
-    await act(async () => {
-      await (screenProps.onMarkRead as (completed: boolean) => Promise<void>)(false);
-    });
-    expect(setChapterCompleted).toHaveBeenCalledWith(expect.anything(), 'dev-md-ch-1', false);
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('marks previous chapters read through the read-state repository', async () => {
-    markPreviousChaptersCompleted.mockClear();
-    const { root, container } = await renderRoute();
-    await act(async () => {
-      await (screenProps.onMarkPreviousRead as () => Promise<void>)();
-    });
-    expect(markPreviousChaptersCompleted).toHaveBeenCalledWith(expect.anything(), 'dev-md-ch-1');
-    act(() => root.unmount());
-    container.remove();
-  });
   beforeEach(() => {
+    screenProps = undefined;
     reported.length = 0;
     vi.clearAllMocks();
+    fetchReaderPage.mockResolvedValue(baseData);
   });
 
-  it('Given This title scope, When a setting changes, Then only the title row is written', async () => {
-    const { root, container } = await renderRoute();
-
+  it('sends chapter read state to the repository without leaving the reader', async () => {
+    await renderRoute();
     await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { fitMode: 'width' },
-        'title',
-      );
+      await reader().onMarkRead?.(false);
+      await reader().onMarkPreviousRead?.();
     });
-    await settle();
-
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope).toHaveBeenCalledWith(expect.anything(), {
-      scope: 'title',
-      mangaId: 'dev-md-manga-1',
-      patch: { fitMode: 'width' },
-    });
-
-    act(() => root.unmount());
-    container.remove();
+    expect(setChapterCompleted).toHaveBeenCalledWith(expect.anything(), chapterId, false);
+    expect(markPreviousChaptersCompleted).toHaveBeenCalledWith(expect.anything(), chapterId);
   });
 
-  it('Given two title fields in one quiet window, Then one write carries both', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { fitMode: 'width' },
-        'title',
-      );
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { keepScreenOn: false },
-        'title',
-      );
+  it('Given two title edits in one quiet window, then one scoped command carries both fields', async () => {
+    await renderRoute();
+    act(() => {
+      reader().onChangeSettings?.({ fitMode: 'width' }, 'title');
+      reader().onChangeSettings?.({ keepScreenOn: false }, 'title');
     });
-    await settle();
-
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope).toHaveBeenCalledWith(expect.anything(), {
+    await waitFor(() => expect(writeReaderSettings).toHaveBeenCalledTimes(1));
+    expect(writeReaderSettings).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       scope: 'title',
-      mangaId: 'dev-md-manga-1',
+      mangaId,
       patch: { fitMode: 'width', keepScreenOn: false },
     });
-
-    act(() => root.unmount());
-    container.remove();
   });
 
-  it('Given overlapping fields in two scopes, Then the older scope flushes before the newer field', async () => {
-    const { root, container } = await renderRoute();
-    const change = screenProps.onChangeSettings as (patch: unknown, scope: string) => void;
-
-    await act(async () => {
-      change({ verticalGapPx: 16 }, 'title');
-      change({ readingMode: 'vertical' }, 'global');
-      change({ readingMode: 'ltr' }, 'global');
-      change({ verticalGapPx: 24 }, 'global');
+  it('Given quick edits in both scopes, then the host gets two distinct commands and the title still wins', async () => {
+    await renderRoute();
+    act(() => {
+      reader().onChangeSettings?.({ fitMode: 'width' }, 'title');
+      reader().onChangeSettings?.({ readingMode: 'vertical', fitMode: 'height' }, 'global');
     });
-    await settle();
-    await act(async () => {});
-
-    const writes = saveSettingsScope.mock.calls.map(
-      (call) => call[1] as { scope?: string; patch?: Record<string, unknown> },
+    await waitFor(() =>
+      expect(reader().data?.globalSettings).toMatchObject({
+        readingMode: 'vertical',
+        fitMode: 'height',
+      }),
     );
-    const lastLayers = writes.filter((write) => write.scope === 'layers').at(-1);
-    expect(lastLayers?.patch).toEqual({ verticalGapPx: 24 });
-    const globalLtr = writes.find(
-      (write) => write.scope === 'global' && write.patch?.readingMode === 'ltr',
-    );
-    expect(globalLtr).toBeDefined();
-    expect(
-      writes.some(
-        (write) =>
-          write.scope === 'layers' &&
-          write.patch?.readingMode === 'vertical' &&
-          writes.indexOf(write) > writes.indexOf(globalLtr!),
-      ),
-    ).toBe(false);
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given All titles scope, When a setting changes, Then only the global row carries it', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { pageTransition: 'slide' },
-        'global',
-      );
+    expect(reader().data?.engineSettings).toMatchObject({ readingMode: 'rtl', fitMode: 'width' });
+    await waitFor(() => expect(writeReaderSettings).toHaveBeenCalledTimes(2));
+    expect(writeReaderSettings).toHaveBeenNthCalledWith(1, expect.anything(), {
+      scope: 'title',
+      mangaId,
+      patch: { fitMode: 'width' },
     });
-    await settle();
-
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope).toHaveBeenCalledWith(expect.anything(), {
+    expect(writeReaderSettings).toHaveBeenNthCalledWith(2, expect.anything(), {
       scope: 'global',
-      patch: { pageTransition: 'slide' },
+      patch: { readingMode: 'vertical', fitMode: 'height' },
     });
-
-    act(() => root.unmount());
-    container.remove();
   });
 
-  it('Given a title override, When All titles changes that key, Then one combined write carries both layers', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { readingMode: 'vertical' },
-        'global',
-      );
-    });
-    await settle();
-
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope).toHaveBeenCalledWith(expect.anything(), {
-      scope: 'layers',
-      mangaId: 'dev-md-manga-1',
-      patch: { readingMode: 'vertical' },
-    });
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given controls left visible by the last session, When the reader opens, Then they start hidden', async () => {
+  it('Given the route is preloaded, chrome stays as-is; opening it hides chrome', async () => {
     useLayoutStore.getState().setReaderChrome(true);
-
+    await enterReader(true);
+    expect(useLayoutStore.getState().readerChromeVisible).toBe(true);
     await enterReader(false);
-
     expect(useLayoutStore.getState().readerChromeVisible).toBe(false);
   });
 
-  it('Given a hover preload of a reader link, When it loads, Then the chrome state is untouched', async () => {
-    useLayoutStore.getState().setReaderChrome(true);
-
-    await enterReader(true);
-
-    expect(useLayoutStore.getState().readerChromeVisible).toBe(true);
-  });
-
-  it('Given a title edit inside the coalescing window, When the title is reset, Then only the reset is written', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { fitMode: 'width' },
-        'title',
-      );
-      (screenProps.onResetSettings as () => void)();
-    });
-    await settle();
-
-    expect(saveSettingsScope).not.toHaveBeenCalled();
-    expect(resetTitleSettings).toHaveBeenCalledTimes(1);
-    expect(resetTitleSettings).toHaveBeenCalledWith(expect.anything(), 'dev-md-manga-1');
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a title save in flight, When the title is reset, Then the reset lands after the save', async () => {
-    let release: (() => void) | undefined;
-    saveSettingsScope.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { fitMode: 'width' },
-        'title',
-      );
-    });
-    await settle();
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      (screenProps.onResetSettings as () => void)();
-    });
-    // The shared mutation scope fences the reset behind the in-flight save.
-    expect(resetTitleSettings).not.toHaveBeenCalled();
-
-    await act(async () => {
-      release?.();
-      await Promise.resolve();
-    });
-    await act(async () => {});
-
-    expect(resetTitleSettings).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope.mock.invocationCallOrder[0]).toBeLessThan(
-      resetTitleSettings.mock.invocationCallOrder[0] ?? 0,
-    );
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a global edit queued, When the title is reset, Then the global edit is not cancelled', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { pageTransition: 'slide' },
-        'global',
-      );
-      (screenProps.onResetSettings as () => void)();
-    });
-    await settle();
-
-    expect(saveSettingsScope).toHaveBeenCalledWith(expect.anything(), {
-      scope: 'global',
-      patch: { pageTransition: 'slide' },
-    });
-    expect(resetTitleSettings).toHaveBeenCalledTimes(1);
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a global save in flight, When the title is reset, Then both land in order', async () => {
-    let release: (() => void) | undefined;
-    saveSettingsScope.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { pageTransition: 'slide' },
-        'global',
-      );
-    });
-    await settle();
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      (screenProps.onResetSettings as () => void)();
-    });
-    expect(resetTitleSettings).not.toHaveBeenCalled();
-
-    await act(async () => {
-      release?.();
-      await Promise.resolve();
-    });
-    await act(async () => {});
-
-    expect(resetTitleSettings).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope.mock.invocationCallOrder[0]).toBeLessThan(
-      resetTitleSettings.mock.invocationCallOrder[0] ?? 0,
-    );
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a combined layer write fails, Then the failure is reported once', async () => {
-    saveSettingsScope.mockRejectedValueOnce(new Error('layers rejected'));
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { readingMode: 'vertical' },
-        'global',
-      );
-    });
-    await settle();
-    await act(async () => {});
-
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-    const write = saveSettingsScope.mock.calls[0]?.[1] as { scope?: string } | undefined;
-    expect(write?.scope).toBe('layers');
-    expect(reported.join(' ')).toContain('could not be saved');
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a combined layer write is still queued, When the title is reset, Then the layers land before the delete', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { readingMode: 'vertical' },
-        'global',
-      );
-      (screenProps.onResetSettings as () => void)();
-    });
-    await settle();
-    await act(async () => {});
-
-    expect(saveSettingsScope).toHaveBeenCalledTimes(1);
-    const write = saveSettingsScope.mock.calls[0]?.[1] as { scope?: string } | undefined;
-    expect(write?.scope).toBe('layers');
-    expect(resetTitleSettings).toHaveBeenCalledTimes(1);
-    expect(saveSettingsScope.mock.invocationCallOrder[0]).toBeLessThan(
-      resetTitleSettings.mock.invocationCallOrder[0] ?? 0,
-    );
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a per-title override, When the title settings are reset, Then the stored override is deleted', async () => {
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onResetSettings as () => void)();
-    });
-    await settle();
-
-    expect(resetTitleSettings).toHaveBeenCalledWith(expect.anything(), 'dev-md-manga-1');
-
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it('Given a rejected progress write, When progress is persisted, Then the failure reaches the report sink', async () => {
+  it('Given a rejected progress write, then the failure reaches the report sink', async () => {
     persistReaderProgress.mockRejectedValueOnce(new Error('progress write rejected'));
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onPersistProgress as (event: unknown) => void)({ pageIndex: 3 });
+    await renderRoute();
+    // Initial progress is enough to exercise the write; the repository is the boundary here.
+    reader().onPersistProgress?.({
+      chapterId,
+      mangaId,
+      pageIndex: 0,
+      readPercent: 100,
+      completed: true,
+      timestamp: '2026-12-05T00:00:00Z',
     });
-    await act(async () => {});
-
-    expect(reported.join(' ')).toContain('could not be saved');
-
-    act(() => root.unmount());
-    container.remove();
+    await waitFor(() => expect(reported.join(' ')).toContain('could not be saved'));
   });
 
-  it('Given a rejected settings save, When a setting changes, Then the failure reaches the report sink', async () => {
-    saveSettingsScope.mockRejectedValueOnce(new Error('settings rejected'));
-    const { root, container } = await renderRoute();
-
-    await act(async () => {
-      (screenProps.onChangeSettings as (patch: unknown, scope: string) => void)(
-        { readingMode: 'ltr' },
-        'title',
-      );
-    });
-    await settle();
-
-    expect(reported.join(' ')).toContain('could not be saved');
-
-    act(() => root.unmount());
-    container.remove();
+  it('Given a rejected settings patch, then the failure is reported and the durable value returns', async () => {
+    writeReaderSettings.mockRejectedValueOnce(new Error('settings rejected'));
+    await renderRoute();
+    act(() => reader().onChangeSettings?.({ readingMode: 'ltr' }, 'title'));
+    await waitFor(() => expect(reader().data?.settings.readingMode).toBe('ltr'));
+    await waitFor(() => expect(reported.join(' ')).toContain('could not be saved'));
+    await waitFor(() => expect(reader().data?.settings.readingMode).toBe('rtl'));
   });
 });

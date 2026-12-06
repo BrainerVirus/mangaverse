@@ -46,7 +46,7 @@ vi.mock('@app/reader/react', () => ({
 vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',
-  saveReaderSettings: vi.fn<() => Promise<unknown>>(async () => ({ ok: true })),
+  writeReaderSettings: vi.fn<() => Promise<void>>(async () => {}),
   settingsQueryKeys: { reader: () => ['settings', 'reader'] },
 }));
 

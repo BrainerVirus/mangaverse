@@ -6,27 +6,24 @@ import {
   fetchReaderSettings,
   READER_SETTINGS_MUTATION_SCOPE,
   ReaderSettingsPage,
-  saveReaderSettings,
-  saveTitleReaderSettings,
   settingsQueryKeys,
+  writeReaderSettings,
 } from '@/features/settings';
 import {
   getChapter,
-  getReaderSettings,
   getTitleReaderSettingsLayers,
   listMangaTagLabels,
-  resetTitleReaderSettings,
+  type ChangeReaderSettingsInput,
 } from '@app/db';
-import { mapChapterToReaderChapter, type ReaderViewport } from '@app/reader/core';
 import {
-  getDefaultReaderSettings,
-  toChapterId,
-  type ReaderSettings,
-  type ReaderSettingsOverride,
-} from '@app/shared';
+  mapChapterToReaderChapter,
+  type ReaderResolutionContext,
+  type ReaderViewport,
+} from '@app/reader/core';
+import { toChapterId, type ReaderSettings, type ReaderSettingsOverride } from '@app/shared';
 import { saveFeedback } from '../lib/feedback.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
-import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from '../queries/query-timing.js';
+import { QUERY_GC_TIMES } from '../queries/query-timing.js';
 import { useCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
@@ -46,9 +43,9 @@ interface ReaderSettingsPageState {
   readonly overrides?: ReaderSettingsOverride;
 }
 
-type ReaderSettingsSaveVars = {
+type ReaderSettingsWrite = {
   readonly revision: number;
-  readonly patch: Partial<ReaderSettings>;
+  readonly input: ChangeReaderSettingsInput;
 };
 
 function subscribeToViewport(callback: () => void) {
@@ -82,6 +79,22 @@ function BackToChapterLink({ chapter, flush }: { chapter: string; flush: () => v
 
 function SettingsReaderRoute() {
   const { title, chapter } = Route.useSearch();
+  return (
+    <SettingsReaderSession
+      key={title === undefined ? 'global' : `title:${title}`}
+      title={title}
+      chapter={chapter}
+    />
+  );
+}
+
+function SettingsReaderSession({
+  title,
+  chapter,
+}: {
+  readonly title: string | undefined;
+  readonly chapter: string | undefined;
+}) {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
@@ -104,13 +117,15 @@ function SettingsReaderRoute() {
       return getTitleReaderSettingsLayers(db, title);
     },
     enabled: dbStatus === 'ready' && db !== null,
-    staleTime: QUERY_STALE_TIMES.settings,
+    // Another desktop window may edit these rows. Re-open/focus/reconnect
+    // reads the host even when TanStack Query still has a saved copy.
+    staleTime: 0,
     gcTime: QUERY_GC_TIMES.settings,
   });
 
   const { data: chapterData } = useQuery({
-    queryKey: ['reader-settings-chapter', title, chapter],
-    queryFn: async () => {
+    queryKey: settingsQueryKeys.readerChapter(title, chapter),
+    queryFn: async (): Promise<ReaderResolutionContext | null> => {
       if (db === null || title === undefined || chapter === undefined) return null;
       const stored = await getChapter(db, toChapterId(chapter));
       if (stored?.mangaId !== title) return null;
@@ -118,60 +133,32 @@ function SettingsReaderRoute() {
       return { pages: mapChapterToReaderChapter(stored).pages, tags };
     },
     enabled: dbStatus === 'ready' && db !== null && chapter !== undefined && title !== undefined,
-    staleTime: 0,
+    // The reader seeds the context on navigation; do not immediately replace a
+    // session's first-decode decision with older dimensions from disk.
+    staleTime: 30_000,
     gcTime: 0,
     meta: { feedback: { surface: 'inline' } },
   });
 
-  const saveMutation = useMutation({
+  const writeMutation = useMutation({
     meta: saveFeedback('Could not save settings.'),
-    // One write at a time across reader surfaces, so a burst of coalesced edits
-    // cannot resolve out of order and the last snapshot to land is the newest.
     scope: { id: READER_SETTINGS_MUTATION_SCOPE },
-    // `?title=` edits that title's choices; the plain page edits the global row.
-    // The patch is merged into the latest durable row, never a stale page snapshot,
-    // so a concurrent edit to another field is preserved.
-    mutationFn: async ({ patch }: ReaderSettingsSaveVars) => {
+    mutationFn: async ({ input }: ReaderSettingsWrite) => {
       if (db === null) throw new Error('Local database is not ready.');
-      if (title !== undefined) {
-        const layers = await getTitleReaderSettingsLayers(db, title);
-        await saveTitleReaderSettings(db, title, { ...layers.overrides, ...patch });
-        return;
-      }
-      const result = await saveReaderSettings(db, { ...(await getReaderSettings(db)), ...patch });
-      if (!result.ok) throw new Error(result.error.message);
+      await writeReaderSettings(db, input);
     },
-    onSettled: (_data, _error, { revision }) => {
+    onSettled: (_data, _error, { revision, input }) => {
       // A newer edit owns the cache; its own write will invalidate.
       if (revision !== writeRevision.current) return;
-      // `reader()` also matches the title key.
-      void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.reader() });
+      void queryClient.invalidateQueries({
+        queryKey: input.scope === 'global' ? settingsQueryKeys.reader() : queryKey,
+      });
     },
   });
 
-  const resetMutation = useMutation({
-    meta: saveFeedback('Could not reset settings.'),
-    // Same shared mutation scope as every save: a reset queues behind a write
-    // already in flight and runs last, so a delayed save cannot recreate the
-    // row the reset just deleted.
-    scope: { id: READER_SETTINGS_MUTATION_SCOPE },
-    mutationFn: async (_revision: number) => {
-      if (db === null) throw new Error('Local database is not ready.');
-      if (title !== undefined) {
-        await resetTitleReaderSettings(db, title);
-        return;
-      }
-      const result = await saveReaderSettings(db, getDefaultReaderSettings());
-      if (!result.ok) throw new Error(result.error.message);
-    },
-    onSettled: (_data, _error, revision) => {
-      if (revision === writeRevision.current) {
-        void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.reader() });
-      }
-    },
-  });
-
-  const settingsWriter = useCoalescedSettingsWrite(saveMutation.mutate);
+  const scopedInput = (patch: ReaderSettingsOverride | null): ChangeReaderSettingsInput =>
+    title === undefined ? { scope: 'global', patch } : { scope: 'title', mangaId: title, patch };
+  const settingsWriter = useCoalescedSettingsWrite(writeMutation.mutate);
   const handleChange = (patch: Partial<ReaderSettings>) => {
     // Merge over the cache, not over the last render: a control can change
     // before React has re-rendered with the previous edit's new settings.
@@ -185,18 +172,22 @@ function SettingsReaderRoute() {
     // Every edit paints immediately; a slider gesture writes once at rest.
     void queryClient.cancelQueries({ queryKey });
     queryClient.setQueryData(queryKey, next);
-    settingsWriter.schedule({ revision: ++writeRevision.current, patch }, (previous, incoming) => ({
-      revision: incoming.revision,
-      patch: { ...previous.patch, ...incoming.patch },
-    }));
+    settingsWriter.schedule(
+      { revision: ++writeRevision.current, input: scopedInput(patch) },
+      (previous, incoming) => ({
+        ...incoming,
+        input: { ...incoming.input, patch: { ...previous.input.patch, ...incoming.input.patch } },
+      }),
+    );
   };
   const handleReset = () => {
     // Drop unsubmitted edits for this settings page. The mutation scope orders
     // the reset after writes that have already been submitted.
     settingsWriter.cancel();
     void queryClient.cancelQueries({ queryKey });
-    resetMutation.mutate(++writeRevision.current);
+    writeMutation.mutate({ revision: ++writeRevision.current, input: scopedInput(null) });
   };
+  const isResetting = writeMutation.isPending && writeMutation.variables.input.patch === null;
 
   return (
     <ReaderSettingsPage
@@ -219,10 +210,10 @@ function SettingsReaderRoute() {
             titleScope: {
               ...(data?.overrides !== undefined ? { overrides: data.overrides } : {}),
               onReset: handleReset,
-              isResetting: resetMutation.isPending,
+              isResetting,
             },
           }
-        : { onResetGlobal: handleReset, isResettingGlobal: resetMutation.isPending })}
+        : { onResetGlobal: handleReset, isResettingGlobal: isResetting })}
     />
   );
 }

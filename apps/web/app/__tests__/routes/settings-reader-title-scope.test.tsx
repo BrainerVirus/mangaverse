@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,11 +8,8 @@ import type * as SettingsModule from '@/features/settings';
 
 const mocks = vi.hoisted(() => ({
   getTitleReaderSettingsLayers: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  getReaderSettings: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  resetTitleReaderSettings: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   fetchReaderSettings: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  saveReaderSettings: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ ok: true })),
-  saveTitleReaderSettings: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  writeReaderSettings: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
 }));
 
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -21,9 +18,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 }));
 
 vi.mock('@app/db', () => ({
-  getReaderSettings: mocks.getReaderSettings,
   getTitleReaderSettingsLayers: mocks.getTitleReaderSettingsLayers,
-  resetTitleReaderSettings: mocks.resetTitleReaderSettings,
 }));
 
 vi.mock('@/features/settings', async (importOriginal) => {
@@ -31,8 +26,7 @@ vi.mock('@/features/settings', async (importOriginal) => {
   return {
     ...actual,
     fetchReaderSettings: mocks.fetchReaderSettings,
-    saveReaderSettings: mocks.saveReaderSettings,
-    saveTitleReaderSettings: mocks.saveTitleReaderSettings,
+    writeReaderSettings: mocks.writeReaderSettings,
   };
 });
 
@@ -85,9 +79,11 @@ async function toggleKeepScreenOn(container: HTMLElement): Promise<void> {
 }
 
 describe('/settings/reader?title', () => {
+  beforeEach(() => {
+    mocks.writeReaderSettings.mockClear();
+  });
+
   it('Given a title page, When a setting changes, Then only the title choices are written', async () => {
-    mocks.saveReaderSettings.mockClear();
-    mocks.saveTitleReaderSettings.mockClear();
     const global = getDefaultReaderSettings();
     mocks.getTitleReaderSettingsLayers.mockResolvedValue({
       global,
@@ -110,20 +106,17 @@ describe('/settings/reader?title', () => {
     expect(readingMode?.textContent).toContain('Title override: Right to left');
     await toggleKeepScreenOn(container);
 
-    await waitFor(() => mocks.saveTitleReaderSettings.mock.calls.length > 0);
-    expect(mocks.saveTitleReaderSettings).toHaveBeenCalledWith(expect.anything(), 'manga-1', {
-      readingMode: 'rtl',
-      keepScreenOn: false,
+    await waitFor(() => mocks.writeReaderSettings.mock.calls.length > 0);
+    expect(mocks.writeReaderSettings).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      scope: 'title',
+      mangaId: 'manga-1',
+      patch: { keepScreenOn: false },
     });
-    expect(mocks.saveReaderSettings).not.toHaveBeenCalled();
 
     act(() => root.unmount());
   });
 
   it('Given a title save in flight, When the title is reset, Then the reset lands after the save', async () => {
-    mocks.saveReaderSettings.mockClear();
-    mocks.saveTitleReaderSettings.mockClear();
-    mocks.resetTitleReaderSettings.mockClear();
     const global = getDefaultReaderSettings();
     mocks.getTitleReaderSettingsLayers.mockResolvedValue({
       global,
@@ -131,7 +124,7 @@ describe('/settings/reader?title', () => {
       settings: global,
     });
     let release: (() => void) | undefined;
-    mocks.saveTitleReaderSettings.mockImplementationOnce(
+    mocks.writeReaderSettings.mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           release = resolve;
@@ -140,44 +133,55 @@ describe('/settings/reader?title', () => {
 
     const { root, container } = await renderRoute();
     await toggleKeepScreenOn(container);
-    await waitFor(() => mocks.saveTitleReaderSettings.mock.calls.length > 0);
+    await waitFor(() => mocks.writeReaderSettings.mock.calls.length > 0);
 
     await act(async () => {
       [...container.querySelectorAll('button')]
         .find((button) => button.textContent?.includes('Reset title settings'))
         ?.click();
     });
-    expect(mocks.resetTitleReaderSettings).not.toHaveBeenCalled();
+    expect(mocks.writeReaderSettings).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       release?.();
       await Promise.resolve();
     });
-    await waitFor(() => mocks.resetTitleReaderSettings.mock.calls.length > 0);
-    expect(mocks.resetTitleReaderSettings).toHaveBeenCalledWith(expect.anything(), 'manga-1');
+    await waitFor(() => mocks.writeReaderSettings.mock.calls.length === 2);
+    expect(mocks.writeReaderSettings).toHaveBeenNthCalledWith(2, expect.anything(), {
+      scope: 'title',
+      mangaId: 'manga-1',
+      patch: null,
+    });
 
     act(() => root.unmount());
   });
 
-  it('Given the plain page, When a setting changes, Then the global row is written', async () => {
-    mocks.saveReaderSettings.mockClear();
-    mocks.saveTitleReaderSettings.mockClear();
-    // A concurrent reader write already moved the global row after this page loaded.
-    mocks.getReaderSettings.mockResolvedValue({
-      ...getDefaultReaderSettings(),
-      readingMode: 'vertical',
+  it('Given the plain page, When edited and then reset, Then only scoped global commands go to the host', async () => {
+    mocks.fetchReaderSettings.mockResolvedValue({
+      settings: {
+        ...getDefaultReaderSettings(),
+        readingMode: 'vertical',
+      },
     });
-    mocks.fetchReaderSettings.mockResolvedValue({ settings: getDefaultReaderSettings() });
 
     const { root, container } = await renderRoute({});
     await toggleKeepScreenOn(container);
 
-    await waitFor(() => mocks.saveReaderSettings.mock.calls.length > 0);
-    expect(mocks.saveReaderSettings).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ readingMode: 'vertical', keepScreenOn: false }),
-    );
-    expect(mocks.saveTitleReaderSettings).not.toHaveBeenCalled();
+    await waitFor(() => mocks.writeReaderSettings.mock.calls.length > 0);
+    expect(mocks.writeReaderSettings).toHaveBeenNthCalledWith(1, expect.anything(), {
+      scope: 'global',
+      patch: { keepScreenOn: false },
+    });
+    await act(async () => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Reset global settings'))
+        ?.click();
+    });
+    await waitFor(() => mocks.writeReaderSettings.mock.calls.length === 2);
+    expect(mocks.writeReaderSettings).toHaveBeenNthCalledWith(2, expect.anything(), {
+      scope: 'global',
+      patch: null,
+    });
 
     act(() => root.unmount());
   });

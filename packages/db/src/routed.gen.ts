@@ -21,6 +21,7 @@ export const applyProviderMigration = route(
   'applyProviderMigration',
   procedures.applyProviderMigration,
 );
+export const changeReaderSettings = route('changeReaderSettings', procedures.changeReaderSettings);
 export const clearAllCacheEntries = route('clearAllCacheEntries', procedures.clearAllCacheEntries);
 export const clearExtensionLogs = route('clearExtensionLogs', procedures.clearExtensionLogs);
 export const clearIdentityMergeMetadata = route(
@@ -371,6 +372,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'appendSearchHistory',
   'applyBackupRestore',
   'applyProviderMigration',
+  'changeReaderSettings',
   'clearAllCacheEntries',
   'clearExtensionLogs',
   'clearIdentityMergeMetadata',

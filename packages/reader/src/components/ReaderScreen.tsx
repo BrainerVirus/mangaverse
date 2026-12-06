@@ -257,7 +257,6 @@ export interface ReaderScreenProps {
   onClose?: (() => void) | undefined;
   onPreviousChapter?: (() => void) | undefined;
   onNextChapter?: (() => void) | undefined;
-  onResetSettings?: (() => void) | undefined;
   /** Persists the current chapter's read/unread state; resolves once durable. */
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
@@ -507,6 +506,12 @@ function ReaderReadyView({
     (patch, scope) => {
       if (!onChangeSettings) return;
       if (shownMode !== 'vertical') lastPagedDirectionRef.current = shownMode;
+      // Editing defaults must not turn this title's current layout into
+      // a global reading-direction choice.
+      if (scope === 'global') {
+        onChangeSettings(patch, scope);
+        return;
+      }
       // A concrete layout is the only change that leaves the strip; Auto keeps
       // it. Announce the transition instead of switching direction silently.
       const leavesStrip =

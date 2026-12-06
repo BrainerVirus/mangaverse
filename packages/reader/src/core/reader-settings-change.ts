@@ -1,4 +1,4 @@
-import type { ReaderSettings, ReaderSettingsOverride } from '@app/shared';
+import type { ReaderSettings } from '@app/shared';
 import type { ReaderPageData } from './reader-page-data.js';
 import type { ResolvedReadingMode } from './resolve-reader-settings.js';
 import { toReaderEngineSettings } from './to-reader-engine-settings.js';
@@ -40,42 +40,29 @@ export function withPagedDirectionOnLeavingStrip(
   return { ...patch, readingMode };
 }
 
-function withoutKeysOf(
-  overrides: ReaderSettingsOverride,
-  patch: Partial<ReaderSettings>,
-): ReaderSettingsOverride {
-  return Object.fromEntries(Object.entries(overrides).filter(([key]) => !(key in patch)));
-}
-
 /**
  * The reader data after a settings change, before it is saved (spec R7).
- * "This title" adds the change to the title's choices. "All titles" changes
- * the global row and drops the same keys from the title's choices, so the
- * open title shows the new default instead of an older title choice.
+ * "This title" adds to the title's choices. "All titles" changes the defaults
+ * and leaves explicit title choices in place.
  */
 export function applyReaderSettingsChange(
   data: ReaderPageData,
   patch: Partial<ReaderSettings>,
   scope: ReaderSettingsScope,
 ): ReaderPageData {
-  const titleOverrides = data.titleOverrides ?? {};
-  const settings = { ...data.settings, ...patch };
-  const next =
-    scope === 'title'
-      ? { titleOverrides: { ...titleOverrides, ...patch } }
-      : {
-          titleOverrides: withoutKeysOf(titleOverrides, patch),
-          ...(data.globalSettings !== undefined
-            ? { globalSettings: { ...data.globalSettings, ...patch } }
-            : {}),
-        };
+  const global = data.globalSettings ?? data.settings;
+  const globalSettings = scope === 'global' ? { ...global, ...patch } : global;
+  const titleOverrides =
+    scope === 'title' ? { ...data.titleOverrides, ...patch } : (data.titleOverrides ?? {});
+  const settings = { ...globalSettings, ...titleOverrides };
   return {
     ...data,
-    ...next,
+    globalSettings,
+    titleOverrides,
     settings,
     engineSettings: toReaderEngineSettings(settings, {
-      globalSettings: next.globalSettings ?? data.globalSettings,
-      titleOverrides: next.titleOverrides,
+      globalSettings,
+      titleOverrides,
       tags: data.titleTags,
       pages: data.chapter.pages,
     }),
