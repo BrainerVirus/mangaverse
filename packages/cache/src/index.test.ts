@@ -13,7 +13,7 @@ const REACT_EXPORTS = [
 
 describe('@app/cache entries', () => {
   it('keeps the root runtime API: every core and React export, nothing else', () => {
-    expect(Object.keys(root).toSorted()).toEqual([
+    expect(Object.keys(root).sort()).toEqual([
       'CACHE_RETENTION_DOWNLOAD',
       'CACHE_RETENTION_NORMAL',
       'CACHE_RETENTION_READ',
@@ -59,7 +59,7 @@ describe('@app/cache entries', () => {
   });
 
   it('puts the provider and hooks in react only', () => {
-    expect(Object.keys(react).toSorted()).toEqual(REACT_EXPORTS);
+    expect(Object.keys(react).sort()).toEqual(REACT_EXPORTS);
     for (const name of REACT_EXPORTS) expect(core).not.toHaveProperty(name);
   });
 });
