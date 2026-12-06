@@ -21,15 +21,6 @@ async function openReader(page: Page, chapter = CHAPTER_BUTTON) {
   await showReaderControls(page);
 }
 
-async function openReaderSettings(page: Page) {
-  // Controls start hidden on open (R8): show them before the trigger.
-  await showReaderControls(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
-
 async function closeReader(page: Page) {
   // The back pill with the chrome shown, the round exit without it.
   await page
@@ -47,7 +38,7 @@ test('marking a chapter read and unread persists into the resume position', asyn
 }) => {
   await openReader(page);
 
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   const actions = page.getByRole('dialog', { name: 'Chapter actions' });
   await actions.getByRole('button', { name: 'Mark chapter read' }).click();
   await expect(page.getByTestId('reader-status')).toContainText('Chapter marked read');
@@ -60,7 +51,7 @@ test('marking a chapter read and unread persists into the resume position', asyn
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   await page
     .getByRole('dialog', { name: 'Chapter actions' })
     .getByRole('button', { name: 'Mark chapter unread' })
@@ -100,7 +91,7 @@ test('marking previous chapters read persists the earlier chapter completion', a
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  await page.getByRole('button', { name: 'Chapter actions' }).click();
+  await page.getByRole('button', { name: 'More reader controls' }).click();
   await page
     .getByRole('dialog', { name: 'Chapter actions' })
     .getByRole('button', { name: 'Mark previous chapters read' })
@@ -155,7 +146,7 @@ test('source attribution, page transitions and diagnostics are visible in the re
 }, testInfo) => {
   await page.goto('/settings/reader');
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await page.getByRole('switch', { name: 'Diagnostics', exact: true }).click();
+  await page.getByRole('switch', { name: 'Reader diagnostics', exact: true }).click();
   await page.getByRole('combobox', { name: 'Page transition', exact: true }).click();
   await page.getByRole('option', { name: 'Slide', exact: true }).click();
   await waitForPingQuiet(page);
@@ -170,8 +161,11 @@ test('source attribution, page transitions and diagnostics are visible in the re
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('2 / 37')).toBeVisible();
 
-  const dialog = await openReaderSettings(page);
-  const diagnostics = dialog.getByTestId('reader-diagnostics');
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'More reader controls' }).click();
+  const diagnostics = page
+    .getByRole('dialog', { name: 'Chapter actions' })
+    .getByTestId('reader-diagnostics');
   await expect(diagnostics).toBeVisible();
   await expect(diagnostics).toContainText('Reader diagnostics');
   await expect(diagnostics).toContainText('Cache hits');
@@ -186,11 +180,12 @@ test('image smoothing and long-strip optimization change how pages render', asyn
   mockMangaDex,
 }, testInfo) => {
   await page.goto('/settings/reader');
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   await page.getByRole('switch', { name: 'Image smoothing', exact: true }).click();
   await page.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
-  await page.getByRole('option', { name: 'Vertical (webtoon)', exact: true }).click();
+  await page.getByRole('option', { name: 'Strip', exact: true }).click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await expect(page.getByRole('switch', { name: 'Long strip optimization' })).toHaveAttribute(
+  await expect(page.getByRole('switch', { name: 'Long-strip optimization' })).toHaveAttribute(
     'aria-checked',
     'true',
   );

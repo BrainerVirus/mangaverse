@@ -6,8 +6,11 @@ import { toChapterId } from '@app/shared';
 import { createDataHostClient, type DataHostClient } from '../data-host-client.js';
 import { DATA_HOST_ERROR, DataHostError, type DataHostReply } from '../data-host-protocol.js';
 import {
+  changeReaderSettings,
   createLibraryCategory,
   getAppSetting,
+  getReaderSettings,
+  getTitleReaderSettingsLayers,
   listLibraryCategories,
   listLibraryEntries,
   reorderLibraryCategories,
@@ -67,6 +70,28 @@ async function opened(): Promise<Connected> {
   const result = await connected.client.open(null);
   expect(result.ok).toBe(true);
   return connected;
+}
+
+function connectAnotherWindow(host: DataHost): DataHostClient {
+  const { port1, port2 } = new MessageChannel();
+  host.attach({
+    postMessage: (reply) => port1.postMessage(reply),
+    onMessage: (listener) => {
+      port1.onmessage = (event) => listener(event.data);
+    },
+  });
+  const client = createDataHostClient({
+    postMessage: (request) => port2.postMessage(request),
+    onMessage: (listener) => {
+      port2.onmessage = (event) => listener(event.data);
+    },
+    close: () => port2.close(),
+  });
+  cleanups.push(() => {
+    port1.close();
+    port2.close();
+  });
+  return client;
 }
 
 async function rejection(promise: Promise<unknown>): Promise<DataHostError> {
@@ -202,30 +227,53 @@ describe('data host', () => {
   });
 
   it('serves two windows from one queue', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'mangaverse-host-'));
-    const first = connect(directory);
-    await first.client.open(null);
-    const { port1, port2 } = new MessageChannel();
-    first.host.attach({
-      postMessage: (reply) => port1.postMessage(reply),
-      onMessage: (listener) => {
-        port1.onmessage = (event) => listener(event.data);
-      },
-    });
-    const second = createDataHostClient({
-      postMessage: (request) => port2.postMessage(request),
-      onMessage: (listener) => {
-        port2.onmessage = (event) => listener(event.data);
-      },
-      close: () => port2.close(),
-    });
-    cleanups.push(() => {
-      port1.close();
-      port2.close();
-    });
+    const first = await opened();
+    const second = connectAnotherWindow(first.host);
     await createLibraryCategory(first.client.handle, { name: 'From window one' });
     const seen = await listLibraryCategories(second.handle);
     expect(seen.map((category) => category.name)).toEqual(['From window one']);
+  });
+
+  it('Given independent reader edits from two windows, the host merges both patches and resets only the requested scope', async () => {
+    const { client, host } = await opened();
+    const first = client.handle;
+    const second = connectAnotherWindow(host).handle;
+    const title = 'manga-1';
+    const initial = await Promise.all([
+      changeReaderSettings(first, { scope: 'global', patch: { readingMode: 'rtl' } }),
+      changeReaderSettings(second, { scope: 'global', patch: { verticalGapPx: 16 } }),
+      changeReaderSettings(first, { scope: 'title', mangaId: title, patch: { fitMode: 'auto' } }),
+      changeReaderSettings(second, { scope: 'title', mangaId: title, patch: { spreadOffset: 1 } }),
+    ]);
+    expect(initial.every((result) => result.ok)).toBe(true);
+    expect(await getTitleReaderSettingsLayers(second, title)).toMatchObject({
+      global: { readingMode: 'rtl', verticalGapPx: 16 },
+      overrides: { fitMode: 'auto', spreadOffset: 1 },
+    });
+
+    expect(
+      await changeReaderSettings(first, { scope: 'global', patch: { fitMode: 'width' } }),
+    ).toEqual({ ok: true, value: undefined });
+    expect((await getTitleReaderSettingsLayers(second, title)).settings.fitMode).toBe('auto');
+    const invalid = await changeReaderSettings(second, {
+      scope: 'global',
+      patch: { preloadAhead: 20 },
+    });
+    expect(invalid).toMatchObject({ ok: false, error: { code: 'reader.settings.invalid' } });
+    expect((await getReaderSettings(first)).preloadAhead).toBe(4);
+
+    await changeReaderSettings(second, { scope: 'global', patch: null });
+    expect(await getTitleReaderSettingsLayers(first, title)).toMatchObject({
+      global: { readingMode: 'auto', verticalGapPx: 0 },
+      overrides: { fitMode: 'auto', spreadOffset: 1 },
+    });
+    await changeReaderSettings(first, { scope: 'global', patch: { pageLayout: 'double' } });
+    await changeReaderSettings(second, { scope: 'title', mangaId: title, patch: null });
+    expect(await getTitleReaderSettingsLayers(first, title)).toMatchObject({
+      global: { pageLayout: 'double' },
+      overrides: {},
+      settings: { pageLayout: 'double', spreadOffset: 0 },
+    });
   });
 
   it('rolls a transaction back when it fails part-way, and reports a typed error', async () => {

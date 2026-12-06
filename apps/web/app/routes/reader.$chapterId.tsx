@@ -1,20 +1,16 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { createReaderDataPorts } from '@/features/reader';
 import {
   READER_SETTINGS_MUTATION_SCOPE,
-  saveReaderSettingsPatch,
   settingsQueryKeys,
+  writeReaderSettings,
 } from '@/features/settings';
-import {
-  markPreviousChaptersCompleted,
-  setChapterCompleted,
-  resetTitleReaderSettings,
-} from '@app/db';
-import type { AppDrizzleDb } from '@app/db';
+import { markPreviousChaptersCompleted, setChapterCompleted } from '@app/db';
+import type { AppDrizzleDb, ChangeReaderSettingsInput } from '@app/db';
 import { libraryQueryKeys } from '@/features/library';
-import type { ReaderSettings, ReaderSettingsOverride } from '@app/shared';
+import type { ReaderSettings } from '@app/shared';
 import {
   applyReaderSettingsChange,
   readerQueryKeys,
@@ -23,6 +19,7 @@ import {
   type ReaderSettingsScope,
 } from '@app/reader/core';
 import { ReaderScreen } from '@app/reader/react';
+import { buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { toChapterId, type ChapterId } from '@app/shared';
 import {
   useLocalDb,
@@ -51,66 +48,10 @@ export const Route = createFileRoute('/reader/$chapterId')({
 
 const WRITE_FAILED = 'Your latest reading changes could not be saved.';
 
-/**
- * One pending reader settings write. The scope is carried with the value so a
- * title edit can never persist a global snapshot (and the reverse), and so a
- * reset can drop only its own scope's queued edits.
- */
-type ReaderSettingsWriteScope = ReaderSettingsScope | 'layers';
-
-type ReaderSettingsSave =
-  | {
-      readonly kind: 'title';
-      readonly mangaId: string;
-      readonly patch: Partial<ReaderSettings>;
-      readonly revision: number;
-    }
-  | {
-      readonly kind: 'global';
-      readonly patch: Partial<ReaderSettings>;
-      readonly revision: number;
-    }
-  | {
-      readonly kind: 'layers';
-      readonly mangaId: string;
-      readonly patch: Partial<ReaderSettings>;
-      readonly revision: number;
-    }
-  | {
-      readonly kind: 'reset-title';
-      readonly mangaId: string;
-      readonly revision: number;
-    };
-
-function mergeSaveWrites(
-  previous: ReaderSettingsSave,
-  next: ReaderSettingsSave,
-): ReaderSettingsSave {
-  if (next.kind === 'reset-title' || previous.kind === 'reset-title') return next;
-  if (previous.kind !== next.kind) return next;
-  if (next.kind === 'title' || next.kind === 'layers') {
-    return { ...next, patch: { ...previous.patch, ...next.patch } };
-  }
-  return { ...next, patch: { ...previous.patch, ...next.patch } };
-}
-
-function patchesOverlap(a: Partial<ReaderSettings>, b: Partial<ReaderSettings>): boolean {
-  return Object.keys(a).some((key) => key in b);
-}
-
-function sameOverrides(
-  a: ReaderSettingsOverride | undefined,
-  b: ReaderSettingsOverride | undefined,
-): boolean {
-  const left = a ?? {};
-  const right = b ?? {};
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every(
-    (key) =>
-      JSON.stringify(left[key as keyof ReaderSettings]) ===
-      JSON.stringify(right[key as keyof ReaderSettings]),
-  );
-}
+type ReaderSettingsSave = {
+  readonly input: ChangeReaderSettingsInput;
+  readonly revision: number;
+};
 
 function ReaderRoute() {
   const { chapterId: chapterIdParam } = Route.useParams();
@@ -203,47 +144,15 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   const writeRevision = useRef(0);
 
   const { mutate: saveSettings } = useMutation({
-    // One scope for this reader's writes: the reset queues behind a save that
-    // is already in flight and runs last, so a delayed save cannot recreate the
-    // deleted title row. Pending timers are cancelled per scope before a reset.
     scope: { id: READER_SETTINGS_MUTATION_SCOPE },
     mutationFn: async (write: ReaderSettingsSave) => {
       if (!db) throw new Error('Local database is not ready.');
-      if (write.kind === 'reset-title') {
-        await resetTitleReaderSettings(db, write.mangaId);
-        return;
-      }
-      if (write.kind === 'title') {
-        await saveReaderSettingsPatch(db, {
-          scope: 'title',
-          mangaId: write.mangaId,
-          patch: write.patch,
-        });
-        return;
-      }
-      if (write.kind === 'layers') {
-        await saveReaderSettingsPatch(db, {
-          scope: 'layers',
-          mangaId: write.mangaId,
-          patch: write.patch,
-        });
-        return;
-      }
-      await saveReaderSettingsPatch(db, { scope: 'global', patch: write.patch });
+      await writeReaderSettings(db, write.input);
     },
-    onMutate: async () => {
-      // The change handler already painted the scoped value. Only stop a reader
-      // refetch from overwriting it while the durable write runs.
-      await queryClient.cancelQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
-    },
-    onError: (error, write) => {
+    onError: (error) => {
       // The reader has no shell banner above it; report through the same sink.
       feedback.log(error, 'reader settings');
       reportPersistenceError(failureMessage(error, WRITE_FAILED));
-      // Reconcile with the durable row unless a newer edit owns the cache and
-      // will reconcile when its own write settles.
-      if (write.revision !== writeRevision.current) return;
-      void queryClient.invalidateQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
     },
     onSettled: (_data, _error, write) => {
       // A newer edit owns the cache; its own write will invalidate.
@@ -253,34 +162,8 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
     },
   });
 
-  const pendingPatches = useRef(new Map<ReaderSettingsWriteScope, Partial<ReaderSettings>>());
-  const settingsWriter = useScopedCoalescedSettingsWrite<
-    ReaderSettingsWriteScope,
-    ReaderSettingsSave
-  >((_scope, write) => saveSettings(write));
-  const scheduleSettings = useCallback(
-    (scope: ReaderSettingsWriteScope, save: ReaderSettingsSave, patch: Partial<ReaderSettings>) => {
-      // A field pending in another scope must land before this edit: merging it
-      // into this scope's later write would replay the older value.
-      const existing = settingsWriter.hasPending(scope)
-        ? (pendingPatches.current.get(scope) ?? {})
-        : {};
-      const combined = { ...existing, ...patch };
-      for (const [otherScope, otherPatch] of pendingPatches.current) {
-        if (otherScope === scope) continue;
-        if (!settingsWriter.hasPending(otherScope)) {
-          pendingPatches.current.delete(otherScope);
-          continue;
-        }
-        if (patchesOverlap(otherPatch, combined)) {
-          settingsWriter.flush(otherScope);
-          pendingPatches.current.delete(otherScope);
-        }
-      }
-      pendingPatches.current.set(scope, combined);
-      settingsWriter.schedule(scope, save, mergeSaveWrites);
-    },
-    [settingsWriter],
+  const settingsWriter = useScopedCoalescedSettingsWrite<ReaderSettingsScope, ReaderSettingsSave>(
+    (_scope, write) => saveSettings(write),
   );
   const handleChangeSettings = useCallback(
     (patch: Partial<ReaderSettings>, scope: ReaderSettingsScope) => {
@@ -292,50 +175,20 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
       if (db === null || current == null) return;
       const next = applyReaderSettingsChange(current, patch, scope);
       // Paint every change; the DB write waits for the gesture to rest.
+      void queryClient.cancelQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
       queryClient.setQueryData<ReaderPageData | null>(readerQueryKeys.chapter(chapterId), next);
-      const revision = ++writeRevision.current;
-
-      if (scope === 'title') {
-        scheduleSettings(
-          'title',
-          {
-            kind: 'title',
-            mangaId: current.mangaId,
-            patch,
-            revision,
-          },
-          patch,
-        );
-        return;
-      }
-
-      const titleChanged = !sameOverrides(current.titleOverrides, next.titleOverrides);
-      if (titleChanged) {
-        // One write for both layers: the two rows settle together from the
-        // cache's point of view, so a refetch cannot catch a half-written pair.
-        scheduleSettings(
-          'layers',
-          {
-            kind: 'layers',
-            mangaId: current.mangaId,
-            patch,
-            revision,
-          },
-          patch,
-        );
-        return;
-      }
-      scheduleSettings(
-        'global',
-        {
-          kind: 'global',
-          patch,
-          revision,
-        },
-        patch,
+      const input: ChangeReaderSettingsInput =
+        scope === 'title' ? { scope, mangaId: current.mangaId, patch } : { scope, patch };
+      settingsWriter.schedule(
+        scope,
+        { input, revision: ++writeRevision.current },
+        (previous, incoming) => ({
+          ...incoming,
+          input: { ...incoming.input, patch: { ...previous.input.patch, ...incoming.input.patch } },
+        }),
       );
     },
-    [chapterId, db, queryClient, scheduleSettings],
+    [chapterId, db, queryClient, settingsWriter],
   );
 
   // The library keeps a five-minute staleTime, so reading must mark it stale or
@@ -407,26 +260,37 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         onToggleChrome={toggleReaderChrome}
         onPersistProgress={handlePersistProgress}
         onChangeSettings={handleChangeSettings}
+        moreSettingsLink={
+          data ? (
+            <Link
+              to="/settings/reader"
+              search={{ title: data.mangaId, chapter: chapterId }}
+              state={(previous) => ({ ...previous, navigationOpener: 'reader-settings' })}
+              className={cn(buttonVariants.outline, buttonSizes.default, 'self-start')}
+              onClick={() => {
+                settingsWriter.flush();
+                // The first decode's decision can be ahead of the durable
+                // dimensions. Show the chapter the reader actually displayed.
+                if (readerData) {
+                  queryClient.setQueryData(
+                    settingsQueryKeys.readerChapter(data.mangaId, chapterId),
+                    {
+                      pages: readerData.chapter.pages,
+                      tags: readerData.titleTags,
+                      autoStripDecision: readerData.autoStripDecision,
+                    },
+                  );
+                }
+              }}
+            >
+              More settings
+            </Link>
+          ) : undefined
+        }
         onPageMeasured={handlePageMeasured}
         isOffline={!isOnline}
         onRetry={handleRetry}
         {...chapterActions}
-        onResetSettings={() => {
-          if (!db || !data) return;
-          // Drop this title's queued edit, then drain every other pending
-          // scope before the reset. A delayed global or combined write must
-          // land before the delete, never after it; the shared mutation scope
-          // also queues the reset behind anything already in flight.
-          settingsWriter.cancel('title');
-          pendingPatches.current.delete('title');
-          settingsWriter.flush();
-          pendingPatches.current.clear();
-          saveSettings({
-            kind: 'reset-title',
-            mangaId: data.mangaId,
-            revision: ++writeRevision.current,
-          });
-        }}
       />
     </>
   );

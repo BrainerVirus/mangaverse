@@ -60,7 +60,7 @@ test('Given an open chapter, When switching to Scroll, Then the strip renders an
   // Switch to the continuous strip from the settings sheet.
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-  const vertical = dialog.getByRole('button', { name: 'Vertical scroll' });
+  const vertical = dialog.getByRole('button', { name: 'Strip', exact: true });
   await vertical.click();
   await expect(vertical).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');

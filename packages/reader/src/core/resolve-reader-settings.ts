@@ -18,6 +18,8 @@ export interface ReaderPresentationInput {
   readonly titleOverrides?: ReaderSettingsOverride | undefined;
   /** Stored page shapes, when the provider or a measurement recorded them. */
   readonly pages?: readonly ReaderPage[] | undefined;
+  /** A strip decision already made by the open reader's first decoded page. */
+  readonly autoStripDecision?: 'strip' | undefined;
   /** The title's tag labels from its stored manga identity. */
   readonly tags?: readonly string[] | undefined;
   /** Without one, Auto layout reads as portrait. */
@@ -82,7 +84,7 @@ function resolveReadingMode(
   if (titleMode !== undefined && titleMode !== 'auto') {
     return { readingMode: titleMode, readingModeSource: 'title' };
   }
-  if (isClearlyLongStrip(input.pages ?? [])) {
+  if (input.autoStripDecision === 'strip' || isClearlyLongStrip(input.pages ?? [])) {
     return { readingMode: 'vertical', readingModeSource: 'pageShape' };
   }
   if (hasLongStripTag(input.tags ?? [])) {

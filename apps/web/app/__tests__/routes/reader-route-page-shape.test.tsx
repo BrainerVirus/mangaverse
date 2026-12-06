@@ -43,12 +43,11 @@ vi.mock('@app/reader/react', () => ({
 vi.mock('@/features/reader/data/fetch-reader-page.js', () => ({ fetchReaderPage }));
 vi.mock('@/features/settings', () => ({
   READER_SETTINGS_MUTATION_SCOPE: 'reader-settings',
-  saveReaderSettingsPatch: vi.fn<() => Promise<void>>(async () => {}),
+  writeReaderSettings: vi.fn<() => Promise<void>>(async () => {}),
   settingsQueryKeys: { reader: () => ['settings', 'reader'] },
 }));
 vi.mock('@app/db', () => ({
   updateChapterPageDimensions,
-  resetTitleReaderSettings: vi.fn<() => Promise<void>>(async () => {}),
   setChapterCompleted: vi.fn<() => Promise<unknown>>(async () => ({ ok: true })),
   markPreviousChaptersCompleted: vi.fn<() => Promise<unknown>>(async () => ({ ok: true })),
 }));

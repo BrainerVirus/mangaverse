@@ -198,7 +198,7 @@ export function ReaderProgressRail({
     : `transform ${DURATION.readerRail}ms ${CSS_EASING.readerRail}`;
 
   return (
-    <div className={cn('relative flex-1 py-3', className)}>
+    <div className={cn('relative flex-1', className)}>
       {showPreview ? (
         <div
           className="reader-progress-preview pointer-events-none absolute bottom-full z-10"
@@ -232,7 +232,8 @@ export function ReaderProgressRail({
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        className="relative h-2 w-full cursor-pointer touch-none rounded-full bg-white/25 outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        aria-valuetext={`Page ${value} of ${max}`}
+        className="relative h-11 w-full cursor-pointer touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endScrub}
@@ -247,28 +248,30 @@ export function ReaderProgressRail({
         }}
         onKeyDown={handleKeyDown}
       >
-        <div
-          className="reader-progress-fill absolute inset-y-0 left-0 w-full rounded-full bg-white"
-          // Progress and reduced-motion transition are computed from reader state.
-          style={
-            {
-              '--reader-progress-scale': percent / 100,
-              '--reader-progress-transition': transition,
-            } as ReaderProgressStyle
-          }
-          data-testid="reader-rail-fill"
-        />
-        <div
-          className="reader-progress-thumb absolute top-1/2 size-4 rounded-full bg-white shadow-sm"
-          // The thumb position and reduced-motion transition are computed from reader state.
-          style={
-            {
-              '--reader-progress-position': `${percent}%`,
-              '--reader-progress-transition': transition,
-            } as ReaderProgressStyle
-          }
-          data-testid="reader-rail-thumb"
-        />
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-white/25">
+          <div
+            className="reader-progress-fill absolute inset-y-0 left-0 w-full rounded-full bg-white"
+            // Progress and reduced-motion transition are computed from reader state.
+            style={
+              {
+                '--reader-progress-scale': percent / 100,
+                '--reader-progress-transition': transition,
+              } as ReaderProgressStyle
+            }
+            data-testid="reader-rail-fill"
+          />
+          <div
+            className="reader-progress-thumb absolute top-1/2 size-4 rounded-full bg-white shadow-sm"
+            // The thumb position and reduced-motion transition are computed from reader state.
+            style={
+              {
+                '--reader-progress-position': `${percent}%`,
+                '--reader-progress-transition': transition,
+              } as ReaderProgressStyle
+            }
+            data-testid="reader-rail-thumb"
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import {
   Button,
   Dialog,
@@ -8,10 +8,14 @@ import {
   GlassSurface,
 } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
-import { ReaderChrome } from '../ui/reader-chrome.js';
+import { ReaderChrome, readerModes } from '../ui/reader-chrome.js';
 import type { ReaderSettings } from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
-import { ReaderSettingsSheet, type ReaderSettingsChangeHandler } from './reader-settings-sheet.js';
+import {
+  ReaderDiagnosticsPanel,
+  ReaderSettingsSheet,
+  type ReaderSettingsChangeHandler,
+} from './reader-settings-sheet.js';
 
 export interface ReaderOverlaysProps {
   readonly chapterTitle: string;
@@ -23,6 +27,8 @@ export interface ReaderOverlaysProps {
   readonly mode: 'single' | 'double' | 'scroll';
   readonly settingsOpen: boolean;
   readonly settings: ReaderSettings;
+  readonly globalSettings: ReaderSettings | undefined;
+  readonly moreSettingsLink: ReactNode;
   readonly status: string | null;
   readonly chapterEndOpen: boolean;
   readonly chapterActionsOpen: boolean;
@@ -37,7 +43,6 @@ export interface ReaderOverlaysProps {
   readonly onToggleFullscreen: () => void;
   readonly onCloseSettings: () => void;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
-  readonly onResetSettings: (() => void) | undefined;
   readonly onClearDiagnostics: () => void;
   readonly onChapterEndOpenChange: (open: boolean) => void;
   readonly onChapterActionsOpenChange: (open: boolean) => void;
@@ -58,6 +63,8 @@ export function ReaderOverlays({
   mode,
   settingsOpen,
   settings,
+  globalSettings,
+  moreSettingsLink,
   status,
   chapterEndOpen,
   chapterActionsOpen,
@@ -72,7 +79,6 @@ export function ReaderOverlays({
   onToggleFullscreen,
   onCloseSettings,
   onChangeSettings,
-  onResetSettings,
   onClearDiagnostics,
   onChapterEndOpenChange,
   onChapterActionsOpenChange,
@@ -81,6 +87,7 @@ export function ReaderOverlays({
   onMarkRead,
   onMarkPreviousRead,
 }: ReaderOverlaysProps) {
+  const chapterActionsButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <ReaderChrome
@@ -102,6 +109,7 @@ export function ReaderOverlays({
         onModeChange={onModeChange}
         onOpenSettings={onOpenSettings}
         onOpenChapterActions={onOpenChapterActions}
+        chapterActionsButtonRef={chapterActionsButtonRef}
         settingsButtonRef={settingsButtonRef}
         onToggleFullscreen={onToggleFullscreen}
       />
@@ -109,21 +117,38 @@ export function ReaderOverlays({
       <ReaderSettingsSheet
         open={settingsOpen}
         settings={settings}
+        globalSettings={globalSettings}
         onChangeSettings={onChangeSettings}
         onClose={onCloseSettings}
         settingsButtonRef={settingsButtonRef}
-        onResetSettings={onResetSettings}
-        diagnostics={diagnostics}
-        onClearDiagnostics={onClearDiagnostics}
+        moreSettingsLink={moreSettingsLink}
       />
       <ReaderStatus message={status} />
-      {chapterActionsOpen ? (
-        <ChapterActions
-          onOpenChange={onChapterActionsOpenChange}
-          onMarkRead={onMarkRead}
-          onMarkPreviousRead={onMarkPreviousRead}
-        />
-      ) : null}
+      <ChapterActions
+        open={chapterActionsOpen}
+        trigger={chapterActionsButtonRef}
+        onOpenChange={onChapterActionsOpenChange}
+        onMarkRead={onMarkRead}
+        onMarkPreviousRead={onMarkPreviousRead}
+        diagnostics={diagnostics}
+        onClearDiagnostics={onClearDiagnostics}
+        compactControls={
+          <CompactReaderActions
+            mode={mode}
+            onModeChange={onModeChange}
+            onToggleFullscreen={onToggleFullscreen}
+            onPrevious={currentPage > 1 ? () => onPageChange(currentPage - 1) : undefined}
+            onNext={
+              currentPage < totalPages
+                ? () => onPageChange(currentPage + 1)
+                : settings.showChapterTransition
+                  ? () => onChapterEndOpenChange(true)
+                  : undefined
+            }
+            onClose={() => onChapterActionsOpenChange(false)}
+          />
+        }
+      />
       <HiddenReaderExit visible={visible} onClose={onClose} />
       {chapterEndOpen ? (
         <ChapterTransition
@@ -134,6 +159,68 @@ export function ReaderOverlays({
         />
       ) : null}
     </>
+  );
+}
+
+function CompactReaderActions({
+  mode,
+  onModeChange,
+  onToggleFullscreen,
+  onPrevious,
+  onNext,
+  onClose,
+}: {
+  readonly mode: ReaderOverlaysProps['mode'];
+  readonly onModeChange: ReaderOverlaysProps['onModeChange'];
+  readonly onToggleFullscreen: () => void;
+  readonly onPrevious: (() => void) | undefined;
+  readonly onNext: (() => void) | undefined;
+  readonly onClose: () => void;
+}) {
+  const run = (action: (() => void) | undefined) => {
+    onClose();
+    action?.();
+  };
+  return (
+    <div className="flex flex-col gap-4 md:hidden">
+      <fieldset>
+        <legend className="mb-2 type-label">Page layout</legend>
+        <div className="flex flex-wrap gap-2">
+          {readerModes.map(({ value, label }) => (
+            <Button
+              key={value}
+              variant={mode === value ? 'default' : 'outline'}
+              className="min-h-11"
+              aria-pressed={mode === value}
+              onClick={() => run(() => onModeChange(value))}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={!onPrevious}
+          onClick={() => run(onPrevious)}
+        >
+          Previous page
+        </Button>
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={!onNext}
+          onClick={() => run(onNext)}
+        >
+          Next page
+        </Button>
+        <Button variant="outline" className="min-h-11" onClick={() => run(onToggleFullscreen)}>
+          Maximize
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -175,21 +262,32 @@ function ReaderStatus({ message }: { message: string | null }) {
 }
 
 function ChapterActions({
+  open,
+  trigger,
   onOpenChange,
   onMarkRead,
   onMarkPreviousRead,
+  diagnostics,
+  onClearDiagnostics,
+  compactControls,
 }: {
+  open: boolean;
+  trigger: RefObject<HTMLButtonElement | null>;
   onOpenChange: (open: boolean) => void;
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
+  diagnostics: ReaderMetricsSnapshot | undefined;
+  onClearDiagnostics: () => void;
+  compactControls: ReactNode;
 }) {
   return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent finalFocus={trigger}>
         <DialogHeader>
           <DialogTitle>Chapter actions</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-2">
+          {compactControls}
           {onMarkRead ? (
             <>
               <Button
@@ -222,6 +320,9 @@ function ChapterActions({
             >
               Mark previous chapters read
             </Button>
+          ) : null}
+          {diagnostics ? (
+            <ReaderDiagnosticsPanel diagnostics={diagnostics} onClear={onClearDiagnostics} />
           ) : null}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel

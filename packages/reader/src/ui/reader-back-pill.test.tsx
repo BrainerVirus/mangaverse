@@ -50,8 +50,9 @@ describe('ReaderBackPill', () => {
     const button = screen.getByRole('button', { name: 'Close reader' });
     expect(button).toHaveAttribute('data-variant', 'round');
     expect(button).toHaveTextContent('');
-    expect(button.className).toContain('w-10');
-    expect(button.className).toContain('h-10');
+    // A 44px target, the reader chrome's minimum.
+    expect(button.className).toContain('w-11');
+    expect(button.className).toContain('h-11');
   });
 
   it('Given no label, Then the pill falls back to the round button', () => {

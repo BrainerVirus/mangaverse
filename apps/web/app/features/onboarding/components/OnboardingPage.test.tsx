@@ -38,7 +38,7 @@ const baseProps = {
   isError: false,
   onThemeChange: vi.fn<(next: ThemeSettings) => void>(),
   onAppSettingsChange: vi.fn<(next: AppSettings) => void>(),
-  onReaderSettingsChange: vi.fn<(next: ReaderSettings) => void>(),
+  onReaderSettingsChange: vi.fn<(patch: Partial<ReaderSettings>) => void>(),
   onSkip: vi.fn<() => void>(),
   onBack: vi.fn<() => void>(),
   onNext: vi.fn<() => void>(),

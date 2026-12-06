@@ -19,6 +19,7 @@ const flag = z.boolean();
 const record = z.record(z.string(), z.unknown());
 /** Objects a repository validates itself (settings, themes, manifests): shape only. */
 const object = z.object({}).loose();
+const readerPatch = object.nullable();
 
 const libraryStatus = z.enum(['reading', 'completed', 'on_hold', 'dropped', 'planned']);
 const logLevel = z.enum(['info', 'warn', 'error']);
@@ -470,6 +471,12 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   clearSearchHistory: z.tuple([]),
 
   // settings
+  changeReaderSettings: z.tuple([
+    z.discriminatedUnion('scope', [
+      z.strictObject({ scope: z.literal('global'), patch: readerPatch }),
+      z.strictObject({ scope: z.literal('title'), mangaId: id, patch: readerPatch }),
+    ]),
+  ]),
   getTitleReaderSettings: z.tuple([id]),
   getTitleReaderSettingsLayers: z.tuple([id]),
   upsertTitleReaderSettings: z.tuple([id, object]),

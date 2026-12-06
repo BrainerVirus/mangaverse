@@ -249,13 +249,14 @@ export interface ReaderScreenProps {
   onPersistProgress?: (event: ReaderProgressEvent) => void;
   /** A settings change and where it is written: this title or every title. */
   onChangeSettings?: ReaderSettingsChangeHandler;
+  /** App-owned link to the full settings for the open title. */
+  moreSettingsLink?: ReactNode;
   onRetry?: () => void;
   /** True when the data fetch is paused because the browser is offline. */
   isOffline?: boolean;
   onClose?: (() => void) | undefined;
   onPreviousChapter?: (() => void) | undefined;
   onNextChapter?: (() => void) | undefined;
-  onResetSettings?: (() => void) | undefined;
   /** Persists the current chapter's read/unread state; resolves once durable. */
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
@@ -379,11 +380,11 @@ function ReaderReadyView({
   onToggleChrome,
   onPersistProgress,
   onChangeSettings,
+  moreSettingsLink,
   isOffline = false,
   onClose,
   onPreviousChapter,
   onNextChapter,
-  onResetSettings,
   onMarkRead,
   onMarkPreviousRead,
   onPageMeasured,
@@ -505,6 +506,12 @@ function ReaderReadyView({
     (patch, scope) => {
       if (!onChangeSettings) return;
       if (shownMode !== 'vertical') lastPagedDirectionRef.current = shownMode;
+      // Editing defaults must not turn this title's current layout into
+      // a global reading-direction choice.
+      if (scope === 'global') {
+        onChangeSettings(patch, scope);
+        return;
+      }
       // A concrete layout is the only change that leaves the strip; Auto keeps
       // it. Announce the transition instead of switching direction silently.
       const leavesStrip =
@@ -521,7 +528,7 @@ function ReaderReadyView({
       onChangeSettings(next, scope);
       if (leavesStrip && (next.readingMode === 'rtl' || next.readingMode === 'ltr')) {
         setStatus(
-          `Page layout starts paged reading, ${PAGED_DIRECTION_LABEL[next.readingMode]}. Vertical scroll is still available in Reading mode.`,
+          `Page layout starts paged reading, ${PAGED_DIRECTION_LABEL[next.readingMode]}. Strip is still available in Reading mode.`,
         );
       }
     },
@@ -610,6 +617,8 @@ function ReaderReadyView({
         mode={chromeMode}
         settingsOpen={settingsOpen}
         settings={settings}
+        globalSettings={data.globalSettings}
+        moreSettingsLink={moreSettingsLink}
         status={status}
         chapterEndOpen={chapterEndOpen}
         chapterActionsOpen={chapterActionsOpen}
@@ -630,7 +639,6 @@ function ReaderReadyView({
         onToggleFullscreen={toggleFullscreen}
         onCloseSettings={() => setSettingsOpen(false)}
         onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
-        onResetSettings={onResetSettings}
         onClearDiagnostics={diagnostics.clear}
         onChapterEndOpenChange={onChapterEndOpenChange}
         onChapterActionsOpenChange={setChapterActionsOpen}

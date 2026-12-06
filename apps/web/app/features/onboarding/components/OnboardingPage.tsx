@@ -40,7 +40,7 @@ interface OnboardingPageProps {
   readonly isSaving?: boolean;
   onThemeChange: (next: ThemeSettings) => void;
   onAppSettingsChange: (next: AppSettings) => void;
-  onReaderSettingsChange: (next: ReaderSettings) => void;
+  onReaderSettingsChange: (patch: Partial<ReaderSettings>) => void;
   onSkip: () => void;
   onBack: () => void;
   onNext: () => void;
@@ -282,7 +282,7 @@ function ReadingStep({
 }: {
   settings: ReaderSettings;
   disabled?: boolean;
-  onChange: (next: ReaderSettings) => void;
+  onChange: (patch: Partial<ReaderSettings>) => void;
 }) {
   return (
     <>
@@ -303,9 +303,7 @@ function ReadingStep({
           value={settings.readingMode}
           disabled={disabled === true}
           options={READING_MODE_OPTIONS}
-          onChange={(value) =>
-            onChange({ ...settings, readingMode: value as ReaderSettings['readingMode'] })
-          }
+          onChange={(value) => onChange({ readingMode: value as ReaderSettings['readingMode'] })}
         />
 
         <SettingsSelectField
@@ -314,9 +312,7 @@ function ReadingStep({
           value={settings.pageLayout}
           disabled={disabled === true}
           options={PAGE_LAYOUT_OPTIONS}
-          onChange={(value) =>
-            onChange({ ...settings, pageLayout: value as ReaderSettings['pageLayout'] })
-          }
+          onChange={(value) => onChange({ pageLayout: value as ReaderSettings['pageLayout'] })}
         />
       </div>
     </>
