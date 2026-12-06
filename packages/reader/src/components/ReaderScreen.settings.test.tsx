@@ -320,6 +320,18 @@ describe('ReaderScreen settings', () => {
       act(() => root.unmount());
     });
 
+    it('Given This title inheriting a global mode, When the pressed choice is clicked, Then no title override is written', () => {
+      const { root, changes } = renderReader(buildData({ readingMode: 'ltr' }));
+
+      click(buttonNamed(document, 'Settings'));
+      const leftToRight = buttonNamed(group(document, 'Reading mode'), 'Left to right');
+      expect(leftToRight.getAttribute('aria-pressed')).toBe('true');
+      click(leftToRight);
+
+      expect(changes).toEqual([]);
+      act(() => root.unmount());
+    });
+
     it('Given All titles is chosen, When a setting changes, Then it is written globally, and reopening resets the scope', () => {
       const { root, changes } = renderReader(buildData({}));
 
@@ -388,7 +400,9 @@ describe('ReaderScreen settings', () => {
             : document.getElementById(labelledBy)?.textContent;
         }),
       ).toEqual(['Reading mode', 'Page layout', 'Page fit', 'Applies to']);
-      expect(dialog.textContent).toContain('Current choice: Smart spread');
+      expect(group(dialog, 'Page layout').parentElement?.textContent).toContain(
+        'Current choice: Smart spread',
+      );
       expect(
         [...group(dialog, 'Page layout').querySelectorAll('button')].map((el) => el.textContent),
       ).toEqual(['Auto', 'Single page', 'Double page']);
