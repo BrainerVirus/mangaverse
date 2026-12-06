@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The format follows
   settings sheet's exit transition, exposes the mode switch's pressed state to assistive tech,
   and keeps the mobile chrome on two compact rows instead of three.
 
+### Changed
+
+- reader settings now show global, title and effective values, with a scoped quick panel, compact mobile chrome and host-owned writes.
+
 ## [0.0.3] - Unreleased
 
 Third unsigned preview. Fixes Discover density and the repeated "source isn't responding"
