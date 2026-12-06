@@ -6,7 +6,9 @@ import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 
 // #215 live proof on the packaged macOS app: launch MangaVerse.app from release/ (not the
@@ -26,6 +28,34 @@ const TINY_JPEG = Buffer.from(
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDAREAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=',
   'base64',
 );
+
+/** A real 800x1200 PNG page, so the packaged reader decodes and paints a realistic bitmap. */
+function pagePng(width: number, height: number, value = 0x80): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width, value)]);
+  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const READER_PAGE = pagePng(800, 1200);
+const READER_PAGES = 8;
+const READER_CHAPTER_ID = 'packed-chapter-1';
 
 const cleanups: (() => void | Promise<void>)[] = [];
 
@@ -153,7 +183,10 @@ async function freePort(): Promise<number> {
  * packaged main, not `electron .`), so drive the real app over its own DevTools endpoint.
  * Attaching to the renderer is enough: the preload bridge is the app's whole backend surface.
  */
-async function launchPackaged(userDataDir: string): Promise<PackedApp> {
+async function launchPackaged(
+  userDataDir: string,
+  options: { readonly offline?: boolean } = {},
+): Promise<PackedApp> {
   const bundle = packagedApp();
   const env = { ...process.env } as Record<string, string>;
   delete env.VITE_DEV_SERVER_URL;
@@ -187,7 +220,7 @@ async function launchPackaged(userDataDir: string): Promise<PackedApp> {
 
   const browserRef = browser;
   const context = browserRef.contexts()[0] ?? (await browserRef.newContext());
-  await context.setOffline(true);
+  await context.setOffline(options.offline ?? true);
   const page = context.pages()[0] ?? (await context.waitForEvent('page', { timeout: 30_000 }));
   await page.waitForLoadState('domcontentloaded');
 
@@ -291,8 +324,13 @@ function writeSnapshot(page: Page, bytes: Uint8Array): Promise<void> {
   );
 }
 
+interface LegacyProfile {
+  readonly userDataDir: string;
+  readonly mangaId: string;
+}
+
 /** A profile with a legacy IndexedDB snapshot ready for the one-way import. */
-async function seedLegacyProfile(): Promise<string> {
+async function seedLegacyProfile(): Promise<LegacyProfile> {
   const userDataDir = profile();
   const seeded = await launchPackaged(userDataDir);
   const snapshot = await oldSnapshot();
@@ -302,11 +340,95 @@ async function seedLegacyProfile(): Promise<string> {
     rmSync(join(userDataDir, `${DATABASE}${suffix}`), { force: true });
   }
   rmSync(join(userDataDir, MARKER), { force: true });
-  return userDataDir;
+  return { userDataDir, mangaId: snapshot.mangaId };
+}
+
+/**
+ * Adds one readable chapter with eight page-store files to an imported profile, so the
+ * packaged reader can open, turn and resume it without a provider or network.
+ */
+async function seedReadingProfile(): Promise<LegacyProfile & { readonly chapterId: string }> {
+  const { userDataDir, mangaId } = await seedLegacyProfile();
+  const seeded = await launchPackaged(userDataDir);
+  await expect.poll(() => existsSync(join(userDataDir, MARKER)), { timeout: 60_000 }).toBe(true);
+
+  // Store each page under the cache's canonical blob key, so the reader's cache lookup finds
+  // it by (provider, manga, chapter, page) instead of trying to fetch a page:// URL.
+  const blobKeys: string[] = [];
+  for (let index = 0; index < READER_PAGES; index += 1) {
+    const blobKey = `page:mangadex:${mangaId}:${READER_CHAPTER_ID}:${index}`;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the bridge stores one page per call; parallel puts would race its temp files
+    const stored = await seeded.page.evaluate(
+      ({ key, bytes }) =>
+        (window as unknown as { mangaversePlatform: PackedBridge }).mangaversePlatform.pageStorePut(
+          key,
+          Uint8Array.from(bytes).buffer,
+          'image/png',
+        ),
+      { key: blobKey, bytes: [...READER_PAGE] },
+    );
+    if (!stored.ok) throw new Error(`page store put ${index} failed: ${JSON.stringify(stored)}`);
+    blobKeys.push(blobKey);
+  }
+  await seeded.close();
+
+  const db = new DatabaseSync(join(userDataDir, DATABASE));
+  try {
+    const mapping = db
+      .prepare('SELECT default_provider_mapping_id AS id FROM manga_identities WHERE id = ?')
+      .get(mangaId) as { id?: string } | undefined;
+    if (mapping?.id === undefined) throw new Error('The seeded title has no provider mapping');
+    const now = new Date().toISOString();
+    db.prepare(
+      'INSERT INTO chapters (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, title, chapter_index, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(
+      READER_CHAPTER_ID,
+      mangaId,
+      mapping.id,
+      'mangadex',
+      'packed-ch-1',
+      'Ch. 1 - The Summoner',
+      0,
+      now,
+      now,
+    );
+    const insertPage = db.prepare(
+      'INSERT INTO chapter_pages (id, chapter_id, page_index, image_url, width, height, bytes, mime_type, load_failed, retry_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)',
+    );
+    const insertCache = db.prepare(
+      "INSERT INTO cache_entries (id, provider_id, manga_id, chapter_id, cache_kind, last_access_at, source_url, mime_type, byte_size, blob_key, metadata_json) VALUES (?, 'mangadex', ?, ?, 'page', ?, ?, 'image/png', ?, ?, ?)",
+    );
+    blobKeys.forEach((blobKey, index) => {
+      const sourceUrl = `https://uploads.mangadex.org/packed/${index}.png`;
+      insertPage.run(
+        `packed-page-${index}`,
+        READER_CHAPTER_ID,
+        index,
+        sourceUrl,
+        800,
+        1200,
+        READER_PAGE.byteLength,
+        'image/png',
+      );
+      insertCache.run(
+        blobKey,
+        mangaId,
+        READER_CHAPTER_ID,
+        now,
+        sourceUrl,
+        READER_PAGE.byteLength,
+        blobKey,
+        JSON.stringify({ pageIndex: index, retention: 'normal' }),
+      );
+    });
+  } finally {
+    db.close();
+  }
+  return { userDataDir, mangaId, chapterId: READER_CHAPTER_ID };
 }
 
 test('the packaged app loads app://, imports legacy data and serves page://', async () => {
-  const userDataDir = await seedLegacyProfile();
+  const { userDataDir } = await seedLegacyProfile();
   const { page, logs } = await launchPackaged(userDataDir);
 
   // The one-way import runs while the window boots; wait for its verified marker before
@@ -358,6 +480,51 @@ test('the packaged app loads app://, imports legacy data and serves page://', as
     return loaded;
   }, stored.value);
   expect(rendered).toBeGreaterThan(0);
+});
+
+test('the packaged app opens a cached chapter, turns a page, and resumes it offline', async () => {
+  const { userDataDir, mangaId } = await seedReadingProfile();
+  const mangaUrl = `app://app/manga/${mangaId}`;
+
+  // Online launch: the library, the title's chapter list and a page:// page all work.
+  const online = await launchPackaged(userDataDir, { offline: false });
+  await online.page.goto('app://app/library');
+  await expect(online.page.getByText(TITLE).first()).toBeVisible({ timeout: 40_000 });
+  await online.page.goto(mangaUrl);
+  const chapter = online.page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  await expect(chapter).toBeVisible({ timeout: 30_000 });
+  await chapter.click();
+  await expect(online.page).toHaveURL(/\/reader\//, { timeout: 30_000 });
+
+  const image = online.page.getByTestId('reader-surface').locator('img').first();
+  await expect(image).toBeVisible({ timeout: 30_000 });
+  await expect(image).toHaveAttribute('src', /^page:\/\/store\//);
+  const badge = online.page.getByTestId('reader-page-number');
+  await expect(badge).toHaveText(new RegExp(`^1 / ${READER_PAGES}$`), { timeout: 30_000 });
+
+  // A keyboard turn moves the badge to another valid page.
+  await online.page.keyboard.press('ArrowRight');
+  await expect.poll(() => badge.textContent(), { timeout: 10_000 }).not.toBe(`1 / ${READER_PAGES}`);
+  const resumedAt = await badge.textContent();
+  expect(resumedAt).toMatch(new RegExp(`^\\d+ / ${READER_PAGES}$`));
+  // Let the debounced progress write reach the host before the process closes.
+  await online.page.waitForTimeout(2_000);
+  await online.close();
+
+  // Offline relaunch: the same chapter opens at the page that was left.
+  const offline = await launchPackaged(userDataDir);
+  await offline.page.goto(mangaUrl);
+  const offlineChapter = offline.page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  await expect(offlineChapter).toBeVisible({ timeout: 30_000 });
+  await offlineChapter.click();
+  await expect(offline.page).toHaveURL(/\/reader\//, { timeout: 30_000 });
+  await expect(offline.page.getByTestId('reader-page-number')).toHaveText(resumedAt!, {
+    timeout: 30_000,
+  });
+  const offlineImage = offline.page.getByTestId('reader-surface').locator('img').first();
+  await expect(offlineImage).toBeVisible({ timeout: 30_000 });
+  await expect(offlineImage).toHaveAttribute('src', /^page:\/\/store\//);
+  await offline.close();
 });
 
 /**
