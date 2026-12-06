@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node-only: no DOM lib and no React types. The few browser APIs core feature-detects
+    // are declared in types/core-browser-globals.d.ts.
+    "lib": ["ES2022"],
+    "types": ["node"],
+    // React is a devDependency here, so an import would still resolve its types (and
+    // @types/react's DOM stubs). Mapping it to a non-module makes a React import in
+    // core an error (TS2306).
+    "paths": {
+      "react": ["./types/no-react-in-core.d.ts"],
+      "react/*": ["./types/no-react-in-core.d.ts"],
+      "react-dom": ["./types/no-react-in-core.d.ts"],
+      "react-dom/*": ["./types/no-react-in-core.d.ts"]
+    }
+  },
+  "include": ["src/core/**/*.ts", "types/core-browser-globals.d.ts"],
+  "exclude": ["src/core/**/*.test.ts"]
+}
