@@ -412,8 +412,10 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
           data ? (
             <Link
               to="/settings/reader"
-              search={{ title: data.mangaId }}
+              search={{ title: data.mangaId, chapter: chapterId }}
+              state={(previous) => ({ ...previous, navigationOpener: 'reader-settings' })}
               className={cn(buttonVariants.outline, buttonSizes.default, 'self-start')}
+              onClick={() => settingsWriter.flush()}
             >
               More settings
             </Link>

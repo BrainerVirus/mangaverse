@@ -45,7 +45,6 @@ test('saved low-memory/preload, background, and always-visible chrome apply to t
   await page.keyboard.press('Home');
   // One durable write at a time: concurrent saves can otherwise land out of order.
   await waitForNewPing(page, firstPing);
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   await page.getByRole('switch', { name: 'Low-memory mode', exact: true }).click();
   await page.getByRole('combobox', { name: 'Reader chrome', exact: true }).click();
   await page.getByRole('option', { name: 'Always visible', exact: true }).click();
@@ -313,7 +312,7 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   });
   // The spec's default gap is 0; configure the gap this test measures.
   await page.goto('/settings/reader');
-  const gapSlider = page.getByLabel('Vertical gap');
+  const gapSlider = page.getByRole('slider', { name: 'Strip gap', exact: true });
   await gapSlider.fill('8');
   await gapSlider.blur();
   await expect(gapSlider).toHaveValue('8');

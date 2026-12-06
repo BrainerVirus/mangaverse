@@ -102,7 +102,11 @@ export type { PageSource, ProgressStore } from './data-ports.js';
 export { mapChapterToReaderChapter } from './map-chapter.js';
 export { formatUnavailableOfflinePages } from './offline-pages.js';
 export { readerQueryKeys } from './query-keys.js';
-export { toReaderEngineSettings } from './to-reader-engine-settings.js';
+export {
+  toReaderEngineSettings,
+  type ReaderResolutionContext,
+} from './to-reader-engine-settings.js';
+export { resolveReaderPresentation, type ReaderPresentation } from './resolve-reader-settings.js';
 export { applyReaderSettingsChange } from './reader-settings-change.js';
 export {
   applyPageShapeDecision,

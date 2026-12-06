@@ -1,4 +1,4 @@
-type EntryMarker = 'reader' | 'discover-feed' | 'extensions';
+type EntryMarker = 'reader' | 'reader-settings' | 'discover-feed' | 'extensions';
 
 export const readerSessionState = { navigationOpener: 'reader' as const };
 

@@ -47,7 +47,11 @@ function formatBytes(bytes: number): string {
 }
 
 function choiceEntries<T extends string>(labels: Readonly<Record<T, string>>) {
-  return (Object.keys(labels) as T[]).map((key) => [key, labels[key]] as const);
+  const choices: (readonly [T, string])[] = [];
+  for (const key in labels) {
+    if (Object.hasOwn(labels, key)) choices.push([key, labels[key]]);
+  }
+  return choices;
 }
 
 const READING_MODE_CHOICES = choiceEntries(READER_MODE_LABELS);

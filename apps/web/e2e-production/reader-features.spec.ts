@@ -21,15 +21,6 @@ async function openReader(page: Page, chapter = CHAPTER_BUTTON) {
   await showReaderControls(page);
 }
 
-async function openReaderSettings(page: Page) {
-  // Controls start hidden on open (R8): show them before the trigger.
-  await showReaderControls(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
-
 async function closeReader(page: Page) {
   // The back pill with the chrome shown, the round exit without it.
   await page
@@ -155,7 +146,7 @@ test('source attribution, page transitions and diagnostics are visible in the re
 }, testInfo) => {
   await page.goto('/settings/reader');
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await page.getByRole('switch', { name: 'Diagnostics', exact: true }).click();
+  await page.getByRole('switch', { name: 'Reader diagnostics', exact: true }).click();
   await page.getByRole('combobox', { name: 'Page transition', exact: true }).click();
   await page.getByRole('option', { name: 'Slide', exact: true }).click();
   await waitForPingQuiet(page);
@@ -189,11 +180,12 @@ test('image smoothing and long-strip optimization change how pages render', asyn
   mockMangaDex,
 }, testInfo) => {
   await page.goto('/settings/reader');
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   await page.getByRole('switch', { name: 'Image smoothing', exact: true }).click();
   await page.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
-  await page.getByRole('option', { name: 'Vertical (webtoon)', exact: true }).click();
+  await page.getByRole('option', { name: 'Strip', exact: true }).click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await expect(page.getByRole('switch', { name: 'Long strip optimization' })).toHaveAttribute(
+  await expect(page.getByRole('switch', { name: 'Long-strip optimization' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
