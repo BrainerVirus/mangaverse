@@ -120,6 +120,12 @@ Standalone reader package for manga, comics, and webtoons.
   contracts. It depends on shared domain types, not React, the DOM, cache, or the database.
 - `@app/reader/react` renders a session from its data and callbacks. `@app/reader/ui` owns reader
   chrome and page presentation. The root re-exports the reader entries.
+- Only `@app/shared` is a runtime dependency. React, `@gsap/react`, `lucide-react`, `@app/cache` and
+  `@app/design-system` are optional peer dependencies (and dev dependencies for the package's own
+  build and tests), so a consumer of `@app/reader/core` alone installs none of them; a consumer of
+  the root, `react` or `ui` entry declares them itself, as `apps/web` does. The source boundary is
+  enforced by the `packages/reader/src/core/**` `no-restricted-imports` override in `.oxlintrc.json`
+  and by `tsconfig.core.json` (no DOM lib, no ambient types).
 - The shared web/Electron renderer binds the ports to local repositories in `apps/web/app/features/reader`.
 
 Responsibilities:
