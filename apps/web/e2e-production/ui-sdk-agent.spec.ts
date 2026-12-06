@@ -13,7 +13,7 @@ declare global {
   var mangaverseAgent: AgentBridge | undefined;
 }
 
-test('Given reader settings, When an agent toggles Page number, Then it persists', async ({
+test('Given reader settings, When an agent toggles Show page number, Then it persists', async ({
   page,
   quickOnboarding,
 }) => {
@@ -22,7 +22,7 @@ test('Given reader settings, When an agent toggles Page number, Then it persists
   });
 
   await page.goto('/settings/reader');
-  const pageNumber = page.getByRole('switch', { name: 'Page number' });
+  const pageNumber = page.getByRole('switch', { name: 'Show page number' });
   await expect(pageNumber).toBeVisible({ timeout: 30_000 });
   await expect(pageNumber).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
@@ -32,12 +32,12 @@ test('Given reader settings, When an agent toggles Page number, Then it persists
     if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
     return agent.snapshot();
   });
-  expect(JSON.stringify(snapshot)).toContain('Page number');
+  expect(JSON.stringify(snapshot)).toContain('Show page number');
 
   const result = await page.evaluate(async () => {
     const agent = globalThis.mangaverseAgent;
     if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
-    return agent.act({ steps: [{ ref: 'Page number', action: 'setChecked', args: [false] }] });
+    return agent.act({ steps: [{ ref: 'Show page number', action: 'setChecked', args: [false] }] });
   });
   expect(result.ok).toBe(true);
   await expect(pageNumber).toHaveAttribute('aria-checked', 'false');
@@ -49,13 +49,13 @@ test('Given reader settings, When an agent toggles Page number, Then it persists
   const denied = await page.evaluate(async () => {
     const agent = globalThis.mangaverseAgent;
     if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
-    return agent.act({ steps: [{ ref: 'Page number', action: 'setChecked', args: [true] }] });
+    return agent.act({ steps: [{ ref: 'Show page number', action: 'setChecked', args: [true] }] });
   });
   expect(denied.ok).toBe(false);
   await expect(pageNumber).toHaveAttribute('aria-checked', 'false');
 
   await page.reload();
-  await expect(page.getByRole('switch', { name: 'Page number' })).toHaveAttribute(
+  await expect(page.getByRole('switch', { name: 'Show page number' })).toHaveAttribute(
     'aria-checked',
     'false',
     { timeout: 30_000 },
@@ -67,7 +67,7 @@ test('Given production without the E2E flag, When the app loads, Then no agent b
   quickOnboarding,
 }) => {
   await page.goto('/settings/reader');
-  await expect(page.getByRole('switch', { name: 'Page number' })).toBeVisible({
+  await expect(page.getByRole('switch', { name: 'Show page number' })).toBeVisible({
     timeout: 30_000,
   });
   await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent === undefined)).toBe(true);

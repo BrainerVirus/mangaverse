@@ -202,9 +202,10 @@ test('the reader top controls start below the title bar, and at the window edge 
   await showReaderControls(page);
   const surface = await box(page, '[data-testid="reader-surface"]');
   expect(surface.top).toBe(titleBar.bottom);
-  // The chrome slides in; measure where it settles.
+  // The chrome slides in; measure where it settles. The toolbar starts at the title bar,
+  // and its one-row content keeps the 12px `safe-area-top` padding inside that layer.
   const topRow = () => box(page, '[data-reader-chrome-row="top"]');
-  await expect.poll(async () => (await topRow()).top).toBe(titleBar.bottom);
+  await expect.poll(async () => (await topRow()).top).toBe(titleBar.bottom + 12);
   expect((await topRow()).bottom).toBeLessThanOrEqual(surface.top + CHROME_TOP_INSET);
   // The progress rail below that row reaches past the inset (as it always did on the web and in
   // fullscreen), but the chrome is a layer above the surface: every point of it hits the chrome,
@@ -250,7 +251,12 @@ test('the reader top controls start below the title bar, and at the window edge 
   await expect(page.locator('[data-title-bar]')).toHaveCount(0, { timeout: 15_000 });
   await expect.poll(async () => (await box(page, '[data-testid="reader-surface"]')).top).toBe(0);
   await showReaderControls(page);
-  await expect.poll(async () => (await topRow()).top).toBe(0);
+  // The chrome layer reaches the window edge; its one-row content keeps the 12px
+  // `safe-area-top` padding inside it.
+  await expect
+    .poll(async () => (await box(page, '[role="toolbar"][aria-label="Reader controls"]')).top)
+    .toBe(0);
+  await expect.poll(async () => (await topRow()).top).toBe(12);
 
   expect((await setFullScreen(app, false)).observed).toBe(true);
   await expect(page.locator('[data-title-bar]')).toHaveCount(1, { timeout: 15_000 });
