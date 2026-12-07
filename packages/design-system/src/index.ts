@@ -83,6 +83,8 @@ export type { RefractionLayerProps } from './components/refraction-layer.js';
 export { GlassPanel } from './components/glass-panel.js';
 export type { GlassPanelProps } from './components/glass-panel.js';
 export { AmbientBackdrop } from './components/ambient-backdrop.js';
+export { CoverGlow } from './components/cover-glow.js';
+export type { CoverGlowProps } from './components/cover-glow.js';
 export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';
 

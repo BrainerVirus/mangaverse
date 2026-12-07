@@ -159,6 +159,24 @@ describe('glass tokens', () => {
     );
   });
 
+  it('defines the detail cover glow and hides it with the same fallback resolution as the wash', () => {
+    const glow = block('@utility cover-glow {');
+    expect(token(glow, 'filter')).toBe('blur(70px) saturate(160%)');
+    expect(token(glow, 'opacity')).toBe('0.55');
+    expect(token(glow, 'object-fit')).toBe('cover');
+    expect(token(glow, 'pointer-events')).toBe('none');
+    expect(glow).toContain('position: absolute');
+
+    const normalized = css.replace(/\s+/g, ' ');
+    expect(normalized).toContain(':root:not([data-glass="full"]) [data-cover-glow]');
+    expect(normalized).toContain(
+      ':is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow]',
+    );
+    expect(normalized).toMatch(
+      /@media \(prefers-reduced-transparency: reduce\)[\s\S]*?\[data-cover-glow\]\s*\{\s*display: none;/,
+    );
+  });
+
   it('defines the three glass status colors and exposes them to Tailwind', () => {
     expect(token(light, '--destructive-glass')).toBe('#b91c1c');
     expect(token(light, '--success-glass')).toBe('#15803d');

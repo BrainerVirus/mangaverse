@@ -47,7 +47,7 @@ export function MangaProviderSwitcher({
       ) : (
         // One surface for the whole group and a hairline between providers: a bordered tile per
         // provider put a box inside a box for the common single-provider title.
-        <ListRow as="div" tone="outline" padding="md">
+        <ListRow as="div" tone="card" padding="md" data-providers-panel="">
           <DividedList>
             {mappings.map((mapping) => {
               const name = providerDisplayName(mapping.providerId, providerLabels);

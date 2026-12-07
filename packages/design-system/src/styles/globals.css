@@ -797,6 +797,24 @@
   }
 }
 
+/* DESIGN.md §2.3 — the detail page's cover glow: a blurred, saturated enlargement of the cover
+   behind the header. It is static decoration (one composited layer), clipped by its positioned
+   parent, and never interactive. The fallback rules below hide it with the wash when the glass
+   profile is not full or transparency is reduced. */
+@utility cover-glow {
+  position: absolute;
+  inset: -2.5rem;
+  width: calc(100% + 5rem);
+  height: calc(100% + 5rem);
+  max-width: none;
+  object-fit: cover;
+  pointer-events: none;
+  filter: blur(70px) saturate(160%);
+  opacity: 0.55;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+}
+
 /* DESIGN.md §2.5 — the opaque resolution. The low-end profile, the in-app Transparency setting,
    a missing `backdrop-filter` and `prefers-reduced-transparency` all resolve every tier to the
    opaque token its level names, keeping the hierarchy. Unlayered on purpose: these rules must win
@@ -824,6 +842,13 @@
 }
 
 :is([data-glass="cheap"], [data-transparency="solid"]) [data-ambient-backdrop] {
+  display: none;
+}
+
+/* The cover glow shares the wash's resolution: it is off until the profile is full and stays off
+   under the low-end profile or reduced transparency. */
+:root:not([data-glass="full"]) [data-cover-glow],
+:is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow] {
   display: none;
 }
 
@@ -868,6 +893,10 @@
   }
 
   [data-ambient-backdrop] {
+    display: none;
+  }
+
+  [data-cover-glow] {
     display: none;
   }
 }

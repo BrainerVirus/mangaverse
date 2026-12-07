@@ -15,10 +15,10 @@ Glass belongs on floating controls when it preserves real context behind them. C
 and the reading stage remain solid.
 
 The shared foundation ships a coral primary, a soft colour wash behind shell controls, generous
-box and glass corners, and pill buttons. Applying coral to unread counts and reading progress,
-cover-derived light behind detail chrome, and pills for search and segmented controls remain
-restyle targets. Use the shipped tokens for functional repairs and the approved concepts before
-redesigning a screen.
+box and glass corners, and pill buttons. The Library slice applies coral to unread counts and
+reading progress and pills the search and segmented controls; the Manga detail slice adds the
+cover-derived glow behind its header. Reader chrome and settings remain restyle targets. Use the
+shipped tokens for functional repairs and the approved concepts before redesigning a screen.
 Use light and dark for this restyle; do not add themes or new displacement-filter effects.
 
 ## 2. Material and depth
