@@ -1,5 +1,11 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, showReaderControls, test, waitForPingQuiet } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  reloadDurable,
+  showReaderControls,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 
 interface AgentBridge {
   snapshot: () => unknown;
@@ -217,4 +223,69 @@ test('Given the reader quick panel, When an agent picks a reading mode, Then the
     .getByRole('button', { name: 'Auto', exact: true });
   await auto.click();
   await expect(auto).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Given app settings, When an agent sets the Local cache limit input, Then it saves like typing', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+
+  await page.goto('/settings/app');
+  const limit = page.getByRole('spinbutton', { name: 'Local cache limit' });
+  await expect(limit).toHaveValue('500', { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+
+  const entry = await page.evaluate(() => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    const components = agent.snapshot() as {
+      component: string;
+      label?: string;
+      value?: unknown;
+      actions: string[];
+    }[];
+    return components.find(
+      (component) => component.component === 'input' && component.label === 'Local cache limit',
+    );
+  });
+  expect(entry).toBeDefined();
+  expect(entry?.value).toBe('500');
+  expect(entry?.actions).toEqual(expect.arrayContaining(['setValue', 'clear']));
+
+  // setValue goes through the same native onChange a keystroke does, so the
+  // field saves it and it survives a reload.
+  const set = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({
+      steps: [{ ref: 'Local cache limit', action: 'setValue', args: ['200'] }],
+    });
+  });
+  expect(set.ok).toBe(true);
+  await expect(limit).toHaveValue('200');
+  await expect(page.getByText(/Limit: 200\.0 MB/)).toBeVisible();
+  await reloadDurable(page);
+  await expect(limit).toHaveValue('200', { timeout: 30_000 });
+
+  // clear empties it like deleting the text: the draft stays and is flagged.
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+  const cleared = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Local cache limit', action: 'clear' }] });
+  });
+  expect(cleared.ok).toBe(true);
+  await expect(limit).toHaveValue('');
+  await expect(page.getByText('Enter a cache limit between 50 and 10,240 MiB.')).toBeVisible();
+
+  // The pointer and keyboard path edits the same control and saves too.
+  await limit.click();
+  await page.keyboard.type('300');
+  await expect(limit).toHaveValue('300');
+  await page.keyboard.press('Tab');
+  await reloadDurable(page);
+  await expect(limit).toHaveValue('300', { timeout: 30_000 });
 });
