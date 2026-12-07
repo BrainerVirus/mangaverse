@@ -390,3 +390,75 @@ test('Given the Diagnostics event log, When an agent selects a filter tab, Then 
   expect(await pill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
   await sitsOn(timing);
 });
+
+test('Given the save-search dialog, When an agent closes it, Then it closes like Cancel and focus returns to its button', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  await searchbox.fill('berserk');
+  const opener = page.getByRole('button', { name: 'Save search', exact: true });
+  await expect(opener).toBeEnabled({ timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+  const scrollerOverflow = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).overflow);
+  const overflowBefore = await scrollerOverflow();
+
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Save this search' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  // The page under a modal does not scroll, and the scrim paints under the panel:
+  // both are `fixed z-50`, so the scrim must come first in the document.
+  await expect.poll(scrollerOverflow).toBe('hidden');
+  const scrimFirst = await dialog.evaluate((panel) => {
+    const scrim = document.querySelector('[data-slot="dialog-backdrop"]');
+    return (
+      scrim !== null &&
+      Boolean(scrim.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)
+    );
+  });
+  expect(scrimFirst).toBe(true);
+
+  const entry = await page.evaluate(() => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    const components = agent.snapshot() as {
+      component: string;
+      label?: string;
+      actions: string[];
+    }[];
+    return components.find((component) => component.component === 'dialog');
+  });
+  expect(entry?.label).toBe('Save this search');
+  expect(entry?.actions).toEqual(expect.arrayContaining(['setOpen']));
+
+  const result = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Save this search', action: 'setOpen', args: [false] }] });
+  });
+  expect(result.ok).toBe(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect.poll(scrollerOverflow).toBe(overflowBefore);
+
+  // The pointer and keyboard paths close the same dialog: the scrim, then Escape.
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
