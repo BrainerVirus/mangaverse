@@ -9,7 +9,7 @@ import {
 } from './ambient-backdrop-entrance.js';
 
 /**
- * DESIGN.md §2.3 — the ambient band behind the shell's content: fixed, decorative, never
+ * DESIGN.md §2.3 — the colour wash behind the shell's content: fixed, decorative, never
  * scrolling, and off under reduced motion, reduced transparency or the low-end profile.
  * Rendered once by the app shell, never inside the reader.
  */

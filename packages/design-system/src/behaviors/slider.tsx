@@ -196,7 +196,7 @@ export function BehaviorSlider({
         />
         <SliderControl className="flex min-h-6 cursor-pointer items-center data-disabled:cursor-not-allowed data-disabled:opacity-50">
           <SliderTrack className="slider-track">
-            <SliderIndicator className="pointer-events-none rounded-badge bg-primary" />
+            <SliderIndicator className="pointer-events-none rounded-badge bg-ring" />
             <SliderThumb
               className="slider-thumb"
               {...(describedBy === undefined ? {} : { 'aria-describedby': describedBy })}

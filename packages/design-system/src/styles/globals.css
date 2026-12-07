@@ -75,18 +75,16 @@
   --color-stage-selected: var(--stage-selected);
   --color-stage-selected-foreground: var(--stage-selected-foreground);
   --color-stage-ink: var(--stage-ink);
-  --color-ambient-1: var(--ambient-1);
-  --color-ambient-2: var(--ambient-2);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --radius-box: 0.625rem;
-  --radius-control: 0.4375rem;
-  --radius-btn: 0.5rem;
+  --radius-box: 1.125rem;
+  --radius-control: 0.75rem;
+  --radius-btn: 9999px;
   --radius-badge: 9999px;
-  --radius-glass: 0.875rem;
+  --radius-glass: 1.5rem;
   --font-family-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-family-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-family-display: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -107,7 +105,7 @@
   --background: #f7f5f2;
   --foreground: #141210;
   --muted: #ece8e3;
-  --muted-foreground: #69635e;
+  --muted-foreground: #5c5651;
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --popover: #ffffff;
@@ -116,8 +114,9 @@
   --card-foreground: #141210;
   --border: #e3ddd4;
   --input: #e3ddd4;
-  --primary: #1c1917;
-  --primary-foreground: #faf8f5;
+  --primary: #ff5a3c;
+  --primary-foreground: #1a0d09;
+  --primary-soft: rgb(255 90 60 / 0.14);
   --secondary: #ece8e3;
   --secondary-foreground: #1c1917;
   --accent: #e8e2d9;
@@ -151,9 +150,12 @@
   --glass-plate: rgb(255 255 255 / 0.35);
   /* §3.2 — the only secondary text colour allowed on glass. */
   --glass-muted-foreground: #57534e;
-  /* §2.3 — the ambient band the shell's glass refracts. */
-  --ambient-1: #efe9e1;
-  --ambient-2: #f7f5f2;
+  /* §2.3 — the colour wash the shell's glass refracts. */
+  --wash-a: #ffd6c2;
+  --wash-b: #d9cffd;
+  --wash-c: #c9ecd9;
+  --wash-d: #ffe9b8;
+  --wash-opacity: 1;
 
   /* §2.4 — the elevation scale. */
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.04);
@@ -183,7 +185,7 @@
   --background: #0c0b0a;
   --foreground: #f5f2eb;
   --muted: #1a1816;
-  --muted-foreground: #a8a29e;
+  --muted-foreground: #c1bbb7;
   --surface: #141210;
   --surface-raised: #1c1917;
   --popover: #1c1917;
@@ -192,8 +194,9 @@
   --card-foreground: #f5f2eb;
   --border: #2a2724;
   --input: #2a2724;
-  --primary: #f5f2eb;
-  --primary-foreground: #0c0b0a;
+  --primary: #ff7a5c;
+  --primary-foreground: #1a0d09;
+  --primary-soft: rgb(255 122 92 / 0.18);
   --secondary: #1a1816;
   --secondary-foreground: #f5f2eb;
   --accent: #262320;
@@ -223,8 +226,11 @@
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 45%);
   --glass-plate: rgb(20 18 16 / 0.35);
   --glass-muted-foreground: #d6d1ca;
-  --ambient-1: #17140f;
-  --ambient-2: #0c0b0a;
+  --wash-a: #5a2b3f;
+  --wash-b: #2a2f7a;
+  --wash-c: #1d4a52;
+  --wash-d: #5b3a1a;
+  --wash-opacity: 0.95;
 
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03);
   --elevation-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
@@ -566,7 +572,7 @@
 }
 
 /* Shared range control track: a ring boundary keeps the secondary trough visible
-   on both canvases. The SDK positions the primary indicator and thumb. */
+   on both canvases. The SDK positions the fill and thumb. */
 @utility slider-track {
   width: 100%;
   height: 0.375rem;
@@ -580,7 +586,9 @@
   height: 1rem;
   border-radius: var(--radius-badge);
   background-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--background);
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 0 0 2px var(--background);
 
   &:has(:focus-visible) {
     outline: 2px solid var(--ring);
@@ -768,16 +776,25 @@
   background-color: var(--glass-plate);
 }
 
-/* DESIGN.md §2.3 — the ambient band: fixed, decorative, two low-contrast radial gradients. */
+/* DESIGN.md §2.3 — the shell wash. Put theme opacity on the paint, independent of the entrance. */
 @utility ambient-backdrop {
   pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-color: var(--ambient-2);
-  background-image:
-    radial-gradient(70% 55% at 6% 0%, var(--ambient-1), rgb(0 0 0 / 0) 70%),
-    radial-gradient(70% 55% at 94% 100%, var(--ambient-1), rgb(0 0 0 / 0) 70%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: var(--wash-opacity);
+    background-color: var(--background);
+    background-image:
+      radial-gradient(48% 52% at 8% 4%, var(--wash-a), transparent 70%),
+      radial-gradient(42% 48% at 96% 8%, var(--wash-b), transparent 70%),
+      radial-gradient(46% 50% at 78% 104%, var(--wash-c), transparent 72%),
+      radial-gradient(34% 40% at 30% 100%, var(--wash-d), transparent 72%);
+  }
 }
 
 /* DESIGN.md §2.5 — the opaque resolution. The low-end profile, the in-app Transparency setting,

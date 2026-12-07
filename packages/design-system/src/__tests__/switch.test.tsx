@@ -15,14 +15,16 @@ describe('Switch', () => {
     expect(control).not.toHaveClass('bg-input');
   });
 
-  it('keeps the on track on primary and the thumb on the canvas colour', () => {
+  it('keeps a visible rim and uses on-primary ink for the checked thumb', () => {
     render(<Switch aria-label="Motion" checked onCheckedChange={() => {}} />);
 
     const control = screen.getByRole('switch', { name: 'Motion' });
     expect(control).toHaveAttribute('aria-checked', 'true');
     expect(control).toHaveClass('bg-primary');
-    expect(control).toHaveClass('border-transparent');
-    expect(control.querySelector('[data-slot="switch-thumb"]')).toHaveClass('bg-background');
+    expect(control).toHaveClass('border-ring');
+    expect(control.querySelector('[data-slot="switch-thumb"]')).toHaveClass(
+      'bg-primary-foreground',
+    );
   });
 
   it('flips the checked state once per click and ignores clicks while disabled', () => {

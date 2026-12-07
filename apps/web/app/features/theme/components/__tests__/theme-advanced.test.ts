@@ -86,6 +86,8 @@ describe('advanced token groups', () => {
 
   it('Given an override, When cleared, Then the derived color returns', () => {
     const definition = customDefinition();
+    const otherOverrides = { ...definition.dark.overrides };
+    delete otherOverrides['--ring'];
     const next = setThemeOverride(
       setThemeOverride(definition, 'dark', '--ring', '#123456'),
       'dark',
@@ -93,9 +95,12 @@ describe('advanced token groups', () => {
       '   ',
     );
 
-    expect(next.dark.overrides).toEqual(definition.dark.overrides);
+    expect(next.dark.overrides).toEqual(otherOverrides);
     expect(getThemeTokenValue(next, 'dark', '--ring')).toBe(
-      buildThemeCssVariablesForDefinition(definition, 'dark')['--ring'],
+      buildThemeCssVariablesForDefinition(
+        { ...definition, dark: { seeds: definition.dark.seeds } },
+        'dark',
+      )['--ring'],
     );
   });
 

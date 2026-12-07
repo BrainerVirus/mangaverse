@@ -85,6 +85,7 @@ describe('ThemeAdvancedEditor', () => {
 
   it('Given an allow-listed token, When edited, Then the draft update carries the override', () => {
     const draft = customDefinition();
+    const originalRing = draft.light.overrides?.['--ring'];
     const editor = renderAdvanced(draft);
     const input = editor.container.querySelector<HTMLInputElement>('#theme-override-light---ring');
     expect(input).not.toBeNull();
@@ -98,7 +99,7 @@ describe('ThemeAdvancedEditor', () => {
     expect(editor.onChange).toHaveBeenCalledTimes(1);
     const next = editor.onChange.mock.calls[0]?.[0];
     expect(next?.light.overrides?.['--ring']).toBe('oklch(0.62 0.18 70)');
-    expect(draft.light.overrides?.['--ring']).toBeUndefined();
+    expect(draft.light.overrides?.['--ring']).toBe(originalRing);
 
     editor.cleanup();
   });
