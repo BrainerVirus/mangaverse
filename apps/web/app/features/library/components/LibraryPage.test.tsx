@@ -19,7 +19,11 @@ import type { LibraryItem } from '../types.js';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateReport } from '../update-queue.js';
 
-function createItem(id: string, title: string): LibraryItem {
+function createItem(
+  id: string,
+  title: string,
+  entryOverrides: Partial<LibraryEntry> = {},
+): LibraryItem {
   const manga: MangaIdentity = {
     id: toMangaId(id),
     canonicalTitle: title,
@@ -40,6 +44,7 @@ function createItem(id: string, title: string): LibraryItem {
     categoryIds: [],
     status: 'reading',
     unreadCount: 0,
+    ...entryOverrides,
   };
   return { entry, manga };
 }
@@ -262,7 +267,7 @@ describe('LibraryPage', () => {
     const user = userEvent.setup();
     const onOpenChapter = vi.fn<(chapterId: ChapterId) => void>();
     const onOpenManga = vi.fn<(mangaId: MangaId) => void>();
-    const alpha = createItem('one', 'Title 1');
+    const alpha = createItem('one', 'Title 1', { progressPercent: 42 });
     const beta = createItem('two', 'Title 2');
 
     render(
@@ -306,7 +311,11 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Chapter 1/ }));
+    const progress = screen.getByRole('progressbar', { name: 'Title 1 reading progress' });
+    expect(progress).toHaveAttribute('value', '42');
+    expect(progress).toHaveAttribute('max', '100');
+
+    await user.click(screen.getByRole('button', { name: 'Resume Title 1' }));
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('ch-1'));
 
     const recent = screen.getByRole('region', { name: 'Recently updated' });
@@ -314,6 +323,29 @@ describe('LibraryPage', () => {
     expect(recent).toHaveTextContent('Not started');
     await user.click(screen.getByRole('button', { name: /Latest: Chapter 3/ }));
     expect(onOpenManga).toHaveBeenCalledWith(beta.manga.id);
+  });
+
+  it('Given a missing last chapter, Then the continue card keeps its resume action disabled', () => {
+    const alpha = createItem('one', 'Title 1');
+
+    render(
+      <LibraryPage
+        data={{ items: [alpha], total: 1, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onOpenChapter={() => {}}
+        overview={{
+          continueReading: [overviewItem(alpha)],
+          recentlyUpdated: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Chapter no longer available')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume Title 1' })).toBeDisabled();
   });
 
   it('Given a failed update report, Then retry targets that title and cancel appears while running', async () => {

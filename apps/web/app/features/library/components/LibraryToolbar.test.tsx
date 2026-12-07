@@ -76,8 +76,15 @@ describe('LibraryToolbar', () => {
     });
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByLabelText('Search library')).toHaveValue('kur');
+    const search = screen.getByLabelText('Search library');
+    expect(search).toHaveValue('kur');
+    expect(search).toHaveClass('rounded-badge');
+    expect(search).not.toHaveClass('rounded-control');
     expect(screen.queryByLabelText('Sort library')).toBeNull();
+
+    const toolbar = screen.getByTestId('library-toolbar');
+    expect(toolbar).toHaveAttribute('data-glass-tier', 'regular');
+    expect(toolbar).toHaveClass('sticky', 'top-0', 'z-10');
 
     await user.click(screen.getByRole('button', { name: 'Compact' }));
     expect(props.onViewStateChange).toHaveBeenCalledWith({
@@ -106,7 +113,11 @@ describe('LibraryToolbar', () => {
     });
 
     // status, provider, favorites and a non-default sort; the query is not counted.
-    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent('4');
+    const filters = screen.getByRole('button', { name: /^Filters/ });
+    expect(filters).toHaveTextContent('4');
+    const count = screen.getByLabelText('4 active');
+    expect(count).toHaveClass('bg-primary', 'text-primary-foreground');
+    expect(count).not.toHaveClass('bg-secondary');
   });
 
   it('shows no count when only the defaults are in effect', () => {

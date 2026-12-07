@@ -144,7 +144,6 @@ function UnreadBadge({
 
   return (
     <Badge
-      variant="secondary"
       className={cn(
         'absolute z-20',
         variant === 'grid' ? 'top-2 left-2' : 'top-1 left-1',

@@ -1,8 +1,8 @@
-import { Badge, Button, ListRow } from '@app/design-system';
+import { Badge, Button, Card, ListRow } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
 import { libraryStatusLabel } from '@app/shared';
-import { RefreshCw } from 'lucide-react';
+import { Play, RefreshCw } from 'lucide-react';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
 
@@ -13,9 +13,14 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : dateFormatter.format(date);
 }
 
-function progressLabel(percent: number | undefined): string | undefined {
+function progressPercent(percent: number | undefined): number | undefined {
   if (percent === undefined) return undefined;
-  return `${Math.round(Math.min(100, Math.max(0, percent)))}% read`;
+  return Math.round(Math.min(100, Math.max(0, percent)));
+}
+
+function progressLabel(percent: number | undefined): string | undefined {
+  const value = progressPercent(percent);
+  return value === undefined ? undefined : `${value}% read`;
 }
 
 interface CoverThumbProps {
@@ -62,31 +67,47 @@ export function ContinueReadingSection({
           {items.map((item) => {
             const chapter = item.lastReadChapter;
             const progress = progressLabel(item.item.entry.progressPercent);
+            const progressValue = progressPercent(item.item.entry.progressPercent);
             return (
               <li key={item.item.entry.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-3 rounded-box border border-border bg-card p-3 text-left transition-colors hover:border-accent hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  onClick={() => {
-                    if (chapter !== undefined) onResume(chapter.id);
-                  }}
-                  disabled={chapter === undefined}
-                >
-                  <CoverThumb item={item} />
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate font-medium">{item.item.manga.canonicalTitle}</span>
-                    <span className="truncate text-sm text-muted-foreground">
-                      {chapter?.title ?? 'Chapter no longer available'}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant="secondary">
-                        {libraryStatusLabel(item.item.entry.status)}
-                      </Badge>
-                      {progress !== undefined ? <span>{progress}</span> : null}
-                      {item.unreadCount > 0 ? <span>{item.unreadCount} unread</span> : null}
-                    </span>
-                  </span>
-                </button>
+                <Card>
+                  <div className="flex items-center gap-3 p-3">
+                    <CoverThumb item={item} />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <p className="truncate font-medium">{item.item.manga.canonicalTitle}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {chapter?.title ?? 'Chapter no longer available'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <Badge variant="secondary">
+                          {libraryStatusLabel(item.item.entry.status)}
+                        </Badge>
+                        {progress !== undefined ? <span>{progress}</span> : null}
+                        {item.unreadCount > 0 ? <span>{item.unreadCount} unread</span> : null}
+                      </div>
+                      {progressValue !== undefined ? (
+                        <progress
+                          aria-label={`${item.item.manga.canonicalTitle} reading progress`}
+                          className="mt-1 h-1.5 w-full appearance-none overflow-hidden rounded-badge bg-muted accent-primary [&::-moz-progress-bar]:rounded-badge [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:rounded-badge [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-badge [&::-webkit-progress-value]:bg-primary"
+                          max={100}
+                          value={progressValue}
+                        />
+                      ) : null}
+                    </div>
+                    <Button
+                      type="button"
+                      size="icon"
+                      className="shrink-0"
+                      aria-label={`Resume ${item.item.manga.canonicalTitle}`}
+                      disabled={chapter === undefined}
+                      onClick={() => {
+                        if (chapter !== undefined) onResume(chapter.id);
+                      }}
+                    >
+                      <Play aria-hidden className="fill-current" />
+                    </Button>
+                  </div>
+                </Card>
               </li>
             );
           })}
