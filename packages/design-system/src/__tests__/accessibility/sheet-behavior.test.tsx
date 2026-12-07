@@ -185,7 +185,7 @@ describe('Sheet behavior parity', () => {
 
   it('Given onCloseAutoFocus that prevents default and moves focus, When the sheet closes, Then focus stays where the handler put it', async () => {
     const user = userEvent.setup();
-    const onCloseAutoFocus = vi.fn((event: { preventDefault: () => void }) => {
+    const onCloseAutoFocus = vi.fn<(event: { preventDefault: () => void }) => void>((event) => {
       event.preventDefault();
       document.getElementById('settings-button')?.focus();
     });
@@ -223,7 +223,7 @@ describe('Sheet behavior parity', () => {
 
   it('Given onCloseAutoFocus that does not prevent default, When the sheet closes, Then focus returns to the opener', async () => {
     const user = userEvent.setup();
-    const onCloseAutoFocus = vi.fn();
+    const onCloseAutoFocus = vi.fn<(event: { preventDefault: () => void }) => void>();
     render(<Harness content={{ onCloseAutoFocus }} />);
 
     const opener = screen.getByRole('button', { name: 'Open Filters' });

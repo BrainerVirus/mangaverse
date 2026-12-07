@@ -87,9 +87,35 @@ export interface BehaviorSheetPopupProps extends React.HTMLAttributes<HTMLDivEle
   readonly ref?: React.Ref<HTMLDivElement> | undefined;
 }
 
-function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null): void {
-  if (typeof ref === 'function') ref(value);
-  else if (ref !== null && ref !== undefined) ref.current = value;
+/**
+ * Where focus goes as the sheet closes (or unmounts open), with Radix's
+ * `onCloseAutoFocus` contract. `undefined` lets the SDK return focus to the
+ * opener.
+ */
+function closeFocusTarget(
+  popupId: string,
+  onCloseAutoFocus: (event: BehaviorSheetCloseAutoFocusEvent) => void,
+): HTMLElement | undefined {
+  const close = { prevented: false };
+  onCloseAutoFocus({
+    preventDefault: () => {
+      close.prevented = true;
+    },
+  });
+  if (!close.prevented) return undefined;
+  const popup = document.querySelector(`[data-sheet-popup="${CSS.escape(popupId)}"]`);
+  const active = document.activeElement;
+  // The handler moved focus out of the sheet: keep it there.
+  if (active instanceof HTMLElement && popup?.contains(active) !== true) return active;
+  // It left focus inside the closing sheet. Radix leaves it there and the
+  // unmount drops it to the body. The SDK only accepts a target outside the
+  // sheet that takes focus, and the trap holds focus until then, so hand it the
+  // body, focusable for this one move.
+  const { body } = document;
+  if (body.hasAttribute('tabindex')) return body;
+  body.setAttribute('tabindex', '-1');
+  queueMicrotask(() => body.removeAttribute('tabindex'));
+  return body;
 }
 
 /** The sheet panel: the modal dialog, in the top layer above its backdrop. */
@@ -103,46 +129,17 @@ export function BehaviorSheetPopup({
   children,
   ...props
 }: BehaviorSheetPopupProps) {
-  const element = React.useRef<HTMLDivElement | null>(null);
-  const setElement = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      element.current = node;
-      assignRef(ref, node);
-    },
-    [ref],
-  );
-
-  // The SDK reads this as the close begins (or as an open sheet unmounts) and
-  // falls back to the opener when it returns nothing usable.
+  const popupId = React.useId();
+  // The SDK reads this as the close begins (or as an open sheet unmounts).
   const finalFocus = onCloseAutoFocus
-    ? () => {
-        let prevented = false;
-        onCloseAutoFocus({
-          preventDefault: () => {
-            prevented = true;
-          },
-        });
-        if (!prevented) return undefined;
-        const doc = element.current?.ownerDocument ?? document;
-        const active = doc.activeElement;
-        // The handler moved focus out of the sheet: keep it there.
-        if (active instanceof HTMLElement && !element.current?.contains(active)) return active;
-        // It left focus inside the closing sheet. Radix leaves it there and the
-        // unmount drops it to the body. The SDK only accepts a target outside
-        // the sheet that takes focus, and the trap holds focus until then, so
-        // hand it the body, focusable for this one move.
-        const { body } = doc;
-        if (body.hasAttribute('tabindex')) return body;
-        body.tabIndex = -1;
-        queueMicrotask(() => body.removeAttribute('tabindex'));
-        return body;
-      }
+    ? () => closeFocusTarget(popupId, onCloseAutoFocus)
     : undefined;
 
   return (
     <UiSdkDialogContent
       {...props}
-      ref={setElement}
+      data-sheet-popup={popupId}
+      {...(ref !== undefined ? { ref } : {})}
       {...(className !== undefined ? { className } : {})}
       {...(style !== undefined ? { style } : {})}
       {...(finalFocus !== undefined ? { finalFocus } : {})}
@@ -153,7 +150,7 @@ export function BehaviorSheetPopup({
         if (
           event.key === 'Escape' &&
           event.target instanceof Node &&
-          element.current?.contains(event.target)
+          event.currentTarget.contains(event.target)
         ) {
           onEscapeKeyDown?.(event.nativeEvent);
         }

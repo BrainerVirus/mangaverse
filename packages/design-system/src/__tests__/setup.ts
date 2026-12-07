@@ -55,14 +55,17 @@ if (typeof document !== 'undefined' && !('checkVisibility' in Element.prototype)
 // elements inside a popover host the `checkVisibility` `@ui-sdk/core/testing`
 // fills; everything else keeps jsdom's behavior.
 if (typeof document !== 'undefined' && !('checkVisibility' in Element.prototype)) {
-  function checkVisibility(this: Element): boolean {
-    if (!this.isConnected) return false;
-    for (let node: Element | null = this; node !== null; node = node.parentElement) {
+  const visible = (element: Element): boolean => {
+    if (!element.isConnected) return false;
+    for (let node: Element | null = element; node !== null; node = node.parentElement) {
       if (node instanceof HTMLElement && node.hidden) return false;
       const style = getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden') return false;
     }
     return true;
+  };
+  function checkVisibility(this: Element): boolean {
+    return visible(this);
   }
   Object.defineProperty(Element.prototype, 'checkVisibility', {
     configurable: true,
