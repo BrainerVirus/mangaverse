@@ -390,3 +390,57 @@ test('Given the Diagnostics event log, When an agent selects a filter tab, Then 
   expect(await pill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
   await sitsOn(timing);
 });
+
+test('Given the reader settings sheet, When an agent closes it, Then it leaves like Escape and focus returns to Settings', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  await showReaderControls(page);
+
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.click();
+  const sheet = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(sheet).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+
+  // The snapshot lists the open sheet as a dialog the bridge can close.
+  const entry = await page.evaluate(() => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    const components = agent.snapshot() as {
+      component: string;
+      label?: string;
+      value?: unknown;
+      actions: string[];
+    }[];
+    return components.find(
+      (component) => component.component === 'dialog' && component.label === 'Reader settings',
+    );
+  });
+  expect(entry).toBeDefined();
+  expect(entry?.actions).toContain('setOpen');
+
+  const result = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Reader settings', action: 'setOpen', args: [false] }] });
+  });
+  expect(result.ok).toBe(true);
+  await expect(sheet).toBeHidden({ timeout: 2_000 });
+  await expect(settings).toBeFocused();
+
+  // The keyboard path closes the same sheet and lands focus in the same place.
+  await settings.click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden({ timeout: 2_000 });
+  await expect(settings).toBeFocused();
+});
