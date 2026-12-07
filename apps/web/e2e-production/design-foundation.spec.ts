@@ -46,6 +46,7 @@ for (const theme of themes) {
     await page.goto('/library');
     await expect(page.locator('[data-library-card]')).toHaveCount(1);
     await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+    await expect(page.locator('html')).toHaveAttribute('data-wash', 'on');
     const wash = page.locator('[data-ambient-backdrop]');
     await expect(wash).toBeVisible();
     await expect(wash).toHaveCSS('opacity', '1');
@@ -91,3 +92,23 @@ for (const theme of themes) {
     await expect(details).not.toHaveCSS('box-shadow', 'none');
   });
 }
+
+test('Given a non-default theme, Then the shell keeps its own canvas and no wash', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/theme');
+  await page.getByRole('button', { name: 'Select Sakura theme' }).click();
+  await waitForPingQuiet(page);
+
+  await page.goto('/library');
+  await expect(page.locator('html')).toHaveAttribute('data-wash', 'off');
+  await expect(page.locator('[data-ambient-backdrop]')).toBeHidden();
+  await expect(page.getByRole('main')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // The theme paints its own canvas; the wash never dilutes its text or focus.
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 247, 249)');
+});

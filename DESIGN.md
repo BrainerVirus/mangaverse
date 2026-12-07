@@ -58,9 +58,11 @@ inside the reader. The four radial washes sit over `--background` (dark wash opa
 | `--wash-c` | `#c9ecd9` | `#1d4a52` |
 | `--wash-d` | `#ffe9b8` | `#5b3a1a` |
 
-The wash is hidden when the glass profile is not full or transparency is reduced. It gives
-floating controls context, not a reason to make content translucent. Neither wash nor cover
-lighting should tint the page being read.
+The wash is hidden when the glass profile is not full or transparency is reduced, and it ships
+with the default Minimal palette only: a built-in or custom theme paints its own canvas and keeps
+its own text and focus contrast until it defines a wash of its own. It gives floating controls
+context, not a reason to make content translucent. Neither wash nor cover lighting should tint the
+page being read.
 
 ### 2.4. Shadows
 

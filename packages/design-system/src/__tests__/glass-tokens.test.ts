@@ -153,6 +153,7 @@ describe('glass tokens', () => {
     expect(css).toContain(
       ':is([data-glass="cheap"], [data-transparency="solid"]) [data-ambient-backdrop]',
     );
+    expect(css).toContain(':root:not([data-wash="on"]) [data-ambient-backdrop]');
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\[data-ambient-backdrop\]\s*\{\s*display: none;/,
     );

@@ -817,6 +817,12 @@
   display: none;
 }
 
+/* The approved wash ships with the default palette. A built-in or custom theme paints its own
+   canvas and keeps its own contrast until it defines a wash of its own (DESIGN.md §2.3). */
+:root:not([data-wash="on"]) [data-ambient-backdrop] {
+  display: none;
+}
+
 :is([data-glass="cheap"], [data-transparency="solid"]) [data-ambient-backdrop] {
   display: none;
 }
