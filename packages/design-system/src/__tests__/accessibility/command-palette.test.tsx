@@ -241,4 +241,33 @@ describe('CommandDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeInTheDocument();
   });
+
+  it('Given the select trigger was just clicked, When Escape follows before focus moves, Then only the select closes', async () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    render(
+      <PaletteDialog onOpenChange={onOpenChange}>
+        <Select defaultValue="all">
+          <SelectTrigger aria-label="Scope">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="recent">Recent</SelectItem>
+          </SelectContent>
+        </Select>
+      </PaletteDialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open palette' }));
+    const trigger = await screen.findByRole('combobox', { name: 'Scope' });
+
+    // The click opens the select and leaves focus on the trigger; Escape fires
+    // before the popup owns focus.
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeInTheDocument();
+  });
 });

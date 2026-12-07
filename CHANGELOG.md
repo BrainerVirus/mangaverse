@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- a nested Select in the command palette closes on the first Escape without closing the palette.
 - Title settings can be reset from the quick panel again, and the phone back pill leads with the
   chapter number on narrow screens.
 - The reader now shows a not-found state for a chapter that is not on this device, runs the
