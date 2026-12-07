@@ -145,6 +145,7 @@ describe('applyThemeToRoot', () => {
           cssVars.delete(key);
         },
       },
+      dataset: {},
     } as unknown as HTMLElement;
 
     applyThemeToRoot(root, { themeId: 'cyberpunk', dark: true });
