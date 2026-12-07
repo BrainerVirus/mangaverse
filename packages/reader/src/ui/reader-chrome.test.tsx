@@ -276,10 +276,13 @@ describe('ReaderChrome', () => {
     expect(railSurface).toHaveAttribute('data-glass-tier', 'stage');
     expect(railSurface).toHaveClass('rounded-glass');
 
-    // The plates are section plates, not the old full-bleed band.
+    // The plates are section plates, not the old full-bleed band. The desktop top plate pads
+    // outward so its content keeps the pending-header anchor (negative insets, not content
+    // padding).
     expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toHaveClass(
       'absolute',
-      'inset-0',
+      '-inset-x-3',
+      '-inset-y-1.5',
       'hidden',
       'md:block',
     );
