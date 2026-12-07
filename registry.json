@@ -551,8 +551,8 @@
         }
       ],
       "meta": {
-        "version": "ab56df12",
-        "source": "https://github.com/BrainerVirus/mangaverse/blob/ab56df12/packages/design-system/src/components/cover-glow.tsx",
+        "version": "fb330417",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/fb330417/packages/design-system/src/components/cover-glow.tsx",
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
