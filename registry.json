@@ -540,6 +540,25 @@
       }
     },
     {
+      "name": "cover-glow",
+      "title": "Cover Glow",
+      "description": "The detail page's decorative, blurred enlargement of the cover behind the header.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/cover-glow.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "ab56df12",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/ab56df12/packages/design-system/src/components/cover-glow.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
       "name": "page-container",
       "title": "Page Container",
       "description": "Shared page width and padding for every non-reader route.",
