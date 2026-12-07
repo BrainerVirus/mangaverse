@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- the manga detail now glows with a blurred enlargement of its cover, lifts the cover on the liquid glass elevation, and uses a coral play action.
 - the library now floats its search and filters on a glass toolbar, uses pill search and layout controls, and shows coral reading progress and unread badges.
 - the app now uses the playful liquid glass foundation - coral primary actions, larger corners, pill buttons and a soft colour wash behind the shell.
 - Reader settings now show global, title and effective values, with a scoped quick panel,
