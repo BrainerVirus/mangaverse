@@ -21,12 +21,9 @@ function isOpen(tooltip: HTMLElement): boolean {
 
 describe('Tooltip', () => {
   it('keeps the child button as the trigger, with its own name, and never nests a control', () => {
-    const onClick = vi.fn();
     render(
       <Tooltip content="Toggle Sidebar">
-        <Button aria-label="Collapse sidebar" onClick={onClick}>
-          x
-        </Button>
+        <Button aria-label="Collapse sidebar">x</Button>
       </Tooltip>,
     );
     const button = screen.getByRole('button', { name: 'Collapse sidebar' });
@@ -40,18 +37,21 @@ describe('Tooltip', () => {
     expect(tooltipFor(button)).toHaveTextContent('Toggle Sidebar');
   });
 
-  it('keeps a link trigger a link, named by the tooltip when it has no name of its own', async () => {
+  it('keeps a rail link a link, with the same name and no repeated description', () => {
     render(
       <Tooltip content="Library">
-        <a href="/library">
+        <a href="/library" aria-label="Library">
           <svg aria-hidden="true" />
         </a>
       </Tooltip>,
     );
-    const link = await screen.findByRole('link', { name: 'Library' });
+    const link = screen.getByRole('link', { name: 'Library' });
     expect(link).toHaveAttribute('href', '/library');
     expect(link).not.toHaveAttribute('type');
     expect(link.querySelector('button, a')).toBeNull();
+    expect(link).toHaveAccessibleName('Library');
+    expect(link).not.toHaveAccessibleDescription('Library');
+    expect(tooltipFor(link)).toHaveTextContent('Library');
   });
 
   it('keeps the child type and the child ref', () => {
@@ -123,7 +123,7 @@ describe('Tooltip', () => {
 
   it('does not steal the click from its trigger', async () => {
     const user = userEvent.setup();
-    const onClick = vi.fn();
+    const onClick = vi.fn<() => void>();
     render(
       <Tooltip content="Toggle Sidebar">
         <Button aria-label="Collapse sidebar" onClick={onClick}>

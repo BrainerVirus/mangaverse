@@ -28,6 +28,11 @@ export interface BehaviorTooltipProps {
   /** Milliseconds the pointer rests on the trigger before the tooltip opens. */
   readonly delay?: number | undefined;
   readonly disabled?: boolean | undefined;
+  /**
+   * Whether the tooltip names its trigger or describes it. By default it names
+   * a trigger with no name of its own and describes any other.
+   */
+  readonly type?: 'label' | 'description' | undefined;
   readonly contentClassName?: string | undefined;
 }
 
@@ -38,6 +43,7 @@ export function BehaviorTooltip({
   sideOffset,
   delay,
   disabled,
+  type,
   contentClassName,
 }: BehaviorTooltipProps) {
   const trigger: React.ReactElement<Record<string, unknown>> = React.isValidElement<
@@ -57,6 +63,7 @@ export function BehaviorTooltip({
     <UiSdkTooltip
       {...(delay !== undefined ? { delay } : {})}
       {...(disabled !== undefined ? { disabled } : {})}
+      {...(type !== undefined ? { type } : {})}
     >
       <UiSdkTooltipTrigger render={renderTrigger} />
       <UiSdkTooltipContent
