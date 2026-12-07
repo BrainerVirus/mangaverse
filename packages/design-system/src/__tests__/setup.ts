@@ -50,6 +50,28 @@ if (typeof document !== 'undefined' && !('checkVisibility' in Element.prototype)
   });
 }
 
+// jsdom has no layout either, so `getClientRects()` is empty and UI SDK's
+// focus trap finds nothing tabbable inside a modal popup (the Sheet). Give
+// elements inside a popover host the `checkVisibility` `@ui-sdk/core/testing`
+// fills; everything else keeps jsdom's behavior.
+if (typeof document !== 'undefined' && !('checkVisibility' in Element.prototype)) {
+  function checkVisibility(this: Element): boolean {
+    if (!this.isConnected) return false;
+    for (let node: Element | null = this; node !== null; node = node.parentElement) {
+      if (node instanceof HTMLElement && node.hidden) return false;
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+  }
+  Object.defineProperty(Element.prototype, 'checkVisibility', {
+    configurable: true,
+    get(this: Element) {
+      return this.closest('[popover]') === null ? undefined : checkVisibility;
+    },
+  });
+}
+
 afterEach(() => {
   cleanup();
 });
