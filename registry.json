@@ -1,0 +1,913 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "mangaverse",
+  "homepage": "https://github.com/BrainerVirus/mangaverse",
+  "items": [
+    {
+      "name": "button",
+      "title": "Button",
+      "description": "Primary, secondary, ghost and destructive actions with size and icon variants.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/button.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "packages/design-system/src/components/ui/button-variants.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/button.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/button.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "card",
+      "title": "Card",
+      "description": "Solid content container with header, title, description, content and footer slots.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/card.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/card.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/card.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "alert",
+      "title": "Alert",
+      "description": "Inline callout for warnings, errors and informational messages.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/alert.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/alert.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/alert.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "badge",
+      "title": "Badge",
+      "description": "Compact status and label pill.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/badge.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/badge.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/badge.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "command",
+      "title": "Command",
+      "description": "Keyboard-first command palette shell over the UI SDK command behavior.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/command.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "registryDependencies": [
+        "glass-surface"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/command.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/command.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "dialog",
+      "title": "Dialog",
+      "description": "Modal dialog for focused decisions, with focus trap and Escape handling.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/dialog.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "registryDependencies": [
+        "glass-surface"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/dialog.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/dialog.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "input",
+      "title": "Input",
+      "description": "Single-line text field on the control scale.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/input.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/input.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/input.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "label",
+      "title": "Label",
+      "description": "Accessible form label associated with a control.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/label.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/label.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/label.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "select",
+      "title": "Select",
+      "description": "Single-choice select with grouped options and a named trigger.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/select.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/select.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/select.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "separator",
+      "title": "Separator",
+      "description": "Hairline divider that is decorative by default.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/separator.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/separator.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/separator.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "sheet",
+      "title": "Sheet",
+      "description": "Side or bottom panel for settings and contextual filters.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/sheet.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "glass-panel",
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/sheet.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/sheet.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "skeleton",
+      "title": "Skeleton",
+      "description": "Shape-matched loading placeholder that preserves final layout.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/skeleton.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/skeleton.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/skeleton.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "slider",
+      "title": "Slider",
+      "description": "Range input for progress and numeric preferences.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/slider.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/slider.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/slider.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "switch",
+      "title": "Switch",
+      "description": "Binary toggle with an associated label.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/switch.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/switch.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/switch.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "tabs",
+      "title": "Tabs",
+      "description": "Tab list and panels for switching peer views.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/tabs.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/tabs.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/tabs.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "tooltip",
+      "title": "Tooltip",
+      "description": "Short hover and focus hint for a named control.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/tooltip.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/tooltip.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/tooltip.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "toggle-group",
+      "title": "Toggle Group",
+      "description": "Single-select pressed-button group built on the UI SDK toggle-group behavior.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/toggle-group.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "registryDependencies": [
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/toggle-group.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "ui-sdk"
+      }
+    },
+    {
+      "name": "glass-surface",
+      "title": "Glass Surface",
+      "description": "The only translucent surface; resolves a glass tier, fallbacks and decorative light.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/glass-surface.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/glass-variants.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/refraction-layer.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/glass-surface.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "class-variance-authority"
+      ]
+    },
+    {
+      "name": "glass-panel",
+      "title": "Glass Panel",
+      "description": "GlassSurface with panel padding for floating control groups.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/glass-panel.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "glass-surface"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/glass-panel.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "ambient-backdrop",
+      "title": "Ambient Backdrop",
+      "description": "The shell's single non-interactive colour wash behind floating controls.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ambient-backdrop.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/ambient-backdrop-entrance.ts",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "@gsap/react"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ambient-backdrop.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "page-container",
+      "title": "Page Container",
+      "description": "Shared page width and padding for every non-reader route.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/page-container.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/page-container.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "page-header",
+      "title": "Page Header",
+      "description": "Page title, description, back action and trailing actions.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/page-header.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "badge",
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/page-header.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "divided-list",
+      "title": "Divided List",
+      "description": "A divided list grouping rows without per-row borders.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/divided-list.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/divided-list.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "list-row",
+      "title": "List Row",
+      "description": "Standard list row with tones and paddings owned by the primitive.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/list-row.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/list-row.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "settings-section",
+      "title": "Settings Section",
+      "description": "The sanctioned settings-group card.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/settings-section.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "card"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/settings-section.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "state-frame",
+      "title": "State Frame",
+      "description": "Shared frame for empty, loading and error feedback.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/state-frame.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/state-frame.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "empty-state",
+      "title": "Empty State",
+      "description": "Page-scale empty state that explains the next action.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/empty-state.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "@gsap/react",
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "state-frame",
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/empty-state.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "empty-note",
+      "title": "Empty Note",
+      "description": "Inline empty message for a section that is not a whole page.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/empty-note.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/empty-note.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "error-state",
+      "title": "Error State",
+      "description": "Specific, recoverable error feedback with retry or back actions.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/error-state.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "alert",
+        "state-frame",
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/error-state.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "loading-state",
+      "title": "Loading State",
+      "description": "Skeleton or progress loading feedback in the shared state frame.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/loading-state.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "state-frame",
+        "skeleton",
+        "card"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/loading-state.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "loading-grid",
+      "title": "Loading Grid",
+      "description": "Skeleton rows that match the virtualized library grid geometry.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/loading-grid.ts",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/loading-grid.ts",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "expandable-text",
+      "title": "Expandable Text",
+      "description": "Measured disclosure for long descriptions.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/expandable-text.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/expandable-text.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "segmented-control",
+      "title": "Segmented Control",
+      "description": "Small peer-choice control with one pressed segment.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/segmented-control.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "button"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/segmented-control.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "theme-option",
+      "title": "Theme Option",
+      "description": "Selectable theme tile with selection and focus states.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/theme-option.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/theme-option.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "theme-preview",
+      "title": "Theme Preview",
+      "description": "Preview of a theme's surface, text, accent and reader background.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/theme-preview.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/theme-preview.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "toast",
+      "title": "Toast",
+      "description": "The app's only toast host, over sonner.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/toast.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "sonner"
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/toast.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "panel-sketch",
+      "title": "Panel Sketch",
+      "description": "Layout skeleton used to document panel composition.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/panel-sketch.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/panel-sketch-layout.ts",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "19b0f9f5",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/panel-sketch.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    }
+  ]
+}

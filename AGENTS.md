@@ -5,7 +5,7 @@
 - Read `docs/overhaul/spec.md`, `docs/overhaul/roadmap.md` and the spec for your issue first. They win over every other doc.
 - Read `docs/SPEC.md` before implementing or changing product behavior.
 - Read `docs/ARCHITECTURE.md` before changing package boundaries, data flow, database access, provider runtime, reader internals, platform adapters, app shell structure, or motion architecture.
-- Read `DESIGN.md` at the repo root (the design source of truth: tokens, typography, component styling, layout principles) and `docs/Design.md` (the binding UI rules) before creating or modifying UI, styling, layouts, themes, interactions, reader chrome, empty, loading and error states, or motion.
+- Read root [`DESIGN.md`](DESIGN.md), the single design authority (tokens and binding UI rules), before changing UI, styling, layouts, themes, interactions, reader chrome, feedback states, or motion.
 
 ## Project Direction
 
@@ -34,7 +34,7 @@ Enforced by `.oxlintrc.json` (`no-restricted-imports`; `pnpm lint` fails on a vi
 
 ## Design System Rules
 
-- Read `DESIGN.md` and `docs/Design.md` first (see Required Reading).
+- Read `DESIGN.md` first (see Required Reading).
 - Do not bypass the design system for one-off styling unless a missing primitive is documented; use shadcn/ui components and composition patterns where available.
 - Use semantic tokens instead of raw colors in UI code.
 - Keep layouts responsive across desktop, tablet, and mobile web.
@@ -59,7 +59,7 @@ Tests: `node --test lint/ui-conventions.test.mjs` (a red and a green fixture per
 
 ## shadcn Tooling
 
-- Components live in `packages/design-system` (Base UI `base-nova`; its `components.json` drives the CLI): `pnpm dlx shadcn@latest add <item> -c packages/design-system`. `cn` comes from the `cn` package.
+- Components live in `packages/design-system`. Its `components.json` selects `base-nova` as the shadcn tooling reference, not the app's behavior engine. See the [source registry guide](registry/README.md) before vendoring or updating a component; `pnpm registry:check` runs in lint. `cn` comes from the `cn` package.
 - `pnpm lint` runs `@shadcn/lint` (oxlint). Skills: `.agents/skills/shadcn` (the DESIGN.md workflow) + `migrate-radix-to-base`; MCP via `opencode.json` (registry tools need `components.json`).
 - UI SDK (`@ui-sdk/react` + `@ui-sdk/core`, exact `0.1.0-beta.24`) is the behavior engine for new work, behind `packages/design-system/src/behaviors/**`. Only that folder imports its JavaScript/TypeScript entries; the global stylesheet imports `@ui-sdk/core/layer.css` once. `pnpm lint` checks the boundary. Public components keep their API and styling. Read `node_modules/@ui-sdk/react/docs/llms.txt` before using it, and follow [ADR 0002](docs/overhaul/adr/0002-ui-sdk.md). Base UI remains the fallback until a family passes parity.
 
