@@ -152,12 +152,12 @@ export function ReaderChrome({
           </div>
           <div
             data-reader-chrome-row="top"
-            className="contents md:relative md:isolate md:flex md:items-center md:justify-between md:gap-2"
+            className="contents md:relative md:isolate md:flex md:items-center md:justify-between md:gap-2 md:pr-3 md:pb-1.5"
           >
             <div
               aria-hidden="true"
               data-testid="reader-chrome-stage"
-              className="pointer-events-none absolute -inset-x-3 -inset-y-1.5 -z-10 hidden md:block"
+              className="pointer-events-none absolute -top-1.5 inset-x-0 bottom-0 -z-10 hidden md:block"
             >
               <GlassSurface level="stage" tone="reader" className="h-full w-full" />
             </div>

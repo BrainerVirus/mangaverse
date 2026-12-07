@@ -277,12 +277,13 @@ describe('ReaderChrome', () => {
     expect(railSurface).toHaveClass('rounded-glass');
 
     // The plates are section plates, not the old full-bleed band. The desktop top plate pads
-    // outward so its content keeps the pending-header anchor (negative insets, not content
-    // padding).
+    // upward and to the right so its content keeps the pending-header anchor while the plate
+    // still reads as a floating surface.
     expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toHaveClass(
       'absolute',
-      '-inset-x-3',
-      '-inset-y-1.5',
+      '-top-1.5',
+      'inset-x-0',
+      'bottom-0',
       'hidden',
       'md:block',
     );
