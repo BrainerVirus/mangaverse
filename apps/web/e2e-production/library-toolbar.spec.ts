@@ -1,6 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test, waitForPingQuiet } from './helpers.js';
+import {
+  closeLibraryFilters,
+  openLibraryFilters,
+  stubCapableHardware,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 
 const MANGA_PATH = '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031';
 
@@ -144,6 +150,33 @@ test('Given a populated library, When the content column is narrow, Then the too
   expectNoClipping(narrow);
   expect(narrow.headerWidth).toBeLessThan(576);
 
+  // The approved shell: one regular-glass bar, a pill search field and a raised neutral
+  // selected layout pill over the glass. Reduced motion resolves the fill to solid, so the
+  // radius and the sticky contract are what this frame asserts; the full-glass test below
+  // measures the blur.
+  const toolbar = page.getByTestId('library-toolbar');
+  await expect(toolbar).toHaveAttribute('data-glass-tier', 'regular');
+  await expect(toolbar).toHaveCSS('border-radius', '24px');
+  await expect(toolbar).toHaveCSS('position', 'sticky');
+  await expect(page.getByLabel('Search library')).toHaveCSS('border-radius', '9999px');
+  const selectedLayout = page.getByRole('button', { name: 'Grid' });
+  await expect(selectedLayout).toHaveAttribute('aria-pressed', 'true');
+  await expect(selectedLayout).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  expect(await selectedLayout.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe(
+    'none',
+  );
+
+  // A non-default sort activates the Filters count; the badge carries the vivid coral.
+  await openLibraryFilters(page);
+  await page.getByLabel('Sort library').click();
+  await page.getByRole('option', { name: 'Title · A–Z' }).click();
+  await closeLibraryFilters(page);
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
+  const filterCount = page.getByLabel('1 active');
+  await expect(filterCount).toBeVisible();
+  await expect(filterCount).toHaveCSS('background-color', 'rgb(255, 90, 60)');
+  await expect(filterCount).toHaveCSS('color', 'rgb(26, 13, 9)');
+
   // The heading is its own flex item: without `min-w-0`/`break-words` a 58-char
   // unbreakable title keeps its min-content width and widens the document.
   const longTitle = await measureUnbreakableTitle(page);
@@ -244,4 +277,114 @@ test('Given a library card, When hovered, Then it never lifts or shifts', async 
   await page.waitForTimeout(250);
   const hovered = await card.evaluate((element) => getComputedStyle(element).transform);
   expect(hovered).toMatch(identity);
+});
+
+test('Given full glass and reading progress, When the library renders, Then the bar blurs and Continue reading shows progress and a play control', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto(MANGA_PATH);
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await waitForPingQuiet(page);
+
+  await page.goto(MANGA_PATH);
+  const chapter = page.getByRole('button', { name: /Ch\. 1/ }).first();
+  await expect(chapter).toBeVisible({ timeout: 30_000 });
+  await chapter.click({ force: true });
+  await expect(page).toHaveURL(/\/reader\/dev-md-ch-/);
+  await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 20_000 });
+  await waitForPingQuiet(page);
+
+  await page.goto('/library');
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+  const toolbar = page.getByTestId('library-toolbar');
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar).toHaveCSS('backdrop-filter', /blur\(20px\)/);
+  await expect(toolbar).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.68)');
+
+  const unreadBadge = page
+    .locator('[data-library-card]')
+    .getByText(/^\d+ unread$/)
+    .first();
+  await expect(unreadBadge).toBeVisible();
+  await expect(unreadBadge).toHaveCSS('background-color', 'rgb(255, 90, 60)');
+  await expect(unreadBadge).toHaveCSS('color', 'rgb(26, 13, 9)');
+
+  const progress = page.getByRole('progressbar', { name: /reading progress/ }).first();
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveCSS('accent-color', 'rgb(255, 90, 60)');
+  await expect(progress).toHaveCSS('height', '6px');
+  const resume = page.getByRole('button', { name: /^Resume / }).first();
+  await expect(resume).toBeVisible();
+  await expect(resume).toHaveCSS('border-radius', '9999px');
+  await expect(resume).toHaveCSS('background-color', 'rgb(255, 90, 60)');
+
+  const main = await page.locator('main').evaluate((element) => ({
+    scrollRestorationId: element.getAttribute('data-scroll-restoration-id'),
+    fade: element.classList.contains('scroll-fade-overlay-y'),
+  }));
+  expect(main).toEqual({ scrollRestorationId: 'app-main', fade: true });
+
+  // The shelf can fit the desktop viewport, so append a test-only spacer to make it scroll.
+  // Then the bar's top is the scroll container's top, not its position in the page flow.
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '1400px';
+    spacer.setAttribute('data-e2e-scroll-spacer', '');
+    document.querySelector('[data-page-container]')?.append(spacer);
+  });
+  const scrolled = await page.locator('main').evaluate((element) => {
+    element.scrollTop = 400;
+    return element.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  const stuckOffset = await page.evaluate(() => {
+    const main = document.querySelector('main') as HTMLElement;
+    const bar = document.querySelector('[data-testid="library-toolbar"]') as HTMLElement;
+    return bar.getBoundingClientRect().top - main.getBoundingClientRect().top;
+  });
+  expect(Math.abs(stuckOffset)).toBeLessThanOrEqual(1);
+  await expect(toolbar).toBeInViewport();
+  await expect(toolbar).toHaveCSS('position', 'sticky');
+
+  // 390px keeps the bar and its controls on screen without horizontal overflow. The bar is
+  // static below `sm`, so drop the test spacer and start from the top of the page.
+  await page.locator('main').evaluate((element) => {
+    element.querySelector('[data-e2e-scroll-spacer]')?.remove();
+    element.scrollTop = 0;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toolbar).toBeInViewport();
+  await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Library layout' })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  if (process.env.LIBRARY_REDESIGN_SCREENSHOTS) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('main').evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await page.screenshot({ path: testInfo.outputPath('library-light-1440.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: testInfo.outputPath('library-light-390.png') });
+
+    await page.goto('/theme');
+    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await page.goto('/library');
+    await expect(toolbar).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: testInfo.outputPath('library-dark-1440.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: testInfo.outputPath('library-dark-390.png') });
+  }
 });

@@ -24,9 +24,18 @@ describe('SegmentedControl', () => {
       />,
     );
 
-    expect(screen.getByRole('group', { name: 'Library layout' })).toBeVisible();
+    const group = screen.getByRole('group', { name: 'Library layout' });
+    expect(group).toBeVisible();
+    expect(group).toHaveClass('rounded-badge');
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'false');
+
+    // The pressed option is a raised neutral pill; coral stays reserved for primary actions.
+    const selected = screen.getByRole('button', { name: 'List' });
+    expect(selected).toHaveClass('bg-surface-raised', 'text-foreground', 'shadow-sm');
+    expect(selected).not.toHaveClass('bg-primary');
+    const unselected = screen.getByRole('button', { name: 'Grid' });
+    expect(unselected).not.toHaveClass('bg-surface-raised');
   });
 
   it('selects an option through onChange', async () => {

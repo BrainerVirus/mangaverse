@@ -12,6 +12,7 @@ import { compareLibraryCategories } from '@app/shared';
 import {
   Badge,
   Button,
+  GlassSurface,
   Input,
   Label,
   Select,
@@ -27,7 +28,7 @@ import {
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
-import { Grid3x3, List, Pin, Rows3, SlidersHorizontal, Tags, X } from 'lucide-react';
+import { Grid3x3, List, Pin, Rows3, Search, SlidersHorizontal, Tags, X } from 'lucide-react';
 import type { LibraryLayoutMode } from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE, hasLibraryFilters } from '../view-state.js';
 import type { LibraryOrganizationAction } from '../types.js';
@@ -381,38 +382,44 @@ export function LibraryToolbar({
     onOrganize === undefined ? undefined : () => setOverlay({ categoryManagerOpen: true });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        {categories.length > 0 ? (
-          <CategoryTabs
-            categories={categories}
-            activeCategoryId={viewState.filter.categoryIds?.[0]}
-            onSelect={(categoryId) =>
-              changeFilter({ categoryIds: categoryId === undefined ? undefined : [categoryId] })
-            }
-            onManage={manageCategories}
-          />
-        ) : null}
+    <>
+      {categories.length > 0 ? (
+        <CategoryTabs
+          categories={categories}
+          activeCategoryId={viewState.filter.categoryIds?.[0]}
+          onSelect={(categoryId) =>
+            changeFilter({ categoryIds: categoryId === undefined ? undefined : [categoryId] })
+          }
+          onManage={manageCategories}
+        />
+      ) : null}
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Input
-            type="search"
-            placeholder="Search library…"
-            aria-label="Search library"
-            value={viewState.filter.query ?? ''}
-            onChange={(event) => changeFilter({ query: event.target.value })}
-            className="w-full sm:w-64"
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setOverlay({ filtersOpen: true })}
-          >
+      <GlassSurface
+        level="regular"
+        data-testid="library-toolbar"
+        className="sticky top-0 z-10 max-sm:static"
+      >
+        <div className="flex flex-wrap items-center gap-2 p-2">
+          <div className="relative w-full sm:w-auto sm:min-w-0 sm:flex-1">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              shape="pill"
+              type="search"
+              placeholder="Search library…"
+              aria-label="Search library"
+              value={viewState.filter.query ?? ''}
+              onChange={(event) => changeFilter({ query: event.target.value })}
+              className="pl-9"
+            />
+          </div>
+          <Button type="button" variant="outline" onClick={() => setOverlay({ filtersOpen: true })}>
             <SlidersHorizontal aria-hidden className="size-4" />
             Filters
             {activeFilterCount > 0 ? (
-              <Badge size="meta" variant="secondary" aria-label={`${activeFilterCount} active`}>
+              <Badge size="meta" aria-label={`${activeFilterCount} active`}>
                 {activeFilterCount}
               </Badge>
             ) : null}
@@ -428,7 +435,7 @@ export function LibraryToolbar({
             onChange={(layout) => onViewStateChange({ ...viewState, layout })}
           />
         </div>
-      </div>
+      </GlassSurface>
 
       <FiltersSheet
         open={filtersOpen}
@@ -452,6 +459,6 @@ export function LibraryToolbar({
           onOrganize={onOrganize}
         />
       ) : null}
-    </div>
+    </>
   );
 }

@@ -7,7 +7,7 @@ import { Input } from '../components/ui/input.js';
 import { Label } from '../components/ui/label.js';
 
 const INPUT_CLASSES =
-  'flex h-10 w-full rounded-control border border-border bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-10 w-full border border-border bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-control';
 
 type ChangeSeen = { value: string; type: string; target: EventTarget; nativeType: string };
 
@@ -47,6 +47,27 @@ describe('Input', () => {
     expect(input.tagName).toBe('INPUT');
     expect(input).toHaveAttribute('placeholder', 'One Piece');
     expect(input.className).toBe(`${INPUT_CLASSES} max-w-sm`);
+  });
+
+  it('swaps the control radius for the pill shape and keeps the focus contract', () => {
+    render(
+      <>
+        <Input aria-label="Default field" />
+        <Input aria-label="Pill field" shape="pill" />
+      </>,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Default field' }).className).toBe(INPUT_CLASSES);
+
+    const pill = screen.getByRole('textbox', { name: 'Pill field' });
+    expect(pill).toHaveClass('rounded-badge');
+    expect(pill).not.toHaveClass('rounded-control');
+    expect(pill).toHaveClass(
+      'focus-visible:outline-none',
+      'focus-visible:ring-2',
+      'focus-visible:ring-ring',
+      'focus-visible:ring-offset-2',
+    );
   });
 
   it('hands a native onChange the React change event of the input element, keystroke by keystroke', async () => {
