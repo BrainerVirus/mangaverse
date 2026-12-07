@@ -71,7 +71,7 @@ export function BehaviorSheetBackdrop({
 }
 
 /** Radix's close-focus event: `preventDefault` keeps focus where it is. */
-export interface BehaviorSheetCloseAutoFocusEvent {
+interface BehaviorSheetCloseAutoFocusEvent {
   preventDefault: () => void;
 }
 
