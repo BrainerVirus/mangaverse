@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ok } from '@app/shared';
 import type { DesktopPlatformBridge } from '@app/platform';
 
-import { applyThemeToRoot } from './apply-theme.js';
+import { applyThemeToRoot, clearAppliedTheme } from './apply-theme.js';
 
 afterEach(() => {
   delete (window as { mangaversePlatform?: unknown }).mangaversePlatform;
@@ -31,5 +31,27 @@ describe('applyThemeToRoot on desktop', () => {
     expect(color).not.toBe(style.getPropertyValue('--background'));
     expect(color).toMatch(/^#[0-9a-f]{6}$/);
     expect(symbolColor).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('Given the default palette, Then the shell wash is enabled', () => {
+    applyThemeToRoot(document.documentElement, { themeId: 'default', dark: false });
+
+    expect(document.documentElement.dataset.wash).toBe('on');
+  });
+
+  it.each(['system', 'sakura', 'minimal-light', 'cyberpunk'])(
+    'Given the %s theme, Then the shell wash stays off so its own contrast holds',
+    (themeId) => {
+      applyThemeToRoot(document.documentElement, { themeId, dark: false });
+
+      expect(document.documentElement.dataset.wash).toBe('off');
+    },
+  );
+
+  it('Given clearing the applied theme, Then the wash flag goes too', () => {
+    applyThemeToRoot(document.documentElement, { themeId: 'default', dark: false });
+    clearAppliedTheme(document.documentElement);
+
+    expect(document.documentElement.dataset.wash).toBeUndefined();
   });
 });

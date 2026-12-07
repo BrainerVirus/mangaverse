@@ -55,6 +55,9 @@ test('Given an open chapter, When navigating by keyboard and buttons, Then pages
   mockMangaDex,
 }) => {
   await openReader(page);
+  const stage = page.getByTestId('reader-surface');
+  await expect(stage).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('[data-ambient-backdrop]')).toHaveCount(0);
 
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('2 / 37')).toBeVisible();

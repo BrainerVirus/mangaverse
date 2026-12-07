@@ -11,11 +11,11 @@ import { THEME_CSS_VARIABLES } from './tokens.js';
 import { validateThemeDefinition } from './theme-definition.js';
 
 /**
- * `main` emitted these exact strings from the hand-rolled preset path. The definition
- * and derivation layer must reproduce them byte for byte, AMOLED oklch included.
+ * The fixture tracks the shipped preset variables, including the default palette refresh.
+ * Other presets retain the legacy values byte for byte, AMOLED oklch included.
  */
 describe('built-in theme byte identity', () => {
-  it.each(THEME_PRESET_IDS)('%s matches the pre-builder CSS variables', (themeId) => {
+  it.each(THEME_PRESET_IDS)('%s matches the shipped CSS variables', (themeId) => {
     for (const dark of [false, true]) {
       expect(buildThemeCssVariables({ themeId, dark })).toEqual(
         golden[`${themeId}:${dark ? 'dark' : 'light'}`],
@@ -63,11 +63,9 @@ describe('default theme matches the first paint', () => {
   ] as const)('paints the %s stylesheet values for every themed token', (appearance, selector) => {
     const stylesheet = declarations(selector);
     const themed = buildThemeCssVariables({ themeId: 'default', dark: appearance === 'dark' });
-    // `--ring` is derived from the preset's `--primary` by design (DESIGN.md §3.3), and a
-    // focus ring is not painted at first paint, so it is the one themed token not pinned.
-    const mismatches = THEME_CSS_VARIABLES.filter(
-      (key) => key !== '--ring' && themed[key] !== stylesheet[key],
-    ).map((key) => `${key}: theme ${themed[key]} vs stylesheet ${stylesheet[key]}`);
+    const mismatches = THEME_CSS_VARIABLES.filter((key) => themed[key] !== stylesheet[key]).map(
+      (key) => `${key}: theme ${themed[key]} vs stylesheet ${stylesheet[key]}`,
+    );
     expect(mismatches).toEqual([]);
   });
 });

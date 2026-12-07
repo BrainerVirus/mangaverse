@@ -14,11 +14,11 @@ settling give the shell its personality. Use that energy for browsing and feedba
 Glass belongs on floating controls when it preserves real context behind them. Cards, forms, lists
 and the reading stage remain solid.
 
-The approved restyle uses coral for primary actions, unread badges and progress (`#ff5a3c` in light,
-`#ff7a5c` in dark), a soft colour wash behind shell controls, and cover-derived light behind detail
-chrome. It calls for 18px box and 24px glass corners and pills for buttons, search and segmented
-controls. These are **target values**, not a claim that those tokens or foreground pairs ship today.
-Keep the existing tokens for functional repairs; use approved concepts before redesigning a screen.
+The shared foundation ships a coral primary, a soft colour wash behind shell controls, generous
+box and glass corners, and pill buttons. Applying coral to unread counts and reading progress,
+cover-derived light behind detail chrome, and pills for search and segmented controls remain
+restyle targets. Use the shipped tokens for functional repairs and the approved concepts before
+redesigning a screen.
 Use light and dark for this restyle; do not add themes or new displacement-filter effects.
 
 ## 2. Material and depth
@@ -49,8 +49,20 @@ over artwork; a gradient alone is not a legibility guarantee. These decorative l
 ### 2.3. Ambient backdrop
 
 The shell mounts at most one non-interactive `AmbientBackdrop`; it stays behind the shell, never
-inside the reader. A colour wash gives context to floating controls, not a reason to make content
-translucent. The wash and cover lighting must not tint the page being read.
+inside the reader. The four radial washes sit over `--background` (dark wash opacity `.95`):
+
+| Stop       | Light     | Dark      |
+| ---------- | --------- | --------- |
+| `--wash-a` | `#ffd6c2` | `#5a2b3f` |
+| `--wash-b` | `#d9cffd` | `#2a2f7a` |
+| `--wash-c` | `#c9ecd9` | `#1d4a52` |
+| `--wash-d` | `#ffe9b8` | `#5b3a1a` |
+
+The wash is hidden when the glass profile is not full or transparency is reduced, and it ships
+with the default Minimal palette only: a built-in or custom theme paints its own canvas and keeps
+its own text and focus contrast until it defines a wash of its own. It gives floating controls
+context, not a reason to make content translucent. Neither wash nor cover lighting should tint the
+page being read.
 
 ### 2.4. Shadows
 
@@ -86,17 +98,21 @@ substitute for a visible control boundary.
 | Canvas / primary text | `--background`, `--foreground` |
 | Content / raised overlays | `--surface` / `--card`, `--surface-raised` / `--popover`, with their foregrounds |
 | Quiet fills / supporting text | `--muted`, `--secondary`, `--muted-foreground` |
-| Main action / on-action | `--primary`, `--primary-foreground` |
+| Main action / on-action / tint | `--primary`, `--primary-foreground`, `--primary-soft` |
 | Subtle hover / selection | `--accent`, `--accent-foreground` |
 | Solid lines / focus | `--border`, `--input`, `--ring` |
 | Status | `--success`, `--warning`, `--destructive` and the corresponding `-glass` text roles |
 | Glass ink and edges | `--foreground`, `--glass-muted-foreground`, `--glass-edge`, `--glass-plate` |
-| Shell and stage | `--sidebar-*`, `--ambient-1/2`, `--reader-background`, `--stage-*` |
+| Shell and stage | `--sidebar-*`, `--wash-a` through `--wash-d`, `--reader-background`, `--stage-*` |
 
-The vivid accent is a brand role. Do not make every subtle `--accent` hover fill coral or confuse
-the brand with destructive state. Themes may change colours, not geometry, motion safety or control
-semantics. Use the stylesheet's `:root` / `.light` and `.dark` tokens and expose new roles through
-Tailwind's theme mapping, not raw colours, arbitrary values, inline styles or private feature scales.
+The default `--primary` is `#ff5a3c` in light and `#ff7a5c` in dark. Pair it with
+`--primary-foreground` (`#1a0d09` in both); the pair clears 4.5:1 for normal text. `--primary-soft`
+sets the corresponding coral at `.14` / `.18` opacity. Do not use coral as standalone text or
+as a substitute for `--ring`. Do not make every subtle `--accent` hover fill coral or confuse
+the brand with destructive state. Themes may change colours, not geometry, motion safety or
+control semantics. Use the stylesheet's `:root` / `.light` and `.dark` tokens and expose new roles
+through Tailwind's theme mapping, not raw colours, arbitrary values, inline styles or private
+feature scales.
 
 ### 3.5. Contrast on glass and imagery
 
@@ -115,9 +131,9 @@ Tailwind's theme mapping, not raw colours, arbitrary values, inline styles or pr
 
 ## 4. Shape, typography and spacing
 
-The shipped radius scale is `rounded-box` 10px, `rounded-control` 7px, `rounded-btn` 8px,
-`rounded-glass` 14px and `rounded-badge` pill. Apply the approved restyle values at the shared token
-or variant level, not by overriding radius at individual call sites.
+The shipped radius scale is `rounded-box` 18px, `rounded-control` 12px, `rounded-glass` 24px,
+and pill-shaped `rounded-btn` and `rounded-badge`. Apply shape changes at the shared token or
+variant level, not by overriding radius at individual call sites.
 
 Use Inter for UI and display, JetBrains Mono for diagnostics; the shared stylesheet bundles the
 Latin variable faces with system fallbacks. Use `tabular-nums` for progress, page/chapter counts and

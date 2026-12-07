@@ -81,7 +81,7 @@ const MINIMAL_DARK: ThemeColorTokens = {
 /**
  * The default Minimal theme is the shell's own palette (DESIGN.md §3, `globals.css`
  * `:root` / `.dark`), so applying it after first paint changes nothing. A test pins
- * every themed variable but `--ring` to the stylesheet. Tokens the seeds cannot express (`--muted`
+ * every themed variable to the stylesheet. Tokens the seeds cannot express (`--muted`
  * sits apart from `--accent`, `--popover` apart from `--surface`, ...) are overridden
  * in `DEFAULT_LIGHT_OVERRIDES` and `DEFAULT_DARK_OVERRIDES`.
  */
@@ -93,7 +93,7 @@ const DEFAULT_LIGHT: ThemeColorTokens = {
   accent: '#e8e2d9', // §3.3 Toasted Almond
   border: '#e3ddd4', // §3.3 Sandstone Hairline
   readerBackground: '#faf8f5',
-  primary: '#1c1917', // §3.3 Near-Black Espresso
+  primary: '#ff5a3c',
 };
 
 const DEFAULT_DARK: ThemeColorTokens = {
@@ -104,24 +104,29 @@ const DEFAULT_DARK: ThemeColorTokens = {
   accent: '#262320', // §3.3 Ash Almond
   border: '#2a2724', // §3.3 Charcoal Hairline
   readerBackground: '#0c0b0a',
-  primary: '#f5f2eb', // §3.3 Warm Bone
+  primary: '#ff7a5c',
 };
 
+// Keep the default focus ring neutral: coral cannot mark focus against all wash stops.
+const DEFAULT_PRIMARY_FOREGROUND = '#1a0d09';
 const DEFAULT_LIGHT_OVERRIDES: ThemeOverrides = {
   '--muted': '#ece8e3', // §3.2 Soft Linen
-  '--muted-foreground': '#69635e', // §3.2 Warm Ash
+  '--muted-foreground': '#5c5651',
   '--secondary': '#ece8e3',
   '--secondary-foreground': '#1c1917',
   '--accent-foreground': '#1c1917',
-  '--primary-foreground': '#faf8f5', // §3.3 Cream
+  '--primary-foreground': DEFAULT_PRIMARY_FOREGROUND,
+  '--ring': '#78716c',
   '--sidebar': '#f0ece6', // §3.7 Warm Stone
 };
 
 const DEFAULT_DARK_OVERRIDES: ThemeOverrides = {
   '--muted': '#1a1816', // §3.2 Charred Linen
-  '--muted-foreground': '#a8a29e', // §3.2 Smoke Gray
+  '--muted-foreground': '#c1bbb7',
   '--popover': '#1c1917', // §3.1 Espresso
   '--secondary': '#1a1816',
+  '--primary-foreground': DEFAULT_PRIMARY_FOREGROUND,
+  '--ring': '#a8a29e',
   '--sidebar': '#161412', // §3.7 Ink Rail
 };
 

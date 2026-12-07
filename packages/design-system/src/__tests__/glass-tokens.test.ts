@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Node (not jsdom) so `import.meta.url` is a file URL and the stylesheet can be read directly.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../styles/globals.css', import.meta.url), 'utf8');
 
@@ -23,10 +23,12 @@ function token(source: string, name: string): string {
 
 const light = block(':root,\n.light {');
 const dark = block('.dark {');
+const washTokens = ['--wash-a', '--wash-b', '--wash-c', '--wash-d'] as const;
 
 // --- WCAG 2.x relative luminance, the method DESIGN.md §3.5 measures with. ---
 
 function channels(hex: string): readonly [number, number, number] {
+  expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
   const value = hex.replace('#', '');
   return [
     Number.parseInt(value.slice(0, 2), 16),
@@ -38,7 +40,7 @@ function channels(hex: string): readonly [number, number, number] {
 function luminance(hex: string): number {
   const channel = (value: number) => {
     const c = value / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   };
   const [r, g, b] = channels(hex);
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
@@ -146,11 +148,12 @@ describe('glass tokens', () => {
     expect(token(fallbacks[3]!, 'backdrop-filter')).toBe('var(--glass-tier-filter)');
   });
 
-  it('hides the ambient band before profile resolution and in fallback modes', () => {
+  it('hides the wash before profile resolution and in fallback modes', () => {
     expect(css).toContain(':root:not([data-glass="full"]) [data-ambient-backdrop]');
     expect(css).toContain(
       ':is([data-glass="cheap"], [data-transparency="solid"]) [data-ambient-backdrop]',
     );
+    expect(css).toContain(':root:not([data-wash="on"]) [data-ambient-backdrop]');
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\[data-ambient-backdrop\]\s*\{\s*display: none;/,
     );
@@ -210,11 +213,37 @@ describe('glass tokens', () => {
     expect(block('@theme inline {')).not.toContain('--text-');
   });
 
-  it('defines the §2.3 ambient band', () => {
-    expect(token(light, '--ambient-1')).toBe('#efe9e1');
-    expect(token(light, '--ambient-2')).toBe('#f7f5f2');
-    expect(token(dark, '--ambient-1')).toBe('#17140f');
-    expect(token(dark, '--ambient-2')).toBe('#0c0b0a');
+  it('uses four approved wash colours per theme, each painted over the canvas', () => {
+    expect(washTokens.map((name) => token(light, name))).toEqual([
+      '#ffd6c2',
+      '#d9cffd',
+      '#c9ecd9',
+      '#ffe9b8',
+    ]);
+    expect(washTokens.map((name) => token(dark, name))).toEqual([
+      '#5a2b3f',
+      '#2a2f7a',
+      '#1d4a52',
+      '#5b3a1a',
+    ]);
+    const ambient = block('@utility ambient-backdrop {');
+    expect(token(ambient, 'background-color')).toBe('var(--background)');
+    expect(
+      [
+        ...token(ambient, 'background-image').matchAll(
+          /radial-gradient\([^,]+, var\((--wash-\w)\)/g,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual(washTokens);
+    expect(token(dark, '--wash-opacity')).toBe('0.95');
+  });
+
+  it('uses the approved shape scale for buttons, fields, boxes and glass', () => {
+    const theme = block('@theme inline {');
+    expect(token(theme, '--radius-btn')).toBe('9999px');
+    expect(token(theme, '--radius-control')).toBe('0.75rem');
+    expect(token(theme, '--radius-box')).toBe('1.125rem');
+    expect(token(theme, '--radius-glass')).toBe('1.5rem');
   });
 
   it('wires the §2.4 elevation scale onto the shadow tokens', () => {
@@ -226,7 +255,7 @@ describe('glass tokens', () => {
     expect(css).toContain('--shadow-xl: var(--elevation-4)');
   });
 
-  it('keeps every tier, the recipe and the ambient band resolvable', () => {
+  it('keeps every tier, the recipe and the wash resolvable', () => {
     for (const level of ['glass-thin', 'glass-regular', 'glass-thick', 'glass-stage']) {
       expect(css).toContain(`@utility ${level}`);
     }
@@ -254,6 +283,38 @@ describe('glass tokens', () => {
     expect(css).toContain('--glass-opaque: var(--surface)');
     expect(css).toContain('--glass-opaque: var(--surface-raised)');
     expect(css).toContain('--glass-opaque: rgb(0 0 0 / 0.88)');
+  });
+});
+
+describe('primary accent', () => {
+  it.each([
+    ['light', light, '#ff5a3c'],
+    ['dark', dark, '#ff7a5c'],
+  ])('keeps normal text on the %s coral fill at or above 4.5:1', (_, theme, coral) => {
+    const fill = token(theme, '--primary');
+    const ink = token(theme, '--primary-foreground');
+
+    expect(fill).toBe(coral);
+    expect(contrast(ink, fill), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('defines the soft accent without altering the opaque primary pair', () => {
+    expect(token(light, '--primary-soft')).toBe('rgb(255 90 60 / 0.14)');
+    expect(token(dark, '--primary-soft')).toBe('rgb(255 122 92 / 0.18)');
+  });
+
+  it('does not use primary as standalone text in runtime app or package source', () => {
+    const root = new URL('../../../../', import.meta.url);
+    const files = globSync(['apps/*/{app,src}/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'], {
+      cwd: root,
+      exclude: ['**/__tests__/**', '**/*.test.*'],
+    });
+    const barePrimary = /\btext-primary(?![\w-])/;
+    expect(files).toContain('apps/web/app/layouts/AppShellLayout.tsx');
+    expect(files).toContain('packages/design-system/src/components/ui/button-variants.ts');
+    expect(
+      files.filter((file) => barePrimary.test(readFileSync(new URL(file, root), 'utf8'))),
+    ).toEqual([]);
   });
 });
 
@@ -304,6 +365,26 @@ describe('glass contrast floors (DESIGN.md §3.5)', () => {
   it('clears 7:1 for glass secondary text over the ambient canvas', () => {
     expect(contrast(secondaryLight, canvasLight)).toBeGreaterThanOrEqual(7);
     expect(contrast(secondaryDark, canvasDark)).toBeGreaterThanOrEqual(7);
+  });
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('keeps %s shell text and focus legible over the four wash stops', (_, theme) => {
+    // Check the opaque stops, including dark before the wash's opacity dilutes it toward the canvas.
+    for (const wash of washTokens) {
+      const background = token(theme, wash);
+      for (const role of ['--foreground', '--muted-foreground', '--glass-muted-foreground']) {
+        expect(
+          contrast(token(theme, role), background),
+          `${role} on ${wash}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(
+        contrast(token(theme, '--ring'), background),
+        `focus on ${wash}`,
+      ).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('keeps the focus ring at or above 3:1 on the canvas and on the surface (§3.3 fix)', () => {

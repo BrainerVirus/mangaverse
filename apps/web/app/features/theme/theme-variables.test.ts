@@ -174,8 +174,7 @@ describe('shell fills per preset', () => {
     }
   });
 
-  // DESIGN.md §3.3: the focus ring is a non-text indicator, so 3:1 is the floor. The theme
-  // layer paints `--ring` from the preset's primary; every preset clears it on the canvas.
+  // DESIGN.md §3.5: the focus ring is a non-text indicator, so 3:1 is the floor.
   it.each(THEME_PRESET_IDS)('%s keeps the focus ring at 3:1 or better', (themeId) => {
     for (const dark of [false, true]) {
       const variables = buildThemeCssVariables({ themeId, dark });
@@ -189,11 +188,11 @@ describe('shell fills per preset', () => {
 
   // DESIGN.md §3 / §2.4: a preset may tint the glass fills, but it never re-tiers them and
   // never touches the elevation scale.
-  it('never repaints a glass tier or the elevation scale', () => {
+  it('never repaints a glass tier, the wash or the elevation scale', () => {
     const variables = buildThemeCssVariables({ themeId: 'sakura', dark: true });
     const material = Object.keys(variables).filter(
       (key) =>
-        key.startsWith('--glass') || key.startsWith('--elevation') || key.startsWith('--ambient'),
+        key.startsWith('--glass') || key.startsWith('--elevation') || key.startsWith('--wash-'),
     );
 
     expect(material).toEqual([]);

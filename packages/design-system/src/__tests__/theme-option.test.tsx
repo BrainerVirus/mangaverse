@@ -18,7 +18,7 @@ describe('ThemeOption', () => {
     const button = screen.getByRole('button', { name: 'Select Warm Paper theme' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveAttribute('data-selected', 'true');
-    expect(button).toHaveClass('data-[selected=true]:ring-2', 'focus-visible:ring-2');
+    expect(button).toHaveClass('aria-pressed:ring-2', 'aria-pressed:focus-visible:ring-4');
     expect(button.className).not.toMatch(/\bborder-transparent\b/);
   });
 

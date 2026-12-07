@@ -34,6 +34,9 @@ export function applyThemeToRoot(
 
   root.classList.remove('light', 'dark');
   root.classList.add(appearance);
+  // The approved wash belongs to the default palette; a built-in or custom theme paints its own
+  // canvas and keeps its contrast until it defines a wash of its own (DESIGN.md §2.3).
+  root.dataset.wash = settings.themeId === 'default' ? 'on' : 'off';
 
   for (const key of THEME_CSS_VARIABLES) {
     root.style.setProperty(key, cssVariables[key]);
@@ -55,4 +58,5 @@ export function clearAppliedTheme(root: HTMLElement): void {
   for (const key of THEME_CSS_VARIABLES) {
     root.style.removeProperty(key);
   }
+  delete root.dataset.wash;
 }

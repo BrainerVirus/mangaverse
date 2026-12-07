@@ -87,7 +87,7 @@ export function MobileBottomNav() {
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
                     'flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro transition-colors',
-                    isActive ? 'text-primary' : 'text-muted-foreground',
+                    isActive ? 'text-foreground' : 'text-muted-foreground',
                   )}
                 >
                   <Icon className="size-5" />
