@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { MANGADEX_APP_MANGA_ID, showReaderControls, stubCapableHardware, test } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
-async function openReader(page: import('@playwright/test').Page) {
+async function openReader(page: Page) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
