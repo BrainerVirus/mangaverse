@@ -252,18 +252,23 @@ lifecycle. Styled page and cover views belong to their reader and app consumers.
 
 ### App Features
 
-`apps/web/app/features/*` (`backup`, `diagnostics`, `library`, `migration`, `onboarding`, `search`, `settings`, `storage` and `theme`) own feature-specific orchestration and UI built on stable lower-level package APIs. They are app modules imported as `@/features/<name>`, not packages. `theme` lives here rather than in `design-system` because it imports `@app/db`.
+`apps/web/app/features/*` (`backup`, `diagnostics`, `library`, `migration`, `onboarding`, `search`, `settings`, `storage` and `theme`) own feature-specific orchestration and UI built on stable lower-level package APIs. They are app modules imported as `@/features/<name>`, not packages. `theme` lives here rather than in `design-system` because it owns theme persistence and settings orchestration.
 
 Rules:
 
 - Feature UI receives data through props or feature-level hooks.
 - A feature imports another feature only through its index (`@/features/<name>`), never its internals.
-- Business logic belongs in feature services, domain packages, or `@app/db`, not in visual components.
+- Business logic belongs in feature services, domain packages, or a domain port, not in visual components.
+- Features and routes never import `@app/db` directly. They reach local data through the domain port in `apps/web/app/data/**`; `.oxlintrc.json` rejects the import.
+
+### App data ports
+
+`apps/web/app/data/*` is the renderer's data boundary: one narrow barrel per domain (`reader`, `settings`, `library`, `manga-detail`, `search`, `theme`, `backup`, `storage`, `downloads`, `diagnostics`, `migration`, `onboarding`). A port re-exports the specific `@app/db` functions and types its domain needs, so the renderer keeps one import seam and can migrate incrementally. Ports are not a generic client and hold no business logic; the reader-settings read-modify-write and reset stay host-owned in the Electron data process. Test-only harnesses live beside the ports and are never imported by production code.
 
 ## Dependency Rules
 
 - App shells may import all packages.
-- App features may import `shared`, `db`, `cache`, `platform`, `design-system`, `design-system/motion`, and relevant domain packages.
+- App features may import `shared`, `cache`, `platform`, `design-system`, `design-system/motion`, relevant domain packages, and their own `@/data` ports; they do not import `@app/db`.
 - `design-system` may import its own motion module and `shared`, but not app features.
 - `design-system/motion` may import GSAP and generic helpers, but not feature, db, provider, or app shell code.
 - `db` may import `shared`, Drizzle, SQLite driver abstractions, and validation helpers.
@@ -281,7 +286,7 @@ Rules:
 ### Local-First Read Flow
 
 - Route loader or feature hook requests data through a feature service.
-- Feature service reads local SQLite through `@app/db` repositories.
+- Feature service reads local SQLite through its `apps/web/app/data` port, which re-exports `@app/db` repositories.
 - UI renders immediately from local data where available.
 - TanStack Query optionally triggers provider refresh or background sync.
 - Provider results are normalized and written to local SQLite.
@@ -291,7 +296,7 @@ Rules:
 
 - UI calls a feature mutation.
 - Mutation validates input and applies an optimistic local update when safe.
-- Database write is performed through `@app/db`.
+- Database write is performed through the domain port in `apps/web/app/data`.
 - Provider or sync side effects are queued or attempted asynchronously.
 - On failure, optimistic update rolls back only where necessary and shows a clear recovery path.
 
