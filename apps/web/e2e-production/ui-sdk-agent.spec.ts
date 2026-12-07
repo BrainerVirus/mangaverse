@@ -218,3 +218,105 @@ test('Given the reader quick panel, When an agent picks a reading mode, Then the
   await auto.click();
   await expect(auto).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('Given the Diagnostics event log, When an agent selects a filter tab, Then the tab and panel update like a click or a key press', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+
+  await page.goto('/diagnostics');
+  const section = page.getByRole('region', { name: 'Event log' });
+  const list = section.getByRole('tablist', { name: 'Filter events by kind' });
+  await expect(list).toBeVisible({ timeout: 30_000 });
+  const all = list.getByRole('tab', { name: 'All', exact: true });
+  const errors = list.getByRole('tab', { name: 'Errors', exact: true });
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
+
+  const entry = await page.evaluate(() => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    const components = agent.snapshot() as {
+      ref: string;
+      component: string;
+      label?: string;
+      value?: unknown;
+      actions: string[];
+      items?: { value: string; label: string }[];
+    }[];
+    return components.find((component) => component.component === 'tabs');
+  });
+  expect(entry).toMatchObject({
+    label: 'Filter events by kind',
+    value: 'all',
+    actions: ['setValue'],
+  });
+  expect(entry?.items?.map((item) => item.label)).toEqual([
+    'All',
+    'Errors',
+    'Slow calls',
+    'Reader timing',
+  ]);
+
+  // The indicator is one pill that sits on the selected tab's box.
+  const pill = list.locator('[data-slot="tabs-indicator"]');
+  const sitsOn = async (target: typeof all) => {
+    await expect
+      .poll(async () => {
+        const [a, b] = await Promise.all([pill.boundingBox(), target.boundingBox()]);
+        if (a === null || b === null) return Number.POSITIVE_INFINITY;
+        return Math.max(Math.abs(a.x - b.x), Math.abs(a.width - b.width));
+      })
+      .toBeLessThan(1);
+  };
+  await expect(pill).toHaveAttribute('data-visible', '');
+  await sitsOn(all);
+
+  const result = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({
+      steps: [{ ref: 'Filter events by kind', action: 'setValue', args: ['error'] }],
+    });
+  });
+  expect(result.ok).toBe(true);
+  await expect(errors).toHaveAttribute('aria-selected', 'true');
+  await expect(all).toHaveAttribute('aria-selected', 'false');
+  await expect(section.getByRole('tabpanel')).toHaveCount(1);
+  await expect(section.getByRole('tabpanel', { name: 'Errors' })).toBeVisible();
+  await sitsOn(errors);
+  // The pill slides on a change, 200 ms on transform and width only.
+  await expect(pill).toHaveAttribute('data-activation-direction', 'right');
+  expect(await pill.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.2s');
+  expect(await pill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe(
+    'translate, width',
+  );
+
+  // The pointer path changes the same control.
+  const timing = list.getByRole('tab', { name: 'Reader timing', exact: true });
+  await timing.click();
+  await expect(timing).toHaveAttribute('aria-selected', 'true');
+  await expect(section.getByRole('tabpanel', { name: 'Reader timing' })).toBeVisible();
+  await sitsOn(timing);
+
+  // And the keyboard path: arrows move focus and select, focus stays in the list.
+  await page.keyboard.press('ArrowLeft');
+  const slow = list.getByRole('tab', { name: 'Slow calls', exact: true });
+  await expect(slow).toBeFocused();
+  await expect(slow).toHaveAttribute('aria-selected', 'true');
+  await expect(section.getByRole('tabpanel', { name: 'Slow calls' })).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(all).toBeFocused();
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await sitsOn(all);
+
+  // Reduced motion: the pill jumps instead of sliding.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.press('End');
+  await expect(timing).toHaveAttribute('aria-selected', 'true');
+  expect(await pill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
+  await sitsOn(timing);
+});
