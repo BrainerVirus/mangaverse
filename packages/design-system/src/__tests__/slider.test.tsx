@@ -32,6 +32,27 @@ describe('Slider', () => {
     expect(screen.getByText('8px')).toBeVisible();
   });
 
+  it('Given a value text override, Then it is the visible and accessible value', () => {
+    const { rerender } = render(
+      <Slider
+        label="Contrast"
+        value={4.5}
+        format={(value) => `${value}:1`}
+        valueText="4.5:1 · Pass"
+      />,
+    );
+
+    const slider = screen.getByRole('slider', { name: 'Contrast' });
+    expect(slider).toHaveAttribute('aria-valuetext', '4.5:1 · Pass');
+    expect(screen.getByText('4.5:1 · Pass')).toBeVisible();
+
+    rerender(
+      <Slider label="Contrast" value={3} format={(value) => `${value}:1`} valueText="3:1 · Fail" />,
+    );
+    expect(slider).toHaveAttribute('aria-valuetext', '3:1 · Fail');
+    expect(screen.getByText('3:1 · Fail')).toBeVisible();
+  });
+
   it('Given a slider label, When clicked or tabbed to, Then its slider receives focus', async () => {
     const user = userEvent.setup();
     render(<Slider label="Strip gap" defaultValue={4} />);

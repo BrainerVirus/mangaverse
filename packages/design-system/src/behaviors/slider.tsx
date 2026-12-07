@@ -39,7 +39,7 @@ export interface BehaviorSliderProps {
   readonly required?: boolean;
   readonly readOnly?: boolean;
   readonly format?: (value: number) => string;
-  /** A display override when the visible readout represents more than the slider's value. */
+  /** A display override when the visible readout represents more than the slider's value; it also becomes the accessible value text. */
   readonly valueText?: string | undefined;
   readonly valueTone?: 'default' | 'glass';
   readonly onValueChange?: (value: number) => void;
@@ -96,6 +96,7 @@ interface SliderOptionInputs {
   readonly name: string | undefined;
   readonly form: string | undefined;
   readonly format: ((value: number) => string) | undefined;
+  readonly valueText: string | undefined;
   readonly disabled: boolean | undefined;
   readonly required: boolean | undefined;
   readonly readOnly: boolean | undefined;
@@ -111,10 +112,12 @@ function sliderOptions({
   name,
   form,
   format,
+  valueText,
   disabled,
   required,
   readOnly,
 }: SliderOptionInputs): SliderOptions<number> {
+  const accessibleFormat = valueText === undefined ? format : () => valueText;
   return {
     min: min ?? 0,
     max: max ?? 100,
@@ -126,7 +129,7 @@ function sliderOptions({
     ...(defaultValue === undefined ? {} : { defaultValue }),
     ...(name === undefined ? {} : { name }),
     ...(form === undefined ? {} : { form }),
-    ...(format === undefined ? {} : { format }),
+    ...(accessibleFormat === undefined ? {} : { format: accessibleFormat }),
   };
 }
 
@@ -172,6 +175,7 @@ export function BehaviorSlider({
           name,
           form,
           format,
+          valueText,
           disabled,
           required,
           readOnly,
