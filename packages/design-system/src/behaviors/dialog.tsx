@@ -116,11 +116,20 @@ export function BehaviorDialogContent({
   children,
   ...props
 }: BehaviorDialogContentProps) {
-  // The SDK writes `role="dialog"` over a plain prop; an element passed as
-  // `render` wins the merge, so a confirmation can still be an `alertdialog`.
-  const roleElement = role === undefined ? undefined : <div role={role} />;
   const initial = resolveFocusTarget(initialFocus);
   const final = resolveFocusTarget(finalFocus);
+  // The SDK writes `role="dialog"` over a plain prop; an element passed as
+  // `render` wins the merge, so a confirmation can still be an `alertdialog`.
+  // While the content lingers closed (it stays mounted ~17 ms), hide it from
+  // the accessibility tree: Base UI did, and a handoff between dialogs must not
+  // expose two dialogs to role queries.
+  const renderContent = (contentProps: Record<string, unknown>, state: { open: boolean }) => (
+    <div
+      {...contentProps}
+      {...(role !== undefined ? { role } : {})}
+      {...(!state.open ? { 'aria-hidden': true } : {})}
+    />
+  );
   // Client-rendered shell: no document means nothing to portal into yet.
   if (typeof document === 'undefined') return null;
   return createPortal(
@@ -132,7 +141,7 @@ export function BehaviorDialogContent({
         <UiSdkDialogContent
           {...props}
           inline
-          {...(roleElement !== undefined ? { render: roleElement } : {})}
+          render={renderContent}
           {...(initial !== undefined ? { initialFocus: initial } : {})}
           {...(final !== undefined ? { finalFocus: final } : {})}
           {...(className !== undefined ? { className } : {})}
