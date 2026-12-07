@@ -309,6 +309,28 @@
       "rules": { "no-restricted-imports": "off" }
     },
     {
+      // Keep the provider restrictions above: later overrides replace the rule.
+      // Renderer features and routes access local data through app/data ports.
+      "files": ["**/apps/web/app/features/**", "**/apps/web/app/routes/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "@app/db", "message": "Use a domain repository port under app/data." }
+            ],
+            "patterns": [
+              "@app/extensions-*",
+              "@app/extensions/*",
+              "!@app/extensions-sdk",
+              "!@app/extensions/core",
+              { "group": ["@app/db/**"], "message": "Use a domain repository port under app/data." }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // no-restyle is consumer-scope: these paths author components and themes.
       // Unknown classes remain checked via the exact root allowlist.
       "files": ["**/packages/design-system/**", "**/apps/web/app/features/theme/**"],

@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { LibraryItem } from './types.js';
 
 /** The command palette shows a short resume list, not a second library. */
@@ -10,10 +10,11 @@ export const RECENT_LIBRARY_LIMIT = 5;
  * group about resuming rather than duplicating the library.
  */
 export async function fetchRecentLibrary(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   limit: number = RECENT_LIBRARY_LIMIT,
 ): Promise<LibraryItem[]> {
-  const { getMangaIdentities, listRecentlyReadLibraryEntries } = await import('@app/db');
+  const { getMangaIdentities, listRecentlyReadLibraryEntries } =
+    await import('@/data/library-repository');
   const entries = await listRecentlyReadLibraryEntries(db, limit);
 
   const identities = await getMangaIdentities(

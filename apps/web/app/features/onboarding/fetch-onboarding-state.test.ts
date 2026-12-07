@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { getAppSetting, upsertAppSetting } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import { getAppSetting, upsertAppSetting, createSqlJsHarness } from '@/data/testing';
 
 import { ONBOARDING_STORAGE_KEY } from './constants.js';
 import { fetchOnboardingState } from './fetch-onboarding-state.js';

@@ -6,8 +6,7 @@ import {
   validateBackupDocument,
   type ThemeDefinition,
 } from '@app/shared';
-import { listThemeDefinitions } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import { listThemeDefinitions, createSqlJsHarness } from '@/data/testing';
 import { getThemePreset, presetToThemeDefinition } from '@/features/theme';
 
 import {

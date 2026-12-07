@@ -1,4 +1,5 @@
-import type { AppDrizzleDb, IdentityMatchProfile } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import type { IdentityMatchProfile } from '@/data/manga-detail-repository';
 import { normalizeTitleForMatch, scoreTitleMatch, type MangaId } from '@app/shared';
 
 export type DuplicateConfidence = 'low' | 'medium' | 'high';
@@ -113,11 +114,11 @@ export function rankDuplicateCandidates(
 
 /** Candidate list for one title; returns [] when the title has no local profile. */
 export async function findDuplicateCandidates(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
   options?: RankDuplicateOptions,
 ): Promise<DuplicateCandidate[]> {
-  const { listIdentityMatchProfiles } = await import('@app/db');
+  const { listIdentityMatchProfiles } = await import('@/data/manga-detail-repository');
   const profiles = await listIdentityMatchProfiles(db);
   const target = profiles.find((profile) => profile.mangaId === mangaId);
   if (target === undefined) return [];

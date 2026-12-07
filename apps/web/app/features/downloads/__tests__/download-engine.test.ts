@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { ok, type AppResult } from '@app/shared';
+import {
+  ok,
+  type AppResult,
+  toChapterId,
+  toChapterPageId,
+  toMangaId,
+  toProviderId,
+} from '@app/shared';
 import { platformStorageFull } from '@app/platform';
 import {
   listCachedChapterPageIndexes,
@@ -9,9 +16,13 @@ import {
 } from '@app/cache';
 import type { PlatformAdapter } from '@app/platform';
 import type { Chapter } from '@app/shared';
-import { toChapterId, toChapterPageId, toMangaId, toProviderId } from '@app/shared';
-import { createSqlJsHarness } from '@app/db/testing';
-import { getDownload, listDownloads, summarizeCacheStorage, upsertDownload } from '@app/db';
+import {
+  createSqlJsHarness,
+  getDownload,
+  listDownloads,
+  summarizeCacheStorage,
+  upsertDownload,
+} from '@/data/testing';
 
 import { createDownloadEngine, type DownloadChapterSource } from '../download-engine.js';
 

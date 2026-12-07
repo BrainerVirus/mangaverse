@@ -57,7 +57,7 @@ import type {
   DownloadCommand,
   DownloadProgress,
 } from '@/features/downloads/types.js';
-import type { MergePreview, UnmergeMappingPreview } from '@app/db';
+import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import { ConfirmRemoveFromLibraryDialog } from './ConfirmRemoveFromLibraryDialog.js';
 import { MangaChapterList } from './MangaChapterList.js';
 import { MangaCustomCoverDialog } from './MangaCustomCoverDialog.js';

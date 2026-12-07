@@ -12,7 +12,7 @@ import {
   type ThemeEditorError,
 } from '@/features/theme';
 import { ErrorState, PageContainer } from '@app/design-system';
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ThemeDefinition, ThemeDefinitionIssue, ThemeSettings } from '@app/shared';
 
 import { createThemeEditorDraft } from '../components/theme/theme-editor-draft.js';
@@ -57,7 +57,7 @@ function ThemeEditorForm({
   settings,
   customThemes,
 }: {
-  db: AppDrizzleDb;
+  db: LocalDataHandle;
   settings: ThemeSettings;
   customThemes: readonly ThemeDefinition[];
 }) {

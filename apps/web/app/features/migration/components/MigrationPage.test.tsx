@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { MigrationPreviewReport } from '@app/db';
+import type { MigrationPreviewReport } from '@/data/testing';
 
 import { MigrationPage, type MigrationPageProps } from './MigrationPage.js';
 import { MIGRATION_BATCH_LIMIT } from '../batch-migration.js';

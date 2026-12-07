@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { createSqlJsHarness } from '@app/db/testing';
+import { createSqlJsHarness } from '@/data/testing';
 
-import type { MigrationApplyReport } from '@app/db';
+import type { MigrationApplyReport } from '@/data/testing';
 import {
   applyMigration,
   buildMigrationApplyReport,
@@ -76,7 +76,8 @@ describe('migration orchestration', () => {
     const providers = await fetchMigrationProviders(db);
     expect(providers).toEqual([]);
 
-    const { createMangaIdentityWithInitialMapping, addLibraryEntry } = await import('@app/db');
+    const { createMangaIdentityWithInitialMapping, addLibraryEntry } =
+      await import('@/data/testing');
     const created = await createMangaIdentityWithInitialMapping(db, {
       canonicalTitle: 'Bleach',
       status: 'ongoing',

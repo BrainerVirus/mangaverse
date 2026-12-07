@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { getReaderSettings, getTitleReaderSettingsLayers } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import { getReaderSettings, getTitleReaderSettingsLayers } from '@/data/settings-repository';
+import { createSqlJsHarness } from '@/data/testing';
 import { writeReaderSettings } from './change-reader-settings.js';
 
 describe('Reader settings in the browser DB', () => {

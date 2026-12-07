@@ -27,7 +27,7 @@ import {
   previewMergeMangaIdentities,
   previewUnmergeProviderMapping,
   unmergeProviderMapping,
-} from '@app/db';
+} from '@/data/manga-detail-repository';
 import {
   toLibraryEntryId,
   toMangaId,

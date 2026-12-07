@@ -1,4 +1,14 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import {
+  acceptChapterReadState,
+  acceptLibraryResumeMetadata,
+  appendReadingHistory,
+  getChapterReadStateOrdering,
+  getLibraryResumeOrdering,
+  refreshLibraryUnreadCountForChapter,
+  updateLibraryEntryReadingProgress,
+  upsertChapterReadState,
+} from '@/data/reader-repository';
 import type { ChapterId, MangaId } from '@app/shared';
 import type { ReaderProgressEvent } from '@app/reader/core';
 
@@ -9,18 +19,7 @@ import type { ReaderProgressEvent } from '@app/reader/core';
  */
 const progressChains = new Map<string, Promise<void>>();
 
-async function persistOnce(db: AppDrizzleDb, event: ReaderProgressEvent): Promise<void> {
-  const {
-    acceptChapterReadState,
-    acceptLibraryResumeMetadata,
-    appendReadingHistory,
-    getChapterReadStateOrdering,
-    getLibraryResumeOrdering,
-    refreshLibraryUnreadCountForChapter,
-    updateLibraryEntryReadingProgress,
-    upsertChapterReadState,
-  } = await import('@app/db');
-
+async function persistOnce(db: LocalDataHandle, event: ReaderProgressEvent): Promise<void> {
   const existing = await getChapterReadStateOrdering(db, event.chapterId as ChapterId);
 
   // Ordering is event-vs-event: the stored timestamp is the creating event's
@@ -83,7 +82,7 @@ async function persistOnce(db: AppDrizzleDb, event: ReaderProgressEvent): Promis
 }
 
 export async function persistReaderProgress(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   event: ReaderProgressEvent,
 ): Promise<void> {
   const key = String(event.chapterId);

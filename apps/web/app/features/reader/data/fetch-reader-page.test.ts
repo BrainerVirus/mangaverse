@@ -1,12 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { getChapterReadState, upsertChapterReadState } from '@/data/reader-repository';
+import { getReaderSettings } from '@/data/settings-repository';
 import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
-  getChapterReadState,
+  createSqlJsHarness,
+  resetTitleReaderSettings,
   upsertChapterWithPages,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  upsertInstalledExtension,
+  upsertReaderSettings,
+  upsertTitleReaderSettings,
+} from '@/data/testing';
 import { toChapterId, toChapterPageId, toExtensionInstallId, toProviderId } from '@app/shared';
 import { fetchReaderPage } from './fetch-reader-page.js';
 
@@ -65,7 +70,6 @@ describe('fetchReaderPage', () => {
       pages: [],
     });
 
-    const { upsertChapterReadState } = await import('@app/db');
     await upsertChapterReadState(db, {
       chapterId,
       mangaId,
@@ -95,12 +99,6 @@ describe('fetchReaderPage', () => {
     const readState = await getChapterReadState(db, chapterId);
     expect(readState?.progress.lastPageIndex).toBe(1);
 
-    const {
-      upsertTitleReaderSettings,
-      resetTitleReaderSettings,
-      getReaderSettings,
-      upsertReaderSettings,
-    } = await import('@app/db');
     await upsertTitleReaderSettings(db, mangaId, { readingMode: 'rtl' });
     expect(await fetchReaderPage(db, chapterId)).toMatchObject({
       settings: { readingMode: 'rtl' },
@@ -171,7 +169,6 @@ describe('fetchReaderPage', () => {
       index: 1,
       pages: [],
     });
-    const { upsertInstalledExtension } = await import('@app/db');
     const installed = await upsertInstalledExtension(db, {
       id: toExtensionInstallId('ext-prov-a'),
       manifest: {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { createSqlJsHarness } from '@app/db/testing';
-import type { IdentityMatchProfile } from '@app/db';
+import { createSqlJsHarness } from '@/data/testing';
+import type { IdentityMatchProfile } from '@/data/testing';
 import { toMangaId } from '@app/shared';
 import {
   DUPLICATE_CANDIDATE_LIMIT,

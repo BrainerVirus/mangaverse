@@ -1,13 +1,13 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { BackupDocumentV1 } from '@app/shared';
 
 import { BACKUP_APP_VERSION } from './constants.js';
 
 export async function createBackupExport(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   options?: { readonly deviceName?: string },
 ): Promise<BackupDocumentV1> {
-  const { exportBackupDocumentV1 } = await import('@app/db');
+  const { exportBackupDocumentV1 } = await import('@/data/backup-repository');
   return exportBackupDocumentV1(db, {
     createdAt: new Date().toISOString(),
     appVersion: BACKUP_APP_VERSION,

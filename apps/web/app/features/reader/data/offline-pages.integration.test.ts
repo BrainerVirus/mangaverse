@@ -7,7 +7,7 @@ import {
   storePageInCache,
   type CoverCacheContextValue,
 } from '@app/cache';
-import { createSqlJsHarness } from '@app/db/testing';
+import { createSqlJsHarness } from '@/data/testing';
 import { err, ok } from '@app/shared';
 
 import { formatUnavailableOfflinePages } from '@app/reader/core';

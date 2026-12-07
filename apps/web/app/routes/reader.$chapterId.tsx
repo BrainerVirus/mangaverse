@@ -7,8 +7,9 @@ import {
   settingsQueryKeys,
   writeReaderSettings,
 } from '@/features/settings';
-import { markPreviousChaptersCompleted, setChapterCompleted } from '@app/db';
-import type { AppDrizzleDb, ChangeReaderSettingsInput } from '@app/db';
+import { markPreviousChaptersCompleted, setChapterCompleted } from '@/data/reader-repository';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import type { ChangeReaderSettingsInput } from '@/data/settings-repository';
 import { libraryQueryKeys } from '@/features/library';
 import type { ReaderSettings } from '@app/shared';
 import {
@@ -322,7 +323,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
 
 function useReaderChapterActions(
   data: ReaderPageData | undefined,
-  db: AppDrizzleDb | null,
+  db: LocalDataHandle | null,
   queryClient: ReturnType<typeof useQueryClient>,
 ) {
   const navigate = useNavigate();

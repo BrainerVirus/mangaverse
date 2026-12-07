@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { getAppSettings, upsertAppSettings } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import { getAppSettings, upsertAppSettings } from '@/data/settings-repository';
+import { createSqlJsHarness } from '@/data/testing';
 import { getDefaultAppSettings } from '@app/shared';
 
 import { fetchAppSettings } from './fetch-app-settings.js';

@@ -1,4 +1,5 @@
-import { getChapter, type AppDrizzleDb } from '@app/db';
+import { getChapter } from '@/data/reader-repository';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ChapterId } from '@app/shared';
 
 import { getBindingForChapterId } from '../../lib/provider-registry.js';
@@ -10,7 +11,7 @@ import type { DownloadChapterSource } from './download-engine.js';
  * the download actually starts, so tapping Download does not block on the network.
  */
 export async function readDownloadChapter(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   chapterId: ChapterId,
 ): Promise<DownloadChapterSource | undefined> {
   const chapter = await getChapter(db, chapterId);
@@ -24,7 +25,7 @@ export async function readDownloadChapter(
  * its request gate) and returns the chapter with its pages persisted.
  */
 export async function loadDownloadChapter(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   chapterId: ChapterId,
   signal?: AbortSignal,
 ): Promise<DownloadChapterSource | undefined> {

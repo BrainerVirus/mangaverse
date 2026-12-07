@@ -55,6 +55,49 @@ async function seededProfile(): Promise<string> {
   return directory;
 }
 
+/** The seeded profile plus two locally stored chapters of the first title. */
+async function seededReaderChaptersProfile(): Promise<{
+  directory: string;
+  titleId: string;
+  firstChapter: string;
+  secondChapter: string;
+}> {
+  const directory = await seededProfile();
+  const database = new DatabaseSync(join(directory, DATABASE), { readOnly: true });
+  const identity = database
+    .prepare('SELECT id FROM manga_identities WHERE canonical_title = ?')
+    .get(TITLES[0]) as { id: string } | undefined;
+  const mapping = database
+    .prepare('SELECT id FROM manga_provider_mappings WHERE manga_id = ?')
+    .get(identity?.id) as { id: string } | undefined;
+  database.close();
+  if (identity === undefined || mapping === undefined) {
+    throw new Error('Cannot find the seeded title or its provider mapping.');
+  }
+  const host = await import(pathToFileURL(join(dbPackageRoot, 'dist/host/index.js')).href);
+  const db = await import(pathToFileURL(join(dbPackageRoot, 'dist/index.js')).href);
+  const native = host.openNativeDatabase(join(directory, DATABASE));
+  const firstChapter = 'chapter-first';
+  const secondChapter = 'chapter-second';
+  for (const [chapterId, index] of [
+    [firstChapter, 1],
+    [secondChapter, 2],
+  ] as const) {
+    const written = await db.upsertChapterWithPages(native.db, {
+      chapterId,
+      mangaId: identity.id,
+      providerMappingId: mapping.id,
+      providerId: 'mangadex',
+      title: `Chapter ${index}`,
+      index,
+      pages: [],
+    });
+    if (!written.ok) throw new Error(written.error.message);
+  }
+  native.close();
+  return { directory, titleId: identity.id, firstChapter, secondChapter };
+}
+
 async function launch(userDataDir: string): Promise<{ app: ElectronApplication; first: Page }> {
   if (!existsSync(join(desktopRoot, 'dist/renderer/index.html'))) {
     throw new Error('Build the desktop app first: pnpm --filter @app/desktop build');
@@ -260,6 +303,57 @@ test('two windows patch reader settings without lost edits, reset independently,
     'Title override: Inherits global',
   );
   expect(storedReaderSettings(userDataDir, 'global')).toBeUndefined();
+  await app.close();
+});
+
+test('two windows: settings survive close/reopen and apply to the next chapter', async () => {
+  test.setTimeout(90_000);
+  const { directory, titleId, firstChapter, secondChapter } = await seededReaderChaptersProfile();
+  const { app, first } = await launch(directory);
+  const second = await secondWindow(app);
+  const globalUrl = 'app://app/settings/reader';
+  const titleUrl = (chapter: string) =>
+    `${globalUrl}?title=${encodeURIComponent(titleId)}&chapter=${chapter}`;
+
+  await Promise.all([first.goto(globalUrl), second.goto(titleUrl(firstChapter))]);
+  // One window edits the global defaults, the other a title override while reading chapter 1.
+  const preload = first.getByRole('slider', { name: 'Preload ahead' });
+  await expect(preload).toHaveValue('4');
+  await preload.fill('7');
+  await preload.blur();
+  await second.getByRole('combobox', { name: 'Reading mode', exact: true }).click();
+  await second.getByRole('option', { name: 'Right to left', exact: true }).click();
+  await expect
+    .poll(() => storedReaderSettings(directory, 'global'))
+    .toMatchObject({ preloadAhead: 7 });
+  await expect
+    .poll(() => storedReaderSettings(directory, `title:${titleId}`))
+    .toEqual({ readingMode: 'rtl' });
+
+  // Close that window, then reopen at the NEXT chapter: the title override and the inherited
+  // global default are both effective there, so neither lived only in the closed renderer.
+  await second.close();
+  const reopened = await openOwnedWindow(app, titleUrl(secondChapter));
+  await expect(reopened.getByRole('group', { name: 'Reading mode values' })).toContainText(
+    'Title override: Right to left',
+  );
+  await expect(reopened.getByRole('group', { name: 'Reading mode values' })).toContainText(
+    'Effective: Right to left',
+  );
+  await expect(reopened.getByRole('group', { name: 'Preload ahead values' })).toContainText(
+    'Effective: 7 pages',
+  );
+  await expect(reopened.getByRole('slider', { name: 'Preload ahead' })).toHaveValue('7');
+  expect(storedReaderSettings(directory, 'global')).toMatchObject({ preloadAhead: 7 });
+  expect(storedReaderSettings(directory, `title:${titleId}`)).toEqual({ readingMode: 'rtl' });
+
+  // Resetting the title keeps the global default, and the next chapter falls back to it.
+  await reopened.getByRole('button', { name: 'Reset title settings' }).click();
+  await expect.poll(() => storedReaderSettings(directory, `title:${titleId}`)).toBeUndefined();
+  await expect(reopened.getByRole('group', { name: 'Reading mode values' })).toContainText(
+    'Title override: Inherits global',
+  );
+  expect(storedReaderSettings(directory, 'global')).toMatchObject({ preloadAhead: 7 });
   await app.close();
 });
 

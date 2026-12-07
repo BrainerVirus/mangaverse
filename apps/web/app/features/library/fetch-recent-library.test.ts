@@ -10,8 +10,8 @@ import {
   upsertChapterReadState,
   upsertChapterWithPages,
   type AppDrizzleDb,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import { toChapterId, toProviderId } from '@app/shared';
 import { fetchRecentLibrary, RECENT_LIBRARY_LIMIT } from './fetch-recent-library.js';
 

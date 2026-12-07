@@ -1,4 +1,4 @@
-import type { SearchHistoryEntry } from '@app/db';
+import type { SearchHistoryEntry } from '@/data/search-repository';
 import type { ContentRating, MangaIdentity } from '@app/shared';
 
 export type SearchSort = 'relevance' | 'title' | 'latest';

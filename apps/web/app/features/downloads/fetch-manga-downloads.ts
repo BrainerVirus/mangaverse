@@ -1,12 +1,12 @@
-import type { AppDrizzleDb } from '@app/db';
-import { listDownloadsForManga } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import { listDownloadsForManga } from '@/data/downloads-repository';
 import type { MangaId } from '@app/shared';
 
 import type { ChapterDownloadState } from './types.js';
 
 /** One title's download rows, shaped for the chapter list. */
 export async function fetchMangaDownloads(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
 ): Promise<ChapterDownloadState[]> {
   const rows = await listDownloadsForManga(db, mangaId);

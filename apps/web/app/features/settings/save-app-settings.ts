@@ -1,10 +1,10 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import { upsertAppSettings } from '@/data/settings-repository';
 import type { AppResult, AppSettings } from '@app/shared';
 
 export async function saveAppSettings(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   settings: AppSettings,
 ): Promise<AppResult<void>> {
-  const { upsertAppSettings } = await import('@app/db');
   return upsertAppSettings(db, settings);
 }

@@ -19,7 +19,7 @@ import {
   PageHeader,
 } from '@app/design-system';
 import { formatCacheBytes } from '@app/cache';
-import type { DownloadStatus } from '@app/db';
+import type { DownloadStatus } from '@/data/downloads-repository';
 import type { PlatformCapabilities } from '@app/platform';
 import { useState } from 'react';
 

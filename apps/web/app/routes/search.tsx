@@ -10,8 +10,8 @@ import {
   type SearchProviderResult,
   type SearchViewState,
 } from '@/features/search';
-import { removeSavedSearch, upsertSavedSearch } from '@app/db/browser';
-import type { SavedSearchEntry } from '@app/db';
+import { removeSavedSearch, upsertSavedSearch } from '@/data/search-repository';
+import type { SavedSearchEntry } from '@/data/search-repository';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { failureMessage } from '../lib/app-feedback.js';
 import {

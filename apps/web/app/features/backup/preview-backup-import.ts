@@ -1,9 +1,10 @@
-import type { AppDrizzleDb, RestorePreviewReport } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import type { RestorePreviewReport } from '@/data/backup-repository';
 
 import { validateBackupThemeColors } from './validate-backup-themes.js';
 
 export async function previewBackupImport(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   input: unknown,
 ): Promise<RestorePreviewReport> {
   const themeIssues = validateBackupThemeColors(input);
@@ -24,6 +25,6 @@ export async function previewBackupImport(
       },
     };
   }
-  const { previewBackupRestore } = await import('@app/db');
+  const { previewBackupRestore } = await import('@/data/backup-repository');
   return previewBackupRestore(db, input);
 }

@@ -18,7 +18,7 @@ import {
   SelectValue,
   SettingsSection,
 } from '@app/design-system';
-import type { MergePreview, UnmergeMappingPreview } from '@app/db';
+import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import {
   libraryStatusLabel,
   providerDisplayName,

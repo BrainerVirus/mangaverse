@@ -1,11 +1,12 @@
-import type { AppDrizzleDb, DownloadRecord, DownloadStatus } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import type { DownloadRecord, DownloadStatus } from '@/data/downloads-repository';
 import {
   getDownload,
   listActiveDownloads,
   removeDownload,
   updateDownloadState,
   upsertDownload,
-} from '@app/db';
+} from '@/data/downloads-repository';
 import {
   CACHE_RETENTION_DOWNLOAD,
   listCachedChapterPageIndexes,
@@ -25,7 +26,7 @@ export interface DownloadChapterSource {
 }
 
 export interface DownloadEngineDeps {
-  readonly db: AppDrizzleDb;
+  readonly db: LocalDataHandle;
   readonly adapter: PlatformAdapter;
   /** A plain local read: queueing must not touch the network. */
   readChapter: (chapterId: ChapterId) => Promise<DownloadChapterSource | undefined>;

@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { AppResult } from '@app/shared';
 import { err, ok } from '@app/shared';
 
@@ -7,7 +7,7 @@ import { validateOnboardingState } from './onboarding-state.js';
 import type { OnboardingState } from './types.js';
 
 export async function saveOnboardingState(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   state: OnboardingState,
 ): Promise<AppResult<void>> {
   const parsed = validateOnboardingState(state);
@@ -15,7 +15,7 @@ export async function saveOnboardingState(
     return err(parsed.error);
   }
 
-  const { upsertAppSetting } = await import('@app/db');
+  const { upsertAppSetting } = await import('@/data/onboarding-repository');
   await upsertAppSetting(db, ONBOARDING_STORAGE_KEY, parsed.value);
   return ok(undefined);
 }

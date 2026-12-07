@@ -5,8 +5,8 @@ import {
   addLibraryEntry,
   createLibraryCategory,
   createMangaIdentityWithInitialMapping,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import { toProviderId } from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE } from './view-state.js';
 import { fetchLibraryPage } from './fetch-library-page.js';

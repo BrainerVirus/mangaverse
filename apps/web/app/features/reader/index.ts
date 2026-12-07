@@ -1,11 +1,11 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { PageSource, ProgressStore } from '@app/reader/core';
 import { fetchReaderPage } from './data/fetch-reader-page.js';
 import { persistReaderProgress } from './data/persist-reader-progress.js';
 
 export { persistReaderProgress } from './data/persist-reader-progress.js';
 
-export function createReaderDataPorts(db: AppDrizzleDb): {
+export function createReaderDataPorts(db: LocalDataHandle): {
   readonly pageSource: PageSource;
   readonly progressStore: ProgressStore;
 } {
