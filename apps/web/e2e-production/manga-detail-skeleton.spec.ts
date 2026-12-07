@@ -38,5 +38,9 @@ test('Given a title that is still loading, When it arrives, Then Back and the he
   expect(Math.abs(after.back!.y - before.back!.y)).toBeLessThan(1);
   expect(Math.abs(after.back!.x - before.back!.x)).toBeLessThan(1);
   expect(Math.abs(after.action!.y - before.action!.y)).toBeLessThan(2);
-  expect(Math.abs(after.action!.x - before.action!.x)).toBeLessThan(4);
+  // The actions block is the row's right-aligned item: its right edge is anchored, while the
+  // left edge moves with the label/icon widths the skeleton cannot know.
+  expect(
+    Math.abs(after.action!.x + after.action!.width - (before.action!.x + before.action!.width)),
+  ).toBeLessThan(4);
 });
