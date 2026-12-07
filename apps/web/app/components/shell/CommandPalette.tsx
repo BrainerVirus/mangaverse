@@ -1,19 +1,15 @@
-// File-level because react-doctor's own `react-doctor-disable-next-line` for the same kept
-// decision needs the line directly above `role="dialog"` (ruling mvd4xjfd): <dialog> moves this
-// overlay into the top layer and adds its own open state plus UA max-width/centering, so it is
-// not equivalent to this hand-rolled palette; role + aria-modal is the accessible equivalent.
-// oxlint-disable jsx-a11y/prefer-tag-over-role
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import {
   Command,
+  CommandDialog,
   CommandInput,
   CommandList,
   CommandEmpty,
   CommandGroup,
+  CommandGroupLabel,
   CommandItem,
-  useFocusTrap,
 } from '@app/design-system';
 import {
   commandPaletteEnter,
@@ -164,14 +160,16 @@ function useBuiltInCommands() {
 export function CommandPalette() {
   const deviceLayout = useLayoutStore((s) => s.deviceLayout);
   const { runtime } = usePlatform();
-  const { isOpen, query, selectedIndex, close, setQuery, moveSelection, setSelectedIndex } =
-    useCommandPaletteStore();
+  const isOpen = useCommandPaletteStore((s) => s.isOpen);
+  const query = useCommandPaletteStore((s) => s.query);
+  const close = useCommandPaletteStore((s) => s.close);
+  const setQuery = useCommandPaletteStore((s) => s.setQuery);
   const reducedMotion = useReducedMotion();
+  // The dialog stays open (focus trapped, page inert) until the exit tween
+  // ends; `isOpen` is the request, `rendered` what the dialog shows.
   const [rendered, setRendered] = useState(isOpen);
-  const scopeRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useBuiltInCommands();
   const isDesktop = deviceLayout === 'desktop' || runtime === 'electron';
@@ -182,26 +180,6 @@ export function CommandPalette() {
   if (isOpen && !rendered) {
     setRendered(true);
   }
-
-  // Escape must close the palette from anywhere: the input's own handler only
-  // fires once it holds focus, and focus lands a frame after the palette opens.
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: a window-level keydown subscription is a true external-system boundary; it must exist for the whole open window, not for the life of the focused input.
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        close();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
-  }, [isOpen, close]);
-
-  // Focus must land in the field the user is about to type into, from the
-  // shortcut and from the sidebar button alike, and Tab must not walk into the
-  // page behind the palette. The trap focuses the first tabbable child (the
-  // input) in the same commit and restores the opener's focus on close.
-  useFocusTrap(panelRef, isOpen && rendered);
 
   useGSAP(
     () => {
@@ -217,117 +195,72 @@ export function CommandPalette() {
         onComplete: () => setRendered(false),
       });
     },
-    { scope: scopeRef, dependencies: [isOpen, rendered, reducedMotion] },
+    { dependencies: [isOpen, rendered, reducedMotion] },
   );
 
   const results = [
     ...registry.search(query),
     ...localCommands.filter((command) => commandMatchesQuery(command, query)),
   ];
+  // Grouping moves local-data sections (Recent) ahead of the settings they were
+  // registered after; the list renders, and arrows walk, this order.
   const grouped = groupCommandsBySection(results);
-  // Selection follows the rendered order, not registry order: grouping moves
-  // local-data sections (Recent) ahead of the settings they were registered after.
-  const renderedCommands = grouped.flatMap(([, commands]) => commands);
 
-  // Not memoized on purpose: `results` is rebuilt every render, so a manual
-  // dependency list cannot be preserved (react/preserve-manual-memoization),
-  // and nothing memoized consumes this handler.
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-      return;
-    }
-    const maxIndex = Math.max(0, renderedCommands.length - 1);
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      moveSelection(1, maxIndex);
-    }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      moveSelection(-1, maxIndex);
-    }
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const cmd = renderedCommands[selectedIndex];
-      if (cmd) {
-        cmd.handler();
-        close();
-      }
-    }
+  // A command runs from Enter, a press or an agent's `run`, by its id.
+  const runCommand = (id: string) => {
+    const command = results.find((candidate) => candidate.id === id);
+    if (command === undefined) return;
+    command.handler();
+    close();
+  };
+
+  // An agent's `setQuery` with a command's exact label arrives as that
+  // command's value (the SDK agent resolves labels to values for every
+  // action). Show the label instead, so the field reads, and filters, as if
+  // the text had been typed.
+  const changeQuery = (next: string) => {
+    const named = [...registry.list(), ...localCommands].find((candidate) => candidate.id === next);
+    setQuery(named === undefined ? next : named.label);
   };
 
   if (!isDesktop) return null;
 
   return (
-    <div ref={scopeRef}>
-      {rendered ? (
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the overlay is the palette's single keyboard scope: Arrow/Enter/Escape must work from anywhere inside it (input, items, backdrop). The input must not bind the handler again -- its keydown already bubbles here, and binding both fired every moveSelection twice
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center px-4 palette-top"
-          // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- ruling mvd4xjfd (same keep as the file-level jsx-a11y/prefer-tag-over-role disable above): <dialog> would move this overlay into the top layer and bring its own open state, Escape handling and UA max-width/centering, duplicating the palette's GSAP enter/exit; role + aria-modal is the accessible equivalent.
-          role="dialog"
-          aria-modal="true"
-          aria-label="Command palette"
-          onKeyDown={handleKeyDown}
-        >
-          <div
-            ref={backdropRef}
-            className="fixed inset-0 glass-scrim"
-            onClick={close}
-            aria-hidden="true"
-          />
-          <Command ref={panelRef} className="relative z-10 w-full max-w-xl" tabIndex={-1}>
-            <div className="flex items-center border-b border-border px-3">
-              <CommandInput
-                ref={inputRef}
-                placeholder="Search commands…"
-                aria-label="Search commands"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setSelectedIndex(0);
-                }}
-              />
-            </div>
-            <CommandList>
-              {results.length === 0 ? (
-                <CommandEmpty>No commands found.</CommandEmpty>
-              ) : (
-                grouped.map(([section, cmds]) => (
-                  <CommandGroup key={section}>
-                    <div className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {section}
-                    </div>
-                    {cmds.map((cmd) => {
-                      const globalIndex = renderedCommands.indexOf(cmd);
-                      const selected = globalIndex === selectedIndex;
-                      return (
-                        <CommandItem
-                          key={cmd.id}
-                          data-selected={selected}
-                          aria-selected={selected}
-                          onMouseEnter={() => setSelectedIndex(globalIndex)}
-                          onClick={() => {
-                            cmd.handler();
-                            close();
-                          }}
-                          onSelect={() => {
-                            cmd.handler();
-                            close();
-                          }}
-                        >
-                          {cmd.label}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                ))
-              )}
-            </CommandList>
-          </Command>
+    <CommandDialog
+      open={rendered}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      aria-label="Command palette"
+      backdropRef={backdropRef}
+    >
+      <Command
+        ref={panelRef}
+        aria-label="Commands"
+        query={query}
+        onQueryChange={changeQuery}
+        // The registry already filtered by label and keywords; the list shows
+        // exactly what it rendered, in section order.
+        filter={false}
+        onAction={runCommand}
+      >
+        <div className="flex items-center border-b border-border px-3">
+          <CommandInput placeholder="Search commands…" aria-label="Search commands" />
         </div>
-      ) : null}
-    </div>
+        <CommandEmpty>No commands found.</CommandEmpty>
+        <CommandList aria-label="Commands">
+          {grouped.map(([section, commands]) => (
+            <CommandGroup key={section}>
+              <CommandGroupLabel>{section}</CommandGroupLabel>
+              {commands.map((command) => (
+                <CommandItem key={command.id} value={command.id} label={command.label}>
+                  {command.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </Command>
+    </CommandDialog>
   );
 }

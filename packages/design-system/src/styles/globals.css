@@ -617,8 +617,11 @@
   }
 }
 
-@utility palette-top {
-  padding-top: 12vh;
+/* The command palette sits 12vh below the top edge. A position, not padding:
+   the top-layer dialog box must end where the panel does, so a press above
+   the panel lands on the scrim and closes it. */
+@utility palette-inset {
+  top: 12vh;
 }
 
 @utility keycap-text {

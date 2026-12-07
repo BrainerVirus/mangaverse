@@ -108,10 +108,7 @@ for (const { name, url } of [{ name: 'Settings', url: /\/settings$/ }, ...ADVANC
     const palette = await openCommandPalette(page);
 
     await page.getByLabel('Search commands').fill(name);
-    await palette
-      .getByRole('listitem')
-      .filter({ hasText: new RegExp(`^${name}$`) })
-      .click();
+    await palette.getByRole('option', { name: new RegExp(`^${name}$`) }).click();
 
     await expect(page).toHaveURL(url, { timeout: 20_000 });
     await expect(palette).toBeHidden();

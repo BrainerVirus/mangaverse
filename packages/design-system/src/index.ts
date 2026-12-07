@@ -36,7 +36,9 @@ export {
   CommandList,
   CommandEmpty,
   CommandGroup,
+  CommandGroupLabel,
   CommandItem,
+  CommandDialog,
 } from './components/ui/command.js';
 export { Badge } from './components/ui/badge.js';
 export { Skeleton } from './components/ui/skeleton.js';

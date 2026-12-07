@@ -121,7 +121,7 @@ test.describe('themed scrollbars', () => {
       if (!(await palette.isVisible())) await page.keyboard.press('ControlOrMeta+k');
       await expect(palette).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
-    const list = palette.locator('ul').first();
+    const list = palette.getByRole('listbox', { name: 'Commands' });
     const nested = await list.evaluate((element) => {
       const style = getComputedStyle(element);
       return {

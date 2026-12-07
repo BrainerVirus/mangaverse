@@ -70,12 +70,6 @@ vi.mock('@app/design-system', async (importOriginal) => {
     SheetHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     SheetTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     SheetDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    Command: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    CommandInput: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-    CommandList: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    CommandEmpty: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    CommandGroup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    CommandItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     cn: (...args: (string | undefined)[]) => args.filter(Boolean).join(' '),
   };
 });
@@ -85,7 +79,7 @@ describe('ShellProviders', () => {
   let root: Root;
 
   beforeEach(() => {
-    useCommandPaletteStore.setState({ isOpen: false, query: '', selectedIndex: 0 });
+    useCommandPaletteStore.setState({ isOpen: false, query: '' });
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);

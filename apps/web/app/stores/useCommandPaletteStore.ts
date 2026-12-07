@@ -3,7 +3,6 @@ import { create } from 'zustand';
 interface CommandPaletteState {
   isOpen: boolean;
   query: string;
-  selectedIndex: number;
 }
 
 interface CommandPaletteActions {
@@ -11,23 +10,17 @@ interface CommandPaletteActions {
   close: () => void;
   toggle: () => void;
   setQuery: (q: string) => void;
-  setSelectedIndex: (idx: number) => void;
-  moveSelection: (delta: number, maxIndex?: number) => void;
 }
 
 type CommandPaletteStore = CommandPaletteState & CommandPaletteActions;
 
+// The highlighted command is the command behavior's own state (arrow keys,
+// pointer, typing); the store holds only what the shell drives from outside.
 export const useCommandPaletteStore = create<CommandPaletteStore>((set) => ({
   isOpen: false,
   query: '',
-  selectedIndex: 0,
   open: () => set({ isOpen: true }),
-  close: () => set({ isOpen: false, query: '', selectedIndex: 0 }),
+  close: () => set({ isOpen: false, query: '' }),
   toggle: () => set((state) => ({ isOpen: !state.isOpen })),
   setQuery: (q) => set({ query: q }),
-  setSelectedIndex: (idx) => set({ selectedIndex: idx }),
-  moveSelection: (delta, maxIndex) =>
-    set((state) => ({
-      selectedIndex: Math.max(0, Math.min(state.selectedIndex + delta, maxIndex ?? Infinity)),
-    })),
 }));

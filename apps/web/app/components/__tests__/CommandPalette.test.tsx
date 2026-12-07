@@ -1,357 +1,245 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { createRoot, type Root } from 'react-dom/client';
-import { act } from 'react';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 import { ThemeProvider } from '@/providers/theme-provider.js';
+import { PlatformProvider } from '@/providers/platform-provider.js';
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
+import { useLayoutStore } from '@/stores/useLayoutStore';
+import type { Command as PaletteCommand } from '../shell/CommandRegistry.js';
+import { CommandPalette } from '../shell/CommandPalette.js';
 
-const storeState = vi.hoisted(() => ({
-  layout: { deviceLayout: 'desktop' },
-  palette: {
-    isOpen: false,
-    query: '',
-    selectedIndex: 0,
-    close: vi.fn<() => void>(),
-    setQuery: vi.fn<(query: string) => void>(),
-    moveSelection: vi.fn<(delta: number, maxIndex?: number) => void>(),
-    setSelectedIndex: vi.fn<(index: number) => void>(),
-  },
-}));
-
-const navigateMock = vi.hoisted(() => vi.fn<(options: unknown) => void>());
-
-const sourceState = vi.hoisted(() => ({
-  commands: [] as Array<{
-    id: string;
-    label: string;
-    section: string;
-    keywords?: string[];
-    handler: () => void;
-  }>,
-}));
-
-vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => navigateMock,
-}));
-
+// The one seam: local commands come from the library and provider queries,
+// which need the local database. Everything else here is the shipped code:
+// the design-system Command on the UI SDK, the store, GSAP and the router.
+const local = vi.hoisted(() => ({ commands: [] as PaletteCommand[] }));
 vi.mock('../shell/useLocalCommands.js', () => ({
-  useLocalCommands: () => sourceState.commands,
+  useLocalCommands: () => local.commands,
 }));
 
-vi.mock('@app/design-system', () => ({
-  useFocusTrap: () => {},
-  Command: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  CommandInput: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-  CommandList: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  CommandEmpty: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  CommandGroup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  CommandItem: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-}));
+function Opener() {
+  const open = useCommandPaletteStore((state) => state.open);
+  return (
+    <button type="button" onClick={open}>
+      Open palette
+    </button>
+  );
+}
 
-vi.mock('../../stores/useLayoutStore', () => ({
-  useLayoutStore: (selector?: (state: typeof storeState.layout) => unknown) =>
-    selector ? selector(storeState.layout) : storeState.layout,
-}));
+async function renderShell() {
+  const root = createRootRoute({
+    component: () => (
+      <ThemeProvider>
+        <PlatformProvider>
+          <Opener />
+          <CommandPalette />
+        </PlatformProvider>
+      </ThemeProvider>
+    ),
+  });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ['/library'] }),
+  });
+  await act(async () => {
+    render(<RouterProvider router={router as never} />);
+    await router.load();
+  });
+  return router;
+}
 
-vi.mock('../../stores/useCommandPaletteStore', () => ({
-  useCommandPaletteStore: () => storeState.palette,
-}));
+async function openFromButton() {
+  const opener = screen.getByRole('button', { name: 'Open palette' });
+  opener.focus();
+  await act(async () => {
+    fireEvent.click(opener);
+  });
+  const palette = await screen.findByRole('dialog', { name: 'Command palette' });
+  const search = within(palette).getByRole('combobox', { name: 'Search commands' });
+  await waitFor(() => expect(search).toHaveFocus());
+  return { opener, palette, search };
+}
 
-vi.mock('../../providers/platform-provider.js', () => ({
-  usePlatform: () => ({ capabilities: {}, runtime: 'web' as const }),
-}));
+const highlighted = (palette: HTMLElement) =>
+  palette.querySelector('[data-slot="command-item"][data-highlighted]')?.textContent;
 
-vi.mock('@app/design-system/motion', () => ({
-  useReducedMotion: () => false,
-  commandPaletteEnter: vi.fn<(...args: unknown[]) => unknown>(),
-  commandPaletteExit: vi.fn<(...args: unknown[]) => unknown>(),
-}));
+const optionLabels = (palette: HTMLElement) =>
+  within(palette)
+    .queryAllByRole('option')
+    .map((option) => option.textContent);
 
-vi.mock('@gsap/react', () => ({
-  useGSAP: (callback: () => void) => callback(),
-}));
+async function type(search: HTMLElement, text: string) {
+  await act(async () => {
+    fireEvent.change(search, { target: { value: text } });
+  });
+}
 
-Object.defineProperty(globalThis, 'localStorage', {
-  value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-  writable: true,
-});
-
-function renderWithProviders(ui: React.ReactElement) {
-  return renderToString(<ThemeProvider>{ui}</ThemeProvider>);
+async function press(search: HTMLElement, key: string) {
+  await act(async () => {
+    fireEvent.keyDown(search, { key });
+  });
 }
 
 describe('CommandPalette', () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
   beforeEach(() => {
-    storeState.layout.deviceLayout = 'desktop';
-    storeState.palette.isOpen = false;
-    storeState.palette.query = '';
-    storeState.palette.selectedIndex = 0;
-    storeState.palette.close.mockClear();
-    storeState.palette.setQuery.mockClear();
-    storeState.palette.moveSelection.mockClear();
-    // Mirrors the real store's functional set, so a keydown handler that fires
-    // twice shows up as a two-item jump instead of an invisible second call.
-    storeState.palette.moveSelection.mockImplementation((delta, maxIndex) => {
-      storeState.palette.selectedIndex = Math.max(
-        0,
-        Math.min(storeState.palette.selectedIndex + delta, maxIndex ?? Infinity),
-      );
-    });
-    storeState.palette.setSelectedIndex.mockClear();
-    navigateMock.mockClear();
-    sourceState.commands = [];
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
+    setInAppReducedMotionPreference(true);
+    useLayoutStore.setState({ deviceLayout: 'desktop' });
+    useCommandPaletteStore.setState({ isOpen: false, query: '' });
+    local.commands = [];
   });
 
   afterEach(() => {
-    act(() => {
-      root.unmount();
-    });
-    container.remove();
+    setInAppReducedMotionPreference(false);
   });
 
-  it('does not render when closed', async () => {
-    storeState.palette.isOpen = false;
-    storeState.layout.deviceLayout = 'desktop';
-    const { CommandPalette } = await import('../shell/CommandPalette.js');
-    const html = renderWithProviders(<CommandPalette />);
-    expect(html).not.toContain('Type a command');
-  });
-
-  it('does not render on mobile even when open', async () => {
-    storeState.palette.isOpen = true;
-    storeState.layout.deviceLayout = 'mobile';
-    const { CommandPalette } = await import('../shell/CommandPalette.js');
-    const html = renderWithProviders(<CommandPalette />);
-    expect(html).not.toContain('Type a command');
-  });
-
-  it('renders the command input when open on desktop', async () => {
-    storeState.palette.isOpen = true;
-    storeState.palette.query = '';
-    storeState.palette.selectedIndex = 0;
-    storeState.layout.deviceLayout = 'desktop';
-    const { CommandPalette } = await import('../shell/CommandPalette.js');
-    const html = renderWithProviders(<CommandPalette />);
-    expect(html).toContain('Search commands');
-  });
-
-  const openPalette = async (query = '') => {
-    storeState.palette.isOpen = true;
-    storeState.palette.query = query;
-    storeState.palette.selectedIndex = 0;
-    storeState.layout.deviceLayout = 'desktop';
-    const { CommandPalette } = await import('../shell/CommandPalette.js');
-
-    const render = async () => {
-      await act(async () => {
-        root.render(
-          <ThemeProvider>
-            <CommandPalette />
-          </ThemeProvider>,
-        );
-      });
-    };
-    await render();
-    // The built-in commands register in an effect and the mocked store never
-    // notifies, so render once more for `registry.search` to see them.
-    await render();
-    return { render };
-  };
-
-  it('uses the shared scrim utility while open', async () => {
-    await openPalette();
-    expect(container.querySelector('.glass-scrim')).toBeTruthy();
-  });
-
-  it('closes on Escape and moves selection with arrow keys', async () => {
-    await openPalette();
-
-    const overlay = container.querySelector('.fixed.inset-0');
-    expect(overlay).toBeTruthy();
-
-    await act(async () => {
-      overlay?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    });
-    expect(storeState.palette.moveSelection).toHaveBeenCalledWith(1, expect.any(Number));
-
-    await act(async () => {
-      overlay?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    });
-    expect(storeState.palette.close).toHaveBeenCalled();
-  });
-
-  it('moves the selection by one item per arrow key while the input holds focus', async () => {
-    await openPalette();
-
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search commands"]');
-    expect(input).toBeTruthy();
-    input?.focus();
-
-    await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    });
-    expect(storeState.palette.selectedIndex).toBe(1);
-
-    await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    });
-    expect(storeState.palette.selectedIndex).toBe(0);
-  });
-
-  it('closes once on Enter while the input holds focus', async () => {
-    await openPalette();
-
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search commands"]');
-    input?.focus();
-
-    await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    });
-    expect(storeState.palette.close).toHaveBeenCalledTimes(1);
-  });
-
-  it('orders navigation before local data and settings groups', async () => {
-    sourceState.commands = [
-      {
-        id: 'recent-manga:test',
-        label: 'Open Test Manga',
-        section: 'Recent',
-        handler: vi.fn<() => void>(),
-      },
-    ];
-    await openPalette();
-
-    const text = container.textContent;
-    const navigation = text.indexOf('Go to Discover');
-    const recent = text.indexOf('Open Test Manga');
-    const settings = text.indexOf('Reader settings');
-    expect(navigation).toBeGreaterThanOrEqual(0);
-    expect(recent).toBeGreaterThan(navigation);
-    expect(settings).toBeGreaterThan(recent);
-  });
-
-  it('selects and runs the first displayed row, not the first registry result', async () => {
-    const handler = vi.fn<() => void>();
-    sourceState.commands = [
-      {
-        id: 'recent-continue',
-        label: 'Continue reading Read Me',
-        section: 'Recent',
-        handler,
-      },
-    ];
-    await openPalette('read');
-
-    const items = [...container.querySelectorAll('[data-selected]')];
-    expect(items[0]?.textContent).toBe('Continue reading Read Me');
-    expect(container.querySelector('[data-selected="true"]')?.textContent).toBe(
-      'Continue reading Read Me',
+  it('Given the palette is closed, When the shell renders on the server, Then no palette markup is sent', () => {
+    const html = renderToString(
+      <ThemeProvider>
+        <PlatformProvider>
+          <CommandPalette />
+        </PlatformProvider>
+      </ThemeProvider>,
     );
+    expect(html).not.toContain('Search commands');
+  });
 
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search commands"]');
-    input?.focus();
+  it('Given a mobile layout, When the palette is asked to open, Then nothing renders', async () => {
+    useLayoutStore.setState({ deviceLayout: 'mobile' });
+    await renderShell();
     await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      useCommandPaletteStore.getState().open();
     });
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
+  });
+
+  it('Given the palette opens, Then the search field holds focus and sections come in order, local Recent between Navigation and Settings', async () => {
+    local.commands = [
+      { id: 'recent-manga:test', label: 'Open Test Manga', section: 'Recent', handler: () => {} },
+    ];
+    await renderShell();
+    const { palette } = await openFromButton();
+
+    const sections = within(palette)
+      .getAllByRole('group')
+      .map((group) => group.firstElementChild?.textContent);
+    expect(sections).toEqual(['Navigation', 'Recent', 'Settings', 'Advanced', 'Extensions', 'App']);
+    expect(highlighted(palette)).toBe('Go to Discover');
+  });
+
+  it('Given typed text, Then the registry filter decides by label and keyword, and the first shown row is highlighted', async () => {
+    await renderShell();
+    const { palette, search } = await openFromButton();
+
+    await type(search, 'cache');
+    expect(optionLabels(palette)).toEqual(['Storage']);
+    await waitFor(() => expect(highlighted(palette)).toBe('Storage'));
+
+    await type(search, 'zzzz');
+    expect(optionLabels(palette)).toEqual([]);
+    expect(within(palette).getByText('No commands found.')).toBeVisible();
+  });
+
+  it('Given the query matches a local command first, When Enter is pressed, Then that command runs, not a registry one, and the palette closes', async () => {
+    const handler = vi.fn<() => void>();
+    local.commands = [
+      { id: 'recent-continue', label: 'Continue reading Read Me', section: 'Recent', handler },
+    ];
+    const router = await renderShell();
+    const { palette, search } = await openFromButton();
+
+    await type(search, 'read');
+    expect(optionLabels(palette)[0]).toBe('Continue reading Read Me');
+    await waitFor(() => expect(highlighted(palette)).toBe('Continue reading Read Me'));
+    await press(search, 'Enter');
 
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(navigateMock).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/library');
+    expect(useCommandPaletteStore.getState()).toMatchObject({ isOpen: false, query: '' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('moves through displayed order on ArrowDown with an empty query', async () => {
+  it('Given an empty query, When ArrowDown walks the rows, Then it follows the shown order into Recent and Enter runs that row', async () => {
     const handler = vi.fn<() => void>();
-    sourceState.commands = [
-      {
-        id: 'recent-continue',
-        label: 'Continue reading Read Me',
-        section: 'Recent',
-        handler,
-      },
+    local.commands = [
+      { id: 'recent-continue', label: 'Continue reading Read Me', section: 'Recent', handler },
     ];
-    const { render } = await openPalette();
+    await renderShell();
+    const { palette, search } = await openFromButton();
 
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search commands"]');
-    input?.focus();
-    // Navigation has three rows; the fourth displayed row is the local Recent
-    // command, while the fourth registry result is the first Settings row.
-    await act(async () => {
-      for (let press = 0; press < 3; press++) {
-        input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      }
-    });
-    expect(storeState.palette.moveSelection).toHaveBeenCalledWith(
-      1,
-      container.querySelectorAll('[data-selected]').length - 1,
-    );
-    expect(storeState.palette.selectedIndex).toBe(3);
+    // Navigation has three rows; the fourth shown row is the local Recent one,
+    // while the fourth registered command is the first Settings row.
+    for (let step = 0; step < 3; step++) await press(search, 'ArrowDown');
+    expect(highlighted(palette)).toBe('Continue reading Read Me');
+    await press(search, 'ArrowUp');
+    expect(highlighted(palette)).toBe('Go to Search');
+    await press(search, 'ArrowDown');
+    await press(search, 'Enter');
 
-    // The mocked store does not notify subscribers; re-render to observe the
-    // selection the next Enter would run.
-    await render();
-    expect(container.querySelector('[data-selected="true"]')?.textContent).toBe(
-      'Continue reading Read Me',
-    );
-
-    await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    });
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  it('runs a local data command on Enter', async () => {
+  it('Given a settings shortcut, When Enter runs it, Then the router navigates there', async () => {
+    const router = await renderShell();
+    const { search } = await openFromButton();
+
+    await type(search, 'reader settings');
+    await press(search, 'Enter');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/reader'));
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false);
+  });
+
+  it('Given a shown command, When it is pressed, Then it runs once and the palette closes', async () => {
     const handler = vi.fn<() => void>();
-    sourceState.commands = [
+    local.commands = [
       { id: 'recent-manga:test', label: 'Open Test Manga', section: 'Recent', handler },
     ];
-    await openPalette('test manga');
+    await renderShell();
+    const { palette } = await openFromButton();
 
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search commands"]');
-    input?.focus();
     await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fireEvent.click(within(palette).getByRole('option', { name: 'Open Test Manga' }));
     });
 
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(storeState.palette.close).toHaveBeenCalledTimes(1);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false);
   });
 
-  it('navigates to a settings shortcut on Enter', async () => {
-    await openPalette('reader settings');
+  it('Given typed text, When Escape is pressed, Then the palette closes at once and focus returns to the opener', async () => {
+    await renderShell();
+    const { opener, search } = await openFromButton();
+    await type(search, 'theme');
 
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="Search commands"]');
-    input?.focus();
+    await press(search, 'Escape');
+
+    expect(useCommandPaletteStore.getState()).toMatchObject({ isOpen: false, query: '' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('Given motion is allowed, When the palette opens, Then the panel starts hidden and fades in; Given reduced motion, Then it is shown at once', async () => {
+    setInAppReducedMotionPreference(false);
+    await renderShell();
+    const { palette } = await openFromButton();
+    const panel = palette.querySelector<HTMLElement>('[data-glass-tier]')!;
+    expect(Number(panel.style.opacity)).toBeLessThan(1);
+    await waitFor(() => expect(panel.style.opacity).toBe('1'), { timeout: 2_000 });
+
     await act(async () => {
-      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      useCommandPaletteStore.getState().close();
     });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 2_000 });
 
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/reader' });
-  });
-
-  it('runs a command when its result is clicked', async () => {
-    const handler = vi.fn<() => void>();
-    sourceState.commands = [
-      { id: 'recent-manga:test', label: 'Open Test Manga', section: 'Recent', handler },
-    ];
-    await openPalette('test manga');
-
-    const item = [...container.querySelectorAll('div')].find(
-      (element) => element.textContent === 'Open Test Manga',
+    setInAppReducedMotionPreference(true);
+    const reopened = await openFromButton();
+    expect(reopened.palette.querySelector<HTMLElement>('[data-glass-tier]')!.style.opacity).toBe(
+      '1',
     );
-    expect(item).toBeTruthy();
-
-    await act(async () => {
-      item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(storeState.palette.close).toHaveBeenCalledTimes(1);
   });
 });
