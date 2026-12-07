@@ -32,6 +32,50 @@ test('Given the sidebar, Then it lists Browse and Manage and none of the Setting
   );
 });
 
+test('Given the collapsed rail, When a rail link takes keyboard focus, Then its tooltip opens on the right edge and Escape closes it', async ({
+  page,
+  quickOnboarding,
+}) => {
+  const sidebar = page.locator('aside');
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  // Hovering the rail expands it after a beat; park the pointer on the page.
+  await page.mouse.move(900, 400);
+  // The rail animates its width; measure once it has settled.
+  await expect
+    .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
+    .toBeLessThanOrEqual(60);
+  await expect(sidebar.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+
+  await sidebar.getByRole('link', { name: 'Library', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  const trigger = page.locator(':focus');
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveAttribute('data-side', 'right');
+  // The trigger keeps its own name, and the tooltip is tied to it.
+  const name = await trigger.getAttribute('aria-label');
+  await expect(tooltip).toHaveText(name ?? '');
+  await expect(trigger).toHaveAccessibleName(name ?? '');
+  const tooltipId = await tooltip.getAttribute('id');
+  const refs = `${(await trigger.getAttribute('aria-labelledby')) ?? ''} ${(await trigger.getAttribute('aria-describedby')) ?? ''}`;
+  expect(refs.split(/\s+/)).toContain(tooltipId);
+
+  const triggerBox = await trigger.boundingBox();
+  const tooltipBox = await tooltip.boundingBox();
+  if (triggerBox === null || tooltipBox === null) throw new Error('no layout');
+  // Beside the rail with a small gap, centred on the trigger.
+  expect(tooltipBox.x).toBeGreaterThanOrEqual(triggerBox.x + triggerBox.width);
+  expect(tooltipBox.x - (triggerBox.x + triggerBox.width)).toBeLessThanOrEqual(16);
+  expect(
+    Math.abs(tooltipBox.y + tooltipBox.height / 2 - (triggerBox.y + triggerBox.height / 2)),
+  ).toBeLessThanOrEqual(2);
+
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test.describe('mobile More menu', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
