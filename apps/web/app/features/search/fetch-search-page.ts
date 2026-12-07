@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import { filterMangaIdentitiesByQuery } from './filter-manga-identities.js';
 import { applySearchFilters } from './search-filters.js';
 import type { SearchPageData, SearchViewState } from './types.js';
@@ -6,11 +6,11 @@ import type { SearchPageData, SearchViewState } from './types.js';
 const RECENT_SEARCH_LIMIT = 8;
 
 export async function fetchSearchPage(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   viewState: SearchViewState,
   explicitContent = false,
 ): Promise<SearchPageData> {
-  const { listMangaIdentities, listSearchHistory } = await import('@app/db');
+  const { listMangaIdentities, listSearchHistory } = await import('@/data/search-repository');
 
   const [identities, recentSearches] = await Promise.all([
     listMangaIdentities(db),

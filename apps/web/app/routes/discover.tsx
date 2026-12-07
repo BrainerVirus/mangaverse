@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { z } from 'zod';
 import { classifyAppError } from '@app/shared';
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { MangaIdentity } from '@app/shared';
 import {
   DiscoverPage,
@@ -161,7 +161,7 @@ function describePageFailure(error: unknown): DiscoverPageFailure {
 
 /** Owns the expanded-section drill-down: its header, its paged query and load-more. */
 function useExpandedSection(
-  db: AppDrizzleDb | null,
+  db: LocalDataHandle | null,
   dbStatus: LocalDbStatus,
   expandedSection: ExpandedSection | null,
   meta: ExpandedSectionMeta | null,

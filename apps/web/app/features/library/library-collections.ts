@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
   createAppError,
   LIBRARY_PAGE_MAX,
@@ -84,13 +84,14 @@ type EntryEdit =
  * bulk bar used. A refusal throws, which rolls the optimistic rows back.
  */
 async function persistEntryEdits(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   updates: readonly {
     readonly original: ListedRow<LibraryItem>;
     readonly modified: ListedRow<LibraryItem>;
   }[],
 ): Promise<void> {
-  const { setLibraryEntriesFavorite, setLibraryEntriesStatus } = await import('@app/db');
+  const { setLibraryEntriesFavorite, setLibraryEntriesStatus } =
+    await import('@/data/library-repository');
   const groups = new Map<string, { edit: EntryEdit; ids: LibraryEntryId[] }>();
   const add = (edit: EntryEdit, id: LibraryEntryId) => {
     const key = `${edit.field}:${String(edit.value)}`;
@@ -140,7 +141,7 @@ interface DbCollections {
 }
 
 let scopes = 0;
-const cache = new WeakMap<AppDrizzleDb, DbCollections>();
+const cache = new WeakMap<LocalDataHandle, DbCollections>();
 
 /**
  * One set of collections per `db` and view; categories and providers are shared by every view.
@@ -148,7 +149,7 @@ const cache = new WeakMap<AppDrizzleDb, DbCollections>();
  * tab's snapshot on the web) starts fresh.
  */
 export function libraryCollections(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   viewState: LibraryViewState,
   subscribe: ChangeFeed,
 ): LibraryCollections {
@@ -212,7 +213,7 @@ export function libraryCollections(
       shared?.categories ??
       createHostListCollection<LibraryCategory>({
         id: `${scope}:categories`,
-        load: async () => (await import('@app/db')).listLibraryCategories(db),
+        load: async () => (await import('@/data/library-repository')).listLibraryCategories(db),
         keyOf: (category) => category.id,
         tables: ['categories'],
         subscribe,
@@ -222,7 +223,9 @@ export function libraryCollections(
       createHostListCollection<{ readonly id: ProviderId }>({
         id: `${scope}:providers`,
         load: async () =>
-          (await (await import('@app/db')).listLibraryProviderIds(db)).map((id) => ({ id })),
+          (await (await import('@/data/library-repository')).listLibraryProviderIds(db)).map(
+            (id) => ({ id }),
+          ),
         keyOf: (provider) => provider.id,
         tables: ['manga_provider_mappings', 'library_entries'],
         subscribe,

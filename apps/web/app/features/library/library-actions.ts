@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type {
   AppResult,
   CategoryId,
@@ -11,12 +11,12 @@ import { createAppError, err, ok } from '@app/shared';
 import type { LibraryOrganizationAction } from './types.js';
 
 export async function addMangaToLibrary(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
   status: LibraryStatus = 'planned',
   entryId?: LibraryEntryId,
 ): Promise<AppResult<LibraryEntryId>> {
-  const { addLibraryEntry } = await import('@app/db');
+  const { addLibraryEntry } = await import('@/data/library-repository');
   return addLibraryEntry(db, {
     mangaId,
     status,
@@ -25,10 +25,10 @@ export async function addMangaToLibrary(
 }
 
 export async function removeMangaFromLibrary(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
 ): Promise<AppResult<void>> {
-  const { getLibraryEntryForManga, removeLibraryEntry } = await import('@app/db');
+  const { getLibraryEntryForManga, removeLibraryEntry } = await import('@/data/library-repository');
   const entry = await getLibraryEntryForManga(db, mangaId);
   if (entry === undefined) {
     return err(
@@ -41,11 +41,12 @@ export async function removeMangaFromLibrary(
 }
 
 export async function setMangaFavorite(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
   favorite: boolean,
 ): Promise<AppResult<void>> {
-  const { getLibraryEntryForManga, setLibraryEntryFavorite } = await import('@app/db');
+  const { getLibraryEntryForManga, setLibraryEntryFavorite } =
+    await import('@/data/library-repository');
   const entry = await getLibraryEntryForManga(db, mangaId);
   if (entry === undefined) {
     return err(
@@ -58,12 +59,15 @@ export async function setMangaFavorite(
 
 /** Marks one chapter read or unread and reports the stored library unread count. */
 export async function setChapterRead(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
   chapterId: ChapterId,
   read: boolean,
 ): Promise<AppResult<number>> {
-  const { getChapter, getLibraryEntryForManga, setChapterCompleted } = await import('@app/db');
+  const [{ getChapter, setChapterCompleted }, { getLibraryEntryForManga }] = await Promise.all([
+    import('@/data/reader-repository'),
+    import('@/data/library-repository'),
+  ]);
   const chapter = await getChapter(db, chapterId);
   if (chapter === undefined || chapter.mangaId !== mangaId) {
     return err(
@@ -78,12 +82,12 @@ export async function setChapterRead(
 
 /** Marks every earlier chapter of the same source read, like a "catch up" action. */
 export async function markPreviousChaptersRead(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
   chapterId: ChapterId,
 ): Promise<AppResult<number>> {
-  const { getChapter, getLibraryEntryForManga, markPreviousChaptersCompleted } =
-    await import('@app/db');
+  const [{ getChapter, markPreviousChaptersCompleted }, { getLibraryEntryForManga }] =
+    await Promise.all([import('@/data/reader-repository'), import('@/data/library-repository')]);
   const target = await getChapter(db, chapterId);
   if (target === undefined || target.mangaId !== mangaId) {
     return err(
@@ -98,10 +102,10 @@ export async function markPreviousChaptersRead(
 
 /** Runs one library organization write and maps every DB guard to an AppResult. */
 export async function applyLibraryOrganizationAction(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   action: LibraryOrganizationAction,
 ): Promise<AppResult<void>> {
-  const repository = await import('@app/db');
+  const repository = await import('@/data/library-repository');
   switch (action.type) {
     case 'create_category': {
       const created = await repository.createLibraryCategory(db, {
@@ -135,11 +139,11 @@ export async function applyLibraryOrganizationAction(
 }
 
 async function setEntryCategories(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   entryIds: readonly LibraryEntryId[],
   categoryIds: readonly CategoryId[],
 ): Promise<AppResult<void>> {
-  const { setLibraryEntryCategories } = await import('@app/db');
+  const { setLibraryEntryCategories } = await import('@/data/library-repository');
   for (const entryId of entryIds) {
     const result = await setLibraryEntryCategories(db, entryId, categoryIds);
     if (!result.ok) return result;

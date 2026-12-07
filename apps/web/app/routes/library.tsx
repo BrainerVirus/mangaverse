@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-ro
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useStateReducer } from '@app/design-system';
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
   clearLibraryUpdateReport,
@@ -42,7 +42,7 @@ export const Route = createFileRoute('/library')({
 });
 
 async function runLibraryUpdates(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   queryClient: QueryClient,
   controller: AbortController,
   entryIds: readonly LibraryEntryId[] | undefined,

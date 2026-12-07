@@ -1,20 +1,21 @@
-import type { AppDrizzleDb } from '@app/db';
+import {
+  getLibraryEntryForManga,
+  getLibraryEntryUnreadCount,
+  listLibraryCategories,
+} from '@/data/library-repository';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import {
+  getMangaIdentity,
+  listChapterReadStatesForManga,
+  listChaptersForManga,
+} from '@/data/manga-detail-repository';
 import type { ChapterId, MangaId } from '@app/shared';
 import type { MangaDetailData } from './types.js';
 
 export async function fetchMangaDetail(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   mangaId: MangaId,
 ): Promise<MangaDetailData | null> {
-  const {
-    getLibraryEntryForManga,
-    getLibraryEntryUnreadCount,
-    getMangaIdentity,
-    listChapterReadStatesForManga,
-    listChaptersForManga,
-    listLibraryCategories,
-  } = await import('@app/db');
-
   const manga = await getMangaIdentity(db, mangaId);
   if (manga === undefined) {
     return null;

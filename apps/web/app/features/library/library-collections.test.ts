@@ -7,18 +7,20 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   addLibraryEntry,
-  createDataHostClient,
   createMangaIdentityWithInitialMapping,
-  DataHostError,
   getMangaIdentity,
   refreshLibraryUnreadCount,
   setLibraryEntriesStatus,
   upsertChapterMetadata,
   upsertMangaIdentity,
   type AppDrizzleDb,
+} from '@/data/testing';
+import {
+  createDataHost,
+  createDataHostClient,
+  DataHostError,
   type DataHostClient,
-} from '@app/db';
-import { createDataHost } from '@app/db/host';
+} from '@/data/testing-host';
 import { buildProgressEvent } from '@app/reader/core';
 import { persistReaderProgress } from '@/features/reader';
 import { createLiveQueryCollection, eq } from '@tanstack/db';

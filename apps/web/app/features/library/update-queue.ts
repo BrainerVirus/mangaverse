@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import { errorMessage } from '@app/shared';
 import type { LibraryEntryId, MangaId, ProviderId, ProviderMappingId } from '@app/shared';
 
@@ -180,15 +180,15 @@ function parseReport(value: unknown): LibraryUpdateReport | undefined {
 
 /** The last persisted check, normalized so an interrupted run reads as cancelled. */
 export async function readLibraryUpdateReport(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
 ): Promise<LibraryUpdateReport | undefined> {
-  const { getAppSetting } = await import('@app/db');
+  const { getAppSetting } = await import('@/data/settings-repository');
   const stored = await getAppSetting(db, LIBRARY_UPDATE_REPORT_KEY);
   return parseReport(stored);
 }
 
-async function persistReport(db: AppDrizzleDb, report: LibraryUpdateReport): Promise<void> {
-  const { upsertAppSetting } = await import('@app/db');
+async function persistReport(db: LocalDataHandle, report: LibraryUpdateReport): Promise<void> {
+  const { upsertAppSetting } = await import('@/data/settings-repository');
   try {
     await upsertAppSetting(db, LIBRARY_UPDATE_REPORT_KEY, report);
   } catch {
@@ -197,8 +197,8 @@ async function persistReport(db: AppDrizzleDb, report: LibraryUpdateReport): Pro
 }
 
 /** Removes the stored report; a reload then has nothing to show. */
-export async function clearLibraryUpdateReport(db: AppDrizzleDb): Promise<void> {
-  const { deleteAppSetting } = await import('@app/db');
+export async function clearLibraryUpdateReport(db: LocalDataHandle): Promise<void> {
+  const { deleteAppSetting } = await import('@/data/settings-repository');
   await deleteAppSetting(db, LIBRARY_UPDATE_REPORT_KEY);
 }
 
@@ -219,10 +219,10 @@ interface QueueJob {
  * unread count is recomputed from the new chapter set.
  */
 export async function runLibraryUpdateQueue(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   options: RunLibraryUpdateOptions,
 ): Promise<LibraryUpdateReport> {
-  const { getMangaIdentities, listLibraryEntries } = await import('@app/db');
+  const { getMangaIdentities, listLibraryEntries } = await import('@/data/library-repository');
   const now = options.now ?? (() => new Date().toISOString());
   const signal = options.signal ?? new AbortController().signal;
   const startedAt = now();
@@ -311,7 +311,7 @@ export async function runLibraryUpdateQueue(
   }
 
   const { listChapterHeadersForMapping, recomputeLibraryUnreadCounts, upsertChapterMetadata } =
-    await import('@app/db');
+    await import('@/data/manga-detail-repository');
   const lastCallAt = new Map<ProviderId, number>();
 
   const execute = async (job: QueueJob): Promise<void> => {

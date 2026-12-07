@@ -4,8 +4,8 @@ import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
   getLibraryEntryForManga,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import { toProviderId } from '@app/shared';
 import { addMangaToLibrary, removeMangaFromLibrary, setMangaFavorite } from './library-actions.js';
 

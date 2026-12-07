@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { UnmergeMappingPreview } from '@app/db';
+import type { UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import type { ProviderMappingId } from '@app/shared';
 import { userFailureMessage } from '../failure-message.js';
 

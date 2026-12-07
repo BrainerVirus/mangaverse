@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type {
   ChapterId,
   LibraryEntry,
@@ -79,7 +79,7 @@ function lastReadFirst(a: LibraryOverviewItem, b: LibraryOverviewItem): number {
  * renumber them, so across mappings the title's unread state decides.
  */
 export async function fetchLibraryOverview(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   options: FetchLibraryOverviewOptions = {},
 ): Promise<LibraryOverviewData> {
   const {
@@ -87,7 +87,7 @@ export async function fetchLibraryOverview(
     getMangaIdentities,
     listLibraryContinueReading,
     listLibraryRecentlyUpdated,
-  } = await import('@app/db');
+  } = await import('@/data/library-repository');
   const continueLimit = options.continueLimit ?? CONTINUE_READING_LIMIT;
   const recentlyUpdatedLimit = options.recentlyUpdatedLimit ?? RECENTLY_UPDATED_LIMIT;
   const filter = options.filter;

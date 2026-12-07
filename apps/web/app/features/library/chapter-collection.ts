@@ -1,5 +1,10 @@
-import type { AppDrizzleDb, ChapterRow } from '@app/db';
-import { CHAPTER_WINDOW_MAX, getChapterRows, listChapterWindow } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import type { ChapterRow } from '@/data/manga-detail-repository';
+import {
+  CHAPTER_WINDOW_MAX,
+  getChapterRows,
+  listChapterWindow,
+} from '@/data/manga-detail-repository';
 import { toChapterId, toMangaId } from '@app/shared';
 import { createWindowedCollection, type ChangeFeed } from '../../lib/host-collections.js';
 
@@ -8,7 +13,11 @@ import { createWindowedCollection, type ChangeFeed } from '../../lib/host-collec
  * that window and no more (#210, on-demand sync). No surface reads it yet; the chapter list
  * moves to it with the per-surface migration.
  */
-export function createChapterWindowCollection(db: AppDrizzleDb, subscribe: ChangeFeed, id: string) {
+export function createChapterWindowCollection(
+  db: LocalDataHandle,
+  subscribe: ChangeFeed,
+  id: string,
+) {
   return createWindowedCollection<ChapterRow>({
     id,
     orderField: 'index',

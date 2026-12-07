@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@app/design-system';
-import type { SavedSearchEntry } from '@app/db';
+import type { SavedSearchEntry } from '@/data/search-repository';
 import type { ContentRating, MangaId } from '@app/shared';
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';

@@ -10,8 +10,8 @@ import {
   upsertAppSetting,
   upsertChapterWithPages,
   type AppDrizzleDb,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import {
   toChapterId,
   toChapterPageId,

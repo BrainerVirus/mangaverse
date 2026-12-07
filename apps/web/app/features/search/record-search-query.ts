@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 
 /**
  * Records a query once its database session is usable. Passing the session
@@ -6,7 +6,7 @@ import type { AppDrizzleDb } from '@app/db';
  * instead of being dropped.
  */
 export async function recordSearchQuery(
-  db: AppDrizzleDb | Promise<AppDrizzleDb>,
+  db: LocalDataHandle | Promise<LocalDataHandle>,
   query: string,
 ): Promise<void> {
   const trimmed = query.trim();
@@ -14,6 +14,9 @@ export async function recordSearchQuery(
     return;
   }
 
-  const [handle, { appendSearchHistory }] = await Promise.all([db, import('@app/db')]);
+  const [handle, { appendSearchHistory }] = await Promise.all([
+    db,
+    import('@/data/search-repository'),
+  ]);
   await appendSearchHistory(handle, { query: trimmed });
 }

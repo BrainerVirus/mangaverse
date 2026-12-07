@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
   LIBRARY_PAGE_MAX,
   type LibraryCategory,
@@ -60,7 +60,7 @@ function pageData(
 
 /** The library page's data, read live from the host-fed collections (#210 tracer). */
 export function useLibraryList(
-  db: AppDrizzleDb | null,
+  db: LocalDataHandle | null,
   viewState: LibraryViewState,
   subscribe: ChangeFeed,
 ): LibraryList {

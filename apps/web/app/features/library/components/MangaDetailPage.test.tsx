@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MergePreview, UnmergeMappingPreview } from '@app/db';
+import type { MergePreview, UnmergeMappingPreview } from '@/data/testing';
 import {
   toCategoryId,
   toChapterId,

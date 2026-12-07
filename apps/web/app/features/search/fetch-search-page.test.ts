@@ -1,8 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { AppDrizzleDb } from '@app/db';
-import { appendSearchHistory, createMangaIdentityWithInitialMapping } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import type { AppDrizzleDb } from '@/data/testing';
+import {
+  appendSearchHistory,
+  createMangaIdentityWithInitialMapping,
+  createSqlJsHarness,
+} from '@/data/testing';
 import { toProviderId } from '@app/shared';
 import { fetchSearchPage } from './fetch-search-page.js';
 import { recordSearchQuery } from './record-search-query.js';

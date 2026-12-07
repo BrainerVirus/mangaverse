@@ -13,8 +13,8 @@ import {
   upsertChapterReadState,
   upsertChapterWithPages,
   type AppDrizzleDb,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import {
   toChapterId,
   type LibraryEntryId,

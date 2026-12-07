@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { LibraryEntry, LibraryEntryId, LibraryViewState } from '@app/shared';
 import type { LibraryItem, LibraryPageData } from './types.js';
 
@@ -20,11 +20,11 @@ export interface LibraryItemPage {
  * is part of the filter, so a match on page three is found even though page one is loaded.
  */
 export async function fetchLibraryItems(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   viewState: LibraryViewState,
   request: LibraryPageRequest = {},
 ): Promise<LibraryItemPage> {
-  const { listLibraryEntryPage } = await import('@app/db');
+  const { listLibraryEntryPage } = await import('@/data/library-repository');
   const page = await listLibraryEntryPage(db, {
     filter: viewState.filter,
     sort: viewState.sort,
@@ -40,12 +40,12 @@ export async function fetchLibraryItems(
  * instead of the whole page.
  */
 export async function fetchLibraryItem(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   viewState: LibraryViewState,
   entryId: LibraryEntryId,
   before?: LibraryEntryId,
 ): Promise<LibraryItem | undefined> {
-  const { listLibraryEntryPage } = await import('@app/db');
+  const { listLibraryEntryPage } = await import('@/data/library-repository');
   const page = await listLibraryEntryPage(db, {
     filter: viewState.filter,
     sort: viewState.sort,
@@ -57,10 +57,10 @@ export async function fetchLibraryItem(
 }
 
 async function withIdentities(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   entries: readonly LibraryEntry[],
 ): Promise<LibraryItem[]> {
-  const { getMangaIdentities } = await import('@app/db');
+  const { getMangaIdentities } = await import('@/data/library-repository');
   const identities = await getMangaIdentities(
     db,
     entries.map((entry) => entry.mangaId),
@@ -77,20 +77,21 @@ async function withIdentities(
  * loading the rest. The page query bounds rows, never the count.
  */
 export async function fetchLibraryTotal(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   viewState: LibraryViewState,
 ): Promise<number> {
-  const { listLibraryEntryPage } = await import('@app/db');
+  const { listLibraryEntryPage } = await import('@/data/library-repository');
   const page = await listLibraryEntryPage(db, { filter: viewState.filter, limit: 0 });
   return page.total;
 }
 
 export async function fetchLibraryPage(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   viewState: LibraryViewState,
   request: LibraryPageRequest = {},
 ): Promise<LibraryPageData> {
-  const { listLibraryCategories, listLibraryProviderIds } = await import('@app/db');
+  const { listLibraryCategories, listLibraryProviderIds } =
+    await import('@/data/library-repository');
   const [page, categories, providers] = await Promise.all([
     fetchLibraryItems(db, viewState, request),
     listLibraryCategories(db),

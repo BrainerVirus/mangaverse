@@ -4,8 +4,8 @@ import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
   upsertChapterWithPages,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import { toChapterId, toMangaId, toProviderId } from '@app/shared';
 import { fetchMangaDetail } from './fetch-manga-detail.js';
 
