@@ -23,7 +23,7 @@ import {
  */
 
 /** A focus target: an element, a ref to one, or a function that finds it. */
-export type BehaviorDialogFocusTarget =
+type BehaviorDialogFocusTarget =
   | HTMLElement
   | React.RefObject<HTMLElement | null>
   | (() => HTMLElement | null | undefined);

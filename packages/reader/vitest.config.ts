@@ -6,5 +6,7 @@ export default defineConfig({
     fsModuleCache: false,
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // UI SDK dialog gaps in jsdom; a no-op in the node environment.
+    setupFiles: ['./src/test-setup.ts'],
   },
 });
