@@ -1,0 +1,288 @@
+import * as React from 'react';
+import { useState } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Button } from '../components/ui/button.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '../components/ui/dialog.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select.js';
+
+/** The page scroller jsdom reports, which the scroll lock writes to. */
+const scroller = () => document.documentElement;
+
+function TriggeredDialog({ children }: { children?: React.ReactNode }) {
+  return (
+    <>
+      <button type="button">Page action</button>
+      <Dialog>
+        <DialogTrigger render={<Button variant="outline" />}>Open settings</DialogTrigger>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Change how the app behaves.</DialogDescription>
+          <button type="button">Inside action</button>
+          {children}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/**
+ * A dialog opened from inside another. The inner one renders beside the outer
+ * in React: a thick GlassSurface refuses to nest inside another (DESIGN.md
+ * §2.5), so the app never puts one DialogContent inside another's children.
+ */
+function NestedDialogs() {
+  const [innerOpen, setInnerOpen] = useState(false);
+  return (
+    <>
+      <Dialog>
+        <DialogTrigger render={<Button />}>Open outer</DialogTrigger>
+        <DialogContent data-testid="outer">
+          <DialogTitle>Outer</DialogTitle>
+          <Button onClick={() => setInnerOpen(true)}>Open inner</Button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={innerOpen} onOpenChange={setInnerOpen}>
+        <DialogContent data-testid="inner">
+          <DialogTitle>Inner</DialogTitle>
+          <button type="button">Inner action</button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** jsdom does not reflect `inert` to an attribute, so read the property up the tree. */
+function isInert(el: Element): boolean {
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    if ((node as HTMLElement & { inert?: boolean }).inert === true) return true;
+  }
+  return false;
+}
+
+describe('Dialog behavior', () => {
+  it('Given a trigger composed with Button, When it is pressed, Then the dialog opens with focus inside and Escape returns focus to it', async () => {
+    const user = userEvent.setup();
+    render(<TriggeredDialog />);
+    const trigger = screen.getByRole('button', { name: 'Open settings' });
+    expect(trigger).toHaveAttribute('data-slot', 'dialog-trigger');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Settings' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('Given an open dialog, When the scrim is pressed, Then it closes and focus returns to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<TriggeredDialog />);
+    const trigger = screen.getByRole('button', { name: 'Open settings' });
+    await user.click(trigger);
+    await screen.findByRole('dialog');
+
+    const scrim = document.querySelector<HTMLElement>('[data-slot="dialog-backdrop"]');
+    expect(scrim).toHaveClass('glass-scrim');
+    await user.click(scrim!);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('Given a controlled dialog, When the app closes it, Then focus returns to the element that opened it', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    function Controlled({ open }: { open: boolean }) {
+      return (
+        <>
+          <button type="button" onClick={() => onOpenChange(true)}>
+            Open by state
+          </button>
+          <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+              <DialogTitle>Controlled</DialogTitle>
+              <button type="button">Confirm</button>
+            </DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    const { rerender } = render(<Controlled open={false} />);
+    const opener = screen.getByRole('button', { name: 'Open by state' });
+    await user.click(opener);
+    rerender(<Controlled open />);
+    const dialog = await screen.findByRole('dialog', { name: 'Controlled' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    rerender(<Controlled open={false} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(opener).toHaveFocus());
+    // A close the app made itself is not reported back as a request.
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it('Given a finalFocus ref, When the dialog closes, Then focus goes to that element', async () => {
+    const user = userEvent.setup();
+    function WithFinalFocus() {
+      const target = React.useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button type="button" ref={target}>
+            Return here
+          </button>
+          <Dialog>
+            <DialogTrigger>Open</DialogTrigger>
+            <DialogContent finalFocus={target}>
+              <DialogTitle>Final focus</DialogTitle>
+              <button type="button">Inside</button>
+            </DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    render(<WithFinalFocus />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Return here' })).toHaveFocus());
+  });
+
+  it('Given a nested dialog, When Escape is pressed, Then only the inner one closes, and the next Escape closes the outer', async () => {
+    const user = userEvent.setup();
+    render(<NestedDialogs />);
+    const outerTrigger = screen.getByRole('button', { name: 'Open outer' });
+    await user.click(outerTrigger);
+    const outer = await screen.findByTestId('outer');
+    const innerTrigger = within(outer).getByRole('button', { name: 'Open inner' });
+    await user.click(innerTrigger);
+    const inner = await screen.findByTestId('inner');
+    await waitFor(() => expect(inner.contains(document.activeElement)).toBe(true));
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('inner')).not.toBeInTheDocument();
+    expect(screen.getByTestId('outer')).toBeInTheDocument();
+    await waitFor(() => expect(innerTrigger).toHaveFocus());
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('outer')).not.toBeInTheDocument();
+    await waitFor(() => expect(outerTrigger).toHaveFocus());
+  });
+
+  it('Given a nested dialog, When it opens, Then its scrim and panel stack above the outer dialog', async () => {
+    const user = userEvent.setup();
+    render(<NestedDialogs />);
+    await user.click(screen.getByRole('button', { name: 'Open outer' }));
+    await user.click(await screen.findByRole('button', { name: 'Open inner' }));
+    const outer = await screen.findByTestId('outer');
+    const inner = await screen.findByTestId('inner');
+
+    const scrims = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="dialog-backdrop"]'),
+    );
+    expect(scrims).toHaveLength(2);
+    const innerScrim = scrims.at(-1);
+    // Every layer is `fixed z-50`, so document order decides what paints on top:
+    // the inner scrim and panel both follow the outer panel. (Scrim before its own
+    // panel holds in a browser, where the scrim renders in place; jsdom has no
+    // top layer, so UI SDK portals it separately. The E2E pins that order.)
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(outer, innerScrim!)).toBe(true);
+    expect(follows(outer, inner)).toBe(true);
+    for (const layer of [...scrims, outer.parentElement!, inner.parentElement!]) {
+      expect(layer).toHaveClass('fixed', 'z-50');
+    }
+  });
+
+  it('Given an open Select inside a dialog, When Escape is pressed, Then only the Select closes', async () => {
+    const user = userEvent.setup();
+    render(
+      <TriggeredDialog>
+        <Select defaultValue="a">
+          <SelectTrigger aria-label="Letter">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="a">Alpha</SelectItem>
+            <SelectItem value="b">Bravo</SelectItem>
+          </SelectContent>
+        </Select>
+      </TriggeredDialog>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open settings' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Letter' }));
+    await screen.findByRole('listbox');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Given dialogs open, When they close in turn, Then the page stays locked and inert until the last one closes', async () => {
+    const user = userEvent.setup();
+    scroller().style.overflow = 'auto';
+    render(
+      <>
+        <button type="button">Page action</button>
+        <NestedDialogs />
+      </>,
+    );
+    const page = screen.getByRole('button', { name: 'Page action' });
+
+    await user.click(screen.getByRole('button', { name: 'Open outer' }));
+    await waitFor(() => expect(scroller().style.overflow).toBe('hidden'));
+    await waitFor(() => expect(isInert(page)).toBe(true));
+    // The outer dialog's own panel stays usable.
+    expect(isInert(screen.getByTestId('outer'))).toBe(false);
+
+    await user.click(await screen.findByRole('button', { name: 'Open inner' }));
+    await screen.findByTestId('inner');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('inner')).not.toBeInTheDocument();
+    // The outer dialog still holds the lock: closing the inner one restores nothing.
+    expect(scroller().style.overflow).toBe('hidden');
+    expect(isInert(page)).toBe(true);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('outer')).not.toBeInTheDocument();
+    expect(scroller().style.overflow).toBe('auto');
+    expect(isInert(page)).toBe(false);
+    scroller().style.removeProperty('overflow');
+  });
+
+  it('Given a consumer role, When the dialog renders, Then it keeps the role with its name and modal state', async () => {
+    render(
+      <Dialog open>
+        <DialogContent role="alertdialog">
+          <DialogTitle>Delete theme?</DialogTitle>
+          <DialogDescription>This cannot be undone.</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Delete theme?',
+      description: 'This cannot be undone.',
+    });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+  });
+});
