@@ -17,7 +17,7 @@
 
   // shadcn's design-system lint (JS plugin). `ui`/`componentImports` teach it that
   // the components live in @app/design-system (no per-component subpaths; the barrel
-  // is the only component import surface) and `note` points every finding at docs/Design.md.
+  // is the only component import surface) and `note` points every finding at DESIGN.md.
   //
   // All six rules are `error` as of the lint-backlog slice (re-measured 2026-10-18
   // at c1b8980 before the sweep: no-restyle 94, no-arbitrary-values 157,
@@ -33,7 +33,7 @@
     "shadcn": {
       "ui": "@app/design-system",
       "componentImports": ["^@app/design-system(/|$)"],
-      "note": "See docs/Design.md for the design rules and approved exceptions."
+      "note": "See DESIGN.md for the design rules and approved exceptions."
     }
   },
 

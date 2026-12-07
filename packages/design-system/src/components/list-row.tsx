@@ -4,8 +4,7 @@ import { cn } from '../lib/cn.js';
 /**
  * The shared matte row for list items, info tiles and inline panels. It owns the radius,
  * fill/border and padding so copies cannot drift (`p-2`/`p-3`/`px-3 py-2`, `bg-muted/30|40|50`)
- * and so the alpha ladder stays inside the glass tiers (docs/Design.md "Cards",
- * DESIGN.md §2.5).
+ * and so the alpha ladder stays inside the glass tiers (DESIGN.md §2.5, §7.3).
  */
 const TONES = {
   plain: '',

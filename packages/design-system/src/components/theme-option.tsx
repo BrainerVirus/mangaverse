@@ -18,7 +18,7 @@ export interface ThemeOptionProps {
 /**
  * One theme tile: the preview, its name and description, and the selection ring on the button
  * itself. The old copies wrapped only the preview in a ring div and carried a transparent border;
- * this owns the geometry once (docs/Design.md "Cards", DESIGN.md §6.2).
+ * this owns the geometry once (DESIGN.md §7.4).
  */
 export function ThemeOption({
   selected,

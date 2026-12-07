@@ -54,15 +54,15 @@ packages/
   extensions-sdk/      provider contract
   db/                  SQLite schema, repositories, durable storage
   cache/               page and cover cache
-  design-system/       shadcn/ui wrappers, reader chrome, motion/ (GSAP helpers)
+  design-system/       shadcn/ui primitives, shared UI patterns, motion/ (GSAP helpers)
   platform/ shared/
-docs/                  overhaul/, SPEC, ARCHITECTURE, Design
+docs/                  overhaul/, SPEC, ARCHITECTURE
 ```
 
 ## Docs
 
 - [`docs/SPEC.md`](docs/SPEC.md) — product spec
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — package boundaries and data flow
-- [`docs/Design.md`](docs/Design.md) — design system and motion rules
+- [`DESIGN.md`](DESIGN.md) — design tokens, UI and motion rules
 - [`docs/release.md`](docs/release.md) — how desktop releases are built, published and verified
 - [`docs/overhaul/`](docs/overhaul/) — the current specs, roadmap and handoff

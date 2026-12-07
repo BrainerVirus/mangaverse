@@ -13,8 +13,8 @@ export interface ErrorStateProps {
 
 /**
  * The alert is the state's panel: its destructive border and tint are the only chrome,
- * so a second bordered wrapper would draw the same grouping twice (docs/Design.md
- * "Cards", DESIGN.md §7.8).
+ * so a second bordered wrapper would draw the same grouping twice (DESIGN.md §7.4,
+ * feedback uses the shared StateFrame).
  */
 export function ErrorState({ title, message, providerName, onRetry, onBack }: ErrorStateProps) {
   return (

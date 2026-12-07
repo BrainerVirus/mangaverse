@@ -5,7 +5,7 @@ import { cn } from '../lib/cn.js';
  * A flat list inside a surface: rows separated by one hairline, with no fill and no border of
  * their own. A settings card is already the surface, so a filled tile per row (the `ListRow`
  * `muted`/`outline` tones) stacks a second box inside it; this is the one-surface-per-level
- * shape instead (docs/Design.md "Cards", DESIGN.md "one border per visual grouping").
+ * shape instead (DESIGN.md §7.3, one resting outline per grouping).
  */
 export interface DividedListProps extends React.HTMLAttributes<HTMLElement> {
   /** `ul`/`ol` for lists of rows, `dl` for label and value pairs. */

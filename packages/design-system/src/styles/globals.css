@@ -4,6 +4,7 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "tailwind-animations";
 /* The UI faces ship with the app: fontsource bundles the woff2 files and their @font-face
    rules under the `* Variable` family names the theme stacks do not use. */
 @import "@fontsource-variable/inter";
