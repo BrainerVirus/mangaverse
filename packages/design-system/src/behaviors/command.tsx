@@ -302,6 +302,11 @@ export function BehaviorCommandDialog({
       // Every SDK popup is its own `popover` host; the nearest one is the
       // layer the key was pressed in.
       if (target.closest('[popover]') !== content) return;
+      // Immediately after a Select trigger is clicked, focus is still on the
+      // trigger while its popup opens. The trigger already reports
+      // aria-expanded, so let the Select own that first Escape; the palette
+      // closes on the next one.
+      if (target.closest('button[aria-expanded="true"]') !== null) return;
       event.stopPropagation();
       onOpenChange?.(false);
     };
