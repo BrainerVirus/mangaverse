@@ -1,89 +1,154 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Slider } from '../components/ui/slider.js';
 
 describe('Slider', () => {
-  it('Given a value, Then the shared track reports the filled length as a CSS variable', () => {
-    render(<Slider aria-label="Volume" value={25} min={0} max={100} onChange={() => {}} />);
-
-    const slider = screen.getByRole('slider');
-    expect(slider).toHaveClass('slider-track');
-    expect(slider.style.getPropertyValue('--slider-fill')).toBe('25%');
-  });
-
-  it('Given a non-default range, Then the fill is the position inside that range', () => {
-    render(<Slider aria-label="Zoom" value={0.5} min={0} max={1} step={0.1} onChange={() => {}} />);
-
-    expect(screen.getByRole('slider').style.getPropertyValue('--slider-fill')).toBe('50%');
-  });
-
-  it('Given a value outside the range, Then the fill is clamped', () => {
-    render(<Slider aria-label="Clamped" value={150} min={0} max={100} onChange={() => {}} />);
-
-    expect(screen.getByRole('slider').style.getPropertyValue('--slider-fill')).toBe('100%');
-  });
-});
-
-// The contract every consumer relies on (Reader Settings, the reader settings sheet, the theme
-// editor): a `<label htmlFor>` names the slider and focuses it, and `id`, `aria-valuetext` and the
-// change event belong to the element with role=slider. A behavior-engine swap must keep these.
-describe('Slider label and input contract', () => {
-  function LabelledSlider(props: {
-    readonly disabled?: boolean;
-    readonly onChange?: (value: number) => void;
-  }) {
-    return (
-      <div>
-        <label htmlFor="strip-gap">Strip gap</label>
-        <Slider
-          id="strip-gap"
-          value={4}
-          min={0}
-          max={24}
-          step={2}
-          aria-valuetext="4 px"
-          disabled={props.disabled}
-          onChange={(event) => props.onChange?.(Number(event.target.value))}
-        />
-      </div>
+  afterEach(() => vi.unstubAllGlobals());
+  it('Given a label and formatter, Then the slider has a name, range and readable value', () => {
+    const { rerender } = render(
+      <Slider
+        id="gap"
+        label="Strip gap"
+        value={4}
+        min={2}
+        max={26}
+        format={(value) => `${value}px`}
+      />,
     );
-  }
-
-  it('Given a label pointing at its id, Then the slider takes that label as its name', () => {
-    render(<LabelledSlider />);
 
     const slider = screen.getByRole('slider', { name: 'Strip gap' });
-    expect(slider).toHaveAttribute('id', 'strip-gap');
-    expect(slider).toHaveAttribute('aria-valuetext', '4 px');
+    expect(document.getElementById('gap')).toContainElement(slider);
+    expect(slider).toHaveAttribute('min', '2');
+    expect(slider).toHaveAttribute('max', '26');
     expect(slider).toHaveValue('4');
+    expect(slider).toHaveAttribute('aria-valuetext', '4px');
+    expect(screen.getByText('4px')).toBeVisible();
+
+    rerender(
+      <Slider label="Strip gap" value={8} min={2} max={26} format={(value) => `${value}px`} />,
+    );
+    expect(slider).toHaveAttribute('aria-valuetext', '8px');
+    expect(screen.getByText('8px')).toBeVisible();
   });
 
-  it('Given a label, When the label is clicked, Then the slider takes focus', async () => {
-    render(<LabelledSlider />);
+  it('Given a value text override, Then it is the visible and accessible value', () => {
+    const { rerender } = render(
+      <Slider
+        label="Contrast"
+        value={4.5}
+        format={(value) => `${value}:1`}
+        valueText="4.5:1 · Pass"
+      />,
+    );
 
-    await userEvent.click(screen.getByText('Strip gap'));
+    const slider = screen.getByRole('slider', { name: 'Contrast' });
+    expect(slider).toHaveAttribute('aria-valuetext', '4.5:1 · Pass');
+    expect(screen.getByText('4.5:1 · Pass')).toBeVisible();
 
-    expect(screen.getByRole('slider', { name: 'Strip gap' })).toHaveFocus();
+    rerender(
+      <Slider label="Contrast" value={3} format={(value) => `${value}:1`} valueText="3:1 · Fail" />,
+    );
+    expect(slider).toHaveAttribute('aria-valuetext', '3:1 · Fail');
+    expect(screen.getByText('3:1 · Fail')).toBeVisible();
   });
 
-  it('When the value changes, Then onChange reads the new value from event.target', () => {
-    const onChange = vi.fn<(value: number) => void>();
-    render(<LabelledSlider onChange={onChange} />);
+  it('Given a slider label, When clicked or tabbed to, Then its slider receives focus', async () => {
+    const user = userEvent.setup();
+    render(<Slider label="Strip gap" defaultValue={4} />);
 
-    fireEvent.change(screen.getByRole('slider', { name: 'Strip gap' }), {
-      target: { value: '10' },
-    });
-
-    expect(onChange).toHaveBeenCalledWith(10);
+    const slider = screen.getByRole('slider', { name: 'Strip gap' });
+    await user.tab();
+    expect(slider).toHaveFocus();
+    await user.tab();
+    expect(slider).not.toHaveFocus();
+    await user.click(screen.getByText('Strip gap'));
+    expect(slider).toHaveFocus();
   });
 
-  it('Given disabled, Then the slider is disabled and a label click does not focus it', async () => {
-    render(<LabelledSlider disabled />);
+  it('Given a stepped range, When using the keyboard, Then arrows, page keys and bounds update it', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn<(value: number) => void>();
+    render(
+      <Slider
+        label="Scale"
+        defaultValue={50}
+        min={10}
+        max={90}
+        step={2}
+        onValueChange={onValueChange}
+      />,
+    );
+    await user.tab();
+
+    await user.keyboard(
+      '{ArrowRight}{ArrowUp}{ArrowLeft}{ArrowDown}{PageUp}{PageDown}{Home}{End}{ArrowRight}',
+    );
+
+    expect(onValueChange.mock.calls).toEqual([[52], [54], [52], [50], [70], [50], [10], [90]]);
+    expect(screen.getByRole('slider', { name: 'Scale' })).toHaveValue('90');
+  });
+
+  it('Given a disabled slider, When tabbing, pressing keys or clicking, Then it stays unchanged and unfocused', async () => {
+    const onValueChange = vi.fn<(value: number) => void>();
+    const user = userEvent.setup();
+    const { container } = render(
+      <Slider label="Strip gap" defaultValue={4} disabled onValueChange={onValueChange} />,
+    );
 
     const slider = screen.getByRole('slider', { name: 'Strip gap' });
     expect(slider).toBeDisabled();
-    await userEvent.click(screen.getByText('Strip gap'));
+    await user.tab();
+    await user.click(screen.getByText('Strip gap'));
+    fireEvent.pointerDown(container.querySelector('.slider-track')!, {
+      button: 0,
+      clientX: 40,
+    });
+    fireEvent.keyDown(slider, { key: 'End' });
     expect(slider).not.toHaveFocus();
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(slider).toHaveValue('4');
+  });
+
+  it('Given reduced motion, When the track is pressed, Then the value and readout change immediately', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const onValueChange = vi.fn<(value: number) => void>();
+    const { container } = render(
+      <Slider
+        label="Strip gap"
+        defaultValue={4}
+        format={(value) => `${value}px`}
+        onValueChange={onValueChange}
+      />,
+    );
+    const track = container.querySelector('.slider-track')!;
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 6));
+    fireEvent.pointerDown(track, {
+      button: 0,
+      clientX: 100,
+      clientY: 3,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerUp(track, {
+      button: 0,
+      clientX: 100,
+      clientY: 3,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+
+    const slider = screen.getByRole('slider', { name: 'Strip gap' });
+    expect(slider).toHaveFocus();
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(50);
+    expect(slider).toHaveAttribute('aria-valuetext', '50px');
+    expect(screen.getByText('50px')).toBeVisible();
   });
 });

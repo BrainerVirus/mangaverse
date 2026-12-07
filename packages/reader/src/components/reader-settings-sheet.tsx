@@ -133,25 +133,17 @@ function SliderRow({
   readonly format: (value: number) => string;
   readonly onChange: (value: number) => void;
 }) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-4">
-        <label htmlFor={id} className="text-sm font-medium">
-          {label}
-        </label>
-        <span className="text-sm tabular-nums text-glass-muted-foreground">{format(value)}</span>
-      </div>
-      <Slider
-        id={id}
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        aria-valuetext={format(value)}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    </div>
+    <Slider
+      label={label}
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      format={format}
+      valueTone="glass"
+      onValueChange={onChange}
+    />
   );
 }
 

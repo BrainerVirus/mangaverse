@@ -53,6 +53,11 @@ for (const { width, height } of [
         ).toBeVisible();
         await settledBox(quick);
         await page.screenshot({ path: testInfo.outputPath('quick-settings.png') });
+        const sheetGap = quick.getByRole('slider', { name: 'Strip gap', exact: true });
+        await expect(sheetGap).toHaveAttribute('aria-valuetext', '0px');
+        await sheetGap
+          .locator('xpath=ancestor::*[@data-slot="slider"]')
+          .screenshot({ path: testInfo.outputPath('quick-strip-gap.png') });
         await quick.getByRole('link', { name: 'More settings' }).click();
 
         await expect(
@@ -67,6 +72,11 @@ for (const { width, height } of [
           'false',
         );
         await page.screenshot({ path: testInfo.outputPath('title-settings.png') });
+        const titleGap = page.getByRole('slider', { name: 'Strip gap', exact: true });
+        await expect(titleGap).toHaveAttribute('aria-valuetext', '0px');
+        await titleGap
+          .locator('xpath=ancestor::*[@data-slot="slider"]')
+          .screenshot({ path: testInfo.outputPath('title-strip-gap.png') });
       });
     }
   }
