@@ -1,6 +1,6 @@
 import type { ChangeEvent } from 'react';
 import { useRef, useState } from 'react';
-import type { RestorePreviewReport } from '@app/db';
+import type { RestorePreviewReport } from '@/data/backup-repository';
 import type { BackupDocumentV1 } from '@app/shared';
 import {
   Alert,

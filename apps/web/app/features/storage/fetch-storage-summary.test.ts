@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import { clearStorageData } from './clear-storage-data.js';
 import { fetchStorageSummary } from './fetch-storage-summary.js';
-import { createSqlJsHarness } from '@app/db/testing';
+import {
+  createSqlJsHarness,
+  appendSearchHistory,
+  upsertCacheEntry,
+  upsertDownload,
+} from '@/data/testing';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
-import { appendSearchHistory, upsertCacheEntry, upsertDownload } from '@app/db';
 
 const adapter = {
   storage: {

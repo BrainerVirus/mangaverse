@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { AppResult, ThemeDefinition } from '@app/shared';
 import { createAppError, err } from '@app/shared';
 
@@ -6,16 +6,18 @@ import { normalizeThemeDefinition, validateThemeDefinition } from './theme-defin
 import { isCustomThemeId } from './validate-theme-settings.js';
 
 /** Custom themes only: built-in presets resolve from code. */
-export async function fetchThemeDefinitions(db: AppDrizzleDb): Promise<readonly ThemeDefinition[]> {
-  const { listThemeDefinitions } = await import('@app/db');
+export async function fetchThemeDefinitions(
+  db: LocalDataHandle,
+): Promise<readonly ThemeDefinition[]> {
+  const { listThemeDefinitions } = await import('@/data/theme-repository');
   return listThemeDefinitions(db);
 }
 
 export async function fetchThemeDefinition(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   themeId: string,
 ): Promise<ThemeDefinition | undefined> {
-  const { getThemeDefinition } = await import('@app/db');
+  const { getThemeDefinition } = await import('@/data/theme-repository');
   return getThemeDefinition(db, themeId);
 }
 
@@ -24,7 +26,7 @@ export async function fetchThemeDefinition(
  * so a custom definition must use the `custom:` prefix.
  */
 export async function saveThemeDefinition(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   input: unknown,
 ): Promise<AppResult<ThemeDefinition>> {
   const result = validateThemeDefinition(input);
@@ -40,12 +42,12 @@ export async function saveThemeDefinition(
     );
   }
 
-  const { upsertThemeDefinition } = await import('@app/db');
+  const { upsertThemeDefinition } = await import('@/data/theme-repository');
   return upsertThemeDefinition(db, normalizeThemeDefinition(result.value));
 }
 
 export async function deleteThemeDefinition(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   themeId: string,
 ): Promise<AppResult<void>> {
   if (!isCustomThemeId(themeId)) {
@@ -53,7 +55,7 @@ export async function deleteThemeDefinition(
       createAppError({ code: 'theme.invalid', message: 'Built-in themes cannot be deleted.' }),
     );
   }
-  const { deleteThemeDefinition: remove } = await import('@app/db');
+  const { deleteThemeDefinition: remove } = await import('@/data/theme-repository');
   await remove(db, themeId);
   return { ok: true, value: undefined };
 }

@@ -1,7 +1,7 @@
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { RestorePreviewReport } from '@app/db';
+import type { RestorePreviewReport } from '@/data/backup-repository';
 import { UserFacingError, type BackupDocumentV1 } from '@app/shared';
 import {
   applyBackupImport,

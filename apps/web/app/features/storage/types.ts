@@ -1,4 +1,4 @@
-import type { DownloadStatus } from '@app/db';
+import type { DownloadStatus } from '@/data/downloads-repository';
 import type { PlatformStorageEstimate } from '@app/platform';
 
 export interface StorageDownloadItem {

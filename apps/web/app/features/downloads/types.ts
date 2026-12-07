@@ -1,4 +1,4 @@
-import type { DownloadStatus } from '@app/db';
+import type { DownloadStatus } from '@/data/downloads-repository';
 import type { ChapterId } from '@app/shared';
 
 /** One chapter's download state, as the chapter list and Storage render it. */

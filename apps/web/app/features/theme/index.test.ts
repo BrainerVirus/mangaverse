@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { getThemeSettings, upsertThemeSettings } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import { getThemeSettings, upsertThemeSettings, createSqlJsHarness } from '@/data/testing';
 
 import {
   applyThemeToRoot,

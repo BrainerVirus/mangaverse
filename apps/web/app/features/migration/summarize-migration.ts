@@ -1,4 +1,4 @@
-import type { MigrationApplyReport, MigrationPreviewReport } from '@app/db';
+import type { MigrationApplyReport, MigrationPreviewReport } from '@/data/migration-repository';
 
 import type {
   MigrationApplyReportView,

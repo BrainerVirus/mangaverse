@@ -1,11 +1,11 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import { summarizeDownloadCache } from '@app/cache';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 
 import type { StorageDownloadItem, StorageSummary } from './types.js';
 
 export interface FetchStorageSummaryInput {
-  readonly db: AppDrizzleDb;
+  readonly db: LocalDataHandle;
   readonly adapter: PlatformAdapter;
   readonly capabilities: PlatformCapabilities;
 }
@@ -15,7 +15,7 @@ export async function fetchStorageSummary(
 ): Promise<StorageSummary> {
   const { db, adapter, capabilities } = input;
   const { countSavedSearches, countSearchHistory, listDownloadDetails, summarizeCacheStorage } =
-    await import('@app/db');
+    await import('@/data/storage-repository');
 
   const [
     cacheSummary,

@@ -1,11 +1,11 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { AppResult, BackupDocumentV1 } from '@app/shared';
 import { createAppError, err } from '@app/shared';
 
 import { validateBackupThemeColors } from './validate-backup-themes.js';
 
 export async function applyBackupImport(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   input: unknown,
 ): Promise<AppResult<BackupDocumentV1>> {
   const themeIssues = validateBackupThemeColors(input);
@@ -19,6 +19,6 @@ export async function applyBackupImport(
       }),
     );
   }
-  const { applyBackupRestore } = await import('@app/db');
+  const { applyBackupRestore } = await import('@/data/backup-repository');
   return applyBackupRestore(db, input);
 }

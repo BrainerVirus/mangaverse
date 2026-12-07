@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { MigrationHistoryEntry, MigrationPreviewReport } from '@app/db';
+import type { MigrationHistoryEntry, MigrationPreviewReport } from '@/data/migration-repository';
 import {
   Alert,
   AlertDescription,

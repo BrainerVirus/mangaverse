@@ -1,4 +1,4 @@
-import type { RestorePreviewReport } from '@app/db';
+import type { RestorePreviewReport } from '@/data/backup-repository';
 
 export interface RestorePreviewSummary {
   readonly canRestore: boolean;

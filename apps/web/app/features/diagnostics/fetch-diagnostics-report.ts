@@ -1,4 +1,4 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 
 import { APP_NAME, APP_VERSION } from './constants.js';
@@ -8,7 +8,7 @@ import type { DiagnosticsReport } from './types.js';
 export interface FetchDiagnosticsReportInput {
   readonly adapter: PlatformAdapter;
   readonly capabilities: PlatformCapabilities;
-  readonly db: AppDrizzleDb | null;
+  readonly db: LocalDataHandle | null;
 }
 
 export async function fetchDiagnosticsReport(

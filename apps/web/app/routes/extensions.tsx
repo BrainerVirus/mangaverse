@@ -27,7 +27,7 @@ import {
   RegistryImportDialog,
   setProviderEnabled,
 } from '@app/extensions';
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import { searchQueryKeys } from '@/features/search';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
@@ -50,7 +50,7 @@ type ExtensionsSearch = {
   install?: boolean;
 };
 
-function useRegistryImport(db: AppDrizzleDb | null, queryClient: QueryClient) {
+function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient) {
   const [open, setOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
   const [url, setUrl] = useState('');
@@ -261,7 +261,7 @@ function useRegistryImport(db: AppDrizzleDb | null, queryClient: QueryClient) {
   };
 }
 
-function useExtensionExport(db: AppDrizzleDb | null) {
+function useExtensionExport(db: LocalDataHandle | null) {
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const mutation = useMutation({

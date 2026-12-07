@@ -4,7 +4,7 @@ import {
   CACHE_RETENTION_DOWNLOAD,
   PAGE_CACHE_KIND,
 } from '@app/cache';
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 import type { AppResult } from '@app/shared';
 import { createAppError, err } from '@app/shared';
@@ -12,14 +12,14 @@ import { createAppError, err } from '@app/shared';
 import type { ClearStorageResult, StorageClearTarget } from './types.js';
 
 export async function clearStorageData(input: {
-  readonly db: AppDrizzleDb;
+  readonly db: LocalDataHandle;
   readonly adapter: PlatformAdapter;
   readonly target: StorageClearTarget;
 }): Promise<ClearStorageResult> {
   const { adapter, db, target } = input;
 
   if (target === 'provider_cache') {
-    const { deleteCacheEntries, listAllCacheEntries } = await import('@app/db');
+    const { deleteCacheEntries, listAllCacheEntries } = await import('@/data/storage-repository');
     // A download is the user's offline copy, not cache: clearing provider cache keeps it.
     const entries = (await listAllCacheEntries(db)).filter(
       (entry) =>
@@ -58,7 +58,7 @@ export async function clearStorageData(input: {
     };
   }
 
-  const { clearSearchHistory } = await import('@app/db');
+  const { clearSearchHistory } = await import('@/data/storage-repository');
   const clearedCount = await clearSearchHistory(db);
   return { target, clearedCount, failedCount: 0, reclaimedBlobs: 0 };
 }

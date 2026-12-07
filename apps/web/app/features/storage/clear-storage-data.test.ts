@@ -7,8 +7,8 @@ import {
   listAllCacheEntries,
   summarizeCacheStorage,
   upsertCacheEntry,
-} from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+  createSqlJsHarness,
+} from '@/data/testing';
 import type { PlatformAdapter } from '@app/platform';
 import { createAppError, err, ok } from '@app/shared';
 
