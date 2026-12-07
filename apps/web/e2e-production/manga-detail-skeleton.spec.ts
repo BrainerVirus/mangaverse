@@ -24,14 +24,14 @@ test('Given a title that is still loading, When it arrives, Then Back and the he
   const header = page.locator('[data-detail-header] [data-page-header]');
   const before = {
     back: await back.boundingBox(),
-    action: await header.locator('.h-10').first().boundingBox(),
+    action: await header.locator('[data-detail-reading-placeholder]').boundingBox(),
   };
 
   gate.release();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 40_000 });
   const after = {
     back: await back.boundingBox(),
-    action: await page.getByRole('button', { name: 'Start reading' }).boundingBox(),
+    action: await page.locator('[data-detail-reading-action]').boundingBox(),
   };
 
   // The placeholder is the loaded layout's own boxes: a few pixels of text metrics at most.

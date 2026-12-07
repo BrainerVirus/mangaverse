@@ -611,7 +611,7 @@ function ReadingAction({
   if (chapter === undefined) return null;
   return (
     <div className="flex flex-wrap gap-3">
-      <Button type="button" size="lg" onClick={() => onOpenChapter(chapter.id)}>
+      <Button type="button" data-detail-reading-action="" onClick={() => onOpenChapter(chapter.id)}>
         <Play aria-hidden className="size-4" />
         {isContinue ? 'Continue reading' : 'Start reading'}
       </Button>
@@ -1266,7 +1266,7 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
                 </div>
                 <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-center">
                   <div className="flex flex-col gap-3">
-                    <Skeleton className="h-10 w-30" />
+                    <Skeleton data-detail-reading-placeholder="" className="h-10 w-30" />
                     <Skeleton className="h-10 w-36" />
                   </div>
                 </div>
