@@ -1,40 +1,45 @@
 import * as React from 'react';
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { cn } from '@design-system/lib/cn.js';
+import {
+  BehaviorDialog,
+  BehaviorDialogContent,
+  BehaviorDialogDescription,
+  BehaviorDialogTitle,
+  BehaviorDialogTrigger,
+  type BehaviorDialogContentProps,
+  type BehaviorDialogDescriptionProps,
+  type BehaviorDialogTitleProps,
+} from '../../behaviors/dialog.js';
 import { GlassSurface } from '../glass-surface.js';
 
-/** Base UI root; control visibility with `open` and `onOpenChange`. */
-const Dialog = DialogPrimitive.Root;
+/** The dialog root; control visibility with `open` and `onOpenChange`. */
+const Dialog = BehaviorDialog;
 
-/** Base UI trigger; use `render` to compose it with the design-system Button. */
-const DialogTrigger = DialogPrimitive.Trigger;
+/** The opening button; use `render` to compose it with the design-system Button. */
+const DialogTrigger = BehaviorDialogTrigger;
 
 /** Portaled modal popup with the shared scrim and thick-glass surface. */
 const DialogContent = React.forwardRef<
   HTMLDivElement,
-  Omit<DialogPrimitive.Popup.Props, 'className'> & { className?: string }
+  Omit<BehaviorDialogContentProps, 'className' | 'backdropClassName' | 'positionerClassName'> & {
+    className?: string;
+  }
 >(({ className, children, ...props }, ref) => (
-  <DialogPrimitive.Portal>
-    <DialogPrimitive.Backdrop className="fixed inset-0 z-50 glass-scrim" />
-    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
-      <DialogPrimitive.Popup
-        {...props}
-        ref={ref}
-        className="pointer-events-auto outline-none"
-        aria-modal="true"
-      >
-        <GlassSurface
-          level="thick"
-          className={cn(
-            'flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6',
-            className,
-          )}
-        >
-          {children}
-        </GlassSurface>
-      </DialogPrimitive.Popup>
-    </div>
-  </DialogPrimitive.Portal>
+  <BehaviorDialogContent
+    {...props}
+    ref={ref}
+    backdropClassName="fixed inset-0 z-50 glass-scrim"
+    positionerClassName="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
+    className="pointer-events-auto outline-none"
+    aria-modal="true"
+  >
+    <GlassSurface
+      level="thick"
+      className={cn('flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6', className)}
+    >
+      {children}
+    </GlassSurface>
+  </BehaviorDialogContent>
 ));
 DialogContent.displayName = 'DialogContent';
 
@@ -60,16 +65,16 @@ const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
 );
 DialogFooter.displayName = 'DialogFooter';
 
-const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogPrimitive.Title.Props>(
+const DialogTitle = React.forwardRef<HTMLHeadingElement, BehaviorDialogTitleProps>(
   ({ className, ...props }, ref) => (
-    <DialogPrimitive.Title ref={ref} className={cn('type-title', className)} {...props} />
+    <BehaviorDialogTitle ref={ref} className={cn('type-title', className)} {...props} />
   ),
 );
 DialogTitle.displayName = 'DialogTitle';
 
-const DialogDescription = React.forwardRef<HTMLParagraphElement, DialogPrimitive.Description.Props>(
+const DialogDescription = React.forwardRef<HTMLParagraphElement, BehaviorDialogDescriptionProps>(
   ({ className, ...props }, ref) => (
-    <DialogPrimitive.Description
+    <BehaviorDialogDescription
       ref={ref}
       className={cn('type-body text-muted-foreground', className)}
       {...props}

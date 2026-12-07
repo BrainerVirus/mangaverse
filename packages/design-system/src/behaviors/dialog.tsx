@@ -1,0 +1,195 @@
+import * as React from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Dialog as UiSdkDialog,
+  DialogBackdrop as UiSdkDialogBackdrop,
+  DialogContent as UiSdkDialogContent,
+  DialogDescription as UiSdkDialogDescription,
+  DialogTitle as UiSdkDialogTitle,
+  DialogTrigger as UiSdkDialogTrigger,
+} from '@ui-sdk/react/dialog';
+
+/**
+ * The only place the design system imports UI SDK's dialog entry. The public
+ * `Dialog` family keeps its names, props and classes; this adapter owns the
+ * behavior engine (focus trap and return, Escape and outside-press dismissal,
+ * nesting, inert page and scroll lock).
+ *
+ * The content renders `inline` inside a portal to `document.body`, never in the
+ * browser's top layer: the app's other overlays (Base UI sheets, tooltips,
+ * toasts) stack by z-index and DOM order, and a top-layer dialog would cover
+ * them all. Backdrop and content share that portal, so a nested dialog, which
+ * mounts later, lands above its parent's scrim.
+ */
+
+/** A focus target: an element, a ref to one, or a function that finds it. */
+export type BehaviorDialogFocusTarget =
+  | HTMLElement
+  | React.RefObject<HTMLElement | null>
+  | (() => HTMLElement | null | undefined);
+
+function resolveFocusTarget(
+  target: BehaviorDialogFocusTarget | undefined,
+): HTMLElement | (() => HTMLElement | null | undefined) | undefined {
+  if (target === undefined || typeof target === 'function') return target;
+  if (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement) return target;
+  const ref = target as React.RefObject<HTMLElement | null>;
+  return () => ref.current;
+}
+
+export interface BehaviorDialogProps {
+  readonly open?: boolean | undefined;
+  readonly defaultOpen?: boolean | undefined;
+  /** Called with the next open state only; the SDK's change details stay inside. */
+  readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  readonly children?: React.ReactNode;
+}
+
+export function BehaviorDialog({ open, defaultOpen, onOpenChange, children }: BehaviorDialogProps) {
+  return (
+    <UiSdkDialog
+      {...(open !== undefined ? { open } : {})}
+      {...(defaultOpen !== undefined ? { defaultOpen } : {})}
+      {...(onOpenChange !== undefined ? { onOpenChange: (next) => onOpenChange(next) } : {})}
+    >
+      {children}
+    </UiSdkDialog>
+  );
+}
+
+export interface BehaviorDialogTriggerProps extends Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'type' | 'value' | 'defaultValue' | 'onChange'
+> {
+  /** An element to render instead of the default button, like the design-system `Button`. */
+  readonly render?: React.ReactElement | undefined;
+  readonly ref?: React.Ref<HTMLButtonElement> | undefined;
+}
+
+/** The button that opens the dialog; compose it with `render`. */
+export function BehaviorDialogTrigger({
+  render,
+  disabled,
+  className,
+  style,
+  children,
+  ...props
+}: BehaviorDialogTriggerProps) {
+  return (
+    <UiSdkDialogTrigger
+      {...props}
+      {...(render !== undefined ? { render } : {})}
+      {...(disabled !== undefined ? { disabled } : {})}
+      {...(className !== undefined ? { className } : {})}
+      {...(style !== undefined ? { style } : {})}
+    >
+      {children}
+    </UiSdkDialogTrigger>
+  );
+}
+
+export interface BehaviorDialogContentProps extends Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  'children'
+> {
+  /** Classes for the full-screen scrim behind the dialog. */
+  readonly backdropClassName?: string | undefined;
+  /** Classes for the non-interactive layer that centers the dialog over the scrim. */
+  readonly positionerClassName?: string | undefined;
+  /** Where focus goes when the dialog opens; the first focusable element by default. */
+  readonly initialFocus?: BehaviorDialogFocusTarget | undefined;
+  /** Where focus goes when the dialog closes; the trigger (or the opener) by default. */
+  readonly finalFocus?: BehaviorDialogFocusTarget | undefined;
+  readonly ref?: React.Ref<HTMLDivElement> | undefined;
+  readonly children?: React.ReactNode;
+}
+
+/** The scrim and the dialog itself, portaled to the end of the document body. */
+export function BehaviorDialogContent({
+  backdropClassName,
+  positionerClassName,
+  initialFocus,
+  finalFocus,
+  role,
+  className,
+  style,
+  children,
+  ...props
+}: BehaviorDialogContentProps) {
+  // The SDK writes `role="dialog"` over a plain prop; an element passed as
+  // `render` wins the merge, so a confirmation can still be an `alertdialog`.
+  const roleElement = role === undefined ? undefined : <div role={role} />;
+  const initial = resolveFocusTarget(initialFocus);
+  const final = resolveFocusTarget(finalFocus);
+  // Client-rendered shell: no document means nothing to portal into yet.
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <>
+      <UiSdkDialogBackdrop
+        {...(backdropClassName !== undefined ? { className: backdropClassName } : {})}
+      />
+      <div className={positionerClassName}>
+        <UiSdkDialogContent
+          {...props}
+          inline
+          {...(roleElement !== undefined ? { render: roleElement } : {})}
+          {...(initial !== undefined ? { initialFocus: initial } : {})}
+          {...(final !== undefined ? { finalFocus: final } : {})}
+          {...(className !== undefined ? { className } : {})}
+          {...(style !== undefined ? { style } : {})}
+        >
+          {children}
+        </UiSdkDialogContent>
+      </div>
+    </>,
+    document.body,
+  );
+}
+
+export type BehaviorDialogTitleProps = React.HTMLAttributes<HTMLHeadingElement> & {
+  readonly ref?: React.Ref<HTMLHeadingElement> | undefined;
+};
+
+/** Names the dialog; a level 2 heading. */
+export function BehaviorDialogTitle({
+  id,
+  className,
+  style,
+  children,
+  ...props
+}: BehaviorDialogTitleProps) {
+  return (
+    <UiSdkDialogTitle
+      {...props}
+      {...(id !== undefined ? { id } : {})}
+      {...(className !== undefined ? { className } : {})}
+      {...(style !== undefined ? { style } : {})}
+    >
+      {children}
+    </UiSdkDialogTitle>
+  );
+}
+
+export type BehaviorDialogDescriptionProps = React.HTMLAttributes<HTMLParagraphElement> & {
+  readonly ref?: React.Ref<HTMLParagraphElement> | undefined;
+};
+
+/** Describes the dialog; a paragraph. */
+export function BehaviorDialogDescription({
+  id,
+  className,
+  style,
+  children,
+  ...props
+}: BehaviorDialogDescriptionProps) {
+  return (
+    <UiSdkDialogDescription
+      {...props}
+      {...(id !== undefined ? { id } : {})}
+      {...(className !== undefined ? { className } : {})}
+      {...(style !== undefined ? { style } : {})}
+    >
+      {children}
+    </UiSdkDialogDescription>
+  );
+}
