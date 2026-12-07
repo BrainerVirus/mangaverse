@@ -509,7 +509,7 @@ function ChapterRows({
       aria-label="Chapters"
       data-virtualized={isVirtualized ? '' : undefined}
       className={cn(
-        '@container overflow-hidden rounded-box border border-border',
+        '@container overflow-hidden rounded-box border border-border bg-card',
         // Windowed rows are absolutely positioned inside the list; the list
         // keeps the full scroll height from the virtualizer's total size.
         isVirtualized ? 'relative' : 'divide-y divide-border',

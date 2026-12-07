@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import {
   Badge,
   Button,
+  CoverGlow,
   EmptyState,
   ExpandableText,
   ErrorState,
@@ -18,7 +19,7 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
-import { getDefaultProviderId } from '@app/cache';
+import { getDefaultProviderId, useCoverObjectUrl } from '@app/cache';
 import {
   LIBRARY_STATUS_OPTIONS,
   compareLibraryCategories,
@@ -45,6 +46,7 @@ import {
   Heart,
   Image,
   Library,
+  Play,
   Settings,
   SlidersHorizontal,
   Trash2,
@@ -171,7 +173,7 @@ function LibraryActions({
       {!inLibrary && onAddToLibrary !== undefined ? (
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           disabled={isLibraryActionPending}
           onClick={onAddToLibrary}
         >
@@ -183,7 +185,7 @@ function LibraryActions({
       {inLibrary && onToggleFavorite !== undefined ? (
         <Button
           type="button"
-          variant={isFavorite ? 'default' : 'outline'}
+          variant="outline"
           disabled={isLibraryActionPending}
           onClick={onToggleFavorite}
           aria-pressed={isFavorite}
@@ -609,7 +611,8 @@ function ReadingAction({
   if (chapter === undefined) return null;
   return (
     <div className="flex flex-wrap gap-3">
-      <Button type="button" onClick={() => onOpenChapter(chapter.id)}>
+      <Button type="button" size="lg" onClick={() => onOpenChapter(chapter.id)}>
+        <Play aria-hidden className="size-4" />
         {isContinue ? 'Continue reading' : 'Start reading'}
       </Button>
     </div>
@@ -679,7 +682,15 @@ function MangaSummary({
   );
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4">
+    <div data-detail-summary="" className="relative isolate flex min-w-0 flex-1 flex-col gap-4">
+      {/* The glow is atmosphere, not a reading surface: this solid plate keeps the title,
+        metadata and badges on the token background so their contrast cannot drift with a
+        bright or dark cover. */}
+      <span
+        aria-hidden="true"
+        data-detail-summary-plate=""
+        className="pointer-events-none absolute -inset-3 -z-10 rounded-box bg-background"
+      />
       <MangaSummaryHeader
         manga={manga}
         inLibrary={libraryEntry !== undefined}
@@ -790,6 +801,29 @@ interface MangaDetailHeaderProps {
   onOpenCover: (() => void) | undefined;
 }
 
+/**
+ * Resolves the same cached cover the header paints and hands it to the shared `CoverGlow`.
+ * It is a separate component so the cache hook only runs when a cover URL exists.
+ */
+function MangaCoverGlow({
+  manga,
+  remoteUrl,
+  userProvided,
+}: {
+  readonly manga: MangaIdentity;
+  readonly remoteUrl: string;
+  readonly userProvided?: boolean;
+}) {
+  const { src } = useCoverObjectUrl({
+    providerId: getDefaultProviderId(manga),
+    mangaId: manga.id,
+    remoteUrl,
+    ...(userProvided === true ? { userProvided: true } : {}),
+  });
+
+  return <CoverGlow src={src} className="-inset-16 -z-10" />;
+}
+
 function MangaDetailHeader({
   view,
   providerLabels,
@@ -819,19 +853,29 @@ function MangaDetailHeader({
     // painted an empty box under it).
     <div
       data-detail-header
-      className="flex flex-col gap-4 @5xl:flex-row @5xl:items-start @5xl:gap-6"
+      className="relative isolate flex flex-col gap-4 @5xl:flex-row @5xl:items-start @5xl:gap-6"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-6 @2xl:flex-row @2xl:items-start">
+      <div className="relative flex min-w-0 flex-1 flex-col gap-6 @2xl:flex-row @2xl:items-start">
         {coverUrl !== undefined ? (
-          <div className="mx-auto w-40 shrink-0 self-start overflow-hidden rounded-box border border-border bg-muted @2xl:mx-0 @2xl:w-48">
-            <CachedCoverImage
-              providerId={getDefaultProviderId(data.manga)}
-              mangaId={data.manga.id}
+          <div className="relative mx-auto w-40 shrink-0 self-start isolate @2xl:mx-0 @2xl:w-48">
+            <MangaCoverGlow
+              manga={data.manga}
               remoteUrl={coverUrl}
-              alt={data.manga.canonicalTitle}
-              className="aspect-3/4 w-full object-cover"
               {...(coverIsCustom ? { userProvided: true } : {})}
             />
+            <div
+              data-detail-cover=""
+              className="relative overflow-hidden rounded-box bg-muted shadow-xl ring-1 ring-glass-specular ring-inset"
+            >
+              <CachedCoverImage
+                providerId={getDefaultProviderId(data.manga)}
+                mangaId={data.manga.id}
+                remoteUrl={coverUrl}
+                alt={data.manga.canonicalTitle}
+                className="aspect-3/4 w-full object-cover"
+                {...(coverIsCustom ? { userProvided: true } : {})}
+              />
+            </div>
           </div>
         ) : null}
 
