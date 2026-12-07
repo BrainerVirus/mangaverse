@@ -100,7 +100,9 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
 }) => {
   await openReader(page);
   await showReaderControls(page);
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(1);
+  // Three stage plates now float the chrome: the phone plate (hidden at this width) plus the
+  // desktop top bar and rail plates.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
   const rail = page.getByRole('slider', { name: 'Page slider' });
   const box = await settledBox(rail);
 
@@ -108,7 +110,7 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
   const preview = page.getByTestId('reader-rail-preview');
   await expect(preview).toBeVisible();
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(2);
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
   await expect(preview.locator('img')).toBeVisible({ timeout: 20_000 });
   await expect(preview).toContainText('19');
 
@@ -282,7 +284,9 @@ test('Given reader glass, When transparency is reduced, Then glass layers resolv
 }) => {
   await stubCapableHardware(page);
   await openReader(page);
-  const stage = page.locator('[data-testid="reader-chrome-stage"]');
+  const stage = page
+    .locator('[data-testid="reader-chrome-stage"]')
+    .locator('[data-glass-tier="stage"]');
 
   await expect(stage).toBeVisible();
   await expect
