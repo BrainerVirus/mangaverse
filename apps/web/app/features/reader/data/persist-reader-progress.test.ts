@@ -1,19 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { getLibraryEntryForManga } from '@/data/library-repository';
+import { getChapterReadState } from '@/data/reader-repository';
 import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
-  getChapterReadState,
-  getLibraryEntryForManga,
+  createSqlJsHarness,
   refreshLibraryUnreadCount,
   upsertChapterWithPages,
-} from '@app/db';
+} from '@/data/testing';
 import {
   createMemoryPersistedBytesStore,
   openPersistentDatabase,
   type PersistentDatabase,
-} from '@app/db/browser';
-import { createSqlJsHarness } from '@app/db/testing';
+} from '@/data/testing-persistence';
 import { toChapterId, toChapterPageId, toProviderId, type ChapterId } from '@app/shared';
 import { buildProgressEvent } from '@app/reader/core';
 import { persistReaderProgress } from './persist-reader-progress.js';

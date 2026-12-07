@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { upsertReaderSettings } from '@app/db';
-import { createSqlJsHarness } from '@app/db/testing';
+import { createSqlJsHarness, upsertReaderSettings } from '@/data/testing';
 import { getDefaultReaderSettings } from '@app/shared';
 
 import { fetchReaderSettings } from './fetch-reader-settings.js';

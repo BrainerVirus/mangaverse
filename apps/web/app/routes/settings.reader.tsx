@@ -9,12 +9,11 @@ import {
   settingsQueryKeys,
   writeReaderSettings,
 } from '@/features/settings';
+import { getChapter, listMangaTagLabels } from '@/data/reader-repository';
 import {
-  getChapter,
   getTitleReaderSettingsLayers,
-  listMangaTagLabels,
   type ChangeReaderSettingsInput,
-} from '@app/db';
+} from '@/data/settings-repository';
 import {
   mapChapterToReaderChapter,
   type ReaderResolutionContext,

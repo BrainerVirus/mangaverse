@@ -1,4 +1,13 @@
-import type { AppDrizzleDb } from '@app/db';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import {
+  getChapter,
+  getChapterReadState,
+  getMangaIdentity,
+  listChaptersForManga,
+  listInstalledExtensions,
+  listMangaTagLabels,
+} from '@/data/reader-repository';
+import { getTitleReaderSettingsLayers } from '@/data/settings-repository';
 import type { ChapterId } from '@app/shared';
 import {
   mapChapterToReaderChapter,
@@ -7,19 +16,9 @@ import {
 } from '@app/reader/core';
 
 export async function fetchReaderPage(
-  db: AppDrizzleDb,
+  db: LocalDataHandle,
   chapterId: ChapterId,
 ): Promise<ReaderPageData | undefined> {
-  const {
-    getChapter,
-    getChapterReadState,
-    getMangaIdentity,
-    getTitleReaderSettingsLayers,
-    listChaptersForManga,
-    listInstalledExtensions,
-    listMangaTagLabels,
-  } = await import('@app/db');
-
   const chapter = await getChapter(db, chapterId);
   if (chapter === undefined) {
     return undefined;
