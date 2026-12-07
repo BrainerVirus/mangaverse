@@ -1,12 +1,4 @@
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  Button,
-  Label,
-  ListRow,
-  Slider,
-} from '@app/design-system';
+import { Alert, AlertDescription, AlertTitle, Button, ListRow, Slider } from '@app/design-system';
 import type { ReactElement, ReactNode } from 'react';
 import type { ThemeDefinition, ThemeSeedTokenName } from '@app/shared';
 
@@ -63,12 +55,13 @@ function swatch(value: string, className: string): ReactElement {
 interface GuidedSliderRowProps {
   readonly id: string;
   readonly label: string;
-  readonly ariaLabel: string;
+  readonly ariaLabel?: string;
   readonly value: number;
   readonly min: number;
   readonly max: number;
   readonly step: number;
-  readonly display: string;
+  readonly format: (value: number) => string;
+  readonly valueText?: string;
   readonly disabled: boolean;
   readonly onChange: (value: number) => void;
 }
@@ -81,27 +74,25 @@ function sliderRow({
   min,
   max,
   step,
-  display,
+  format,
+  valueText,
   disabled,
   onChange,
 }: GuidedSliderRowProps): ReactElement {
   return (
-    <div className="grid gap-1">
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor={id}>{label}</Label>
-        <span className="text-sm tabular-nums text-muted-foreground">{display}</span>
-      </div>
-      <Slider
-        id={id}
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    </div>
+    <Slider
+      id={id}
+      label={label}
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      format={format}
+      valueText={valueText ?? format(value)}
+      onValueChange={onChange}
+    />
   );
 }
 
@@ -145,7 +136,7 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
         min: 0,
         max: 1,
         step: 0.01,
-        display: oklch.l.toFixed(2),
+        format: (value) => value.toFixed(2),
         disabled,
         onChange: (lightness) => onChange({ l: lightness }),
       })}
@@ -157,7 +148,7 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
         min: 0,
         max: 0.37,
         step: 0.005,
-        display: oklch.c.toFixed(3),
+        format: formatChroma,
         disabled,
         onChange: (chroma) => onChange({ c: chroma }),
       })}
@@ -169,13 +160,16 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
         min: 0,
         max: 360,
         step: 1,
-        display: `${Math.round(oklch.h)}°`,
+        format: formatHue,
         disabled,
         onChange: (hue) => onChange({ h: hue }),
       })}
     </ListRow>
   );
 }
+
+const formatChroma = (value: number) => value.toFixed(3);
+const formatHue = (value: number) => `${Math.round(value)}°`;
 
 function formatWarmth(warmth: number): string {
   if (warmth === 50) {
@@ -338,36 +332,33 @@ export function GuidedAppearancePanel({
           {sliderRow({
             id: `guided-${appearance}-accent-h`,
             label: 'Accent hue',
-            ariaLabel: 'Accent hue',
             value: Math.round(accent.h),
             min: 0,
             max: 360,
             step: 1,
-            display: `${Math.round(accent.h)}°`,
+            format: formatHue,
             disabled,
             onChange: (hue) => setSeed('accent', { h: hue }),
           })}
           {sliderRow({
             id: `guided-${appearance}-accent-c`,
             label: 'Accent chroma',
-            ariaLabel: 'Accent chroma',
             value: accent.c,
             min: 0,
             max: 0.37,
             step: 0.005,
-            display: accent.c.toFixed(3),
+            format: formatChroma,
             disabled,
             onChange: (chroma) => setSeed('accent', { c: chroma }),
           })}
           {sliderRow({
             id: `guided-${appearance}-warmth`,
             label: 'Surface warmth',
-            ariaLabel: 'Surface warmth',
             value: warmth,
             min: 0,
             max: 100,
             step: 1,
-            display: formatWarmth(warmth),
+            format: formatWarmth,
             disabled,
             onChange: (value) => onChange(withSurfaceWarmth(draft, appearance, value)),
           })}
@@ -389,7 +380,8 @@ export function GuidedAppearancePanel({
             min: 3,
             max: 7,
             step: 0.1,
-            display: `${textContrast.toFixed(1)}:1 · ${textStatus.label}`,
+            format: (value) => `${value.toFixed(1)}:1`,
+            valueText: `${textContrast.toFixed(1)}:1 · ${textStatus.label}`,
             disabled,
             onChange: (target) => onChange(withTextContrast(draft, appearance, target)),
           })}

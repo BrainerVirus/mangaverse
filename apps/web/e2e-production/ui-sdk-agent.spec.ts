@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import {
+  currentPing,
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
   showReaderControls,
@@ -66,6 +67,65 @@ test('Given reader settings, When an agent toggles Show page number, Then it per
     'false',
     { timeout: 30_000 },
   );
+});
+
+test('Given reader settings, When an agent sets Strip gap, Then it matches pointer and keyboard edits and persists', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.mangaverseE2E = true;
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/settings/reader');
+  const slider = page.getByRole('slider', { name: 'Strip gap', exact: true });
+  await expect(slider).toHaveAttribute('aria-valuetext', '0px', { timeout: 30_000 });
+  await expect(slider).toHaveAccessibleDescription('Space between pages in a continuous strip.');
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const entries = globalThis.mangaverseAgent?.snapshot() as
+          | { component: string; label?: string; value: unknown; actions: string[] }[]
+          | undefined;
+        return entries?.find(
+          ({ component, label }) => component === 'slider' && label === 'Strip gap',
+        );
+      }),
+    )
+    .toMatchObject({ value: 0, actions: ['setValue'] });
+  const beforeAgent = await currentPing(page);
+  const result = await page.evaluate(async () => {
+    const agent = globalThis.mangaverseAgent;
+    if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
+    return agent.act({ steps: [{ ref: 'Strip gap', action: 'setValue', args: [32] }] });
+  });
+  expect(result).toMatchObject({ ok: true });
+  await expect(slider).toHaveAttribute('aria-valuetext', '32px');
+  const field = page.locator('[data-slot="slider"]').filter({ has: slider });
+  await expect(field.getByText('32px', { exact: true })).toBeVisible();
+  await reloadDurable(page, beforeAgent);
+  await expect(slider).toHaveValue('32');
+
+  const beforeKeyboard = await currentPing(page);
+  await slider.press('Home');
+  await expect(slider).toHaveValue('0');
+  await expect(field.locator('[data-slot="slider-thumb"]')).toHaveCSS('outline-width', '2px');
+  await reloadDurable(page, beforeKeyboard);
+  await expect(slider).toHaveAttribute('aria-valuetext', '0px');
+
+  const track = field.locator('.slider-track');
+  const box = await track.boundingBox();
+  if (box === null) throw new Error('Strip gap track is not visible');
+  const beforePointer = await currentPing(page);
+  await track.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await expect(slider).toHaveAttribute('aria-valuetext', '32px');
+  await expect(field.getByText('32px', { exact: true })).toBeVisible();
+  expect(await track.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(
+    0,
+  );
+  await reloadDurable(page, beforePointer);
+  await expect(slider).toHaveValue('32');
 });
 
 test('Given reader settings, When an agent picks a Reading mode in the select, Then it persists like a pointer or keyboard pick', async ({

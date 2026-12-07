@@ -187,6 +187,14 @@ function typeInto(input: HTMLInputElement, value: string) {
   });
 }
 
+function stepSlider(slider: HTMLInputElement, key: string) {
+  act(() => {
+    slider.focus();
+    slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    slider.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+  });
+}
+
 function chromeMode(): string | undefined {
   const button = document.querySelector<HTMLElement>(
     '[data-testid="reader-mode-switcher"] button[aria-pressed="true"]',
@@ -359,14 +367,14 @@ describe('ReaderScreen settings', () => {
       const gap = inputLabelled(document, 'Strip gap');
       expect(gap.getAttribute('max')).toBe('64');
       expect(gap.getAttribute('aria-valuetext')).toBe('0px');
-      typeInto(gap, '24');
+      stepSlider(gap, 'PageUp');
       typeInto(inputLabelled(document, 'Background color'), '#223344');
 
       expect(changes.slice(-2)).toEqual([
-        { patch: { verticalGapPx: 24 }, scope: 'title' },
+        { patch: { verticalGapPx: 10 }, scope: 'title' },
         { patch: { backgroundColor: '#223344' }, scope: 'title' },
       ]);
-      expect(inputLabelled(document, 'Strip gap').getAttribute('aria-valuetext')).toBe('24px');
+      expect(gap.getAttribute('aria-valuetext')).toBe('10px');
       act(() => root.unmount());
     });
 
@@ -375,11 +383,11 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
-      typeInto(inputLabelled(document, 'Strip gap'), '8');
+      stepSlider(inputLabelled(document, 'Strip gap'), 'End');
       typeInto(inputLabelled(document, 'Background color'), '#ffffff');
 
       expect(changes.slice(-2)).toEqual([
-        { patch: { verticalGapPx: 8 }, scope: 'global' },
+        { patch: { verticalGapPx: 64 }, scope: 'global' },
         { patch: { backgroundColor: '#ffffff' }, scope: 'global' },
       ]);
       act(() => root.unmount());
@@ -393,7 +401,7 @@ describe('ReaderScreen settings', () => {
       click(buttonNamed(document, 'Settings'));
       const dialog = document.querySelector('[role="dialog"]')!;
       expect(
-        [...dialog.querySelectorAll('[role="group"]')].map((element) => {
+        [...dialog.querySelectorAll('[role="group"]:not([data-slot="slider"])')].map((element) => {
           const labelledBy = element.getAttribute('aria-labelledby');
           return labelledBy === null
             ? element.getAttribute('aria-label')

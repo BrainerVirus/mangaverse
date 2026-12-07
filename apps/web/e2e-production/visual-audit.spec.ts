@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 
 import { test, waitForPingQuiet } from './helpers.js';
 
@@ -134,43 +134,28 @@ test('Given reader settings and the theme editor, Then both sliders expose the s
   page,
   quickOnboarding,
 }) => {
-  const trackRule = await page.evaluate(() => {
-    const found: string[] = [];
-    const walk = (rules: CSSRuleList) => {
-      for (const rule of [...rules]) {
-        if (rule instanceof CSSStyleRule && rule.selectorText.includes('slider-track')) {
-          found.push(rule.cssText);
-        }
-        if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
-      }
-    };
-    for (const sheet of document.styleSheets) {
-      try {
-        walk(sheet.cssRules);
-      } catch {
-        // Cross-origin sheets carry no app styles.
-      }
-    }
-    return found.join('\n');
-  });
+  const assertTrack = async (slider: Locator) => {
+    await expect(slider).toBeVisible({ timeout: 30_000 });
+    const track = slider.locator('xpath=ancestor::*[contains(@class, "slider-track")]');
+    const indicator = track.locator('[data-slot="slider-indicator"]');
+    await expect(track).toHaveCSS('height', '6px');
+    await expect(track).not.toHaveCSS('box-shadow', 'none');
+    await expect(indicator).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const painted = await indicator.boundingBox();
+    const rail = await track.boundingBox();
+    expect(painted?.width).toBeGreaterThan(0);
+    expect(painted?.width).toBeLessThan(rail?.width ?? 0);
+  };
 
   await page.goto('/settings/reader');
-  const readerSlider = page.locator('input[type="range"]').first();
-  await expect(readerSlider).toBeVisible({ timeout: 30_000 });
-  await expect(readerSlider).toHaveClass(/slider-track/);
-  const readerFill = await readerSlider.evaluate((element) =>
-    getComputedStyle(element).getPropertyValue('--slider-fill'),
-  );
-  expect(readerFill.trim()).toMatch(/^\d+(\.\d+)?%$/);
+  await assertTrack(page.getByRole('slider', { name: 'Preload ahead', exact: true }));
 
   await page.goto('/theme/editor');
-  const themeSlider = page.locator('input[type="range"]').first();
-  await expect(themeSlider).toBeVisible({ timeout: 30_000 });
-  await expect(themeSlider).toHaveClass(/slider-track/);
-
-  expect(trackRule).toContain('::-webkit-slider-runnable-track');
-  expect(trackRule).toContain('var(--ring)');
-  expect(trackRule).toContain('var(--primary)');
+  await assertTrack(
+    page
+      .getByTestId('seed-light-background')
+      .getByRole('slider', { name: 'Canvas lightness', exact: true }),
+  );
 });
 
 test('Given the seeded MangaDex description, Then the detail page shows plain prose', async ({

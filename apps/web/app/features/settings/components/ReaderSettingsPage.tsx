@@ -373,29 +373,20 @@ function SettingControl({
         </div>
       );
     case 'slider': {
-      const { min, max, step } = control;
-      const display = formatReaderSetting(setting, value);
+      const { min, max, step, format } = control;
       return (
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor={id}>{label}</Label>
-            <span aria-hidden className="text-sm tabular-nums text-muted-foreground">
-              {display}
-            </span>
-          </div>
-          <Slider
-            id={id}
-            value={Number(value)}
-            min={setting === 'maxZoom' ? settings.minZoom : min}
-            max={setting === 'minZoom' ? settings.maxZoom : max}
-            step={step}
-            aria-describedby={descriptionId}
-            aria-valuetext={display}
-            onPointerUp={onCommit}
-            onBlur={onCommit}
-            onChange={(event) => update(Number(event.target.value), false)}
-          />
-        </div>
+        <Slider
+          id={id}
+          label={label}
+          value={Number(value)}
+          min={setting === 'maxZoom' ? settings.minZoom : min}
+          max={setting === 'minZoom' ? settings.maxZoom : max}
+          step={step}
+          aria-describedby={descriptionId}
+          format={format}
+          onValueCommit={onCommit}
+          onValueChange={(next) => update(next, false)}
+        />
       );
     }
     case 'select': {

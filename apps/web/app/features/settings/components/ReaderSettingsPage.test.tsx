@@ -122,4 +122,55 @@ describe('ReaderSettingsPage', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ dataSaver: true });
     expect(onInteractionEnd).toHaveBeenCalledOnce();
   });
+
+  it('Given the strip gap, When the focused slider steps, Then it updates and commits only that setting', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    const onInteractionEnd = vi.fn<() => void>();
+    const { container, rerender } = render(
+      <ReaderSettingsPage
+        settings={getDefaultReaderSettings()}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        onInteractionEnd={onInteractionEnd}
+      />,
+    );
+    const slider = screen.getByRole('slider', { name: 'Strip gap' });
+    expect(slider).toHaveAccessibleDescription(/space/i);
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ verticalGapPx: 1 });
+    fireEvent.keyUp(slider, { key: 'ArrowRight' });
+    // A keyboard run saves through the page's debounced writer, not one write per key.
+    expect(onInteractionEnd).not.toHaveBeenCalled();
+
+    const track = container.querySelector('.slider-track')!;
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 6));
+    fireEvent.pointerDown(track, {
+      button: 0,
+      clientX: 100,
+      clientY: 3,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ verticalGapPx: 32 });
+    // The real page paints the new cache value before the pointer lifts; mirror it.
+    rerender(
+      <ReaderSettingsPage
+        settings={{ ...getDefaultReaderSettings(), verticalGapPx: 32 }}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        onInteractionEnd={onInteractionEnd}
+      />,
+    );
+    fireEvent.pointerUp(track, {
+      button: 0,
+      clientX: 100,
+      clientY: 3,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    // A pointer edit commits once when it ends, like the old pointer-up handler.
+    expect(onInteractionEnd).toHaveBeenCalledOnce();
+  });
 });

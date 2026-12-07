@@ -15,16 +15,13 @@ function utilityBody(name: string): string {
 describe('slider track styles', () => {
   const body = utilityBody('slider-track');
 
-  it('paints a visible track for both engines instead of only a thumb', () => {
-    expect(body).toContain('::-webkit-slider-runnable-track');
-    expect(body).toContain('::-moz-range-track');
+  it('paints a visible track without relying on engine-specific range pseudo-elements', () => {
+    expect(body).not.toMatch(/::-(webkit|moz)/);
     expect(body).toContain('height: 0.375rem');
   });
 
-  it('uses the ring token for the track boundary and the primary token for the fill', () => {
+  it('uses the ring and secondary tokens for the track boundary and trough', () => {
     expect(body).toContain('inset 0 0 0 1px var(--ring)');
-    expect(body).toContain('var(--primary)');
     expect(body).toContain('var(--secondary)');
-    expect(body).toContain('var(--slider-fill');
   });
 });

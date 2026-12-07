@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { Button, Label, Slider } from '@app/design-system';
+import { Button, Slider } from '@app/design-system';
 import type { ThemeDefinition, ThemeSeeds } from '@app/shared';
 import { THEME_DEFINITION_SCHEMA_VERSION } from '@app/shared';
 
@@ -72,9 +72,14 @@ function collectText(node: ReactNode): string {
   return parts.join(' ');
 }
 
+function sliderName(slider: ReactElement): unknown {
+  const props = propsOf(slider);
+  return props['aria-label'] ?? props['label'];
+}
+
 function sliderByLabel(elements: readonly ReactElement[], label: string): ReactElement {
   const slider = elements.find(
-    (element) => element.type === Slider && propsOf(element)['aria-label'] === label,
+    (element) => element.type === Slider && sliderName(element) === label,
   );
   if (slider === undefined) {
     throw new Error(`Missing slider ${label}`);
@@ -82,9 +87,9 @@ function sliderByLabel(elements: readonly ReactElement[], label: string): ReactE
   return slider;
 }
 
-function fireSlider(slider: ReactElement, value: string) {
-  const onChange = propsOf(slider)['onChange'] as (event: { target: { value: string } }) => void;
-  onChange({ target: { value } });
+function fireSlider(slider: ReactElement, value: number) {
+  const onValueChange = propsOf(slider)['onValueChange'] as (next: number) => void;
+  onValueChange(value);
 }
 
 describe('ThemeGuidedEditor structure', () => {
@@ -109,7 +114,7 @@ describe('GuidedAppearancePanel seed controls', () => {
     });
     const elements = collectElements(panel);
     const sliders = elements.filter((element) => element.type === Slider);
-    const labels = sliders.map((slider) => propsOf(slider)['aria-label']);
+    const labels = sliders.map(sliderName);
 
     for (const field of GUIDED_SEED_FIELDS) {
       expect(labels).toContain(`${field.label} lightness`);
@@ -133,7 +138,7 @@ describe('GuidedAppearancePanel seed controls', () => {
       GuidedAppearancePanel({ draft: definition(), appearance: 'light', onChange }),
     );
 
-    fireSlider(sliderByLabel(elements, 'Canvas lightness'), '0.9');
+    fireSlider(sliderByLabel(elements, 'Canvas lightness'), 0.9);
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const next = onChange.mock.calls[0]?.[0];
@@ -141,7 +146,7 @@ describe('GuidedAppearancePanel seed controls', () => {
     expect(next!.dark.seeds).toEqual(definition().dark.seeds);
   });
 
-  it('links each slider to a Label', () => {
+  it('keeps a short visible label and value beside the fully qualified seed control', () => {
     const elements = collectElements(
       GuidedAppearancePanel({
         draft: definition(),
@@ -149,18 +154,11 @@ describe('GuidedAppearancePanel seed controls', () => {
         onChange: vi.fn<() => void>(),
       }),
     );
-    const labels = elements.filter((element) => element.type === Label);
-    const sliderIds = elements
-      .filter((element) => element.type === Slider)
-      .map((slider) => propsOf(slider)['id']);
-
-    expect(labels.length).toBeGreaterThanOrEqual(sliderIds.length);
-    for (const id of sliderIds) {
-      expect(labels.some((label) => propsOf(label)['htmlFor'] === id)).toBe(true);
-    }
+    const slider = sliderByLabel(elements, 'Canvas lightness');
+    expect(propsOf(slider)).toMatchObject({ label: 'Lightness', valueText: '0.15' });
   });
 
-  it('gives every control one unique id that its label targets', () => {
+  it('gives every control one unique id', () => {
     const draft = definition();
     const onChange = vi.fn<() => void>();
     const elements = [
@@ -175,12 +173,10 @@ describe('GuidedAppearancePanel seed controls', () => {
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
 
-    const labels = elements.filter((element) => element.type === Label);
-    expect(labels.length).toBeGreaterThan(0);
-    for (const label of labels) {
-      const target = propsOf(label)['htmlFor'];
-      expect(typeof target).toBe('string');
-      expect(ids.filter((id) => id === target)).toHaveLength(1);
+    const sliders = elements.filter((element) => element.type === Slider);
+    expect(sliders.length).toBeGreaterThan(0);
+    for (const slider of sliders) {
+      expect(typeof propsOf(slider)['label']).toBe('string');
     }
   });
 
@@ -194,15 +190,15 @@ describe('GuidedAppearancePanel seed controls', () => {
       }),
     );
 
-    fireSlider(sliderByLabel(elements, 'Surface warmth'), '100');
+    fireSlider(sliderByLabel(elements, 'Surface warmth'), 100);
     const warmed = onChange.mock.calls.at(-1)?.[0];
     expect(readSurfaceWarmth(warmed!.light.seeds)).toBeGreaterThanOrEqual(85);
 
-    fireSlider(sliderByLabel(elements, 'Accent hue'), '300');
+    fireSlider(sliderByLabel(elements, 'Accent hue'), 300);
     const hued = onChange.mock.calls.at(-1)?.[0];
     expect(readGuidedOklch(hued!.light.seeds.accent)?.h).toBeCloseTo(300, 0);
 
-    fireSlider(sliderByLabel(elements, 'Accent chroma'), '0.2');
+    fireSlider(sliderByLabel(elements, 'Accent chroma'), 0.2);
     const saturated = onChange.mock.calls.at(-1)?.[0];
     expect(readGuidedOklch(saturated!.light.seeds.accent)?.c).toBeGreaterThan(0.05);
   });
@@ -287,7 +283,7 @@ describe('GuidedAppearancePanel contrast checks', () => {
       GuidedAppearancePanel({ draft: failing, appearance: 'light', onChange }),
     );
 
-    fireSlider(sliderByLabel(elements, 'Text contrast level'), '4.5');
+    fireSlider(sliderByLabel(elements, 'Text contrast level'), 4.5);
 
     const next = onChange.mock.calls[0]?.[0];
     expect(readTextContrast(next!.light.seeds)).toBeGreaterThanOrEqual(4.4);
