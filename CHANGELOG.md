@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- the app now uses the playful liquid glass foundation - coral primary actions, larger corners, pill buttons and a soft colour wash behind the shell.
 - Reader settings now show global, title and effective values, with a scoped quick panel,
   compact mobile chrome and host-owned writes.
 
