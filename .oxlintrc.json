@@ -324,7 +324,7 @@
               "@app/extensions/*",
               "!@app/extensions-sdk",
               "!@app/extensions/core",
-              "@app/db/**"
+              { "group": ["@app/db/**"], "message": "Use a domain repository port under app/data." }
             ]
           }
         ]
