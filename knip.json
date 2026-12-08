@@ -3,10 +3,19 @@
   "ignore": [".agents/**"],
   "workspaces": {
     ".": {
-      "entry": ["doctor.config.ts", "lint/team-conventions.cjs", "lint/*.test.mjs"],
+      // `scripts/sync/*.mjs` are invoked by `run-tests.mjs` through child processes, which
+      // knip cannot see; they are the sync test entry points.
+      "entry": [
+        "doctor.config.ts",
+        "lint/team-conventions.cjs",
+        "lint/*.test.mjs",
+        "scripts/sync/*.mjs"
+      ],
       // The shadcn CLI is driven by opencode.json (the MCP server command) and the
       // documented `pnpm dlx shadcn@latest ...` invocations, never imported.
-      "ignoreDependencies": ["shadcn"]
+      "ignoreDependencies": ["shadcn"],
+      // The Supabase CLI is a documented local prerequisite, not a package dependency.
+      "ignoreBinaries": ["supabase"]
     },
     "apps/web": {
       // `public/theme-boot.js` is loaded by URL from the root route's head, never imported.
