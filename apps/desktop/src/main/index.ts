@@ -1,4 +1,3 @@
-import { lookup } from 'node:dns/promises';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +10,7 @@ import {
   Menu,
   MessageChannelMain,
   nativeImage,
+  net,
   protocol,
   safeStorage,
   session,
@@ -35,6 +35,7 @@ import {
   registerInstallProtocolAppEvents,
 } from './protocol-handoff.js';
 import { createTrustedFrameCheck, registerDataHostIpc, superviseDataHost } from './data-host.js';
+import { createHostAddressResolver } from './dns-resolver.js';
 import { createOwnedWindows } from './owned-windows.js';
 import { registerPlatformIpc } from './platform-ipc.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
@@ -305,8 +306,9 @@ void app.whenReady().then(async () => {
     });
 
     const productionTransport = {
-      resolveHostAddresses: async (hostname: string) =>
-        (await lookup(hostname, { all: true, verbatim: true })).map((entry) => entry.address),
+      // Resolve through Electron's configured resolver so the private-address
+      // check and the pinned connection share one DNS path.
+      resolveHostAddresses: createHostAddressResolver((hostname) => net.resolveHost(hostname)),
       // Log the refusal without the path or query: a provider URL can carry a token.
       log: (event: { code: string; url?: string }) => {
         const host =

@@ -7,11 +7,13 @@ import {
   MAX_RESPONSE_BYTES,
   NetworkFetchError,
   nodeRequestHop,
+  pinnedLookup,
   settleByDeadline,
   type HopReply,
   type HopRequest,
   type RequestHop,
 } from './main-process-fetch.js';
+import { createHostAddressResolver } from './dns-resolver.js';
 
 const initialUrl = 'https://example.com/page.png';
 
@@ -328,6 +330,78 @@ describe('fetchMainProcessBytes', () => {
       ),
     ).rejects.toMatchObject({ code: 'network.timeout' });
     expect(requestHop).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolver consistency', () => {
+  function resolverReturning(addresses: readonly string[]) {
+    return createHostAddressResolver(async () => ({
+      endpoints: addresses.map((address) => ({
+        address,
+        family: address.includes(':') ? ('ipv6' as const) : ('ipv4' as const),
+      })),
+    }));
+  }
+
+  it('connects to exactly the public address the check resolved', async () => {
+    const requestHop = hopFrom(() => body());
+    const resolveHostAddresses = resolverReturning(['93.184.216.34', '93.184.216.35']);
+
+    await fetchMainProcessBytes(initialUrl, allowAll, transport(requestHop, resolveHostAddresses));
+
+    // The hop gets the first approved address and pins the socket to it.
+    expect(requestHop).toHaveBeenCalledOnce();
+    expect(requestHop.mock.calls[0]?.[0]).toMatchObject({
+      address: '93.184.216.34',
+      family: 4,
+    });
+  });
+
+  it('rejects a private answer from the app resolver before any socket opens', async () => {
+    const requestHop = hopFrom(() => body());
+
+    await expect(
+      fetchMainProcessBytes(
+        initialUrl,
+        allowAll,
+        transport(requestHop, resolverReturning(['127.0.0.1'])),
+      ),
+    ).rejects.toMatchObject({ code: 'network.blocked-address' });
+    expect(requestHop).not.toHaveBeenCalled();
+  });
+
+  it('types an empty resolver answer as a DNS failure without connecting', async () => {
+    const requestHop = hopFrom(() => body());
+
+    await expect(
+      fetchMainProcessBytes(initialUrl, allowAll, transport(requestHop, resolverReturning([]))),
+    ).rejects.toMatchObject({ code: 'network.dns-failed' });
+    expect(requestHop).not.toHaveBeenCalled();
+  });
+
+  it('types a resolver throw as a DNS failure without connecting', async () => {
+    const requestHop = hopFrom(() => body());
+    const resolveHostAddresses = createHostAddressResolver(async () => {
+      throw Object.assign(new Error('lookup failed'), { code: 'EAI_AGAIN' });
+    });
+
+    await expect(
+      fetchMainProcessBytes(initialUrl, allowAll, transport(requestHop, resolveHostAddresses)),
+    ).rejects.toMatchObject({ code: 'network.dns-failed', errno: 'EAI_AGAIN' });
+    expect(requestHop).not.toHaveBeenCalled();
+  });
+
+  it('answers the pinned lookup with only the checked address in both shapes', () => {
+    const address = '93.184.216.34';
+    const lookup = pinnedLookup(address, 4);
+
+    const legacy = vi.fn<Parameters<typeof lookup>[2]>();
+    lookup('example.com', {}, legacy);
+    expect(legacy).toHaveBeenCalledExactlyOnceWith(null, address, 4);
+
+    const all = vi.fn<Parameters<typeof lookup>[2]>();
+    lookup('example.com', { all: true }, all);
+    expect(all).toHaveBeenCalledExactlyOnceWith(null, [{ address, family: 4 }]);
   });
 });
 
