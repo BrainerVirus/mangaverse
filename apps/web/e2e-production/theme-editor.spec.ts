@@ -1,8 +1,50 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { test, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
+
+interface MutedMeasurement {
+  muted: string;
+  background: string;
+  ratio: number;
+}
+
+/**
+ * Reads the applied `--muted-foreground` and `--background` from the document root
+ * and computes their WCAG 2 contrast ratio. Polls until the theme layer has painted
+ * the expected muted value instead of assuming the effect already ran.
+ */
+async function expectMutedContrast(page: Page, expectedMuted: string): Promise<MutedMeasurement> {
+  const measure = () =>
+    page.evaluate<MutedMeasurement>(() => {
+      const style = getComputedStyle(document.documentElement);
+      const read = (name: string) => style.getPropertyValue(name).trim();
+      const muted = read('--muted-foreground');
+      const background = read('--background');
+      const channel = (value: number) => {
+        const c = value / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      const luminance = (hex: string) => {
+        const rgb = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
+        return 0.2126 * channel(rgb[0]!) + 0.7152 * channel(rgb[1]!) + 0.0722 * channel(rgb[2]!);
+      };
+      const first = luminance(muted);
+      const second = luminance(background);
+      const high = Math.max(first, second);
+      const low = Math.min(first, second);
+      return { muted, background, ratio: (high + 0.05) / (low + 0.05) };
+    });
+
+  await expect.poll(async () => (await measure()).muted).toBe(expectedMuted);
+  const measurement = await measure();
+  expect(
+    measurement.ratio,
+    `${measurement.muted} on ${measurement.background}`,
+  ).toBeGreaterThanOrEqual(4.5);
+  return measurement;
+}
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -123,4 +165,45 @@ test('Given the theme gallery, When descriptions differ in length, Then the prev
     }),
   );
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+});
+
+// #440: the shared #71717a muted neutral only reached 4.32:1 on Cyberpunk's canvas
+// and 4.06:1 on Warm Paper's. Each preset now tints its own muted text just enough
+// to clear body-text contrast, in light and dark, on the gallery and a live route.
+test('Given Cyberpunk and Warm Paper, When applied in both appearances, Then muted text clears 4.5:1 on the theme page and /library', async ({
+  page,
+  quickOnboarding,
+}) => {
+  const presets = [
+    { name: 'Cyberpunk', light: '#6b6480', dark: '#a1a1aa' },
+    { name: 'Warm Paper', light: '#6f5f49', dark: '#a1a1aa' },
+  ] as const;
+
+  for (const preset of presets) {
+    await page.goto('/theme');
+    await page.getByRole('button', { name: `Select ${preset.name} theme` }).click();
+    await waitForPingQuiet(page);
+
+    const gallery = await expectMutedContrast(page, preset.light);
+    expect(gallery.muted).toBe(preset.light);
+
+    await page.goto('/library');
+    await expectMutedContrast(page, preset.light);
+  }
+
+  await page.goto('/theme');
+  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await waitForPingQuiet(page);
+
+  for (const preset of presets) {
+    await page.goto('/theme');
+    await page.getByRole('button', { name: `Select ${preset.name} theme` }).click();
+    await waitForPingQuiet(page);
+
+    const gallery = await expectMutedContrast(page, preset.dark);
+    expect(gallery.muted).toBe(preset.dark);
+
+    await page.goto('/library');
+    await expectMutedContrast(page, preset.dark);
+  }
 });
