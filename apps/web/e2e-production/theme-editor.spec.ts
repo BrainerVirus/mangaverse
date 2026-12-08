@@ -170,40 +170,30 @@ test('Given the theme gallery, When descriptions differ in length, Then the prev
 // #440: the shared #71717a muted neutral only reached 4.32:1 on Cyberpunk's canvas
 // and 4.06:1 on Warm Paper's. Each preset now tints its own muted text just enough
 // to clear body-text contrast, in light and dark, on the gallery and a live route.
+async function applyAndVerifyPreset(page: Page, name: string, muted: string): Promise<void> {
+  await page.goto('/theme');
+  await page.getByRole('button', { name: `Select ${name} theme` }).click();
+  await waitForPingQuiet(page);
+
+  const gallery = await expectMutedContrast(page, muted);
+  expect(gallery.muted).toBe(muted);
+
+  await page.goto('/library');
+  await expectMutedContrast(page, muted);
+}
+
 test('Given Cyberpunk and Warm Paper, When applied in both appearances, Then muted text clears 4.5:1 on the theme page and /library', async ({
   page,
   quickOnboarding,
 }) => {
-  const presets = [
-    { name: 'Cyberpunk', light: '#6b6480', dark: '#a1a1aa' },
-    { name: 'Warm Paper', light: '#6f5f49', dark: '#a1a1aa' },
-  ] as const;
-
-  for (const preset of presets) {
-    await page.goto('/theme');
-    await page.getByRole('button', { name: `Select ${preset.name} theme` }).click();
-    await waitForPingQuiet(page);
-
-    const gallery = await expectMutedContrast(page, preset.light);
-    expect(gallery.muted).toBe(preset.light);
-
-    await page.goto('/library');
-    await expectMutedContrast(page, preset.light);
-  }
+  await applyAndVerifyPreset(page, 'Cyberpunk', '#6b6480');
+  await applyAndVerifyPreset(page, 'Warm Paper', '#6f5f49');
 
   await page.goto('/theme');
   await page.getByRole('switch', { name: 'Dark mode' }).click();
   await waitForPingQuiet(page);
 
-  for (const preset of presets) {
-    await page.goto('/theme');
-    await page.getByRole('button', { name: `Select ${preset.name} theme` }).click();
-    await waitForPingQuiet(page);
-
-    const gallery = await expectMutedContrast(page, preset.dark);
-    expect(gallery.muted).toBe(preset.dark);
-
-    await page.goto('/library');
-    await expectMutedContrast(page, preset.dark);
-  }
+  // Dark keeps the shared neutral; it already clears body-text contrast on both canvases.
+  await applyAndVerifyPreset(page, 'Cyberpunk', '#a1a1aa');
+  await applyAndVerifyPreset(page, 'Warm Paper', '#a1a1aa');
 });
