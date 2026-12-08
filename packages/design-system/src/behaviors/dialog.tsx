@@ -8,6 +8,7 @@ import {
   DialogTitle as UiSdkDialogTitle,
   DialogTrigger as UiSdkDialogTrigger,
 } from '@ui-sdk/react/dialog';
+import { useIsClient } from '../motion/hooks/use-is-client.js';
 
 /**
  * The only place the design system imports UI SDK's dialog entry. The public
@@ -116,6 +117,7 @@ export function BehaviorDialogContent({
   children,
   ...props
 }: BehaviorDialogContentProps) {
+  const isClient = useIsClient();
   const initial = resolveFocusTarget(initialFocus);
   const final = resolveFocusTarget(finalFocus);
   // The SDK writes `role="dialog"` over a plain prop; an element passed as
@@ -130,8 +132,12 @@ export function BehaviorDialogContent({
       {...(!state.open ? { 'aria-hidden': true } : {})}
     />
   );
-  // Client-rendered shell: no document means nothing to portal into yet.
-  if (typeof document === 'undefined') return null;
+  // The server has no DOM to portal into, so it renders nothing here. Return
+  // nothing on the hydration pass too (`isClient` is false then) and mount the
+  // portal only once React swaps in the client snapshot: otherwise the
+  // always-present positioner would be inserted ahead of the markup the server
+  // put next to the trigger, which React reports as a hydration mismatch.
+  if (!isClient) return null;
   return createPortal(
     <>
       <UiSdkDialogBackdrop
