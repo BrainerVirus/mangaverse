@@ -137,6 +137,27 @@ describe('recipe pagination', () => {
     expect(result.stub.calls[0]?.url).toContain('offset=100');
   });
 
+  it('derives the offset even when the offset param has no default', async () => {
+    const recipe = pageRecipe({
+      url: 'https://api.example.com/search?page={page}&limit={limit}&offset={offset}',
+      params: {
+        ...PAGE_PARAMS,
+        offset: { type: 'integer', min: 0 },
+      },
+      pagination: {
+        mode: 'offset',
+        pageParam: 'page',
+        limitParam: 'limit',
+        offsetParam: 'offset',
+        totalPath: 'json.total',
+      },
+    });
+    const body = JSON.stringify({ total: 25, data: [{ id: 'm1', title: 'T' }] });
+    const result = await run(recipe, { page: 2, limit: 10 }, body);
+    expect(result.result.ok).toBe(true);
+    expect(result.stub.calls[0]?.url).toContain('offset=10');
+  });
+
   it('derives hasMore from a cursor', async () => {
     const recipe = pageRecipe({
       url: 'https://api.example.com/search?cursor={cursor}',

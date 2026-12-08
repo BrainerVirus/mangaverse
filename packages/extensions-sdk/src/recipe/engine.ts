@@ -643,6 +643,15 @@ function normalizeParamValues(
   return ok(out);
 }
 
+/** A param's effective integer value: what the caller sent, else its schema default. */
+function effectiveInteger(
+  params: Readonly<Record<string, RecipeParamSpec>>,
+  input: Readonly<Record<string, unknown>>,
+  name: string,
+): number | undefined {
+  return readInteger(input[name]) ?? readInteger(params[name]?.default);
+}
+
 function prepareParams(
   op: RecipeOperation,
   input: Readonly<Record<string, unknown>>,
@@ -651,12 +660,11 @@ function prepareParams(
   const pagination = op.pagination;
   if (pagination?.mode === 'offset') {
     // The offset is derived from the values the request will actually send, so a
-    // defaulted `limit` must be applied first: deriving it from a literal 20 while
-    // the request sends the schema's default (e.g. 100) overlaps page N with N-1.
-    const defaults = normalizeParamValues(op.request.params, { ...input });
-    if (!defaults.ok) return defaults;
-    const page = readInteger(defaults.value[pagination.pageParam]) ?? 1;
-    const limit = readInteger(defaults.value[pagination.limitParam]) ?? 20;
+    // defaulted `limit`/`page` counts: deriving from a literal 20 while the request
+    // sends the schema's default (e.g. 100) overlaps page N with N-1. The offset is
+    // seeded before the one validation pass, so a recipe need not default it.
+    const page = effectiveInteger(op.request.params, input, pagination.pageParam) ?? 1;
+    const limit = effectiveInteger(op.request.params, input, pagination.limitParam) ?? 20;
     candidates[pagination.offsetParam] = Math.max(0, (page - 1) * limit);
   }
   return normalizeParamValues(op.request.params, candidates);
