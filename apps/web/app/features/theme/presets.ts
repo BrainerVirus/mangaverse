@@ -257,6 +257,10 @@ export const THEME_PRESETS: readonly ThemePresetDefinition[] = [
       warning: '#fbbf24',
       warningGlass: '#fbbf24',
     },
+    // The shared #71717a neutral only reaches 4.32:1 on the electric-violet canvas
+    // (#f4f0ff). A violet-tinted gray keeps the preset's identity and clears 4.5:1
+    // (5.0:1). Dark already clears 7.8:1, so it keeps the neutral.
+    overrides: { light: { '--muted-foreground': '#6b6480' } },
   },
   {
     id: 'amoled-black',
@@ -313,6 +317,10 @@ export const THEME_PRESETS: readonly ThemePresetDefinition[] = [
       warning: '#fbbf24',
       warningGlass: '#fbbf24',
     },
+    // The shared #71717a neutral only reaches 4.06:1 on the sepia canvas
+    // (#f5ead6). A warm brown-gray keeps the paper tone and clears 4.5:1 (5.2:1).
+    // Dark already clears 6.8:1, so it keeps the neutral.
+    overrides: { light: { '--muted-foreground': '#6f5f49' } },
   },
   {
     id: 'high-contrast',
