@@ -17,6 +17,8 @@ const INSTALLED: InstalledProviderSummary = {
   capabilityCount: 2,
   languages: ['en'],
   sourceUrl: 'https://example.com',
+  isRecipe: false,
+  recipeWebBlocked: false,
 };
 
 const WITH_PROVIDER = { providers: [INSTALLED], registries: [] };
@@ -31,6 +33,7 @@ function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {
       isError={false}
       onOpenProvider={() => {}}
       onInstallProvider={() => {}}
+      onInstallRecipe={() => {}}
       onImportRegistry={onImportRegistry}
       onExportExtensions={onExportExtensions}
       onToggleEnabled={() => {}}
@@ -48,7 +51,7 @@ describe('ExtensionsPage registry actions', () => {
     const header = screen
       .getByRole('heading', { name: 'Extensions' })
       .closest<HTMLElement>('[data-page-header]');
-    expect(within(header as HTMLElement).getAllByRole('button')).toHaveLength(2);
+    expect(within(header as HTMLElement).getAllByRole('button')).toHaveLength(3);
     expect(
       within(header as HTMLElement).getByRole('button', { name: 'Install provider' }),
     ).toBeInTheDocument();
@@ -140,5 +143,18 @@ describe('ExtensionsPage registry actions', () => {
     expect(screen.getByRole('region', { name: 'Imported registries' })).toBeInTheDocument();
     expect(screen.getByText('Main registry')).toBeInTheDocument();
     expect(screen.getByText('https://reg.example/index.json')).toBeInTheDocument();
+  });
+
+  it('Given a recipe provider, Then the card marks it as a recipe and flags web unavailability', () => {
+    renderPage({
+      data: {
+        providers: [{ ...INSTALLED, isRecipe: true, recipeWebBlocked: true }],
+        registries: [],
+      },
+    });
+
+    const card = screen.getByTestId('provider-card');
+    expect(within(card).getByText('Recipe')).toBeInTheDocument();
+    expect(within(card).getByText('Unavailable on web')).toBeInTheDocument();
   });
 });

@@ -1,0 +1,191 @@
+import type {
+  Chapter,
+  ChapterId,
+  ChapterPage,
+  ChapterPageId,
+  MangaId,
+  MangaIdentity,
+  MangaTitle,
+} from '@app/shared';
+import {
+  toChapterId,
+  toChapterPageId,
+  toMangaId,
+  toProviderId,
+  toProviderMangaId,
+  toProviderMappingId,
+} from '@app/shared';
+import type {
+  ProviderChapter,
+  ProviderDetails,
+  ProviderPage,
+  ProviderSearchResultItem,
+} from '@app/extensions-sdk';
+
+/**
+ * App-side id conventions for one recipe provider. Prefixed with the provider
+ * id so two recipes cannot collide, and stable across reloads so a re-read
+ * chapter reuses its rows. The raw ids are opaque strings the recipe maps.
+ */
+function mangaPrefix(providerId: string): string {
+  return `rcp-${providerId}-`;
+}
+
+function chapterPrefix(providerId: string): string {
+  return `rcp-${providerId}-ch-`;
+}
+
+function pagePrefix(providerId: string): string {
+  return `rcp-${providerId}-page-`;
+}
+
+export function toRecipeAppMangaId(providerId: string, providerMangaId: string): MangaId {
+  return toMangaId(`${mangaPrefix(providerId)}${providerMangaId}`);
+}
+
+export function parseRecipeAppMangaId(providerId: string, mangaId: MangaId): string | null {
+  const prefix = mangaPrefix(providerId);
+  const raw = String(mangaId);
+  return raw.startsWith(prefix) ? raw.slice(prefix.length) : null;
+}
+
+function isRecipeAppMangaId(providerId: string, mangaId: MangaId): boolean {
+  return parseRecipeAppMangaId(providerId, mangaId) !== null;
+}
+
+function toRecipeAppChapterId(providerId: string, providerChapterId: string): ChapterId {
+  return toChapterId(`${chapterPrefix(providerId)}${providerChapterId}`);
+}
+
+function parseRecipeAppChapterId(providerId: string, chapterId: ChapterId): string | null {
+  const prefix = chapterPrefix(providerId);
+  const raw = String(chapterId);
+  return raw.startsWith(prefix) ? raw.slice(prefix.length) : null;
+}
+
+function toRecipeAppPageId(
+  providerId: string,
+  providerChapterId: string,
+  index: number,
+): ChapterPageId {
+  return toChapterPageId(`${pagePrefix(providerId)}${providerChapterId}-${index}`);
+}
+
+function mappingFor(providerId: string, providerMangaId: string, title: string, sourceUrl: string) {
+  return {
+    id: toProviderMappingId(`rcp-${providerId}-map-${providerMangaId}`),
+    providerId: toProviderId(providerId),
+    providerMangaId: toProviderMangaId(providerMangaId),
+    providerTitle: title,
+    providerUrl: sourceUrl,
+  } as const;
+}
+
+/**
+ * Everything the app's provider binding needs to turn SDK values into app
+ * records, without knowing anything recipe-specific.
+ */
+export interface RecipeIdentityMapping {
+  readonly isAppMangaId: (mangaId: MangaId) => boolean;
+  readonly parseAppMangaId: (mangaId: MangaId) => string | null;
+  readonly parseAppChapterId: (chapterId: ChapterId) => string | null;
+  readonly toSearchIdentities: (
+    items: readonly ProviderSearchResultItem[],
+  ) => readonly MangaIdentity[];
+  readonly toMangaDetailData: (
+    providerMangaId: string,
+    details: ProviderDetails,
+    chapters: readonly ProviderChapter[],
+  ) => {
+    readonly manga: MangaIdentity;
+    readonly chapters: readonly Chapter[];
+    readonly libraryEntry: undefined;
+    readonly continueChapterId: ChapterId | undefined;
+  };
+  readonly toChapter: (providerMangaId: string, chapter: ProviderChapter) => Chapter;
+  readonly toChapterPages: (
+    providerChapterId: string,
+    pages: readonly ProviderPage[],
+  ) => readonly ChapterPage[];
+}
+
+function titlesOf(details: ProviderDetails): MangaTitle[] {
+  return details.titles.map((title) => ({
+    value: title.value,
+    ...(title.locale !== undefined ? { locale: title.locale } : {}),
+  }));
+}
+
+export function createRecipeIdentityMapping(
+  providerId: string,
+  sourceUrl: string,
+): RecipeIdentityMapping {
+  const provider = toProviderId(providerId);
+
+  const baseManga = (providerMangaId: string, title: string): MangaIdentity => {
+    const mapping = mappingFor(providerId, providerMangaId, title, sourceUrl);
+    return {
+      id: toRecipeAppMangaId(providerId, providerMangaId),
+      canonicalTitle: title,
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'unknown',
+      contentRating: 'unknown',
+      providerMappings: [mapping],
+      defaultProviderMappingId: mapping.id,
+      merged: false,
+    };
+  };
+
+  const toChapter = (providerMangaId: string, chapter: ProviderChapter): Chapter => ({
+    id: toRecipeAppChapterId(providerId, chapter.id),
+    mangaId: toRecipeAppMangaId(providerId, providerMangaId),
+    providerId: provider,
+    providerChapterId: chapter.id,
+    title: chapter.title,
+    index: chapter.index,
+    ...(chapter.publishedAt !== undefined ? { publishedAt: chapter.publishedAt } : {}),
+    pages: [],
+  });
+
+  return {
+    isAppMangaId: (mangaId) => isRecipeAppMangaId(providerId, mangaId),
+    parseAppMangaId: (mangaId) => parseRecipeAppMangaId(providerId, mangaId),
+    parseAppChapterId: (chapterId) => parseRecipeAppChapterId(providerId, chapterId),
+    toSearchIdentities: (items) =>
+      items.map((item) => {
+        const manga = baseManga(String(item.providerMangaId), item.title);
+        return item.coverUrl !== undefined ? { ...manga, coverImageUrl: item.coverUrl } : manga;
+      }),
+    toMangaDetailData: (providerMangaId, details, chapters) => {
+      const canonicalTitle = details.titles[0]?.value ?? 'Untitled';
+      const mapping = mappingFor(providerId, providerMangaId, canonicalTitle, sourceUrl);
+      const manga: MangaIdentity = {
+        ...baseManga(providerMangaId, canonicalTitle),
+        alternativeTitles: titlesOf(details).slice(1),
+        tags: (details.tags ?? []).map((tag) => ({ id: tag.id, label: tag.label })),
+        contentRating: details.contentRating ?? 'unknown',
+        ...(details.description !== undefined ? { description: details.description } : {}),
+        ...(details.coverUrl !== undefined ? { coverImageUrl: details.coverUrl } : {}),
+        providerMappings: [mapping],
+        defaultProviderMappingId: mapping.id,
+      };
+      const mappedChapters = chapters.map((chapter) => toChapter(providerMangaId, chapter));
+      return {
+        manga,
+        chapters: mappedChapters,
+        libraryEntry: undefined,
+        continueChapterId: mappedChapters[0]?.id,
+      };
+    },
+    toChapter,
+    toChapterPages: (providerChapterId, pages) =>
+      pages.map((page) => ({
+        id: toRecipeAppPageId(providerId, providerChapterId, page.index),
+        index: page.index,
+        image: { url: page.imageUrl },
+      })),
+  };
+}

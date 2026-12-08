@@ -8,8 +8,12 @@ import { toExtensionInstallId, toProviderId } from '@app/shared';
 
 import type { InstalledProviderSummary } from './types.js';
 
-function summarizeInstalledProvider(provider: ExtensionInstallMetadata): InstalledProviderSummary {
+function summarizeInstalledProvider(
+  provider: ExtensionInstallMetadata,
+  runtime: 'web' | 'desktop',
+): InstalledProviderSummary {
   const enabledCapabilities = Object.values(provider.manifest.capabilities).filter(Boolean).length;
+  const isRecipe = provider.manifest.recipe !== undefined;
   return {
     id: provider.id,
     name: provider.manifest.name,
@@ -19,11 +23,14 @@ function summarizeInstalledProvider(provider: ExtensionInstallMetadata): Install
     sourceUrl: provider.sourceUrl,
     languages: provider.manifest.languages,
     capabilityCount: enabledCapabilities,
+    isRecipe,
+    recipeWebBlocked: isRecipe && runtime === 'web' && provider.manifest.approvedForWeb !== true,
   };
 }
 
 export async function fetchExtensionsPage(
   db: AppDrizzleDb,
+  runtime: 'web' | 'desktop' = 'web',
 ): Promise<{ providers: InstalledProviderSummary[]; registries: ExtensionRegistryEntry[] }> {
   const [{ listInstalledProviders }, { listExtensionRegistries }] = await Promise.all([
     import('./core/index.js'),
@@ -37,9 +44,9 @@ export async function fetchExtensionsPage(
     throw result.error;
   }
 
-  const providers = [...result.value.map(summarizeInstalledProvider)].sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
+  const providers = [
+    ...result.value.map((provider) => summarizeInstalledProvider(provider, runtime)),
+  ].sort((a, b) => a.name.localeCompare(b.name));
   registries.sort((a, b) => a.name.localeCompare(b.name));
 
   return { providers, registries };

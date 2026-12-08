@@ -14,6 +14,13 @@ export interface InstalledProviderSummary {
   readonly sourceUrl: string;
   readonly languages: readonly string[];
   readonly capabilityCount: number;
+  /** True when the provider is a validated recipe rather than a code package. */
+  readonly isRecipe: boolean;
+  /**
+   * A recipe installed on the web without owner approval. Its metadata is kept
+   * and it can be enabled, but no provider call may run until approved.
+   */
+  readonly recipeWebBlocked: boolean;
 }
 
 /** Providers currently marked unreachable, by provider id, with the classified cause. */

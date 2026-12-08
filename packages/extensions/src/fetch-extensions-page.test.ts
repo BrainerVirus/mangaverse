@@ -75,4 +75,28 @@ describe('fetchExtensionsPage', () => {
     expect(page.providers).toEqual([]);
     expect(page.registries).toEqual([]);
   });
+
+  it('marks an unapproved recipe unavailable on the web but keeps its metadata', async () => {
+    const { db } = await createSqlJsHarness();
+    const manifest = {
+      ...demoInstallMetadata().manifest,
+      recipe: { schemaVersion: 1, id: 'demo-recipe' },
+      approvedForWeb: false,
+    };
+    await upsertInstalledExtension(
+      db,
+      demoInstallMetadata({
+        id: toExtensionInstallId('demo-recipe'),
+        manifest,
+      }),
+    );
+
+    const web = await fetchExtensionsPage(db, 'web');
+    expect(web.providers[0]?.isRecipe).toBe(true);
+    expect(web.providers[0]?.recipeWebBlocked).toBe(true);
+
+    const desktop = await fetchExtensionsPage(db, 'desktop');
+    expect(desktop.providers[0]?.isRecipe).toBe(true);
+    expect(desktop.providers[0]?.recipeWebBlocked).toBe(false);
+  });
 });

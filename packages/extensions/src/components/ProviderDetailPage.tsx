@@ -566,6 +566,35 @@ function ProviderDetailLoading({ onBack }: { readonly onBack: (() => void) | und
   );
 }
 
+/** A recipe-backed provider is marked once in the header. */
+function RecipeBadge({ provider }: { provider: ProviderDetailData['provider'] }) {
+  if (provider.manifest.recipe === undefined) return null;
+  return <Badge variant="outline">Recipe</Badge>;
+}
+
+/** Recipe-only overview rows; a code provider renders nothing extra. */
+function ProviderOverviewRecipeRows({ provider }: { provider: ProviderDetailData['provider'] }) {
+  if (provider.manifest.recipe === undefined && provider.checksum === undefined) return null;
+  return (
+    <>
+      {provider.manifest.recipe !== undefined ? (
+        <div>
+          <dt className="text-sm text-muted-foreground">Web approved</dt>
+          <dd>{provider.manifest.approvedForWeb === true ? 'Yes' : 'No'}</dd>
+        </div>
+      ) : null}
+      {provider.checksum !== undefined ? (
+        <div className="sm:col-span-2">
+          <dt className="text-sm text-muted-foreground">Checksum (integrity only)</dt>
+          <dd>
+            <code className="break-all text-xs">{provider.checksum}</code>
+          </dd>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function ProviderDetailPage({
   providerId,
   data,
@@ -639,6 +668,7 @@ export function ProviderDetailPage({
                 {provider.enabled ? 'Enabled' : 'Disabled'}
               </Badge>
               <Badge variant={healthBadgeVariant(provider.health)}>{provider.health}</Badge>
+              <RecipeBadge provider={provider} />
               <UnreachableBadge providerName={provider.manifest.name} cause={unreachableCause} />
             </>
           }
@@ -705,6 +735,7 @@ export function ProviderDetailPage({
               {/* react-doctor-disable-next-line react-doctor/no-locale-format-in-render -- ruling: extensions-installed-at-local-time: this row only renders after the client-side local DB query resolves (the server has no DB), so formatting the install timestamp in the reader's locale cannot mismatch SSR markup. */}
               <dd>{new Date(provider.installedAt).toLocaleString()}</dd>
             </div>
+            <ProviderOverviewRecipeRows provider={provider} />
           </dl>
         </SettingsSection>
 
