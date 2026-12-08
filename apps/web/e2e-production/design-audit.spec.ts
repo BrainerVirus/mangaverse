@@ -1,0 +1,216 @@
+import { expect, type Page } from '@playwright/test';
+
+import { MANGADEX_APP_MANGA_ID, openCommandPalette, stubCapableHardware, test } from './helpers.js';
+
+test.describe.configure({ timeout: 120_000 });
+
+/**
+ * The remaining surfaces from #230 slices 5-6: settings, theme, migration, backup,
+ * storage, diagnostics, extensions, search/discover and onboarding. The shell,
+ * Library, detail and reader have their own design specs.
+ */
+const ROUTES = [
+  { path: '/settings', heading: 'Settings' },
+  { path: '/settings/app', heading: 'App settings' },
+  { path: '/settings/reader', heading: 'Reader settings' },
+  { path: '/settings/updates', heading: 'Updates' },
+  { path: '/theme', heading: 'Theme' },
+  { path: '/advanced/theme', heading: 'Theme editor' },
+  { path: '/advanced/migration', heading: 'Migration' },
+  { path: '/backup', heading: 'Backup & Restore' },
+  { path: '/storage', heading: 'Storage' },
+  { path: '/advanced/diagnostics', heading: 'Diagnostics' },
+  { path: '/extensions', heading: 'Extensions' },
+  { path: '/search', heading: 'Search' },
+  { path: '/discover', heading: 'Discover' },
+  { path: '/library', heading: 'Library' },
+  { path: `/manga/${MANGADEX_APP_MANGA_ID}`, heading: 'Kuro no Shoukanshi' },
+  { path: '/does/not/exist', heading: 'Page not found', frame: false },
+] as const;
+
+const THEMES = ['light', 'dark'] as const;
+const VIEWPORTS = [
+  { name: '1440', width: 1440, height: 900 },
+  { name: '390', width: 390, height: 844 },
+] as const;
+
+async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  if (theme === 'light') return;
+  await page.goto('/theme');
+  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+}
+
+/** The routes must not push the document past the viewport at either width. */
+async function expectNoHorizontalOverflow(page: Page, where: string): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow, `${where} overflows by ${overflow}px`).toBeLessThanOrEqual(1);
+}
+
+for (const theme of THEMES) {
+  for (const viewport of VIEWPORTS) {
+    test(`Given ${theme} at ${viewport.width}px, Then the remaining surfaces share the shipped geometry`, async ({
+      page,
+      quickOnboarding,
+      mockMangaDex,
+    }, testInfo) => {
+      // Audit the real glass/wash, not the reduced-motion solid fallback (its own
+      // specs cover that); screenshots settle the route fade before capture.
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await stubCapableHardware(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await setTheme(page, theme);
+      await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+
+      for (const route of ROUTES) {
+        await page.goto(route.path);
+        await expect(page.getByRole('heading', { name: route.heading }).first()).toBeVisible({
+          timeout: 30_000,
+        });
+        await expectNoHorizontalOverflow(page, route.path);
+
+        // Every routed page sits in the one page frame with the 24px edge padding.
+        if (route.frame !== false) {
+          const frame = page
+            .getByRole('heading', { name: route.heading })
+            .first()
+            .locator('xpath=ancestor::*[@data-page-container][1]');
+          await expect(frame).toHaveCount(1);
+          // DESIGN.md §4: px-6, lg:px-8.
+          await expect(frame).toHaveCSS('padding-left', /^(24|32)px$/);
+        }
+
+        if (process.env.DESIGN_AUDIT_SCREENSHOTS) {
+          await page.waitForTimeout(350);
+          const slug = route.path.replaceAll('/', '-').replace(/^-/, '');
+          await page.screenshot({
+            path: testInfo.outputPath(`audit-${theme}-${viewport.name}-${slug}.png`),
+          });
+        }
+      }
+      expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
+    });
+  }
+}
+
+test('Given the search field, Then it is the approved 44px pill rather than a form control', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/search');
+
+  const input = page.getByLabel('Search manga');
+  await expect(input).toBeVisible({ timeout: 30_000 });
+  await expect(input).toHaveCSS('border-radius', '9999px');
+  await expect(input).toHaveCSS('height', '44px');
+});
+
+test('Given the command palette and a dialog, Then both sit on 24px thick glass', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/library');
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+
+  const palette = await openCommandPalette(page);
+  await expect(palette.locator('[data-glass-tier="thick"]')).toBeVisible();
+  await expect(palette.locator('[data-glass-tier="thick"]')).toHaveCSS('border-radius', '24px');
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+
+  await page.goto('/design-system');
+  await page.getByTestId('dialog-trigger').click();
+  const dialog = page.getByRole('dialog', { name: 'A focused decision' });
+  await expect(dialog).toBeVisible();
+  const surface = dialog.locator('[data-glass-tier="thick"]');
+  await expect(surface).toHaveCSS('border-radius', '24px');
+  // A dialog is a foreground surface: 82% light glass, not a content card.
+  await expect(surface).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.82)');
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+});
+
+test('Given a phone, Then the More sheet keeps the 24px glass plate and no pre-restyle corner', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/library');
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const more = page.getByRole('dialog', { name: 'More' });
+  await expect(more).toBeVisible();
+  const surface = more.locator('[data-glass-tier="thick"]');
+  await expect(surface).toBeVisible();
+  const radii = await surface.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      topLeft: style.borderTopLeftRadius,
+      topRight: style.borderTopRightRadius,
+      bottomLeft: style.borderBottomLeftRadius,
+      bottomRight: style.borderBottomRightRadius,
+    };
+  });
+  // The bottom sheet keeps the 24px glass radius at the top and is flush at the bottom.
+  expect(radii).toEqual({
+    topLeft: '24px',
+    topRight: '24px',
+    bottomLeft: '0px',
+    bottomRight: '0px',
+  });
+  // The old 16px step must not survive anywhere on the popup.
+  const popupRadius = await more.evaluate((element) => getComputedStyle(element).borderRadius);
+  expect(popupRadius).not.toContain('16px');
+  await more.getByRole('button', { name: 'Close' }).click();
+  await expect(more).toBeHidden();
+});
+
+for (const viewport of VIEWPORTS) {
+  test(`Given onboarding fresh at ${viewport.width}px, Then each step holds the pill controls in both appearances`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await stubCapableHardware(page);
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+    await page.goto('/onboarding');
+    await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expectNoHorizontalOverflow(page, `onboarding welcome at ${viewport.width}`);
+    if (process.env.DESIGN_AUDIT_SCREENSHOTS) {
+      await page.screenshot({
+        path: testInfo.outputPath(`audit-onboarding-${viewport.name}-welcome.png`),
+      });
+    }
+
+    const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(continueButton).toHaveCSS('border-radius', '9999px');
+    await continueButton.click();
+    await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, `onboarding theme at ${viewport.width}`);
+    if (process.env.DESIGN_AUDIT_SCREENSHOTS) {
+      await page.screenshot({
+        path: testInfo.outputPath(`audit-onboarding-${viewport.name}-light.png`),
+      });
+    }
+
+    await page.getByRole('switch', { name: 'Dark appearance' }).click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    if (process.env.DESIGN_AUDIT_SCREENSHOTS) {
+      await page.screenshot({
+        path: testInfo.outputPath(`audit-onboarding-${viewport.name}-dark.png`),
+      });
+    }
+  });
+}
