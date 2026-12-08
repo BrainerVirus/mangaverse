@@ -214,3 +214,42 @@ for (const viewport of VIEWPORTS) {
     }
   });
 }
+
+test('Given an open reader, When nobody interacts, Then no shell decoration or animation runs on the stage', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  // Let the page-enter tween finish, then observe the resting stage.
+  await page.waitForTimeout(900);
+
+  await expect(page.locator('[data-ambient-backdrop]')).toHaveCount(0);
+  await expect(page.locator('[data-cover-glow]')).toHaveCount(0);
+
+  const running = await page.evaluate(() => {
+    const surface = document.querySelector('[data-testid="reader-surface"]');
+    return document
+      .getAnimations()
+      .filter((animation) => {
+        const effect = animation.effect as KeyframeEffect | null;
+        const target = effect?.target as Element | null;
+        if (animation.playState !== 'running' || target === null) return false;
+        if (surface === null || !surface.contains(target)) return false;
+        // A loading placeholder is not the reading surface; its pulse is the shared
+        // skeleton (and is disabled under reduced motion on its own).
+        if (target.closest('.animate-pulse') !== null) return false;
+        // Only a looping decoration would keep moving while the reader is idle.
+        return effect?.getTiming().iterations === Infinity;
+      })
+      .map((animation) => (animation as CSSAnimation).animationName);
+  });
+  expect(running).toEqual([]);
+});

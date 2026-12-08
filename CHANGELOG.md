@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- the settings, theme, migration, backup, storage, diagnostics, extensions and search surfaces now share the shipped liquid-glass tokens at 1440 and 390 in both themes: sheets dock flush with 24px glass corners, the search field is the approved pill, and skeleton, select and switch motion resolves to its end state under reduced motion.
 - the reader chrome now floats on inset rounded glass plates with neutral control hovers; the reading stage and gestures are unchanged.
 - the manga detail now glows with a blurred enlargement of its cover, lifts the cover on the liquid glass elevation, and uses a coral play action.
 - the library now floats its search and filters on a glass toolbar, uses pill search and layout controls, and shows coral reading progress and unread badges.
