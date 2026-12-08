@@ -19,6 +19,18 @@ import {
 import type { AppDrizzleDb } from '../adapter.js';
 import { appSettings, providerSettings, readerPreferences, themePreferences } from '../schema.js';
 import { withTransaction } from '../transactions.js';
+import {
+  enqueueAppSettingField,
+  enqueueProviderSettingField,
+  enqueueRecordDelete,
+  enqueueRecordUpsert,
+} from '../sync/local-state.js';
+import {
+  changedShareableAppSettingFields,
+  changedShareableProviderSettingFields,
+  readerPreferencePayload,
+  themePreferencePayload,
+} from '../sync/payloads.js';
 
 const GLOBAL_READER_ID = 'global' as const;
 const GLOBAL_THEME_ID = 'global' as const;
@@ -71,6 +83,20 @@ function writeReaderRow(db: AppDrizzleDb, id: string, settings: ReaderSettingsOv
     .run();
 }
 
+function enqueueReaderPreference(db: AppDrizzleDb, id: string): void {
+  const row = db.select().from(readerPreferences).where(eq(readerPreferences.id, id)).get();
+  if (row !== undefined) {
+    enqueueRecordUpsert(db, 'reader_preferences', id, readerPreferencePayload(row));
+  }
+}
+
+function enqueueThemePreference(db: AppDrizzleDb, id: string): void {
+  const row = db.select().from(themePreferences).where(eq(themePreferences.id, id)).get();
+  if (row !== undefined) {
+    enqueueRecordUpsert(db, 'theme_preferences', id, themePreferencePayload(row));
+  }
+}
+
 /**
  * Every edit is one host call (or one local transaction on web). Neither a
  * stale window nor SQLite fallback can overwrite another scope or replay a
@@ -84,6 +110,7 @@ export async function changeReaderSettings(
     const id = input.scope === 'global' ? GLOBAL_READER_ID : `title:${input.mangaId}`;
     if (input.patch === null) {
       tx.delete(readerPreferences).where(eq(readerPreferences.id, id)).run();
+      enqueueRecordDelete(tx, 'reader_preferences', id);
       return ok(undefined);
     }
     if (input.scope === 'global' && Object.hasOwn(input.patch, 'spreadOffset')) {
@@ -107,6 +134,7 @@ export async function changeReaderSettings(
       if (!parsed.ok) return err(parsed.error);
       writeReaderRow(tx, id, parsed.value);
     }
+    enqueueReaderPreference(tx, id);
     return ok(undefined);
   });
 }
@@ -133,11 +161,13 @@ export async function upsertTitleReaderSettings(
   if (!parsed.ok) return err(parsed.error);
   const stored = normalizeTitleReaderOverrides(global, sanitizeReaderSettingsOverride(overrides));
   writeReaderRow(db, `title:${mangaId}`, stored);
+  enqueueReaderPreference(db, `title:${mangaId}`);
   return ok(undefined);
 }
 
 export async function resetTitleReaderSettings(db: AppDrizzleDb, mangaId: string): Promise<void> {
   await db.delete(readerPreferences).where(eq(readerPreferences.id, `title:${mangaId}`));
+  enqueueRecordDelete(db, 'reader_preferences', `title:${mangaId}`);
 }
 
 export async function getReaderSettings(db: AppDrizzleDb): Promise<ReaderSettings> {
@@ -151,7 +181,10 @@ export async function upsertReaderSettings(
   const parsed = validateReaderSettings(settings);
   if (!parsed.ok) return err(parsed.error);
 
-  writeReaderRow(db, GLOBAL_READER_ID, parsed.value);
+  withTransaction(db, (tx) => {
+    writeReaderRow(tx, GLOBAL_READER_ID, parsed.value);
+    enqueueReaderPreference(tx, GLOBAL_READER_ID);
+  });
   return ok(undefined);
 }
 
@@ -171,18 +204,21 @@ export async function upsertThemeSettings(
   settings: ThemeSettings,
 ): Promise<void> {
   const now = new Date().toISOString();
-  await db
-    .insert(themePreferences)
-    .values({
-      id: GLOBAL_THEME_ID,
-      presetId: settings.themeId,
-      dark: settings.dark,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: themePreferences.id,
-      set: { presetId: settings.themeId, dark: settings.dark, updatedAt: now },
-    });
+  withTransaction(db, (tx) => {
+    tx.insert(themePreferences)
+      .values({
+        id: GLOBAL_THEME_ID,
+        presetId: settings.themeId,
+        dark: settings.dark,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: themePreferences.id,
+        set: { presetId: settings.themeId, dark: settings.dark, updatedAt: now },
+      })
+      .run();
+    enqueueThemePreference(tx, GLOBAL_THEME_ID);
+  });
 }
 
 export async function getAppSettings(db: AppDrizzleDb): Promise<AppSettings> {
@@ -204,14 +240,30 @@ export async function upsertAppSettings(
   const parsed = validateAppSettings(settings);
   if (!parsed.ok) return err(parsed.error);
 
+  const previousRow = db
+    .select({ valueJson: appSettings.valueJson })
+    .from(appSettings)
+    .where(eq(appSettings.key, APP_SETTINGS_STORAGE_KEY))
+    .get();
+  const previous =
+    previousRow?.valueJson !== null && typeof previousRow?.valueJson === 'object'
+      ? (previousRow.valueJson as Record<string, unknown>)
+      : {};
+  const changed = changedShareableAppSettingFields(previous, parsed.value);
+
   const now = new Date().toISOString();
-  await db
-    .insert(appSettings)
-    .values({ key: APP_SETTINGS_STORAGE_KEY, valueJson: parsed.value, updatedAt: now })
-    .onConflictDoUpdate({
-      target: appSettings.key,
-      set: { valueJson: parsed.value, updatedAt: now },
-    });
+  withTransaction(db, (tx) => {
+    tx.insert(appSettings)
+      .values({ key: APP_SETTINGS_STORAGE_KEY, valueJson: parsed.value, updatedAt: now })
+      .onConflictDoUpdate({
+        target: appSettings.key,
+        set: { valueJson: parsed.value, updatedAt: now },
+      })
+      .run();
+    for (const field of changed) {
+      enqueueAppSettingField(tx, field.key, field.value);
+    }
+  });
   return ok(undefined);
 }
 
@@ -233,10 +285,12 @@ export async function upsertAppSetting(
       target: appSettings.key,
       set: { valueJson: value, updatedAt: now },
     });
+  enqueueAppSettingField(db, key, value);
 }
 
 export async function deleteAppSetting(db: AppDrizzleDb, key: string): Promise<void> {
   await db.delete(appSettings).where(eq(appSettings.key, key));
+  enqueueAppSettingField(db, key, null);
 }
 
 export async function getProviderSettingsRecord(
@@ -266,20 +320,35 @@ export async function upsertProviderSettingsRecord(
   },
 ): Promise<void> {
   const now = new Date().toISOString();
-  await db
-    .insert(providerSettings)
-    .values({
-      providerId: input.providerId,
-      label: input.label,
-      settingsJson: input.settings,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: providerSettings.providerId,
-      set: {
+  const previous = db
+    .select({ settingsJson: providerSettings.settingsJson })
+    .from(providerSettings)
+    .where(eq(providerSettings.providerId, input.providerId))
+    .get();
+  const changed = changedShareableProviderSettingFields(
+    input.providerId,
+    previous?.settingsJson ?? {},
+    input.settings,
+  );
+  withTransaction(db, (tx) => {
+    tx.insert(providerSettings)
+      .values({
+        providerId: input.providerId,
         label: input.label,
         settingsJson: input.settings,
         updatedAt: now,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: providerSettings.providerId,
+        set: {
+          label: input.label,
+          settingsJson: input.settings,
+          updatedAt: now,
+        },
+      })
+      .run();
+    for (const field of changed) {
+      enqueueProviderSettingField(tx, input.providerId, field.key, field.value);
+    }
+  });
 }

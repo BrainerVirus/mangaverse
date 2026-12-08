@@ -4,6 +4,7 @@ import {
   createAppError,
   err,
   ok,
+  providerMappingKey,
   toMangaId,
   toProviderId,
   toProviderMappingId,
@@ -20,6 +21,9 @@ import {
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { readIdChunks } from '../read-id-chunks.js';
+import { withTransaction } from '../transactions.js';
+import { enqueueRecordUpsert } from '../sync/local-state.js';
+import { identityPayload, mappingPayload } from '../sync/payloads.js';
 import { getLibraryEntryForManga } from './library.js';
 import { recomputeLibraryUnreadCounts } from './library-activity.js';
 import {
@@ -34,6 +38,14 @@ import {
 
 function newId(): string {
   return crypto.randomUUID();
+}
+
+/** Queues the identity's current row for sync; a no-op when no account is signed in. */
+function enqueueIdentity(db: AppDrizzleDb, mangaId: MangaId): void {
+  const row = db.select().from(mangaIdentities).where(eq(mangaIdentities.id, mangaId)).get();
+  if (row !== undefined) {
+    enqueueRecordUpsert(db, 'manga_identities', mangaId, identityPayload(row));
+  }
 }
 
 interface IdentityRelations {
@@ -311,6 +323,28 @@ export async function createMangaIdentityWithInitialMapping(
     providerMangaId: input.providerMangaId,
   });
 
+  // The identity and its first mapping enqueue together, so a second device can rebuild
+  // the title before any dependent arrives (spec: identities, then mappings).
+  withTransaction(db, (tx) => {
+    const identity = tx.select().from(mangaIdentities).where(eq(mangaIdentities.id, mangaId)).get();
+    if (identity !== undefined) {
+      enqueueRecordUpsert(tx, 'manga_identities', mangaId, identityPayload(identity));
+    }
+    const mapping = tx
+      .select()
+      .from(mangaProviderMappings)
+      .where(eq(mangaProviderMappings.id, mappingId))
+      .get();
+    if (mapping !== undefined) {
+      enqueueRecordUpsert(
+        tx,
+        'manga_provider_mappings',
+        providerMappingKey(input.providerId, input.providerMangaId),
+        mappingPayload(mapping),
+      );
+    }
+  });
+
   return ok({ mangaId, mappingId });
 }
 
@@ -356,6 +390,22 @@ export async function addProviderMapping(
     ...(input.providerUrl !== undefined ? { providerUrl: input.providerUrl } : {}),
   });
 
+  withTransaction(db, (tx) => {
+    const mapping = tx
+      .select()
+      .from(mangaProviderMappings)
+      .where(eq(mangaProviderMappings.id, mappingId))
+      .get();
+    if (mapping !== undefined) {
+      enqueueRecordUpsert(
+        tx,
+        'manga_provider_mappings',
+        providerMappingKey(input.providerId, input.providerMangaId),
+        mappingPayload(mapping),
+      );
+    }
+  });
+
   return ok(mappingId);
 }
 
@@ -383,6 +433,7 @@ export async function setDefaultProviderMapping(
     .update(mangaIdentities)
     .set({ defaultProviderMappingId: mappingId, updatedAt: new Date().toISOString() })
     .where(eq(mangaIdentities.id, mangaId));
+  enqueueIdentity(db, mangaId);
 
   // A library entry with no active mapping follows the default. Changing the default
   // therefore changes which chapters its unread count covers, and the stored count must
@@ -422,6 +473,7 @@ export async function setPreferredChapterSource(
     .update(mangaIdentities)
     .set({ preferredChapterSourceId: mappingId ?? null, updatedAt: new Date().toISOString() })
     .where(eq(mangaIdentities.id, mangaId));
+  enqueueIdentity(db, mangaId);
 
   return ok(undefined);
 }
@@ -475,6 +527,7 @@ export async function setMangaCoverOverride(
       updatedAt: new Date().toISOString(),
     })
     .where(eq(mangaIdentities.id, mangaId));
+  enqueueIdentity(db, mangaId);
 
   return ok(undefined);
 }
@@ -492,6 +545,7 @@ export async function markIdentityMerged(
       updatedAt: new Date().toISOString(),
     })
     .where(eq(mangaIdentities.id, mangaId));
+  enqueueIdentity(db, mangaId);
 }
 
 export async function clearIdentityMergeMetadata(
@@ -506,6 +560,7 @@ export async function clearIdentityMergeMetadata(
       updatedAt: new Date().toISOString(),
     })
     .where(eq(mangaIdentities.id, mangaId));
+  enqueueIdentity(db, mangaId);
 }
 
 export async function listMangaIdentities(db: AppDrizzleDb): Promise<MangaIdentity[]> {

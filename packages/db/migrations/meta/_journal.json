@@ -78,6 +78,13 @@
       "when": 1795478400000,
       "tag": "0010_drop_unused_library_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795564800000,
+      "tag": "0011_sync_outbox",
+      "breakpoints": true
     }
   ]
 }

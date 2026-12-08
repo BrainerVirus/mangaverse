@@ -39,6 +39,7 @@ const dropUnusedLibraryIndexesSql = readFileSync(
   `${migrationsRoot}/0010_drop_unused_library_indexes.sql`,
   'utf8',
 );
+const syncOutboxSql = readFileSync(`${migrationsRoot}/0011_sync_outbox.sql`, 'utf8');
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -96,6 +97,11 @@ const migrationFiles = [
     tag: '0010_drop_unused_library_indexes',
     sql: dropUnusedLibraryIndexesSql,
     hash: '478d2a006ce56dff7ce9325f23742ddd78d2834e34acad1b2ce3efd7cef5ebe2',
+  },
+  {
+    tag: '0011_sync_outbox',
+    sql: syncOutboxSql,
+    hash: '81233dafe7f9aadff06255ca257407ddd97d24ba93c08de7b11e92f007242326',
   },
 ];
 

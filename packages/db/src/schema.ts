@@ -429,6 +429,74 @@ export const syncState = sqliteTable('sync_state', {
   updatedAt: text('updated_at'),
 });
 
+/** One pending local change, written with the change and removed once acknowledged. */
+export const syncOutbox = sqliteTable(
+  'sync_outbox',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    collection: text('collection').notNull(),
+    recordKey: text('record_key').notNull(),
+    field: text('field'),
+    hlc: text('hlc').notNull(),
+    deviceId: text('device_id').notNull(),
+    op: text('op').notNull(),
+    payloadJson: text('payload_json', { mode: 'json' }).$type<unknown>(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('sync_outbox_record_uidx').on(t.accountId, t.collection, t.recordKey, t.field),
+    index('sync_outbox_account_created_idx').on(t.accountId, t.createdAt),
+  ],
+);
+
+/** Last server state applied or acknowledged for a key; `field` is '' for a whole record. */
+export const syncAcked = sqliteTable(
+  'sync_acked',
+  {
+    accountId: text('account_id').notNull(),
+    collection: text('collection').notNull(),
+    recordKey: text('record_key').notNull(),
+    field: text('field').notNull().default(''),
+    hlc: text('hlc').notNull(),
+    serverSeq: integer('server_seq').notNull(),
+    deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.collection, t.recordKey, t.field] })],
+);
+
+/** A pulled record held until its parent arrives or its local row can be created. */
+export const syncPending = sqliteTable(
+  'sync_pending',
+  {
+    accountId: text('account_id').notNull(),
+    collection: text('collection').notNull(),
+    recordKey: text('record_key').notNull(),
+    hlc: text('hlc').notNull(),
+    deviceId: text('device_id').notNull(),
+    deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
+    payloadJson: text('payload_json', { mode: 'json' }).$type<unknown>(),
+    serverSeq: integer('server_seq').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.collection, t.recordKey] })],
+);
+
+/** The HLC last applied for a per-field setting. */
+export const syncSettingState = sqliteTable(
+  'sync_setting_state',
+  {
+    accountId: text('account_id').notNull(),
+    collection: text('collection').notNull(),
+    recordKey: text('record_key').notNull(),
+    field: text('field').notNull(),
+    hlc: text('hlc').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.collection, t.recordKey, t.field] })],
+);
+
 /** Bounded, provider-scoped activity log for operations, failures and health checks. */
 export const extensionLogs = sqliteTable(
   'extension_logs',
@@ -476,6 +544,10 @@ export const schema = {
   cacheEntries,
   downloads,
   syncState,
+  syncOutbox,
+  syncAcked,
+  syncPending,
+  syncSettingState,
   extensionLogs,
 };
 
