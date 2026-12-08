@@ -1,5 +1,5 @@
 import type { AppResult } from '@app/shared';
-import { createAppError, err, ok } from '@app/shared';
+import { createAppError, err, ok, withoutRecipeFields } from '@app/shared';
 import type { ExtensionInstallMetadata } from '@app/shared';
 import { toExtensionInstallId } from '@app/shared';
 import type { AppDrizzleDb } from '@app/db';
@@ -27,7 +27,9 @@ export async function confirmExtensionInstall(
   }
 
   let next = transitionExtensionInstall(session, { type: 'confirm' });
-  const manifest = session.manifest;
+  // A fetched manifest is untrusted input: it can never carry a recipe or
+  // self-approve itself for the web. Only the local recipe path sets those.
+  const manifest = withoutRecipeFields(session.manifest);
   const now = new Date().toISOString();
 
   const sourceUrl =
