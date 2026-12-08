@@ -27,14 +27,14 @@ own publishable key and keeps the service-role key server-side only.
 All objects live in the private `sync` schema; no `public` helpers are needed because the
 RPCs stay in `sync` and are exposed through PostgREST.
 
-| Object                 | Purpose                                                                 |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `sync.records`         | One row per synced record: stable `record_key`, HLC, tombstone, payload, `server_seq`. |
-| `sync.setting_fields`  | Per-field merge for `app_settings`/`provider_settings` (shareable keys only). |
-| `sync.devices`         | Per-account cursor and last-seen time; never synced.                    |
-| `sync.accounts`        | One row per invited user; `generation` guards a pending outbox.          |
-| `sync.invites`         | SHA-256 code hash, creator, expiry, single use.                          |
-| `sync.usage`           | RLS-scoped bytes/rows per user/table for the 500 MB free tier.           |
+| Object                | Purpose                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `sync.records`        | One row per synced record: stable `record_key`, HLC, tombstone, payload, `server_seq`. |
+| `sync.setting_fields` | Per-field merge for `app_settings`/`provider_settings` (shareable keys only).          |
+| `sync.devices`        | Per-account cursor and last-seen time; never synced.                                   |
+| `sync.accounts`       | One row per invited user; `generation` guards a pending outbox.                        |
+| `sync.invites`        | SHA-256 code hash, creator, expiry, single use.                                        |
+| `sync.usage`          | RLS-scoped bytes/rows per user/table for the 500 MB free tier.                         |
 
 Stable keys follow `08-sync.md`: UUIDs created once by a device for identities, categories,
 themes, saved searches and registries; provider + manga IDs for mappings; mapping +
@@ -62,14 +62,14 @@ maintenance.
 
 ## RPCs
 
-| Signature                                            | Access               | Behavior |
-| ---------------------------------------------------- | -------------------- | -------- |
-| `sync.pull(p_cursor bigint, p_limit int)`            | authenticated        | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`. |
-| `sync.push(p_records jsonb)`                         | authenticated        | Transactional merge by `(hlc, device_id)`; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`. |
-| `sync.delete_my_data()`                              | authenticated        | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. |
-| `sync.redeem_invite(p_code text)`                    | authenticated        | Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`. |
-| `sync.mint_invite(p_created_by uuid, p_expires_in)`  | service role / psql  | Returns a plaintext invite code once and stores only its hash. |
-| `sync.purge_tombstones(p_retention interval)`        | service role / psql  | Deletes tombstones older than 180 days (default). |
+| Signature                                           | Access              | Behavior                                                                                                                      |
+| --------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `sync.pull(p_cursor bigint, p_limit int)`           | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                              |
+| `sync.push(p_records jsonb)`                        | authenticated       | Transactional merge by `(hlc, device_id)`; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`. |
+| `sync.delete_my_data()`                             | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`.                                     |
+| `sync.redeem_invite(p_code text)`                   | authenticated       | Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                             |
+| `sync.mint_invite(p_created_by uuid, p_expires_in)` | service role / psql | Returns a plaintext invite code once and stores only its hash.                                                                |
+| `sync.purge_tombstones(p_retention interval)`       | service role / psql | Deletes tombstones older than 180 days (default).                                                                             |
 
 `pull`/`push`/`delete_my_data` are security invoker, so RLS and the explicit
 `auth.uid()` checks both apply. `redeem_invite` and the owner helpers are security
@@ -123,6 +123,31 @@ psql "$SUPABASE_DB_URL" -c "select sync.mint_invite('<owner-auth-user-uuid>', in
 The invited user signs in and calls `sync.redeem_invite('<code>')` once. A second redeem,
 an expired code or an unknown code raises an error. Redeeming creates the `sync.accounts`
 marker; the client then pulls and pushes.
+
+### Client flow (the app's seam)
+
+The client (#227) never calls sign-up. It uses the password grant with the **invite code
+as the invited account's initial password**, then redeems the code once:
+
+1. `POST /auth/v1/token?grant_type=password` with `{ email, password: <invite code> }`.
+2. `POST /rest/v1/rpc/redeem_invite` with `p_code` and the returned access token. This
+   marks the invite used and creates `sync.accounts`.
+3. On a later sign-in the invite is already used. The seam accepts that only when the
+   caller's own `sync.accounts` row exists (a second sign-in or a second device);
+   otherwise it reports the code as used by someone else.
+4. Tokens are refreshed through `grant_type=refresh_token` before expiry; a 401 or a
+   rejected refresh signs the local sync state out and keeps local data.
+
+Owner provisioning for the local stack:
+
+```sh
+node scripts/sync/provision-invite.mjs --email you@example.test
+# prints {"email","code","userId",...}; give the person the email + code
+```
+
+The app is compiled with `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Both are public build
+inputs (RLS is the boundary). With either missing, the Sync section says sync is not
+configured and the app stays fully local. Never put the service-role key in a build.
 
 ## Tests
 
