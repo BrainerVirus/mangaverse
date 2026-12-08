@@ -184,6 +184,14 @@ describe('confirmRecipeInstall', () => {
     await confirmRecipeInstall(prepared.value, { approvedForWeb: true }, { db });
     const listed = await listInstalledProviders(db);
     expect(listed.ok && listed.value[0]?.manifest.approvedForWeb).toBe(true);
+
+    // A later update review starts from the stored approval, so applying an
+    // update never silently revokes web access.
+    const update = await prepareRecipeInstall(
+      { kind: 'document', document: baseRecipe({ version: '1.1.0' }) },
+      { db },
+    );
+    expect(update.ok && update.value.approvedForWeb).toBe(true);
   });
 
   it('detects an update, shows the domain diff, and keeps the enabled state', async () => {

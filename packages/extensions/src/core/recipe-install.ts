@@ -30,6 +30,8 @@ export interface RecipeInstallReview {
   readonly languages: readonly string[];
   readonly contentFlags: ProviderContentFlags;
   readonly capabilities: readonly RecipeOperationName[];
+  /** The current web approval for an update; false for a first install. */
+  readonly approvedForWeb: boolean;
   /** Present for an update; null for a first install. */
   readonly update: RecipeUpdateDiff | null;
 }
@@ -94,6 +96,7 @@ async function buildReview(
     languages: recipe.languages,
     contentFlags: recipe.contentFlags,
     capabilities: recipe.capabilities,
+    approvedForWeb: existing?.manifest.approvedForWeb === true,
     update: previous === null ? null : buildRecipeUpdateDiff(previous, recipe),
   });
 }

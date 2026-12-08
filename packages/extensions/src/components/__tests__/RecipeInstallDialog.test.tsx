@@ -21,6 +21,7 @@ const REVIEW: RecipeInstallReview = {
   languages: ['en'],
   contentFlags: { nsfw: false, suggestive: true, violence: false },
   capabilities: ['search'],
+  approvedForWeb: false,
   update: null,
 };
 
@@ -109,5 +110,10 @@ describe('RecipeInstallDialog', () => {
     expect(screen.getByTestId('recipe-update-diff')).toHaveTextContent('cdn.comick.dev');
     expect(screen.getByText('Network domains changed')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Apply update' })).toBeEnabled();
+  });
+
+  it('Given an already approved recipe, Then an update review keeps the web approval ticked', () => {
+    renderDialog({ review: { ...UPDATE, approvedForWeb: true } });
+    expect(screen.getByLabelText(/Allow this recipe to run on the web/)).toBeChecked();
   });
 });

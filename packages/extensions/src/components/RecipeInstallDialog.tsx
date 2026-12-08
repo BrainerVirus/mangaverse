@@ -251,7 +251,7 @@ export function RecipeInstallDialog({
                   id="recipe-approve-web"
                   ref={approveRef}
                   type="checkbox"
-                  defaultChecked={false}
+                  defaultChecked={review.approvedForWeb}
                   className="mt-0.5"
                 />
                 <span>
