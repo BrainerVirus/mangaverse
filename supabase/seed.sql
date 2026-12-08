@@ -1,0 +1,2 @@
+-- Intentionally empty. Sync tests create and roll back their own fixtures under
+-- supabase/tests; production data is never seeded into a hosted project.
