@@ -537,6 +537,15 @@ export async function previewBackupRestore(
   const currentInstalled = await listInstalledExtensions(db);
   const currentProviderIds = new Set(currentInstalled.map((e) => e.manifest.id));
   for (const ext of doc.installedExtensions) {
+    if (ext.manifest.recipe !== undefined) {
+      add(previewIssues, {
+        code: 'restore.recipe_not_restored',
+        message:
+          'A recipe-backed extension in this backup is restored without its recipe; install it again through the recipe review flow to run it.',
+        severity: 'info',
+        details: { providerId: ext.manifest.id },
+      });
+    }
     if (currentProviderIds.has(ext.manifest.id) && ext.enabled === false) {
       add(previewIssues, {
         code: 'restore.provider_disabled_in_backup',

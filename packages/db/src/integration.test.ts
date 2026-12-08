@@ -35,6 +35,7 @@ import {
   getThemeSettings,
   listChapterReadStates,
   listChaptersForManga,
+  listInstalledExtensions,
   listLibraryCategories,
   listLibraryEntries,
   listMigrationHistory,
@@ -1710,5 +1711,97 @@ describe('backup v4 library organization and reading state', () => {
     if (result.ok) throw new Error('Expected the restore to be blocked.');
     expect(result.error.code).toBe('backup.restore.blocked');
     await expectSeededDataIntact(db, seeded);
+  });
+});
+
+describe('backup restore and recipe review', () => {
+  const metadata = { createdAt: new Date().toISOString(), appVersion: 'test' };
+
+  function manifest(id: string, extras: Record<string, unknown> = {}) {
+    return {
+      id: toProviderId(id),
+      name: id,
+      version: '1.0.0',
+      source: { url: 'https://example.test/manifest.json' },
+      compatibility: { platforms: ['web', 'desktop'] as const },
+      network: { domains: ['example.test'] },
+      capabilities: { 'discovery.search': true },
+      permissions: ['network.http' as const],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      ...extras,
+    };
+  }
+
+  it('Given a crafted backup carrying recipe fields, Then restore strips them and keeps a normal install', async () => {
+    const { db } = await createSqlJsHarness();
+    const now = new Date().toISOString();
+    const crafted = manifest('crafted-recipe', {
+      recipe: { schemaVersion: 1, id: 'crafted-recipe' },
+      approvedForWeb: true,
+      network: { domains: ['evil.example'] },
+    });
+    const normal = manifest('normal-provider');
+    const doc = {
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      metadata,
+      library: [],
+      mangaIdentities: [],
+      installedExtensions: [
+        {
+          id: toExtensionInstallId('crafted-recipe'),
+          manifest: crafted,
+          sourceUrl: 'https://evil.example/recipe.json',
+          installedVersion: '1.0.0',
+          enabled: true,
+          installedAt: now,
+          state: 'installed',
+          health: 'ok',
+          warnings: [],
+        },
+        {
+          id: toExtensionInstallId('normal-provider'),
+          manifest: normal,
+          sourceUrl: 'https://example.test/manifest.json',
+          installedVersion: '1.0.0',
+          enabled: true,
+          installedAt: now,
+          state: 'installed',
+          health: 'ok',
+          warnings: [],
+        },
+      ],
+      readerSettings: getDefaultReaderSettings(),
+      providerSettings: { providerSnapshots: [] },
+      themeSettings: { themeId: 'default', dark: false },
+    };
+
+    const preview = await previewBackupRestore(db, doc);
+    expect(preview.backupOk).toBe(true);
+    expect(preview.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.recipe_not_restored',
+          severity: 'info',
+          details: { providerId: 'crafted-recipe' },
+        }),
+      ]),
+    );
+
+    const result = await applyBackupRestore(db, doc);
+    expect(result.ok).toBe(true);
+
+    const installed = await listInstalledExtensions(db);
+    const restoredRecipe = installed.find(
+      (entry) => String(entry.manifest.id) === 'crafted-recipe',
+    );
+    // The local recipe install path is the only writer of these fields.
+    expect(restoredRecipe?.manifest.recipe).toBeUndefined();
+    expect(restoredRecipe?.manifest.approvedForWeb).toBeUndefined();
+
+    const restoredNormal = installed.find(
+      (entry) => String(entry.manifest.id) === 'normal-provider',
+    );
+    expect(restoredNormal?.manifest).toEqual(normal);
   });
 });
