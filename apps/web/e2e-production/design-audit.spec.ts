@@ -71,6 +71,15 @@ for (const theme of THEMES) {
         });
         await expectNoHorizontalOverflow(page, route.path);
 
+        if (route.path === '/search') {
+          // Focus is never the accent: in either theme the field's ring is --ring.
+          const ring = await page
+            .getByLabel('Search manga')
+            .evaluate((element) => getComputedStyle(element).boxShadow);
+          expect(ring).not.toContain('rgb(255, 90, 60)');
+          expect(ring).not.toContain('rgb(255, 122, 92)');
+        }
+
         // Every routed page sits in the one page frame with the 24px edge padding.
         if (route.frame !== false) {
           const frame = page
@@ -108,6 +117,12 @@ test('Given the search field, Then it is the approved 44px pill rather than a fo
   await expect(input).toBeVisible({ timeout: 30_000 });
   await expect(input).toHaveCSS('border-radius', '9999px');
   await expect(input).toHaveCSS('height', '44px');
+  // Autofocus is focus-visible on a text field: the ring is the neutral --ring
+  // token, never the coral accent (DESIGN.md §3/§6).
+  const ring = await input.evaluate((element) => getComputedStyle(element).boxShadow);
+  // The default light theme paints the neutral --ring (#78716c), never coral.
+  expect(ring).toContain('rgb(120, 113, 108)');
+  expect(ring).not.toContain('rgb(255, 90, 60)');
 });
 
 test('Given the command palette and a dialog, Then both sit on 24px thick glass', async ({
