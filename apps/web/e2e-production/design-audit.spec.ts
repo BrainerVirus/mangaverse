@@ -60,6 +60,9 @@ for (const theme of THEMES) {
       // specs cover that); screenshots settle the route fade before capture.
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await stubCapableHardware(page);
+      // The fixture's onboarding document loaded before the init script; reload so the
+      // capable-hardware stub is in effect before the profile is resolved.
+      await page.reload();
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await setTheme(page, theme);
       await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
@@ -99,7 +102,7 @@ for (const theme of THEMES) {
           });
         }
       }
-      expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
+      expect(mockMangaDex.count, 'the audit exercised mocked provider data').toBeGreaterThan(0);
     });
   }
 }
