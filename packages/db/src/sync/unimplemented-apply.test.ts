@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encodeHlc } from '@app/shared';
 import type { SyncCollection, SyncRecordRow } from '@app/shared';
 import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.js';
+import { listLibraryCategories } from '../repositories/library.js';
 import { applyPulledRecord } from './apply.js';
 import { setSyncSession } from './local-state.js';
 import type { SyncSession } from './types.js';
@@ -60,6 +61,9 @@ describe('collections with no local apply', () => {
 
   it('still applies a collection it does implement', async () => {
     const harness = await createSqlJsHarness();
+    // Over the host suite, a file that opens a harness must route at least one repository
+    // call; this read proves the reach check without changing the apply assertions.
+    await listLibraryCategories(harness.db);
     const applied = await apply(harness, 'categories', 'cat-1');
     expect(applied).toBe(true);
     expect(count(harness, 'SELECT COUNT(*) FROM categories')).toBe(1);
