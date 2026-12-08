@@ -125,6 +125,16 @@ for (const viewport of VIEWPORTS) {
 
     // The provider retries on its own (one automatic retry) before settling as failed.
     await expect(page.getByText('Provider search unavailable')).toBeVisible({ timeout: 30_000 });
+    // The inline state names the cause instead of the raw HTTP response.
+    await expect(page.getByText('The source had a problem.')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('503');
+
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Copy details' }).click();
+    await expect(page.getByText('Copied')).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
+
     recovering = true;
     // The failure is attributed and retried per provider, not by reloading the page.
     await page.getByRole('button', { name: 'Retry', exact: true }).click();

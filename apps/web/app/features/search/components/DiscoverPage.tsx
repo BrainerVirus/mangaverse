@@ -16,7 +16,8 @@ import {
 } from '@app/design-system';
 import { useGridStaggerReveal, useSkeletonReveal } from '@app/design-system/motion';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
-import type { MangaId, MangaIdentity } from '@app/shared';
+import { useCopyDetails } from '@/lib/copy-details.js';
+import type { AppErrorKind, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
@@ -25,8 +26,12 @@ export type DiscoverSectionStatus = 'ok' | 'empty' | 'error' | 'loading';
 /** A user-safe, classified explanation for one section (or one loaded section's next page). */
 export interface DiscoverSectionFailure {
   /** An `AppErrorKind`: `rate-limited`, `offline`, `provider-unavailable`, … */
-  readonly kind: string;
+  readonly kind: AppErrorKind;
   readonly message: string;
+  /** The typed network cause, when one was identified. */
+  readonly networkCause?: NetworkCause;
+  /** A redacted one-liner for Copy details. */
+  readonly details?: string;
   /** Remaining rate-limit wait, so the row can say how long instead of "a moment". */
   readonly retryAfterMs?: number;
 }
@@ -56,6 +61,8 @@ export interface DiscoverPageFailure {
   readonly kind: 'database' | 'provider' | 'settings';
   readonly title: string;
   readonly message: string;
+  /** A redacted one-liner for Copy details, for provider failures only. */
+  readonly details?: string;
 }
 
 export interface DiscoverExpandedSectionState {
@@ -91,6 +98,39 @@ export interface DiscoverPageProps {
   onRetrySettings?: () => void;
   onBrowseProviders?: () => void;
   onRetry?: () => void;
+  /** Writes the redacted failure line; false when the clipboard refused. */
+  onCopyDetails?: (text: string) => Promise<boolean>;
+}
+
+/** The Retry and Copy details controls under a failed section's alert. */
+function SectionFailureActions({
+  details,
+  onRetry,
+  onCopyDetails,
+}: {
+  details: string | undefined;
+  onRetry: (() => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+}) {
+  const { status, copy } = useCopyDetails(onCopyDetails);
+  if (onRetry === undefined && (onCopyDetails === undefined || details === undefined)) return null;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {onRetry !== undefined ? (
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+      ) : null}
+      {onCopyDetails !== undefined && details !== undefined ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => copy(details)}>
+          Copy details
+        </Button>
+      ) : null}
+      {status === 'copied' ? <output>Copied</output> : null}
+      {status === 'failed' ? <output>Couldn’t copy</output> : null}
+    </div>
+  );
 }
 
 function DiscoverSectionPreview({
@@ -98,11 +138,13 @@ function DiscoverSectionPreview({
   onOpenManga,
   onSeeAll,
   onRetry,
+  onCopyDetails,
 }: {
   section: DiscoverSection;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
 }) {
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
   // A section's covers fade in when its results arrive, as search results do; the key is the
@@ -151,11 +193,11 @@ function DiscoverSectionPreview({
           <AlertTitle>{section.title} couldn’t load</AlertTitle>
           <AlertDescription>
             <p>{section.error?.message ?? 'This section could not load. Try again in a moment.'}</p>
-            {onRetry !== undefined ? (
-              <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onRetry}>
-                Retry
-              </Button>
-            ) : null}
+            <SectionFailureActions
+              details={section.error?.details}
+              onRetry={onRetry}
+              onCopyDetails={onCopyDetails}
+            />
           </AlertDescription>
         </Alert>
       ) : null}
@@ -196,12 +238,14 @@ function DiscoverExpandedSectionView({
   onBackFromSection,
   onLoadMoreSection,
   onRetry,
+  onCopyDetails,
 }: {
   state: DiscoverExpandedSectionState;
   onOpenManga: (mangaId: MangaId) => void;
   onBackFromSection: () => void;
   onLoadMoreSection?: () => void;
   onRetry: () => void;
+  onCopyDetails?: (text: string) => Promise<boolean>;
 }) {
   const hasInitialFailure = state.error !== undefined && state.results.length === 0;
 
@@ -214,7 +258,12 @@ function DiscoverExpandedSectionView({
         <h2 className="type-heading text-foreground">{state.title}</h2>
       </div>
       {hasInitialFailure ? (
-        <ExpandedFailure state={state} onRetry={onRetry} onBack={onBackFromSection} />
+        <ExpandedFailure
+          state={state}
+          onRetry={onRetry}
+          onBack={onBackFromSection}
+          {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
+        />
       ) : (
         <ExpandedResults
           state={state}
@@ -231,18 +280,35 @@ function ExpandedFailure({
   state,
   onRetry,
   onBack,
+  onCopyDetails,
 }: {
   state: DiscoverExpandedSectionState;
   onRetry: () => void;
   onBack: () => void;
+  onCopyDetails?: (text: string) => Promise<boolean>;
 }) {
+  const { status, copy } = useCopyDetails(onCopyDetails);
+  const details = state.error?.details;
+
   return (
-    <ErrorState
-      title={`${state.title} couldn’t load`}
-      message={state.error?.message ?? 'This section could not load. Try again in a moment.'}
-      onRetry={onRetry}
-      onBack={onBack}
-    />
+    <div role="alert">
+      <ErrorState
+        title={`${state.title} couldn’t load`}
+        message={state.error?.message ?? 'This section could not load. Try again in a moment.'}
+        onRetry={onRetry}
+        onBack={onBack}
+        {...(onCopyDetails !== undefined && details !== undefined
+          ? {
+              detailsAction: {
+                label: 'Copy details',
+                onClick: () => copy(details),
+                status,
+                fallbackText: details,
+              },
+            }
+          : {})}
+      />
+    </div>
   );
 }
 
@@ -338,6 +404,7 @@ export function DiscoverPage({
   onRetrySettings,
   onBrowseProviders,
   onRetry,
+  onCopyDetails,
 }: DiscoverPageProps) {
   const providers = data?.providers ?? [];
   const activeProviderId = selectedProviderId ?? providers[0]?.providerId ?? null;
@@ -376,6 +443,7 @@ export function DiscoverPage({
           hasExpandedSection={expandedSection !== null}
           onRetry={onRetry}
           onBackFromSection={onBackFromSection}
+          onCopyDetails={onCopyDetails}
         />
         <DiscoverSettingsSurface
           settingsFailure={settingsFailure}
@@ -400,6 +468,7 @@ export function DiscoverPage({
           onLoadMoreSection={onLoadMoreSection}
           onRetrySection={onRetrySection}
           onRetryExpandedSection={onRetryExpandedSection}
+          onCopyDetails={onCopyDetails}
         />
       </section>
     </PageContainer>
@@ -424,20 +493,37 @@ function DiscoverFailureSurface({
   hasExpandedSection,
   onRetry,
   onBackFromSection,
+  onCopyDetails,
 }: {
   failure: DiscoverPageFailure | undefined;
   hasExpandedSection: boolean;
   onRetry: (() => void) | undefined;
   onBackFromSection: () => void;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
 }) {
+  const { status, copy } = useCopyDetails(onCopyDetails);
   if (failure === undefined) return null;
+  const details = failure.details;
+
   return (
-    <ErrorState
-      title={failure.title}
-      message={failure.message}
-      {...(onRetry !== undefined ? { onRetry } : {})}
-      {...(hasExpandedSection ? { onBack: onBackFromSection } : {})}
-    />
+    <div role="alert">
+      <ErrorState
+        title={failure.title}
+        message={failure.message}
+        {...(onRetry !== undefined ? { onRetry } : {})}
+        {...(hasExpandedSection ? { onBack: onBackFromSection } : {})}
+        {...(onCopyDetails !== undefined && details !== undefined
+          ? {
+              detailsAction: {
+                label: 'Copy details',
+                onClick: () => copy(details),
+                status,
+                fallbackText: details,
+              },
+            }
+          : {})}
+      />
+    </div>
   );
 }
 
@@ -504,6 +590,7 @@ function DiscoverBrowserSurface({
   onLoadMoreSection,
   onRetrySection,
   onRetryExpandedSection,
+  onCopyDetails,
 }: {
   browserRef: Ref<HTMLDivElement>;
   failure: DiscoverPageFailure | undefined;
@@ -518,6 +605,7 @@ function DiscoverBrowserSurface({
   onLoadMoreSection: (() => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
 }) {
   if (failure !== undefined) return null;
   return (
@@ -534,6 +622,7 @@ function DiscoverBrowserSurface({
       onLoadMoreSection={onLoadMoreSection}
       onRetrySection={onRetrySection}
       onRetryExpandedSection={onRetryExpandedSection}
+      onCopyDetails={onCopyDetails}
     />
   );
 }
@@ -556,6 +645,7 @@ function DiscoverProviderBrowser({
   onLoadMoreSection,
   onRetrySection,
   onRetryExpandedSection,
+  onCopyDetails,
 }: {
   browserRef: Ref<HTMLDivElement>;
   providers: readonly DiscoverProviderFeed[];
@@ -569,6 +659,7 @@ function DiscoverProviderBrowser({
   onLoadMoreSection: (() => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
 
@@ -610,6 +701,7 @@ function DiscoverProviderBrowser({
             onBackFromSection={onBackFromSection}
             onRetry={() => onRetryExpandedSection?.()}
             {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
+            {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
           />
         ) : (
           activeProvider.sections.map((section) => (
@@ -619,6 +711,7 @@ function DiscoverProviderBrowser({
               onOpenManga={onOpenManga}
               onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
               onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
+              onCopyDetails={onCopyDetails}
             />
           ))
         )}
