@@ -84,4 +84,51 @@ describe('ErrorState', () => {
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('renders a Copy details action and runs it', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn<() => void>();
+
+    render(
+      <ErrorState
+        title="Error"
+        message="Failed"
+        detailsAction={{ label: 'Copy details', onClick }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Copy details' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('announces Copied without colour or motion', () => {
+    render(
+      <ErrorState
+        title="Error"
+        message="Failed"
+        detailsAction={{ label: 'Copy details', onClick: () => {}, status: 'copied' }}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Copied');
+  });
+
+  it('shows the redacted line when the copy fails', () => {
+    render(
+      <ErrorState
+        title="Error"
+        message="Failed"
+        detailsAction={{
+          label: 'Copy details',
+          onClick: () => {},
+          status: 'failed',
+          fallbackText: 'Cause: dns · Code: provider-unavailable',
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Couldn’t copy');
+    expect(screen.getByText('Cause: dns · Code: provider-unavailable')).toBeInTheDocument();
+  });
 });
