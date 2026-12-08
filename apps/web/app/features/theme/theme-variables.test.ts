@@ -334,19 +334,51 @@ describe('switch off track', () => {
   });
 });
 
-// DESIGN.md §3.5 floors body text at 4.5:1. `--muted-foreground` is body text on every
-// neutral surface of the default theme, including the `--accent` hover and selected fill.
-describe('default theme muted text', () => {
-  const surfaces = ['--background', '--card', '--muted', '--accent'] as const;
+// DESIGN.md §3.5 floors body text at 4.5:1 and the focus ring at 3:1. Every built-in
+// preset paints its own canvas, so each one must clear those floors against its own
+// background in both appearances, not just the default theme.
+describe('all-preset text and ring contrast', () => {
+  const appearances = [false, true] as const;
 
-  it.each([false, true])('clears 4.5:1 on every neutral surface (dark: %s)', (dark) => {
-    const variables = buildThemeCssVariables({ themeId: 'default', dark });
+  it.each(THEME_PRESET_IDS)('%s clears body text and ring floors on its own canvas', (themeId) => {
+    for (const dark of appearances) {
+      const settings = { themeId, dark };
+      const variables = buildThemeCssVariables(settings);
+      const appearance = resolveThemeAppearance(settings);
+      const background = variables['--background']!;
+      const label = `${themeId} (${appearance})`;
 
-    for (const surface of surfaces) {
+      for (const role of ['--foreground', '--muted-foreground'] as const) {
+        const ratio = contrast(variables[role]!, background);
+        expect(
+          ratio,
+          `${label}: ${role} ${variables[role]} on background ${background} = ${ratio.toFixed(2)}:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+
+      const ringRatio = contrast(variables['--ring']!, background);
       expect(
-        contrast(variables['--muted-foreground']!, variables[surface]!),
-        `${variables['--muted-foreground']} on ${surface} ${variables[surface]}`,
-      ).toBeGreaterThanOrEqual(4.5);
+        ringRatio,
+        `${label}: --ring ${variables['--ring']} on background ${background} = ${ringRatio.toFixed(2)}:1`,
+      ).toBeGreaterThanOrEqual(3);
     }
   });
+
+  // `--muted-foreground` is body text on every neutral surface of the default theme,
+  // including the `--accent` hover and selected fill, so keep the wider surface sweep.
+  const surfaces = ['--background', '--card', '--muted', '--accent'] as const;
+
+  it.each(appearances)(
+    'default keeps muted text at 4.5:1 on every neutral surface (dark: %s)',
+    (dark) => {
+      const variables = buildThemeCssVariables({ themeId: 'default', dark });
+
+      for (const surface of surfaces) {
+        expect(
+          contrast(variables['--muted-foreground']!, variables[surface]!),
+          `${variables['--muted-foreground']} on ${surface} ${variables[surface]}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 });
