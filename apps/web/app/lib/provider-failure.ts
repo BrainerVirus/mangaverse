@@ -13,8 +13,26 @@ export interface ProviderFailure {
   readonly kind: AppErrorKind;
   readonly message: string;
   readonly networkCause?: NetworkCause;
+  /** For the explicit desktop DNS trial only. Never displayed or copied. */
+  readonly dnsHostname?: string;
   /** The redacted line a Copy details control writes. */
   readonly details: string;
+}
+
+function readDnsHostname(error: unknown): string | undefined {
+  let cause = error;
+  for (let depth = 0; depth < 5 && typeof cause === 'object' && cause !== null; depth += 1) {
+    const signal = cause as {
+      code?: unknown;
+      details?: { dnsHostname?: unknown };
+      cause?: unknown;
+    };
+    if (signal.code === 'network.dns-failed' && typeof signal.details?.dnsHostname === 'string') {
+      return signal.details.dnsHostname;
+    }
+    cause = signal.cause;
+  }
+  return undefined;
 }
 
 /** Classifies a provider call failure once, for every surface that shows it. */
@@ -25,10 +43,13 @@ export function describeProviderFailure(error: unknown, fallbackMessage?: string
     ...(online === undefined ? {} : { online }),
     ...(fallbackMessage === undefined ? {} : { fallbackMessage }),
   });
+  const dnsHostname =
+    classified.networkCause === 'dns' ? readDnsHostname(classified.cause) : undefined;
   return {
     kind: classified.code,
     message: classified.message,
     ...(classified.networkCause === undefined ? {} : { networkCause: classified.networkCause }),
+    ...(dnsHostname === undefined ? {} : { dnsHostname }),
     details: redactedFailureSummary(classified),
   };
 }

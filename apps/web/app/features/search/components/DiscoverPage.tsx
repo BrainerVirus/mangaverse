@@ -1,4 +1,4 @@
-import { useMemo, useRef, type Ref } from 'react';
+import { useMemo, useRef, type ReactNode, type Ref } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -30,6 +30,7 @@ export interface DiscoverSectionFailure {
   readonly message: string;
   /** The typed network cause, when one was identified. */
   readonly networkCause?: NetworkCause;
+  readonly dnsHostname?: string;
   /** A redacted one-liner for Copy details. */
   readonly details?: string;
   /** Remaining rate-limit wait, so the row can say how long instead of "a moment". */
@@ -100,6 +101,7 @@ export interface DiscoverPageProps {
   onRetry?: () => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
   onCopyDetails?: (text: string) => Promise<boolean>;
+  dnsSuggestion?: ReactNode;
 }
 
 /** The Retry and Copy details controls under a failed section's alert. */
@@ -405,6 +407,7 @@ export function DiscoverPage({
   onBrowseProviders,
   onRetry,
   onCopyDetails,
+  dnsSuggestion,
 }: DiscoverPageProps) {
   const providers = data?.providers ?? [];
   const activeProviderId = selectedProviderId ?? providers[0]?.providerId ?? null;
@@ -449,6 +452,7 @@ export function DiscoverPage({
           settingsFailure={settingsFailure}
           onRetrySettings={onRetrySettings}
         />
+        {dnsSuggestion}
         <DiscoverHintSurface
           failure={failure}
           showProviderHint={showProviderHint}

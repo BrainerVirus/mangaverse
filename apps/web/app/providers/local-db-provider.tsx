@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AppDrizzleDb } from '@app/db';
+import { loadDesktopDns, watchDesktopDns } from '@/features/settings';
 import { failureMessage } from '../lib/app-feedback.js';
 import { installFirstPartyProviders } from '../lib/first-party-providers.js';
 import { startMangaRefreshQueue } from '../lib/manga-refresh-queue.js';
@@ -90,9 +91,12 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let stopRefreshQueue: (() => void) | undefined;
+    const stopDns = watchDesktopDns(queryClient);
 
     void getLocalDb()
       .then(async (handle) => {
+        if (cancelled) return;
+        await loadDesktopDns(handle);
         try {
           await installFirstPartyProviders(handle);
         } catch (seedError) {
@@ -128,6 +132,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      stopDns?.();
       stopRefreshQueue?.();
       setRouteDataDb(null);
     };

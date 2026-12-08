@@ -2,9 +2,19 @@ import { useRef } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCoverCacheUsage } from '@app/cache';
+import type { PlatformDnsState } from '@app/platform';
 import { validateAppSettings, type AppSettings } from '@app/shared';
 import { searchQueryKeys } from '@/features/search';
-import { AppSettingsPage, saveAppSettings, settingsQueryKeys } from '@/features/settings';
+import {
+  AppSettingsPage,
+  applyDesktopDns,
+  APP_SETTINGS_MUTATION_SCOPE,
+  desktopDns,
+  DNS_STATE_KEY,
+  fetchAppSettings,
+  saveAppSettings,
+  settingsQueryKeys,
+} from '@/features/settings';
 import { saveFeedback } from '../lib/feedback.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
@@ -14,12 +24,16 @@ export const Route = createFileRoute('/settings/app')({
   component: SettingsAppRoute,
 });
 
+type AppSettingsEdit = {
+  settings: AppSettings;
+  field: 'cache' | 'dns' | undefined;
+};
+
 function SettingsAppRoute() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
-  const cacheEdits = useRef(new WeakSet<AppSettings>());
-  const latestEdit = useRef<AppSettings | null>(null);
+  const latestEdit = useRef<AppSettingsEdit | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     ...appSettingsQueryOptions(db!),
@@ -31,20 +45,35 @@ function SettingsAppRoute() {
     queryFn: () => getCoverCacheUsage(db!),
     enabled: dbStatus === 'ready' && db !== null,
   });
+  const { data: dnsState } = useQuery<PlatformDnsState>({
+    queryKey: DNS_STATE_KEY,
+    enabled: false,
+  });
 
   const saveMutation = useMutation({
     meta: saveFeedback('Could not save settings.'),
-    mutationFn: async (settings: AppSettings) => {
-      const result = await saveAppSettings(db!, settings).catch((cause: unknown) => {
+    scope: APP_SETTINGS_MUTATION_SCOPE,
+    mutationFn: async ({ settings, field }: AppSettingsEdit) => {
+      const write = async () => {
+        if (field === 'dns' || desktopDns() === undefined) return saveAppSettings(db!, settings);
+        // A trial in Search or Discover can land while an ordinary App setting
+        // write waits in the coalescer. That edit must not undo the DNS choice.
+        const {
+          settings: { dnsResolver, dnsCustomUrl },
+        } = await fetchAppSettings(db!);
+        return saveAppSettings(db!, { ...settings, dnsResolver, dnsCustomUrl });
+      };
+      const result = await write().catch((cause: unknown) => {
         const error = new Error('Local settings storage failed.', { cause });
-        if (cacheEdits.current.has(settings)) error.name = 'CacheLimitSaveError';
+        if (field === 'cache') error.name = 'CacheLimitSaveError';
         throw error;
       });
       if (!result.ok) {
         const error = new Error(result.error.message);
-        if (cacheEdits.current.has(settings)) error.name = 'CacheLimitSaveError';
+        if (field === 'cache') error.name = 'CacheLimitSaveError';
         throw error;
       }
+      if (field === 'dns') await applyDesktopDns(settings);
     },
     onSettled: (_data, _error, nextSettings) => {
       // A newer edit is already queued and owns the cache; refetching now would
@@ -57,13 +86,13 @@ function SettingsAppRoute() {
   });
 
   const settingsWriter = useCoalescedSettingsWrite(saveMutation.mutate);
-  const handleChange = (next: AppSettings, field?: 'cache') => {
+  const handleChange = (next: AppSettings, field?: 'cache' | 'dns') => {
     if (!validateAppSettings(next).ok) return;
-    if (field === 'cache') cacheEdits.current.add(next);
-    latestEdit.current = next;
+    const edit = { settings: next, field };
+    latestEdit.current = edit;
     // Keep the controls responsive on every edit; only the write is coalesced.
     queryClient.setQueryData(settingsQueryKeys.app(), { settings: next });
-    settingsWriter.schedule(next);
+    settingsWriter.schedule(edit);
   };
 
   return (
@@ -77,6 +106,9 @@ function SettingsAppRoute() {
       onChange={handleChange}
       onInteractionEnd={() => settingsWriter.flush()}
       cacheSaveError={saveMutation.error?.name === 'CacheLimitSaveError'}
+      dnsEnabled={desktopDns() !== undefined}
+      dnsState={dnsState}
+      dnsSaving={saveMutation.isPending && saveMutation.variables.field === 'dns'}
     />
   );
 }

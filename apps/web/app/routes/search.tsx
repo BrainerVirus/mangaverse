@@ -12,9 +12,11 @@ import {
 } from '@/features/search';
 import { removeSavedSearch, upsertSavedSearch } from '@/data/search-repository';
 import type { SavedSearchEntry } from '@/data/search-repository';
-import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
+import type { LocalDataHandle } from '@/data/local-data-handle';
+import { CloudflareDnsSuggestion, fetchAppSettings, settingsQueryKeys } from '@/features/settings';
+import type { DnsResolver } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
-import { describeProviderFailure } from '../lib/provider-failure.js';
+import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
   parseSearchRouteSearch,
   searchRouteSearchFromViewState,
@@ -63,6 +65,34 @@ function resolveProviderSelection(
     providerId: undefined,
     viewState: { ...viewState, filters: { ...(viewState.filters ?? {}), providerId: undefined } },
   };
+}
+
+/** Surfaces the Cloudflare trial once a provider search failed for DNS reasons. */
+function SearchDnsSuggestion({
+  statuses,
+  db,
+  resolver,
+  onRetryProvider,
+}: {
+  readonly statuses: readonly { providerId: string; failure?: ProviderFailure }[];
+  readonly db: LocalDataHandle | null;
+  readonly resolver: DnsResolver | undefined;
+  readonly onRetryProvider: (providerId: string) => void;
+}) {
+  const failure = statuses.find(
+    (status) => status.failure?.networkCause === 'dns' && status.failure.dnsHostname !== undefined,
+  );
+  const hostname = failure?.failure?.dnsHostname;
+  if (failure === undefined || hostname === undefined) return null;
+  return (
+    <CloudflareDnsSuggestion
+      key={`${failure.providerId}:${hostname}`}
+      db={db}
+      resolver={resolver}
+      target={{ providerId: failure.providerId, hostname }}
+      onRetry={() => onRetryProvider(failure.providerId)}
+    />
+  );
 }
 
 /**
@@ -159,7 +189,6 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
         : {}),
     };
   });
-
   const data = mergeSearchPageData(localQuery.data, providerResults, {
     filters: deferredViewState.filters,
     explicitContent,
@@ -246,6 +275,14 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       explicitContent={explicitContent}
       onRetryProvider={handleRetryProvider}
       onCopyDetails={copyText}
+      dnsSuggestion={
+        <SearchDnsSuggestion
+          statuses={providerStatuses}
+          db={db}
+          resolver={appSettingsQuery.data?.settings.dnsResolver}
+          onRetryProvider={handleRetryProvider}
+        />
+      }
       onSaveSearch={(name) => void handleSaveSearch(name)}
       onApplySavedSearch={handleApplySavedSearch}
       onDeleteSavedSearch={(id) => void handleDeleteSavedSearch(id)}
