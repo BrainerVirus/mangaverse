@@ -130,7 +130,6 @@ The SQL suite lives in `supabase/tests` and uses pgTAP. With the local stack run
 
 ```sh
 pnpm test:sync          # SQL suite through the database container + auth sign-up check
-supabase test db        # equivalent if you prefer the CLI wrapper
 ```
 
 The tests create their own fixtures in a transaction and roll back, so they are safe to
