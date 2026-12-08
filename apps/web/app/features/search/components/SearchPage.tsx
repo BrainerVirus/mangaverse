@@ -59,6 +59,8 @@ export interface SearchPageProps {
   onRetryProvider?: (providerId: string) => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
   onCopyDetails?: (text: string) => Promise<boolean>;
+  /** Renders the Check connection control for one failed provider, when available. */
+  renderCheckConnection?: (providerId: string, providerName: string) => ReactNode;
   dnsSuggestion?: ReactNode;
   onSaveSearch?: (name: string) => void | Promise<void>;
   onApplySavedSearch?: (entry: SavedSearchEntry) => void;
@@ -441,6 +443,9 @@ interface SettledSearchProps {
   readonly onBrowseProviders: (() => void) | undefined;
   readonly onRetryProvider: ((providerId: string) => void) | undefined;
   readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  readonly renderCheckConnection:
+    | ((providerId: string, providerName: string) => ReactNode)
+    | undefined;
   readonly dnsSuggestion: ReactNode;
   readonly viewState: SearchViewState;
   readonly data: SearchPageData | undefined;
@@ -458,6 +463,7 @@ function SettledSearch({
   onBrowseProviders,
   onRetryProvider,
   onCopyDetails,
+  renderCheckConnection,
   dnsSuggestion,
   viewState,
   data,
@@ -480,6 +486,7 @@ function SettledSearch({
           failedStatuses={failedStatuses}
           onRetryProvider={onRetryProvider}
           onCopyDetails={onCopyDetails}
+          renderCheckConnection={renderCheckConnection}
         />
       ) : null}
       {providerFailed && !hasResults ? (
@@ -487,6 +494,7 @@ function SettledSearch({
           failedStatuses={failedStatuses}
           onRetryProvider={onRetryProvider}
           onCopyDetails={onCopyDetails}
+          renderCheckConnection={renderCheckConnection}
         />
       ) : null}
       {providerFailed ? dnsSuggestion : null}
@@ -566,6 +574,7 @@ export function SearchPage({
   onBrowseProviders,
   onRetry,
   onCopyDetails,
+  renderCheckConnection,
   dnsSuggestion,
 }: SearchPageProps) {
   const results = data?.results ?? [];
@@ -640,6 +649,7 @@ export function SearchPage({
             onBrowseProviders={onBrowseProviders}
             onRetryProvider={onRetryProvider}
             onCopyDetails={onCopyDetails}
+            renderCheckConnection={renderCheckConnection}
             dnsSuggestion={dnsSuggestion}
             viewState={viewState}
             data={data}
@@ -672,10 +682,12 @@ function ProviderErrorNotice({
   failedStatuses,
   onRetryProvider,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   failedStatuses: readonly SearchProviderStatus[];
   onRetryProvider: ((providerId: string) => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const { status, copy } = useCopyDetails(onCopyDetails);
   const first = failedStatuses[0];
@@ -687,7 +699,7 @@ function ProviderErrorNotice({
         {first === undefined ? 'Provider search failed.' : failureMessageOf(first)}
       </span>
       {failedStatuses.map((status) => (
-        <span key={status.providerId} className="flex items-center gap-2">
+        <div key={status.providerId} className="flex items-center gap-2">
           {failedStatuses.length > 1 ? <span>{status.label}</span> : null}
           {onRetryProvider !== undefined ? (
             <Button
@@ -699,7 +711,10 @@ function ProviderErrorNotice({
               {failedStatuses.length > 1 ? `Retry ${status.label}` : 'Retry'}
             </Button>
           ) : null}
-        </span>
+          {renderCheckConnection !== undefined
+            ? renderCheckConnection(status.providerId, status.label)
+            : null}
+        </div>
       ))}
       {onCopyDetails !== undefined ? (
         <Button
@@ -721,10 +736,12 @@ function ProviderUnavailable({
   failedStatuses,
   onRetryProvider,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   failedStatuses: readonly SearchProviderStatus[];
   onRetryProvider: ((providerId: string) => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const retry = (providerId: string) => () => onRetryProvider?.(providerId);
   const soleFailure = failedStatuses.length === 1 ? failedStatuses[0] : undefined;
@@ -766,6 +783,15 @@ function ProviderUnavailable({
             >
               Retry {status.label}
             </Button>
+          ))}
+        </div>
+      ) : null}
+      {renderCheckConnection !== undefined ? (
+        <div className="mt-3 flex flex-wrap justify-center gap-3">
+          {failedStatuses.map((status) => (
+            <div key={status.providerId}>
+              {renderCheckConnection(status.providerId, status.label)}
+            </div>
           ))}
         </div>
       ) : null}

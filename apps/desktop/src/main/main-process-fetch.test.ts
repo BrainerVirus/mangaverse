@@ -47,6 +47,26 @@ function transport(
   return { requestHop, resolveHostAddresses };
 }
 
+describe('fetchNetworkResponse', () => {
+  it('Given readBody false, Then the hop is asked for the status only, not the body', async () => {
+    const requestHop = hopFrom(() => body());
+
+    const result = await fetchNetworkResponse(
+      initialUrl,
+      allowAll,
+      transport(requestHop),
+      undefined,
+      {
+        readBody: false,
+      },
+    );
+
+    expect(result.status).toBe(200);
+    // The hop owns whether it drains the body; the call forwards the flag.
+    expect(requestHop.mock.calls[0]?.[0]).toMatchObject({ readBody: false });
+  });
+});
+
 describe('fetchMainProcessBytes', () => {
   it('reads a body through the pinned address and returns its mime type', async () => {
     const requestHop = hopFrom(() => body());
@@ -549,6 +569,24 @@ describe('nodeRequestHop', () => {
       location: 'https://cdn.example/page.png',
       status: 302,
     });
+  });
+
+  it('Given readBody false, Then it returns the status and drops the body', async () => {
+    const { port } = await serve((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/html' });
+      response.end('x'.repeat(2048));
+    });
+
+    const reply = await nodeRequestHop({
+      url: new URL(`http://example.com:${port}/`),
+      address: '127.0.0.1',
+      family: 4,
+      deadline: Date.now() + 5_000,
+      readBody: false,
+    });
+
+    expect(reply).toMatchObject({ kind: 'response', status: 200 });
+    expect(reply.kind === 'response' ? reply.body.byteLength : -1).toBe(0);
   });
 
   it('refuses a declared body over the cap before reading it', async () => {

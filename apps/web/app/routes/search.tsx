@@ -13,7 +13,13 @@ import {
 import { removeSavedSearch, upsertSavedSearch } from '@/data/search-repository';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import { CloudflareDnsSuggestion, fetchAppSettings, settingsQueryKeys } from '@/features/settings';
+import {
+  CloudflareDnsSuggestion,
+  desktopDns,
+  fetchAppSettings,
+  settingsQueryKeys,
+} from '@/features/settings';
+import { CheckConnection } from '@/features/search/components/CheckConnection.js';
 import type { DnsResolver } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
@@ -275,6 +281,14 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       explicitContent={explicitContent}
       onRetryProvider={handleRetryProvider}
       onCopyDetails={copyText}
+      renderCheckConnection={(providerId, providerName) => (
+        <CheckConnection
+          providerId={providerId}
+          providerName={providerName}
+          dnsAvailable={desktopDns() !== undefined}
+          onOpenDns={() => void navigate({ to: '/settings/app' })}
+        />
+      )}
       dnsSuggestion={
         <SearchDnsSuggestion
           statuses={providerStatuses}

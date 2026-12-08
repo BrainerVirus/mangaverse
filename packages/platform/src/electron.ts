@@ -216,6 +216,13 @@ export function createElectronPlatformAdapter(bridge: DesktopPlatformBridge): Pl
     network: {
       fetchBytes: (url: string) => asResult(() => bridge.networkFetchBytes(url)),
     },
+    ...(bridge.networkProbe === undefined
+      ? {}
+      : {
+          networkProbe: {
+            probe: (input) => asResult(() => bridge.networkProbe!(input)),
+          },
+        }),
     ...(dns === undefined
       ? {}
       : {

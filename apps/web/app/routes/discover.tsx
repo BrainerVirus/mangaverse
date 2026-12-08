@@ -6,7 +6,8 @@ import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { DnsResolver, MangaIdentity } from '@app/shared';
-import { CloudflareDnsSuggestion } from '@/features/settings';
+import { CloudflareDnsSuggestion, desktopDns } from '@/features/settings';
+import { CheckConnection } from '@/features/search/components/CheckConnection.js';
 import {
   DiscoverPage,
   discoverQueryKeys,
@@ -546,6 +547,14 @@ function DiscoverRoute() {
       onRetrySettings={() => void appSettingsQuery.refetch()}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
       onCopyDetails={copyText}
+      renderCheckConnection={(providerId, providerName) => (
+        <CheckConnection
+          providerId={providerId}
+          providerName={providerName}
+          dnsAvailable={desktopDns() !== undefined}
+          onOpenDns={() => void navigate({ to: '/settings/app' })}
+        />
+      )}
       dnsSuggestion={dnsSuggestion}
       onRetry={() => {
         if (dbStatus === 'error') {

@@ -19,6 +19,7 @@ export const PLATFORM_IPC = {
   NETWORK_DNS_SET: 'platform:network:dns:set',
   NETWORK_DNS_TRY_CLOUDFLARE: 'platform:network:dns:try-cloudflare',
   NETWORK_DNS_GET_STATE: 'platform:network:dns:get-state',
+  NETWORK_PROBE: 'platform:network:probe',
   PROVIDER_NETWORK_REPLACE: 'platform:provider-network:replace',
   PROVIDER_NETWORK_REVOKE: 'platform:provider-network:revoke',
   PROVIDER_NETWORK_NEXT_REVISION: 'platform:provider-network:next-revision',

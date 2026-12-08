@@ -22,6 +22,7 @@ import type { PageStore } from './page-store.js';
 import { pageMimeType } from './page-store.js';
 import type { ProviderAllowlist } from './provider-allowlist.js';
 import { networkErrorToAppError, toIpcAppResult } from './platform-ipc.js';
+import { probeNetworkTarget } from './network-probe.js';
 
 export const PROVIDER_NETWORK_CHANNELS = [
   PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
@@ -30,6 +31,7 @@ export const PROVIDER_NETWORK_CHANNELS = [
   PLATFORM_IPC.PROVIDER_NETWORK_REQUEST,
   PLATFORM_IPC.PROVIDER_NETWORK_STORE,
   PLATFORM_IPC.PROVIDER_NETWORK_STORE_USER_INITIATED,
+  PLATFORM_IPC.NETWORK_PROBE,
 ] as const;
 
 /** Response headers a provider client may see; everything else stays in main. */
@@ -67,6 +69,8 @@ export interface ProviderNetworkIpcDeps {
   readonly isTrustedFrame: (frame: WebFrameMain | null) => frame is WebFrameMain;
   readonly networkTransport: NetworkTransportDeps;
   readonly pageStore: PageStore;
+  /** `net.isOnline()`, so a connection check on a known-offline device never dials out. */
+  readonly isOnline: () => boolean;
 }
 
 /**
@@ -144,6 +148,16 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
     revisionClock = Math.max(revisionClock + 1, Date.now());
     return ok(revisionClock);
   });
+
+  // A connection check names a target, never a URL: `'neutral'` or a provider
+  // id main resolves through the same allowlist a provider request uses.
+  handle(PLATFORM_IPC.NETWORK_PROBE, async ([request]) =>
+    probeNetworkTarget(request.target, {
+      allowlist: deps.allowlist,
+      transport: deps.networkTransport,
+      isOnline: deps.isOnline,
+    }),
+  );
 
   handle(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, async ([request]) => {
     const timeoutMs = Math.min(request.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS);

@@ -377,6 +377,7 @@ void app.whenReady().then(async () => {
       isTrustedFrame,
       networkTransport,
       pageStore,
+      isOnline: () => net.isOnline(),
     });
     startDataHost(isTrustedFrame);
     bootstrap();

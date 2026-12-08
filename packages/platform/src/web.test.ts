@@ -631,3 +631,67 @@ describe('web providerNetwork byte fetches', () => {
     ]);
   });
 });
+
+describe('networkProbe (web)', () => {
+  it('Given the browser is offline, Then it says offline without a request', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response(null));
+    const adapter = createWebPlatformAdapter({ fetch: fetchImpl, isOnline: () => false });
+
+    const result = await adapter.networkProbe!.probe({ target: 'neutral' });
+
+    expect(result).toMatchObject({ ok: true, value: { outcome: 'offline', cause: 'offline' } });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('Given a neutral probe, Then it fetches the fixed host with no-cors and no credentials', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response(null));
+    const adapter = createWebPlatformAdapter({ fetch: fetchImpl, isOnline: () => true });
+
+    const result = await adapter.networkProbe!.probe({ target: 'neutral' });
+
+    expect(result).toMatchObject({ ok: true, value: { outcome: 'reachable' } });
+    expect(requestedUrls(fetchImpl)).toEqual(['https://example.com/']);
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
+      mode: 'no-cors',
+      credentials: 'omit',
+    });
+  });
+
+  it('Given a registered provider, Then it probes its first concrete declared host', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response(null));
+    const adapter = createWebPlatformAdapter({ fetch: fetchImpl, isOnline: () => true });
+    await adapter.providerNetwork.replaceProviders(
+      [{ providerId: 'mangadex', domains: ['api.mangadex.org', '*.mangadex.network'] }],
+      1,
+    );
+
+    const result = await adapter.networkProbe!.probe({ target: 'mangadex' });
+
+    expect(result).toMatchObject({ ok: true, value: { outcome: 'reachable' } });
+    expect(requestedUrls(fetchImpl)).toEqual(['https://api.mangadex.org/']);
+  });
+
+  it('Given an unregistered target, Then it refuses before any request', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response(null));
+    const adapter = createWebPlatformAdapter({ fetch: fetchImpl, isOnline: () => true });
+
+    const result = await adapter.networkProbe!.probe({ target: 'evil.example' });
+
+    expect(result.ok).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('Given a rejected cross-origin request, Then it is unreachable but never 403 or 429', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const adapter = createWebPlatformAdapter({ fetch: fetchImpl, isOnline: () => true });
+
+    const result = await adapter.networkProbe!.probe({ target: 'neutral' });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { outcome: 'unreachable', cause: 'unknown' },
+    });
+  });
+});

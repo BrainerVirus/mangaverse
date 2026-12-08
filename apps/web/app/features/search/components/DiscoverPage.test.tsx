@@ -148,6 +148,25 @@ describe('DiscoverPage failure surfaces', () => {
     expect(await screen.findByText('Copied')).toBeInTheDocument();
   });
 
+  it('Given a section fails, Then it offers the active provider’s Check connection slot', () => {
+    renderPage({
+      data: pageData([
+        {
+          id: 'popular',
+          title: 'Popular',
+          status: 'error',
+          error: { kind: 'provider-unavailable', message: 'Popular is unavailable.' },
+        },
+      ]),
+      renderCheckConnection: (providerId, providerName) => (
+        <span>{`check ${providerId} ${providerName}`}</span>
+      ),
+    });
+
+    const alert = screen.getByTestId('discover-section-popular-error');
+    expect(within(alert).getByText('check p Provider')).toBeInTheDocument();
+  });
+
   it('Given a section is empty, Then it says so instead of disappearing', () => {
     renderPage({
       data: pageData([{ id: 'latest', title: 'Latest', status: 'empty' }]),

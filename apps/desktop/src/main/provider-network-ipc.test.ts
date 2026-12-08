@@ -4,7 +4,7 @@ import type { RequestHop } from './main-process-fetch.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
 import { registerProviderNetworkIpc } from './provider-network-ipc.js';
 
-function register(opts: { trusted?: boolean; requestHop?: RequestHop } = {}) {
+function register(opts: { trusted?: boolean; requestHop?: RequestHop; online?: boolean } = {}) {
   const put = vi.fn<(...args: unknown[]) => Promise<string>>(async () => 'page://store/abc');
   const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
   const ipcMain = {
@@ -44,6 +44,7 @@ function register(opts: { trusted?: boolean; requestHop?: RequestHop } = {}) {
       listKeys: async () => [],
       resolve: async () => ({ kind: 'refused' as const, status: 404 as const }),
     },
+    isOnline: () => opts.online !== false,
   });
   const call = (channel: string, ...args: unknown[]) =>
     handlers.get(channel)!({ senderFrame: {} as never }, ...args);
@@ -421,5 +422,76 @@ describe('registerProviderNetworkIpc', () => {
 
     expect(result.ok).toBe(false);
     expect(allowlist.size()).toBe(0);
+  });
+
+  it('probes only the neutral control host or a registered provider', async () => {
+    const { replace, call, requestHop } = register();
+    await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+
+    const neutral = (await call(PLATFORM_IPC.NETWORK_PROBE, { target: 'neutral' })) as {
+      ok: boolean;
+      value?: { outcome: string };
+    };
+    const registered = (await call(PLATFORM_IPC.NETWORK_PROBE, { target: 'mangadex' })) as {
+      ok: boolean;
+      value?: { outcome: string };
+    };
+    const unregistered = (await call(PLATFORM_IPC.NETWORK_PROBE, {
+      target: 'evil.example',
+    })) as { ok: boolean };
+
+    expect(neutral).toMatchObject({ ok: true, value: { outcome: 'reachable' } });
+    expect(registered).toMatchObject({ ok: true, value: { outcome: 'reachable' } });
+    expect(unregistered.ok).toBe(false);
+    expect(requestHop.mock.calls.map(([request]) => request.url.hostname)).toEqual([
+      'example.com',
+      'api.mangadex.org',
+    ]);
+  });
+
+  it('cannot probe a provider that only declares wildcard domains', async () => {
+    const { replace, call, requestHop } = register();
+    await replace([{ providerId: 'mangadex', domains: ['*.mangadex.network'] }]);
+
+    const result = (await call(PLATFORM_IPC.NETWORK_PROBE, { target: 'mangadex' })) as {
+      ok: boolean;
+    };
+
+    expect(result.ok).toBe(false);
+    expect(requestHop).not.toHaveBeenCalled();
+  });
+
+  it('reports offline without touching the network when the device is offline', async () => {
+    const { replace, call, requestHop } = register({ online: false });
+    await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+
+    const result = (await call(PLATFORM_IPC.NETWORK_PROBE, { target: 'mangadex' })) as {
+      ok: boolean;
+      value?: { outcome: string; cause?: string };
+    };
+
+    expect(result).toMatchObject({ ok: true, value: { outcome: 'offline', cause: 'offline' } });
+    expect(requestHop).not.toHaveBeenCalled();
+  });
+
+  it('maps a 403 probe answer to refused without reading its body', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response' as const,
+      status: 403,
+      headers: { 'content-type': 'text/html' },
+      body: Buffer.alloc(0),
+      finalUrl: request.url.toString(),
+    }));
+    const { replace, call } = register({ requestHop });
+    await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+
+    const result = (await call(PLATFORM_IPC.NETWORK_PROBE, { target: 'mangadex' })) as {
+      ok: boolean;
+      value?: { outcome: string; cause?: string };
+    };
+
+    expect(result).toMatchObject({ ok: true, value: { outcome: 'refused', cause: 'blocked' } });
+    expect(requestHop.mock.calls[0]?.[0]).toMatchObject({ readBody: false, method: 'GET' });
+    expect(requestHop.mock.calls[0]?.[0]?.url.toString()).toBe('https://api.mangadex.org/');
   });
 });

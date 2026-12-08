@@ -4,6 +4,7 @@ import {
   ok,
   providerDomainsAllowHost,
   type AppResult,
+  type ConnectionProbeResult,
 } from '@app/shared';
 import { detectWebCapabilities } from './capabilities.js';
 import {
@@ -12,6 +13,7 @@ import {
   listIndexedDbBlobKeys,
   putIndexedDbBlob,
 } from './blob-storage-idb.js';
+import { firstConcreteHost, NEUTRAL_PROBE_HOST, PROBE_TIMEOUT_MS } from './network-probe.js';
 import { fetchNetworkBytes, fetchWithCheckedRedirects } from './network-fetch.js';
 import {
   isStorageFullFailure,
@@ -183,6 +185,9 @@ function deriveWebEnvironment(): WebPlatformEnvironment {
         }
       : {}),
     ...(typeof globalThis.indexedDB !== 'undefined' ? { indexedDB: globalThis.indexedDB } : {}),
+    ...(typeof globalThis.navigator !== 'undefined'
+      ? { isOnline: () => globalThis.navigator.onLine }
+      : {}),
   };
 }
 
@@ -537,6 +542,56 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         return ok(result);
+      },
+    },
+
+    networkProbe: {
+      probe: async ({ target }) => {
+        if (env.isOnline?.() === false) {
+          return ok<ConnectionProbeResult>({ outcome: 'offline', cause: 'offline' });
+        }
+        const neutral = target === 'neutral';
+        const host = neutral
+          ? NEUTRAL_PROBE_HOST
+          : firstConcreteHost(providerDomainsByProvider.get(normalizeProviderId(target)));
+        if (host === undefined) {
+          return err(platformInvalidUrl('Only a registered provider can be probed.'));
+        }
+        const url = `https://${host}/`;
+        if (!neutral && !isProviderHostAllowed(target, url)) {
+          return err(platformInvalidUrl('Provider may not reach this host.'));
+        }
+        const fetchImpl = env.fetch ?? globalThis.fetch;
+        if (typeof fetchImpl !== 'function') {
+          return err(platformUnsupported('Connection checks are not available here.'));
+        }
+        // `no-cors` yields an opaque response, so a 403 or 429 is indistinguishable
+        // from a 200: web can only tell "the host answered" from "it did not".
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+        const startedAt = Date.now();
+        return fetchImpl(url, {
+          method: 'GET',
+          mode: 'no-cors',
+          signal: controller.signal,
+          credentials: 'omit',
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+        })
+          .then(
+            () =>
+              ok<ConnectionProbeResult>({
+                outcome: 'reachable',
+                latencyMs: Date.now() - startedAt,
+              }),
+            () =>
+              ok<ConnectionProbeResult>(
+                controller.signal.aborted
+                  ? { outcome: 'unreachable', cause: 'timeout' }
+                  : { outcome: 'unreachable', cause: 'unknown' },
+              ),
+          )
+          .finally(() => clearTimeout(timer));
       },
     },
 

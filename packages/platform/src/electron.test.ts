@@ -138,6 +138,39 @@ describe('createElectronPlatformAdapter', () => {
     expect(r.ok && r.value.runtime).toBe('electron');
   });
 
+  it('exposes the connection probe only when the preload bridge carries it', async () => {
+    const base: DesktopPlatformBridge = {
+      getCapabilities: async () => ok(caps),
+      clipboardReadText: async () => ok('x'),
+      clipboardWriteText: async () => ok(undefined),
+      fileOpenText: async () => ok({ content: 'c' }),
+      fileSaveText: async () => ok({ content: 'c' }),
+      fullscreenEnter: async () => ok(undefined),
+      fullscreenExit: async () => ok(undefined),
+      fullscreenIsActive: async () => ok(false),
+      protocolGetPendingInstallUrl: async () => ok(null),
+      externalLinkOpen: async () => ok(undefined),
+      secureStorageGet: async () => ok(undefined),
+      secureStorageSet: async () => ok(undefined),
+      secureStorageDelete: async () => ok(undefined),
+      diagnosticsGetSnapshot: async () => ok({}),
+      localServiceGetInfo: async () => ok({ running: true, host: '127.0.0.1', port: 9 }),
+      networkFetchBytes: async () => ok(undefined),
+      ...pageStoreStubs,
+    };
+
+    expect(createElectronPlatformAdapter(base).networkProbe).toBeUndefined();
+
+    const networkProbe = vi.fn<
+      () => Promise<AppResult<{ readonly outcome: 'reachable'; readonly latencyMs: number }>>
+    >(async () => ok({ outcome: 'reachable' as const, latencyMs: 3 }));
+    const adapter = createElectronPlatformAdapter({ ...base, networkProbe });
+    const result = await adapter.networkProbe!.probe({ target: 'neutral' });
+
+    expect(result).toMatchObject({ ok: true, value: { outcome: 'reachable' } });
+    expect(networkProbe).toHaveBeenCalledWith({ target: 'neutral' });
+  });
+
   it('delegates grouped calls to the bridge', async () => {
     const bridge: DesktopPlatformBridge = {
       getCapabilities: vi.fn<() => Promise<AppResult<PlatformCapabilities>>>(async () => ok(caps)),

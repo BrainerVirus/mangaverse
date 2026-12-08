@@ -101,6 +101,8 @@ export interface DiscoverPageProps {
   onRetry?: () => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
   onCopyDetails?: (text: string) => Promise<boolean>;
+  /** Renders the Check connection control for the active provider, when available. */
+  renderCheckConnection?: (providerId: string, providerName: string) => ReactNode;
   dnsSuggestion?: ReactNode;
 }
 
@@ -109,13 +111,27 @@ function SectionFailureActions({
   details,
   onRetry,
   onCopyDetails,
+  renderCheckConnection,
+  providerId,
+  providerName,
 }: {
   details: string | undefined;
   onRetry: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
+  providerId: string | undefined;
+  providerName: string | undefined;
 }) {
   const { status, copy } = useCopyDetails(onCopyDetails);
-  if (onRetry === undefined && (onCopyDetails === undefined || details === undefined)) return null;
+  const canCheck =
+    renderCheckConnection !== undefined && providerId !== undefined && providerName !== undefined;
+  if (
+    onRetry === undefined &&
+    (onCopyDetails === undefined || details === undefined) &&
+    !canCheck
+  ) {
+    return null;
+  }
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -129,6 +145,9 @@ function SectionFailureActions({
           Copy details
         </Button>
       ) : null}
+      {renderCheckConnection !== undefined && providerId !== undefined && providerName !== undefined
+        ? renderCheckConnection(providerId, providerName)
+        : null}
       {status === 'copied' ? <output>Copied</output> : null}
       {status === 'failed' ? <output>Couldn’t copy</output> : null}
     </div>
@@ -137,16 +156,22 @@ function SectionFailureActions({
 
 function DiscoverSectionPreview({
   section,
+  providerId,
+  providerName,
   onOpenManga,
   onSeeAll,
   onRetry,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   section: DiscoverSection;
+  providerId: string;
+  providerName: string;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
   // A section's covers fade in when its results arrive, as search results do; the key is the
@@ -199,6 +224,9 @@ function DiscoverSectionPreview({
               details={section.error?.details}
               onRetry={onRetry}
               onCopyDetails={onCopyDetails}
+              renderCheckConnection={renderCheckConnection}
+              providerId={providerId}
+              providerName={providerName}
             />
           </AlertDescription>
         </Alert>
@@ -236,18 +264,24 @@ function DiscoverSectionPreview({
 
 function DiscoverExpandedSectionView({
   state,
+  providerId,
+  providerName,
   onOpenManga,
   onBackFromSection,
   onLoadMoreSection,
   onRetry,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   state: DiscoverExpandedSectionState;
+  providerId: string;
+  providerName: string;
   onOpenManga: (mangaId: MangaId) => void;
   onBackFromSection: () => void;
   onLoadMoreSection?: () => void;
   onRetry: () => void;
   onCopyDetails?: (text: string) => Promise<boolean>;
+  renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const hasInitialFailure = state.error !== undefined && state.results.length === 0;
 
@@ -262,16 +296,22 @@ function DiscoverExpandedSectionView({
       {hasInitialFailure ? (
         <ExpandedFailure
           state={state}
+          providerId={providerId}
+          providerName={providerName}
           onRetry={onRetry}
           onBack={onBackFromSection}
           {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
+          {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
         />
       ) : (
         <ExpandedResults
           state={state}
+          providerId={providerId}
+          providerName={providerName}
           onOpenManga={onOpenManga}
           onLoadMoreSection={onLoadMoreSection}
           onRetry={onRetry}
+          {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
         />
       )}
     </div>
@@ -280,14 +320,20 @@ function DiscoverExpandedSectionView({
 
 function ExpandedFailure({
   state,
+  providerId,
+  providerName,
   onRetry,
   onBack,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   state: DiscoverExpandedSectionState;
+  providerId: string;
+  providerName: string;
   onRetry: () => void;
   onBack: () => void;
   onCopyDetails?: (text: string) => Promise<boolean>;
+  renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const { status, copy } = useCopyDetails(onCopyDetails);
   const details = state.error?.details;
@@ -310,20 +356,31 @@ function ExpandedFailure({
             }
           : {})}
       />
+      {renderCheckConnection !== undefined ? (
+        <div className="mt-3 flex justify-center">
+          {renderCheckConnection(providerId, providerName)}
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function ExpandedResults({
   state,
+  providerId,
+  providerName,
   onOpenManga,
   onLoadMoreSection,
   onRetry,
+  renderCheckConnection,
 }: {
   state: DiscoverExpandedSectionState;
+  providerId: string;
+  providerName: string;
   onOpenManga: (mangaId: MangaId) => void;
   onLoadMoreSection: (() => void) | undefined;
   onRetry: () => void;
+  renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const canLoadMore =
@@ -351,22 +408,45 @@ function ExpandedResults({
       <VirtualSearchGrid results={state.results} onOpenManga={onOpenManga} />
       {state.isFetchingNextPage ? <LoadingState type="grid" count={6} /> : null}
       {state.nextPageError !== undefined ? (
-        <LoadMoreFailure message={state.nextPageError.message} onRetry={onRetry} />
+        <LoadMoreFailure
+          message={state.nextPageError.message}
+          onRetry={onRetry}
+          providerId={providerId}
+          providerName={providerName}
+          {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
+        />
       ) : null}
       {canLoadMore ? <div ref={sentinelRef} aria-hidden className="h-px w-full" /> : null}
     </>
   );
 }
 
-function LoadMoreFailure({ message, onRetry }: { message: string; onRetry: () => void }) {
+function LoadMoreFailure({
+  message,
+  onRetry,
+  providerId,
+  providerName,
+  renderCheckConnection,
+}: {
+  message: string;
+  onRetry: () => void;
+  providerId: string;
+  providerName: string;
+  renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
+}) {
   return (
     <Alert variant="destructive" data-testid="discover-section-load-more-error" aria-live="polite">
       <AlertTitle>Couldn’t load more</AlertTitle>
       <AlertDescription>
         <p>{message}</p>
-        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onRetry}>
-          Retry
-        </Button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+          {renderCheckConnection !== undefined
+            ? renderCheckConnection(providerId, providerName)
+            : null}
+        </div>
       </AlertDescription>
     </Alert>
   );
@@ -407,6 +487,7 @@ export function DiscoverPage({
   onBrowseProviders,
   onRetry,
   onCopyDetails,
+  renderCheckConnection,
   dnsSuggestion,
 }: DiscoverPageProps) {
   const providers = data?.providers ?? [];
@@ -447,6 +528,9 @@ export function DiscoverPage({
           onRetry={onRetry}
           onBackFromSection={onBackFromSection}
           onCopyDetails={onCopyDetails}
+          activeProviderId={activeProvider?.providerId}
+          activeProviderName={activeProvider?.providerName}
+          renderCheckConnection={renderCheckConnection}
         />
         <DiscoverSettingsSurface
           settingsFailure={settingsFailure}
@@ -473,6 +557,7 @@ export function DiscoverPage({
           onRetrySection={onRetrySection}
           onRetryExpandedSection={onRetryExpandedSection}
           onCopyDetails={onCopyDetails}
+          renderCheckConnection={renderCheckConnection}
         />
       </section>
     </PageContainer>
@@ -498,12 +583,18 @@ function DiscoverFailureSurface({
   onRetry,
   onBackFromSection,
   onCopyDetails,
+  activeProviderId,
+  activeProviderName,
+  renderCheckConnection,
 }: {
   failure: DiscoverPageFailure | undefined;
   hasExpandedSection: boolean;
   onRetry: (() => void) | undefined;
   onBackFromSection: () => void;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  activeProviderId: string | undefined;
+  activeProviderName: string | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const { status, copy } = useCopyDetails(onCopyDetails);
   if (failure === undefined) return null;
@@ -527,6 +618,14 @@ function DiscoverFailureSurface({
             }
           : {})}
       />
+      {failure.kind === 'provider' &&
+      renderCheckConnection !== undefined &&
+      activeProviderId !== undefined &&
+      activeProviderName !== undefined ? (
+        <div className="mt-3 flex justify-center">
+          {renderCheckConnection(activeProviderId, activeProviderName)}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -595,6 +694,7 @@ function DiscoverBrowserSurface({
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   browserRef: Ref<HTMLDivElement>;
   failure: DiscoverPageFailure | undefined;
@@ -610,6 +710,7 @@ function DiscoverBrowserSurface({
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (failure !== undefined) return null;
   return (
@@ -627,6 +728,7 @@ function DiscoverBrowserSurface({
       onRetrySection={onRetrySection}
       onRetryExpandedSection={onRetryExpandedSection}
       onCopyDetails={onCopyDetails}
+      renderCheckConnection={renderCheckConnection}
     />
   );
 }
@@ -650,6 +752,7 @@ function DiscoverProviderBrowser({
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
+  renderCheckConnection,
 }: {
   browserRef: Ref<HTMLDivElement>;
   providers: readonly DiscoverProviderFeed[];
@@ -664,6 +767,7 @@ function DiscoverProviderBrowser({
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
 
@@ -701,21 +805,27 @@ function DiscoverProviderBrowser({
         {isExpandedView && expandedSectionState !== undefined ? (
           <DiscoverExpandedSectionView
             state={expandedSectionState}
+            providerId={activeProvider.providerId}
+            providerName={activeProvider.providerName}
             onOpenManga={onOpenManga}
             onBackFromSection={onBackFromSection}
             onRetry={() => onRetryExpandedSection?.()}
             {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
             {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
+            {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
           />
         ) : (
           activeProvider.sections.map((section) => (
             <DiscoverSectionPreview
               key={section.id}
               section={section}
+              providerId={activeProvider.providerId}
+              providerName={activeProvider.providerName}
               onOpenManga={onOpenManga}
               onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
               onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
               onCopyDetails={onCopyDetails}
+              renderCheckConnection={renderCheckConnection}
             />
           ))
         )}
