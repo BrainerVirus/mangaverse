@@ -246,7 +246,7 @@ describe('ReaderChrome', () => {
     ).toBe('0.4444444444444444');
   });
 
-  it('uses one stage surface with a plate under each control row and a thin mode pill', () => {
+  it('floats a stage plate under each control row and keeps the thin mode pill', () => {
     const { container } = render(
       <ReaderChrome
         visible={true}
@@ -257,22 +257,59 @@ describe('ReaderChrome', () => {
       />,
     );
 
-    const stage = container.querySelector('[data-testid="reader-chrome-stage"]');
-    expect(stage).toHaveAttribute('data-glass-tier', 'stage');
-    expect(stage).toHaveAttribute('aria-hidden', 'true');
     expect(container.querySelector('[data-testid="reader-chrome-gradient"]')).toHaveClass(
       'bg-gradient-to-b',
       'from-black/85',
       'to-transparent',
     );
 
-    for (const row of container.querySelectorAll('[data-reader-chrome-row]')) {
-      const plate = row.querySelector('[data-glass-plate]');
-      expect(plate).toHaveClass('glass-plate', 'absolute', 'inset-0');
+    // Phones keep one merged row behind one inset plate; `md` up splits it into two plates.
+    for (const testId of ['reader-chrome-plate-phone', 'reader-chrome-stage']) {
+      const plate = container.querySelector(`[data-testid="${testId}"]`);
+      expect(plate).toHaveAttribute('aria-hidden', 'true');
+      const surface = plate?.querySelector('[data-glass-tier]');
+      expect(surface).toHaveAttribute('data-glass-tier', 'stage');
+      expect(surface).toHaveClass('rounded-glass');
     }
+    const rail = container.querySelector('[data-testid="reader-chrome-plate-rail"]');
+    const railSurface = rail?.querySelector('[data-glass-tier]');
+    expect(railSurface).toHaveAttribute('data-glass-tier', 'stage');
+    expect(railSurface).toHaveClass('rounded-glass');
+
+    // The plates are section plates, not the old full-bleed band. The desktop top plate pads
+    // upward and to the right so its content keeps the pending-header anchor while the plate
+    // still reads as a floating surface.
+    expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toHaveClass(
+      'absolute',
+      '-top-1.5',
+      'inset-x-0',
+      'bottom-0',
+      'hidden',
+      'md:block',
+    );
+    expect(container.querySelector('[data-testid="reader-chrome-plate-phone"]')).toHaveClass(
+      'md:hidden',
+    );
     expect(container.querySelector('[data-testid="reader-mode-switcher"]')).toHaveAttribute(
       'data-glass-tier',
       'thin',
     );
+  });
+
+  it('keeps the stage chrome neutral: no coral hover on the controls', () => {
+    const { container } = render(
+      <ReaderChrome
+        visible={true}
+        currentPage={5}
+        totalPages={10}
+        mode="single"
+        onModeChange={vi.fn<(mode: unknown) => void>()}
+      />,
+    );
+
+    expect(container.innerHTML).not.toContain('hover:bg-primary');
+    for (const button of container.querySelectorAll('[role="toolbar"] button')) {
+      expect(button.className).not.toContain('hover:bg-primary');
+    }
   });
 });
