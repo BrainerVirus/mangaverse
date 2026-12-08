@@ -3,6 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": ["SUPABASE_URL", "SUPABASE_ANON_KEY"],
       "outputs": ["dist/**", ".vinxi/**", ".output/**"]
     },
     "dev": {

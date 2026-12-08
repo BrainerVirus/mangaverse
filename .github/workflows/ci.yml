@@ -93,6 +93,11 @@ jobs:
 
       - name: Build
         run: pnpm build
+        env:
+          # Build-time sync config for the E2E artifact: a fake host the sync spec
+          # intercepts. Vite inlines these at build time, so runtime env cannot add them.
+          SUPABASE_URL: http://supabase.e2e.test
+          SUPABASE_ANON_KEY: e2e-anon-key
 
       # After the build: the turbo cache and the package dist/ trees are warm,
       # and a red gate fails the job before the slower E2E steps run.
