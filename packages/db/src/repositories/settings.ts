@@ -160,14 +160,20 @@ export async function upsertTitleReaderSettings(
   const parsed = validateReaderSettings({ ...global, ...overrides });
   if (!parsed.ok) return err(parsed.error);
   const stored = normalizeTitleReaderOverrides(global, sanitizeReaderSettingsOverride(overrides));
-  writeReaderRow(db, `title:${mangaId}`, stored);
-  enqueueReaderPreference(db, `title:${mangaId}`);
+  withTransaction(db, (tx) => {
+    writeReaderRow(tx, `title:${mangaId}`, stored);
+    enqueueReaderPreference(tx, `title:${mangaId}`);
+  });
   return ok(undefined);
 }
 
 export async function resetTitleReaderSettings(db: AppDrizzleDb, mangaId: string): Promise<void> {
-  await db.delete(readerPreferences).where(eq(readerPreferences.id, `title:${mangaId}`));
-  enqueueRecordDelete(db, 'reader_preferences', `title:${mangaId}`);
+  withTransaction(db, (tx) => {
+    tx.delete(readerPreferences)
+      .where(eq(readerPreferences.id, `title:${mangaId}`))
+      .run();
+    enqueueRecordDelete(tx, 'reader_preferences', `title:${mangaId}`);
+  });
 }
 
 export async function getReaderSettings(db: AppDrizzleDb): Promise<ReaderSettings> {
@@ -278,19 +284,23 @@ export async function upsertAppSetting(
   value: unknown,
 ): Promise<void> {
   const now = new Date().toISOString();
-  await db
-    .insert(appSettings)
-    .values({ key, valueJson: value, updatedAt: now })
-    .onConflictDoUpdate({
-      target: appSettings.key,
-      set: { valueJson: value, updatedAt: now },
-    });
-  enqueueAppSettingField(db, key, value);
+  withTransaction(db, (tx) => {
+    tx.insert(appSettings)
+      .values({ key, valueJson: value, updatedAt: now })
+      .onConflictDoUpdate({
+        target: appSettings.key,
+        set: { valueJson: value, updatedAt: now },
+      })
+      .run();
+    enqueueAppSettingField(tx, key, value);
+  });
 }
 
 export async function deleteAppSetting(db: AppDrizzleDb, key: string): Promise<void> {
-  await db.delete(appSettings).where(eq(appSettings.key, key));
-  enqueueAppSettingField(db, key, null);
+  withTransaction(db, (tx) => {
+    tx.delete(appSettings).where(eq(appSettings.key, key)).run();
+    enqueueAppSettingField(tx, key, null);
+  });
 }
 
 export async function getProviderSettingsRecord(

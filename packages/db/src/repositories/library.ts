@@ -806,13 +806,18 @@ export async function setLibraryEntryActiveProviderMapping(
     }
   }
 
-  await db
-    .update(libraryEntries)
-    .set({
-      activeProviderMappingId: mappingId,
-      updatedAt: new Date().toISOString(),
-    })
-    .where(eq(libraryEntries.id, entryId));
+  // The mapping switch and its outbox row commit together, so an aborted enqueue cannot
+  // leave the entry pointing at a different provider without a change to sync.
+  withTransaction(db, (tx) => {
+    tx.update(libraryEntries)
+      .set({
+        activeProviderMappingId: mappingId,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(libraryEntries.id, entryId))
+      .run();
+    enqueueLibraryEntryRow(tx, entry.mangaId);
+  });
 
   // The unread sort reads the stored count. A mapping switch changes which chapters the
   // count covers, so leaving the old value would rank the title by another provider's
@@ -820,6 +825,7 @@ export async function setLibraryEntryActiveProviderMapping(
   const refreshed = db.select().from(libraryEntries).where(eq(libraryEntries.id, entryId)).get();
   if (refreshed !== undefined) {
     await recomputeLibraryUnreadCounts(db, [mapLibraryEntry(refreshed, [])]);
+    // Re-queue the final unread count (coalesced with the row above).
     enqueueLibraryEntryRow(db, entry.mangaId);
   }
 
@@ -867,18 +873,22 @@ export async function createLibraryCategory(
   const nextIndex = rows.reduce((max, row) => Math.max(max, row.sortIndex ?? -1), -1) + 1;
   const id = toCategoryId(newId());
   const now = new Date().toISOString();
-  await db.insert(categories).values({
-    id,
-    name,
-    ...(input.color !== undefined && input.color.trim().length > 0
-      ? { color: input.color.trim() }
-      : {}),
-    pinned: false,
-    sortIndex: nextIndex,
-    createdAt: now,
-    updatedAt: now,
+  withTransaction(db, (tx) => {
+    tx.insert(categories)
+      .values({
+        id,
+        name,
+        ...(input.color !== undefined && input.color.trim().length > 0
+          ? { color: input.color.trim() }
+          : {}),
+        pinned: false,
+        sortIndex: nextIndex,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    enqueueCategoryRow(tx, id);
   });
-  enqueueCategoryRow(db, id);
   return ok(id);
 }
 
@@ -902,15 +912,18 @@ export async function updateLibraryCategory(
   const nameError = categoryNameError(db, name, id);
   if (nameError !== undefined) return err(nameError);
 
-  await db
-    .update(categories)
-    .set({
-      name,
-      color: input.color !== undefined && input.color.trim().length > 0 ? input.color.trim() : null,
-      updatedAt: new Date().toISOString(),
-    })
-    .where(eq(categories.id, id));
-  enqueueCategoryRow(db, id);
+  withTransaction(db, (tx) => {
+    tx.update(categories)
+      .set({
+        name,
+        color:
+          input.color !== undefined && input.color.trim().length > 0 ? input.color.trim() : null,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(categories.id, id))
+      .run();
+    enqueueCategoryRow(tx, id);
+  });
   return ok(undefined);
 }
 
@@ -930,8 +943,10 @@ export async function deleteLibraryCategory(
   }
 
   // Memberships cascade; the titles themselves stay in the library.
-  await db.delete(categories).where(eq(categories.id, id));
-  enqueueRecordDelete(db, 'categories', id);
+  withTransaction(db, (tx) => {
+    tx.delete(categories).where(eq(categories.id, id)).run();
+    enqueueRecordDelete(tx, 'categories', id);
+  });
   return ok(undefined);
 }
 
@@ -951,11 +966,13 @@ export async function setLibraryCategoryPinned(
     );
   }
 
-  await db
-    .update(categories)
-    .set({ pinned, updatedAt: new Date().toISOString() })
-    .where(eq(categories.id, id));
-  enqueueCategoryRow(db, id);
+  withTransaction(db, (tx) => {
+    tx.update(categories)
+      .set({ pinned, updatedAt: new Date().toISOString() })
+      .where(eq(categories.id, id))
+      .run();
+    enqueueCategoryRow(tx, id);
+  });
   return ok(undefined);
 }
 
