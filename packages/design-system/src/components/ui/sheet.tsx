@@ -52,19 +52,19 @@ SheetOverlay.displayName = 'SheetOverlay';
  * fullscreen), so they never paint over the window's drag strip and controls.
  */
 const sideClasses = {
-  top: 'below-title-bar inset-x-0 h-auto max-h-dvh rounded-b-2xl data-open:slide-in-from-top data-closed:slide-out-to-top',
+  top: 'below-title-bar inset-x-0 h-auto max-h-dvh data-open:slide-in-from-top data-closed:slide-out-to-top',
   bottom:
-    'inset-x-0 bottom-0 h-auto max-h-dvh rounded-t-2xl data-open:slide-in-from-bottom data-closed:slide-out-to-bottom',
+    'inset-x-0 bottom-0 h-auto max-h-dvh data-open:slide-in-from-bottom data-closed:slide-out-to-bottom',
   left: 'below-title-bar bottom-0 left-0 w-3/4 max-w-sm data-open:slide-in-from-left data-closed:slide-out-to-left',
   right:
     'below-title-bar right-0 bottom-0 w-3/4 max-w-sm data-open:slide-in-from-right data-closed:slide-out-to-right',
 } as const;
 
 const sideGlassRadii = {
-  top: 'rounded-b-glass',
-  bottom: 'rounded-t-glass',
-  left: 'rounded-r-glass',
-  right: 'rounded-l-glass',
+  top: 'rounded-b-glass rounded-t-none',
+  bottom: 'rounded-t-glass rounded-b-none',
+  left: 'rounded-r-glass rounded-l-none',
+  right: 'rounded-l-glass rounded-r-none',
 } as const;
 
 interface SheetContentProps extends Omit<

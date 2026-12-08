@@ -405,6 +405,30 @@ describe('glass contrast floors (DESIGN.md §3.5)', () => {
     }
   });
 
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('keeps %s glass ink and focus legible over the four wash stops', (_, theme) => {
+    // Dialog, palette and sheet surfaces sit on regular/thick glass over the wash, so
+    // measure the composited fill, not the bare stop.
+    for (const wash of washTokens) {
+      const backdrop = token(theme, wash);
+      for (const tier of ['--glass-regular', '--glass-thick'] as const) {
+        const surface = composite(token(theme, tier), backdrop);
+        for (const role of ['--foreground', '--muted-foreground', '--glass-muted-foreground']) {
+          expect(
+            contrast(token(theme, role), surface),
+            `${role} on ${tier} over ${wash}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(
+          contrast(token(theme, '--ring'), surface),
+          `focus on ${tier} over ${wash}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('keeps the focus ring at or above 3:1 on the canvas and on the surface (§3.3 fix)', () => {
     const ringLight = token(light, '--ring');
     const ringDark = token(dark, '--ring');

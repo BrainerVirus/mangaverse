@@ -22,9 +22,10 @@ describe('Switch', () => {
     expect(control).toHaveAttribute('aria-checked', 'true');
     expect(control).toHaveClass('bg-primary');
     expect(control).toHaveClass('border-ring');
-    expect(control.querySelector('[data-slot="switch-thumb"]')).toHaveClass(
-      'bg-primary-foreground',
-    );
+    const thumb = control.querySelector('[data-slot="switch-thumb"]');
+    expect(thumb).toHaveClass('bg-primary-foreground');
+    // The thumb slides between ends; reduced motion shows the end state at once.
+    expect(thumb).toHaveClass('motion-reduce:transition-none');
   });
 
   it('flips the checked state once per click and ignores clicks while disabled', () => {

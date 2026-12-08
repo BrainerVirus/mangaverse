@@ -28,7 +28,7 @@ export function ThemePreview({ theme }: ThemePreviewProps) {
   return (
     <div
       data-theme-preview=""
-      className="relative flex h-full w-full flex-col overflow-hidden rounded-box border p-4 transition-shadow hover:shadow-md theme-preview-color theme-preview-border"
+      className="relative flex h-full w-full flex-col overflow-hidden rounded-box border p-4 hover:shadow-md theme-preview-color theme-preview-border"
       style={
         {
           '--theme-preview-color': theme.background,
