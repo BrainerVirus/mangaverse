@@ -1,9 +1,12 @@
 import { Badge, Button, DividedList, DividedRow, EmptyNote, ListRow } from '@app/design-system';
 import {
+  humanizeProviderId,
+  networkCausePhrase,
   providerDisplayName,
   type MangaProviderMapping,
   type ProviderMappingId,
 } from '@app/shared';
+import { useProviderUnreachableMap } from '../../../lib/provider-reachability.js';
 
 export interface MangaProviderSwitcherProps {
   readonly mappings: readonly MangaProviderMapping[];
@@ -30,6 +33,7 @@ export function MangaProviderSwitcher({
   onSetPreferred,
   onUnmergeMapping,
 }: MangaProviderSwitcherProps) {
+  const unreachable = useProviderUnreachableMap();
   /**
    * A switch is a user's save: the caller's mutation reports a failure with its
    * toast, so a rejection is settled here and not shown a second time.
@@ -54,6 +58,7 @@ export function MangaProviderSwitcher({
               const isDefault = mapping.id === defaultMappingId;
               const isActive = mapping.id === activeMappingId;
               const isPreferred = mapping.id === preferredMappingId;
+              const failure = unreachable.get(mapping.providerId);
               return (
                 <DividedRow key={mapping.id}>
                   <div className="min-w-0 flex flex-col gap-1">
@@ -62,6 +67,13 @@ export function MangaProviderSwitcher({
                       {isDefault ? <Badge variant="secondary">Default</Badge> : null}
                       {isPreferred ? <Badge variant="outline">Chapter source</Badge> : null}
                       {isActive ? <Badge>Viewing</Badge> : null}
+                      {failure === undefined ? null : (
+                        <output
+                          aria-label={`${name ?? humanizeProviderId(mapping.providerId)} unreachable: ${networkCausePhrase(failure.cause)}`}
+                        >
+                          <Badge variant="destructive">Unreachable</Badge>
+                        </output>
+                      )}
                     </div>
                     {/* The remote id identifies the source; the provider id stays out
                       of the UI because it is an implementation token. */}

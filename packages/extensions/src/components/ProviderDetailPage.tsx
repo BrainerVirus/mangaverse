@@ -37,7 +37,8 @@ import type {
   ProviderHealthCheckReport,
   ProviderUpdateCheck,
 } from '../core/index.js';
-import type { ProviderSettingsValues } from '@app/shared';
+import type { NetworkCause, ProviderSettingsValues } from '@app/shared';
+import { networkCausePhrase } from '@app/shared';
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { downloadJson } from '../download-json.js';
@@ -94,6 +95,8 @@ export interface ProviderDetailPageProps {
   activity?: ProviderActivityState | undefined;
   health?: ProviderHealthState | undefined;
   update?: ProviderUpdateState | undefined;
+  /** The classified cause when the provider is currently marked unreachable. */
+  unreachableCause?: NetworkCause | undefined;
 }
 
 function UninstallProviderDialog({
@@ -181,6 +184,22 @@ function logBadgeVariant(level: ExtensionLogLevel): 'secondary' | 'outline' | 'd
   if (level === 'error') return 'destructive';
   if (level === 'warn') return 'outline';
   return 'secondary';
+}
+
+/** The reachability badge, kept out of the page body so it adds no branch there. */
+function UnreachableBadge({
+  providerName,
+  cause,
+}: {
+  providerName: string;
+  cause: NetworkCause | undefined;
+}) {
+  if (cause === undefined) return null;
+  return (
+    <output aria-label={`${providerName} unreachable: ${networkCausePhrase(cause)}`}>
+      <Badge variant="destructive">Unreachable</Badge>
+    </output>
+  );
 }
 
 function HealthCheckSection({ health }: { health: ProviderHealthState }) {
@@ -563,6 +582,7 @@ export function ProviderDetailPage({
   activity,
   health,
   update,
+  unreachableCause,
 }: ProviderDetailPageProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
@@ -619,6 +639,7 @@ export function ProviderDetailPage({
                 {provider.enabled ? 'Enabled' : 'Disabled'}
               </Badge>
               <Badge variant={healthBadgeVariant(provider.health)}>{provider.health}</Badge>
+              <UnreachableBadge providerName={provider.manifest.name} cause={unreachableCause} />
             </>
           }
           actions={

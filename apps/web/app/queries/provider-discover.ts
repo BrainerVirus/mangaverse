@@ -9,6 +9,8 @@ import { createAppError } from '@app/shared';
 import type { MangaIdentity, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
 
+import { providerCallError } from '../lib/provider-failure.js';
+import { markProviderReachable } from '../lib/provider-reachability.js';
 import {
   listProviderBindings,
   readInstalledExtensions,
@@ -68,6 +70,7 @@ async function fetchSection(
   }
 
   const result = await browse(ctx, { page, limit });
+  markProviderReachable(binding.providerId);
   return {
     results: binding.toSearchIdentities(result.items.slice(0, limit)),
     hasMore: result.hasMore ?? false,
@@ -113,7 +116,7 @@ export async function fetchProviderSectionPage(
       error,
       ...(signal !== undefined ? { signal } : {}),
     });
-    throw error;
+    throw providerCallError(error, binding.providerId);
   });
   if (fetched === null) {
     return { results: [], hasMore: false, offset };
@@ -184,7 +187,7 @@ async function fetchSectionPreviewFor(
       error,
       ...(signal !== undefined ? { signal } : {}),
     });
-    throw error;
+    throw providerCallError(error, binding.providerId);
   });
   if (fetched === null) {
     throw createAppError({

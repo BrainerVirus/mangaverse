@@ -17,13 +17,15 @@ function harness(pathname = '/library') {
     dismissSaving: vi.fn<FeedbackDeps['notify']['dismissSaving']>(),
   };
   const record = vi.fn<FeedbackDeps['record']>();
+  const onProviderFailure = vi.fn<NonNullable<FeedbackDeps['onProviderFailure']>>();
   const feedback = createFeedback({
     record,
+    onProviderFailure,
     notify,
     pathname: () => path.current,
     isOnline: () => true,
   });
-  return { feedback, notify, record, path };
+  return { feedback, notify, record, path, onProviderFailure };
 }
 
 describe('failure surfaces', () => {
@@ -43,6 +45,31 @@ describe('failure surfaces', () => {
         message: 'mutation: Internal Stack Text',
       }),
     );
+  });
+
+  it('Given a classified provider network failure, Then feedback signals the provider for the badge', () => {
+    const { feedback, onProviderFailure } = harness();
+    feedback.onFailure(
+      Object.assign(new Error('provider exploded'), { status: 503, providerId: 'provider-a' }),
+      { source: 'query search', feedback: { surface: 'inline' } },
+    );
+
+    expect(onProviderFailure).toHaveBeenCalledWith({
+      providerId: 'provider-a',
+      cause: 'server',
+      message: 'The source had a problem.',
+      details: 'Cause: server error · Code: provider-unavailable · Status: 503',
+    });
+  });
+
+  it('Given a provider failure without a typed cause, Then the badge is not signalled', () => {
+    const { feedback, onProviderFailure } = harness();
+    feedback.onFailure(
+      Object.assign(new Error('provider exploded'), { providerId: 'provider-a' }),
+      { source: 'query search', feedback: { surface: 'inline' } },
+    );
+
+    expect(onProviderFailure).not.toHaveBeenCalled();
   });
 
   it('Given the same failure repeats, When toasts fire, Then they share one key', () => {

@@ -233,6 +233,27 @@ const CAUSE_LABELS: Readonly<Record<NetworkCause, string>> = {
 };
 
 /**
+ * A short phrase for a reachability badge's accessible name, e.g. "MangaDex
+ * unreachable: network or DNS". Derived only from the classified cause.
+ */
+const CAUSE_PHRASES: Readonly<Record<NetworkCause, string>> = {
+  offline: "you're offline",
+  dns: 'network or DNS',
+  timeout: 'the source timed out',
+  refused: 'the connection was refused',
+  reset: 'the connection was refused',
+  tls: 'the secure connection failed',
+  'rate-limited': 'the source is rate limiting requests',
+  server: 'the source returned an error',
+  blocked: 'the network is blocking it',
+  unknown: 'the source did not respond',
+};
+
+export function networkCausePhrase(cause: NetworkCause): string {
+  return CAUSE_PHRASES[cause];
+}
+
+/**
  * A short line for a Copy details control: the cause, the classified code and a
  * status when the failure carried one. Built only from classified fields, so a
  * URL, token, errno or raw provider text cannot be copied through it.

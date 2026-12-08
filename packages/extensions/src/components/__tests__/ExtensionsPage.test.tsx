@@ -86,6 +86,22 @@ describe('ExtensionsPage registry actions', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('Given an unreachable provider, Then its card shows an Unreachable badge with the cause', () => {
+    renderPage({ providerFailures: { demo: 'dns' } });
+
+    const card = screen.getByTestId('provider-card');
+    expect(within(card).getByText('Unreachable')).toBeInTheDocument();
+    expect(
+      within(card).getByRole('status', { name: 'Demo unreachable: network or DNS' }),
+    ).toBeInTheDocument();
+  });
+
+  it('Given every provider is reachable, Then no Unreachable badge is shown', () => {
+    renderPage();
+
+    expect(screen.queryByText('Unreachable')).toBeNull();
+  });
+
   it('Given an export in flight, Then the control is disabled', () => {
     renderPage({ isExporting: true });
     expect(screen.getByRole('button', { name: 'Exporting…' })).toBeDisabled();

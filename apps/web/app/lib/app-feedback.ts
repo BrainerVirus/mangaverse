@@ -3,10 +3,12 @@ import { classifyAppError } from '@app/shared';
 
 import { eventLog } from './event-log.js';
 import { createFeedback } from './feedback.js';
+import { markProviderUnreachable } from './provider-reachability.js';
 
 /** The session's one feedback pipeline, shared by the query caches and the router. */
 export const feedback = createFeedback({
   record: (event) => void eventLog.record(event),
+  onProviderFailure: (signal) => markProviderUnreachable(signal),
   notify,
   pathname: () => globalThis.location.pathname,
   isOnline: () => globalThis.navigator.onLine,

@@ -12,6 +12,7 @@ import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';
 import { ShellAppearanceBridge } from '../providers/shell-appearance-bridge.js';
 import { LocalDataPrefetch } from './LocalDataPrefetch.js';
 import { OnboardingGate } from './OnboardingGate.js';
+import { ProviderFailureDetailsSheet } from './ProviderFailureDetailsSheet.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { CommandPalette } from './shell/CommandPalette.js';
@@ -61,6 +62,7 @@ export function ShellProviders({ children, detectFn }: ShellProvidersProps) {
                 <KeyboardShortcuts />
                 <CommandPalette />
                 <Toaster />
+                <ProviderFailureDetailsSheet />
                 <OnboardingGate>
                   <AppLayout>{children}</AppLayout>
                 </OnboardingGate>

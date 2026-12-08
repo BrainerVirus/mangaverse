@@ -1,8 +1,25 @@
 import { readFileSync } from 'node:fs';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { fixturesDir, reloadDurable, test, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
+
+/** Opens Extensions through the desktop sidebar or the mobile More sheet, without a reload. */
+async function openExtensions(page: Page): Promise<void> {
+  if ((await page.getByRole('link', { name: 'Extensions' }).count()) === 0) {
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  }
+  await page.getByRole('link', { name: 'Extensions' }).click();
+  await expect(page.getByRole('heading', { name: 'Extensions' })).toBeVisible({ timeout: 20_000 });
+}
+
+/** Returns to Search through the sidebar or the mobile bottom bar, without a reload. */
+async function openSearch(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Search' }).first().click();
+  await expect(page.getByRole('searchbox', { name: 'Search manga' })).toBeVisible({
+    timeout: 30_000,
+  });
+}
 
 const SEARCH_FIXTURE = readFileSync(`${fixturesDir}/search.json`, 'utf8');
 const VIEWPORTS = [
@@ -135,6 +152,17 @@ for (const viewport of VIEWPORTS) {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
 
+    // The failure marks the provider unreachable on its own surfaces too, not only here.
+    await openExtensions(page);
+    const providerCard = page.getByTestId('provider-card').filter({ hasText: 'MangaDex' });
+    await expect(providerCard.getByText('Unreachable')).toBeVisible({ timeout: 20_000 });
+    await expect(providerCard.getByRole('status', { name: /MangaDex unreachable/ })).toBeVisible();
+    await openSearch(page);
+    // The route's URL is the empty search after navigating away; ask again so the
+    // provider query is in its failed state with Retry on screen.
+    await searchbox.fill('berserk');
+    await expect(page.getByText('Provider search unavailable')).toBeVisible({ timeout: 30_000 });
+
     recovering = true;
     // The failure is attributed and retried per provider, not by reloading the page.
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -143,6 +171,12 @@ for (const viewport of VIEWPORTS) {
     });
     expect(searchCalls).toBeGreaterThanOrEqual(2);
     await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+
+    // A later successful call clears the badge live, on the same session's other surface.
+    await openExtensions(page);
+    await expect(
+      page.getByTestId('provider-card').filter({ hasText: 'MangaDex' }).getByText('Unreachable'),
+    ).toHaveCount(0);
   });
 }
 

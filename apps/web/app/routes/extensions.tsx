@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import type {
   ExtensionImportPreview,
@@ -33,6 +33,7 @@ import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js'
 import { actionFailureMessage } from '../lib/app-feedback.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
+import { useProviderUnreachableMap } from '../lib/provider-reachability.js';
 import {
   revokeProviderNetworkAccess,
   syncProviderNetworkAllowlist,
@@ -323,6 +324,14 @@ function ExtensionsRoute() {
   const [pendingProviderId, setPendingProviderId] = useState<string | undefined>(undefined);
   const registry = useRegistryImport(db, queryClient);
   const exporter = useExtensionExport(db);
+  const unreachable = useProviderUnreachableMap();
+  const providerFailures = useMemo(
+    () =>
+      Object.fromEntries(
+        [...unreachable].map(([providerId, failure]) => [providerId, failure.cause]),
+      ),
+    [unreachable],
+  );
   const autoInstallStarted = useRef(false);
   const manifestController = useRef<AbortController | null>(null);
 
@@ -468,6 +477,7 @@ function ExtensionsRoute() {
           data={data}
           isLoading={dbStatus === 'loading' || isLoading}
           isError={dbStatus === 'error' || isError}
+          providerFailures={providerFailures}
           pendingProviderId={pendingProviderId}
           isExporting={exporter.isExporting}
           exportError={exporter.error}

@@ -19,9 +19,14 @@ import {
   buttonVariants,
   cn,
 } from '@app/design-system';
-import type { ExtensionRegistryEntry } from '@app/shared';
+import type { ExtensionRegistryEntry, NetworkCause } from '@app/shared';
+import { networkCausePhrase } from '@app/shared';
 import { ExternalLink, Puzzle } from 'lucide-react';
-import type { ExtensionsPageData, InstalledProviderSummary } from '../types.js';
+import type {
+  ExtensionsPageData,
+  InstalledProviderSummary,
+  ProviderUnreachableCauses,
+} from '../types.js';
 
 export interface ExtensionsPageProps {
   data: ExtensionsPageData | undefined;
@@ -32,6 +37,8 @@ export interface ExtensionsPageProps {
   onImportRegistry: () => void;
   onExportExtensions: () => void;
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
+  /** Providers currently unreachable, with the classified cause; empty when all are reachable. */
+  providerFailures?: ProviderUnreachableCauses;
   pendingProviderId?: string | undefined;
   isExporting?: boolean;
   exportError?: string | null;
@@ -95,11 +102,13 @@ function ExportFeedback({
 
 function ProviderCard({
   provider,
+  unreachableCause,
   isPending,
   onOpenProvider,
   onToggleEnabled,
 }: {
   provider: InstalledProviderSummary;
+  unreachableCause: NetworkCause | undefined;
   isPending: boolean;
   onOpenProvider: (providerId: string) => void;
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
@@ -124,6 +133,13 @@ function ProviderCard({
             <Badge variant={healthBadgeVariant(provider.health)}>
               {healthLabel(provider.health)}
             </Badge>
+            {unreachableCause === undefined ? null : (
+              <output
+                aria-label={`${provider.name} unreachable: ${networkCausePhrase(unreachableCause)}`}
+              >
+                <Badge variant="destructive">Unreachable</Badge>
+              </output>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -167,11 +183,13 @@ function ProviderCard({
 
 function ProviderGrid({
   providers,
+  providerFailures,
   pendingProviderId,
   onOpenProvider,
   onToggleEnabled,
 }: {
   providers: readonly InstalledProviderSummary[];
+  providerFailures: ProviderUnreachableCauses;
   pendingProviderId: string | undefined;
   onOpenProvider: (providerId: string) => void;
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
@@ -183,6 +201,7 @@ function ProviderGrid({
         <ProviderCard
           key={provider.id}
           provider={provider}
+          unreachableCause={providerFailures[provider.id]}
           isPending={pendingProviderId === provider.id}
           onOpenProvider={onOpenProvider}
           onToggleEnabled={onToggleEnabled}
@@ -193,6 +212,8 @@ function ProviderGrid({
 }
 
 const PROVIDER_GRID_CLASSES = 'grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3';
+
+const NO_PROVIDER_FAILURES: ProviderUnreachableCauses = {};
 
 /** A provider card's own boxes: icon and two lines, two figures, three actions. */
 function ProviderCardSkeleton() {
@@ -309,6 +330,7 @@ export function ExtensionsPage({
   onImportRegistry,
   onExportExtensions,
   onToggleEnabled,
+  providerFailures = NO_PROVIDER_FAILURES,
   pendingProviderId,
   isExporting = false,
   exportError = null,
@@ -369,6 +391,7 @@ export function ExtensionsPage({
         {!isLoading && !isError ? (
           <ProviderGrid
             providers={providers}
+            providerFailures={providerFailures}
             pendingProviderId={pendingProviderId}
             onOpenProvider={onOpenProvider}
             onToggleEnabled={onToggleEnabled}
