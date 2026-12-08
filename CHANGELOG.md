@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Check connection on a provider failure, which tests the network and the source and suggests what to try (DNS, VPN, or the site in a browser).
 - a desktop DNS resolver setting (system, Cloudflare, Google, Quad9 or custom DoH) with an automatic fallback to system DNS, and a Try Cloudflare DNS suggestion when a provider cannot be reached.
 - A nightly release channel (`nightly.yml`) with unique pre-release tags, installers, checksums
   and attestations. Stable remains a manual `vX.Y.Z` release.
