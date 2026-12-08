@@ -1,0 +1,10 @@
+{
+  "comic": {
+    "hid": "comick-solo-leveling",
+    "title": "Solo Leveling",
+    "desc": "Ten years ago, the world was changed forever. A portal connected this world with a world of monsters.",
+    "content_rating": "suggestive",
+    "md_covers": [{ "b2key": "cover-solo-leveling.jpg" }],
+    "genres": [{ "name": "Action" }, { "name": "Fantasy" }, { "name": "Action" }]
+  }
+}

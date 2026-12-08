@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "id": "comick-recipe",
+  "name": "Comick (recipe)",
+  "version": "1.0.0",
+  "source": "https://comick.dev",
+  "domains": ["api.comick.dev", "meo.comick.pictures"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": true,
+    "violence": false
+  },
+  "capabilities": ["search", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.comick.dev/v1.0/search?q={query}&page={page}&limit={limit}",
+        "params": {
+          "query": { "type": "string", "required": false, "default": "", "maxLength": 200 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 20 }
+        }
+      },
+      "baseUrl": "https://meo.comick.pictures/",
+      "items": "json.data[]",
+      "map": {
+        "mangaId": "hid",
+        "title": "title",
+        "coverUrl": { "path": "md_covers[0].b2key", "transform": "absolute-url" }
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page",
+        "limitParam": "limit"
+      }
+    },
+    "detail": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.comick.dev/comic/{mangaId}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      },
+      "baseUrl": "https://meo.comick.pictures/",
+      "items": "json.comic",
+      "map": {
+        "mangaId": "hid",
+        "title": "title",
+        "description": "desc",
+        "coverUrl": { "path": "md_covers[0].b2key", "transform": "absolute-url" },
+        "contentRating": "content_rating",
+        "tags": "genres[].name"
+      }
+    },
+    "chapters": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.comick.dev/comic/{mangaId}/chapters?lang=en&page={page}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 }
+        }
+      },
+      "items": "json.chapters[]",
+      "map": {
+        "chapterId": "hid",
+        "title": { "path": "title", "transform": "trim" },
+        "index": { "path": "chap", "transform": "number" },
+        "publishedAt": { "path": "created_at", "transform": "date-iso" }
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page"
+      }
+    },
+    "pages": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.comick.dev/comic/{mangaId}/chapter/{chapterId}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "chapterId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      },
+      "baseUrl": "https://meo.comick.pictures/",
+      "items": "json.chapter.md_images[]",
+      "map": {
+        "imageUrl": { "path": "b2key", "transform": "absolute-url" }
+      }
+    }
+  }
+}

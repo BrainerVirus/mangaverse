@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Synthetic catalog</title>
+  </head>
+  <body>
+    <section class="catalog">
+      <article class="comic-card">
+        <a class="card-link" href="/manga/one" data-id="fixture-one">
+          <img class="cover" src="/covers/one.jpg" alt="" />
+        </a>
+        <h2 class="card-title">One &amp; Only</h2>
+      </article>
+      <article class="comic-card">
+        <a class="card-link" href="/manga/two" data-id="fixture-two">
+          <img class="cover" src="/covers/two.jpg" alt="" />
+        </a>
+        <h2 class="card-title">Second &lt;Story&gt;</h2>
+      </article>
+    </section>
+
+    <article class="comic-detail" data-id="fixture-one">
+      <h1 class="title">One &amp; Only</h1>
+      <img class="cover" src="/covers/one.jpg" alt="" />
+      <div class="description">
+        <p>Hello <b>world</b> &amp; friends.</p>
+        <script>
+          window.ignored = true;
+        </script>
+      </div>
+      <span class="rating">suggestive</span>
+    </article>
+
+    <ul class="chapters">
+      <li class="chapter-row">
+        <a data-id="fixture-chapter-1" href="/ch/1">
+          <span class="chapter-title">Chapter One</span>
+        </a>
+        <span class="chapter-index">1</span>
+        <time datetime="2024-01-02T03:04:05Z"></time>
+      </li>
+      <li class="chapter-row">
+        <a data-id="fixture-chapter-2" href="/ch/2">
+          <span class="chapter-title">Chapter Two</span>
+        </a>
+        <span class="chapter-index">2</span>
+        <time datetime="2024-02-03T00:00:00Z"></time>
+      </li>
+    </ul>
+
+    <div class="pages">
+      <div class="page"><img src="/pages/1.jpg" alt="" /></div>
+      <div class="page"><img src="/pages/2.jpg" alt="" /></div>
+    </div>
+  </body>
+</html>

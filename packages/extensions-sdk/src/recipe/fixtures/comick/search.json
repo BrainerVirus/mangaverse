@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "hid": "comick-solo-leveling",
+      "title": "Solo Leveling",
+      "md_covers": [{ "b2key": "cover-solo-leveling.jpg" }]
+    },
+    {
+      "hid": "comick-omniscient-reader",
+      "title": "Omniscient Reader's Viewpoint",
+      "md_covers": [{ "b2key": "cover-omniscient-reader.jpg" }]
+    }
+  ]
+}

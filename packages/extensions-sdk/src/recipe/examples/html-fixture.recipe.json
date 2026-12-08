@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture-html",
+  "name": "Synthetic HTML fixture",
+  "version": "1.0.0",
+  "source": "https://fixture.example.com",
+  "domains": ["fixture.example.com"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": false,
+    "suggestive": false,
+    "violence": false
+  },
+  "capabilities": ["search", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://fixture.example.com/catalog?q={query}&page={page}&limit={limit}",
+        "params": {
+          "query": { "type": "string", "required": false, "default": "", "maxLength": 100 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 20 }
+        }
+      },
+      "items": ".comic-card",
+      "map": {
+        "mangaId": { "selector": ".card-link", "attr": "data-id" },
+        "title": { "selector": ".card-title", "transform": "decode-entities" },
+        "coverUrl": { "selector": "img.cover", "attr": "src", "transform": "absolute-url" }
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page",
+        "limitParam": "limit"
+      }
+    },
+    "detail": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://fixture.example.com/manga/{mangaId}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "items": ".comic-detail",
+      "map": {
+        "mangaId": { "attr": "data-id" },
+        "title": { "selector": ".title", "transform": "trim" },
+        "description": { "selector": ".description", "transform": "strip-html" },
+        "coverUrl": { "selector": "img.cover", "attr": "src", "transform": "absolute-url" },
+        "contentRating": { "selector": ".rating", "transform": "trim" }
+      }
+    },
+    "chapters": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://fixture.example.com/manga/{mangaId}/chapters?page={page}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 }
+        }
+      },
+      "items": ".chapter-row",
+      "map": {
+        "chapterId": { "selector": "a", "attr": "data-id" },
+        "title": { "selector": ".chapter-title", "transform": "trim" },
+        "index": { "selector": ".chapter-index", "transform": "number" },
+        "publishedAt": { "selector": "time", "attr": "datetime", "transform": "date-iso" }
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page"
+      }
+    },
+    "pages": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://fixture.example.com/manga/{mangaId}/chapter/{chapterId}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "chapterId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "items": ".page",
+      "map": {
+        "imageUrl": { "selector": "img", "attr": "src", "transform": "absolute-url" }
+      }
+    }
+  }
+}

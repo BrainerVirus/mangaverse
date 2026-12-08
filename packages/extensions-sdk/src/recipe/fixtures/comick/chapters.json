@@ -1,0 +1,16 @@
+{
+  "chapters": [
+    {
+      "hid": "comick-chapter-1",
+      "chap": "1",
+      "title": "  The Beginning  ",
+      "created_at": "2024-01-02T03:04:05+00:00"
+    },
+    {
+      "hid": "comick-chapter-2",
+      "chap": "2.5",
+      "title": "Bonus",
+      "created_at": "2024-02-03T00:00:00+00:00"
+    }
+  ]
+}
