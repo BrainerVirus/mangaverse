@@ -115,11 +115,25 @@ function transportFailureFor(
   }
 }
 
+/**
+ * Map a raw socket, DNS or TLS error to a typed failure. The node hop already
+ * does this; the connection probe also accepts an injected hop, so it maps a
+ * raw rejection the same way instead of treating it as an unknown cause.
+ */
+export function networkFailureFor(error: unknown): NetworkFetchError {
+  return transportFailureFor(error);
+}
+
 /** Caller-controlled request shape; the hop still owns Host, framing and the address. */
 export interface NetworkRequestInit {
   readonly method?: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
+  /**
+   * A probe only needs the status and headers: finish as soon as they arrive and
+   * discard the body instead of buffering it. Defaults to reading it.
+   */
+  readonly readBody?: boolean;
 }
 
 /** One pinned connection attempt: the address was validated immediately before use. */
@@ -388,6 +402,20 @@ export const nodeRequestHop: RequestHop = (hop) =>
           return;
         }
 
+        if (hop.readBody === false) {
+          // The probe only needs to know whether the host answered; drain and
+          // drop the body so a large page cannot sit in main-process memory.
+          response.resume();
+          finish({
+            kind: 'response',
+            status,
+            headers,
+            body: Buffer.alloc(0),
+            finalUrl: hop.url.toString(),
+          });
+          return;
+        }
+
         const declared = Number(firstHeader(headers, 'content-length') ?? Number.NaN);
         if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
           req.destroy();
@@ -529,6 +557,7 @@ export async function fetchNetworkResponse(
         ...(headers !== undefined ? { headers } : {}),
         method,
         ...(body !== undefined ? { body } : {}),
+        ...(init.readBody !== undefined ? { readBody: init.readBody } : {}),
       }),
       deadline,
     );

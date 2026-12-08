@@ -33,6 +33,7 @@ const bridge: DesktopPlatformBridge = {
   diagnosticsGetSnapshot: () => ipcRenderer.invoke(PLATFORM_IPC.DIAGNOSTICS_GET),
   localServiceGetInfo: () => ipcRenderer.invoke(PLATFORM_IPC.LOCAL_SERVICE_GET_INFO),
   networkFetchBytes: (url: string) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_FETCH_BYTES, url),
+  networkProbe: (input) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_PROBE, input),
   networkDns: {
     setResolver: (settings) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_DNS_SET, settings),
     tryCloudflare: (target) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_DNS_TRY_CLOUDFLARE, target),

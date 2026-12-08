@@ -86,6 +86,15 @@ const providerNetworkDomain = z
   .transform((value) => value.trim().toLowerCase())
   .refine(isProviderDomainPattern, { error: 'invalid provider domain pattern' });
 
+/**
+ * A probe names the neutral control or a provider id. It can never carry a host
+ * or URL: main resolves the id against the allowlist it already holds, and an
+ * unregistered id is refused there.
+ */
+const networkProbeTarget = z.strictObject({
+  target: z.union([z.literal('neutral'), providerNetworkProviderId]),
+});
+
 const providerNetworkRegistration = z
   .object({
     providerId: providerNetworkProviderId,
@@ -232,6 +241,7 @@ export const platformIpcRequestSchema = z.discriminatedUnion('channel', [
   request(PLATFORM_IPC.NETWORK_DNS_SET, z.tuple([dnsSettingsSchema])),
   request(PLATFORM_IPC.NETWORK_DNS_TRY_CLOUDFLARE, z.tuple([dnsLookupTarget])),
   request(PLATFORM_IPC.NETWORK_DNS_GET_STATE, z.tuple([])),
+  request(PLATFORM_IPC.NETWORK_PROBE, z.tuple([networkProbeTarget])),
   request(PLATFORM_IPC.PAGE_STORE_PUT, z.tuple([pageStoreKey, pageBytes, z.string().max(255)])),
   request(PLATFORM_IPC.PAGE_STORE_URL, z.tuple([pageStoreKey])),
   request(PLATFORM_IPC.PAGE_STORE_VERIFY, z.tuple([pageStoreKey])),

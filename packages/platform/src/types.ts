@@ -1,4 +1,4 @@
-import type { AppResult, DnsResolver, DnsSettings } from '@app/shared';
+import type { AppResult, ConnectionProbeResult, DnsResolver, DnsSettings } from '@app/shared';
 import type { RendererImportReport } from './ipc-schemas.js';
 
 export type PlatformRuntime = 'web' | 'pwa' | 'electron' | 'unknown';
@@ -44,6 +44,21 @@ export interface PlatformDns {
   tryCloudflare(target: PlatformDnsTarget): Promise<AppResult<boolean>>;
   getState(): Promise<AppResult<PlatformDnsState>>;
   onState(listener: (state: PlatformDnsState) => void): () => void;
+}
+
+/**
+ * A connection check asks about a target, never a URL. `'neutral'` is the fixed
+ * control host; any other value is a provider id whose registered domains main
+ * (or the page) already holds, so the renderer cannot widen what is probed.
+ */
+export interface PlatformNetworkProbeInput {
+  readonly target: 'neutral' | string;
+}
+
+export type PlatformNetworkProbeResult = ConnectionProbeResult;
+
+export interface PlatformNetworkProbe {
+  probe(input: PlatformNetworkProbeInput): Promise<AppResult<PlatformNetworkProbeResult>>;
 }
 
 /** What a refused browser request carried: provider API JSON or image bytes. */
@@ -318,6 +333,12 @@ export interface PlatformAdapter {
   /** The browser controls its own DNS; only Electron exposes this capability. */
   readonly dns?: PlatformDns;
   /**
+   * A short, side-effect-free reachability check for the provider failure states.
+   * Desktop probes through the main-process transport and its allowlist; web is a
+   * hedged `no-cors` best effort because a cross-origin status cannot be read.
+   */
+  readonly networkProbe?: PlatformNetworkProbe;
+  /**
    * The provider transport and its declared-host allowlist. On desktop this talks
    * to main, which owns the table and checks every hop; on web the page keeps the
    * same table and enforces it itself. `replaceProviders` replaces the whole set,
@@ -412,6 +433,10 @@ export interface DesktopPlatformBridge {
   diagnosticsGetSnapshot: () => Promise<AppResult<PlatformDiagnosticsSnapshot>>;
   localServiceGetInfo: () => Promise<AppResult<LocalServiceInfo>>;
   networkFetchBytes: (url: string) => Promise<AppResult<PlatformNetworkFetchResult | undefined>>;
+  /** Optional so a preload from before this bridge landed simply hides the button. */
+  networkProbe?: (
+    input: PlatformNetworkProbeInput,
+  ) => Promise<AppResult<PlatformNetworkProbeResult>>;
   readonly networkDns?: PlatformDns;
   providerNetworkReplace: (
     providers: readonly ProviderNetworkRegistration[],
@@ -516,6 +541,8 @@ export interface WebPlatformEnvironment {
   readonly indexedDB?: IDBFactory;
   /** Injected for tests; defaults to the page's own `fetch`. */
   readonly fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  /** Injected for tests; defaults to `navigator.onLine`. */
+  readonly isOnline?: () => boolean;
   /**
    * Reports a provider API or image request the browser refused (an undeclared
    * host, or a redirect that landed on one). The app wires this to its event log;

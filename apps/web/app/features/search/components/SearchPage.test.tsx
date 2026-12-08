@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Motion from '@app/design-system/motion';
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import type { MangaIdentity } from '@app/shared';
 import { SearchPage } from './SearchPage.js';
@@ -215,6 +216,41 @@ describe('SearchPage', () => {
     expect(onRetryProvider).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryProvider).toHaveBeenCalledWith('prov-a');
+  });
+
+  it('offers the Check connection slot beside Retry for each failed provider', () => {
+    const renderCheckConnection = vi.fn<(providerId: string, providerName: string) => ReactNode>(
+      (providerId, providerName) => <span>{`check ${providerId} ${providerName}`}</span>,
+    );
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            pending: false,
+            failure: {
+              kind: 'provider-unavailable',
+              message: 'The source had a problem.',
+              networkCause: 'server',
+              details: 'Cause: server error · Code: provider-unavailable · Status: 503',
+            },
+          },
+        ]}
+        onRetryProvider={() => {}}
+        renderCheckConnection={renderCheckConnection}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('check prov-a Provider A')).toBeInTheDocument();
+    expect(renderCheckConnection).toHaveBeenCalledWith('prov-a', 'Provider A');
   });
 
   it('keeps local results and shows a quiet provider notice when providers fail', () => {
