@@ -28,6 +28,7 @@ import {
   useProviderHealth,
   useProviderUpdate,
 } from '../lib/provider-operations.js';
+import { useProviderUnreachable } from '../lib/provider-reachability.js';
 
 function canProbeNetwork(data: ProviderDetailData | null | undefined): boolean {
   if (data === null || data === undefined) return false;
@@ -64,6 +65,7 @@ function ProviderDetailRoute() {
     lastCheckedAt: activity.lastHealthCheckAt,
   });
   const update = useProviderUpdate(db, providerId, dbStatus === 'ready');
+  const unreachable = useProviderUnreachable(providerId);
 
   const toggleEnabledMutation = useMutation({
     meta: { feedback: { surface: 'toast', message: 'Could not update the provider.' } },
@@ -155,6 +157,7 @@ function ProviderDetailRoute() {
       activity={activity.state}
       health={health.state}
       update={update.state}
+      unreachableCause={unreachable?.cause}
       onBack={() => {
         if (!goBackIfMarked(router.history, 'extensions'))
           void navigate({ to: '/extensions', replace: true });

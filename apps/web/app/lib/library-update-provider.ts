@@ -9,6 +9,8 @@ import {
   type ProviderManifest,
 } from '@app/shared';
 import { getProviderBinding } from './provider-registry.js';
+import { reportBackgroundProviderFailure } from './provider-failure-report.js';
+import { markProviderReachable } from './provider-reachability.js';
 
 /** The provider's declared chapter-call budget, then its network budget, then a calm default. */
 function chapterRequestsPerMinute(manifest: ProviderManifest): number {
@@ -75,6 +77,7 @@ export function createLibraryUpdateProviderResolver(
             },
             toProviderMangaId(providerMangaId),
           );
+          markProviderReachable(String(providerId));
           return chapters.map((chapter) => ({
             id: chapter.id,
             title: chapter.title,
@@ -87,6 +90,13 @@ export function createLibraryUpdateProviderResolver(
             operation: 'chapters',
             error,
             ...(signal !== undefined ? { signal } : {}),
+          });
+          // A library refresh is background work: often no provider surface is open,
+          // so one throttled toast per provider is the only way to say it failed.
+          reportBackgroundProviderFailure({
+            providerId: String(providerId),
+            providerName: entry.manifest.name,
+            error,
           });
           throw error;
         }

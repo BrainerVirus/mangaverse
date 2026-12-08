@@ -1,10 +1,15 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { toProviderId, toProviderMangaId, toProviderMappingId } from '@app/shared';
 import { MangaProviderSwitcher } from './MangaProviderSwitcher.js';
+import {
+  markProviderReachable,
+  markProviderUnreachable,
+  resetProviderReachability,
+} from '../../../lib/provider-reachability.js';
 
 const MAP_A = toProviderMappingId('map-a');
 const MAP_B = toProviderMappingId('map-b');
@@ -23,6 +28,10 @@ const mappings = [
 ];
 
 describe('MangaProviderSwitcher', () => {
+  beforeEach(() => {
+    resetProviderReachability();
+  });
+
   it('Given several providers, Then the group is one outlined surface and its rows carry no box of their own', () => {
     render(
       <MangaProviderSwitcher
@@ -123,5 +132,35 @@ describe('MangaProviderSwitcher', () => {
     );
 
     expect(screen.getByText('No provider source is attached to this title.')).toBeInTheDocument();
+  });
+
+  it('Given a provider marked unreachable, Then its row shows a badge with the cause and clears live', () => {
+    markProviderUnreachable({
+      providerId: 'prov-a',
+      cause: 'dns',
+      message: "Can't reach the source. Your network or DNS may be blocking it.",
+      details: 'Cause: dns · Code: provider-unavailable',
+    });
+
+    render(
+      <MangaProviderSwitcher
+        mappings={mappings}
+        defaultMappingId={MAP_A}
+        activeMappingId={MAP_A}
+        providerLabels={{ 'prov-a': 'Provider A', 'prov-b': 'Provider B' }}
+      />,
+    );
+
+    expect(screen.getByText('Unreachable')).toBeInTheDocument();
+    expect(
+      screen.getByRole('status', { name: 'Provider A unreachable: network or DNS' }),
+    ).toBeInTheDocument();
+    // The other provider stays badge-free.
+    expect(screen.getAllByText('Unreachable')).toHaveLength(1);
+
+    act(() => markProviderReachable('prov-a'));
+
+    expect(screen.queryByText('Unreachable')).toBeNull();
+    resetProviderReachability();
   });
 });

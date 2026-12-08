@@ -4,6 +4,7 @@ import {
   type AppErrorKind,
   type NetworkCause,
 } from '@app/shared';
+import { normalizeProviderError } from '@app/extensions-sdk';
 
 /**
  * A provider failure as the UI may show it. The message is classified copy and
@@ -52,4 +53,29 @@ export function describeProviderFailure(error: unknown, fallbackMessage?: string
     ...(dnsHostname === undefined ? {} : { dnsHostname }),
     details: redactedFailureSummary(classified),
   };
+}
+
+/**
+ * A provider failure is a reachability failure only when the classifier named a
+ * network cause; a 404 or a local storage problem says nothing about the source.
+ */
+export function isProviderNetworkFailure(
+  failure: ProviderFailure,
+): failure is ProviderFailure & { readonly networkCause: NetworkCause } {
+  return (
+    (failure.kind === 'provider-unavailable' ||
+      failure.kind === 'offline' ||
+      failure.kind === 'rate-limited') &&
+    failure.networkCause !== undefined
+  );
+}
+
+/**
+ * Rewraps a provider call failure so `classifyAppError` can attribute it to a
+ * provider (the fetch layer knows the id; the provider's thrown error need not).
+ * The typed signals stay on `cause` for the classifier and the log redactor.
+ */
+export function providerCallError(error: unknown, providerId: string): Error {
+  const normalized = normalizeProviderError(error, { providerId });
+  return Object.assign(new Error(normalized.message, { cause: error }), { providerId });
 }

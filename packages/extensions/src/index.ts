@@ -65,7 +65,12 @@ export {
 } from './install-provider.js';
 export type { ExtensionInstallSession } from './install-provider.js';
 export { extensionsQueryKeys } from './query-keys.js';
-export type { ExtensionsPageData, InstalledProviderSummary, ProviderDetailData } from './types.js';
+export type {
+  ExtensionsPageData,
+  InstalledProviderSummary,
+  ProviderDetailData,
+  ProviderUnreachableCauses,
+} from './types.js';
 export { downloadJson } from './download-json.js';
 export {
   confirmExtensionImport,

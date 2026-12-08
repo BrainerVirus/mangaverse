@@ -18,7 +18,6 @@ import type {
   ProviderDetails,
   ProviderPage,
 } from '@app/extensions-sdk';
-import { normalizeProviderError } from '@app/extensions-sdk';
 import type { MangaDetailData } from '@/features/library';
 import type {
   ChapterId,
@@ -34,6 +33,8 @@ import {
   persistMangaDetailToDb,
   shouldRefreshMangaDetail,
 } from '../lib/manga-detail-persist.js';
+import { providerCallError } from '../lib/provider-failure.js';
+import { markProviderReachable } from '../lib/provider-reachability.js';
 import {
   getBindingForChapterId,
   getProviderBinding,
@@ -113,6 +114,7 @@ export async function fetchProviderSearchIdentities(
       query: trimmed,
       limit: REMOTE_SEARCH_LIMIT,
     });
+    markProviderReachable(providerId);
     return binding.toSearchIdentities(result.items);
   } catch (error) {
     await recordProviderFailure(db, {
@@ -123,9 +125,7 @@ export async function fetchProviderSearchIdentities(
     });
     // A cancelled query is not a provider failure; React Query drops it.
     if (signal?.aborted === true) throw error;
-    throw new Error(normalizeProviderError(error, { providerId, operation: 'search' }).message, {
-      cause: error,
-    });
+    throw providerCallError(error, providerId);
   }
 }
 
@@ -151,6 +151,7 @@ export async function fetchProviderMangaDetail(
   let details: ProviderDetails;
   try {
     details = await context.provider.getDetails(context.ctx, providerId);
+    markProviderReachable(binding.providerId);
   } catch (error) {
     await recordProviderFailure(db, {
       providerId: binding.providerId,
@@ -158,12 +159,13 @@ export async function fetchProviderMangaDetail(
       error,
       ...(signal !== undefined ? { signal } : {}),
     });
-    throw error;
+    throw providerCallError(error, binding.providerId);
   }
   let chapters: readonly ProviderChapter[];
   if (context.provider.getChapters !== undefined) {
     try {
       chapters = await context.provider.getChapters(context.ctx, providerId);
+      markProviderReachable(binding.providerId);
     } catch (error) {
       await recordProviderFailure(db, {
         providerId: binding.providerId,
@@ -171,7 +173,7 @@ export async function fetchProviderMangaDetail(
         error,
         ...(signal !== undefined ? { signal } : {}),
       });
-      throw error;
+      throw providerCallError(error, binding.providerId);
     }
   } else {
     chapters = [];
@@ -220,13 +222,11 @@ export async function fetchProviderRelatedTitles(
 
   try {
     const result = await method.call(context.provider, context.ctx, mapping.providerMangaId);
+    markProviderReachable(binding.providerId);
     return binding.toSearchIdentities(result.items);
   } catch (error) {
     if (signal?.aborted === true) throw error;
-    throw new Error(
-      normalizeProviderError(error, { providerId: binding.providerId, operation: kind }).message,
-      { cause: error },
-    );
+    throw providerCallError(error, binding.providerId);
   }
 }
 
@@ -250,6 +250,7 @@ export async function ensureProviderChaptersForMapping(
 
   try {
     const chapters = await context.provider.getChapters(context.ctx, mapping.providerMangaId);
+    markProviderReachable(binding.providerId);
     for (const chapter of chapters) {
       const mapped = binding.toChapter(String(mapping.providerMangaId), chapter);
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- one row per chapter against the browser-SQLite runtime; parallel writes would contend for the same write lock
@@ -272,13 +273,7 @@ export async function ensureProviderChaptersForMapping(
     return chapters.length;
   } catch (error) {
     if (signal?.aborted === true) throw error;
-    throw new Error(
-      normalizeProviderError(error, {
-        providerId: binding.providerId,
-        operation: 'chapters',
-      }).message,
-      { cause: error },
-    );
+    throw providerCallError(error, binding.providerId);
   }
 }
 
@@ -372,6 +367,7 @@ export async function ensureProviderChapterPages(
       toProviderMangaId(providerMangaId),
       providerChapterId,
     );
+    markProviderReachable(binding.providerId);
   } catch (error) {
     await recordProviderFailure(db, {
       providerId: binding.providerId,
@@ -379,7 +375,7 @@ export async function ensureProviderChapterPages(
       error,
       ...(signal !== undefined ? { signal } : {}),
     });
-    throw error;
+    throw providerCallError(error, binding.providerId);
   }
 
   await persistChapterPagesToDb(db, chapter, binding.toChapterPages(providerChapterId, pages));

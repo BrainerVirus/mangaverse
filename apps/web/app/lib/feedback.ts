@@ -3,7 +3,9 @@ import {
   classifyAppError,
   failureLogText,
   isCancellationError,
+  redactedFailureSummary,
   type ClassifiedAppError,
+  type NetworkCause,
 } from '@app/shared';
 
 /** How long a save may run before "Saving…" appears; faster saves show nothing. */
@@ -47,6 +49,8 @@ declare module '@tanstack/react-query' {
 
 export interface FeedbackDeps {
   readonly record: (event: DiagnosticEventInput) => void;
+  /** A classified provider network failure, for the per-provider reachability badge. */
+  readonly onProviderFailure?: (signal: ProviderFailureSignal) => void;
   readonly notify: {
     failure(input: { key: string; message: string; onRetry?: () => void }): void;
     success(message: string): void;
@@ -56,6 +60,14 @@ export interface FeedbackDeps {
   };
   readonly pathname: () => string;
   readonly isOnline: () => boolean;
+}
+
+/** A provider failure the badge may mark, built only from classified fields. */
+interface ProviderFailureSignal {
+  readonly providerId: string;
+  readonly cause: NetworkCause;
+  readonly message: string;
+  readonly details: string;
 }
 
 interface FailureInput {
@@ -88,6 +100,26 @@ export function createFeedback(deps: FeedbackDeps): Feedback {
     });
   }
 
+  /** A provider failure marks the provider unreachable only when a cause was named. */
+  function signalProviderFailure(failure: ClassifiedAppError): void {
+    if (deps.onProviderFailure === undefined) return;
+    const { providerId, networkCause } = failure;
+    if (providerId === undefined || networkCause === undefined) return;
+    if (
+      failure.code !== 'provider-unavailable' &&
+      failure.code !== 'offline' &&
+      failure.code !== 'rate-limited'
+    ) {
+      return;
+    }
+    deps.onProviderFailure({
+      providerId,
+      cause: networkCause,
+      message: failure.message,
+      details: redactedFailureSummary(failure),
+    });
+  }
+
   function record(failure: ClassifiedAppError, source: string): void {
     deps.record({
       kind: 'error',
@@ -105,6 +137,7 @@ export function createFeedback(deps: FeedbackDeps): Feedback {
       if (isCancellationError(error)) return;
       const failure = classify(error, feedback?.message);
       record(failure, source);
+      signalProviderFailure(failure);
       // The reader reports what stops reading on its own surface; a toast over
       // the page would only interrupt.
       if (feedback?.surface !== 'toast' || hasCachedData || isReading()) return;
