@@ -355,6 +355,8 @@ describe('SearchPage', () => {
       const input = screen.getByRole('searchbox', { name: 'Search manga' });
       expect(input).toHaveAttribute('placeholder', 'Search manga…');
       expect(input).toHaveClass('h-11');
+      // The approved concept pills the search field, like the Library toolbar.
+      expect(input).toHaveClass('rounded-badge');
       expect(input).toHaveFocus();
       expect(
         screen.getByText('Search your library and your enabled providers.'),

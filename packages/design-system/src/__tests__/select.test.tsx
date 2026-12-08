@@ -157,6 +157,9 @@ describe('Select', () => {
     expect(popup).not.toBeNull();
     expect(popup!.className).toContain('flex');
     expect(popup!.className).toContain('select-popup-max');
+    // Reduced motion shows the opened popup at once instead of zooming it in.
+    expect(popup!.className).toContain('motion-reduce:data-open:animate-none');
+    expect(popup!.className).toContain('motion-reduce:data-closed:animate-none');
   });
 
   it('reaches and selects the last item of a long list with the keyboard', async () => {

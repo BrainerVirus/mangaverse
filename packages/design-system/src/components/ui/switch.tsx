@@ -21,7 +21,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         className,
       )}
       thumbClassName={cn(
-        'pointer-events-none block size-5 rounded-full shadow-md ring-0 transition-transform',
+        'pointer-events-none block size-5 rounded-full shadow-md ring-0 transition-transform motion-reduce:transition-none',
         checked ? 'translate-x-5 bg-primary-foreground' : 'translate-x-0 bg-background',
       )}
       onClick={onClick}

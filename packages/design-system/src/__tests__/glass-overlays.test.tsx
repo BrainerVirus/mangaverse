@@ -39,6 +39,23 @@ describe('glass overlay recipes', () => {
     expect(document.body.querySelector('.glass-scrim')).toBeInTheDocument();
   });
 
+  it('Given a bottom sheet, Then the glass panel owns the glass radius with no pre-restyle corner', () => {
+    render(
+      <Sheet open>
+        <SheetContent side="bottom">
+          <SheetTitle>More</SheetTitle>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    const popup = screen.getByRole('dialog');
+    const panel = popup.querySelector('[data-glass-tier="thick"]');
+
+    // The side radius lives on the glass panel; the popup must not keep the old 16px step.
+    expect(popup).not.toHaveClass('rounded-t-2xl');
+    expect(panel).toHaveClass('glass-thick', 'rounded-t-glass', 'rounded-b-none');
+  });
+
   it('Given a command panel, When rendered, Then it uses thick glass at elevation four', () => {
     const { container } = render(<Command />);
     const panel = container.firstElementChild;

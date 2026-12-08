@@ -79,6 +79,12 @@ describe('LoadingState', () => {
     expect(cards[0]?.querySelectorAll('.h-11')).toHaveLength(2);
   });
 
+  it('stops the skeleton pulse when reduced motion is requested', () => {
+    const { container } = render(<LoadingState type="list" count={1} />);
+    const skeleton = container.querySelector('.animate-pulse');
+    expect(skeleton).toHaveClass('motion-reduce:animate-none');
+  });
+
   it('renders exactly count grid cards when count is passed', () => {
     const { container } = render(<LoadingState type="grid" count={3} />);
 
