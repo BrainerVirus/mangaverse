@@ -68,6 +68,11 @@ export default defineConfig({
       // Query plans are read from the sql.js connection's prepared statements; the host
       // suite still runs the same page queries and their results.
       'src/repositories/library-page-plan.test.ts',
+      // The sign-in bookkeeping and first-sign-in snapshot tests read and write the local
+      // Drizzle handle directly (no routed repository call), so the host harness would
+      // report them as bypassing the data host.
+      'src/sync/account.test.ts',
+      'src/sync/snapshot.test.ts',
     ],
     // sql.js-only tests: one runs the sql.js migrator on `raw`; four patch sql.js's
     // `raw.prepare` to fake a lower variable limit, which cannot reach the host's connection.

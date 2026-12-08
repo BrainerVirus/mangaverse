@@ -6,7 +6,7 @@
     "test": "turbo run test && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/ui-sdk-boundary.test.mjs scripts/install/install.test.mjs",
     "test:e2e:production": "turbo run test:e2e:production",
     "test:sync": "node scripts/sync/run-tests.mjs",
-    "test:sync-client": "SYNC_LOCAL_STACK=1 pnpm --filter @app/db exec vitest run --config vitest.config.ts src/sync/local-stack.integration.test.ts",
+    "test:sync-client": "SYNC_LOCAL_STACK=1 pnpm --filter @app/db exec vitest run --config vitest.config.ts src/sync/local-stack.integration.test.ts src/sync/local-stack-auth.integration.test.ts",
     "test:watch": "vitest watch",
     "bootstrap": "pnpm install",
     "lint": "oxlint apps packages vitest.config.ts && node lint/state-baseline.mjs && node lint/state-baseline.mjs --profile ui && node lint/ui-sdk-boundary.mjs && node scripts/registry-check.mjs",

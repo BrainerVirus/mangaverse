@@ -1,0 +1,195 @@
+import { expect, type Page, type Route } from '@playwright/test';
+
+import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+
+test.describe.configure({ timeout: 180_000 });
+
+const SUPABASE_HOST = 'supabase.e2e.test';
+const EMAIL = 'reader@example.test';
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers':
+    'authorization, apikey, content-type, accept-profile, content-profile',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+interface FakeSupabase {
+  readonly requests: string[];
+  generation: number;
+  deleted: boolean;
+}
+
+function bodyOf(route: Route): Record<string, unknown> {
+  return (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+}
+
+function json(route: Route, body: unknown, status = 200) {
+  return route.fulfill({
+    status,
+    headers: { ...CORS, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * A fake Supabase on a build-time host: auth, redeem, pull/push and delete. The app was
+ * compiled with SUPABASE_URL pointing at this host (playwright.production.config.ts), so
+ * the test drives the real sign-in seam and engine without any cloud access.
+ */
+async function fakeSupabase(page: Page): Promise<FakeSupabase> {
+  const state: FakeSupabase = { requests: [], generation: 0, deleted: false };
+  let seq = 0;
+
+  await page.route(
+    (url) => url.hostname === SUPABASE_HOST,
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      state.requests.push(`${request.method()} ${url.pathname}`);
+      if (request.method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS });
+      }
+
+      if (url.pathname === '/auth/v1/token') {
+        const body = bodyOf(route);
+        return json(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: String(body.email) },
+        });
+      }
+
+      if (url.pathname === '/rest/v1/rpc/redeem_invite') {
+        return json(route, { invite_id: 'e2e-invite', generation: state.generation });
+      }
+
+      if (url.pathname === '/rest/v1/accounts') {
+        return json(route, [{ generation: state.generation }]);
+      }
+
+      if (url.pathname === '/rest/v1/rpc/push') {
+        const body = bodyOf(route);
+        const records = Array.isArray(body.p_records) ? body.p_records : [];
+        const accepted: unknown[] = [];
+        for (const item of records as Record<string, unknown>[]) {
+          if (typeof item.fields === 'object' && item.fields !== null) {
+            for (const [field, value] of Object.entries(
+              item.fields as Record<string, { hlc: string }>,
+            )) {
+              seq += 1;
+              accepted.push({
+                collection: item.collection,
+                record_key: item.record_key,
+                field,
+                hlc: value.hlc,
+                server_seq: seq,
+              });
+            }
+            continue;
+          }
+          seq += 1;
+          accepted.push({
+            collection: item.collection,
+            record_key: item.record_key,
+            hlc: item.hlc,
+            server_seq: seq,
+          });
+        }
+        return json(route, { accepted, rejected: [], server_time: new Date().toISOString() });
+      }
+
+      if (url.pathname === '/rest/v1/rpc/pull') {
+        return json(route, { cursor: 0, has_more: false, records: [], setting_fields: [] });
+      }
+
+      if (url.pathname === '/rest/v1/rpc/delete_my_data') {
+        state.deleted = true;
+        state.generation += 1;
+        return json(route, { generation: state.generation });
+      }
+
+      return json(route, { message: `unexpected ${request.method()} ${url.pathname}` }, 404);
+    },
+  );
+
+  return state;
+}
+
+async function addOneTitle(page: Page): Promise<void> {
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await expect(page.getByRole('heading', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await expect(page.getByText('In library')).toBeVisible();
+  await waitForPingQuiet(page);
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByLabel('Invite code').fill('invite-code-1');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await expect(preview.getByText('Titles')).toBeVisible();
+  await expect(preview.getByText('Library entries')).toBeVisible();
+  await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
+}
+
+test('Given a signed-out device, When the invite is accepted and uploaded, Then Settings shows the synced account and sign-out keeps the library', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  const supabase = await fakeSupabase(page);
+  await addOneTitle(page);
+
+  await page.goto('/settings/app');
+  await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Sync is invite-only/)).toBeVisible();
+  await signIn(page);
+
+  const section = page.getByRole('region', { name: 'App settings' });
+  await expect(section.getByText(EMAIL)).toBeVisible();
+  await expect(section.getByText('Last synced')).toBeVisible();
+  await expect(section.getByText('Just now')).toBeVisible();
+  await expect(section.getByText('Nothing waiting')).toBeVisible();
+  expect(supabase.requests).toContain('POST /rest/v1/rpc/push');
+  expect(supabase.requests).toContain('POST /rest/v1/rpc/pull');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Invite code')).toBeVisible();
+  await expect(page.getByText(/Sync is invite-only/)).toBeVisible();
+
+  await waitForPingQuiet(page);
+  await page.goto('/library');
+  await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.locator('[data-library-card] h3')).toHaveText(['Kuro no Shoukanshi']);
+});
+
+test('Given a synced account, When Delete my sync data is confirmed, Then the server rows are deleted and the device stays signed in', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  const supabase = await fakeSupabase(page);
+  await addOneTitle(page);
+
+  await page.goto('/settings/app');
+  await signIn(page);
+  await expect(page.getByText(EMAIL)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete my sync data…' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete my sync data?' });
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText('Other devices stop syncing and ask');
+  await confirm.getByRole('button', { name: 'Delete sync data' }).click();
+
+  await expect(confirm).toBeHidden({ timeout: 20_000 });
+  expect(supabase.deleted).toBe(true);
+  // The account is still signed in; only the synced copy is gone.
+  await expect(page.getByText(EMAIL)).toBeVisible();
+  await expect(page.getByText('Sync stopped')).toHaveCount(0);
+});

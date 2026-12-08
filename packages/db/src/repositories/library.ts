@@ -821,12 +821,15 @@ export async function setLibraryEntryActiveProviderMapping(
 
   // The unread sort reads the stored count. A mapping switch changes which chapters the
   // count covers, so leaving the old value would rank the title by another provider's
-  // chapters (a row among "9 unread" that shows "2"). Recount before the caller reads it.
+  // chapters (a row among "9 unread" that shows "2"). The recount needs the chapters and
+  // read states first (a synchronous SQLite transaction cannot await that read), so it is
+  // computed here and the count write and its outbox row commit in one transaction: the
+  // queued payload always carries the count that was stored.
   const refreshed = db.select().from(libraryEntries).where(eq(libraryEntries.id, entryId)).get();
   if (refreshed !== undefined) {
-    await recomputeLibraryUnreadCounts(db, [mapLibraryEntry(refreshed, [])]);
-    // Re-queue the final unread count (coalesced with the row above).
-    enqueueLibraryEntryRow(db, entry.mangaId);
+    await recomputeLibraryUnreadCounts(db, [mapLibraryEntry(refreshed, [])], (tx) => {
+      enqueueLibraryEntryRow(tx, entry.mangaId);
+    });
   }
 
   return ok(undefined);

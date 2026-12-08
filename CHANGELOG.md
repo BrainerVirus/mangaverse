@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- opt-in invite-only sync sign-in with an upload preview, per-account sync status, sign-out, and delete-my-sync-data.
 - install a provider recipe from pasted JSON, a file or a URL after reviewing its domains and version, update it with a change review, and disable it without affecting other providers.
 - Check connection on a provider failure, which tests the network and the source and suggests what to try (DNS, VPN, or the site in a browser).
 - a desktop DNS resolver setting (system, Cloudflare, Google, Quad9 or custom DoH) with an automatic fallback to system DNS, and a Try Cloudflare DNS suggestion when a provider cannot be reached.

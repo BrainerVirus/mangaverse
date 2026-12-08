@@ -7,7 +7,30 @@ import {
   type SyncEngine,
   type SyncRunResult,
   type SyncSession,
+  type SyncStopReason as DbSyncStopReason,
   type SyncTransport,
+} from '@app/db/browser';
+
+export {
+  clearAccountSyncData,
+  clearAuthSession,
+  clearSyncSession,
+  countPendingOutbox,
+  ensureFreshAuthSession,
+  enqueueLocalSnapshot,
+  enqueueRecordUpsert,
+  getOrCreateDeviceId,
+  readAuthSession,
+  readKnownAccount,
+  readSyncState,
+  setSyncSession,
+  signInWithInvite,
+  summarizeLocalSyncData,
+  writeAuthSession,
+  writeKnownAccount,
+  writeSyncState,
+  type SyncAuthSession,
+  type SyncLocalCounts,
 } from '@app/db/browser';
 
 /**
@@ -37,6 +60,18 @@ export interface SyncCredentials extends SupabaseSyncConfig {
 }
 
 export type { SyncEngine, SyncRunResult, SyncSession, SyncTransport };
+export type SyncStopReason = DbSyncStopReason;
+
+/** A failed PostgREST call, with the status the session layer needs to sign out on a 401. */
+export class SyncRequestError extends Error {
+  readonly status: number;
+
+  constructor(path: string, status: number, detail: string) {
+    super(`sync request ${path} failed (${status}): ${detail}`);
+    this.name = 'SyncRequestError';
+    this.status = status;
+  }
+}
 
 function makeHeaders(config: SupabaseSyncConfig, profile: string): HeadersInit {
   return {
@@ -62,7 +97,7 @@ async function request<T>(
   });
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(`sync request ${path} failed (${response.status}): ${text}`);
+    throw new SyncRequestError(path, response.status, text);
   }
   return (text.length === 0 ? null : JSON.parse(text)) as T;
 }
@@ -92,21 +127,30 @@ export function createSupabaseSyncTransport(config: SupabaseSyncConfig): SyncTra
 
 /**
  * Narrows the `db` a window holds to a local Drizzle handle. In the Electron data host
- * the handle routes repository calls; wiring the engine through that host is a
- * follow-up, so this refuses a host handle rather than running against the wrong object.
+ * the handle routes repository calls; the engine needs the database itself, so this
+ * refuses a host handle rather than running against the wrong object.
  */
 export function assertLocalDrizzle(db: unknown): SqliteDrizzleDb {
-  if (
+  if (isDataHostHandle(db)) {
+    throw new Error(
+      'The sync engine runs on the local database; the desktop data host does not expose it yet.',
+    );
+  }
+  return db as SqliteDrizzleDb;
+}
+
+/** True when this window holds the SQLite database the engine can run on. */
+export function isLocalSyncHandle(db: unknown): db is SqliteDrizzleDb {
+  return !isDataHostHandle(db);
+}
+
+function isDataHostHandle(db: unknown): boolean {
+  return (
     db !== null &&
     typeof db === 'object' &&
     'call' in db &&
     typeof (db as { call?: unknown }).call === 'function'
-  ) {
-    throw new Error(
-      'The sync engine runs on a local Drizzle handle; the Electron data-host wiring is a follow-up (#227).',
-    );
-  }
-  return db as SqliteDrizzleDb;
+  );
 }
 
 /** Reads the account/device this database last signed in with, if any. */

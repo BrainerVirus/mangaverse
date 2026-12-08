@@ -1,0 +1,382 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import {
+  addLibraryEntry,
+  createMangaIdentityWithInitialMapping,
+  createSqlJsHarness,
+} from '@/data/testing';
+import {
+  countPendingOutbox,
+  currentSyncSession,
+  enqueueRecordUpsert,
+  readAuthSession,
+  readKnownAccount,
+  setSyncSession,
+  summarizeLocalSyncData,
+  writeAuthSession,
+  writeKnownAccount,
+} from '@/data/sync-repository';
+import { resolveSyncConfig } from './config.js';
+import {
+  completeSignIn,
+  deleteMySyncData,
+  removeLocalSyncData,
+  runSyncNow,
+  signOut,
+  startSignIn,
+  uploadAfterGenerationStop,
+} from './actions.js';
+import { loadSyncOverview } from './status.js';
+
+const CONFIG = { url: 'http://sync.test', anonKey: 'anon' };
+const USER_A = '11111111-1111-4111-8111-111111111111';
+const USER_B = '22222222-2222-4222-8222-222222222222';
+const NOW = 2_000_000;
+
+interface Call {
+  readonly url: string;
+  readonly method: string;
+  readonly body: unknown;
+  readonly authorization: string | null;
+}
+
+/** A fake Supabase covering auth + the sync RPCs, accepting every push. */
+function fakeSupabase(options?: { readonly pushStatus?: number; readonly generation?: number }): {
+  fetchImpl: typeof fetch;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  let seq = 0;
+  let generation = options?.generation ?? 0;
+
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    const headers = new Headers(init?.headers as HeadersInit | undefined);
+    const body = init?.body === undefined ? undefined : JSON.parse(String(init.body));
+    calls.push({ url, method, body, authorization: headers.get('Authorization') });
+
+    if (url.includes('/auth/v1/token')) {
+      return json(200, {
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+        expires_in: 3600,
+        user: {
+          id: url.includes('refresh_token') ? USER_A : body.email === 'b@test' ? USER_B : USER_A,
+        },
+      });
+    }
+    if (url.includes('/rpc/redeem_invite')) {
+      return json(200, { invite_id: 'invite-1', generation });
+    }
+    if (url.includes('/rest/v1/accounts?select=generation')) {
+      return json(200, [{ generation }]);
+    }
+    if (url.includes('/rpc/push')) {
+      if (options?.pushStatus !== undefined) return json(options.pushStatus, { message: 'nope' });
+      const accepted: unknown[] = [];
+      for (const item of body.p_records as Record<string, unknown>[]) {
+        if (typeof item.fields === 'object' && item.fields !== null) {
+          for (const [field, value] of Object.entries(
+            item.fields as Record<string, { hlc: string }>,
+          )) {
+            seq += 1;
+            accepted.push({
+              collection: item.collection,
+              record_key: item.record_key,
+              field,
+              hlc: value.hlc,
+              server_seq: seq,
+            });
+          }
+          continue;
+        }
+        seq += 1;
+        accepted.push({
+          collection: item.collection,
+          record_key: item.record_key,
+          hlc: item.hlc,
+          server_seq: seq,
+        });
+      }
+      return json(200, { accepted, rejected: [], server_time: new Date(NOW).toISOString() });
+    }
+    if (url.includes('/rpc/pull')) {
+      return json(200, { cursor: 0, has_more: false, records: [], setting_fields: [] });
+    }
+    if (url.includes('/rpc/delete_my_data')) {
+      generation += 1;
+      return json(200, { generation });
+    }
+    return json(404, { message: `unexpected ${url}` });
+  }) as typeof fetch;
+
+  return { fetchImpl, calls };
+}
+
+async function seedLibrary() {
+  const harness = await createSqlJsHarness();
+  const created = await createMangaIdentityWithInitialMapping(harness.db, {
+    canonicalTitle: 'Sign-in Title',
+    status: 'ongoing',
+    contentRating: 'safe',
+    providerId: 'mangadex',
+    providerMangaId: 'sign-in-remote',
+  });
+  if (!created.ok) throw new Error('seed failed');
+  await addLibraryEntry(harness.db, { mangaId: created.value.mangaId, status: 'reading' });
+  return harness;
+}
+
+async function readySignIn(authUser = 'a@test') {
+  const harness = await seedLibrary();
+  const { fetchImpl } = fakeSupabase();
+  const result = await startSignIn(
+    harness.db,
+    { ...CONFIG, fetchImpl },
+    {
+      email: authUser,
+      code: 'invite-code',
+    },
+  );
+  if (result.kind !== 'ready') throw new Error(result.message);
+  return { harness, result, fetchImpl };
+}
+
+describe('resolveSyncConfig', () => {
+  it('is null without a URL or key, and for a non-http URL', () => {
+    expect(resolveSyncConfig({})).toBeNull();
+    expect(resolveSyncConfig({ SUPABASE_URL: 'http://sync.test' })).toBeNull();
+    expect(
+      resolveSyncConfig({ SUPABASE_URL: 'ftp://sync.test', SUPABASE_ANON_KEY: 'k' }),
+    ).toBeNull();
+  });
+
+  it('normalizes a trailing slash', () => {
+    expect(
+      resolveSyncConfig({ SUPABASE_URL: 'https://x.supabase.co/', SUPABASE_ANON_KEY: 'k' }),
+    ).toEqual({ url: 'https://x.supabase.co', anonKey: 'k' });
+  });
+});
+
+describe('first sign-in preview', () => {
+  it('counts the local rows before anything uploads', async () => {
+    const { harness, result } = await readySignIn();
+    expect(result.kind).toBe('ready');
+    if (result.kind !== 'ready') return;
+    expect(result.pending.mode).toBe('first');
+    expect(result.pending.counts.identities).toBe(1);
+    expect(result.pending.counts.libraryEntries).toBe(1);
+    // Nothing has been enqueued or persisted by merely authenticating.
+    expect(readAuthSession(harness.db)).toBeUndefined();
+    expect(currentSyncSession(harness.db)).toBeUndefined();
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+  });
+
+  it('uploads only after the user chooses upload', async () => {
+    const { harness, result } = await readySignIn();
+    const { fetchImpl } = fakeSupabase();
+    if (result.kind !== 'ready') return;
+
+    const completed = await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl },
+      result.pending,
+      'upload',
+      NOW,
+    );
+
+    expect(completed.kind).toBe('signed-in');
+    expect(readAuthSession(harness.db)?.uploadLocalData).toBe(true);
+    expect(currentSyncSession(harness.db)?.accountId).toBe(USER_A);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+    const overview = loadSyncOverview(harness.db, true);
+    expect(overview.signedIn).toBe(true);
+    expect(overview.email).toBe('a@test');
+    expect(overview.pending).toBe(0);
+    expect(overview.lastSyncedAt).not.toBeNull();
+  });
+
+  it('keep-local stores the session without enqueuing local rows', async () => {
+    const { harness, result } = await readySignIn();
+    const { fetchImpl } = fakeSupabase();
+    if (result.kind !== 'ready') return;
+
+    const completed = await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl },
+      result.pending,
+      'keep',
+      NOW,
+    );
+
+    expect(completed.kind).toBe('signed-in');
+    expect(readAuthSession(harness.db)?.uploadLocalData).toBe(false);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+    expect(loadSyncOverview(harness.db, true).uploadLocalData).toBe(false);
+  });
+});
+
+describe('second account on the same device', () => {
+  it('asks instead of uploading, and can clear the previous account rows', async () => {
+    const harness = await seedLibrary();
+    writeKnownAccount(harness.db, {
+      accountId: USER_A,
+      email: 'a@test',
+      deviceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    });
+    // A releases nothing to the outbox; its bookkeeping predates this sign-in.
+    const { fetchImpl } = fakeSupabase();
+    const started = await startSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl },
+      { email: 'b@test', code: 'invite-code' },
+    );
+    expect(started.kind).toBe('ready');
+    if (started.kind !== 'ready') return;
+    expect(started.pending.mode).toBe('second-account');
+    expect(started.pending.previousEmail).toBe('a@test');
+    expect(started.pending.previousAccountId).toBe(USER_A);
+
+    const completed = await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl },
+      started.pending,
+      'remove-previous',
+      NOW,
+    );
+    expect(completed.kind).toBe('signed-in');
+    expect(readKnownAccount(harness.db)?.accountId).toBe(USER_B);
+    expect(currentSyncSession(harness.db)?.accountId).toBe(USER_B);
+    // The library itself is device data and stays.
+    expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
+  });
+});
+
+describe('sign-out and local removal', () => {
+  it('sign-out keeps the library and the held outbox', async () => {
+    const { harness, result } = await readySignIn();
+    const { fetchImpl } = fakeSupabase();
+    if (result.kind !== 'ready') return;
+    await completeSignIn(harness.db, { ...CONFIG, fetchImpl }, result.pending, 'keep', NOW);
+
+    // A later change is held in the account outbox.
+    enqueueRecordUpsert(harness.db, 'categories', 'cat-held', { id: 'cat-held' }, NOW);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
+
+    signOut(harness.db);
+
+    expect(readAuthSession(harness.db)).toBeUndefined();
+    expect(currentSyncSession(harness.db)).toBeUndefined();
+    expect(loadSyncOverview(harness.db, true).signedIn).toBe(false);
+    expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
+  });
+
+  it('remove-local-data clears only this account rows', async () => {
+    const { harness, result } = await readySignIn();
+    const { fetchImpl } = fakeSupabase();
+    if (result.kind !== 'ready') return;
+    await completeSignIn(harness.db, { ...CONFIG, fetchImpl }, result.pending, 'keep', NOW);
+    enqueueRecordUpsert(harness.db, 'categories', 'cat-held', { id: 'cat-held' }, NOW);
+
+    removeLocalSyncData(harness.db);
+
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+    expect(readAuthSession(harness.db)).toBeUndefined();
+    expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
+  });
+});
+
+describe('sync outcomes', () => {
+  it('sends a token and records the last sync time', async () => {
+    const harness = await seedLibrary();
+    const { fetchImpl, calls } = fakeSupabase();
+    writeSignInState(harness.db);
+    const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl }, NOW);
+    expect(outcome.kind).toBe('synced');
+    expect(calls.some((call) => call.url.includes('/rpc/pull'))).toBe(true);
+    expect(loadSyncOverview(harness.db, true).lastSyncedAt).not.toBeNull();
+  });
+
+  it('signs out on a 401 and keeps local data', async () => {
+    const harness = await seedLibrary();
+    const { fetchImpl } = fakeSupabase({ pushStatus: 401 });
+    writeSignInState(harness.db, { outbox: true });
+    const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl }, NOW);
+    expect(outcome.kind).toBe('signed-out');
+    expect(readAuthSession(harness.db)).toBeUndefined();
+    expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
+  });
+
+  it('stops on a newer generation and reports it', async () => {
+    const harness = await seedLibrary();
+    const { fetchImpl } = fakeSupabase({ generation: 3 });
+    writeSignInState(harness.db, { outbox: true });
+    const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl }, NOW);
+    expect(outcome.kind).toBe('stopped');
+    if (outcome.kind !== 'stopped') return;
+    expect(outcome.reason).toBe('generation-mismatch');
+    expect(loadSyncOverview(harness.db, true).generationStopped).toBe(true);
+  });
+
+  it('upload-after-generation-stop is an explicit restore and clears the stop', async () => {
+    const harness = await seedLibrary();
+    const { fetchImpl } = fakeSupabase({ generation: 3 });
+    writeSignInState(harness.db, { outbox: true });
+    expect((await runSyncNow(harness.db, { ...CONFIG, fetchImpl }, NOW)).kind).toBe('stopped');
+
+    const restored = await uploadAfterGenerationStop(harness.db, { ...CONFIG, fetchImpl }, NOW);
+    expect(restored.kind).toBe('synced');
+    expect(readAuthSession(harness.db)?.uploadLocalData).toBe(true);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+    expect(loadSyncOverview(harness.db, true).generationStopped).toBe(false);
+  });
+
+  it('delete-my-data clears the outbox and accepts the new generation', async () => {
+    const harness = await seedLibrary();
+    const { fetchImpl } = fakeSupabase();
+    writeSignInState(harness.db, { outbox: true });
+    const result = await deleteMySyncData(harness.db, { ...CONFIG, fetchImpl }, NOW);
+    expect(result.kind).toBe('deleted');
+    if (result.kind !== 'deleted') return;
+    expect(result.generation).toBeGreaterThan(0);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+    const overview = loadSyncOverview(harness.db, true);
+    expect(overview.generationStopped).toBe(false);
+  });
+});
+
+// Local helpers that write the same rows completeSignIn would, without a network round trip.
+function writeSignInState(
+  db: Parameters<typeof readAuthSession>[0],
+  options?: { outbox?: boolean },
+) {
+  writeAuthSession(
+    db,
+    {
+      userId: USER_A,
+      email: 'a@test',
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: 9_000_000,
+      uploadLocalData: true,
+    },
+    NOW,
+  );
+  setSyncSession(
+    db,
+    { accountId: USER_A, deviceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expectedGeneration: 0 },
+    NOW,
+  );
+  if (options?.outbox === true) {
+    enqueueRecordUpsert(db, 'categories', 'cat-1', { id: 'cat-1' }, NOW);
+  }
+}

@@ -19,6 +19,36 @@ export {
   writeSyncState,
 } from './local-state.js';
 export { applyPull, applyPulledRecord, applyPulledSettingField, drainPending } from './apply.js';
+export {
+  clearAuthSession,
+  clearAccountSyncData,
+  countPendingOutbox,
+  getOrCreateDeviceId,
+  readAuthSession,
+  readKnownAccount,
+  writeAuthSession,
+  writeKnownAccount,
+  type ClearedAccountData,
+  type KnownAccount,
+} from './account.js';
+export {
+  ensureFreshAuthSession,
+  refreshAuthSession,
+  signInWithInvite,
+  type AuthFailure,
+  type AuthFailureCode,
+  type AuthResult,
+  type AuthSuccess,
+  type SignedInAuth,
+  type SupabaseAuthConfig,
+  type SyncAuthSession,
+} from './auth.js';
+export {
+  enqueueLocalSnapshot,
+  summarizeLocalSyncData,
+  totalLocalCounts,
+  type SyncLocalCounts,
+} from './snapshot.js';
 export type {
   OutboxEntry,
   SyncEngineOptions,
