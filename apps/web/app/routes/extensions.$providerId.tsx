@@ -21,7 +21,7 @@ import {
   revokeProviderNetworkAccess,
   syncProviderNetworkAllowlist,
 } from '../lib/provider-allowlist-sync.js';
-import { getProviderBinding } from '../lib/provider-registry.js';
+import { getProviderBinding, refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
 import {
   useProviderActivity,
@@ -135,6 +135,7 @@ function ProviderDetailRoute() {
           throw result.error;
         }
         await flushLocalDb();
+        await refreshRecipeProviderBindings(db);
       });
     },
     onSuccess: () => {

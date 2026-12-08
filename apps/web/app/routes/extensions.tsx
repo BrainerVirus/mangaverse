@@ -24,6 +24,7 @@ import {
   parseExtensionImportDocument,
   prepareExtensionImport,
   prepareManualProviderInstall,
+  RecipeInstallDialog,
   RegistryImportDialog,
   setProviderEnabled,
 } from '@app/extensions';
@@ -34,14 +35,19 @@ import { actionFailureMessage } from '../lib/app-feedback.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
 import { useProviderUnreachableMap } from '../lib/provider-reachability.js';
+import { useRecipeInstall } from '../lib/use-recipe-install.js';
 import {
   revokeProviderNetworkAccess,
   syncProviderNetworkAllowlist,
   syncProviderNetworkAllowlistReported,
 } from '../lib/provider-allowlist-sync.js';
-
+import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 const extensionsSearchSchema = z.object({
   install: z
+    .union([z.literal(true), z.literal('1'), z.literal(1)])
+    .transform(() => true)
+    .catch(false),
+  recipe: z
     .union([z.literal(true), z.literal('1'), z.literal(1)])
     .transform(() => true)
     .catch(false),
@@ -49,6 +55,7 @@ const extensionsSearchSchema = z.object({
 
 type ExtensionsSearch = {
   install?: boolean;
+  recipe?: boolean;
 };
 
 function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient) {
@@ -342,7 +349,7 @@ function ExtensionsRoute() {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: extensionsQueryKeys.page(),
-    queryFn: () => fetchExtensionsPage(db!),
+    queryFn: () => fetchExtensionsPage(db!, hasDesktopBridge() ? 'desktop' : 'web'),
     enabled: dbStatus === 'ready' && db !== null,
   });
 
@@ -434,6 +441,9 @@ function ExtensionsRoute() {
     },
   });
 
+  const recipe = useRecipeInstall(db, queryClient, () => void navigate({ search: {} }));
+  const recipeOpen = search.recipe === true;
+
   function resetInstallState() {
     abortManifestFetch();
     setInstallOpen(false);
@@ -493,6 +503,10 @@ function ExtensionsRoute() {
           onInstallProvider={() => {
             void navigate({ search: { install: true } });
           }}
+          onInstallRecipe={() => {
+            recipe.reset();
+            void navigate({ search: { recipe: true } });
+          }}
           onImportRegistry={() => {
             registry.openDialog();
           }}
@@ -532,6 +546,27 @@ function ExtensionsRoute() {
         }}
         onCancel={() => {
           resetInstallState();
+          void navigate({ search: {} });
+        }}
+      />
+
+      <RecipeInstallDialog
+        open={recipeOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            recipe.reset();
+            void navigate({ search: {} });
+          }
+        }}
+        review={recipe.review}
+        isLoading={recipe.isLoading}
+        errorMessage={recipe.error}
+        onReviewText={recipe.prepareText}
+        onReviewUrl={recipe.prepareUrl}
+        onReviewFile={recipe.prepareFile}
+        onConfirm={recipe.confirm}
+        onCancel={() => {
+          recipe.reset();
           void navigate({ search: {} });
         }}
       />

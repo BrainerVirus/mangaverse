@@ -36,6 +36,7 @@ import {
 import { providerCallError } from '../lib/provider-failure.js';
 import { markProviderReachable } from '../lib/provider-reachability.js';
 import {
+  canRunRecipeOnThisRuntime,
   getBindingForChapterId,
   getProviderBinding,
   listProviderBindings,
@@ -86,7 +87,11 @@ export async function listSearchProviders(db: AppDrizzleDb): Promise<SearchProvi
       const entry = installed.find(
         (item) => String(item.manifest.id) === binding.providerId && item.enabled,
       );
-      return entry !== undefined && hasProviderCapability(entry.manifest, 'discovery.search');
+      return (
+        entry !== undefined &&
+        hasProviderCapability(entry.manifest, 'discovery.search') &&
+        canRunRecipeOnThisRuntime(entry.manifest)
+      );
     })
     .map((binding) => {
       const entry = installed.find((item) => String(item.manifest.id) === binding.providerId);

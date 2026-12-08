@@ -12,6 +12,13 @@ import {
   providerItemToMangaIdentity,
   toMangadexChapterPages,
 } from '@app/extensions/mangadex';
+import {
+  createRecipeIdentityMapping,
+  createRecipeProvider,
+  installedRecipe,
+  markProviderUnavailable,
+  RECIPE_DEFAULT_RATE_LIMIT_RPM,
+} from '@app/extensions';
 import type {
   ProviderChapter,
   ProviderContract,
@@ -24,6 +31,7 @@ import { createRequestGate } from '@app/extensions-sdk';
 import type { MangaDetailData } from '@/features/library';
 
 import { createProviderFetch } from './provider-fetch.js';
+import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import type {
   Chapter,
   ChapterId,
@@ -32,6 +40,7 @@ import type {
   MangaId,
   MangaIdentity,
   ProviderCapabilityKey,
+  ProviderManifest,
 } from '@app/shared';
 
 /** A Discover section a provider package offers, tied to its declared capability. */
@@ -115,12 +124,71 @@ const PROVIDER_BINDINGS: readonly ProviderAppBinding[] = [
   },
 ];
 
+/**
+ * Recipe providers are resolved from installed records, not a static table.
+ * Bindings are rebuilt whenever the install table changes (startup, install,
+ * update, remove) so `getProviderBinding` stays synchronous for callers.
+ */
+const recipeBindings = new Map<string, ProviderAppBinding>();
+
+/** Electron runs any installed recipe; the web needs explicit owner approval. */
+export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
+  if (manifest.recipe === undefined) return true;
+  return hasDesktopBridge() || manifest.approvedForWeb === true;
+}
+
+/** Replaces the whole recipe binding set from one install-table snapshot. */
+export function registerInstalledRecipeProviders(
+  db: AppDrizzleDb,
+  installed: readonly ExtensionInstallMetadata[],
+): void {
+  recipeBindings.clear();
+  for (const entry of installed) {
+    const recipe = installedRecipe(entry);
+    if (recipe === null) continue;
+    const providerId = String(entry.manifest.id);
+    const identity = createRecipeIdentityMapping(providerId, entry.sourceUrl);
+    const manifest = entry.manifest;
+    recipeBindings.set(providerId, {
+      providerId,
+      createProvider: () =>
+        createRecipeProvider(recipe, {
+          manifest,
+          fetchImpl: createProviderFetch(providerId),
+          gate: gateFor(providerId, RECIPE_DEFAULT_RATE_LIMIT_RPM),
+          onRuntimeFailure: (error) => {
+            // Structural failures only: a parse/mapping break marks this one
+            // provider unavailable without touching the others.
+            void markProviderUnavailable(providerId, error, { db });
+          },
+        }),
+      sections: [],
+      isAppMangaId: identity.isAppMangaId,
+      parseAppMangaId: identity.parseAppMangaId,
+      parseAppChapterId: identity.parseAppChapterId,
+      toSearchIdentities: identity.toSearchIdentities,
+      toMangaDetailData: identity.toMangaDetailData,
+      toChapter: identity.toChapter,
+      toChapterPages: identity.toChapterPages,
+    });
+  }
+}
+
+/** Re-reads the install table and rebuilds recipe bindings. */
+export async function refreshRecipeProviderBindings(db: AppDrizzleDb): Promise<void> {
+  registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
+}
+
 export function listProviderBindings(): readonly ProviderAppBinding[] {
-  return PROVIDER_BINDINGS;
+  return [...PROVIDER_BINDINGS, ...recipeBindings.values()];
 }
 
 export function getProviderBinding(providerId: string): ProviderAppBinding | null {
-  return PROVIDER_BINDINGS.find((binding) => binding.providerId === providerId) ?? null;
+  return (
+    PROVIDER_BINDINGS.find((binding) => binding.providerId === providerId) ??
+    recipeBindings.get(providerId) ??
+    null
+  );
 }
 
 /** The binding that owns an app manga id, or null when no registered provider claims it. */
@@ -150,6 +218,9 @@ export function resolveInstalledProviderFrom(
 
   const binding = getProviderBinding(providerId);
   if (binding === null) {
+    return null;
+  }
+  if (!canRunRecipeOnThisRuntime(entry.manifest)) {
     return null;
   }
 

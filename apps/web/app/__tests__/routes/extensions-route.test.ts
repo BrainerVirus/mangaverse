@@ -9,7 +9,8 @@ describe('/extensions route', () => {
   it('falls back to install=false for invalid search params', () => {
     const validateSearch = Route.options.validateSearch;
 
-    expect(validateSearch?.({ install: '1' })).toEqual({ install: true });
-    expect(validateSearch?.({ install: 'true' })).toEqual({ install: false });
+    expect(validateSearch?.({ install: '1' })).toEqual({ install: true, recipe: false });
+    expect(validateSearch?.({ install: 'true' })).toEqual({ install: false, recipe: false });
+    expect(validateSearch?.({ recipe: '1' })).toEqual({ install: false, recipe: true });
   });
 });

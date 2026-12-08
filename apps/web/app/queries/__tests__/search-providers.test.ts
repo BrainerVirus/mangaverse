@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../lib/provider-registry.js', () => ({
   listProviderBindings: () => mocks.bindings as unknown as readonly ProviderAppBinding[],
   readInstalledExtensions: mocks.readInstalledExtensions,
+  canRunRecipeOnThisRuntime: () => true,
 }));
 
 import { listSearchProviders } from '../provider-query-options.js';
