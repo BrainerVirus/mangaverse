@@ -1020,6 +1020,8 @@ describe('app settings backup', () => {
       lowMemoryMode: true,
       imageCacheLimitBytes: 1_048_576_000,
       locale: 'ja',
+      dnsResolver: 'custom' as const,
+      dnsCustomUrl: 'https://resolver.example/dns-query',
     };
     await upsertAppSettings(db, saved);
 

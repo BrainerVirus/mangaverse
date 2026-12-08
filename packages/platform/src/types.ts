@@ -1,4 +1,4 @@
-import type { AppResult } from '@app/shared';
+import type { AppResult, DnsResolver, DnsSettings } from '@app/shared';
 import type { RendererImportReport } from './ipc-schemas.js';
 
 export type PlatformRuntime = 'web' | 'pwa' | 'electron' | 'unknown';
@@ -26,6 +26,24 @@ export interface PlatformNetworkFetchOptions {
    * main enforces the allowlist on every hop.
    */
   readonly providerId?: string;
+}
+
+export interface PlatformDnsState {
+  readonly resolver: DnsResolver;
+  readonly usingSystemFallback: boolean;
+}
+
+export interface PlatformDnsTarget {
+  readonly providerId: string;
+  readonly hostname: string;
+}
+
+export interface PlatformDns {
+  setResolver(settings: DnsSettings): Promise<AppResult<PlatformDnsState>>;
+  /** An uncached lookup under Cloudflare, with the previous resolver restored after the test. */
+  tryCloudflare(target: PlatformDnsTarget): Promise<AppResult<boolean>>;
+  getState(): Promise<AppResult<PlatformDnsState>>;
+  onState(listener: (state: PlatformDnsState) => void): () => void;
 }
 
 /** What a refused browser request carried: provider API JSON or image bytes. */
@@ -297,6 +315,8 @@ export interface PlatformAdapter {
       options?: PlatformNetworkFetchOptions,
     ): Promise<AppResult<PlatformNetworkFetchResult | undefined>>;
   };
+  /** The browser controls its own DNS; only Electron exposes this capability. */
+  readonly dns?: PlatformDns;
   /**
    * The provider transport and its declared-host allowlist. On desktop this talks
    * to main, which owns the table and checks every hop; on web the page keeps the
@@ -392,6 +412,7 @@ export interface DesktopPlatformBridge {
   diagnosticsGetSnapshot: () => Promise<AppResult<PlatformDiagnosticsSnapshot>>;
   localServiceGetInfo: () => Promise<AppResult<LocalServiceInfo>>;
   networkFetchBytes: (url: string) => Promise<AppResult<PlatformNetworkFetchResult | undefined>>;
+  readonly networkDns?: PlatformDns;
   providerNetworkReplace: (
     providers: readonly ProviderNetworkRegistration[],
     revision: number,

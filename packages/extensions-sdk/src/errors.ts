@@ -33,7 +33,13 @@ function urlDetails(
  * diagnostic (a Node errno, the checked address, a rate-limit horizon), never
  * credentials or caller-provided extras such as headers.
  */
-const DIAGNOSTIC_DETAIL_KEYS = new Set(['errno', 'address', 'retryAfterMs', 'status']);
+const DIAGNOSTIC_DETAIL_KEYS = new Set([
+  'errno',
+  'address',
+  'retryAfterMs',
+  'status',
+  'dnsHostname',
+]);
 
 /** Keeps only allowlisted, primitive diagnostic fields a typed failure already carried. */
 function safeDetails(

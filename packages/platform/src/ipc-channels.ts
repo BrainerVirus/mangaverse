@@ -16,6 +16,9 @@ export const PLATFORM_IPC = {
   DIAGNOSTICS_GET: 'platform:diagnostics:get',
   LOCAL_SERVICE_GET_INFO: 'platform:local-service:get-info',
   NETWORK_FETCH_BYTES: 'platform:network:fetch-bytes',
+  NETWORK_DNS_SET: 'platform:network:dns:set',
+  NETWORK_DNS_TRY_CLOUDFLARE: 'platform:network:dns:try-cloudflare',
+  NETWORK_DNS_GET_STATE: 'platform:network:dns:get-state',
   PROVIDER_NETWORK_REPLACE: 'platform:provider-network:replace',
   PROVIDER_NETWORK_REVOKE: 'platform:provider-network:revoke',
   PROVIDER_NETWORK_NEXT_REVISION: 'platform:provider-network:next-revision',
@@ -46,6 +49,9 @@ export const UPDATE_AVAILABLE_IPC = 'platform:update:available' as const;
 
 /** Main→renderer: the update state changed. Also an event, so also outside `PlatformIpcChannel`. */
 export const UPDATE_STATE_IPC = 'platform:update:state' as const;
+
+/** Main→renderer: the selected resolver was applied or fell back to system DNS. */
+export const NETWORK_DNS_STATE_IPC = 'platform:network:dns:state' as const;
 
 /** Main→renderer: the window entered or left fullscreen. An event, so outside `PlatformIpcChannel`. */
 export const WINDOW_CHROME_IPC = 'platform:window-chrome:changed' as const;
