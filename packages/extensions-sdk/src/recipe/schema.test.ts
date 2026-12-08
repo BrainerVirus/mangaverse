@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RECIPE_ERROR_CODES } from './errors';
+import { RECIPE_LIMITS } from './constants';
 import { isRecipeDocument, parseRecipeDocument, validateRecipeDocument } from './schema';
 import { loadJson } from './__tests__/support';
 
@@ -303,6 +304,26 @@ describe('recipe schema', () => {
     };
     expect(expectInvalid(recipe, 'operations.search.map.title.template')).toBe(
       'operations.search.map.title.template',
+    );
+  });
+
+  it('rejects more context entries than the limit', () => {
+    const recipe = minimalRecipe();
+    const context: JsonObject = {};
+    for (let index = 0; index <= RECIPE_LIMITS.contextEntries; index += 1) {
+      context[`c${index}`] = 'json.data';
+    }
+    search(recipe)['context'] = context;
+    expect(expectInvalid(recipe, 'operations.search.context')).toBe('operations.search.context');
+  });
+
+  it('rejects a header value with a control character', () => {
+    const recipe = minimalRecipe();
+    (search(recipe)['request'] as JsonObject)['headers'] = {
+      'user-agent': 'MangaVerse\r\nX-Evil: 1',
+    };
+    expect(expectInvalid(recipe, 'operations.search.request.headers.user-agent')).toBe(
+      'operations.search.request.headers.user-agent',
     );
   });
 

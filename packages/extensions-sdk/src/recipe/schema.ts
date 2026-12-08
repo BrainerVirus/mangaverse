@@ -205,11 +205,25 @@ const headersSchema = z
   .record(z.string(), z.string().max(RECIPE_LIMITS.headerLength))
   .superRefine((headers, ctx) => {
     const allowed: readonly string[] = RECIPE_ALLOWED_HEADERS;
-    for (const name of Object.keys(headers)) {
+    for (const [name, value] of Object.entries(headers)) {
       if (!allowed.includes(name.toLowerCase())) {
         ctx.addIssue({
           code: 'custom',
           message: `header is not allowed; use one of: ${RECIPE_ALLOWED_HEADERS.join(', ')}`,
+          path: [name],
+        });
+      }
+      // A CR/LF or other control character would let a value forge header lines
+      // in any transport that does not reject it itself.
+      let hasControl = false;
+      for (let index = 0; index < value.length; index += 1) {
+        const code = value.charCodeAt(index);
+        if (code < 0x20 || code === 0x7f) hasControl = true;
+      }
+      if (hasControl) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'header value must not contain control characters',
           path: [name],
         });
       }
@@ -297,7 +311,12 @@ const jsonOperationSchema = z.strictObject({
   response: z.literal('json'),
   ...operationBaseFields,
   items: rootPathSchema,
-  context: z.record(contextNameSchema, rootPathSchema).optional(),
+  context: z
+    .record(contextNameSchema, rootPathSchema)
+    .refine((value) => Object.keys(value).length <= RECIPE_LIMITS.contextEntries, {
+      message: `context has more than ${RECIPE_LIMITS.contextEntries} entries`,
+    })
+    .optional(),
   map: z.record(z.string(), jsonMapValueSchema),
 });
 

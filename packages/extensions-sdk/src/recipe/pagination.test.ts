@@ -113,6 +113,30 @@ describe('recipe pagination', () => {
     expect(result.result.value.hasMore).toBe(true);
   });
 
+  it('derives the offset from the limit default the request actually sends', async () => {
+    const recipe = pageRecipe({
+      url: 'https://api.example.com/search?page={page}&limit={limit}&offset={offset}',
+      params: {
+        ...PAGE_PARAMS,
+        limit: { type: 'integer', min: 1, default: 100 },
+        offset: { type: 'integer', min: 0, default: 0 },
+      },
+      pagination: {
+        mode: 'offset',
+        pageParam: 'page',
+        limitParam: 'limit',
+        offsetParam: 'offset',
+        totalPath: 'json.total',
+      },
+    });
+    const body = JSON.stringify({ total: 250, data: [{ id: 'm1', title: 'T' }] });
+    // No explicit limit: the request sends the schema default (100), so page 2 starts at 100.
+    const result = await run(recipe, { page: 2 }, body);
+    expect(result.result.ok).toBe(true);
+    expect(result.stub.calls[0]?.url).toContain('limit=100');
+    expect(result.stub.calls[0]?.url).toContain('offset=100');
+  });
+
   it('derives hasMore from a cursor', async () => {
     const recipe = pageRecipe({
       url: 'https://api.example.com/search?cursor={cursor}',

@@ -650,8 +650,13 @@ function prepareParams(
   const candidates: Record<string, unknown> = { ...input };
   const pagination = op.pagination;
   if (pagination?.mode === 'offset') {
-    const page = readInteger(candidates[pagination.pageParam]) ?? 1;
-    const limit = readInteger(candidates[pagination.limitParam]) ?? 20;
+    // The offset is derived from the values the request will actually send, so a
+    // defaulted `limit` must be applied first: deriving it from a literal 20 while
+    // the request sends the schema's default (e.g. 100) overlaps page N with N-1.
+    const defaults = normalizeParamValues(op.request.params, { ...input });
+    if (!defaults.ok) return defaults;
+    const page = readInteger(defaults.value[pagination.pageParam]) ?? 1;
+    const limit = readInteger(defaults.value[pagination.limitParam]) ?? 20;
     candidates[pagination.offsetParam] = Math.max(0, (page - 1) * limit);
   }
   return normalizeParamValues(op.request.params, candidates);
