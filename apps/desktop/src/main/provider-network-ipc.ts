@@ -177,7 +177,22 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
         };
         return ok(value);
       },
-      (e: unknown) => err(networkErrorToAppError(e)),
+      (e: unknown) => {
+        const error = networkErrorToAppError(e);
+        if (
+          e instanceof NetworkFetchError &&
+          e.code === 'network.dns-failed' &&
+          e.url !== undefined
+        ) {
+          // A Cloudflare trial needs the host that failed (including after a redirect),
+          // never the URL path, query, or provider-supplied error text.
+          const dnsHostname = URL.parse(e.url)?.hostname.replace(/\.$/, '');
+          if (dnsHostname !== undefined) {
+            return err({ ...error, details: { ...error.details, dnsHostname } });
+          }
+        }
+        return err(error);
+      },
     );
   });
 

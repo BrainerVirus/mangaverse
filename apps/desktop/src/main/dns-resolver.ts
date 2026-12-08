@@ -2,8 +2,7 @@
  * Adapts Electron's host resolver to the address list the transport validates.
  *
  * Electron's `net.resolveHost` resolves through the app's configured host
- * resolver (the system resolver today, secure DNS once `configureHostResolver`
- * is used), so the private-address check and the pinned connection share one
+ * resolver, so the private-address check and the pinned connection share one
  * resolution path. Resolving with `node:dns/promises` here would let the check
  * and the socket disagree once a custom resolver is selected, so production
  * never falls back to it.
@@ -23,7 +22,10 @@ interface HostResolution {
 }
 
 /** The subset of `net.resolveHost` this adapter needs. */
-export type ResolveHost = (hostname: string) => Promise<HostResolution>;
+export type ResolveHost = (
+  hostname: string,
+  options?: { cacheUsage: 'disallowed' },
+) => Promise<HostResolution>;
 
 /**
  * Map Electron's endpoints to the deduplicated `readonly string[]` the transport
@@ -32,9 +34,11 @@ export type ResolveHost = (hostname: string) => Promise<HostResolution>;
  */
 export function createHostAddressResolver(
   resolveHost: ResolveHost,
-): (hostname: string) => Promise<readonly string[]> {
-  return async (hostname) => {
-    const { endpoints } = await resolveHost(hostname);
+): (hostname: string, options?: { cacheUsage: 'disallowed' }) => Promise<readonly string[]> {
+  return async (hostname, options) => {
+    const { endpoints } = await (options === undefined
+      ? resolveHost(hostname)
+      : resolveHost(hostname, options));
     const seen = new Set<string>();
     const addresses: string[] = [];
     for (const endpoint of endpoints) {
