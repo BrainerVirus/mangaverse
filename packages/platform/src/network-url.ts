@@ -33,20 +33,20 @@ function isBlockedIpv4([a, b, c]: Ipv4): boolean {
 }
 
 function isBlockedIpv6(value: string): boolean {
-  const address = value.toLowerCase();
+  // Normalize valid IPv6 using the URL parser (including mixed dotted/hex forms).
+  // Socket addresses may carry a zone; the zone doesn't change the address range.
+  const literal = value.replace(/%[0-9a-z_.~-]+$/i, '');
+  if (!/^[0-9a-f:.]+$/i.test(literal)) return false;
+  const address = URL.parse(`http://[${literal}]/`)?.hostname.slice(1, -1);
+  if (address === undefined) return false;
   if (address === '::' || address === '::1') return true;
 
-  // IPv4-mapped forms: `::ffff:127.0.0.1` and `::ffff:7f00:1`.
-  const mapped = /^::ffff:(.+)$/.exec(address);
-  if (mapped?.[1] !== undefined) {
-    const dotted = parseIpv4(mapped[1]);
-    if (dotted !== null) return isBlockedIpv4(dotted);
-    const hextets = mapped[1].split(':');
-    const hi = Number.parseInt(hextets[0] ?? '', 16);
-    const lo = Number.parseInt(hextets[1] ?? '', 16);
-    if (hextets.length === 2 && Number.isInteger(hi) && Number.isInteger(lo)) {
-      return isBlockedIpv4([(hi >> 8) & 0xff, hi & 0xff, (lo >> 8) & 0xff, lo & 0xff]);
-    }
+  // Mapped, compatible, and well-known NAT64 forms embed IPv4 in their last 32 bits.
+  const embedded = /^(?:::ffff:|64:ff9b::|::)(?:([0-9a-f]+):)?([0-9a-f]+)$/.exec(address);
+  if (embedded !== null) {
+    const hi = Number.parseInt(embedded[1] ?? '0', 16);
+    const lo = Number.parseInt(embedded[2]!, 16);
+    return isBlockedIpv4([hi >> 8, hi & 0xff, lo >> 8, lo & 0xff]);
   }
 
   const first = Number.parseInt(address.split(':')[0] ?? '', 16);
