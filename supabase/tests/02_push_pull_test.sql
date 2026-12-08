@@ -59,6 +59,23 @@ select is(
 truncate push_result;
 insert into push_result
 select sync.push($json$[{
+  "user_id": "22222222-2222-4222-8222-222222222222",
+  "collection": "library_entries",
+  "record_key": "spoofed-owner",
+  "hlc": "0000000000000009-000000",
+  "device_id": "10000000-0000-4000-8000-000000000001",
+  "payload": {"v": "spoof"}
+}]$json$::jsonb);
+select is(
+  (select user_id from sync.records where user_id = auth.uid()
+    and collection = 'library_entries' and record_key = 'spoofed-owner'),
+  auth.uid(),
+  'push ignores a client-supplied user_id and writes under the caller'
+);
+
+truncate push_result;
+insert into push_result
+select sync.push($json$[{
   "collection": "library_entries",
   "record_key": "a-record",
   "hlc": "0000000000000002-000000",
