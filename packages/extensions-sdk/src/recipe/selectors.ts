@@ -12,22 +12,22 @@ import { RECIPE_LIMITS } from './constants.js';
  * `[attr*=value]`, `[attr^=value]`, `[attr$=value]`, comma groups, descendant
  * (space) and child (`>`) combinators.
  */
-export type AttributeOperator = 'exists' | 'equals' | 'contains' | 'startsWith' | 'endsWith';
+type AttributeOperator = 'exists' | 'equals' | 'contains' | 'startsWith' | 'endsWith';
 
-export interface AttributeSelector {
+interface AttributeSelector {
   readonly name: string;
   readonly operator: AttributeOperator;
   readonly value?: string;
 }
 
-export interface CompoundSelector {
+interface CompoundSelector {
   readonly tag: string | null;
   readonly id: string | null;
   readonly classes: readonly string[];
   readonly attributes: readonly AttributeSelector[];
 }
 
-export type SelectorCombinator = 'descendant' | 'child';
+type SelectorCombinator = 'descendant' | 'child';
 
 export interface SelectorGroup {
   readonly compounds: readonly CompoundSelector[];

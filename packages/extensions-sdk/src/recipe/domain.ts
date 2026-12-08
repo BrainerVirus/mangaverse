@@ -26,7 +26,7 @@ function isAsciiLabel(label: string): boolean {
  * `co.uk` or a special-use name such as `localhost` (`tldts` supplies the
  * public-suffix data; the package is already in the workspace lockfile).
  */
-export function isPublicHostname(raw: string): boolean {
+function isPublicHostname(raw: string): boolean {
   if (raw.length === 0 || raw.length > 253) return false;
   if (raw.endsWith('.')) return false;
   const labels = raw.split('.');

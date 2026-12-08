@@ -10,7 +10,7 @@ export type PathStep =
   | { readonly kind: 'index'; readonly index: number }
   | { readonly kind: 'flatten' };
 
-export type PathParseFailure = {
+type PathParseFailure = {
   readonly ok: false;
   readonly reason: 'syntax' | 'root' | 'too_long';
   readonly at: number;

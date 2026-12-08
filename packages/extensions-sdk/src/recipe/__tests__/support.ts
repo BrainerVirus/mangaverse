@@ -15,7 +15,7 @@ export function loadJson(relativePath: string): unknown {
   return JSON.parse(loadText(relativePath)) as unknown;
 }
 
-export interface RecordedResponse {
+interface RecordedResponse {
   readonly body: string;
   readonly status?: number;
   readonly headers?: Readonly<Record<string, string>>;

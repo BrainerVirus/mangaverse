@@ -6,7 +6,7 @@
  * This parser is iterative in grammar, bounded by the response size and the
  * container depth limit, and returns a Result instead of throwing.
  */
-export interface JsonParseFailure {
+interface JsonParseFailure {
   readonly ok: false;
   readonly reason: 'invalid' | 'too_large';
   readonly offset: number;

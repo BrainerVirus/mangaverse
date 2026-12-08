@@ -460,7 +460,7 @@ const operationsSchema = z.strictObject({
   pages: operationSchema.optional(),
 });
 
-export const recipeDocumentSchema = z
+const recipeDocumentSchema = z
   .strictObject({
     schemaVersion: z.literal(RECIPE_SCHEMA_VERSION, {
       error: `schemaVersion must be ${RECIPE_SCHEMA_VERSION}`,
