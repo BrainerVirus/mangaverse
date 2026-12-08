@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- a desktop DNS resolver setting (system, Cloudflare, Google, Quad9 or custom DoH) with an automatic fallback to system DNS, and a Try Cloudflare DNS suggestion when a provider cannot be reached.
 - A nightly release channel (`nightly.yml`) with unique pre-release tags, installers, checksums
   and attestations. Stable remains a manual `vX.Y.Z` release.
 - Cross-platform install/update/uninstall scripts with one command contract: `install.sh` for
