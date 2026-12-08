@@ -9,6 +9,8 @@
  * union-find so identity A that shares a key with B, and B with C, collapses to one winner.
  */
 
+import { providerMappingKey } from './keys.js';
+
 export interface IdentityRow {
   readonly id: string;
 }
@@ -45,7 +47,7 @@ export interface IdentityMergePlan {
 }
 
 function mappingKey(mapping: MappingRow): string {
-  return `${mapping.providerId}\u0000${mapping.providerMangaId}`;
+  return providerMappingKey(mapping.providerId, mapping.providerMangaId);
 }
 
 /** "Lowest UUID" is a stable lexical comparison; UUIDs compare byte-for-byte. */
