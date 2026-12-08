@@ -34,6 +34,7 @@ export interface ExtensionsPageProps {
   isError: boolean;
   onOpenProvider: (providerId: string) => void;
   onInstallProvider: () => void;
+  onInstallRecipe: () => void;
   onImportRegistry: () => void;
   onExportExtensions: () => void;
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
@@ -140,6 +141,10 @@ function ProviderCard({
                 <Badge variant="destructive">Unreachable</Badge>
               </output>
             )}
+            {provider.isRecipe ? <Badge variant="outline">Recipe</Badge> : null}
+            {provider.recipeWebBlocked ? (
+              <Badge variant="destructive">Unavailable on web</Badge>
+            ) : null}
           </div>
         </div>
       </CardHeader>
@@ -327,6 +332,7 @@ export function ExtensionsPage({
   isError,
   onOpenProvider,
   onInstallProvider,
+  onInstallRecipe,
   onImportRegistry,
   onExportExtensions,
   onToggleEnabled,
@@ -358,6 +364,9 @@ export function ExtensionsPage({
             <>
               <Button type="button" variant="outline" onClick={onImportRegistry}>
                 Import
+              </Button>
+              <Button type="button" variant="outline" onClick={onInstallRecipe}>
+                Install recipe
               </Button>
               <Button type="button" onClick={onInstallProvider}>
                 Install provider

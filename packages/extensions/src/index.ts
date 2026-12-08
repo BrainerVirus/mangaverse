@@ -19,6 +19,10 @@ export {
   InstallProviderDialog,
   type InstallProviderDialogProps,
 } from './components/InstallProviderDialog.js';
+export {
+  RecipeInstallDialog,
+  type RecipeInstallDialogProps,
+} from './components/RecipeInstallDialog.js';
 export { fetchExtensionsPage, demoInstallMetadata } from './fetch-extensions-page.js';
 export { fetchProviderDetail } from './fetch-provider-detail.js';
 export { fetchProviderUiInfo, type ProviderUiInfo } from './fetch-provider-ui-info.js';
@@ -64,6 +68,27 @@ export {
   transitionExtensionInstall,
 } from './install-provider.js';
 export type { ExtensionInstallSession } from './install-provider.js';
+export {
+  confirmRecipeInstall,
+  installedRecipe,
+  markProviderUnavailable,
+  prepareRecipeInstall,
+  prepareRecipeInstallFromUrl,
+  RECIPE_DEFAULT_RATE_LIMIT_RPM,
+  recipeChecksum,
+  type RecipeInstallReview,
+} from './core/index.js';
+export {
+  createRecipeProvider,
+  isRecipeStructuralFailure,
+  type CreateRecipeProviderOptions,
+} from './recipe-provider.js';
+export {
+  createRecipeIdentityMapping,
+  parseRecipeAppMangaId,
+  toRecipeAppMangaId,
+  type RecipeIdentityMapping,
+} from './recipe-identity.js';
 export { extensionsQueryKeys } from './query-keys.js';
 export type {
   ExtensionsPageData,

@@ -50,6 +50,7 @@ export {
   enableInstalledProvider,
   listInstalledProviders,
   markProviderBroken,
+  markProviderUnavailable,
   uninstallInstalledProvider,
   updateInstalledProviderManifest,
 } from './providers-ops.js';
@@ -91,3 +92,22 @@ export type {
   ProviderUpdateDependencies,
   ProviderUpdateStatus,
 } from './update-check.js';
+export {
+  RECIPE_DEFAULT_RATE_LIMIT_RPM,
+  buildRecipeUpdateDiff,
+  canonicalRecipeJson,
+  recipeChecksum,
+  recipeToManifest,
+} from './recipe-manifest.js';
+export type { RecipeUpdateDiff } from './recipe-manifest.js';
+export {
+  confirmRecipeInstall,
+  installedRecipe,
+  prepareRecipeInstall,
+  prepareRecipeInstallFromUrl,
+} from './recipe-install.js';
+export type {
+  RecipeInstallDependencies,
+  RecipeInstallInput,
+  RecipeInstallReview,
+} from './recipe-install.js';

@@ -15,6 +15,7 @@ import {
   ListRow,
 } from '@app/design-system';
 import type { ExtensionInstallPreview, ExtensionInstallSession } from '../core/index.js';
+import { ContentFlagsGrid } from './ContentFlagsGrid.js';
 
 export interface InstallProviderDialogProps {
   open: boolean;
@@ -89,19 +90,7 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
       </dl>
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Content flags</p>
-        <dl className="flex flex-wrap gap-2 text-sm">
-          {CONTENT_FLAGS.map((flag) => (
-            <ListRow
-              key={flag.key}
-              tone="outline"
-              padding="row"
-              className="flex items-center gap-2"
-            >
-              <dt>{flag.label}</dt>
-              <dd className="font-medium">{preview.contentFlags[flag.key] ? 'Yes' : 'No'}</dd>
-            </ListRow>
-          ))}
-        </dl>
+        <ContentFlagsGrid flags={preview.contentFlags} />
       </div>
       {matureFlags.length > 0 ? (
         <Alert variant="destructive">

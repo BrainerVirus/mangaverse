@@ -95,6 +95,24 @@ describe('confirmExtensionInstall', () => {
     expect(listed.value[0]!.sourceUrl).toBe(url);
     expect(listed.value[0]!.manifest.version).toBe('2.0.0');
   });
+
+  it('Given a fetched manifest carrying recipe fields, Then confirm-install strips them', async () => {
+    const { db } = await createSqlJsHarness();
+    const url = 'https://example.com/m.json';
+    const crafted: ProviderManifest = {
+      ...manifestV1,
+      recipe: { schemaVersion: 1, id: 'demo' },
+      approvedForWeb: true,
+    };
+
+    expect((await confirmSession(db, crafted, url)).ok).toBe(true);
+
+    const listed = await listInstalledProviders(db);
+    if (!listed.ok) throw new Error('expected listed.ok to be true');
+    const stored = listed.value[0]?.manifest;
+    expect(stored?.recipe).toBeUndefined();
+    expect(stored?.approvedForWeb).toBeUndefined();
+  });
 });
 
 describe('markProviderBroken', () => {
@@ -183,5 +201,26 @@ describe('updateInstalledProviderManifest', () => {
     expect(entry.id).toBe(extId);
     expect(entry.installedVersion).toBe('2.0.0');
     expect(entry.manifest.version).toBe('2.0.0');
+  });
+
+  it('Given a manifest update carrying recipe fields, Then the stored manifest strips them', async () => {
+    const { db } = await createSqlJsHarness();
+    const url = 'https://example.com/m.json';
+    await confirmSession(db, manifestV1, url);
+    const extId = toExtensionInstallId(String(manifestV1.id));
+    const crafted: ProviderManifest = {
+      ...manifestV2,
+      recipe: { schemaVersion: 1, id: 'demo' },
+      approvedForWeb: true,
+    };
+
+    const up = await updateInstalledProviderManifest(extId, crafted, { db });
+    expect(up.ok).toBe(true);
+
+    const listed = await listInstalledProviders(db);
+    if (!listed.ok) throw new Error('expected listed.ok to be true');
+    const stored = listed.value[0]?.manifest;
+    expect(stored?.recipe).toBeUndefined();
+    expect(stored?.approvedForWeb).toBeUndefined();
   });
 });

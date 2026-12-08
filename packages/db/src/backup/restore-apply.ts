@@ -20,6 +20,7 @@ import {
   validateBackupDocument,
   validateProviderManifest,
   validateReaderSettings,
+  withoutRecipeFields,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import {
@@ -321,11 +322,17 @@ function upsertInstalledExtensionSync(tx: AppDrizzleDb, metadata: ExtensionInsta
     throw new Error(manifestResult.error.message);
   }
 
+  // A backup is untrusted input. Recipe fields (the recipe document and the
+  // owner's web approval) are only ever written by the local recipe install
+  // flow, after review; a restored recipe record must be installed again
+  // through that flow, never enabled straight from a crafted backup.
+  const manifest = withoutRecipeFields(manifestResult.value);
+
   const now = new Date().toISOString();
   tx.insert(installedExtensions)
     .values({
       id: metadata.id,
-      manifestJson: manifestResult.value as unknown as Record<string, unknown>,
+      manifestJson: manifest as unknown as Record<string, unknown>,
       sourceUrl: metadata.sourceUrl,
       manifestUrl: metadata.manifestUrl,
       registryUrl: metadata.registryUrl,
@@ -341,7 +348,7 @@ function upsertInstalledExtensionSync(tx: AppDrizzleDb, metadata: ExtensionInsta
     .onConflictDoUpdate({
       target: installedExtensions.id,
       set: {
-        manifestJson: manifestResult.value as unknown as Record<string, unknown>,
+        manifestJson: manifest as unknown as Record<string, unknown>,
         sourceUrl: metadata.sourceUrl,
         manifestUrl: metadata.manifestUrl,
         registryUrl: metadata.registryUrl,

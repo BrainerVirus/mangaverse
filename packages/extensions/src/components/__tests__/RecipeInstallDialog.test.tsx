@@ -1,0 +1,119 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { RecipeInstallDialog } from '../RecipeInstallDialog.js';
+import type { RecipeInstallReview } from '../../core/index.js';
+
+const REVIEW: RecipeInstallReview = {
+  state: 'install',
+  recipe: { id: 'comick-recipe' } as RecipeInstallReview['recipe'],
+  providerId: 'comick-recipe',
+  name: 'Comick (recipe)',
+  version: '1.0.0',
+  previousVersion: null,
+  sourceUrl: 'https://comick.dev',
+  checksum: 'a'.repeat(64),
+  domains: ['api.comick.dev', 'meo.comick.pictures'],
+  languages: ['en'],
+  contentFlags: { nsfw: false, suggestive: true, violence: false },
+  capabilities: ['search'],
+  approvedForWeb: false,
+  update: null,
+};
+
+const UPDATE: RecipeInstallReview = {
+  ...REVIEW,
+  state: 'update',
+  version: '1.1.0',
+  previousVersion: '1.0.0',
+  update: {
+    changed: true,
+    version: { from: '1.0.0', to: '1.1.0' },
+    domainsAdded: ['cdn.comick.dev'],
+    domainsRemoved: [],
+    capabilitiesAdded: [],
+    capabilitiesRemoved: [],
+    languagesAdded: [],
+    languagesRemoved: [],
+    contentFlagChanges: [],
+    domainChange: true,
+  },
+};
+
+function noop() {}
+
+function renderDialog(overrides: Partial<Parameters<typeof RecipeInstallDialog>[0]> = {}) {
+  render(
+    <RecipeInstallDialog
+      open
+      onOpenChange={noop}
+      review={null}
+      isLoading={false}
+      errorMessage={null}
+      onReviewText={noop}
+      onReviewUrl={noop}
+      onReviewFile={noop}
+      onConfirm={noop}
+      onCancel={noop}
+      {...overrides}
+    />,
+  );
+}
+
+describe('RecipeInstallDialog', () => {
+  it('Given pasted JSON, When reviewed, Then the exact text reaches the prepare handler', async () => {
+    const user = userEvent.setup();
+    const onReviewText = vi.fn<() => void>();
+    renderDialog({ onReviewText });
+    const dialog = screen.getByTestId('recipe-install-dialog');
+    const textarea = dialog.querySelector('textarea')!;
+    await user.click(textarea);
+    await user.paste('{"schemaVersion":1}');
+    await user.click(screen.getByRole('button', { name: 'Review recipe' }));
+    expect(onReviewText).toHaveBeenCalledWith('{"schemaVersion":1}');
+  });
+
+  it('Given a valid recipe review, Then name, version, source, domains, languages and checksum show', () => {
+    renderDialog({ review: REVIEW });
+    const dialog = screen.getByTestId('recipe-install-dialog');
+    expect(dialog).toHaveTextContent('Comick (recipe)');
+    expect(dialog).toHaveTextContent('comick-recipe · v1.0.0');
+    expect(dialog).toHaveTextContent('https://comick.dev');
+    expect(dialog).toHaveTextContent('api.comick.dev');
+    expect(dialog).toHaveTextContent('en');
+    expect(screen.getByTestId('recipe-checksum')).toHaveTextContent('a'.repeat(64));
+    expect(screen.getByRole('button', { name: 'Confirm install' })).toBeEnabled();
+  });
+
+  it('Given confirmation, When web access is allowed, Then confirm carries the approval', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn<() => void>();
+    renderDialog({ review: REVIEW, onConfirm });
+    await user.click(screen.getByLabelText(/Allow this recipe to run on the web/));
+    await user.click(screen.getByRole('button', { name: 'Confirm install' }));
+    expect(onConfirm).toHaveBeenCalledWith(true);
+  });
+
+  it('Given an invalid recipe, Then the path-specific error shows and nothing is confirmable', () => {
+    renderDialog({ errorMessage: 'Recipe is invalid at operations.search.map.title: required' });
+    expect(screen.getByText(/Recipe is invalid at operations.search.map.title/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Confirm install' })).toBeNull();
+  });
+
+  it('Given an update with a new domain, Then the diff calls out the domain change before applying', () => {
+    renderDialog({ review: UPDATE });
+    expect(screen.getByTestId('recipe-update-diff')).toHaveTextContent('1.0.0 → 1.1.0');
+    expect(screen.getByTestId('recipe-update-diff')).toHaveTextContent('cdn.comick.dev');
+    expect(screen.getByText('Network domains changed')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Apply update' })).toBeEnabled();
+  });
+
+  it('Given an already approved recipe, Then an update review keeps the web approval ticked', () => {
+    renderDialog({ review: { ...UPDATE, approvedForWeb: true } });
+    expect(screen.getByLabelText(/Allow this recipe to run on the web/)).toBeChecked();
+  });
+});

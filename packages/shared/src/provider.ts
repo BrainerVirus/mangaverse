@@ -115,6 +115,19 @@ export interface ProviderManifest {
   readonly contentFlags: ProviderContentFlags;
   readonly checksum?: string;
   readonly signature?: string;
+  /**
+   * The validated recipe document for a recipe-backed provider (#218). A code
+   * provider never carries one. Stored with the install record so the app can
+   * rebuild the runtime binding from local data; the recipe schema itself lives
+   * in `@app/extensions-sdk` and is re-validated before any request.
+   */
+  readonly recipe?: Readonly<Record<string, unknown>>;
+  /**
+   * Owner approval to run this recipe on the web. Defaults to false (absent);
+   * Electron runs any installed recipe. This is a local metadata decision, not
+   * a signature: the checksum is integrity, not authenticity.
+   */
+  readonly approvedForWeb?: boolean;
 }
 
 export interface ProviderSettingsValues {
@@ -329,6 +342,8 @@ const providerManifestSchema = z.object(
     description: optionalText,
     checksum: optionalNonEmptyText,
     signature: optionalNonEmptyText,
+    recipe: z.record(z.string(), z.unknown()).exactOptional(),
+    approvedForWeb: z.boolean().exactOptional(),
   },
   { error: 'Manifest must be an object.' },
 );
@@ -392,7 +407,22 @@ export function validateProviderManifest(input: unknown): AppResult<ProviderMani
     contentFlags: data.contentFlags,
     ...(data.checksum !== undefined ? { checksum: data.checksum } : {}),
     ...(data.signature !== undefined ? { signature: data.signature } : {}),
+    ...(data.recipe !== undefined ? { recipe: data.recipe } : {}),
+    ...(data.approvedForWeb !== undefined ? { approvedForWeb: data.approvedForWeb } : {}),
   });
+}
+
+/**
+ * A manifest as fetched from a URL, with recipe fields removed. Recipe fields
+ * are only ever written by the local recipe install path; a remote manifest
+ * must not smuggle a recipe or self-approve itself for the web.
+ */
+export function withoutRecipeFields(manifest: ProviderManifest): ProviderManifest {
+  if (manifest.recipe === undefined && manifest.approvedForWeb === undefined) return manifest;
+  const { recipe, approvedForWeb, ...rest } = manifest;
+  void recipe;
+  void approvedForWeb;
+  return rest;
 }
 
 /** Domains a provider declares; empty means it may not use the network (fail closed). */

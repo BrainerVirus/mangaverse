@@ -12,6 +12,7 @@ import type { AppDrizzleDb } from '@app/db';
 import { loadDesktopDns, watchDesktopDns } from '@/features/settings';
 import { failureMessage } from '../lib/app-feedback.js';
 import { installFirstPartyProviders } from '../lib/first-party-providers.js';
+import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { startMangaRefreshQueue } from '../lib/manga-refresh-queue.js';
 import { syncProviderNetworkAllowlistReported } from '../lib/provider-allowlist-sync.js';
 import {
@@ -99,10 +100,12 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
         await loadDesktopDns(handle);
         try {
           await installFirstPartyProviders(handle);
+          // Recipe bindings are rebuilt from the install table before queries run.
+          await refreshRecipeProviderBindings(handle);
         } catch (seedError) {
           // oxlint-disable-next-line no-console -- ruling: web-console-diagnostics: a skipped seed is non-fatal and never reaches `errorMessage` or the UI, so this warn is the only signal that a bundled provider is missing.
           // react-doctor-disable-next-line eslint/no-console -- ruling: web-console-diagnostics: a skipped seed is non-fatal and never reaches `errorMessage` or the UI, so this warn is the only signal that a bundled provider is missing.
-          console.warn('[LocalDbProvider] First-party provider install skipped:', seedError);
+          console.warn('[LocalDbProvider] Provider seeding skipped:', seedError);
         }
         // Main needs the same domain table before the first provider request; a
         // failure is reported with a retry, and main stays fail-closed until then.

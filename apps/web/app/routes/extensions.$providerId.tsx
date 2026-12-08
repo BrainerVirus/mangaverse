@@ -21,7 +21,7 @@ import {
   revokeProviderNetworkAccess,
   syncProviderNetworkAllowlist,
 } from '../lib/provider-allowlist-sync.js';
-import { getProviderBinding } from '../lib/provider-registry.js';
+import { getProviderBinding, refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
 import {
   useProviderActivity,
@@ -90,6 +90,8 @@ function ProviderDetailRoute() {
         // Main loses access before the disable commits, or the disable fails.
         await revokeProviderNetworkAccess(providerId, commit);
       }
+      // The id lookups gate on the recipe binding's enabled state; refresh it now.
+      await refreshRecipeProviderBindings(db);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
@@ -135,6 +137,7 @@ function ProviderDetailRoute() {
           throw result.error;
         }
         await flushLocalDb();
+        await refreshRecipeProviderBindings(db);
       });
     },
     onSuccess: () => {

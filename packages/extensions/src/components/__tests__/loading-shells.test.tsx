@@ -17,6 +17,8 @@ const INSTALLED: InstalledProviderSummary = {
   capabilityCount: 2,
   languages: ['en'],
   sourceUrl: 'https://example.com',
+  isRecipe: false,
+  recipeWebBlocked: false,
 };
 
 function extensionsPage(props: Partial<Parameters<typeof ExtensionsPage>[0]>) {
@@ -27,6 +29,7 @@ function extensionsPage(props: Partial<Parameters<typeof ExtensionsPage>[0]>) {
       isError={false}
       onOpenProvider={noop}
       onInstallProvider={noop}
+      onInstallRecipe={noop}
       onImportRegistry={noop}
       onExportExtensions={noop}
       onToggleEnabled={noop}
