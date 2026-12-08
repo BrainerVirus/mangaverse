@@ -280,6 +280,33 @@ async function resolvePinnedAddress(
   return { address, family: isIP(address) === 6 ? 6 : 4 };
 }
 
+type LookupCallback = (
+  error: NodeJS.ErrnoException | null,
+  address: string | { address: string; family: number }[],
+  family?: number,
+) => void;
+
+type PinnedLookup = (
+  hostname: string,
+  options: { readonly all?: boolean },
+  callback: LookupCallback,
+) => void;
+
+/**
+ * A `lookup` that only ever answers the address the check approved, in both the
+ * legacy (`address`, `family`) and `all: true` (`[{ address, family }]`) shapes.
+ * The URL hostname is ignored, so a second DNS answer cannot move the socket.
+ */
+export function pinnedLookup(address: string, family: 4 | 6): PinnedLookup {
+  return (_hostname, options, callback) => {
+    if (options.all === true) {
+      callback(null, [{ address, family }]);
+      return;
+    }
+    callback(null, address, family);
+  };
+}
+
 /**
  * One connection to a validated address. The URL's hostname stays in the
  * request (Host header, TLS SNI and certificate checks) while `lookup` returns
@@ -301,22 +328,6 @@ export const nodeRequestHop: RequestHop = (hop) =>
     const hopTimeout = Math.min(HOP_TIMEOUT_MS, remaining);
     const isHttps = hop.url.protocol === 'https:';
     const hostname = hostnameOf(hop.url);
-
-    const lookup = ((
-      _hostname: string,
-      options: { readonly all?: boolean },
-      callback: (
-        error: NodeJS.ErrnoException | null,
-        address: string | { address: string; family: number }[],
-        family?: number,
-      ) => void,
-    ) => {
-      if (options.all === true) {
-        callback(null, [{ address: hop.address, family: hop.family }]);
-        return;
-      }
-      callback(null, hop.address, hop.family);
-    }) as never;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
@@ -352,7 +363,7 @@ export const nodeRequestHop: RequestHop = (hop) =>
             ? { 'content-length': String(Buffer.byteLength(hop.body)) }
             : {}),
         },
-        lookup: lookup as never,
+        lookup: pinnedLookup(hop.address, hop.family) as never,
         family: hop.family,
         agent: false,
         ...(isHttps ? { servername: hostname } : {}),
