@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "mangaupdates",
+  "name": "MangaUpdates",
+  "version": "1.0.0",
+  "source": "https://www.mangaupdates.com",
+  "domains": ["www.mangaupdates.com", "cdn.mangaupdates.com"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": true,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "detail"],
+  "operations": {
+    "search": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://www.mangaupdates.com/series?page={page}#q={query}",
+        "params": {
+          "query": { "type": "string", "required": false, "default": "", "maxLength": 200 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 }
+        }
+      },
+      "items": "div.col-12.col-lg-6.p-3.text",
+      "map": {
+        "mangaId": { "selector": "a[title=\"Series Info\"]", "attr": "href" },
+        "title": { "selector": "span.fw-bold", "transform": "decode-entities" },
+        "coverUrl": {
+          "selector": "img[alt=\"Series Image\"]",
+          "attr": "src",
+          "transform": "absolute-url"
+        }
+      },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page"
+      }
+    },
+    "detail": {
+      "response": "html",
+      "request": {
+        "method": "GET",
+        "url": "https://www.mangaupdates.com/series/{mangaId}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "items": "html",
+      "map": {
+        "mangaId": { "selector": "link[rel=\"canonical\"]", "attr": "href" },
+        "title": { "selector": "span.releasestitle", "transform": "trim" },
+        "description": {
+          "selector": "[data-cy=\"info-box-description\"]",
+          "transform": "strip-html"
+        },
+        "coverUrl": {
+          "selector": "[data-cy=\"info-box-image\"] img",
+          "attr": "src",
+          "transform": "absolute-url"
+        }
+      }
+    }
+  }
+}

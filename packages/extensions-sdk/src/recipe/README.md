@@ -221,11 +221,16 @@ Validation errors carry `details.path` (for example
   pagination, at-home pages with a template).
 - `examples/comick.recipe.json` — public Comick API (JSON, cover images on
   `meo.comick.pictures`).
+- `examples/mangaupdates.recipe.json` — live MangaUpdates HTML (series index and
+  series page; covers on `cdn.mangaupdates.com`). Search and detail only: the
+  fixture proves no chapters/pages.
 - `examples/html-fixture.recipe.json` — synthetic catalog proving CSS selection
   and all HTML transforms.
-- `fixtures/` — recorded MangaDex responses, recorded Comick-shaped responses
-  and the synthetic HTML document. Tests use the injected stub, never the
-  network.
+- `fixtures/` — recorded MangaDex responses, recorded Comick-shaped responses,
+  the synthetic HTML document, and two MangaUpdates pages recorded on
+  2026-12-08 (`https://www.mangaupdates.com/series`, HTTP 200, first four cards;
+  `https://www.mangaupdates.com/series/uikn3xv/villain-to-kill`, HTTP 200,
+  mapped fields). Tests use the injected stub, never the network.
 
 ## Limitations (what #218 still needs)
 
@@ -237,5 +242,13 @@ Validation errors carry `details.path` (for example
 - A recipe can select one title and a flat tag list. Locale fallback is a
   normalization rule (`en`, then the first string), so alt titles and
   relationship filters (MangaDex cover art) are not expressible yet.
+- MangaUpdates' text search form posts to `/site/search/result`, which
+  `robots.txt` disallows, and `/series?search=` returned HTTP 429 to this
+  fixture recording. The recipe therefore maps the public `/series` index and
+  carries `query` in the URL fragment, where it is accepted for contract
+  compatibility but never sent. Search returns the full series URL as
+  `providerMangaId`; the detail route takes the short id (`/series/{shortId}`),
+  so the adapter must split the first path segment. A `path-segment` transform
+  would close that gap in a later format version.
 - Anti-bot pages, login and rate limiting belong to the transport/gate, not the
   engine.
