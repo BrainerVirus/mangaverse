@@ -44,3 +44,42 @@ export type { CreateMockProviderOptions } from './mock-provider.js';
 export { runProviderContractTests } from './contract-tests.js';
 export type { ProviderContractTestResult } from './contract-tests.js';
 export { validateRemoteManifestUrlForFetch } from './manifest-url.js';
+export {
+  RECIPE_ALLOWED_HEADERS,
+  RECIPE_DEFAULT_TIMEOUT_MS,
+  RECIPE_ERROR_CODES,
+  RECIPE_LIMITS,
+  RECIPE_MAP_FIELDS,
+  RECIPE_MAX_TIMEOUT_MS,
+  RECIPE_OPERATIONS,
+  RECIPE_PARAM_TYPES,
+  RECIPE_RESPONSE_FORMATS,
+  RECIPE_SCHEMA_VERSION,
+  RECIPE_TRANSFORMS,
+  isRecipeDocument,
+  parseRecipeDocument,
+  runRecipeOperation,
+  validateRecipeDocument,
+} from './recipe/index.js';
+export type {
+  Recipe,
+  RecipeAllowedHeader,
+  RecipeChaptersParams,
+  RecipeDetailParams,
+  RecipeEngineDeps,
+  RecipeErrorCode,
+  RecipeErrorDetails,
+  RecipeHtmlMapEntry,
+  RecipeMapEntry,
+  RecipeOperation,
+  RecipeOperationName,
+  RecipeOperationResultMap,
+  RecipePagesParams,
+  RecipePagination,
+  RecipeParamSpec,
+  RecipeParamType,
+  RecipeRequest,
+  RecipeResponseFormat,
+  RecipeSearchParams,
+  RecipeTransformName,
+} from './recipe/index.js';

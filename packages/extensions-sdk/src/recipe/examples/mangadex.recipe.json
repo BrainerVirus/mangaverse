@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "mangadex-recipe",
+  "name": "MangaDex (recipe)",
+  "version": "1.0.0",
+  "source": "https://mangadex.org",
+  "domains": ["api.mangadex.org", "uploads.mangadex.org", "*.mangadex.network"],
+  "languages": ["en"],
+  "contentFlags": {
+    "nsfw": true,
+    "suggestive": true,
+    "violence": true
+  },
+  "capabilities": ["search", "detail", "chapters", "pages"],
+  "operations": {
+    "search": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.mangadex.org/manga?limit={limit}&offset={offset}&title={query}&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive",
+        "params": {
+          "query": { "type": "string", "required": false, "default": "", "maxLength": 200 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 20 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 },
+          "offset": { "type": "integer", "min": 0, "max": 1000000, "default": 0 }
+        }
+      },
+      "items": "json.data[]",
+      "map": {
+        "mangaId": "id",
+        "title": "attributes.title"
+      },
+      "pagination": {
+        "mode": "offset",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "offsetParam": "offset",
+        "totalPath": "json.total"
+      }
+    },
+    "detail": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.mangadex.org/manga/{mangaId}?includes[]=cover_art&includes[]=author&includes[]=artist",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      },
+      "items": "json.data",
+      "map": {
+        "mangaId": "id",
+        "title": "attributes.title",
+        "description": "attributes.description",
+        "contentRating": "attributes.contentRating",
+        "tags": "attributes.tags[].attributes.name"
+      }
+    },
+    "chapters": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.mangadex.org/manga/{mangaId}/feed?limit={limit}&offset={offset}&order[chapter]=asc&translatedLanguage[]=en",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 100 },
+          "page": { "type": "integer", "min": 1, "max": 10000, "default": 1 },
+          "offset": { "type": "integer", "min": 0, "max": 1000000, "default": 0 }
+        }
+      },
+      "items": "json.data[]",
+      "map": {
+        "chapterId": "id",
+        "title": "attributes.title",
+        "index": { "path": "attributes.chapter", "transform": "number" },
+        "publishedAt": { "path": "attributes.publishAt", "transform": "date-iso" }
+      },
+      "pagination": {
+        "mode": "offset",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "offsetParam": "offset"
+      }
+    },
+    "pages": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.mangadex.org/at-home/server/{chapterId}",
+        "params": {
+          "chapterId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      },
+      "items": "json.chapter.dataSaver[]",
+      "context": {
+        "baseUrl": "json.baseUrl",
+        "hash": "json.chapter.hash"
+      },
+      "map": {
+        "imageUrl": {
+          "template": "{baseUrl}/data-saver/{hash}/{item}",
+          "transform": "absolute-url"
+        }
+      }
+    }
+  }
+}
