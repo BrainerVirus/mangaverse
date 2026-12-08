@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { toChapterId, toProviderMappingId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
-import { libraryEntries, mangaProviderMappings } from '../schema.js';
+import { libraryEntries, mangaProviderMappings, syncOutbox } from '../schema.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
-import { addLibraryEntry, getLibraryEntryForManga } from './library.js';
+import {
+  addLibraryEntry,
+  getLibraryEntryForManga,
+  setLibraryEntryActiveProviderMapping,
+} from './library.js';
 import { getLibraryChapterStats, recomputeLibraryUnreadCounts } from './library-activity.js';
 import { upsertChapterReadState } from './read-state.js';
 import { upsertChapterWithPages } from './chapters.js';
+import { setSyncSession } from '../sync/local-state.js';
 
 async function setup() {
   const harness = await createSqlJsHarness();
@@ -126,5 +131,52 @@ describe('library chapter activity', () => {
     if (restored === undefined) throw new Error('missing entry');
     const unread = await recomputeLibraryUnreadCounts(db, [restored]);
     expect(unread.get(restored.id)).toBe(4);
+  });
+
+  it('re-queues the recomputed unread count inside the count transaction', async () => {
+    const { db, created } = await setup();
+    const secondMapping = toProviderMappingId('map-second-residual');
+    db.insert(mangaProviderMappings)
+      .values({
+        id: secondMapping,
+        mangaId: created.mangaId,
+        providerId: 'prov-b',
+        providerMangaId: 'activity-remote-b-residual',
+      })
+      .run();
+    for (const index of [1, 2, 3]) {
+      await upsertChapterWithPages(db, {
+        chapterId: toChapterId(`first-${index}`),
+        mangaId: created.mangaId,
+        providerMappingId: created.mappingId,
+        title: `First ${index}`,
+        index,
+        pages: [],
+      });
+    }
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('second-only'),
+      mangaId: created.mangaId,
+      providerMappingId: secondMapping,
+      title: 'Second only',
+      index: 1,
+      pages: [],
+    });
+    const entry = await getLibraryEntryForManga(db, created.mangaId);
+    if (entry === undefined) throw new Error('missing entry');
+
+    // Sign in only for the switch, so the seeded library stays out of the outbox.
+    setSyncSession(db, {
+      accountId: '11111111-1111-4111-8111-111111111111',
+      deviceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      expectedGeneration: 0,
+    });
+    await setLibraryEntryActiveProviderMapping(db, entry.id, secondMapping);
+
+    const stored = db.select().from(libraryEntries).where(eq(libraryEntries.id, entry.id)).get();
+    expect(stored?.unreadCount).toBe(1);
+    const outbox = db.select().from(syncOutbox).all();
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]?.payloadJson).toMatchObject({ unreadCount: 1 });
   });
 });

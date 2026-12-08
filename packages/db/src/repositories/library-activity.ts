@@ -153,9 +153,17 @@ export async function getLibraryChapterStats(
  * A title with no local chapters keeps its stored count — a restored backup can
  * carry unread metadata before any provider chapter list is fetched.
  */
+/**
+ * Writes the recomputed unread counts. `afterWrite` runs inside the same transaction as
+ * the count update, so a caller can re-queue the row with the value that was actually
+ * stored. The recount itself must happen before the transaction (it spans chapters and
+ * read states and SQLite transaction callbacks are synchronous), but the write and any
+ * dependent bookkeeping commit together.
+ */
 export async function recomputeLibraryUnreadCounts(
   db: AppDrizzleDb,
   entries: readonly LibraryEntry[],
+  afterWrite?: (tx: AppDrizzleDb) => void,
 ): Promise<Map<LibraryEntryId, number>> {
   const stats = await getLibraryChapterStats(db, entries);
   const unread = new Map(
@@ -177,6 +185,7 @@ export async function recomputeLibraryUnreadCounts(
           .where(eq(libraryEntries.id, entry.id))
           .run();
       }
+      afterWrite?.(tx);
     });
   }
 
