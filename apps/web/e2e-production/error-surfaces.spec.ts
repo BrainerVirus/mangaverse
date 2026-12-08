@@ -100,8 +100,18 @@ test('Given provider failure, When Discover loads, Then an inline retry recovers
   // Discover keeps the page and fails the section, with its own Retry.
   const latestError = page.getByTestId('discover-section-latest-error');
   await expect(latestError).toBeVisible({ timeout: 30_000 });
+  // The cause copy, not provider text or the status, is what the user sees.
+  await expect(latestError).toContainText('The source had a problem.');
+  await expect(latestError).not.toContainText('503');
   await expect(page.locator('body')).not.toContainText('abc123');
   await expect(toasts(page)).toHaveCount(0);
+
+  // Copy details writes only the cause, code and status: never the URL or token.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await latestError.getByRole('button', { name: 'Copy details' }).click();
+  await expect(latestError.getByText('Copied')).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
 
   failing = false;
   await latestError.getByRole('button', { name: 'Retry' }).click();

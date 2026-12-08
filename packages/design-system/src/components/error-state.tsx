@@ -3,12 +3,24 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { StateFrame } from './state-frame.js';
 import { Button } from './ui/button.js';
 
+export interface ErrorStateDetailsAction {
+  /** Plain words, e.g. "Copy details". */
+  label: string;
+  onClick: () => void;
+  /** Announced beside the buttons once the action ran; omitted while idle. */
+  status?: 'idle' | 'copied' | 'failed';
+  /** Shown after a failed copy so the user can select it by hand. Never a secret. */
+  fallbackText?: string;
+}
+
 export interface ErrorStateProps {
   title: string;
   message: string;
   providerName?: string;
   onRetry?: () => void;
   onBack?: () => void;
+  /** A secondary action such as copying a redacted failure summary. */
+  detailsAction?: ErrorStateDetailsAction;
 }
 
 /**
@@ -16,7 +28,14 @@ export interface ErrorStateProps {
  * so a second bordered wrapper would draw the same grouping twice (DESIGN.md §7.4,
  * feedback uses the shared StateFrame).
  */
-export function ErrorState({ title, message, providerName, onRetry, onBack }: ErrorStateProps) {
+export function ErrorState({
+  title,
+  message,
+  providerName,
+  onRetry,
+  onBack,
+  detailsAction,
+}: ErrorStateProps) {
   return (
     <StateFrame padding="page" align="center">
       <Alert variant="destructive" className="max-w-lg p-6">
@@ -27,12 +46,17 @@ export function ErrorState({ title, message, providerName, onRetry, onBack }: Er
           {message}
         </AlertDescription>
 
-        {(onBack || onRetry) && (
-          <div className="mt-6 flex justify-end gap-3">
+        {(onBack || onRetry || detailsAction) && (
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
             {onBack && (
               <Button variant="outline" onClick={onBack}>
                 <ArrowLeft />
                 Go Back
+              </Button>
+            )}
+            {detailsAction && (
+              <Button variant="outline" onClick={detailsAction.onClick}>
+                {detailsAction.label}
               </Button>
             )}
             {onRetry && (
@@ -40,6 +64,13 @@ export function ErrorState({ title, message, providerName, onRetry, onBack }: Er
                 <RefreshCw />
                 Retry
               </Button>
+            )}
+            {detailsAction?.status === 'copied' && <output>Copied</output>}
+            {detailsAction?.status === 'failed' && <output>Couldn’t copy</output>}
+            {detailsAction?.status === 'failed' && detailsAction.fallbackText !== undefined && (
+              <code className="type-body basis-full text-muted-foreground">
+                {detailsAction.fallbackText}
+              </code>
             )}
           </div>
         )}

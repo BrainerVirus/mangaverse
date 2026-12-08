@@ -13,7 +13,8 @@ import {
 import { removeSavedSearch, upsertSavedSearch } from '@/data/search-repository';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
-import { failureMessage } from '../lib/app-feedback.js';
+import { copyText } from '../lib/copy-details.js';
+import { describeProviderFailure } from '../lib/provider-failure.js';
 import {
   parseSearchRouteSearch,
   searchRouteSearchFromViewState,
@@ -149,13 +150,12 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   });
   const providerStatuses = activeProviders.map((provider, index) => {
     const query = providerQueries[index];
-    const error = query?.error;
     return {
       providerId: provider.providerId,
       label: provider.label,
       pending: query?.isFetching ?? false,
       ...(query?.isError === true
-        ? { error: failureMessage(error, 'Provider search failed.') }
+        ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
         : {}),
     };
   });
@@ -245,6 +245,7 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       showProviderErrors={showProviderErrors}
       explicitContent={explicitContent}
       onRetryProvider={handleRetryProvider}
+      onCopyDetails={copyText}
       onSaveSearch={(name) => void handleSaveSearch(name)}
       onApplySavedSearch={handleApplySavedSearch}
       onDeleteSavedSearch={(id) => void handleDeleteSavedSearch(id)}

@@ -3,7 +3,13 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { toMangaId, toProviderMappingId, type MangaIdentity } from '@app/shared';
+import {
+  toMangaId,
+  toProviderMappingId,
+  type AppErrorKind,
+  type MangaIdentity,
+  type NetworkCause,
+} from '@app/shared';
 import { DiscoverPage } from './DiscoverPage.js';
 
 describe('DiscoverPage', () => {
@@ -45,7 +51,12 @@ function pageData(
     readonly id: string;
     readonly title: string;
     readonly status?: 'ok' | 'empty' | 'error' | 'loading';
-    readonly error?: { readonly kind: string; readonly message: string };
+    readonly error?: {
+      readonly kind: AppErrorKind;
+      readonly message: string;
+      readonly networkCause?: NetworkCause;
+      readonly details?: string;
+    };
     readonly results?: readonly MangaIdentity[];
   }[],
 ) {
@@ -106,6 +117,35 @@ describe('DiscoverPage failure surfaces', () => {
       }),
     );
     expect(onRetrySection).toHaveBeenCalledWith('popular');
+  });
+
+  it('Given a section fails with a network cause, Then it shows the copy and copies a redacted line', async () => {
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(true);
+    renderPage({
+      data: pageData([
+        {
+          id: 'popular',
+          title: 'Popular',
+          status: 'error',
+          error: {
+            kind: 'provider-unavailable',
+            message: 'The source had a problem.',
+            networkCause: 'server',
+            details: 'Cause: server error · Code: provider-unavailable · Status: 503',
+          },
+        },
+      ]),
+      onCopyDetails,
+    });
+
+    const alert = screen.getByTestId('discover-section-popular-error');
+    expect(alert).toHaveTextContent('The source had a problem.');
+    expect(alert).not.toHaveTextContent('503');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Copy details' }));
+    expect(onCopyDetails).toHaveBeenCalledWith(
+      'Cause: server error · Code: provider-unavailable · Status: 503',
+    );
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
   });
 
   it('Given a section is empty, Then it says so instead of disappearing', () => {

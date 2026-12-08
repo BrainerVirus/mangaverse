@@ -115,7 +115,7 @@ export type { ExpandableTextProps } from './components/expandable-text.js';
 export type { ListRowProps } from './components/list-row.js';
 export type { StateFrameProps } from './components/state-frame.js';
 export type { LoadingStateProps } from './components/loading-state.js';
-export type { ErrorStateProps } from './components/error-state.js';
+export type { ErrorStateDetailsAction, ErrorStateProps } from './components/error-state.js';
 export type { NotifyFailureInput } from './components/toast.js';
 export type { SettingsSectionProps } from './components/settings-section.js';
 export type { ThemeOptionProps } from './components/theme-option.js';

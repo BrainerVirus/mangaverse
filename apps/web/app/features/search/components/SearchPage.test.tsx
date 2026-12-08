@@ -170,6 +170,53 @@ describe('SearchPage', () => {
     expect(onRetryProvider).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the resolved cause copy, Retry and Copy details for a failed provider', async () => {
+    const user = userEvent.setup();
+    const onRetryProvider = vi.fn<(providerId: string) => void>();
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(true);
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            pending: false,
+            failure: {
+              kind: 'provider-unavailable',
+              message: 'The source had a problem.',
+              networkCause: 'server',
+              details: 'Cause: server error · Code: provider-unavailable · Status: 503',
+            },
+          },
+        ]}
+        onRetryProvider={onRetryProvider}
+        onCopyDetails={onCopyDetails}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Provider search unavailable');
+    expect(alert).toHaveTextContent('The source had a problem.');
+    expect(alert).not.toHaveTextContent('503');
+    expect(alert).not.toHaveTextContent('http');
+
+    await user.click(screen.getByRole('button', { name: 'Copy details' }));
+    expect(onCopyDetails).toHaveBeenCalledWith(
+      'Cause: server error · Code: provider-unavailable · Status: 503',
+    );
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    expect(onRetryProvider).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryProvider).toHaveBeenCalledWith('prov-a');
+  });
+
   it('keeps local results and shows a quiet provider notice when providers fail', () => {
     render(
       <SearchPage

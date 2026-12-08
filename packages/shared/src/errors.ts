@@ -18,9 +18,31 @@ export const APP_ERROR_KINDS = [
 
 export type AppErrorKind = (typeof APP_ERROR_KINDS)[number];
 
+/**
+ * Why a network call failed, in words the UI can show. Derived only from typed
+ * signals (a `network.*` code, a numeric status, `navigator.onLine`), never from
+ * provider text, so a hostname or token can never reach user copy through it.
+ */
+const NETWORK_CAUSES = [
+  'offline',
+  'dns',
+  'timeout',
+  'refused',
+  'reset',
+  'tls',
+  'rate-limited',
+  'server',
+  'blocked',
+  'unknown',
+] as const;
+
+export type NetworkCause = (typeof NETWORK_CAUSES)[number];
+
 export interface ClassifiedAppError extends AppError {
   readonly code: AppErrorKind;
   readonly retryable: boolean;
+  /** Present only when a typed network signal identified a cause. */
+  readonly networkCause?: NetworkCause;
 }
 
 export interface ClassifyAppErrorContext {
@@ -51,6 +73,23 @@ const MESSAGES: Readonly<Record<AppErrorKind, string>> = {
   'outcome-unknown':
     'The local library restarted, so this change may or may not have been saved. Check before doing it again.',
   unexpected: 'Something went wrong. Try again.',
+};
+
+/**
+ * Per-cause copy. It says what the user can try, never the host, path, errno or
+ * any provider text; `details` keeps the existing allowlisted diagnostics.
+ */
+const NETWORK_CAUSE_MESSAGES: Readonly<Record<NetworkCause, string>> = {
+  offline: "You're offline. Reconnect and try again.",
+  dns: "Can't reach the source. Your network or DNS may be blocking it.",
+  timeout: 'The source took too long to respond.',
+  refused: 'The connection was refused or dropped.',
+  reset: 'The connection was refused or dropped.',
+  tls: 'The secure connection failed.',
+  'rate-limited': 'The source is limiting requests. Wait a moment and try again.',
+  server: 'The source had a problem.',
+  blocked: 'This network is blocking the source.',
+  unknown: "The source isn't responding. Try again in a moment.",
 };
 
 /** The data host's `DATA_HOST_ERROR.crashed`; `@app/shared` cannot import `@app/db`. */
@@ -163,19 +202,94 @@ export function classifyAppError(
   const signals = readSignals(error);
   const isUserFacing = error instanceof UserFacingError;
   const kind = isUserFacing ? error.kind : kindOf(signals, context.online);
+  const networkCause = networkCauseOf(signals, context.online, kind);
   const fallback = kind === 'unexpected' ? context.fallbackMessage : undefined;
   const result: ClassifiedAppError = {
     code: kind,
-    message: isUserFacing ? error.message : (fallback ?? MESSAGES[kind]),
+    message: isUserFacing
+      ? error.message
+      : (fallback ??
+        (networkCause === undefined ? MESSAGES[kind] : NETWORK_CAUSE_MESSAGES[networkCause])),
     cause: error,
     retryable: kind !== 'not-found' && kind !== 'outcome-unknown',
+    ...(networkCause !== undefined ? { networkCause } : {}),
     ...(signals.providerId !== undefined ? { providerId: signals.providerId } : {}),
   };
   classified.add(result);
   return result;
 }
 
-/** A cancelled request is not a failure: nobody should be told about it. */
+const CAUSE_LABELS: Readonly<Record<NetworkCause, string>> = {
+  offline: 'offline',
+  dns: 'dns',
+  timeout: 'timeout',
+  refused: 'refused',
+  reset: 'connection reset',
+  tls: 'tls',
+  'rate-limited': 'rate limited',
+  server: 'server error',
+  blocked: 'blocked',
+  unknown: 'unknown',
+};
+
+/**
+ * A short line for a Copy details control: the cause, the classified code and a
+ * status when the failure carried one. Built only from classified fields, so a
+ * URL, token, errno or raw provider text cannot be copied through it.
+ */
+export function redactedFailureSummary(failure: ClassifiedAppError): string {
+  const parts = [
+    `Cause: ${failure.networkCause === undefined ? 'unknown' : CAUSE_LABELS[failure.networkCause]}`,
+    `Code: ${failure.code}`,
+  ];
+  const { status } = readSignals(failure.cause);
+  if (status !== undefined) parts.push(`Status: ${status}`);
+  return parts.join(' · ');
+}
+
+/** The typed transport codes main maps each socket/DNS/TLS failure to. */
+const NETWORK_CODE_CAUSES: Readonly<Record<string, NetworkCause>> = {
+  'network.dns-failed': 'dns',
+  'network.timeout': 'timeout',
+  'network.connect-refused': 'refused',
+  'network.reset': 'reset',
+  'network.tls': 'tls',
+  'network.blocked-address': 'blocked',
+  'network.blocked-url': 'blocked',
+};
+
+/**
+ * A network cause needs a typed signal: a `network.*` code, a status from
+ * `details`, or an offline browser. Provider text never decides it.
+ */
+function networkCauseOf(
+  signals: FailureSignals,
+  online: boolean | undefined,
+  kind: AppErrorKind,
+): NetworkCause | undefined {
+  const { codes, status } = signals;
+  const networkKind =
+    kind === 'offline' || kind === 'provider-unavailable' || kind === 'rate-limited';
+  // Only a failure the classifier already called network/provider-ish has a cause;
+  // a 404 that arrived as `network.http-status` stays "not found", not "unknown".
+  if (!networkKind) return undefined;
+  // Offline wins: the request never had a chance to reach the host.
+  if (online === false) return 'offline';
+  // A generic provider failure without a typed signal gets no invented cause.
+  if (!codes.some((code) => code.startsWith('network.')) && status === undefined) return undefined;
+  // The transport code is more specific than a status the provider attached.
+  for (const code of codes) {
+    const cause = NETWORK_CODE_CAUSES[code];
+    if (cause !== undefined) return cause;
+  }
+  if (status === 429) return 'rate-limited';
+  if (status === 403) return 'blocked';
+  if (status !== undefined && status >= 500) return 'server';
+  // A typed code we do not know, or `network.http-status` without a status.
+  return 'unknown';
+}
+
+/** A cancel is not a failure: nobody should be told about it. */
 export function isCancellationError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const name = field(error, 'name');

@@ -21,6 +21,8 @@ import {
   SelectValue,
 } from '@app/design-system';
 import type { SavedSearchEntry } from '@/data/search-repository';
+import { useCopyDetails } from '@/lib/copy-details.js';
+import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ContentRating, MangaId } from '@app/shared';
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -37,7 +39,7 @@ export interface SearchProviderStatus {
   readonly providerId: string;
   readonly label: string;
   readonly pending: boolean;
-  readonly error?: string;
+  readonly failure?: ProviderFailure;
 }
 
 export interface SearchPageProps {
@@ -55,6 +57,8 @@ export interface SearchPageProps {
   explicitContent?: boolean;
   /** Refetches only the named provider, so one failure never re-runs the rest. */
   onRetryProvider?: (providerId: string) => void;
+  /** Writes the redacted failure line; false when the clipboard refused. */
+  onCopyDetails?: (text: string) => Promise<boolean>;
   onSaveSearch?: (name: string) => void | Promise<void>;
   onApplySavedSearch?: (entry: SavedSearchEntry) => void;
   onDeleteSavedSearch?: (id: string) => void;
@@ -435,6 +439,7 @@ interface SettledSearchProps {
   readonly onOpenManga: (mangaId: MangaId) => void;
   readonly onBrowseProviders: (() => void) | undefined;
   readonly onRetryProvider: ((providerId: string) => void) | undefined;
+  readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   readonly viewState: SearchViewState;
   readonly data: SearchPageData | undefined;
 }
@@ -450,6 +455,7 @@ function SettledSearch({
   onOpenManga,
   onBrowseProviders,
   onRetryProvider,
+  onCopyDetails,
   viewState,
   data,
 }: SettledSearchProps) {
@@ -467,10 +473,18 @@ function SettledSearch({
     <>
       {/* Above the filters, so a phone sees the failure without scrolling past them. */}
       {providerFailed && hasResults ? (
-        <ProviderErrorNotice failedStatuses={failedStatuses} onRetryProvider={onRetryProvider} />
+        <ProviderErrorNotice
+          failedStatuses={failedStatuses}
+          onRetryProvider={onRetryProvider}
+          onCopyDetails={onCopyDetails}
+        />
       ) : null}
       {providerFailed && !hasResults ? (
-        <ProviderUnavailable failedStatuses={failedStatuses} onRetryProvider={onRetryProvider} />
+        <ProviderUnavailable
+          failedStatuses={failedStatuses}
+          onRetryProvider={onRetryProvider}
+          onCopyDetails={onCopyDetails}
+        />
       ) : null}
 
       {providers.length > 0 ? (
@@ -509,7 +523,18 @@ function statusesFor(
 ): readonly SearchProviderStatus[] {
   if (providerStatuses !== undefined) return providerStatuses;
   if (isError) {
-    return [{ providerId: 'provider', label: 'Provider', pending: false, error: 'unavailable' }];
+    return [
+      {
+        providerId: 'provider',
+        label: 'Provider',
+        pending: false,
+        failure: {
+          kind: 'provider-unavailable',
+          message: "The source isn't responding. Try again in a moment.",
+          details: 'Cause: unknown · Code: provider-unavailable',
+        },
+      },
+    ];
   }
   return isPending ? [{ providerId: 'provider', label: 'Provider', pending: true }] : [];
 }
@@ -536,6 +561,7 @@ export function SearchPage({
   onOpenManga,
   onBrowseProviders,
   onRetry,
+  onCopyDetails,
 }: SearchPageProps) {
   const results = data?.results ?? [];
   const filters = viewState.filters ?? {};
@@ -544,7 +570,9 @@ export function SearchPage({
 
   const statuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
   const pendingStatuses = statuses.filter((status) => status.pending);
-  const failedStatuses = statuses.filter((status) => !status.pending && status.error !== undefined);
+  const failedStatuses = statuses.filter(
+    (status) => !status.pending && status.failure !== undefined,
+  );
 
   return (
     <PageContainer>
@@ -606,6 +634,7 @@ export function SearchPage({
             onOpenManga={onOpenManga}
             onBrowseProviders={onBrowseProviders}
             onRetryProvider={onRetryProvider}
+            onCopyDetails={onCopyDetails}
             viewState={viewState}
             data={data}
           />
@@ -621,16 +650,36 @@ function ProviderPending() {
   return <output className="text-sm text-muted-foreground">Searching providers…</output>;
 }
 
+function failureMessageOf(status: SearchProviderStatus): string {
+  return status.failure?.message ?? 'Provider search failed.';
+}
+
+/** The redacted detail lines, de-duplicated, for one Copy details action. */
+function copyDetailsOf(statuses: readonly SearchProviderStatus[]): string {
+  const lines = statuses.flatMap((status) =>
+    status.failure === undefined ? [] : [status.failure.details],
+  );
+  return [...new Set(lines)].join('\n');
+}
+
 function ProviderErrorNotice({
   failedStatuses,
   onRetryProvider,
+  onCopyDetails,
 }: {
   failedStatuses: readonly SearchProviderStatus[];
   onRetryProvider: ((providerId: string) => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
 }) {
+  const { status, copy } = useCopyDetails(onCopyDetails);
+  const first = failedStatuses[0];
+
   return (
     <output className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-      <span>{PROVIDER_ERROR_TITLE}. Showing available results only.</span>
+      <span>
+        {PROVIDER_ERROR_TITLE}.{' '}
+        {first === undefined ? 'Provider search failed.' : failureMessageOf(first)}
+      </span>
       {failedStatuses.map((status) => (
         <span key={status.providerId} className="flex items-center gap-2">
           {failedStatuses.length > 1 ? <span>{status.label}</span> : null}
@@ -646,6 +695,18 @@ function ProviderErrorNotice({
           ) : null}
         </span>
       ))}
+      {onCopyDetails !== undefined ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => copy(copyDetailsOf(failedStatuses))}
+        >
+          Copy details
+        </Button>
+      ) : null}
+      {status === 'copied' ? <span>Copied</span> : null}
+      {status === 'failed' ? <span>Couldn’t copy</span> : null}
     </output>
   );
 }
@@ -653,24 +714,38 @@ function ProviderErrorNotice({
 function ProviderUnavailable({
   failedStatuses,
   onRetryProvider,
+  onCopyDetails,
 }: {
   failedStatuses: readonly SearchProviderStatus[];
   onRetryProvider: ((providerId: string) => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
 }) {
   const retry = (providerId: string) => () => onRetryProvider?.(providerId);
   const soleFailure = failedStatuses.length === 1 ? failedStatuses[0] : undefined;
+  const { status, copy } = useCopyDetails(onCopyDetails);
+  const details = copyDetailsOf(failedStatuses);
 
   return (
     <div role="alert">
       <ErrorState
         title={PROVIDER_ERROR_TITLE}
         message={
-          failedStatuses.length > 1
-            ? `Local results found no match and ${failedStatuses.length} providers failed. Try again in a moment.`
-            : 'Local results found no match and the provider search failed. Try again in a moment.'
+          soleFailure !== undefined
+            ? failureMessageOf(soleFailure)
+            : `Local results found no match and ${failedStatuses.length} providers failed.`
         }
         {...(onRetryProvider !== undefined && soleFailure !== undefined
           ? { onRetry: retry(soleFailure.providerId) }
+          : {})}
+        {...(onCopyDetails !== undefined
+          ? {
+              detailsAction: {
+                label: 'Copy details',
+                onClick: () => copy(details),
+                status,
+                fallbackText: details,
+              },
+            }
           : {})}
       />
       {failedStatuses.length > 1 && onRetryProvider !== undefined ? (

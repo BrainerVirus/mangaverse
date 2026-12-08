@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { z } from 'zod';
-import { classifyAppError } from '@app/shared';
+import { copyText } from '../lib/copy-details.js';
+import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { MangaIdentity } from '@app/shared';
 import {
@@ -123,39 +124,43 @@ function retryAfterMsOf(error: unknown): number | undefined {
  * one static sentence.
  */
 function describeSectionFailure(error: unknown, providerName: string): DiscoverSectionFailure {
-  const online =
-    typeof globalThis.navigator === 'undefined' ? undefined : globalThis.navigator.onLine;
-  const classified = classifyAppError(error, online === undefined ? {} : { online });
+  const failure = describeProviderFailure(error);
   const retryAfterMs = retryAfterMsOf(error);
   const message =
-    classified.code === 'rate-limited' && retryAfterMs !== undefined
+    failure.kind === 'rate-limited' && retryAfterMs !== undefined
       ? `${providerName} is limiting requests. Try again in ${Math.ceil(retryAfterMs / 1000)}s.`
-      : classified.message;
+      : failure.message;
   return {
-    kind: classified.code,
+    kind: failure.kind,
     message,
+    details: failure.details,
+    ...(failure.networkCause !== undefined ? { networkCause: failure.networkCause } : {}),
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
 }
 
 function describePageFailure(error: unknown): DiscoverPageFailure {
-  const online =
-    typeof globalThis.navigator === 'undefined' ? undefined : globalThis.navigator.onLine;
-  const classified = classifyAppError(error, online === undefined ? {} : { online });
-  if (classified.code === 'database') {
+  const failure = describeProviderFailure(error);
+  if (failure.kind === 'database') {
     return {
       kind: 'database',
       title: 'Could not open your library',
-      message: classified.message,
+      message: failure.message,
     };
   }
-  if (classified.code === 'offline') {
-    return { kind: 'provider', title: "You're offline", message: classified.message };
+  if (failure.kind === 'offline') {
+    return {
+      kind: 'provider',
+      title: "You're offline",
+      message: failure.message,
+      details: failure.details,
+    };
   }
   return {
     kind: 'provider',
     title: 'Could not load discover feed',
-    message: classified.message,
+    message: failure.message,
+    details: failure.details,
   };
 }
 
@@ -466,6 +471,7 @@ function DiscoverRoute() {
       onRetrySection={retrySection}
       onRetrySettings={() => void appSettingsQuery.refetch()}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
+      onCopyDetails={copyText}
       onRetry={() => {
         if (dbStatus === 'error') {
           retryDb();
