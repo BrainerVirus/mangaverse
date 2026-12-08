@@ -90,6 +90,8 @@ function ProviderDetailRoute() {
         // Main loses access before the disable commits, or the disable fails.
         await revokeProviderNetworkAccess(providerId, commit);
       }
+      // The id lookups gate on the recipe binding's enabled state; refresh it now.
+      await refreshRecipeProviderBindings(db);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });

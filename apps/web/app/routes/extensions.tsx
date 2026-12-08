@@ -34,6 +34,7 @@ import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js'
 import { actionFailureMessage } from '../lib/app-feedback.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
+import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { useProviderUnreachableMap } from '../lib/provider-reachability.js';
 import { useRecipeInstall } from '../lib/use-recipe-install.js';
 import {
@@ -433,6 +434,9 @@ function ExtensionsRoute() {
         // Main loses access before the disable commits, or the disable fails.
         await revokeProviderNetworkAccess(providerId, commit);
       }
+      // Detail/page id lookups consult the recipe binding's enabled state, so a
+      // toggle must be reflected before the next refresh or reader open.
+      await refreshRecipeProviderBindings(db);
     },
     onSettled: () => {
       setPendingProviderId(undefined);

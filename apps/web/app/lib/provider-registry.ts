@@ -131,6 +131,17 @@ const PROVIDER_BINDINGS: readonly ProviderAppBinding[] = [
  */
 const recipeBindings = new Map<string, ProviderAppBinding>();
 
+/**
+ * Install-time facts the generic binding does not carry: whether the user has
+ * the provider enabled, and the manifest that decides the web gate. Kept beside
+ * the binding so the id lookups below can stay synchronous.
+ */
+interface RecipeBindingState {
+  readonly enabled: boolean;
+  readonly manifest: ProviderManifest;
+}
+const recipeBindingStates = new Map<string, RecipeBindingState>();
+
 /** Electron runs any installed recipe; the web needs explicit owner approval. */
 export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
   if (manifest.recipe === undefined) return true;
@@ -143,12 +154,14 @@ export function registerInstalledRecipeProviders(
   installed: readonly ExtensionInstallMetadata[],
 ): void {
   recipeBindings.clear();
+  recipeBindingStates.clear();
   for (const entry of installed) {
     const recipe = installedRecipe(entry);
     if (recipe === null) continue;
     const providerId = String(entry.manifest.id);
     const identity = createRecipeIdentityMapping(providerId, entry.sourceUrl);
     const manifest = entry.manifest;
+    recipeBindingStates.set(providerId, { enabled: entry.enabled, manifest });
     recipeBindings.set(providerId, {
       providerId,
       createProvider: () =>
@@ -191,14 +204,36 @@ export function getProviderBinding(providerId: string): ProviderAppBinding | nul
   );
 }
 
-/** The binding that owns an app manga id, or null when no registered provider claims it. */
+/**
+ * The binding that owns an app manga id, or null when no enabled, runtime-allowed
+ * provider claims it. A disabled recipe, or an unapproved one on the web, owns
+ * nothing: detail refresh and page hydration must not reach it.
+ */
 export function getBindingForMangaId(mangaId: MangaId): ProviderAppBinding | null {
-  return PROVIDER_BINDINGS.find((binding) => binding.isAppMangaId(mangaId)) ?? null;
+  const bundled = PROVIDER_BINDINGS.find((binding) => binding.isAppMangaId(mangaId));
+  if (bundled !== undefined) return bundled;
+  return findRunnableRecipeBinding((binding) => binding.isAppMangaId(mangaId));
 }
 
-/** The binding that owns an app chapter id, or null when no registered provider claims it. */
+/** The binding that owns an app chapter id, under the same enable/runtime gate. */
 export function getBindingForChapterId(chapterId: ChapterId): ProviderAppBinding | null {
-  return PROVIDER_BINDINGS.find((binding) => binding.parseAppChapterId(chapterId) !== null) ?? null;
+  const bundled = PROVIDER_BINDINGS.find(
+    (binding) => binding.parseAppChapterId(chapterId) !== null,
+  );
+  if (bundled !== undefined) return bundled;
+  return findRunnableRecipeBinding((binding) => binding.parseAppChapterId(chapterId) !== null);
+}
+
+function findRunnableRecipeBinding(
+  owns: (binding: ProviderAppBinding) => boolean,
+): ProviderAppBinding | null {
+  for (const [providerId, binding] of recipeBindings) {
+    const state = recipeBindingStates.get(providerId);
+    if (state === undefined || !state.enabled) continue;
+    if (!canRunRecipeOnThisRuntime(state.manifest)) continue;
+    if (owns(binding)) return binding;
+  }
+  return null;
 }
 
 /** Reads the install table for a caller that resolves several providers at once. */

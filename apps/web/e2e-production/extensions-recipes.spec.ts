@@ -10,6 +10,9 @@ const recipeFixtures = new URL(
   import.meta.url,
 );
 const searchFixture = readFileSync(new URL('search.json', recipeFixtures), 'utf8');
+const detailFixture = readFileSync(new URL('detail.json', recipeFixtures), 'utf8');
+const chaptersFixture = readFileSync(new URL('chapters.json', recipeFixtures), 'utf8');
+const pagesFixture = readFileSync(new URL('pages.json', recipeFixtures), 'utf8');
 
 function recipeDocument(version: string, domains: readonly string[]): string {
   return JSON.stringify({
@@ -21,7 +24,7 @@ function recipeDocument(version: string, domains: readonly string[]): string {
     domains,
     languages: ['en'],
     contentFlags: { nsfw: false, suggestive: true, violence: false },
-    capabilities: ['search'],
+    capabilities: ['search', 'detail', 'chapters', 'pages'],
     operations: {
       search: {
         response: 'json',
@@ -43,19 +46,75 @@ function recipeDocument(version: string, domains: readonly string[]): string {
         },
         pagination: { mode: 'page', pageParam: 'page', limitParam: 'limit' },
       },
+      detail: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.comick.dev/comic/{mangaId}',
+          params: { mangaId: { type: 'string', minLength: 1, maxLength: 128 } },
+        },
+        baseUrl: 'https://meo.comick.pictures/',
+        items: 'json.comic',
+        map: {
+          mangaId: 'hid',
+          title: 'title',
+          description: 'desc',
+          coverUrl: { path: 'md_covers[0].b2key', transform: 'absolute-url' },
+          contentRating: 'content_rating',
+          tags: 'genres[].name',
+        },
+      },
+      chapters: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.comick.dev/comic/{mangaId}/chapters?lang=en&page={page}',
+          params: {
+            mangaId: { type: 'string', minLength: 1, maxLength: 128 },
+            page: { type: 'integer', min: 1, max: 10000, default: 1 },
+          },
+        },
+        items: 'json.chapters[]',
+        map: {
+          chapterId: 'hid',
+          title: { path: 'title', transform: 'trim' },
+          index: { path: 'chap', transform: 'number' },
+          publishedAt: { path: 'created_at', transform: 'date-iso' },
+        },
+        pagination: { mode: 'page', pageParam: 'page' },
+      },
+      pages: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.comick.dev/comic/{mangaId}/chapter/{chapterId}',
+          params: {
+            mangaId: { type: 'string', minLength: 1, maxLength: 128 },
+            chapterId: { type: 'string', minLength: 1, maxLength: 128 },
+          },
+        },
+        baseUrl: 'https://meo.comick.pictures/',
+        items: 'json.chapter.md_images[]',
+        map: { imageUrl: { path: 'b2key', transform: 'absolute-url' } },
+      },
     },
   });
 }
 
 async function mockComick(page: Page): Promise<void> {
-  await page.route('https://api.comick.dev/**', (route) =>
-    route.fulfill({
+  await page.route('https://api.comick.dev/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let body = searchFixture;
+    if (path.endsWith('/chapters')) body = chaptersFixture;
+    else if (path.includes('/chapter/')) body = pagesFixture;
+    else if (path.startsWith('/comic/')) body = detailFixture;
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: searchFixture,
-    }),
-  );
+      body,
+    });
+  });
   await page.route('https://meo.comick.pictures/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG }),
   );
@@ -102,6 +161,22 @@ test('Given a fixture recipe installed and approved on the web, When searched an
   await expect(page.getByRole('button', { name: 'Solo Leveling' }).first()).toBeVisible({
     timeout: 20_000,
   });
+
+  // The recipe title opens through its own detail and chapters (the registry
+  // lookups must resolve recipe bindings, not only bundled providers).
+  await page.getByRole('button', { name: 'Solo Leveling' }).first().click();
+  await expect(page).toHaveURL(/\/manga\/rcp-comick-recipe-/, { timeout: 30_000 });
+  await expect(page.getByText(/Ten years ago, the world was changed forever/)).toBeVisible({
+    timeout: 30_000,
+  });
+  const firstChapter = page.getByRole('button', { name: /The Beginning/ }).first();
+  await expect(firstChapter).toBeVisible({ timeout: 30_000 });
+
+  // Opening a chapter hydrates its pages through the recipe `pages` operation.
+  await firstChapter.click({ force: true });
+  await expect(page).toHaveURL(/\/reader\/rcp-comick-recipe-ch-/, { timeout: 30_000 });
+  await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('1 / 3')).toBeVisible({ timeout: 30_000 });
 
   // Update: new version adds a domain, so the review must call it out.
   await installRecipe(
