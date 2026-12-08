@@ -84,6 +84,22 @@ export function clampHlc(hlc: string, serverNowMs: number, maxAheadMs = HLC_MAX_
 }
 
 /**
+ * The device that wins a tie: the server merges on `(hlc, device_id)` and a uuid compares
+ * as text, so a higher device id wins an equal HLC. This must be applied wherever the
+ * client decides a winner, or two devices with equal clocks diverge permanently.
+ */
+export function compareHlcOrder(
+  leftHlc: string,
+  leftDevice: string,
+  rightHlc: string,
+  rightDevice: string,
+): number {
+  const byClock = compareHlc(leftHlc, rightHlc);
+  if (byClock !== 0) return byClock;
+  return leftDevice < rightDevice ? -1 : leftDevice > rightDevice ? 1 : 0;
+}
+
+/**
  * The clock a device adopts after a push: the greatest of its own clock, the server
  * time, and the server-returned HLCs. This keeps the local clock ahead of everything
  * it has seen so the next event still orders after the server's last write.

@@ -40,6 +40,10 @@ const dropUnusedLibraryIndexesSql = readFileSync(
   'utf8',
 );
 const syncOutboxSql = readFileSync(`${migrationsRoot}/0011_sync_outbox.sql`, 'utf8');
+const syncDeviceTiebreakSql = readFileSync(
+  `${migrationsRoot}/0012_sync_device_tiebreak.sql`,
+  'utf8',
+);
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -102,6 +106,11 @@ const migrationFiles = [
     tag: '0011_sync_outbox',
     sql: syncOutboxSql,
     hash: '81233dafe7f9aadff06255ca257407ddd97d24ba93c08de7b11e92f007242326',
+  },
+  {
+    tag: '0012_sync_device_tiebreak',
+    sql: syncDeviceTiebreakSql,
+    hash: '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e',
   },
 ];
 

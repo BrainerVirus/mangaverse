@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { encodeHlc } from '@app/shared';
 import type {
   SyncPullResult,
   SyncPushInput,
@@ -28,9 +29,13 @@ import {
 import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { upsertChapterReadState } from '../repositories/read-state.js';
 import { updateLibraryEntryReadingProgress } from '../repositories/library.js';
-import { getAppSettings, upsertAppSettings } from '../repositories/settings.js';
+import {
+  getAppSettings,
+  changeReaderSettings,
+  upsertAppSettings,
+} from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
-import { setSyncSession } from './local-state.js';
+import { enqueueRecordUpsert, setSyncSession } from './local-state.js';
 import type { SyncTransport } from './types.js';
 import { chapters, libraryEntries, mangaIdentities } from '../schema.js';
 import { toChapterId, toProviderMappingId } from '@app/shared';
@@ -176,6 +181,8 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     expect(entries.find((entry) => entry.mangaId === mangaId)?.progressPercent).toBe(42);
     expect(b.db.select().from(chapters).all().length).toBe(0);
     expect(pulled.pendingHeld).toBeGreaterThan(0);
+    // A device that only pulls never re-enqueues the rows it applies.
+    expect(Number(b.raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0] ?? 0)).toBe(0);
   }, 30_000);
 
   it('deletes on the other device and does not resurrect', async () => {
@@ -212,9 +219,9 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     await addLibraryEntry(b.db, { mangaId: bTitle.mangaId, status: 'planned' });
 
     for (let round = 0; round < 6; round += 1) {
-      // eslint-disable-next-line no-await-in-loop -- devices alternate against one server
+      // oxlint-disable-next-line react-doctor/async-await-in-loop -- devices alternate against one server
       await engineA.syncNow();
-      // eslint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line react-doctor/async-await-in-loop
       await engineB.syncNow();
     }
 
@@ -259,6 +266,63 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     const otherPull = await transportFor(readStack(), otherUser).pull({ cursor: 0, limit: 100 });
     expect(otherPull.records).toEqual([]);
     expect(otherPull.setting_fields).toEqual([]);
+  }, 30_000);
+
+  it('breaks an equal-HLC tie by device id and converges on the real server', async () => {
+    const accountId = crypto.randomUUID();
+    const highDevice = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const lowDevice = '00000000-0000-4000-8000-000000000000';
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    const engineA = device(a, accountId, highDevice);
+    const engineB = device(b, accountId, lowDevice);
+    await changeReaderSettings(a.db, { scope: 'global', patch: { fitMode: 'width' } });
+    await changeReaderSettings(b.db, { scope: 'global', patch: { fitMode: 'height' } });
+    const equalHlc = encodeHlc(9_000_000, 2);
+    a.raw.run('UPDATE sync_outbox SET hlc = ?', [equalHlc]);
+    b.raw.run('UPDATE sync_outbox SET hlc = ?', [equalHlc]);
+
+    for (let round = 0; round < 2; round += 1) {
+      // oxlint-disable-next-line react-doctor/async-await-in-loop -- devices alternate against one server
+      await engineA.syncNow();
+      // oxlint-disable-next-line react-doctor/async-await-in-loop
+      await engineB.syncNow();
+    }
+
+    const fitModeOf = (harness: SqlJsHarness) =>
+      (
+        JSON.parse(
+          String(
+            harness.raw.exec("SELECT settings_json FROM reader_preferences WHERE id = 'global'")[0]
+              ?.values[0]?.[0],
+          ),
+        ) as { fitMode?: string }
+      ).fitMode;
+    expect(fitModeOf(a)).toBe('width');
+    expect(fitModeOf(b)).toBe('width');
+  }, 30_000);
+
+  it('holds a collection with no local apply instead of acking and dropping it', async () => {
+    const accountId = crypto.randomUUID();
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    const engineB = device(b, accountId, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+    enqueueRecordUpsert(a.db, 'saved_searches', 'ss-1', {
+      id: 'ss-1',
+      name: 'Saved',
+      query: 'q',
+    });
+    await engineA.syncNow();
+    await engineB.syncNow();
+    const countOnB = (sql: string) => Number(b.raw.exec(sql)[0]?.values[0]?.[0] ?? 0);
+    expect(countOnB('SELECT COUNT(*) FROM sync_pending')).toBe(1);
+    expect(countOnB('SELECT COUNT(*) FROM sync_acked')).toBe(0);
+    expect(countOnB('SELECT COUNT(*) FROM saved_searches')).toBe(0);
+    await engineB.syncNow();
+    expect(countOnB('SELECT COUNT(*) FROM sync_pending')).toBe(1);
+    expect(countOnB('SELECT COUNT(*) FROM sync_acked')).toBe(0);
+    expect(countOnB('SELECT COUNT(*) FROM saved_searches')).toBe(0);
   }, 30_000);
 });
 

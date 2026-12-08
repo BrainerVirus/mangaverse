@@ -85,6 +85,13 @@
       "when": 1795564800000,
       "tag": "0011_sync_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795651200000,
+      "tag": "0012_sync_device_tiebreak",
+      "breakpoints": true
     }
   ]
 }

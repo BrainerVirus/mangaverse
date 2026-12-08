@@ -1,7 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
   adoptServerClock,
-  compareHlc,
+  compareHlcOrder,
   keyParts,
   resetDecision,
   type ResetDecision,
@@ -21,6 +21,7 @@ import {
   readerPreferences,
   syncAcked,
   syncOutbox,
+  syncSettingState,
   themePreferences,
 } from '../schema.js';
 import { applyPull, drainPending } from './apply.js';
@@ -114,13 +115,14 @@ function ackOutboxRow(
   session: SyncSession,
   entry: OutboxEntry,
   storedHlc: string,
+  storedDeviceId: string,
   serverSeq: number,
   deleted: boolean,
   now: number,
 ): void {
   const current = db.select().from(syncOutbox).where(eq(syncOutbox.id, entry.id)).get();
   if (current === undefined) return;
-  if (compareHlc(current.hlc, entry.hlc) !== 0) return; // a newer local edit replaced it
+  if (compareHlcOrder(current.hlc, current.deviceId, entry.hlc, entry.deviceId) !== 0) return;
   db.delete(syncOutbox).where(eq(syncOutbox.id, entry.id)).run();
 
   const updatedAt = new Date(now).toISOString();
@@ -133,14 +135,52 @@ function ackOutboxRow(
         recordKey: entry.recordKey,
         field: '',
         hlc: storedHlc,
+        deviceId: storedDeviceId,
         serverSeq,
         deleted,
         updatedAt,
       })
       .onConflictDoUpdate({
         target: [syncAcked.accountId, syncAcked.collection, syncAcked.recordKey, syncAcked.field],
-        set: { hlc: storedHlc, serverSeq, deleted, updatedAt },
+        set: { hlc: storedHlc, deviceId: storedDeviceId, serverSeq, deleted, updatedAt },
       })
+      .run();
+  }
+}
+
+/**
+ * A stale push means the server already holds a strictly greater (hlc, device) row. Drop
+ * the rejected local copy and clear what we acknowledged for the key, so the following
+ * pull adopts the server's winner instead of keeping the loser under an equal clock.
+ */
+function dropStaleOutboxRow(db: AppDrizzleDb, session: SyncSession, entry: OutboxEntry): void {
+  const current = db.select().from(syncOutbox).where(eq(syncOutbox.id, entry.id)).get();
+  if (current === undefined) return;
+  if (compareHlcOrder(current.hlc, current.deviceId, entry.hlc, entry.deviceId) !== 0) return;
+  db.delete(syncOutbox).where(eq(syncOutbox.id, entry.id)).run();
+
+  const field = entry.field ?? '';
+  if (field === '') {
+    db.delete(syncAcked)
+      .where(
+        and(
+          eq(syncAcked.accountId, session.accountId),
+          eq(syncAcked.collection, entry.collection),
+          eq(syncAcked.recordKey, entry.recordKey),
+          eq(syncAcked.field, ''),
+        ),
+      )
+      .run();
+  } else {
+    db.delete(syncSettingState)
+      .where(
+        and(
+          eq(syncSettingState.accountId, session.accountId),
+          eq(syncSettingState.collection, entry.collection),
+          eq(syncSettingState.recordKey, entry.recordKey),
+          eq(syncSettingState.field, field),
+        ),
+      )
       .run();
   }
 }
@@ -177,7 +217,8 @@ export class SyncEngine {
     const state = readSyncState(this.db, accountId);
 
     const serverGeneration = await this.transport.readGeneration();
-    if (serverGeneration > state.generation) {
+    const knownGeneration = Math.max(state.generation, this.session.expectedGeneration);
+    if (serverGeneration > knownGeneration) {
       // A pending outbox must not restore data another device deleted. Stop and report.
       writeSyncState(this.db, accountId, { generation: serverGeneration }, now);
       return {
@@ -251,15 +292,24 @@ export class SyncEngine {
       const key = outboxKey(accepted.collection, accepted.record_key, accepted.field ?? '');
       const entry = index.byKey.get(key);
       if (entry === undefined) continue;
-      ackOutboxRow(this.db, this.session, entry, accepted.hlc, accepted.server_seq, false, now);
+      ackOutboxRow(
+        this.db,
+        this.session,
+        entry,
+        accepted.hlc,
+        entry.deviceId,
+        accepted.server_seq,
+        false,
+        now,
+      );
       pushed += 1;
     }
-    // A stale rejection means the server already holds a newer value: drop our copy and
-    // let the following pull apply it.
+    // A stale rejection means the server already holds a greater (hlc, device): drop our
+    // copy and whatever we acknowledged, so the following pull adopts the winner.
     for (const key of staleKeys) {
       const entry = index.byKey.get(key);
       if (entry !== undefined) {
-        ackOutboxRow(this.db, this.session, entry, entry.hlc, 0, false, now);
+        dropStaleOutboxRow(this.db, this.session, entry);
       }
     }
 
@@ -342,7 +392,7 @@ export class SyncEngine {
     for (const row of acked) {
       const local = this.readLocalRow(row.collection as SyncCollection, row.recordKey);
       const pendingLocal = this.db
-        .select({ hlc: syncOutbox.hlc })
+        .select({ hlc: syncOutbox.hlc, deviceId: syncOutbox.deviceId })
         .from(syncOutbox)
         .where(
           and(
@@ -352,9 +402,10 @@ export class SyncEngine {
             eq(syncOutbox.field, ''),
           ),
         )
-        .get()?.hlc;
+        .get();
       const editedSinceLastSync =
-        pendingLocal !== undefined && compareHlc(pendingLocal, row.hlc) > 0;
+        pendingLocal !== undefined &&
+        compareHlcOrder(pendingLocal.hlc, pendingLocal.deviceId, row.hlc, row.deviceId) > 0;
       const presentOnServer = serverKeys.has(`${row.collection}\u0000${row.recordKey}`);
       const decision = resetDecision({
         localExists: local !== undefined,

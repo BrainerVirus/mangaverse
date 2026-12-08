@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import {
   categoryMembershipKey,
-  compareHlc,
+  compareHlcOrder,
   keyParts,
   orderForApply,
   providerMappingKey,
@@ -71,15 +71,15 @@ export interface ApplyOutcome {
   readonly held: number;
 }
 
-/** The last HLC this device applied or acknowledged for a whole record. */
-function ackedHlc(
+/** The last (hlc, device) this device applied or acknowledged for a whole record. */
+function ackedOrder(
   db: AppDrizzleDb,
   accountId: string,
   collection: string,
   recordKey: string,
-): string | undefined {
-  return db
-    .select({ hlc: syncAcked.hlc })
+): { readonly hlc: string; readonly deviceId: string } | undefined {
+  const row = db
+    .select({ hlc: syncAcked.hlc, deviceId: syncAcked.deviceId })
     .from(syncAcked)
     .where(
       and(
@@ -89,20 +89,23 @@ function ackedHlc(
         eq(syncAcked.field, ''),
       ),
     )
-    .get()?.hlc;
+    .get();
+  return row === undefined ? undefined : { hlc: row.hlc, deviceId: row.deviceId };
 }
 
-/** The HLC of a still-pending local edit for a key, if any. A local edit with an equal
- * or newer HLC wins, so the pull must not overwrite it. */
-function pendingHlc(
+/**
+ * The (hlc, device) of a still-pending local edit for a key, if any. A local edit that
+ * orders at or after the incoming row wins, so the pull must not overwrite it.
+ */
+function pendingOrder(
   db: AppDrizzleDb,
   accountId: string,
   collection: string,
   recordKey: string,
   field: string,
-): string | undefined {
-  return db
-    .select({ hlc: syncOutbox.hlc })
+): { readonly hlc: string; readonly deviceId: string } | undefined {
+  const row = db
+    .select({ hlc: syncOutbox.hlc, deviceId: syncOutbox.deviceId })
     .from(syncOutbox)
     .where(
       and(
@@ -112,11 +115,18 @@ function pendingHlc(
         eq(syncOutbox.field, field),
       ),
     )
-    .get()?.hlc;
+    .get();
+  return row === undefined ? undefined : { hlc: row.hlc, deviceId: row.deviceId };
 }
 
-function isIncomingNewer(incoming: string, known: string | undefined): boolean {
-  return known === undefined || compareHlc(incoming, known) > 0;
+/** True when the incoming (hlc, device) strictly wins against a known order. */
+function isIncomingNewer(
+  incomingHlc: string,
+  incomingDevice: string,
+  known: { readonly hlc: string; readonly deviceId: string } | undefined,
+): boolean {
+  if (known === undefined) return true;
+  return compareHlcOrder(incomingHlc, incomingDevice, known.hlc, known.deviceId) > 0;
 }
 
 function markAcked(
@@ -124,6 +134,7 @@ function markAcked(
   session: SyncSession,
   record: { collection: string; record_key: string },
   hlc: string,
+  deviceId: string,
   serverSeq: number,
   deleted: boolean,
   now: number,
@@ -136,13 +147,14 @@ function markAcked(
       recordKey: record.record_key,
       field: '',
       hlc,
+      deviceId,
       serverSeq,
       deleted,
       updatedAt,
     })
     .onConflictDoUpdate({
       target: [syncAcked.accountId, syncAcked.collection, syncAcked.recordKey, syncAcked.field],
-      set: { hlc, serverSeq, deleted, updatedAt },
+      set: { hlc, deviceId, serverSeq, deleted, updatedAt },
     })
     .run();
 }
@@ -686,8 +698,27 @@ function deleteRecord(
 }
 
 /**
+ * Collections with a real local apply. A collection without one is held in `sync_pending`
+ * and never acknowledged, so a pull cannot silently drop a row it does not understand.
+ */
+const APPLY_IMPLEMENTED: ReadonlySet<SyncCollection> = new Set<SyncCollection>([
+  'manga_identities',
+  'manga_provider_mappings',
+  'manga_titles',
+  'categories',
+  'library_entries',
+  'library_category_memberships',
+  'chapter_read_state',
+  'reader_preferences',
+  'theme_preferences',
+  'themes',
+  'tracking_links',
+]);
+
+/**
  * Applies one pulled row. Returns `true` when it was applied and `false` when it was held
- * for a missing parent. Never enqueues the row: applying is a direct local write.
+ * for a missing parent or for a collection this client cannot apply. Never enqueues the
+ * row: applying is a direct local write (`propagateMerge` is the only sanctioned enqueue).
  */
 export async function applyPulledRecord(
   db: AppDrizzleDb,
@@ -696,16 +727,28 @@ export async function applyPulledRecord(
   now: number,
 ): Promise<boolean> {
   const { accountId } = session;
-  // A local edit at an equal or newer HLC wins; the pull is not authoritative for it.
+  // A collection with no local apply is held, never acknowledged and dropped.
+  if (!APPLY_IMPLEMENTED.has(record.collection)) {
+    hold(db, session, record, now);
+    return false;
+  }
+  // A local edit at an equal-or-greater (hlc, device) wins; the pull is not authoritative.
   if (
     !isIncomingNewer(
       record.hlc,
-      pendingHlc(db, accountId, record.collection, record.record_key, ''),
+      record.device_id,
+      pendingOrder(db, accountId, record.collection, record.record_key, ''),
     )
   ) {
     return true;
   }
-  if (!isIncomingNewer(record.hlc, ackedHlc(db, accountId, record.collection, record.record_key))) {
+  if (
+    !isIncomingNewer(
+      record.hlc,
+      record.device_id,
+      ackedOrder(db, accountId, record.collection, record.record_key),
+    )
+  ) {
     return true;
   }
 
@@ -713,12 +756,12 @@ export async function applyPulledRecord(
 
   if (record.deleted) {
     deleteRecord(db, record.collection, record.record_key, payload);
-    markAcked(db, session, record, record.hlc, record.server_seq, true, now);
+    markAcked(db, session, record, record.hlc, record.device_id, record.server_seq, true, now);
     return true;
   }
 
   if (payload === null) {
-    markAcked(db, session, record, record.hlc, record.server_seq, false, now);
+    markAcked(db, session, record, record.hlc, record.device_id, record.server_seq, false, now);
     return true;
   }
 
@@ -765,7 +808,9 @@ export async function applyPulledRecord(
       default:
         break;
     }
-    if (applied) markAcked(tx, session, record, record.hlc, record.server_seq, false, now);
+    if (applied) {
+      markAcked(tx, session, record, record.hlc, record.device_id, record.server_seq, false, now);
+    }
   });
 
   if (applied) {
@@ -791,7 +836,7 @@ async function applyPulledMapping(
   const providerId = str(payload, 'providerId');
   const providerMangaId = str(payload, 'providerMangaId');
   if (providerId === undefined || providerMangaId === undefined) {
-    markAcked(db, session, record, record.hlc, record.server_seq, false, now);
+    markAcked(db, session, record, record.hlc, record.device_id, record.server_seq, false, now);
     return true;
   }
   let resolvedIdentity = incomingIdentity;
@@ -839,10 +884,12 @@ async function applyPulledMapping(
 
   // Point the mapping at the surviving identity; the incoming one may have just been
   // absorbed as the loser, so an FK to the raw payload id would dangle.
+  // `propagateMerge` above is the only sanctioned enqueue during apply (it corrects a
+  // merge for other devices); the mapping row itself is written, never re-enqueued.
   const targetPayload = { ...payload, mangaId: resolvedIdentity };
   withTransaction(db, (tx) => {
     upsertMapping(tx, targetPayload);
-    markAcked(tx, session, record, record.hlc, record.server_seq, false, now);
+    markAcked(tx, session, record, record.hlc, record.device_id, record.server_seq, false, now);
   });
   release(db, session, 'manga_provider_mappings', record.record_key);
   return true;
@@ -859,14 +906,19 @@ function shouldApplyField(
   recordKey: string,
   field: string,
   incomingHlc: string,
+  incomingDevice: string,
 ): boolean {
   if (
-    !isIncomingNewer(incomingHlc, pendingHlc(db, session.accountId, collection, recordKey, field))
+    !isIncomingNewer(
+      incomingHlc,
+      incomingDevice,
+      pendingOrder(db, session.accountId, collection, recordKey, field),
+    )
   ) {
     return false;
   }
   const applied = db
-    .select({ hlc: syncSettingState.hlc })
+    .select({ hlc: syncSettingState.hlc, deviceId: syncSettingState.deviceId })
     .from(syncSettingState)
     .where(
       and(
@@ -876,8 +928,12 @@ function shouldApplyField(
         eq(syncSettingState.field, field),
       ),
     )
-    .get()?.hlc;
-  return isIncomingNewer(incomingHlc, applied);
+    .get();
+  return isIncomingNewer(
+    incomingHlc,
+    incomingDevice,
+    applied === undefined ? undefined : { hlc: applied.hlc, deviceId: applied.deviceId },
+  );
 }
 
 function markFieldApplied(
@@ -887,6 +943,7 @@ function markFieldApplied(
   recordKey: string,
   field: string,
   hlc: string,
+  deviceId: string,
   now: number,
 ): void {
   const updatedAt = new Date(now).toISOString();
@@ -897,6 +954,7 @@ function markFieldApplied(
       recordKey,
       field,
       hlc,
+      deviceId,
       updatedAt,
     })
     .onConflictDoUpdate({
@@ -906,7 +964,7 @@ function markFieldApplied(
         syncSettingState.recordKey,
         syncSettingState.field,
       ],
-      set: { hlc, updatedAt },
+      set: { hlc, deviceId, updatedAt },
     })
     .run();
 }
@@ -917,7 +975,19 @@ export function applyPulledSettingField(
   row: SyncSettingFieldRow,
   now: number,
 ): void {
-  if (!shouldApplyField(db, session, row.collection, row.record_key, row.field, row.hlc)) return;
+  if (
+    !shouldApplyField(
+      db,
+      session,
+      row.collection,
+      row.record_key,
+      row.field,
+      row.hlc,
+      row.device_id,
+    )
+  ) {
+    return;
+  }
 
   withTransaction(db, (tx) => {
     if (row.collection === 'app_settings') {
@@ -962,7 +1032,16 @@ export function applyPulledSettingField(
         })
         .run();
     }
-    markFieldApplied(tx, session, row.collection, row.record_key, row.field, row.hlc, now);
+    markFieldApplied(
+      tx,
+      session,
+      row.collection,
+      row.record_key,
+      row.field,
+      row.hlc,
+      row.device_id,
+      now,
+    );
   });
 }
 

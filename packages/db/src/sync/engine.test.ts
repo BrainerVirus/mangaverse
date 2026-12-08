@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareHlc } from '@app/shared';
+import { compareHlcOrder, encodeHlc } from '@app/shared';
 import type {
   SyncPullResult,
   SyncPushInput,
@@ -16,10 +16,10 @@ import {
 } from '../repositories/library.js';
 import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { upsertChapterReadState } from '../repositories/read-state.js';
-import { upsertAppSettings } from '../repositories/settings.js';
+import { changeReaderSettings, upsertAppSettings } from '../repositories/settings.js';
 import { getAppSettings } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
-import { setSyncSession } from './local-state.js';
+import { enqueueRecordUpsert, setSyncSession } from './local-state.js';
 import type { SyncSession, SyncTransport } from './types.js';
 import { toChapterId, toProviderMappingId } from '@app/shared';
 
@@ -45,7 +45,10 @@ class FakeServer implements SyncTransport {
         for (const [field, value] of Object.entries(item.fields)) {
           const key = `${item.collection}\u0000${item.record_key}\u0000${field}`;
           const existing = this.fields.get(key);
-          if (existing !== undefined && compareHlc(value.hlc, existing.hlc) <= 0) {
+          if (
+            existing !== undefined &&
+            compareHlcOrder(value.hlc, value.device_id, existing.hlc, existing.device_id) <= 0
+          ) {
             rejected.push({
               collection: item.collection,
               record_key: item.record_key,
@@ -77,7 +80,10 @@ class FakeServer implements SyncTransport {
       }
       const key = `${item.collection}\u0000${item.record_key}`;
       const existing = this.records.get(key);
-      if (existing !== undefined && compareHlc(item.hlc, existing.hlc) <= 0) {
+      if (
+        existing !== undefined &&
+        compareHlcOrder(item.hlc, item.device_id, existing.hlc, existing.device_id) <= 0
+      ) {
         rejected.push({
           collection: item.collection,
           record_key: item.record_key,
@@ -183,7 +189,7 @@ describe('sync engine', () => {
     expect(rows.length).toBeGreaterThan(0);
     const hlcs = rows.map((row) => String(row[0]));
     for (let i = 1; i < hlcs.length; i += 1) {
-      expect(compareHlc(hlcs[i]!, hlcs[i - 1]!)).toBeGreaterThan(0);
+      expect(compareHlcOrder(hlcs[i]!, 'a', hlcs[i - 1]!, 'a')).toBeGreaterThan(0);
     }
   });
 
@@ -359,5 +365,61 @@ describe('sync engine', () => {
     server.generation = 1;
     const result = await engineFor(a, server, 'dev-a').syncNow();
     expect(result.stopped).toBe('generation-mismatch');
+  });
+
+  it('breaks an equal-HLC tie by device id and converges', async () => {
+    const server = new FakeServer();
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    const highDevice = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const lowDevice = '00000000-0000-4000-8000-000000000000';
+    device(a, highDevice);
+    device(b, lowDevice);
+    await changeReaderSettings(a.db, { scope: 'global', patch: { fitMode: 'width' } });
+    await changeReaderSettings(b.db, { scope: 'global', patch: { fitMode: 'height' } });
+    const equalHlc = encodeHlc(9_000_000, 2);
+    a.raw.run('UPDATE sync_outbox SET hlc = ?', [equalHlc]);
+    b.raw.run('UPDATE sync_outbox SET hlc = ?', [equalHlc]);
+
+    await engineFor(a, server, highDevice).syncNow();
+    await engineFor(b, server, lowDevice).syncNow();
+    await engineFor(a, server, highDevice).syncNow();
+    await engineFor(b, server, lowDevice).syncNow();
+
+    const settingsOf = (harness: SqlJsHarness) =>
+      JSON.parse(
+        String(
+          harness.raw.exec("SELECT settings_json FROM reader_preferences WHERE id = 'global'")[0]
+            ?.values[0]?.[0],
+        ),
+      ) as { fitMode?: string };
+    expect(settingsOf(a).fitMode).toBe('width');
+    expect(settingsOf(b).fitMode).toBe('width');
+  });
+
+  it('holds a pulled collection it cannot apply instead of acking and dropping it', async () => {
+    const server = new FakeServer();
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    device(a, 'dev-a');
+    device(b, 'dev-b');
+    enqueueRecordUpsert(a.db, 'saved_searches', 'ss-1', {
+      id: 'ss-1',
+      name: 'Saved',
+      query: 'q',
+    });
+    await engineFor(a, server, 'dev-a').syncNow();
+    await engineFor(b, server, 'dev-b').syncNow();
+
+    const countOf = (sql: string) => Number(b.raw.exec(sql)[0]?.values[0]?.[0] ?? 0);
+    expect(countOf('SELECT COUNT(*) FROM sync_pending')).toBe(1);
+    expect(countOf('SELECT COUNT(*) FROM sync_acked')).toBe(0);
+    expect(countOf('SELECT COUNT(*) FROM saved_searches')).toBe(0);
+
+    // A later pull must not drop the held row.
+    await engineFor(b, server, 'dev-b').syncNow();
+    expect(countOf('SELECT COUNT(*) FROM sync_pending')).toBe(1);
+    expect(countOf('SELECT COUNT(*) FROM sync_acked')).toBe(0);
+    expect(countOf('SELECT COUNT(*) FROM saved_searches')).toBe(0);
   });
 });
