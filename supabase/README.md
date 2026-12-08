@@ -6,7 +6,9 @@ when an invited user signs in. Page images, credentials and device-only tables n
 reach it (S8, table coverage in `docs/overhaul/08-sync.md`).
 
 The migrations are portable to a hosted Supabase project. The TypeScript view of the
-same contract lives in `packages/shared/src/sync-contract.ts`.
+same contract lives in `packages/shared/src/sync-contract.ts`. On a hosted project, add
+`sync` under Settings → API → Exposed schemas (the dashboard setting, not `config.jsonc`,
+which only drives the local stack).
 
 ## Local workflow
 
@@ -22,8 +24,8 @@ own publishable key and keeps the service-role key server-side only.
 
 ## Schema
 
-All objects live in the private `sync` schema, except the `public` helpers that PostgREST
-needs none of (RPCs stay in `sync`).
+All objects live in the private `sync` schema; no `public` helpers are needed because the
+RPCs stay in `sync` and are exposed through PostgREST.
 
 | Object                 | Purpose                                                                 |
 | ---------------------- | ----------------------------------------------------------------------- |
