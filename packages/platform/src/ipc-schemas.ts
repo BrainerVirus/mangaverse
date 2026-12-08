@@ -1,8 +1,8 @@
 import * as z from 'zod';
 
-import { isProviderDomainPattern } from '@app/shared';
+import { dnsSettingsSchema, isProviderDomainPattern } from '@app/shared';
 import { PLATFORM_IPC, type PlatformIpcChannel } from './ipc-channels.js';
-import { isSafeNetworkFetchUrl } from './network-url.js';
+import { isBlockedNetworkHost, isSafeNetworkFetchUrl } from './network-url.js';
 import { isValidSecureStorageKey } from './secure-storage-key.js';
 import { isSafeExternalUrl } from './url-protocol.js';
 import { isTitleBarColor } from './window-chrome.js';
@@ -68,6 +68,18 @@ export const providerNetworkProviderId = z
   .refine((value) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value), {
     error: 'invalid provider id',
   });
+
+const dnsLookupTarget = z.strictObject({
+  providerId: providerNetworkProviderId,
+  hostname: z
+    .string()
+    .max(253)
+    .refine(
+      (host) =>
+        !host.startsWith('*.') && isProviderDomainPattern(host) && !isBlockedNetworkHost(host),
+      'must be a public hostname',
+    ),
+});
 
 const providerNetworkDomain = z
   .string()
@@ -217,6 +229,9 @@ export const platformIpcRequestSchema = z.discriminatedUnion('channel', [
       z.string().refine(isSafeNetworkFetchUrl, { error: 'must be a public http or https URL' }),
     ]),
   ),
+  request(PLATFORM_IPC.NETWORK_DNS_SET, z.tuple([dnsSettingsSchema])),
+  request(PLATFORM_IPC.NETWORK_DNS_TRY_CLOUDFLARE, z.tuple([dnsLookupTarget])),
+  request(PLATFORM_IPC.NETWORK_DNS_GET_STATE, z.tuple([])),
   request(PLATFORM_IPC.PAGE_STORE_PUT, z.tuple([pageStoreKey, pageBytes, z.string().max(255)])),
   request(PLATFORM_IPC.PAGE_STORE_URL, z.tuple([pageStoreKey])),
   request(PLATFORM_IPC.PAGE_STORE_VERIFY, z.tuple([pageStoreKey])),

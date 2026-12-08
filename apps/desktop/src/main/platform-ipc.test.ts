@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ok } from '@app/shared';
 import { PLATFORM_IPC, detectElectronCapabilities } from '@app/platform';
 import { registerPlatformIpc, toIpcAppResult, type PlatformIpcDeps } from './platform-ipc.js';
+import { DNS_CHANNELS } from './dns-settings-ipc.js';
 import type { RequestHop } from './main-process-fetch.js';
 import { PAGE_STORE_CHANNELS } from './page-store-ipc.js';
 import { PROVIDER_NETWORK_CHANNELS } from './provider-network-ipc.js';
@@ -75,6 +76,7 @@ describe('registerPlatformIpc', () => {
       ...PROVIDER_NETWORK_CHANNELS,
       ...RENDERER_IMPORT_CHANNELS,
       ...WINDOW_CHROME_CHANNELS,
+      ...DNS_CHANNELS,
       // Registered by registerAutoUpdate (#215), not by the platform IPC table.
       PLATFORM_IPC.UPDATE_SET_READER_ACTIVE,
       PLATFORM_IPC.UPDATE_INSTALL,

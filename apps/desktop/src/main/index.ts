@@ -21,6 +21,7 @@ import { hidesApplicationMenu } from './application-menu.js';
 import {
   detectElectronCapabilities,
   isSafeExternalUrl,
+  NETWORK_DNS_STATE_IPC,
   type PlatformCapabilities,
 } from '@app/platform';
 import {
@@ -35,7 +36,8 @@ import {
   registerInstallProtocolAppEvents,
 } from './protocol-handoff.js';
 import { createTrustedFrameCheck, registerDataHostIpc, superviseDataHost } from './data-host.js';
-import { createHostAddressResolver } from './dns-resolver.js';
+import { createDnsController } from './dns-settings.js';
+import { registerDnsIpc } from './dns-settings-ipc.js';
 import { createOwnedWindows } from './owned-windows.js';
 import { registerPlatformIpc } from './platform-ipc.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
@@ -305,10 +307,19 @@ void app.whenReady().then(async () => {
       allowedOrigins: appOrigins(),
     });
 
+    const dns = createDnsController({
+      configure: (options) => app.configureHostResolver(options),
+      resolveHost: (hostname, options) => net.resolveHost(hostname, options),
+      onState: (state) => {
+        for (const frame of ownedMainFrames()) {
+          if (isTrustedFrame(frame)) frame.send(NETWORK_DNS_STATE_IPC, state);
+        }
+      },
+    });
     const productionTransport = {
       // Resolve through Electron's configured resolver so the private-address
       // check and the pinned connection share one DNS path.
-      resolveHostAddresses: createHostAddressResolver((hostname) => net.resolveHost(hostname)),
+      resolveHostAddresses: dns.lookup,
       // Log the refusal without the path or query: a provider URL can carry a token.
       log: (event: { code: string; url?: string }) => {
         const host =
@@ -359,6 +370,7 @@ void app.whenReady().then(async () => {
       isTrustedFrame,
     });
     const allowlist = createProviderAllowlist();
+    registerDnsIpc({ ipcMain, isTrustedFrame, dns, allowlist });
     registerProviderNetworkIpc({
       ipcMain,
       allowlist,

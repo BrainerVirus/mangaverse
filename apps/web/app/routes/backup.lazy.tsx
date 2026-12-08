@@ -16,7 +16,7 @@ import { libraryQueryKeys } from '@/features/library';
 import { migrationQueryKeys } from '@/features/migration/index.js';
 import { readerQueryKeys } from '@app/reader/core';
 import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
-import { settingsQueryKeys } from '@/features/settings';
+import { loadDesktopDns, settingsQueryKeys } from '@/features/settings';
 import { themeQueryKeys } from '@/features/theme';
 
 import { failureMessage } from '../lib/app-feedback.js';
@@ -81,6 +81,7 @@ function BackupRoute() {
       if (!result.ok) {
         throw new Error(result.error.message);
       }
+      await loadDesktopDns(db!);
       return result.value;
     },
     onSuccess: () => {

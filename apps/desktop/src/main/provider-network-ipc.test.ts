@@ -29,9 +29,11 @@ function register(opts: { trusted?: boolean; requestHop?: RequestHop } = {}) {
     isTrustedFrame: (() => opts.trusted !== false) as never,
     networkTransport: {
       resolveHostAddresses: async (hostname) =>
-        hostname === 'api.mangadex.org' || hostname === 'example.com'
-          ? ['93.184.216.34']
-          : ['127.0.0.1'],
+        hostname === 'missing.example'
+          ? []
+          : hostname === 'api.mangadex.org' || hostname === 'example.com'
+            ? ['93.184.216.34']
+            : ['127.0.0.1'],
       requestHop,
       log,
     },
@@ -149,6 +151,23 @@ describe('registerProviderNetworkIpc', () => {
     expect(unknownProvider.ok).toBe(false);
     expect(unknownProvider.error?.code).toBe('network.blocked-url');
     expect(undeclaredHost.ok).toBe(false);
+    expect(requestHop).not.toHaveBeenCalled();
+  });
+
+  it('sends only the failed hostname to the renderer for the DNS suggestion', async () => {
+    const { replace, call, requestHop } = register();
+    await replace([{ providerId: 'provider', domains: ['missing.example'] }]);
+
+    const result = await call(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, {
+      providerId: 'provider',
+      url: 'https://missing.example/private-path?token=do-not-send',
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'network.dns-failed', details: { dnsHostname: 'missing.example' } },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/private-path|do-not-send/);
     expect(requestHop).not.toHaveBeenCalled();
   });
 

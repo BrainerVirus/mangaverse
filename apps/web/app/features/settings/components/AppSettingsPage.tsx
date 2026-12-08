@@ -21,16 +21,21 @@ import {
   type AppSettings,
 } from '@app/shared';
 import { bytesToMegabytes, formatCacheBytes, megabytesToBytes } from '@app/cache';
+import type { PlatformDnsState } from '@app/platform';
+import { DnsSettingsSection } from './DnsSettingsSection.js';
 
 export interface AppSettingsPageProps {
   readonly settings: AppSettings | undefined;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly cacheUsageBytes?: number;
-  onChange: (next: AppSettings, field?: 'cache') => void;
+  onChange: (next: AppSettings, field?: 'cache' | 'dns') => void;
   /** Pointer-up or blur: commit a coalesced edit without waiting for the quiet window. */
   onInteractionEnd?: () => void;
   cacheSaveError?: boolean;
+  dnsEnabled?: boolean;
+  dnsState?: PlatformDnsState | undefined;
+  dnsSaving?: boolean;
 }
 
 const LOCALE_OPTIONS = [
@@ -210,6 +215,9 @@ export function AppSettingsPage({
   onChange,
   onInteractionEnd,
   cacheSaveError = false,
+  dnsEnabled = false,
+  dnsState,
+  dnsSaving = false,
 }: AppSettingsPageProps) {
   if (isLoading) {
     return (
@@ -315,6 +323,19 @@ export function AppSettingsPage({
             </p>
           </div>
         </SettingsSection>
+
+        {dnsEnabled ? (
+          <DnsSettingsSection
+            key={`${settings.dnsResolver}:${settings.dnsCustomUrl}`}
+            saved={settings}
+            state={dnsState}
+            saving={dnsSaving}
+            onApply={(next) => {
+              onChange({ ...settings, ...next }, 'dns');
+              onInteractionEnd?.();
+            }}
+          />
+        ) : null}
 
         <SettingsSection
           title="Localization"

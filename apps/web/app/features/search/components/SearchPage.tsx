@@ -25,7 +25,7 @@ import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ContentRating, MangaId } from '@app/shared';
 import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { parseTagList } from '../search-filters.js';
 import type { SearchFilters, SearchPageData, SearchSort, SearchViewState } from '../types.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
@@ -59,6 +59,7 @@ export interface SearchPageProps {
   onRetryProvider?: (providerId: string) => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
   onCopyDetails?: (text: string) => Promise<boolean>;
+  dnsSuggestion?: ReactNode;
   onSaveSearch?: (name: string) => void | Promise<void>;
   onApplySavedSearch?: (entry: SavedSearchEntry) => void;
   onDeleteSavedSearch?: (id: string) => void;
@@ -440,6 +441,7 @@ interface SettledSearchProps {
   readonly onBrowseProviders: (() => void) | undefined;
   readonly onRetryProvider: ((providerId: string) => void) | undefined;
   readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  readonly dnsSuggestion: ReactNode;
   readonly viewState: SearchViewState;
   readonly data: SearchPageData | undefined;
 }
@@ -456,6 +458,7 @@ function SettledSearch({
   onBrowseProviders,
   onRetryProvider,
   onCopyDetails,
+  dnsSuggestion,
   viewState,
   data,
 }: SettledSearchProps) {
@@ -486,6 +489,7 @@ function SettledSearch({
           onCopyDetails={onCopyDetails}
         />
       ) : null}
+      {providerFailed ? dnsSuggestion : null}
 
       {providers.length > 0 ? (
         <ProviderFilter
@@ -562,6 +566,7 @@ export function SearchPage({
   onBrowseProviders,
   onRetry,
   onCopyDetails,
+  dnsSuggestion,
 }: SearchPageProps) {
   const results = data?.results ?? [];
   const filters = viewState.filters ?? {};
@@ -635,6 +640,7 @@ export function SearchPage({
             onBrowseProviders={onBrowseProviders}
             onRetryProvider={onRetryProvider}
             onCopyDetails={onCopyDetails}
+            dnsSuggestion={dnsSuggestion}
             viewState={viewState}
             data={data}
           />

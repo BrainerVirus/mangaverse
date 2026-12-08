@@ -22,16 +22,33 @@ describe('isBlockedIpAddress', () => {
     'ff02::1',
     '::ffff:127.0.0.1',
     '::ffff:7f00:1',
+    '0:0:0:0:0:ffff:7f00:1',
+    '0:0:0:0:0:FFFF:192.168.1.2',
+    '[0:0::ffff:a9fe:a9fe]',
+    '::127.0.0.1',
+    '0:0:0:0:0:0:a00:1',
+    '64:ff9b::7f00:1',
+    '0064:ff9b:0:0:0:0:169.254.169.254',
+    '0:0:0:0:0:0:0:1',
+    '0:0:0:0:0:0:0:0',
+    'fe80::1%en0',
   ])('blocks %s', (address) => {
     expect(isBlockedIpAddress(address)).toBe(true);
   });
 
-  it.each(['8.8.8.8', '1.1.1.1', '172.32.0.1', '2606:4700:4700::1111', 'not-an-ip'])(
-    'allows %s',
-    (address) => {
-      expect(isBlockedIpAddress(address)).toBe(false);
-    },
-  );
+  it.each([
+    '8.8.8.8',
+    '1.1.1.1',
+    '172.32.0.1',
+    '2606:4700:4700::1111',
+    '::ffff:8.8.8.8',
+    '0:0:0:0:0:ffff:0808:0808',
+    '::808:808',
+    '64:ff9b::808:808',
+    'not-an-ip',
+  ])('allows %s', (address) => {
+    expect(isBlockedIpAddress(address)).toBe(false);
+  });
 });
 
 describe('isBlockedNetworkHost', () => {

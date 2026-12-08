@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import {
+  NETWORK_DNS_STATE_IPC,
   PLATFORM_IPC,
   UPDATE_AVAILABLE_IPC,
   UPDATE_STATE_IPC,
@@ -7,6 +8,7 @@ import {
 } from '@app/platform';
 import type {
   DesktopPlatformBridge,
+  PlatformDnsState,
   PlatformUpdateInfo,
   PlatformUpdateState,
   PlatformWindowChrome,
@@ -31,6 +33,16 @@ const bridge: DesktopPlatformBridge = {
   diagnosticsGetSnapshot: () => ipcRenderer.invoke(PLATFORM_IPC.DIAGNOSTICS_GET),
   localServiceGetInfo: () => ipcRenderer.invoke(PLATFORM_IPC.LOCAL_SERVICE_GET_INFO),
   networkFetchBytes: (url: string) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_FETCH_BYTES, url),
+  networkDns: {
+    setResolver: (settings) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_DNS_SET, settings),
+    tryCloudflare: (target) => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_DNS_TRY_CLOUDFLARE, target),
+    getState: () => ipcRenderer.invoke(PLATFORM_IPC.NETWORK_DNS_GET_STATE),
+    onState: (listener) => {
+      const wrapped = (_event: unknown, state: PlatformDnsState) => listener(state);
+      ipcRenderer.on(NETWORK_DNS_STATE_IPC, wrapped);
+      return () => ipcRenderer.removeListener(NETWORK_DNS_STATE_IPC, wrapped);
+    },
+  },
   providerNetworkReplace: (providers, revision) =>
     ipcRenderer.invoke(PLATFORM_IPC.PROVIDER_NETWORK_REPLACE, { providers, revision }),
   providerNetworkRevoke: (providerId, revision) =>

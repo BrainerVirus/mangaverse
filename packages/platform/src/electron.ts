@@ -35,6 +35,7 @@ async function asResult<T>(fn: () => Promise<AppResult<T>>): Promise<AppResult<T
 }
 
 export function createElectronPlatformAdapter(bridge: DesktopPlatformBridge): PlatformAdapter {
+  const dns = bridge.networkDns;
   return {
     capabilities: () => asResult(() => bridge.getCapabilities()),
 
@@ -215,6 +216,16 @@ export function createElectronPlatformAdapter(bridge: DesktopPlatformBridge): Pl
     network: {
       fetchBytes: (url: string) => asResult(() => bridge.networkFetchBytes(url)),
     },
+    ...(dns === undefined
+      ? {}
+      : {
+          dns: {
+            setResolver: (settings) => asResult(() => dns.setResolver(settings)),
+            tryCloudflare: (target) => asResult(() => dns.tryCloudflare(target)),
+            getState: () => asResult(() => dns.getState()),
+            onState: (listener) => dns.onState(listener),
+          },
+        }),
 
     providerNetwork: {
       replaceProviders: (providers, revision) =>

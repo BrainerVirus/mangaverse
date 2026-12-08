@@ -18,35 +18,76 @@ const localeMessage = 'locale must be system or a valid locale code.';
 const imageCacheLimitBytesMessage =
   'imageCacheLimitBytes must be a number within the allowed cache size range.';
 
-const appSettingsSchema = z.object(
-  {
-    explicitContent: z.boolean({ error: 'explicitContent must be boolean.' }),
-    showProviderErrors: z.boolean({ error: 'showProviderErrors must be boolean.' }),
-    preferredLanguages: z
-      .array(
-        z.string({ error: preferredLanguageMessage }).regex(LOCALE_PATTERN, {
-          error: preferredLanguageMessage,
-        }),
-        { error: 'preferredLanguages must be a non-empty array.' },
-      )
-      .min(1, { error: 'preferredLanguages must be a non-empty array.' }),
-    lowMemoryMode: z.boolean({ error: 'lowMemoryMode must be boolean.' }),
-    reduceMotion: z.boolean({ error: 'reduceMotion must be boolean.' }).default(false),
-    reduceTransparency: z.boolean({ error: 'reduceTransparency must be boolean.' }).default(false),
-    imageCacheLimitBytes: z
-      .number({ error: imageCacheLimitBytesMessage })
-      .min(MIN_IMAGE_CACHE_LIMIT_BYTES, { error: imageCacheLimitBytesMessage })
-      .max(MAX_IMAGE_CACHE_LIMIT_BYTES, { error: imageCacheLimitBytesMessage }),
-    locale: z.union(
-      [
-        z.literal('system'),
-        z.string({ error: localeMessage }).regex(LOCALE_PATTERN, { error: localeMessage }),
-      ],
-      { error: localeMessage },
-    ),
-  },
-  { error: 'App settings must be an object.' },
-);
+const dnsUrlMessage = 'Enter a valid HTTPS DNS-over-HTTPS URL without credentials or a fragment.';
+const dnsResolverSchema = z.enum(['system', 'cloudflare', 'google', 'quad9', 'custom'], {
+  error: 'Choose a supported DNS resolver.',
+});
+const dnsSettingsFields = {
+  dnsResolver: dnsResolverSchema.default('system'),
+  dnsCustomUrl: z
+    .string({ error: dnsUrlMessage })
+    .trim()
+    .max(2048, { error: dnsUrlMessage })
+    .refine((value) => {
+      if (value === '') return true;
+      if (!/^https:\/\//i.test(value) || /[\s\\{}#]/.test(value)) return false;
+      const url = URL.parse(value);
+      return url !== null && url.username === '' && url.password === '';
+    }, dnsUrlMessage)
+    .default(''),
+};
+
+function checkDnsSettings(value: DnsSettings, context: z.RefinementCtx) {
+  if (value.dnsResolver === 'custom' && value.dnsCustomUrl === '') {
+    context.addIssue({
+      code: 'custom',
+      path: ['dnsCustomUrl'],
+      message: 'Enter the HTTPS URL for the custom DNS resolver.',
+    });
+  }
+}
+
+export type DnsResolver = z.output<typeof dnsResolverSchema>;
+export type DnsSettings = Readonly<{
+  dnsResolver: DnsResolver;
+  dnsCustomUrl: string;
+}>;
+export const dnsSettingsSchema = z.strictObject(dnsSettingsFields).superRefine(checkDnsSettings);
+
+const appSettingsSchema = z
+  .object(
+    {
+      explicitContent: z.boolean({ error: 'explicitContent must be boolean.' }),
+      showProviderErrors: z.boolean({ error: 'showProviderErrors must be boolean.' }),
+      preferredLanguages: z
+        .array(
+          z.string({ error: preferredLanguageMessage }).regex(LOCALE_PATTERN, {
+            error: preferredLanguageMessage,
+          }),
+          { error: 'preferredLanguages must be a non-empty array.' },
+        )
+        .min(1, { error: 'preferredLanguages must be a non-empty array.' }),
+      lowMemoryMode: z.boolean({ error: 'lowMemoryMode must be boolean.' }),
+      reduceMotion: z.boolean({ error: 'reduceMotion must be boolean.' }).default(false),
+      reduceTransparency: z
+        .boolean({ error: 'reduceTransparency must be boolean.' })
+        .default(false),
+      imageCacheLimitBytes: z
+        .number({ error: imageCacheLimitBytesMessage })
+        .min(MIN_IMAGE_CACHE_LIMIT_BYTES, { error: imageCacheLimitBytesMessage })
+        .max(MAX_IMAGE_CACHE_LIMIT_BYTES, { error: imageCacheLimitBytesMessage }),
+      locale: z.union(
+        [
+          z.literal('system'),
+          z.string({ error: localeMessage }).regex(LOCALE_PATTERN, { error: localeMessage }),
+        ],
+        { error: localeMessage },
+      ),
+      ...dnsSettingsFields,
+    },
+    { error: 'App settings must be an object.' },
+  )
+  .superRefine(checkDnsSettings);
 
 type AppSettingsShape = z.infer<typeof appSettingsSchema>;
 
@@ -67,6 +108,8 @@ export function getDefaultAppSettings(): AppSettings {
     reduceTransparency: false,
     locale: 'system',
     imageCacheLimitBytes: DEFAULT_IMAGE_CACHE_LIMIT_BYTES,
+    dnsResolver: 'system',
+    dnsCustomUrl: '',
   };
 }
 

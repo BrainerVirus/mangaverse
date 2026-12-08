@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import type { MangaIdentity } from '@app/shared';
+import type { DnsResolver, MangaIdentity } from '@app/shared';
+import { CloudflareDnsSuggestion } from '@/features/settings';
 import {
   DiscoverPage,
   discoverQueryKeys,
@@ -135,6 +136,7 @@ function describeSectionFailure(error: unknown, providerName: string): DiscoverS
     message,
     details: failure.details,
     ...(failure.networkCause !== undefined ? { networkCause: failure.networkCause } : {}),
+    ...(failure.dnsHostname !== undefined ? { dnsHostname: failure.dnsHostname } : {}),
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
 }
@@ -352,6 +354,66 @@ function resolveSettingsFailure(isError: boolean): DiscoverPageFailure | undefin
   };
 }
 
+type DiscoverDnsTarget = {
+  readonly providerId: string;
+  readonly hostname: string;
+} & ({ readonly retry: 'expanded' } | { readonly retry: 'section'; readonly sectionId: string });
+
+/** The failed section (or expanded section) whose DNS failure can suggest Cloudflare. */
+function selectDiscoverDnsTarget(
+  providers: DiscoverPageData['providers'] | undefined,
+  activeProviderId: string | null,
+  expanded: DiscoverExpandedSectionState | undefined,
+): DiscoverDnsTarget | undefined {
+  if (activeProviderId === null) return undefined;
+  if (expanded !== undefined) {
+    const failure = expanded.error ?? expanded.nextPageError;
+    if (failure?.networkCause !== 'dns' || failure.dnsHostname === undefined) return undefined;
+    return { providerId: activeProviderId, hostname: failure.dnsHostname, retry: 'expanded' };
+  }
+  const preview = providers
+    ?.find((provider) => provider.providerId === activeProviderId)
+    ?.sections.find(
+      (section) => section.error?.networkCause === 'dns' && section.error.dnsHostname !== undefined,
+    );
+  const hostname = preview?.error?.dnsHostname;
+  if (preview === undefined || hostname === undefined) return undefined;
+  return { providerId: activeProviderId, hostname, retry: 'section', sectionId: preview.id };
+}
+
+/** Surfaces the Cloudflare trial once a provider section failed for DNS reasons. */
+function DiscoverDnsSuggestion({
+  providers,
+  activeProviderId,
+  expanded,
+  db,
+  resolver,
+  onRetrySection,
+  onRetryExpanded,
+}: {
+  readonly providers: DiscoverPageData['providers'] | undefined;
+  readonly activeProviderId: string | null;
+  readonly expanded: DiscoverExpandedSectionState | undefined;
+  readonly db: LocalDataHandle | null;
+  readonly resolver: DnsResolver | undefined;
+  readonly onRetrySection: (sectionId: string) => void;
+  readonly onRetryExpanded: () => void;
+}) {
+  const target = selectDiscoverDnsTarget(providers, activeProviderId, expanded);
+  if (target === undefined) return null;
+  return (
+    <CloudflareDnsSuggestion
+      key={`${target.providerId}:${target.hostname}`}
+      db={db}
+      resolver={resolver}
+      target={{ providerId: target.providerId, hostname: target.hostname }}
+      onRetry={
+        target.retry === 'expanded' ? onRetryExpanded : () => onRetrySection(target.sectionId)
+      }
+    />
+  );
+}
+
 function DiscoverRoute() {
   const navigate = useNavigate({ from: '/discover' });
   const router = useRouter();
@@ -436,6 +498,18 @@ function DiscoverRoute() {
     if (index >= 0) void sectionQueries[index]?.refetch();
   };
 
+  const dnsSuggestion = (
+    <DiscoverDnsSuggestion
+      providers={data?.providers}
+      activeProviderId={activeProviderId}
+      expanded={expandedSectionState}
+      db={db}
+      resolver={appSettingsQuery.data?.settings.dnsResolver}
+      onRetrySection={retrySection}
+      onRetryExpanded={retryExpandedSection}
+    />
+  );
+
   return (
     <DiscoverPage
       data={data}
@@ -472,6 +546,7 @@ function DiscoverRoute() {
       onRetrySettings={() => void appSettingsQuery.refetch()}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
       onCopyDetails={copyText}
+      dnsSuggestion={dnsSuggestion}
       onRetry={() => {
         if (dbStatus === 'error') {
           retryDb();

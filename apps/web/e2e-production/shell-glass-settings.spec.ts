@@ -4,6 +4,17 @@ import { test, reloadDurable, stubCapableHardware } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
+test('Given the web build, When opening App settings, Then no DNS controls are exposed', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.goto('/settings/app');
+  await expect(page.getByRole('heading', { name: 'App settings', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Locale', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('DNS resolver', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Apply DNS resolver' })).toHaveCount(0);
+});
+
 test('Given Reduced transparency, When enabled, Then shell glass resolves solid and stays saved', async ({
   page,
   quickOnboarding,

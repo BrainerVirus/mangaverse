@@ -18,6 +18,8 @@ describe('app settings', () => {
       reduceTransparency: false,
       locale: 'system',
       imageCacheLimitBytes: 524_288_000,
+      dnsResolver: 'system',
+      dnsCustomUrl: '',
     });
   });
 
@@ -40,7 +42,7 @@ describe('app settings', () => {
     expect(result.value.preferredLanguages).toEqual(['en', 'ja']);
   });
 
-  it('defaults appearance fields when loading settings saved before they existed', () => {
+  it('defaults appearance and DNS when loading settings saved before they existed', () => {
     const legacySettings = {
       explicitContent: false,
       showProviderErrors: true,
@@ -58,6 +60,39 @@ describe('app settings', () => {
     }
     expect(result.value.reduceMotion).toBe(false);
     expect(result.value.reduceTransparency).toBe(false);
+    expect(result.value.dnsResolver).toBe('system');
+    expect(result.value.dnsCustomUrl).toBe('');
+  });
+
+  it.each(['system', 'cloudflare', 'google', 'quad9'])(
+    'accepts %s without a URL',
+    (dnsResolver) => {
+      expect(validateAppSettings({ ...getDefaultAppSettings(), dnsResolver }).ok).toBe(true);
+    },
+  );
+
+  it('accepts a custom HTTPS DNS endpoint', () => {
+    const dnsCustomUrl = 'https://resolver.example/dns-query';
+    expect(
+      validateAppSettings({ ...getDefaultAppSettings(), dnsResolver: 'custom', dnsCustomUrl }),
+    ).toMatchObject({ ok: true, value: { dnsResolver: 'custom', dnsCustomUrl } });
+  });
+
+  it.each([
+    '',
+    'http://resolver.example/dns-query',
+    'resolver.example',
+    'https://name:secret@resolver.example/dns-query',
+  ])('rejects an unsafe or missing custom DNS endpoint (%s)', (dnsCustomUrl) => {
+    expect(
+      validateAppSettings({ ...getDefaultAppSettings(), dnsResolver: 'custom', dnsCustomUrl }),
+    ).toMatchObject({ ok: false, error: { message: expect.stringContaining('HTTPS') } });
+  });
+
+  it('rejects unknown DNS resolvers', () => {
+    expect(validateAppSettings({ ...getDefaultAppSettings(), dnsResolver: 'other' }).ok).toBe(
+      false,
+    );
   });
 
   it.each(['reduceMotion', 'reduceTransparency'] as const)(
