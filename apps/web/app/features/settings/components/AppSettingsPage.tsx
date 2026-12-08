@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react';
 import {
   ErrorState,
   Input,
@@ -36,6 +37,8 @@ export interface AppSettingsPageProps {
   dnsEnabled?: boolean;
   dnsState?: PlatformDnsState | undefined;
   dnsSaving?: boolean;
+  /** The Sync section, composed by the route so this page stays presentational. */
+  syncSection?: ReactNode;
 }
 
 const LOCALE_OPTIONS = [
@@ -218,6 +221,7 @@ export function AppSettingsPage({
   dnsEnabled = false,
   dnsState,
   dnsSaving = false,
+  syncSection,
 }: AppSettingsPageProps) {
   if (isLoading) {
     return (
@@ -301,6 +305,8 @@ export function AppSettingsPage({
             />
           </div>
         </SettingsSection>
+
+        {syncSection ?? null}
 
         <SettingsSection title="Storage" description="How much page data stays on this device.">
           <div className="grid gap-2">

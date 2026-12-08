@@ -14,6 +14,7 @@ import { failureMessage } from '../lib/app-feedback.js';
 import { installFirstPartyProviders } from '../lib/first-party-providers.js';
 import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { startMangaRefreshQueue } from '../lib/manga-refresh-queue.js';
+import { startSyncScheduler } from '../lib/sync-scheduler.js';
 import { syncProviderNetworkAllowlistReported } from '../lib/provider-allowlist-sync.js';
 import {
   flushLocalDb,
@@ -92,6 +93,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let stopRefreshQueue: (() => void) | undefined;
+    let stopSyncScheduler: (() => void) | undefined;
     const stopDns = watchDesktopDns(queryClient);
 
     void getLocalDb()
@@ -115,6 +117,9 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
           // Pending provider refreshes (O5) resume from the persisted queue here
           // and on every reconnect, without adding a React effect of their own.
           stopRefreshQueue = startMangaRefreshQueue(handle, queryClient);
+          // An already signed-in device syncs once the database is ready, and again when
+          // the network returns; a signed-out device makes no request (spec S1/S2).
+          stopSyncScheduler = startSyncScheduler(handle, queryClient);
           // Route loaders warm a page's queries only against a database that is ready.
           setRouteDataDb(handle);
           setValue((current) => ({ ...current, status: 'ready', db: handle, errorMessage: null }));
@@ -137,6 +142,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       stopDns?.();
       stopRefreshQueue?.();
+      stopSyncScheduler?.();
       setRouteDataDb(null);
     };
   }, [attempt, queryClient]);

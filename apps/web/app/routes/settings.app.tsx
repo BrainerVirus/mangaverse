@@ -5,6 +5,7 @@ import { getCoverCacheUsage } from '@app/cache';
 import type { PlatformDnsState } from '@app/platform';
 import { validateAppSettings, type AppSettings } from '@app/shared';
 import { searchQueryKeys } from '@/features/search';
+import { SyncSettingsSection } from '@/features/sync';
 import {
   AppSettingsPage,
   applyDesktopDns,
@@ -109,6 +110,7 @@ function SettingsAppRoute() {
       dnsEnabled={desktopDns() !== undefined}
       dnsState={dnsState}
       dnsSaving={saveMutation.isPending && saveMutation.variables.field === 'dns'}
+      syncSection={<SyncSettingsSection db={db} dbReady={dbStatus === 'ready'} />}
     />
   );
 }

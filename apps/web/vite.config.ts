@@ -44,6 +44,10 @@ export default defineConfig({
   server: {
     port: 5173,
   },
+  // Sync config is build-time and public by design: the anon key is public in Supabase,
+  // and the RLS in `supabase/migrations` is the boundary. Prefixes are exact names, not
+  // `SUPABASE_`, so a service-role key in the build environment can never be inlined.
+  envPrefix: ['VITE_', 'SUPABASE_URL', 'SUPABASE_ANON_KEY'],
   resolve: {
     tsconfigPaths: true,
   },
