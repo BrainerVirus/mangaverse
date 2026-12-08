@@ -29,6 +29,10 @@ const LIBRARY_PAGE_INDEXES_MIGRATION_HASH =
 const DOWNLOADS_MIGRATION_HASH = '972b8031ccfb59c9dde30b52d04f6d4ede700bd25f806669fd0e47616188c6bc';
 const DROP_UNUSED_LIBRARY_INDEXES_MIGRATION_HASH =
   '478d2a006ce56dff7ce9325f23742ddd78d2834e34acad1b2ce3efd7cef5ebe2';
+const SYNC_OUTBOX_MIGRATION_HASH =
+  '81233dafe7f9aadff06255ca257407ddd97d24ba93c08de7b11e92f007242326';
+const SYNC_DEVICE_TIEBREAK_MIGRATION_HASH =
+  '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e';
 
 function loadBundledMigrationFixtures() {
   const testDir = dirname(fileURLToPath(import.meta.url));
@@ -61,6 +65,11 @@ function loadBundledMigrationFixtures() {
     downloadsSql: readFileSync(join(migrationsRoot, '0009_downloads.sql'), 'utf8'),
     dropUnusedLibraryIndexesSql: readFileSync(
       join(migrationsRoot, '0010_drop_unused_library_indexes.sql'),
+      'utf8',
+    ),
+    syncOutboxSql: readFileSync(join(migrationsRoot, '0011_sync_outbox.sql'), 'utf8'),
+    syncDeviceTiebreakSql: readFileSync(
+      join(migrationsRoot, '0012_sync_device_tiebreak.sql'),
       'utf8',
     ),
     journal: JSON.parse(readFileSync(join(migrationsRoot, 'meta/_journal.json'), 'utf8')),
@@ -124,6 +133,8 @@ describe('local-db bundled migration path', () => {
       libraryPageIndexesSql,
       downloadsSql,
       dropUnusedLibraryIndexesSql,
+      syncOutboxSql,
+      syncDeviceTiebreakSql,
       journal,
     } = loadBundledMigrationFixtures();
     const SQL = await initSqlJs();
@@ -185,6 +196,16 @@ describe('local-db bundled migration path', () => {
         sql: dropUnusedLibraryIndexesSql,
         hash: DROP_UNUSED_LIBRARY_INDEXES_MIGRATION_HASH,
       },
+      {
+        tag: '0011_sync_outbox',
+        sql: syncOutboxSql,
+        hash: SYNC_OUTBOX_MIGRATION_HASH,
+      },
+      {
+        tag: '0012_sync_device_tiebreak',
+        sql: syncDeviceTiebreakSql,
+        hash: SYNC_DEVICE_TIEBREAK_MIGRATION_HASH,
+      },
     ]);
 
     const tables = db
@@ -196,6 +217,7 @@ describe('local-db bundled migration path', () => {
     expect(tables).toContain('library_entries');
     expect(tables).toContain('themes');
     expect(tables).toContain('downloads');
+    expect(tables).toContain('sync_outbox');
     expect(tables).toContain('__drizzle_migrations');
   });
 });

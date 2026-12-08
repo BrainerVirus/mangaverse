@@ -4,6 +4,14 @@ import { err, ok, parseThemeDefinitionShape } from '@app/shared';
 
 import type { AppDrizzleDb } from '../adapter.js';
 import { themes } from '../schema.js';
+import { withTransaction } from '../transactions.js';
+import { enqueueRecordDelete, enqueueRecordUpsert } from '../sync/local-state.js';
+import { themePayload } from '../sync/payloads.js';
+
+function enqueueThemeRow(db: AppDrizzleDb, themeId: string): void {
+  const row = db.select().from(themes).where(eq(themes.id, themeId)).get();
+  if (row !== undefined) enqueueRecordUpsert(db, 'themes', themeId, themePayload(row));
+}
 
 function toDefinition(row: typeof themes.$inferSelect): ThemeDefinition | undefined {
   const parsed = parseThemeDefinitionShape({
@@ -40,26 +48,32 @@ export async function upsertThemeDefinition(
   }
 
   const now = new Date().toISOString();
-  await db
-    .insert(themes)
-    .values({
-      id: parsed.value.id,
-      name: parsed.value.name,
-      definitionJson: parsed.value,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: themes.id,
-      set: {
+  withTransaction(db, (tx) => {
+    tx.insert(themes)
+      .values({
+        id: parsed.value.id,
         name: parsed.value.name,
         definitionJson: parsed.value,
+        createdAt: now,
         updatedAt: now,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: themes.id,
+        set: {
+          name: parsed.value.name,
+          definitionJson: parsed.value,
+          updatedAt: now,
+        },
+      })
+      .run();
+    enqueueThemeRow(tx, parsed.value.id);
+  });
   return ok(parsed.value);
 }
 
 export async function deleteThemeDefinition(db: AppDrizzleDb, themeId: string): Promise<void> {
-  await db.delete(themes).where(eq(themes.id, themeId));
+  withTransaction(db, (tx) => {
+    tx.delete(themes).where(eq(themes.id, themeId)).run();
+    enqueueRecordDelete(tx, 'themes', themeId);
+  });
 }

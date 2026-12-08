@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { AppResult } from '@app/shared';
 import {
   createAppError,
+  chapterReadStateKey,
   err,
   ok,
   toChapterId,
@@ -14,11 +15,15 @@ import {
   type ReadingProgress,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
+import { withTransaction } from '../transactions.js';
+import { enqueueRecordUpsert } from '../sync/local-state.js';
+import { chapterReadStatePayload } from '../sync/payloads.js';
 import {
   chapterReadState,
   chapterPages,
   chapters,
   libraryEntries,
+  mangaProviderMappings,
   readingHistory,
 } from '../schema.js';
 
@@ -31,7 +36,12 @@ export async function upsertChapterReadState(
   input: ChapterReadState,
 ): Promise<AppResult<void>> {
   const chapter = db
-    .select({ id: chapters.id, mangaId: chapters.mangaId })
+    .select({
+      id: chapters.id,
+      mangaId: chapters.mangaId,
+      providerMappingId: chapters.providerMappingId,
+      providerChapterId: chapters.providerChapterId,
+    })
     .from(chapters)
     .where(eq(chapters.id, input.chapterId))
     .get();
@@ -50,44 +60,10 @@ export async function upsertChapterReadState(
   }
 
   const now = new Date().toISOString();
-  await db
-    .insert(chapterReadState)
-    .values({
-      chapterId: input.chapterId,
-      mangaId: input.mangaId,
-      providerMappingId: input.providerMappingId,
-      readPercent: input.progress.readPercent,
-      lastPageIndex: input.progress.lastPageIndex,
-      completed: input.progress.completed,
-      startedAt: input.progress.startedAt,
-      updatedAt: input.progress.updatedAt ?? now,
-    })
-    .onConflictDoUpdate({
-      target: chapterReadState.chapterId,
-      // Atomic guard for concurrent tabs/reloads: a stale event must not move
-      // progress backwards, even though the reader also has an in-memory chain.
-      setWhere: sql`(
-        ${chapterReadState.updatedAt} IS NULL
-        OR ${chapterReadState.updatedAt} = ''
-        OR excluded.updated_at > ${chapterReadState.updatedAt}
-        OR (
-          excluded.updated_at = ${chapterReadState.updatedAt}
-          AND (
-            excluded.last_page_index > ${chapterReadState.lastPageIndex}
-            OR (
-              excluded.last_page_index = ${chapterReadState.lastPageIndex}
-              AND (
-                excluded.read_percent > ${chapterReadState.readPercent}
-                OR (
-                  excluded.read_percent = ${chapterReadState.readPercent}
-                  AND excluded.completed > ${chapterReadState.completed}
-                )
-              )
-            )
-          )
-        )
-      )`,
-      set: {
+  withTransaction(db, (tx) => {
+    tx.insert(chapterReadState)
+      .values({
+        chapterId: input.chapterId,
         mangaId: input.mangaId,
         providerMappingId: input.providerMappingId,
         readPercent: input.progress.readPercent,
@@ -95,10 +71,87 @@ export async function upsertChapterReadState(
         completed: input.progress.completed,
         startedAt: input.progress.startedAt,
         updatedAt: input.progress.updatedAt ?? now,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: chapterReadState.chapterId,
+        // Atomic guard for concurrent tabs/reloads: a stale event must not move
+        // progress backwards, even though the reader also has an in-memory chain.
+        setWhere: sql`(
+          ${chapterReadState.updatedAt} IS NULL
+          OR ${chapterReadState.updatedAt} = ''
+          OR excluded.updated_at > ${chapterReadState.updatedAt}
+          OR (
+            excluded.updated_at = ${chapterReadState.updatedAt}
+            AND (
+              excluded.last_page_index > ${chapterReadState.lastPageIndex}
+              OR (
+                excluded.last_page_index = ${chapterReadState.lastPageIndex}
+                AND (
+                  excluded.read_percent > ${chapterReadState.readPercent}
+                  OR (
+                    excluded.read_percent = ${chapterReadState.readPercent}
+                    AND excluded.completed > ${chapterReadState.completed}
+                  )
+                )
+              )
+            )
+          )
+        )`,
+        set: {
+          mangaId: input.mangaId,
+          providerMappingId: input.providerMappingId,
+          readPercent: input.progress.readPercent,
+          lastPageIndex: input.progress.lastPageIndex,
+          completed: input.progress.completed,
+          startedAt: input.progress.startedAt,
+          updatedAt: input.progress.updatedAt ?? now,
+        },
+      })
+      .run();
+    enqueueChapterReadState(tx, chapter);
+  });
 
   return ok(undefined);
+}
+
+/**
+ * Records the chapter's portable read state keyed by mapping + provider chapter id, so a
+ * second device can attach it once its own chapter rows exist (spec: state may arrive
+ * before its chapter). A chapter with no provider id cannot be keyed and is skipped.
+ */
+function enqueueChapterReadState(
+  tx: AppDrizzleDb,
+  chapter: {
+    readonly id: string;
+    readonly providerMappingId: string;
+    readonly providerChapterId: string | null;
+  },
+): void {
+  if (chapter.providerChapterId === null || chapter.providerChapterId === '') return;
+  const mapping = tx
+    .select()
+    .from(mangaProviderMappings)
+    .where(eq(mangaProviderMappings.id, chapter.providerMappingId))
+    .get();
+  if (mapping === undefined) return;
+  const row = tx
+    .select()
+    .from(chapterReadState)
+    .where(eq(chapterReadState.chapterId, chapter.id))
+    .get();
+  if (row === undefined) return;
+  const payload = chapterReadStatePayload(
+    row,
+    { providerChapterId: chapter.providerChapterId, providerId: mapping.providerId },
+    { providerId: mapping.providerId, providerMangaId: mapping.providerMangaId },
+  );
+  if (payload === undefined) return;
+  enqueueRecordUpsert(
+    tx,
+    'chapter_read_state',
+    chapterReadStateKey(mapping.providerId, mapping.providerMangaId, chapter.providerChapterId),
+    payload,
+  );
 }
 
 /**

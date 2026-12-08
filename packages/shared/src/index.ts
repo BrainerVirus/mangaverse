@@ -19,3 +19,4 @@ export * from './extension-install.js';
 export * from './backup.js';
 export * from './redact.js';
 export * from './sync-contract.js';
+export * from './sync/index.js';

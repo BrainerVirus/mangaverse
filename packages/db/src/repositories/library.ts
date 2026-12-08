@@ -4,6 +4,7 @@ import type { AppResult } from '@app/shared';
 import {
   compareLibraryCategories,
   createAppError,
+  categoryMembershipKey,
   err,
   ok,
   toCategoryId,
@@ -28,6 +29,8 @@ import {
 import type { AppDrizzleDb } from '../adapter.js';
 import { readIdChunks } from '../read-id-chunks.js';
 import { withTransaction } from '../transactions.js';
+import { enqueueRecordDelete, enqueueRecordUpsert } from '../sync/local-state.js';
+import { categoryPayload, libraryEntryPayload, membershipPayload } from '../sync/payloads.js';
 import { getLibraryUnreadCounts } from '../library-unread.js';
 import { recomputeLibraryUnreadCounts } from './library-activity.js';
 import {
@@ -48,6 +51,81 @@ import {
 
 function newId(): string {
   return crypto.randomUUID();
+}
+
+// --- Sync outbox hooks -----------------------------------------------------
+// Each hook reads the just-written row(s) and enqueues a portable projection. They are
+// no-ops when no account is signed in, so a local-only library is unchanged.
+
+function enqueueLibraryEntryRow(db: AppDrizzleDb, mangaId: string): void {
+  const row = db.select().from(libraryEntries).where(eq(libraryEntries.mangaId, mangaId)).get();
+  if (row !== undefined) {
+    enqueueRecordUpsert(db, 'library_entries', mangaId, libraryEntryPayload(row));
+  }
+}
+
+function enqueueCategoryRow(db: AppDrizzleDb, categoryId: string): void {
+  const row = db.select().from(categories).where(eq(categories.id, categoryId)).get();
+  if (row !== undefined) {
+    enqueueRecordUpsert(db, 'categories', categoryId, categoryPayload(row));
+  }
+}
+
+function enqueueMembershipRow(db: AppDrizzleDb, mangaId: string, categoryId: string): void {
+  enqueueRecordUpsert(
+    db,
+    'library_category_memberships',
+    categoryMembershipKey(mangaId, categoryId),
+    membershipPayload(mangaId, categoryId),
+  );
+}
+
+/** Category ids currently attached to an entry, read before a change to tombstone removals. */
+function membershipCategoryIds(db: AppDrizzleDb, entryId: string): Set<string> {
+  return new Set(
+    db
+      .select({ categoryId: libraryCategoryMemberships.categoryId })
+      .from(libraryCategoryMemberships)
+      .where(eq(libraryCategoryMemberships.libraryEntryId, entryId))
+      .all()
+      .map((row) => row.categoryId),
+  );
+}
+
+/** Enqueues the entry and its memberships, tombstoning any category that left. */
+function enqueueEntryWithMemberships(
+  db: AppDrizzleDb,
+  mangaId: string,
+  entryId: string,
+  removedCategoryIds: readonly string[],
+): void {
+  enqueueLibraryEntryRow(db, mangaId);
+  const current = membershipCategoryIds(db, entryId);
+  for (const categoryId of current) enqueueMembershipRow(db, mangaId, categoryId);
+  for (const categoryId of removedCategoryIds) {
+    if (current.has(categoryId)) continue;
+    enqueueRecordDelete(
+      db,
+      'library_category_memberships',
+      categoryMembershipKey(mangaId, categoryId),
+    );
+  }
+}
+
+/** entry id -> identity UUID for the entries that exist, in bounded reads. */
+function entryMangaIdMap(
+  db: AppDrizzleDb,
+  entryIds: readonly LibraryEntryId[],
+): Map<string, string> {
+  const map = new Map<string, string>();
+  readIdChunks(entryIds, (chunk) =>
+    db
+      .select({ id: libraryEntries.id, mangaId: libraryEntries.mangaId })
+      .from(libraryEntries)
+      .where(inArray(libraryEntries.id, chunk))
+      .all(),
+  ).forEach((row) => map.set(row.id, row.mangaId));
+  return map;
 }
 
 async function categoryIdsForEntry(
@@ -550,14 +628,19 @@ export async function addLibraryEntry(
   const id = input.id ?? toLibraryEntryId(newId());
   const now = new Date().toISOString();
   try {
-    await db.insert(libraryEntries).values({
-      id,
-      mangaId: input.mangaId,
-      favorite: false,
-      status: input.status,
-      unreadCount: 0,
-      addedAt: now,
-      updatedAt: now,
+    withTransaction(db, (tx) => {
+      tx.insert(libraryEntries)
+        .values({
+          id,
+          mangaId: input.mangaId,
+          favorite: false,
+          status: input.status,
+          unreadCount: 0,
+          addedAt: now,
+          updatedAt: now,
+        })
+        .run();
+      enqueueLibraryEntryRow(tx, input.mangaId);
     });
   } catch (error) {
     // Another tab can win the pre-check above; the unique index rejects the
@@ -584,10 +667,28 @@ function isUniqueMangaViolation(error: unknown): boolean {
 }
 
 export async function removeLibraryEntry(db: AppDrizzleDb, entryId: LibraryEntryId): Promise<void> {
-  await db
-    .delete(libraryCategoryMemberships)
-    .where(eq(libraryCategoryMemberships.libraryEntryId, entryId));
-  await db.delete(libraryEntries).where(eq(libraryEntries.id, entryId));
+  const entry = db
+    .select({ mangaId: libraryEntries.mangaId })
+    .from(libraryEntries)
+    .where(eq(libraryEntries.id, entryId))
+    .get();
+  const categoryIds = entry === undefined ? [] : [...membershipCategoryIds(db, entryId)];
+  withTransaction(db, (tx) => {
+    tx.delete(libraryCategoryMemberships)
+      .where(eq(libraryCategoryMemberships.libraryEntryId, entryId))
+      .run();
+    tx.delete(libraryEntries).where(eq(libraryEntries.id, entryId)).run();
+    if (entry !== undefined) {
+      enqueueRecordDelete(tx, 'library_entries', entry.mangaId);
+      for (const categoryId of categoryIds) {
+        enqueueRecordDelete(
+          tx,
+          'library_category_memberships',
+          categoryMembershipKey(entry.mangaId, categoryId),
+        );
+      }
+    }
+  });
 }
 
 export async function setLibraryEntryFavorite(
@@ -596,7 +697,7 @@ export async function setLibraryEntryFavorite(
   favorite: boolean,
 ): Promise<AppResult<void>> {
   const entry = db
-    .select({ id: libraryEntries.id })
+    .select({ id: libraryEntries.id, mangaId: libraryEntries.mangaId })
     .from(libraryEntries)
     .where(eq(libraryEntries.id, entryId))
     .get();
@@ -606,10 +707,13 @@ export async function setLibraryEntryFavorite(
     );
   }
 
-  await db
-    .update(libraryEntries)
-    .set({ favorite, updatedAt: new Date().toISOString() })
-    .where(eq(libraryEntries.id, entryId));
+  withTransaction(db, (tx) => {
+    tx.update(libraryEntries)
+      .set({ favorite, updatedAt: new Date().toISOString() })
+      .where(eq(libraryEntries.id, entryId))
+      .run();
+    enqueueLibraryEntryRow(tx, entry.mangaId);
+  });
 
   return ok(undefined);
 }
@@ -620,7 +724,7 @@ export async function setLibraryEntryCategories(
   categoryIds: readonly CategoryId[],
 ): Promise<AppResult<void>> {
   const entry = db
-    .select({ id: libraryEntries.id })
+    .select({ id: libraryEntries.id, mangaId: libraryEntries.mangaId })
     .from(libraryEntries)
     .where(eq(libraryEntries.id, entryId))
     .get();
@@ -644,22 +748,25 @@ export async function setLibraryEntryCategories(
     }
   }
 
-  await db
-    .delete(libraryCategoryMemberships)
-    .where(eq(libraryCategoryMemberships.libraryEntryId, entryId));
-  if (categoryIds.length > 0) {
-    readIdChunks(categoryIds, (chunk) => {
-      db.insert(libraryCategoryMemberships)
-        .values(chunk.map((categoryId) => ({ libraryEntryId: entryId, categoryId })))
-        .run();
-      return [];
-    });
-  }
-
-  await db
-    .update(libraryEntries)
-    .set({ updatedAt: new Date().toISOString() })
-    .where(eq(libraryEntries.id, entryId));
+  const removed = [...membershipCategoryIds(db, entryId)];
+  withTransaction(db, (tx) => {
+    tx.delete(libraryCategoryMemberships)
+      .where(eq(libraryCategoryMemberships.libraryEntryId, entryId))
+      .run();
+    if (categoryIds.length > 0) {
+      readIdChunks(categoryIds, (chunk) => {
+        tx.insert(libraryCategoryMemberships)
+          .values(chunk.map((categoryId) => ({ libraryEntryId: entryId, categoryId })))
+          .run();
+        return [];
+      });
+    }
+    tx.update(libraryEntries)
+      .set({ updatedAt: new Date().toISOString() })
+      .where(eq(libraryEntries.id, entryId))
+      .run();
+    enqueueEntryWithMemberships(tx, entry.mangaId, entryId, removed);
+  });
   return ok(undefined);
 }
 
@@ -699,13 +806,18 @@ export async function setLibraryEntryActiveProviderMapping(
     }
   }
 
-  await db
-    .update(libraryEntries)
-    .set({
-      activeProviderMappingId: mappingId,
-      updatedAt: new Date().toISOString(),
-    })
-    .where(eq(libraryEntries.id, entryId));
+  // The mapping switch and its outbox row commit together, so an aborted enqueue cannot
+  // leave the entry pointing at a different provider without a change to sync.
+  withTransaction(db, (tx) => {
+    tx.update(libraryEntries)
+      .set({
+        activeProviderMappingId: mappingId,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(libraryEntries.id, entryId))
+      .run();
+    enqueueLibraryEntryRow(tx, entry.mangaId);
+  });
 
   // The unread sort reads the stored count. A mapping switch changes which chapters the
   // count covers, so leaving the old value would rank the title by another provider's
@@ -713,6 +825,8 @@ export async function setLibraryEntryActiveProviderMapping(
   const refreshed = db.select().from(libraryEntries).where(eq(libraryEntries.id, entryId)).get();
   if (refreshed !== undefined) {
     await recomputeLibraryUnreadCounts(db, [mapLibraryEntry(refreshed, [])]);
+    // Re-queue the final unread count (coalesced with the row above).
+    enqueueLibraryEntryRow(db, entry.mangaId);
   }
 
   return ok(undefined);
@@ -759,16 +873,21 @@ export async function createLibraryCategory(
   const nextIndex = rows.reduce((max, row) => Math.max(max, row.sortIndex ?? -1), -1) + 1;
   const id = toCategoryId(newId());
   const now = new Date().toISOString();
-  await db.insert(categories).values({
-    id,
-    name,
-    ...(input.color !== undefined && input.color.trim().length > 0
-      ? { color: input.color.trim() }
-      : {}),
-    pinned: false,
-    sortIndex: nextIndex,
-    createdAt: now,
-    updatedAt: now,
+  withTransaction(db, (tx) => {
+    tx.insert(categories)
+      .values({
+        id,
+        name,
+        ...(input.color !== undefined && input.color.trim().length > 0
+          ? { color: input.color.trim() }
+          : {}),
+        pinned: false,
+        sortIndex: nextIndex,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    enqueueCategoryRow(tx, id);
   });
   return ok(id);
 }
@@ -793,14 +912,18 @@ export async function updateLibraryCategory(
   const nameError = categoryNameError(db, name, id);
   if (nameError !== undefined) return err(nameError);
 
-  await db
-    .update(categories)
-    .set({
-      name,
-      color: input.color !== undefined && input.color.trim().length > 0 ? input.color.trim() : null,
-      updatedAt: new Date().toISOString(),
-    })
-    .where(eq(categories.id, id));
+  withTransaction(db, (tx) => {
+    tx.update(categories)
+      .set({
+        name,
+        color:
+          input.color !== undefined && input.color.trim().length > 0 ? input.color.trim() : null,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(categories.id, id))
+      .run();
+    enqueueCategoryRow(tx, id);
+  });
   return ok(undefined);
 }
 
@@ -820,7 +943,10 @@ export async function deleteLibraryCategory(
   }
 
   // Memberships cascade; the titles themselves stay in the library.
-  await db.delete(categories).where(eq(categories.id, id));
+  withTransaction(db, (tx) => {
+    tx.delete(categories).where(eq(categories.id, id)).run();
+    enqueueRecordDelete(tx, 'categories', id);
+  });
   return ok(undefined);
 }
 
@@ -840,10 +966,13 @@ export async function setLibraryCategoryPinned(
     );
   }
 
-  await db
-    .update(categories)
-    .set({ pinned, updatedAt: new Date().toISOString() })
-    .where(eq(categories.id, id));
+  withTransaction(db, (tx) => {
+    tx.update(categories)
+      .set({ pinned, updatedAt: new Date().toISOString() })
+      .where(eq(categories.id, id))
+      .run();
+    enqueueCategoryRow(tx, id);
+  });
   return ok(undefined);
 }
 
@@ -873,6 +1002,7 @@ export async function reorderLibraryCategories(
         .set({ sortIndex: index, updatedAt: now })
         .where(eq(categories.id, id))
         .run();
+      enqueueCategoryRow(tx, id);
     }
   });
   return ok(undefined);
@@ -923,6 +1053,7 @@ export async function addLibraryEntriesToCategories(
     );
   }
   const now = new Date().toISOString();
+  const mangaIds = entryMangaIdMap(db, entryIds);
   withTransaction(db, (tx) => {
     for (const entryChunk of chunkIds(entryIds)) {
       for (const categoryChunk of chunkIds(categoryIds)) {
@@ -942,6 +1073,10 @@ export async function addLibraryEntriesToCategories(
         .where(inArray(libraryEntries.id, entryChunk))
         .run();
     }
+    for (const entryId of entryIds) {
+      const mangaId = mangaIds.get(entryId);
+      if (mangaId !== undefined) enqueueEntryWithMemberships(tx, mangaId, entryId, []);
+    }
   });
   return ok(undefined);
 }
@@ -960,6 +1095,7 @@ export async function removeLibraryEntriesFromCategories(
     );
   }
   const now = new Date().toISOString();
+  const mangaIds = entryMangaIdMap(db, entryIds);
   withTransaction(db, (tx) => {
     for (const entryChunk of chunkIds(entryIds)) {
       for (const categoryChunk of chunkIds(categoryIds)) {
@@ -976,6 +1112,12 @@ export async function removeLibraryEntriesFromCategories(
         .set({ updatedAt: now })
         .where(inArray(libraryEntries.id, entryChunk))
         .run();
+    }
+    for (const entryId of entryIds) {
+      const mangaId = mangaIds.get(entryId);
+      if (mangaId !== undefined) {
+        enqueueEntryWithMemberships(tx, mangaId, entryId, [...categoryIds]);
+      }
     }
   });
   return ok(undefined);
@@ -1000,12 +1142,17 @@ export async function setLibraryEntriesStatus(
     );
   }
   const now = new Date().toISOString();
+  const mangaIds = entryMangaIdMap(db, entryIds);
   withTransaction(db, (tx) => {
     for (const chunk of chunkIds(entryIds)) {
       tx.update(libraryEntries)
         .set({ status, updatedAt: now })
         .where(inArray(libraryEntries.id, chunk))
         .run();
+    }
+    for (const entryId of entryIds) {
+      const mangaId = mangaIds.get(entryId);
+      if (mangaId !== undefined) enqueueLibraryEntryRow(tx, mangaId);
     }
   });
   return ok(undefined);
@@ -1022,12 +1169,17 @@ export async function setLibraryEntriesFavorite(
     );
   }
   const now = new Date().toISOString();
+  const mangaIds = entryMangaIdMap(db, entryIds);
   withTransaction(db, (tx) => {
     for (const chunk of chunkIds(entryIds)) {
       tx.update(libraryEntries)
         .set({ favorite, updatedAt: now })
         .where(inArray(libraryEntries.id, chunk))
         .run();
+    }
+    for (const entryId of entryIds) {
+      const mangaId = mangaIds.get(entryId);
+      if (mangaId !== undefined) enqueueLibraryEntryRow(tx, mangaId);
     }
   });
   return ok(undefined);
@@ -1065,26 +1217,29 @@ export async function updateLibraryEntryReadingProgress(
   },
 ): Promise<void> {
   const now = input.updatedAt ?? new Date().toISOString();
-  await db
-    .update(libraryEntries)
-    .set({
-      lastReadChapterId: input.chapterId,
-      progressPercent: input.progressPercent,
-      updatedAt: now,
-    })
-    // Same atomic ordering as chapter read state: a stale event cannot move
-    // "continue reading" backwards across tabs.
-    .where(
-      sql`${libraryEntries.mangaId} = ${input.mangaId} AND (
-        ${libraryEntries.lastReadChapterId} IS NULL
-        OR ${libraryEntries.lastReadChapterId} = ''
-        OR ${libraryEntries.updatedAt} IS NULL
-        OR ${libraryEntries.updatedAt} = ''
-        OR ${libraryEntries.updatedAt} < ${now}
-        OR (
-          ${libraryEntries.updatedAt} = ${now}
-          AND COALESCE(${libraryEntries.progressPercent}, -1) < ${input.progressPercent}
-        )
-      )`,
-    );
+  withTransaction(db, (tx) => {
+    tx.update(libraryEntries)
+      .set({
+        lastReadChapterId: input.chapterId,
+        progressPercent: input.progressPercent,
+        updatedAt: now,
+      })
+      // Same atomic ordering as chapter read state: a stale event cannot move
+      // "continue reading" backwards across tabs.
+      .where(
+        sql`${libraryEntries.mangaId} = ${input.mangaId} AND (
+          ${libraryEntries.lastReadChapterId} IS NULL
+          OR ${libraryEntries.lastReadChapterId} = ''
+          OR ${libraryEntries.updatedAt} IS NULL
+          OR ${libraryEntries.updatedAt} = ''
+          OR ${libraryEntries.updatedAt} < ${now}
+          OR (
+            ${libraryEntries.updatedAt} = ${now}
+            AND COALESCE(${libraryEntries.progressPercent}, -1) < ${input.progressPercent}
+          )
+        )`,
+      )
+      .run();
+    enqueueLibraryEntryRow(tx, input.mangaId);
+  });
 }

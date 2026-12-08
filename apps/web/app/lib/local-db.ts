@@ -44,6 +44,12 @@ const DOWNLOADS_MIGRATION_HASH = '972b8031ccfb59c9dde30b52d04f6d4ede700bd25f8066
 const DROP_UNUSED_LIBRARY_INDEXES_MIGRATION_HASH =
   '478d2a006ce56dff7ce9325f23742ddd78d2834e34acad1b2ce3efd7cef5ebe2';
 
+const SYNC_OUTBOX_MIGRATION_HASH =
+  '81233dafe7f9aadff06255ca257407ddd97d24ba93c08de7b11e92f007242326';
+
+const SYNC_DEVICE_TIEBREAK_MIGRATION_HASH =
+  '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e';
+
 type InitSqlJs = (config?: { locateFile?: (file: string) => string }) => Promise<SqlJsStatic>;
 
 export type SqlJsDynamicModule = {
@@ -124,6 +130,8 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
           { default: libraryPageIndexesMigrationSql },
           { default: downloadsMigrationSql },
           { default: dropUnusedLibraryIndexesMigrationSql },
+          { default: syncOutboxMigrationSql },
+          { default: syncDeviceTiebreakMigrationSql },
           { default: migrationJournal },
           { createIndexedDbPersistedBytesStore },
         ] = await Promise.all([
@@ -141,6 +149,8 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
           import('@app/db/migrations/0008_library_page_indexes.sql?raw'),
           import('@app/db/migrations/0009_downloads.sql?raw'),
           import('@app/db/migrations/0010_drop_unused_library_indexes.sql?raw'),
+          import('@app/db/migrations/0011_sync_outbox.sql?raw'),
+          import('@app/db/migrations/0012_sync_device_tiebreak.sql?raw'),
           import('@app/db/migrations/meta/_journal.json'),
           import('./persisted-bytes-idb.js'),
         ]);
@@ -219,6 +229,16 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
                 tag: '0010_drop_unused_library_indexes',
                 sql: dropUnusedLibraryIndexesMigrationSql,
                 hash: DROP_UNUSED_LIBRARY_INDEXES_MIGRATION_HASH,
+              },
+              {
+                tag: '0011_sync_outbox',
+                sql: syncOutboxMigrationSql,
+                hash: SYNC_OUTBOX_MIGRATION_HASH,
+              },
+              {
+                tag: '0012_sync_device_tiebreak',
+                sql: syncDeviceTiebreakMigrationSql,
+                hash: SYNC_DEVICE_TIEBREAK_MIGRATION_HASH,
               },
             ],
           },

@@ -12,6 +12,31 @@ export {
 } from './bundled-migrations.js';
 export { withTransaction } from './transactions.js';
 export {
+  SyncEngine,
+  createSyncEngine,
+  clearSyncSession,
+  enqueueAppSettingField,
+  enqueueProviderSettingField,
+  enqueueRecordDelete,
+  enqueueRecordUpsert,
+  getSyncSession,
+  nextHlc,
+  readSyncState,
+  setSyncSession,
+  writeSyncState,
+  applyPull,
+  applyPulledRecord,
+  applyPulledSettingField,
+  drainPending,
+  type OutboxEntry,
+  type SyncEngineOptions,
+  type SyncRunResult,
+  type SyncSession,
+  type SyncStateRow,
+  type SyncStopReason,
+  type SyncTransport,
+} from './sync/index.js';
+export {
   createDataHostClient,
   type DataHostClient,
   type DataHostClientPort,
