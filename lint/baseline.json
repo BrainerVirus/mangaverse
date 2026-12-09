@@ -233,7 +233,7 @@
     "no-try-catch": 2
   },
   "packages/extensions/src/core/manifest-fetch.ts": {
-    "no-try-catch": 3
+    "no-try-catch": 2
   },
   "packages/extensions/src/core/providers-ops.ts": {
     "no-try-catch": 1

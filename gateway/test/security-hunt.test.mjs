@@ -1,0 +1,546 @@
+/**
+ * Security hunt probes (#501). Every case here is one registry row in
+ * docs/security-audit.md (ids GW-*). The assertions pin the behaviour observed
+ * on 2026-12-09; an open finding's repro is `skip`ped with its `SEC-*` id in the
+ * reason and stays runnable via SECURITY_HUNT_OPEN_FINDINGS=1.
+ */
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { ALLOWED_HOSTS } from "../src/allowlist.ts";
+import { blockedHostname } from "../src/gateway.ts";
+import { hostMatches, isBlockedIpAddress, parseTargetUrl } from "../src/policy.ts";
+import { parseRetryAfter, readPositiveInt } from "../src/limits.ts";
+import { createKillSwitch } from "../src/kill-switch.ts";
+import {
+  createClock,
+  createHarness,
+  createKeys,
+  kvStub,
+  mintToken,
+  SUPABASE,
+  targetRequest,
+  upstreamCalls,
+  USER_ID,
+} from "./harness.mjs";
+import { createGateway } from "../src/gateway.ts";
+
+const MANGADEX = "https://api.mangadex.org/manga";
+
+/** Open-finding repros stay `skip`ped in CI; set this to run them and watch them fail. */
+const RUN_OPEN_FINDINGS = process.env.SECURITY_HUNT_OPEN_FINDINGS === "1";
+
+/** [id, raw URL, expected: "refused:<reason>" | "allow" | "deny"] */
+const URL_CASES = [
+  ["GW-URL-01", "https://api.mangadex.org./x", "allow"],
+  ["GW-URL-02", "https://api.mangadex.org../x", "allow"],
+  ["GW-URL-03", "https://API.MangaDex.ORG/x", "allow"],
+  ["GW-URL-04", "https://api.mangadex.org%2e/x", "allow"],
+  ["GW-URL-05", "https://xn--pi-7ka.mangadex.org/", "deny"],
+  ["GW-URL-06", "https://аpi.mangadex.org/", "deny"],
+  ["GW-URL-07", "https://api。mangadex.org/", "allow"],
+  ["GW-URL-08", "https://api．mangadex．org/", "allow"],
+  ["GW-URL-09", "https://user@api.mangadex.org/", "refused:credentials"],
+  ["GW-URL-10", "https://:@api.mangadex.org/", "allow"],
+  ["GW-URL-11", "https://api.mangadex.org@evil.com/", "refused:credentials"],
+  ["GW-URL-12", "https://evil.com#@api.mangadex.org/", "deny"],
+  ["GW-URL-13", "https://evil.com\\@api.mangadex.org/", "deny"],
+  ["GW-URL-14", "https://evil.com?.api.mangadex.org", "deny"],
+  ["GW-URL-15", "https://api.mangadex.org#frag", "allow"],
+  ["GW-URL-16", "https://0177.0.0.1/", "refused:blocked_host"],
+  ["GW-URL-17", "https://0x7f.0.0.1/", "refused:blocked_host"],
+  ["GW-URL-18", "https://127.1/", "refused:blocked_host"],
+  ["GW-URL-19", "https://017700000001/", "refused:blocked_host"],
+  ["GW-URL-20", "https://127.0.0.1./", "refused:blocked_host"],
+  ["GW-URL-21", "https://[::ffff:7f00:1]/", "refused:blocked_host"],
+  ["GW-URL-22", "https://[::ffff:a9fe:a9fe]/", "refused:blocked_host"],
+  ["GW-URL-23", "https://[64:ff9b::a9fe:a9fe]/", "refused:blocked_host"],
+  ["GW-URL-24", "https://[::127.0.0.1]/", "refused:blocked_host"],
+  ["GW-URL-25", "https://[0:0:0:0:0:ffff:127.0.0.1]/", "refused:blocked_host"],
+  ["GW-URL-26", "https://[::]/", "refused:blocked_host"],
+  ["GW-URL-27", "https://[fd00::1]/", "refused:blocked_host"],
+  // Not on the IP blocklist, but an IP literal can never match the host allowlist.
+  ["GW-URL-28", "https://[::ffff:0:7f00:1]/", "deny"],
+  ["GW-URL-29", "https://[2002:7f00:1::]/", "deny"],
+  ["GW-URL-30", "https://[64:ff9b:1::7f00:1]/", "deny"],
+  ["GW-URL-31", "https://[fec0::1]/", "deny"],
+  ["GW-URL-32", "https://[2001:db8::1]/", "deny"],
+  ["GW-URL-33", "https://[::ffff:10.0.0.1%25eth0]/", "refused:malformed"],
+  ["GW-URL-34", "https://localhost.localdomain/", "deny"],
+  ["GW-URL-35", "https://LOCALHOST/", "refused:blocked_host"],
+  ["GW-URL-36", "https://127.0.0.1.nip.io/", "deny"],
+  ["GW-URL-37", "https://metadata.google.internal./", "refused:blocked_host"],
+  ["GW-URL-38", "https://metadata/", "deny"],
+  ["GW-URL-39", "https://192.0.2.1/", "deny"],
+  ["GW-URL-40", "https://240.0.0.1/", "refused:blocked_host"],
+  ["GW-URL-41", "https://255.255.255.255/", "refused:blocked_host"],
+  ["GW-URL-42", "https://100.100.100.200/", "refused:blocked_host"],
+  ["GW-URL-43", "https://[::ffff:100.64.0.1]/", "refused:blocked_host"],
+  ["GW-URL-44", "https://x.mangadex.network/", "allow"],
+  ["GW-URL-45", "https://mangadex.network/", "deny"],
+  ["GW-URL-46", "https://.mangadex.network/", "allow"],
+  ["GW-URL-47", "https://a.b.mangadex.network/", "allow"],
+  ["GW-URL-48", "https://evilmangadex.network/", "deny"],
+  ["GW-URL-49", "https://x.mangadex.network.evil.com/", "deny"],
+  ["GW-URL-50", "https://api.mangadex.org:22/", "allow"],
+  ["GW-URL-51", "https://api.mangadex.org:65536/", "refused:malformed"],
+  ["GW-URL-52", "HTTPS://api.mangadex.org/", "allow"],
+  ["GW-URL-53", "https:api.mangadex.org/x", "allow"],
+  ["GW-URL-54", "https:\\\\api.mangadex.org/x", "allow"],
+  ["GW-URL-55", " https://api.mangadex.org/", "allow"],
+  ["GW-URL-56", "https://api.mangadex\n.org/", "allow"],
+  ["GW-URL-57", "https://api.mangadex.org/\r\nX-Injected: 1", "allow"],
+  ["GW-URL-58", "ws://api.mangadex.org/", "refused:protocol"],
+  ["GW-URL-59", "data:text/html,hi", "refused:protocol"],
+  ["GW-URL-60", "javascript:alert(1)", "refused:protocol"],
+  ["GW-URL-61", "blob:https://api.mangadex.org/x", "refused:protocol"],
+  ["GW-URL-62", "ftp://api.mangadex.org/", "refused:protocol"],
+  ["GW-URL-63", "http://api.mangadex.org/", "refused:protocol"],
+  ["GW-URL-64", "https://comick.dev/", "deny"],
+  ["GW-URL-65", "https://api.comick.dev.evil.com/", "deny"],
+  ["GW-URL-66", "https://meo.comick.pictures/", "allow"],
+  ["GW-URL-67", "https://uploads.mangadex.org/", "allow"],
+  ["GW-URL-68", "not a url", "refused:malformed"],
+  ["GW-URL-69", "https://", "refused:malformed"],
+  ["GW-URL-70", "https://[::ffff:192.168.1.1]/", "refused:blocked_host"],
+];
+
+for (const [id, raw, expected] of URL_CASES) {
+  test(`${id} target URL ${JSON.stringify(raw)} -> ${expected}`, () => {
+    const parsed = parseTargetUrl(raw);
+    if (expected.startsWith("refused:")) {
+      assert.equal(parsed.ok, false);
+      assert.equal(parsed.reason, expected.slice("refused:".length));
+      return;
+    }
+    assert.equal(parsed.ok, true);
+    assert.equal(hostMatches(ALLOWED_HOSTS, parsed.value.host), expected === "allow");
+  });
+}
+
+test("GW-URL-71 CRLF in a target path is percent-encoded, never a raw header line", () => {
+  const parsed = parseTargetUrl("https://api.mangadex.org/\r\nX-Injected: 1");
+  assert.equal(parsed.ok, true);
+  assert.doesNotMatch(parsed.value.url.href, /[\r\n]/);
+});
+
+test("GW-URL-72 the 'extra trailing dot' and leading-dot hosts cannot resolve to another host", () => {
+  // Both match the allowlist but name the same (or an unresolvable) DNS name; DNS refuses
+  // an empty label, so no other host is reachable through them.
+  assert.equal(
+    parseTargetUrl("https://api.mangadex.org../").value.url.hostname,
+    "api.mangadex.org..",
+  );
+  assert.equal(
+    parseTargetUrl("https://.mangadex.network/").value.url.hostname,
+    ".mangadex.network",
+  );
+});
+
+test("GW-IP-01 blocklist gaps are IPv6 embeddings the host allowlist already refuses", () => {
+  for (const address of ["::ffff:0:7f00:1", "2002:7f00:1::", "64:ff9b:1::7f00:1", "fec0::1"]) {
+    assert.equal(isBlockedIpAddress(address), false, address);
+  }
+});
+
+test("GW-FIX-01 blockedHostname is callable (it referenced an unimported function)", () => {
+  assert.equal(blockedHostname("127.0.0.1"), true);
+  assert.equal(blockedHostname("api.mangadex.org"), false);
+});
+
+// --- JWT verification edges -------------------------------------------------
+
+const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+async function sign(keys, header, payload) {
+  const input = `${b64(header)}.${b64(payload)}`;
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    keys.privateKey,
+    new TextEncoder().encode(input),
+  );
+  return `${input}.${Buffer.from(signature).toString("base64url")}`;
+}
+
+async function statusFor(harness, token, headers) {
+  const init = headers === undefined ? {} : { headers };
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, token, init));
+  return response.status;
+}
+
+test("GW-JWT-01..08 header tampering is refused before any key lookup", async () => {
+  const harness = await createHarness({});
+  const [, payload, signature] = harness.token.split(".");
+  const cases = [
+    ["GW-JWT-01 alg none, empty signature", `${b64({ alg: "none", kid: "test-key" })}.${payload}.`],
+    [
+      "GW-JWT-02 alg none, real signature",
+      `${b64({ alg: "none", kid: "test-key" })}.${payload}.${signature}`,
+    ],
+    [
+      "GW-JWT-03 HS256 confusion",
+      `${b64({ alg: "HS256", kid: "test-key" })}.${payload}.${signature}`,
+    ],
+    [
+      "GW-JWT-04 lowercase es256",
+      `${b64({ alg: "es256", kid: "test-key" })}.${payload}.${signature}`,
+    ],
+    ["GW-JWT-05 unknown kid", `${b64({ alg: "ES256", kid: "other" })}.${payload}.${signature}`],
+    ["GW-JWT-06 kid array", `${b64({ alg: "ES256", kid: ["test-key"] })}.${payload}.${signature}`],
+    [
+      "GW-JWT-07 jku injection",
+      `${b64({ alg: "ES256", kid: "test-key", jku: "https://evil/j" })}.${payload}.${signature}`,
+    ],
+    ["GW-JWT-08 four segments", `${harness.token}.x`],
+  ];
+  for (const [label, token] of cases) {
+    assert.equal(await statusFor(harness, token), 401, label);
+  }
+  // No JWKS fetch for an attacker-chosen jku: only the project JWKS URL was ever called.
+  for (const call of harness.calls) {
+    assert.ok(call.url.startsWith(SUPABASE), call.url);
+  }
+});
+
+test("GW-JWT-09..20 claim edges with a valid signature", async () => {
+  const harness = await createHarness({});
+  const now = Math.floor(harness.clock.now() / 1000);
+  const base = {
+    sub: USER_ID,
+    role: "authenticated",
+    aud: "authenticated",
+    iss: `${SUPABASE}/auth/v1`,
+    iat: now,
+    exp: now + 3600,
+  };
+  const header = { alg: "ES256", kid: "test-key", typ: "JWT" };
+  const cases = [
+    ["GW-JWT-09 exp as string", { exp: String(now + 3600) }, 401],
+    ["GW-JWT-10 exp equal to now", { exp: now }, 401],
+    ["GW-JWT-11 exp missing", { exp: undefined }, 401],
+    ["GW-JWT-12 nbf 61s ahead", { nbf: now + 61 }, 401],
+    ["GW-JWT-13 nbf 59s ahead (skew)", { nbf: now + 59 }, 200],
+    ["GW-JWT-14 iss with trailing slash", { iss: `${SUPABASE}/auth/v1/` }, 401],
+    ["GW-JWT-15 aud array containing authenticated", { aud: ["x", "authenticated"] }, 200],
+    ["GW-JWT-16 aud wrong case", { aud: "Authenticated" }, 401],
+    ["GW-JWT-17 empty sub", { sub: "" }, 401],
+    ["GW-JWT-18 numeric sub", { sub: 123 }, 401],
+    ["GW-JWT-19 aud anon", { aud: "anon" }, 401],
+    ["GW-JWT-20 iss of another project", { iss: "https://other.test/auth/v1" }, 401],
+  ];
+  for (const [label, override, expected] of cases) {
+    const token = await sign(harness.keys, header, { ...base, ...override });
+    assert.equal(await statusFor(harness, token), expected, label);
+  }
+});
+
+test("GW-JWT-21..24 authorization header parsing", async () => {
+  const harness = await createHarness({});
+  assert.equal(await statusFor(harness, null, { authorization: `bearer ${harness.token}` }), 200);
+  assert.equal(await statusFor(harness, null, { authorization: `Bearer   ${harness.token}` }), 200);
+  assert.equal(await statusFor(harness, null, { authorization: `Basic ${harness.token}` }), 401);
+  assert.equal(await statusFor(harness, null, { authorization: "Bearer" }), 401);
+});
+
+test("GW-JWT-25 a token from another key pair with the same kid is refused", async () => {
+  const harness = await createHarness({});
+  const stranger = await createKeys("test-key");
+  const forged = await mintToken(stranger, { exp: Math.floor(harness.clock.now() / 1000) + 600 });
+  assert.equal(await statusFor(harness, forged), 401);
+});
+
+test("GW-JWT-26 a not-invited answer is cached per user for 30s, then re-asked", async () => {
+  const harness = await createHarness({ invited: false });
+  assert.equal(await statusFor(harness, harness.token), 403);
+  assert.equal(await statusFor(harness, harness.token), 403);
+  const accountCalls = () =>
+    harness.calls.filter((c) => c.url.includes("/rest/v1/accounts")).length;
+  assert.equal(accountCalls(), 1);
+  harness.clock.advance(30_001);
+  await statusFor(harness, harness.token);
+  assert.equal(accountCalls(), 2);
+});
+
+/**
+ * GW-JWT-27 / SEC-GW-1 (open finding, medium): `keyFor()` caches the imported
+ * CryptoKey per `kid` forever, so a signing key removed from the project JWKS
+ * (rotation, or response to a compromise) keeps verifying for the isolate's
+ * lifetime and a stolen key is never actually revoked.
+ *
+ * Repro below: mint with key pair A (kid `kA`) and take a 200; swap the JWKS the
+ * verifier fetches to pair B (as a rotation/revocation does); advance past the
+ * 5-minute JWKS cache so the next token refreshes it; mint a pair-B token to force
+ * that refresh; replay the pair-A token. Expected after the fix: 401, because `kA`
+ * is no longer published. Observed today: 200, so the assertion fails.
+ *
+ * The case is `skip`ed (not `todo`) so the suite exits 0 on every Node version — a
+ * throwing `todo` body can still fail the run. It stays runnable on demand:
+ * `SECURITY_HUNT_OPEN_FINDINGS=1 node --test gateway/test/security-hunt.test.mjs`.
+ * A `SEC-GW-1` fix flips it to a required assertion (drop `skip`), as
+ * docs/security-audit.md's follow-up list says.
+ */
+test(
+  "GW-JWT-27 [SEC-GW-1 open] a signing key removed from the JWKS stops verifying",
+  {
+    skip: RUN_OPEN_FINDINGS
+      ? false
+      : "SEC-GW-1 open: keyFor() caches CryptoKey per kid forever (gateway/src/auth.ts:164-166)",
+  },
+  async () => {
+    const keysA = await createKeys("kA");
+    const keysB = await createKeys("kB");
+    let jwks = keysA.jwks;
+    const clock = createClock();
+    const fetchImpl = async (input) => {
+      const url = String(input.url ?? input);
+      if (url.endsWith("jwks.json")) return new Response(JSON.stringify({ keys: jwks }));
+      if (url.includes("/rest/v1/accounts"))
+        return new Response(JSON.stringify([{ user_id: USER_ID }]));
+      return new Response("ok");
+    };
+    const gateway = createGateway(
+      { SUPABASE_URL: SUPABASE, SUPABASE_ANON_KEY: "k" },
+      { fetchImpl, now: clock.now },
+    );
+    const exp = Math.floor(clock.now() / 1000) + 3600;
+    const revoked = await mintToken(keysA, { kid: "kA", exp });
+    assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 200);
+    jwks = keysB.jwks; // the project rotated and revoked kA
+    clock.advance(6 * 60_000); // past the 5-minute JWKS cache
+    await gateway.handle(targetRequest(MANGADEX, await mintToken(keysB, { kid: "kB", exp })));
+    assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 401);
+  },
+);
+
+// --- Gateway behaviour --------------------------------------------------------
+
+test("GW-HTTP-01 /health is unauthenticated and exposes the remaining daily budget", async () => {
+  const harness = await createHarness({});
+  const body = await (
+    await harness.gateway.handle(new Request("https://gateway.test/health"))
+  ).json();
+  assert.equal(typeof body.budgetRemaining, "number");
+  assert.equal(body.authConfigured, true);
+  assert.equal(Object.keys(body).includes("SUPABASE_URL"), false);
+});
+
+test("GW-HTTP-02 CORS: the allowed origin is never reflected from the request", async () => {
+  const harness = await createHarness({});
+  const response = await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, { headers: { origin: "https://evil.example" } }),
+  );
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("access-control-allow-credentials"), null);
+});
+
+test("GW-HTTP-03 GATEWAY_ORIGIN pins CORS to one origin", async () => {
+  const harness = await createHarness({ env: { GATEWAY_ORIGIN: "https://app.example" } });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.headers.get("access-control-allow-origin"), "https://app.example");
+});
+
+test("GW-HTTP-04 upstream Set-Cookie and arbitrary headers are not passed through", async () => {
+  const harness = await createHarness({
+    handler: () =>
+      new Response("x", {
+        status: 200,
+        headers: {
+          "content-type": "text/plain",
+          "set-cookie": "a=b",
+          "access-control-allow-origin": "https://evil",
+          "x-upstream-secret": "s",
+        },
+      }),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.headers.get("set-cookie"), null);
+  assert.equal(response.headers.get("x-upstream-secret"), null);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+});
+
+test("GW-HTTP-05 client headers (cookie, authorization) never reach the upstream", async () => {
+  const harness = await createHarness({});
+  await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, {
+      headers: { cookie: "c=1", "x-forwarded-for": "1.2.3.4" },
+    }),
+  );
+  const [upstream] = upstreamCalls(harness.calls, "api.mangadex.org");
+  assert.equal(upstream.headers.get("authorization"), null);
+  assert.equal(upstream.headers.get("cookie"), null);
+  assert.equal(upstream.headers.get("x-forwarded-for"), null);
+});
+
+test("GW-HTTP-06 only GET reaches the upstream; HEAD/PUT/DELETE are 405", async () => {
+  const harness = await createHarness({});
+  for (const method of ["HEAD", "PUT", "DELETE", "PATCH"]) {
+    const response = await harness.gateway.handle(
+      new Request(`https://gateway.test/fetch?url=${encodeURIComponent(MANGADEX)}`, {
+        method,
+        headers: { authorization: `Bearer ${harness.token}` },
+      }),
+    );
+    assert.equal(response.status, 405, method);
+  }
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
+});
+
+test("GW-HTTP-07 a duplicated url parameter uses the first value only", async () => {
+  const harness = await createHarness({});
+  const response = await harness.gateway.handle(
+    new Request(
+      `https://gateway.test/fetch?url=${encodeURIComponent(MANGADEX)}&url=${encodeURIComponent("https://evil.com/")}`,
+      { headers: { authorization: `Bearer ${harness.token}` } },
+    ),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(
+    harness.calls.some((call) => call.url.includes("evil.com")),
+    false,
+  );
+});
+
+test("GW-HTTP-08 error oracle: refusal bodies differ by reason (documented, low value)", async () => {
+  const harness = await createHarness({
+    kv: kvStub({ "disabled-hosts": '["uploads.mangadex.org"]' }),
+  });
+  const off = await harness.gateway.handle(targetRequest("https://evil.com/", harness.token));
+  const priv = await harness.gateway.handle(targetRequest("https://10.0.0.1/", harness.token));
+  const killed = await harness.gateway.handle(
+    targetRequest("https://uploads.mangadex.org/x", harness.token),
+  );
+  assert.deepEqual(
+    [off.status, (await off.json()).error, priv.status, (await priv.json()).error, killed.status],
+    [403, "not_allowlisted", 403, "blocked_address", 404],
+  );
+});
+
+test("GW-HTTP-09 a redirect to a private literal on an allowlisted chain is refused, not followed", async () => {
+  const harness = await createHarness({
+    handler: (url) =>
+      url.includes("api.mangadex.org")
+        ? new Response(null, {
+            status: 302,
+            headers: { location: "https://169.254.169.254/latest" },
+          })
+        : new Response("leak"),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "blocked_address");
+  assert.equal(
+    harness.calls.some((call) => call.url.includes("169.254")),
+    false,
+  );
+});
+
+test("GW-HTTP-10 a protocol-relative redirect to an off-list host is refused", async () => {
+  const harness = await createHarness({
+    handler: (url) =>
+      url.includes("api.mangadex.org")
+        ? new Response(null, { status: 301, headers: { location: "//evil.com/x" } })
+        : new Response("leak"),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 403);
+  assert.equal(
+    harness.calls.some((call) => call.url.includes("evil.com")),
+    false,
+  );
+});
+
+test("GW-HTTP-11 a redirect carrying credentials is refused", async () => {
+  const harness = await createHarness({
+    handler: (url) =>
+      url.includes("api.mangadex.org")
+        ? new Response(null, {
+            status: 302,
+            headers: { location: "https://u:p@uploads.mangadex.org/" },
+          })
+        : new Response("x"),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 403);
+});
+
+test("GW-HTTP-12 a 304/3xx without Location is a 502, not a passthrough", async () => {
+  const harness = await createHarness({ handler: () => new Response(null, { status: 304 }) });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 502);
+});
+
+test("GW-HTTP-13 the per-user limit is keyed by the verified sub, not a client header", async () => {
+  const harness = await createHarness({ env: { USER_RPM: "1" } });
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  const second = await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, { headers: { "x-user-id": "someone-else" } }),
+  );
+  assert.equal(second.status, 429);
+});
+
+test("GW-HTTP-14 an anonymous flood spends one shared daily unit per request, never a user's rate budget", async () => {
+  const harness = await createHarness({ env: { USER_RPM: "1" } });
+  const budgetRemaining = async () =>
+    (await (await harness.gateway.handle(new Request("https://gateway.test/health"))).json())
+      .budgetRemaining;
+  const before = await budgetRemaining();
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, "x.y.z"))).status, 401);
+  }
+  // The anonymous flood never touched the verified caller's per-`sub` minute bucket.
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  // #500 counts every invocation, refusals and /health included, against the shared
+  // Workers allowance: 5 anonymous 401s + 1 authenticated 200 + the second /health.
+  assert.equal(before - (await budgetRemaining()), 7);
+  // Only the authenticated request reached the provider.
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
+});
+
+test("GW-HTTP-15 Retry-After from an upstream is clamped to one hour", () => {
+  assert.equal(parseRetryAfter("999999999", 1), 3_600_000);
+  // A signed or date-like value goes through Date.parse; a past date parks for 0 ms.
+  assert.ok(parseRetryAfter("-5", 7) <= 3_600_000);
+  assert.equal(parseRetryAfter("garbage", 7), 7);
+  assert.equal(parseRetryAfter("Wed, 21 Oct 2099 07:28:00 GMT", 7), 3_600_000);
+});
+
+test("GW-HTTP-16 limit env values cannot be zero, negative or non-numeric", () => {
+  assert.equal(readPositiveInt("0", 60), 60);
+  assert.equal(readPositiveInt("-1", 60), 60);
+  assert.equal(readPositiveInt("1e309", 60), 60);
+  assert.equal(readPositiveInt("abc", 60), 60);
+});
+
+test("GW-KV-01 a malformed kill-switch JSON value disables nothing and does not throw", async () => {
+  const kill = createKillSwitch({ GATEWAY_KV: kvStub({ "disabled-hosts": "[not json" }) });
+  const state = await kill.read();
+  assert.deepEqual(state.disabledHosts, []);
+});
+
+test("GW-KV-02 kill-switch user ids match case-insensitively", async () => {
+  const kill = createKillSwitch({
+    GATEWAY_KV: kvStub({ "disabled-users": `["${USER_ID.toUpperCase()}"]` }),
+  });
+  assert.equal(kill.isUserDisabled(await kill.read(), USER_ID), true);
+});
+
+test("GW-KV-03 a disabled user is refused before any upstream call", async () => {
+  const harness = await createHarness({ kv: kvStub({ "disabled-users": `["${USER_ID}"]` }) });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 404);
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
+});
+
+test("GW-HDR-01 a proxied body cannot run as a page on the gateway origin", async () => {
+  const harness = await createHarness({
+    handler: () =>
+      new Response("<script>alert(1)</script>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      }),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.match(response.headers.get("content-security-policy") ?? "", /sandbox/);
+  assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+});

@@ -7,6 +7,7 @@ import type {
   OpenDialogOptions,
   SaveDialogOptions,
   Shell,
+  WebFrameMain,
 } from 'electron';
 import {
   PLATFORM_IPC,
@@ -29,6 +30,9 @@ import {
   withRefusalLog,
   type NetworkTransportDeps,
 } from './main-process-fetch.js';
+
+/** A platform channel called from a frame that is not an owned app main frame. */
+export const PLATFORM_IPC_UNAUTHORIZED_FRAME = 'platform.unauthorized_frame';
 
 export function toIpcAppResult<T>(r: AppResult<T>): AppResult<T> {
   if (r.ok) {
@@ -68,6 +72,8 @@ export interface PlatformIpcDeps {
   readonly buildDiagnosticsSnapshot: () => PlatformDiagnosticsSnapshot;
   /** DNS resolution, the pinned hop and refusal logging for every main-process fetch. */
   readonly networkTransport: NetworkTransportDeps;
+  /** Same owned-main-frame check every other IPC module applies (#501 SEC-EL-1). */
+  readonly isTrustedFrame: (frame: WebFrameMain | null) => frame is WebFrameMain;
 }
 
 /** Retrying these hits the same wall: a rejected URL, an oversized body or a redirect loop. */
@@ -115,7 +121,19 @@ export function registerPlatformIpc(deps: PlatformIpcDeps): void {
     channel: C,
     handler: (args: RequestArgs<C>) => Promise<AppResult<unknown>>,
   ): void {
-    ipcMain.handle(channel, async (_event, ...rawArgs: unknown[]) => {
+    ipcMain.handle(channel, async (event, ...rawArgs: unknown[]) => {
+      // Secure storage, clipboard, file dialogs and the main-process fetch are only for the
+      // app's own main frame; a popup, subframe or navigated-away frame is refused first.
+      if (!deps.isTrustedFrame(event?.senderFrame ?? null)) {
+        return toIpcAppResult(
+          err(
+            createAppError({
+              code: PLATFORM_IPC_UNAUTHORIZED_FRAME,
+              message: 'This frame may not use platform services.',
+            }),
+          ),
+        );
+      }
       const parsed = platformIpcRequestSchema.safeParse({ channel, args: rawArgs });
       if (!parsed.success) {
         return toIpcAppResult(err(platformInvalidUrl('IPC request payload is invalid.')));

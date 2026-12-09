@@ -22,7 +22,7 @@ import {
   readPositiveInt,
   type Limits,
 } from './limits.ts';
-import { hostMatches, parseTargetUrl, type TargetUrl } from './policy.ts';
+import { hostMatches, isBlockedNetworkHost, parseTargetUrl, type TargetUrl } from './policy.ts';
 
 /** A real client identity: MangaDex rejects a generic one and forbids `Via`. */
 const USER_AGENT = 'MangaVerse/0.0.1 (+https://github.com/BrainerVirus/mangaverse)';
@@ -359,6 +359,10 @@ function passThrough(ctx: RequestContext, upstream: UpstreamResult): Response {
     if (value !== null) headers[name] = value;
   }
   if (headers['content-type'] === undefined) headers['content-type'] = 'application/octet-stream';
+  // Upstream bytes are data for the app, never a page on the gateway origin: an
+  // upstream text/html or image/svg+xml body must not run script here if opened directly.
+  headers['x-content-type-options'] = 'nosniff';
+  headers['content-security-policy'] = "default-src 'none'; sandbox";
   return new Response(cappedBody(upstream.response.body, ctx.maxBytes), {
     status: upstream.response.status,
     headers,

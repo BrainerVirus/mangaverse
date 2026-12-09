@@ -146,12 +146,12 @@ function stubManifestResponse(): void {
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        status: 200,
-        headers: { get: () => 'application/json' },
-        text: () => Promise.resolve(JSON.stringify(manifest)),
-      } as unknown as Response),
+      Promise.resolve(
+        new Response(JSON.stringify(manifest), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
     ),
   );
 }
