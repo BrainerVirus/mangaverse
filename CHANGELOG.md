@@ -50,6 +50,7 @@ All notable changes to this project are documented here. The format follows
 - The reader now shows a not-found state for a chapter that is not on this device, runs the
   settings sheet's exit transition, exposes the mode switch's pressed state to assistive tech,
   and keeps the mobile chrome compact instead of three rows.
+- mobile Safari first-load flicker, floating bottom bar, and unreadable notices — bottom bar now sits flush and notices are readable.
 
 ## [0.0.3] - Unreleased
 
