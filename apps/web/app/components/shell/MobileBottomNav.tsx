@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { useRef, useState, type MouseEvent } from 'react';
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Menu } from 'lucide-react';
 import {
   Sheet,
@@ -12,6 +12,24 @@ import {
 } from '@app/design-system';
 import { isNavActive, mobileMoreItems, mobileTabs, type NavItem } from './nav-items.js';
 
+/**
+ * Upper bound on waiting for the sheet's exit (a 200 ms slide and backdrop fade)
+ * before routing anyway, so a stuck or skipped animation cannot eat the tap.
+ */
+const SHEET_EXIT_FALLBACK_MS = 400;
+
+/** A plain primary click: modified clicks keep the browser's own link behavior. */
+function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
 function SheetLinks({
   items,
   currentPath,
@@ -19,7 +37,7 @@ function SheetLinks({
 }: {
   items: readonly NavItem[];
   currentPath: string;
-  onNavigate: () => void;
+  onNavigate: (to: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-1 px-2">
@@ -32,7 +50,12 @@ function SheetLinks({
             to={to}
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}
-            onClick={onNavigate}
+            onClick={(event) => {
+              if (!isPlainClick(event)) return;
+              // The router Link skips a prevented click; the sheet routes once it has closed.
+              event.preventDefault();
+              onNavigate(to);
+            }}
             className={cn(
               'flex items-center gap-3 rounded-control px-2 py-3 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               isActive
@@ -52,10 +75,40 @@ function SheetLinks({
 export function MobileBottomNav() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+  // The destination a sheet link picked, held until the sheet's exit finishes. Routing
+  // while the sheet slides out painted the next page (and its route enter) under the
+  // fading scrim: a double exposure that read as a flicker on iPhone (#497).
+  const pendingRef = useRef<{ to: string } | null>(null);
+
+  const routePending = (pending: { to: string } | null) => {
+    if (pending === null || pendingRef.current !== pending) return;
+    pendingRef.current = null;
+    void navigate({ to: pending.to });
+  };
+
+  const closeThenNavigate = (to: string) => {
+    const pending = { to };
+    pendingRef.current = pending;
+    setSheetOpen(false);
+    window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
+  };
+
+  const changeOpen = (open: boolean) => {
+    // Reopening before the exit finished cancels the pick.
+    if (open) pendingRef.current = null;
+    setSheetOpen(open);
+  };
 
   return (
     <>
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+      <Sheet
+        open={sheetOpen}
+        onOpenChange={changeOpen}
+        onOpenChangeComplete={(open) => {
+          if (!open) routePending(pendingRef.current);
+        }}
+      >
         <SheetContent side="bottom">
           <SheetHeader>
             <SheetTitle>More</SheetTitle>
@@ -65,7 +118,7 @@ export function MobileBottomNav() {
             <SheetLinks
               items={mobileMoreItems}
               currentPath={currentPath}
-              onNavigate={() => setSheetOpen(false)}
+              onNavigate={closeThenNavigate}
             />
           </div>
         </SheetContent>
@@ -111,7 +164,7 @@ export function MobileBottomNav() {
               type="button"
               aria-label="Open navigation menu"
               className="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => setSheetOpen(true)}
+              onClick={() => changeOpen(true)}
             >
               <Menu className="size-5" />
               <span className="max-w-full truncate">More</span>

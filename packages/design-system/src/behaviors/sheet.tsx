@@ -22,6 +22,12 @@ export interface BehaviorSheetProps {
   readonly open?: boolean | undefined;
   readonly defaultOpen?: boolean | undefined;
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  /**
+   * Runs once opening or closing has finished, after the slide and the
+   * backdrop fade (at once under reduced motion). Work that must not overlap
+   * the exit, such as routing away, belongs here.
+   */
+  readonly onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   /** `true` (the default) locks scroll and makes the page inert. */
   readonly modal?: boolean | undefined;
   readonly children?: React.ReactNode;
@@ -31,6 +37,7 @@ export function BehaviorSheet({
   open,
   defaultOpen,
   onOpenChange,
+  onOpenChangeComplete,
   modal,
   children,
 }: BehaviorSheetProps) {
@@ -40,6 +47,9 @@ export function BehaviorSheet({
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(modal !== undefined ? { modal } : {})}
       {...(onOpenChange !== undefined ? { onOpenChange: (next) => onOpenChange(next) } : {})}
+      {...(onOpenChangeComplete !== undefined
+        ? { onOpenChangeComplete: (next: boolean) => onOpenChangeComplete(next) }
+        : {})}
     >
       {children}
     </UiSdkDialog>
