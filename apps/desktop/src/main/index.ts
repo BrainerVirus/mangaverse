@@ -52,7 +52,7 @@ import {
 import { resizePageForDisplay } from './page-display.js';
 import { registerPageStoreIpc } from './page-store-ipc.js';
 import { createRendererImportStore, registerRendererImportIpc } from './renderer-import.js';
-import { createSecureStorageModel } from './secure-storage.js';
+import { createSecureStorageModel, createSecureStorageProbe } from './secure-storage.js';
 import { quietLog, registerAutoUpdate } from './updater.js';
 import { createScriptUpdater, hasScriptInstall } from './script-updater.js';
 import {
@@ -144,10 +144,8 @@ function registerPageStore(
   return store;
 }
 
-function buildCapabilities(): PlatformCapabilities {
-  return detectElectronCapabilities({
-    secureStorage: safeStorage.isEncryptionAvailable(),
-  });
+function buildCapabilities(secureStorage: boolean): PlatformCapabilities {
+  return detectElectronCapabilities({ secureStorage });
 }
 
 function createWindow(url: string) {
@@ -271,8 +269,14 @@ void app.whenReady().then(async () => {
 
     ingestArgvForInstallUrls(process.argv, installProtocolStore);
 
+    // Electron 45 deprecates the synchronous safeStorage check (removed in 46): probe the
+    // async key store once, after ready, and serve every capability read from it. The probe
+    // owns the real encrypt/decrypt roundtrip, so an advertised capability matches the model.
+    const secureStorageProbe = createSecureStorageProbe(safeStorage);
+    const secureStorageAvailable = await secureStorageProbe();
+
     const buildDiagnosticsSnapshot = () => {
-      const caps = buildCapabilities();
+      const caps = buildCapabilities(secureStorageAvailable);
       const { runtime: _r, ...capabilityFlags } = caps;
       return {
         appVersion: app.getVersion(),
@@ -297,6 +301,7 @@ void app.whenReady().then(async () => {
 
     const secureModel = createSecureStorageModel({
       safeStorage,
+      isAvailable: secureStorageProbe,
       storePath: join(app.getPath('userData'), 'secure-storage.json'),
       readFile: (p) => readFile(p, 'utf8'),
       writeFile: (p, data) => writeFile(p, data, 'utf8'),
@@ -348,7 +353,7 @@ void app.whenReady().then(async () => {
       shell,
       readFileUtf8: (p) => readFile(p, 'utf8'),
       writeFileUtf8: (p, c) => writeFile(p, c, 'utf8'),
-      getCapabilities: () => buildCapabilities(),
+      getCapabilities: () => buildCapabilities(secureStorageAvailable),
       protocolTakePendingInstallUrl: () => installProtocolStore.take(),
       secureStorage: secureModel,
       getLocalServiceInfo: () => LOCAL_SERVICE_INFO,
