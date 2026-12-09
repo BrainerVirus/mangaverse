@@ -8,8 +8,10 @@
   },
   "vars": {
     // Non-secret, owner-tunable limits. The daily budget is the free Workers
-    // request allowance from docs/overhaul/10-web.md.
+    // request allowance from docs/overhaul/10-web.md. USER_DAILY_BUDGET is one
+    // user's share: 100000 / ~10 invite-only users; lower it as the user count grows.
     "USER_RPM": "60",
+    "USER_DAILY_BUDGET": "10000",
     "HOST_RPM": "120",
     "DAILY_BUDGET": "100000",
   },

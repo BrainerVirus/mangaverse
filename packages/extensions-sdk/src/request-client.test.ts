@@ -141,6 +141,35 @@ describe('createProviderRequestClient', () => {
     expect(gate.blockedUntilMs()).toBe(3_000);
   });
 
+  it('Given a 429 on /at-home, Then a sibling endpoint request still fetches', async () => {
+    let nowMs = 1_000;
+    const fetchImpl = vi.fn<(url: string | URL | Request) => Promise<Response>>(async (url) => {
+      if (String(url).includes('/at-home/')) {
+        const retryAt = Math.floor((nowMs + 5_000) / 1000);
+        return new Response('', {
+          status: 429,
+          headers: { 'x-ratelimit-retry-after': String(retryAt) },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const gate = createRequestGate({
+      defaultRequestsPerMinute: 40,
+      now: () => nowMs,
+      sleep: async (delayMs) => {
+        nowMs += delayMs;
+      },
+    });
+    const client = createProviderRequestClient({ fetchImpl, gate });
+
+    const first = await client.request({ url: 'https://api.mangadex.org/at-home/server/x' });
+    expect(first.ok).toBe(false);
+    // The park is scoped to /at-home: the sibling /manga request is not delayed.
+    const sibling = await client.request({ url: 'https://api.mangadex.org/manga?limit=1' });
+    expect(sibling.ok).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('Given a 429 without Retry-After, Then the error carries the fallback minute', async () => {
     const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
       async () => new Response('', { status: 429 }),

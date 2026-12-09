@@ -32,19 +32,19 @@ the edge.
 (`content-type`, `content-length`, `cache-control`, `etag`, `last-modified`).
 Bodies are streamed and never written down. Errors are JSON `{ error }`:
 
-| Status | `error`                                                                         | When                                                                   |
-| ------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 400    | `bad_url`                                                                       | missing, malformed, non-HTTPS, or credential-bearing URL               |
-| 401    | `unauthenticated`                                                               | no/expired/forged token, wrong issuer or audience, Supabase rejects it |
-| 403    | `not_invited`                                                                   | valid token but no `sync.accounts` marker (never provisioned)          |
-| 403    | `not_allowlisted` / `redirect_not_allowed`                                      | host off the committed allowlist, on the first hop or a redirect       |
-| 403    | `blocked_address`                                                               | private, loopback, link-local or IP-literal host                       |
-| 404    | `not_available`                                                                 | host or user disabled by the KV kill switch                            |
-| 405    | `method_not_allowed`                                                            | not `GET`                                                              |
-| 429    | `rate_limited`                                                                  | per-user or per-host bucket, or an upstream `Retry-After` park         |
-| 502    | `upstream_error` / `upstream_timeout` / `body_too_large` / `too_many_redirects` | the provider failed, timed out, or broke a bound                       |
-| 503    | `budget_reached`                                                                | the daily request budget is spent (resets at midnight UTC)             |
-| 503    | `not_configured` / `auth_unavailable`                                           | missing env, or Supabase unreachable (fail closed)                     |
+| Status | `error`                                                                         | When                                                                                                   |
+| ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 400    | `bad_url`                                                                       | missing, malformed, non-HTTPS, or credential-bearing URL                                               |
+| 401    | `unauthenticated`                                                               | no/expired/forged token, wrong issuer or audience, Supabase rejects it                                 |
+| 403    | `not_invited`                                                                   | valid token but no `sync.accounts` marker (never provisioned)                                          |
+| 403    | `not_allowlisted` / `redirect_not_allowed`                                      | host off the committed allowlist, on the first hop or a redirect                                       |
+| 403    | `blocked_address`                                                               | private, loopback, link-local or IP-literal host                                                       |
+| 404    | `not_available`                                                                 | host or user disabled by the KV kill switch                                                            |
+| 405    | `method_not_allowed`                                                            | not `GET`                                                                                              |
+| 429    | `rate_limited`                                                                  | per-user minute/day or per-host bucket, or an upstream retry park (`scope: user_daily` at the day cap) |
+| 502    | `upstream_error` / `upstream_timeout` / `body_too_large` / `too_many_redirects` | the provider failed, timed out, or broke a bound                                                       |
+| 503    | `budget_reached`                                                                | the daily request budget is spent (resets at midnight UTC)                                             |
+| 503    | `not_configured` / `auth_unavailable`                                           | missing env, or Supabase unreachable (fail closed)                                                     |
 
 A 429 and a 503 budget stop both carry `Retry-After`; a budget stop also carries
 `retryAfterSeconds`. The budget uses **503** on purpose: it is a service-wide
@@ -108,21 +108,38 @@ Every hop is checked before it is contacted:
 
 Other mirrors of the desktop policy: a real `User-Agent`
 (`MangaVerse/0.0.1 (+https://github.com/BrainerVirus/mangaverse)`), no `Via`
-header, a 10 s per-hop timeout, an 8 MiB body cap (declared `Content-Length`
-first, then enforced while streaming), and no request headers or cookies sent
-upstream.
+header, a 10 s per-hop timeout, an 8 MiB body cap, and no request headers or
+cookies sent upstream. A declared `Content-Length` is checked against the cap
+before the body is read; when it is within the cap the body is passed through
+natively (HTTP framing already bounds it), which avoids the per-chunk JS cost on
+the free plan's 10 ms CPU budget. A chunked or undeclared body is counted while
+streaming and the read is aborted at the cap.
 
 ## Limits and kill switch
 
-| Control           | Default                      | Where                                                       |
-| ----------------- | ---------------------------- | ----------------------------------------------------------- |
-| Per-user rate     | 60/min                       | `USER_RPM` var                                              |
-| Per-host rate     | 120/min                      | `HOST_RPM` var                                              |
-| Daily budget      | 100,000 Worker invocations   | `DAILY_BUDGET` var (free Workers allowance)                 |
-| Upstream 429 park | its `Retry-After`, else 60 s | in-memory, per host                                         |
-| Upstream timeout  | 10 s                         | `GATEWAY_TIMEOUT_MS` var                                    |
-| Response cap      | 8 MiB                        | `GATEWAY_MAX_BYTES` var                                     |
-| Allowed origin    | `*`                          | `GATEWAY_ORIGIN` var (set to the site origin in production) |
+| Control           | Default                                              | Where                                                       |
+| ----------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
+| Per-user rate     | 60/min                                               | `USER_RPM` var                                              |
+| Per-user day      | 10,000 / user (a share of the daily budget)          | `USER_DAILY_BUDGET` var, 429 at the cap                     |
+| Per-host rate     | 120/min                                              | `HOST_RPM` var                                              |
+| Daily budget      | 100,000 Worker invocations                           | `DAILY_BUDGET` var (free Workers allowance)                 |
+| Upstream 429 park | `Retry-After` / `x-ratelimit-retry-after`, else 60 s | in-memory, per endpoint class (host + first path segment)   |
+| Upstream timeout  | 10 s                                                 | `GATEWAY_TIMEOUT_MS` var                                    |
+| Response cap      | 8 MiB                                                | `GATEWAY_MAX_BYTES` var                                     |
+| Allowed origin    | `*`                                                  | `GATEWAY_ORIGIN` var (set to the site origin in production) |
+
+A user's daily share keeps one client from spending the whole shared budget:
+60/min is 86,400/day, close to the entire 100,000 allowance on one isolate. The
+default of 10,000 is `100,000 / ~10` expected invite-only users, and at ~30 image
+requests a chapter that is ~333 chapters a day, far above normal reading. Tune
+`USER_DAILY_BUDGET` to the real user count. It resets at UTC midnight like the
+global budget and returns 429 with `Retry-After` until then.
+
+An upstream 429 parks only its endpoint class (host plus the first path segment,
+e.g. `api.mangadex.org/at-home`), not the whole host, so a MangaDex at-home
+limit does not stop `/manga` or `/chapter`. The header is read as
+`Retry-After`, else `x-ratelimit-retry-after` epoch seconds, else the 60 s
+default.
 
 Limits are **in-memory and per isolate**. Cloudflare runs several isolates, so
 these are honest per-isolate figures and the daily budget is a best-effort stop

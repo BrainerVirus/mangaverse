@@ -3,7 +3,7 @@ import { createAppError, err, ok } from '@app/shared';
 
 import { normalizeProviderError } from './errors.js';
 import type { ProviderRequest } from './contract-types.js';
-import type { RequestGate } from './request-gate.js';
+import { requestScope, type RequestGate } from './request-gate.js';
 
 export interface ProviderRequestClientOptions {
   readonly fetchImpl: typeof fetch;
@@ -88,6 +88,7 @@ export function createProviderRequestClient(
       }
     };
 
+    const scope = requestScope(input.url);
     const mergedHeaders: Record<string, string> = { ...(defaultHeaders ?? {}) };
     if (input.headers) {
       for (const [k, v] of Object.entries(input.headers)) {
@@ -106,6 +107,7 @@ export function createProviderRequestClient(
             ...(input.maxRequestsPerSecond !== undefined
               ? { maxPerSecond: input.maxRequestsPerSecond }
               : {}),
+            ...(scope !== undefined ? { scope } : {}),
             signal: controller.signal,
           })
           .then(
@@ -139,7 +141,7 @@ export function createProviderRequestClient(
       // Record the response before reading its body: a 429 must park later
       // callers even when this body read is aborted.
       const recordedHeaders = headersToRecord(response.headers);
-      const retryAfterMs = gate?.noteResponse(response.status, recordedHeaders);
+      const retryAfterMs = gate?.noteResponse(response.status, recordedHeaders, scope);
 
       const bodyText = await response.text();
       clearRequestTimeout();
