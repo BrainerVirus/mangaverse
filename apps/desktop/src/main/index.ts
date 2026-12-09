@@ -359,6 +359,7 @@ void app.whenReady().then(async () => {
       getLocalServiceInfo: () => LOCAL_SERVICE_INFO,
       buildDiagnosticsSnapshot,
       networkTransport,
+      isTrustedFrame,
     });
 
     registerWindowChromeIpc({

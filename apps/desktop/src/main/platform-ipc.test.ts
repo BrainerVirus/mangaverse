@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ok } from '@app/shared';
 import { PLATFORM_IPC, detectElectronCapabilities } from '@app/platform';
-import { registerPlatformIpc, toIpcAppResult, type PlatformIpcDeps } from './platform-ipc.js';
+import {
+  PLATFORM_IPC_UNAUTHORIZED_FRAME,
+  registerPlatformIpc,
+  toIpcAppResult,
+  type PlatformIpcDeps,
+} from './platform-ipc.js';
 import { DNS_CHANNELS } from './dns-settings-ipc.js';
 import type { RequestHop } from './main-process-fetch.js';
 import { PAGE_STORE_CHANNELS } from './page-store-ipc.js';
@@ -40,6 +45,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
       ...overrides,
     });
     return mock.handlers;
@@ -69,6 +75,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
 
     const elsewhere: ReadonlySet<string> = new Set([
@@ -114,6 +121,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
     const fn = handlers.get(PLATFORM_IPC.EXTERNAL_LINK_OPEN)!;
     const r = (await fn(null, 'file:///x')) as ReturnType<typeof toIpcAppResult>;
@@ -142,6 +150,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
     const fn = handlers.get(PLATFORM_IPC.EXTERNAL_LINK_OPEN)!;
     const r = (await fn(null, 'https://example.com')) as { ok: boolean };
@@ -174,6 +183,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
     const fn = handlers.get(PLATFORM_IPC.FILE_SAVE_TEXT)!;
     const r = (await fn(null, { content: 'hello', suggestedName: 'a.txt' })) as {
@@ -209,6 +219,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
     const fn = handlers.get(PLATFORM_IPC.FILE_SAVE_TEXT)!;
     const r = (await fn(null, { content: 'x' })) as {
@@ -242,6 +253,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
     await handlers.get(PLATFORM_IPC.FULLSCREEN_ENTER)!(null);
     await handlers.get(PLATFORM_IPC.FULLSCREEN_EXIT)!(null);
@@ -310,6 +322,7 @@ describe('registerPlatformIpc', () => {
       },
       getLocalServiceInfo: () => ({ running: false, host: null, port: null }),
       buildDiagnosticsSnapshot: () => ({}),
+      isTrustedFrame: (() => true) as never,
     });
     const fn = handlers.get(PLATFORM_IPC.CLIPBOARD_WRITE_TEXT)!;
     const r = (await fn(null, 'x')) as ReturnType<typeof toIpcAppResult>;
@@ -482,5 +495,44 @@ describe('registerPlatformIpc', () => {
     };
     expect(clipboard.ok).toBe(false);
     expect(JSON.stringify(clipboard)).not.toContain('expected string');
+  });
+
+  // #501 SEC-EL-1: every other IPC module checks the sender frame; this table did not.
+  it('refuses every channel from a frame that is not an owned app main frame', async () => {
+    const trusted = { url: 'app://app/' };
+    const secureGet = vi.fn<(key: string) => Promise<ReturnType<typeof ok>>>(async () => ok('v'));
+    const openExternal = vi.fn<(url: string) => Promise<void>>();
+    const handlers = register({
+      isTrustedFrame: ((frame: unknown) => frame === trusted) as never,
+      secureStorage: {
+        get: secureGet as never,
+        set: async () => ok(undefined),
+        delete: async () => ok(undefined),
+      },
+      shell: { openExternal } as never,
+    });
+    const untrusted = { senderFrame: { url: 'https://evil.example/' } };
+    for (const [channel, args] of [
+      [PLATFORM_IPC.SECURE_STORAGE_GET, ['sync.session']],
+      [PLATFORM_IPC.EXTERNAL_LINK_OPEN, ['https://example.com/']],
+      [PLATFORM_IPC.CLIPBOARD_READ_TEXT, []],
+      [PLATFORM_IPC.NETWORK_FETCH_BYTES, ['https://example.com/a.png']],
+    ] as const) {
+      const result = (await handlers.get(channel)!(untrusted, ...args)) as {
+        ok: boolean;
+        error?: { code?: string };
+      };
+      expect(result.ok, channel).toBe(false);
+      expect(result.error?.code, channel).toBe(PLATFORM_IPC_UNAUTHORIZED_FRAME);
+    }
+    expect(secureGet).not.toHaveBeenCalled();
+    expect(openExternal).not.toHaveBeenCalled();
+
+    const allowed = (await handlers.get(PLATFORM_IPC.SECURE_STORAGE_GET)!(
+      { senderFrame: trusted },
+      'sync.session',
+    )) as { ok: boolean };
+    expect(allowed.ok).toBe(true);
+    expect(secureGet).toHaveBeenCalledTimes(1);
   });
 });
