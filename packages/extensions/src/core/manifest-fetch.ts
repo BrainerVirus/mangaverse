@@ -15,6 +15,51 @@ export interface ExtensionFetchEnvironment {
 const DEFAULT_MAX_MANIFEST_BYTES = 256_000;
 const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
+type BoundedRead =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: 'too_large' | 'failed'; readonly cause?: unknown };
+
+/**
+ * Reads a response body while refusing to buffer more than `maxBytes`. The
+ * content-length header is attacker-controlled, so the bound is enforced on the
+ * bytes actually arriving: a hostile server cannot force the whole body into
+ * memory before the size check runs. Cancels the stream on the first over-cap
+ * chunk and never throws.
+ */
+async function readBodyWithCap(response: Response, maxBytes: number): Promise<BoundedRead> {
+  const body = response.body;
+  if (body === null) {
+    // A synthetic Response (tests, a runtime without streams) still has text();
+    // the caller re-checks the byte length on that path.
+    try {
+      return { ok: true, text: await response.text() };
+    } catch (cause) {
+      return { ok: false, reason: 'failed', cause };
+    }
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let seen = 0;
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      seen += value.byteLength;
+      if (seen > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: 'too_large' };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { ok: true, text };
+  } catch (cause) {
+    await reader.cancel().catch(() => undefined);
+    return { ok: false, reason: 'failed', cause };
+  }
+}
+
 function abortReason(
   label: string,
   externalSignal: AbortSignal | undefined,
@@ -99,22 +144,30 @@ export async function fetchManifestFromUrl(
       );
     }
 
-    let rawText: string;
-    try {
-      rawText = await response.text();
-    } catch (e) {
+    const maxBytes = environment.maxManifestBytes ?? DEFAULT_MAX_MANIFEST_BYTES;
+    const bounded = await readBodyWithCap(response, maxBytes);
+    if (!bounded.ok) {
       const reason = abortReason(label, externalSignal, controller, timeoutMs);
       if (reason !== undefined) return err(reason);
+      if (bounded.reason === 'too_large') {
+        return err(
+          createAppError({
+            code: 'extensions.core.fetch.body_too_large',
+            message: `${label} body exceeds ${maxBytes} bytes.`,
+            details: { limit: maxBytes },
+          }),
+        );
+      }
       return err(
         createAppError({
           code: 'extensions.core.fetch.failed',
           message: `Could not read ${label} response.`,
-          cause: e,
+          cause: bounded.cause,
         }),
       );
     }
 
-    const maxBytes = environment.maxManifestBytes ?? DEFAULT_MAX_MANIFEST_BYTES;
+    const rawText = bounded.text;
     const sizeBytes = new TextEncoder().encode(rawText).byteLength;
     if (sizeBytes > maxBytes) {
       return err(

@@ -42,8 +42,7 @@ describe('EXT-FETCH manifest fetch', () => {
     expect(result.ok).toBe(false);
   });
 
-  // SEC-EXT-1: the cap is checked after `response.text()` buffered the whole body.
-  it.fails('EXT-FETCH-03 an oversized body stops being read at the cap', async () => {
+  it('EXT-FETCH-03 an oversized body stops being read at the cap', async () => {
     let pulled = 0;
     const chunk = new Uint8Array(1024 * 1024).fill(0x20);
     const body = new ReadableStream<Uint8Array>({
