@@ -24,20 +24,26 @@ CardHeader.displayName = 'CardHeader';
 
 interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
   size?: 'title' | 'heading';
+  /**
+   * Heading level. 3 (the default) fits a card under a section h2; a card that sits
+   * directly under the page h1 passes 2 so the outline never skips a level (#492).
+   */
+  level?: 2 | 3;
 }
 
 const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
-  ({ className, children, size = 'title', ...props }, ref) => (
-    // h2: a card title sits directly under the page's h1 (Settings, Storage, Backup,
-    // Extensions); an h3 skipped a level and failed Lighthouse heading-order (#492).
-    <h2
-      ref={ref}
-      className={cn(size === 'title' ? 'type-title' : 'type-heading', className)}
-      {...props}
-    >
-      {children}
-    </h2>
-  ),
+  ({ className, children, size = 'title', level = 3, ...props }, ref) => {
+    const Heading = level === 2 ? 'h2' : 'h3';
+    return (
+      <Heading
+        ref={ref}
+        className={cn(size === 'title' ? 'type-title' : 'type-heading', className)}
+        {...props}
+      >
+        {children}
+      </Heading>
+    );
+  },
 );
 CardTitle.displayName = 'CardTitle';
 

@@ -49,7 +49,7 @@ export function SettingsSection({
         >
           <div className="flex items-center gap-2">
             {danger ? <AlertTriangle className="size-4 text-destructive" /> : null}
-            <CardTitle size="heading" className={cn(danger && 'text-destructive')}>
+            <CardTitle level={2} size="heading" className={cn(danger && 'text-destructive')}>
               {title}
             </CardTitle>
           </div>

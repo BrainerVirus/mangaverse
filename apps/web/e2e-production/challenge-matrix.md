@@ -101,7 +101,10 @@ Fixed in this slice: public assets are precompressed (Nitro
 `compressPublicAssets`, gzip + brotli, so the entry chunk goes over the wire as
 657 KB instead of 2.7 MB); a meta description (`meta-description`); the sidebar ⌘K
 `kbd` uses `text-sidebar-accent-foreground` (`color-contrast` 3.35:1 → 9:1);
-`EmptyState` and `CardTitle` render `h2` under the page `h1` (`heading-order`).
+`EmptyState` renders `h2`, and `CardTitle` takes a `level` (default `3`, for cards
+under a section `h2`). `SettingsSection` and the `/advanced` and `/extensions`
+card grids, which sit directly under the page `h1`, pass `2`
+(`heading-order`).
 
 Still missing the gates (out of this slice's scope):
 
