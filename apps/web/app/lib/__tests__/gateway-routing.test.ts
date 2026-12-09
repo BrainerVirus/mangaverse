@@ -1,12 +1,13 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  connectGatewayAccess,
   currentGatewayAccessToken,
   readGatewayConfig,
-  rememberGatewayAccessToken,
+  resetGatewayAccessToken,
   resolveGatewayConfig,
 } from '../gateway-routing.js';
 
@@ -30,18 +31,65 @@ describe('resolveGatewayConfig', () => {
   });
 });
 
-describe('gateway access token', () => {
-  beforeEach(() => {
-    rememberGatewayAccessToken(undefined);
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+describe('gateway access wiring', () => {
+  afterEach(() => {
+    connectGatewayAccess(undefined);
   });
 
-  it('remembers a trimmed token and clears on sign-out', () => {
-    rememberGatewayAccessToken('  token-value  ');
-    expect(currentGatewayAccessToken()).toBe('token-value');
-    rememberGatewayAccessToken(undefined);
-    expect(currentGatewayAccessToken()).toBeUndefined();
-    rememberGatewayAccessToken('');
-    expect(currentGatewayAccessToken()).toBeUndefined();
+  it('answers undefined until the scheduler connects a session holder', async () => {
+    expect(await currentGatewayAccessToken()).toBeUndefined();
+    connectGatewayAccess(async () => ({ accessToken: 'access-1' }));
+    expect(await currentGatewayAccessToken()).toBe('access-1');
+  });
+
+  it('picks up both sign-in and sign-out from the session holder without caching tokens', async () => {
+    const answers = [null, { accessToken: 'access-1' }, null];
+    const load = vi.fn<() => Promise<{ accessToken: string } | null>>(
+      async () => answers.shift() ?? null,
+    );
+    connectGatewayAccess(load);
+
+    expect(await currentGatewayAccessToken()).toBeUndefined();
+    expect(await currentGatewayAccessToken()).toBe('access-1');
+    expect(await currentGatewayAccessToken()).toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it('answers undefined when the session holder fails', async () => {
+    connectGatewayAccess(() => Promise.reject(new Error('host unavailable')));
+    expect(await currentGatewayAccessToken()).toBeUndefined();
+  });
+
+  it('shares one load between concurrent gateway requests', async () => {
+    const pending = deferred<{ accessToken: string } | null>();
+    const load = vi.fn<() => typeof pending.promise>(() => pending.promise);
+    connectGatewayAccess(load);
+
+    const calls = Array.from({ length: 3 }, () => currentGatewayAccessToken());
+    pending.resolve({ accessToken: 'access-1' });
+
+    expect(await Promise.all(calls)).toEqual(['access-1', 'access-1', 'access-1']);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a load that was in flight when the user signed out', async () => {
+    const pending = deferred<{ accessToken: string } | null>();
+    connectGatewayAccess(() => pending.promise);
+
+    const inFlight = currentGatewayAccessToken();
+    await Promise.resolve();
+    resetGatewayAccessToken();
+    pending.resolve({ accessToken: 'stale' });
+
+    expect(await inFlight).toBeUndefined();
   });
 
   it('reads only this build environment', () => {

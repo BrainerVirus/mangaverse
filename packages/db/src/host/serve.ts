@@ -80,6 +80,12 @@ export function createDataHost(options: {
    * own public config, which is how web keeps working.
    */
   readonly syncService?: SyncServiceConfig | null;
+  /**
+   * Whether `readSyncGatewayAccess` may answer with the web gateway token (#504). Off by
+   * default: the Electron data host keeps its token to itself (#474) and the desktop has
+   * no gateway. Only a test standing in for the web Worker host turns it on.
+   */
+  readonly gatewayTokens?: boolean;
 }): DataHost {
   const { databasePath } = options;
   configureSyncService(options.syncService ?? null);
@@ -161,6 +167,10 @@ export function createDataHost(options: {
           return err(
             createAppError({ code: DATA_HOST_ERROR.notOpen, message: 'The database is not open.' }),
           );
+        }
+        // Native hosts never disclose this web-only credential unless a test opts in.
+        if (request.method === 'readSyncGatewayAccess' && options.gatewayTokens !== true) {
+          return ok(null);
         }
         // The validated original arguments run, so a schema never silently drops a field.
         return Promise.resolve()

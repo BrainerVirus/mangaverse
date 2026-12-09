@@ -222,6 +222,10 @@ export const previewUnmergeProviderMapping = route(
   'previewUnmergeProviderMapping',
   procedures.previewUnmergeProviderMapping,
 );
+export const readSyncGatewayAccess = route(
+  'readSyncGatewayAccess',
+  procedures.readSyncGatewayAccess,
+);
 export const recomputeLibraryUnreadCounts = route(
   'recomputeLibraryUnreadCounts',
   procedures.recomputeLibraryUnreadCounts,
@@ -474,6 +478,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'previewMergeMangaIdentities',
   'previewProviderMigration',
   'previewUnmergeProviderMapping',
+  'readSyncGatewayAccess',
   'recomputeLibraryUnreadCounts',
   'recordMigrationHistory',
   'refreshLibraryUnreadCount',

@@ -1,9 +1,10 @@
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
   beginSyncSignIn,
   completeSyncSignIn,
   deleteSyncData,
   isLocalSyncHandle,
-  readAuthSession,
+  readSyncGatewayAccess,
   removeLocalSyncDataProcedure,
   requestSyncSignInCode,
   restoreSyncAfterGenerationStop,
@@ -17,14 +18,14 @@ import {
   type SyncSignInResult,
   type SyncStartSignInResult,
 } from '@/data/sync-repository';
-import { rememberGatewayAccessToken } from '@/lib/gateway-routing';
+import { resetGatewayAccessToken } from '@/lib/gateway-routing';
 import type { SyncConfig } from './config.js';
 
 /**
  * The sync feature's account actions (#227/#459). The work itself lives in `@app/db`: on
  * web it runs against the local sql.js database, and on Electron the same procedures run
  * inside the data host, where the Drizzle handle and the outbox are local. This module
- * adds only the web gateway token seed and the feature's public result types.
+ * adds only the web gateway token source and the feature's public result types.
  */
 
 export type SyncRunOutcome = DbSyncRunOutcome;
@@ -52,12 +53,13 @@ function operationConfig(db: unknown, config: SyncConfig): SyncServiceConfig {
 }
 
 /**
- * The web gateway reads the Supabase access token from this module. On Electron the token
- * never leaves the data host, and the desktop platform has no gateway, so nothing is read.
+ * The web gateway's token source (#504): the database that holds the sync session (the
+ * OPFS Worker host or the local sql.js database) answers with a fresh access token, or
+ * `null` when signed out. The desktop platform has no gateway, so it never asks, and its
+ * data host would answer `null` anyway.
  */
-function seedGatewayToken(db: unknown): void {
-  if (!isLocalSyncHandle(db)) return;
-  rememberGatewayAccessToken(readAuthSession(db)?.accessToken);
+export function readGatewayAccess(db: LocalDataHandle, config: SyncConfig) {
+  return readSyncGatewayAccess(db, operationConfig(db, config));
 }
 
 /**
@@ -107,7 +109,8 @@ export async function completeSignIn(
     choice,
     now,
   );
-  if (result.kind === 'signed-in') seedGatewayToken(db);
+  // A lookup may still be waiting for the previous account's token.
+  if (result.kind === 'signed-in') resetGatewayAccessToken();
   return result;
 }
 
@@ -125,19 +128,17 @@ export async function runSyncNow(
     operationConfig(db, config),
     now,
   );
-  seedGatewayToken(db);
+  if (outcome.kind === 'signed-out') resetGatewayAccessToken();
   return outcome;
 }
 
 /** Deletes the server copy, clears this device's outbox and accepts the new generation. */
 export async function deleteMySyncData(db: unknown, config: SyncConfig, now = Date.now()) {
-  const result = await deleteSyncData(
+  return deleteSyncData(
     db as Parameters<typeof deleteSyncData>[0],
     operationConfig(db, config),
     now,
   );
-  if (result.kind === 'deleted') seedGatewayToken(db);
-  return result;
 }
 
 /**
@@ -148,7 +149,7 @@ export function signOut(db: unknown): void {
   void signOutSyncProcedure(db as Parameters<typeof signOutSyncProcedure>[0]).catch(
     () => undefined,
   );
-  rememberGatewayAccessToken(undefined);
+  resetGatewayAccessToken();
 }
 
 /**
@@ -160,7 +161,7 @@ export function removeLocalSyncData(db: unknown): void {
   void removeLocalSyncDataProcedure(db as Parameters<typeof removeLocalSyncDataProcedure>[0]).catch(
     () => undefined,
   );
-  rememberGatewayAccessToken(undefined);
+  resetGatewayAccessToken();
 }
 
 /**
@@ -177,6 +178,6 @@ export async function uploadAfterGenerationStop(
     operationConfig(db, config),
     now,
   );
-  seedGatewayToken(db);
+  if (outcome.kind === 'signed-out') resetGatewayAccessToken();
   return outcome;
 }
