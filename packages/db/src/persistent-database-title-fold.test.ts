@@ -9,10 +9,11 @@ import { createMangaIdentityWithInitialMapping } from './repositories/identities
 import { createSqlJsHarness } from './testing/sqljs-harness.js';
 
 /**
- * sql.js `export()` drops JS-registered SQL functions, so the persisted web database
- * only folds titles because `flush` registers them again. Binary order would put
- * "Zebra" before "apple" and miss "Éclair" from "éclair"; these tests pin the fold
- * through the real open path rather than calling the SQL functions directly.
+ * Title folds live in JS-registered SQL functions. sql.js >=1.15.2 `export()` snapshots
+ * through SQLite's backup API and keeps the connection open, so the functions survive a
+ * flush and a reopen of the stored bytes; these tests pin the fold through the real open
+ * path rather than calling the SQL functions directly. Binary order would put "Zebra"
+ * before "apple" and miss "Éclair" from "éclair".
  */
 const TITLES = ['Zebra', 'Éclair', 'apple', 'Äpfel'] as const;
 const TITLE_ORDER = ['Äpfel', 'apple', 'Éclair', 'Zebra'];
@@ -96,7 +97,7 @@ describe('persisted database title fold', () => {
     expect(await foundTitles(reopened.db, 'éclair')).toEqual(['Éclair']);
     expect(await foundTitles(reopened.db, 'ÉCLAIR')).toEqual(['Éclair']);
 
-    // A second flush on the reopened handle drops the functions again.
+    // The functions survive a second flush too, so the reopened handle keeps folding.
     expect((await reopened.flush()).status).toBe('saved');
     expect(await sortedTitles(reopened.db)).toEqual(TITLE_ORDER);
     reopened.close();
