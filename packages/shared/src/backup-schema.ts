@@ -29,6 +29,23 @@ const nonEmptyString = z
 const optionalString = nonEmptyString.exactOptional();
 const optionalText = z.string().exactOptional();
 
+/**
+ * A link the UI renders as `href`. The provider install path only ever stores
+ * http(s) URLs, so a backup that carries `javascript:` or `data:` is not a
+ * value this app produced; refuse it instead of trusting the file.
+ */
+const webUrl = z.string().refine(
+  (value) => {
+    try {
+      const protocol = new URL(value).protocol;
+      return protocol === 'http:' || protocol === 'https:';
+    } catch {
+      return false;
+    }
+  },
+  { error: 'Must be an http(s) URL.' },
+);
+
 const mangaTitleSchema = z.object({
   locale: optionalString,
   value: nonEmptyString,
@@ -195,7 +212,7 @@ const providerManifestSchema = z.custom<ProviderManifest>(
 const installedExtensionSchema = z.object({
   id: nonEmptyString,
   manifest: providerManifestSchema,
-  sourceUrl: nonEmptyString,
+  sourceUrl: webUrl,
   manifestUrl: optionalText,
   registryUrl: optionalText,
   checksum: optionalText,

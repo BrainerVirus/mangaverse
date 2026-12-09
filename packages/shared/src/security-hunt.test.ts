@@ -150,9 +150,7 @@ describe('DATA-BK backup import validation', () => {
     }
   });
 
-  // SEC-DATA-1: link-like fields accept any scheme; they reach `href` in
-  // packages/extensions/src/components/ExtensionsPage.tsx:175 and ProviderDetailPage.tsx:694.
-  it.fails('DATA-BK-14 an installed extension sourceUrl must be http(s)', () => {
+  it('DATA-BK-14 an installed extension sourceUrl must be http(s)', () => {
     const result = validateBackupDocument(
       backup({
         installedExtensions: [{ ...extension, sourceUrl: 'data:text/html,<script>1</script>' }],
