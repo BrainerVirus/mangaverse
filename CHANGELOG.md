@@ -39,6 +39,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- pages or covers fetched on desktop could occasionally be reclaimed before being recorded, showing as missing images.
 - a spurious 'No handler registered' error when opening the reader in builds without an update feed.
 - secondary text in the Cyberpunk and Warm Paper themes now meets WCAG AA contrast.
 - a nested Select in the command palette closes on the first Escape without closing the palette.

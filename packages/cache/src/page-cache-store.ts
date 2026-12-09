@@ -175,7 +175,10 @@ async function storeRemotePageInMain(
   if (existing !== undefined) return existing;
 
   const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
-  const promise = (async (): Promise<MainStoreResult> => {
+  // Main writes the file, so the guard must start before that call: a sweep in the window
+  // between the file landing and the row upsert would see a row-less, not-in-flight blob
+  // and reclaim it. Holding the key from before the request through the upsert closes it.
+  const promise = withBlobWrite(blobKey, async (): Promise<MainStoreResult> => {
     const result = await store({
       providerId,
       url: input.remoteUrl,
@@ -191,25 +194,23 @@ async function storeRemotePageInMain(
       };
     }
     const stored = result.value;
-    await withBlobWrite(blobKey, async () => {
-      await upsertCacheEntry(input.db, {
-        id: entryId,
-        providerId,
-        mangaId,
-        chapterId,
-        cacheKind: PAGE_CACHE_KIND,
-        sourceUrl: input.remoteUrl,
-        mimeType: stored.mimeType,
-        byteSize: stored.byteSize,
-        blobKey,
-        metadata: {
-          pageIndex: input.pageIndex,
-          retention: input.retention ?? 'normal',
-        },
-      });
+    await upsertCacheEntry(input.db, {
+      id: entryId,
+      providerId,
+      mangaId,
+      chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+      sourceUrl: input.remoteUrl,
+      mimeType: stored.mimeType,
+      byteSize: stored.byteSize,
+      blobKey,
+      metadata: {
+        pageIndex: input.pageIndex,
+        retention: input.retention ?? 'normal',
+      },
     });
     return { kind: 'stored', objectUrl: stored.url, byteSize: stored.byteSize };
-  })();
+  });
   inFlightPageStores.set(blobKey, promise);
   try {
     return await promise;

@@ -158,32 +158,36 @@ async function storeCoverInMain(
   const blobKey = buildCoverPageKey(providerId, mangaId);
   const userProvided = input.userProvided === true;
 
-  const result = userProvided
-    ? await input.adapter.providerNetwork.fetchAndStoreUserInitiated?.({
-        url: input.remoteUrl,
-        key: blobKey,
-      })
-    : await input.adapter.providerNetwork.fetchAndStore?.({
-        providerId,
-        url: input.remoteUrl,
-        key: blobKey,
-      });
-  if (result === undefined || !result.ok || result.value === undefined) return undefined;
+  // Main writes the file, so the guard must start before that call: a sweep in the window
+  // between the file landing and the row upsert would see a row-less, not-in-flight blob
+  // and reclaim it. Holding the key from before the request through the upsert closes it.
+  const stored = await withBlobWrite(blobKey, async () => {
+    const result = userProvided
+      ? await input.adapter.providerNetwork.fetchAndStoreUserInitiated?.({
+          url: input.remoteUrl,
+          key: blobKey,
+        })
+      : await input.adapter.providerNetwork.fetchAndStore?.({
+          providerId,
+          url: input.remoteUrl,
+          key: blobKey,
+        });
+    if (result === undefined || !result.ok || result.value === undefined) return undefined;
 
-  const stored = result.value;
-  await withBlobWrite(blobKey, async () => {
+    const value = result.value;
     await upsertCacheEntry(input.db, {
       id: buildCoverCacheEntryId(providerId, mangaId),
       providerId,
       mangaId,
       cacheKind: COVER_CACHE_KIND,
       sourceUrl: input.remoteUrl,
-      mimeType: stored.mimeType,
-      byteSize: stored.byteSize,
+      mimeType: value.mimeType,
+      byteSize: value.byteSize,
       blobKey,
     });
+    return value;
   });
-  return { objectUrl: stored.url, fromCache: false };
+  return stored === undefined ? undefined : { objectUrl: stored.url, fromCache: false };
 }
 
 async function fetchRemoteCover(

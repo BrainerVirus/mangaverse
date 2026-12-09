@@ -18,7 +18,10 @@ import {
   summarizeDownloadCache,
 } from './page-cache-store.js';
 import { listCacheEntriesForManga } from '@app/db';
+import { runCacheMaintenance } from './cache-maintenance.js';
+import { blobLockName } from './blob-writes.js';
 import { CACHE_RETENTION_DOWNLOAD, CACHE_RETENTION_READ } from './constants.js';
+import { installFakeWebLocks } from './testing/fake-web-locks.js';
 
 /** Only `blobStorage` and `network` are touched by the page cache store. */
 function createPageAdapter(): {
@@ -616,6 +619,68 @@ describe('page cache store with a main-side fetch-and-store', () => {
     expect(result).toBeUndefined();
     expect(store.fetchBytesCalled()).toBe(0);
     expect(store.puts()).toBe(0);
+  });
+
+  it('Given main writes the bytes before the row, When a sweep runs in that window, Then the write guard keeps the blob', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createMainStoreAdapter();
+    const fakeLocks = installFakeWebLocks();
+    const key = 'page:mangadex:dev-md-abc:dev-md-ch-1:0';
+    let releaseStore!: () => void;
+    const storeGate = new Promise<void>((resolve) => {
+      releaseStore = resolve;
+    });
+    let markFileWritten!: () => void;
+    const fileWritten = new Promise<void>((resolve) => {
+      markFileWritten = resolve;
+    });
+    Object.assign(store.adapter.providerNetwork, {
+      fetchAndStore: async (input: { url: string; key: string }) => {
+        // Main writes the file before it replies; the renderer's row upsert runs after.
+        store.files.set(input.key, {
+          data: new Uint8Array([0xff, 0xd8, 0xff]).buffer,
+          mimeType: 'image/jpeg',
+        });
+        markFileWritten();
+        await storeGate;
+        return ok({
+          url: `page://store/${input.key.length}`,
+          mimeType: 'image/jpeg',
+          byteSize: 3,
+        });
+      },
+    });
+
+    try {
+      const resolving = resolvePageObjectUrl(page(db, store.adapter));
+      await fileWritten;
+
+      const maintenance = runCacheMaintenance(db, store.adapter, 1000);
+      await vi.waitFor(async () => {
+        const pending = (await fakeLocks.fake.locks.query()).pending;
+        const queued = pending.some(
+          (request) =>
+            typeof request === 'object' &&
+            request !== null &&
+            Reflect.get(request, 'name') === blobLockName(key),
+        );
+        // Either the unguarded sweep already deleted the file, or the guard queued it.
+        expect(!store.files.has(key) || queued).toBe(true);
+      });
+
+      releaseStore();
+      const resolved = await resolving;
+      const outcome = await maintenance;
+
+      expect(outcome.reclaimedBlobs).toBe(0);
+      expect(store.files.has(key)).toBe(true);
+      expect(resolved).toMatchObject({ fromCache: false });
+      expect(await resolvePageObjectUrl(page(db, store.adapter))).toMatchObject({
+        fromCache: true,
+      });
+    } finally {
+      fakeLocks.restore();
+    }
   });
 
   it('Given a web adapter that refuses the provider host, When resolving a page, Then no bytes are fetched', async () => {
