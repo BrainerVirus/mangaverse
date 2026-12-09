@@ -111,8 +111,9 @@ Targeted, before → after this slice's fixes (median of 3):
 | `/settings` | desktop | 100     | 95 → 100 | 100 | 90 → 100 | 0.4 → 0.3  | 0     | 0        |
 
 Unlighthouse, 18 routes × 2 devices, before → after the heading fix: A11y 99 → 100
-on average (`heading-order` failed on 12 routes, 21 runs), Best Practices and SEO
-100 everywhere, mobile Perf 91 on average (10 of 18 routes pass every gate), desktop
+on average (the only failing audit was `heading-order`: 9 routes on both devices,
+18 of 36 route-device runs, plus `/library` in the targeted before pass), Best
+Practices and SEO 100 everywhere, mobile Perf 91 on average (10 of 18 routes pass every gate), desktop
 Perf 99 (17 of 18 pass). On the routes both tools measured with the same profile
 (`/library`, `/discover`, `/settings`), Perf and LCP agree within 1 point and
 0.1 s. Mobile `/discover` CLS reads 0.017 in the targeted run and 0.033 in
