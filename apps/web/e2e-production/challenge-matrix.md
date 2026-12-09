@@ -45,6 +45,13 @@ and may only be declared, never blanket-ignored).
 | OTP happy/wrong-code (`challenge-sync`)                                             | yes      | yes             | —             | —       | —              |
 | Returning-profile focus churn (#491 probe, `challenge-loop`)                        | yes      | yes             | —             | —       | —              |
 
+## Headline findings, re-verified after #491/#490 (rebased on `00327fd2`)
+
+| Finding                                    | Before (base `cf2d6b1f`)                                               | After (`00327fd2`)                                                                                                                                                                          | Gate                                                         |
+| ------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Focus/visibility churn refetch loop (#491) | 125 provider requests in the churn (first sweep probe)                 | chromium and chromium-mobile: 5 requests on first visit, 5 on reload, **0** during 12 churn rounds and 20 s idle; error survives                                                            | `challenge-loop`: churn adds 0 requests, error stays visible |
+| iOS install guidance card (#490)           | floating rounded card, 226 px tall at 390, long storage-mechanics copy | flush strip on all five projects: 0 px radius, left 0 / right = viewport, one action row, 13 px under actions; height 148 px at 390 and 172 px at 320 (touch), 140/164 px (desktop pointer) | `challenge-smoke` iOS guidance: geometry at 390 and 320      |
+
 ## Host mode
 
 The browser data host exposes `globalThis.__mangaverseDataHost` (`owner` /

@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+
 import { expect, type Page } from '@playwright/test';
 
 import {
@@ -152,6 +154,46 @@ test.describe('iOS install guidance', () => {
     const guidance = page.getByText('Add MangaVerse to your Home Screen');
     await expect(guidance).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: artifactPath(testInfo, 'ios-guidance.png') });
+
+    // #490 geometry on every engine: a flush compact strip at 390 and 320, one
+    // plain sentence and one action row (the pre-fix card was 226px at 390).
+    const banner = page.locator('[data-alert]').filter({ hasText: 'Add MangaVerse' });
+    await expect(banner).toContainText(
+      "So your library and progress aren't deleted after 7 days without a visit.",
+    );
+    const geometry: Record<number, unknown> = {};
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(250);
+      const box = await banner.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const buttons = [...element.querySelectorAll('button')].map((button) =>
+          button.getBoundingClientRect(),
+        );
+        return {
+          height: Math.round(rect.height),
+          left: rect.left,
+          right: rect.right,
+          viewport: window.innerWidth,
+          radius: style.borderTopLeftRadius,
+          bottomGap: Math.round(rect.bottom - Math.max(...buttons.map((b) => b.bottom))),
+          oneActionRow: buttons.length === 2 && Math.abs(buttons[0].y - buttons[1].y) < 4,
+        };
+      });
+      geometry[width] = box;
+      await page.screenshot({ path: artifactPath(testInfo, `ios-guidance-${width}.png`) });
+      expect(box.left, `strip left at ${width}`).toBe(0);
+      expect(box.right, `strip right at ${width}`).toBe(box.viewport);
+      expect(box.radius, `strip radius at ${width}`).toBe('0px');
+      expect(box.height, `strip height at ${width}`).toBeLessThan(844 * 0.25);
+      expect(box.bottomGap, `void under actions at ${width}`).toBeLessThanOrEqual(20);
+      expect(box.oneActionRow, `one action row at ${width}`).toBe(true);
+    }
+    writeFileSync(
+      artifactPath(testInfo, 'ios-guidance-geometry.json'),
+      JSON.stringify(geometry, null, 2),
+    );
 
     await page.getByRole('button', { name: 'Not now' }).click();
     await expect(guidance).toHaveCount(0);

@@ -12,9 +12,10 @@ import { reloadDurable, waitForPingQuiet } from './helpers.js';
  * finish setup, visit the failing Discover, reload (persisted DB + service
  * worker), then churn focus/visibility and bring a second tab forward.
  *
- * This spec records the #491 evidence (a churn burst is measured and attached)
- * and asserts the part this slice owns: no navigation and no request loop once
- * the churn stops. The per-focus refetch itself belongs to #491, not this spec.
+ * Before #491 landed this churn produced a refetch burst (125 provider requests
+ * in the first sweep probe). With the scoped invalidation the
+ * churn must issue zero provider requests, the inline error must survive, and
+ * nothing may navigate or fire during the idle watch. Counts are attached.
  */
 
 test.describe.configure({ timeout: 240_000 });
@@ -85,14 +86,9 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
   }
   await tabB.close();
 
-  // The churn itself may legitimately trigger one convergence pass; after it
-  // settles, nothing may fire again.
   await stability.settle(2_000);
   const settledCalls = calls.count;
   const idle = await stability.watch(20_000);
-  // #491 evidence: the old loop surfaced as a refetch; this probe also records
-  // whether the inline error surfaces survive the churn. The error vanishing
-  // without a request is part of the #491 state report, not this spec's gate.
   const errorSurvived = await latestError.isVisible();
   const sections = await page.locator('[data-testid$="-error"]').count();
   await page.screenshot({
@@ -130,6 +126,10 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
     contentType: 'application/json',
   });
   stability.expectClean('returning signed-out Discover after churn', idle);
+  expect(settledCalls, 'focus/visibility churn must not refetch provider reads (#491)').toBe(
+    beforeChurn,
+  );
+  expect(errorSurvived, 'the inline error must survive the churn (#491)').toBe(true);
   expect(calls.count, 'no provider request during the idle watch').toBe(settledCalls);
   expect(page.url(), 'focus churn must not navigate').toMatch(/\/discover/);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
