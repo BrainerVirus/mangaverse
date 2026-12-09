@@ -244,3 +244,102 @@ for (const [how, dismiss] of [
     await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
   });
 }
+
+/**
+ * A sheet link's pick is held until the sheet's exit ends; anything the user does
+ * in that window must win over it. The tab bar and the More button stay hit-testable
+ * during the exit (measured in WebKit and Chromium), so a real tap can land there.
+ */
+test.describe('a pending sheet pick', () => {
+  /** The distinct paths the page went through while frames were sampled. */
+  function pathsOf(frames: Frame[]): string[] {
+    return frames.reduce<string[]>(
+      (paths, frame) => (paths.at(-1) === frame.path ? paths : [...paths, frame.path]),
+      [],
+    );
+  }
+
+  test.beforeEach(async ({ page, quickOnboarding }) => {
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test('Given a tapped sheet link, When More is reopened during the exit, Then the pick is cancelled and the sheet stays open', async ({
+    page,
+  }) => {
+    const sheet = await openMore(page);
+    await startFrames(page);
+    await sheet.getByRole('link', { name: 'Backup', exact: true }).click({ noWaitAfter: true });
+    await page.waitForTimeout(60);
+    await page.getByRole('button', { name: 'Open navigation menu' }).click({ noWaitAfter: true });
+    // Past the 400 ms routing fallback, so a surviving pick would have routed.
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/library']);
+    await expect(page).toHaveURL(/\/library$/);
+    await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+  });
+
+  test('Given two sheet links picked in a row, Then exactly one route runs, to the last pick, after the sheet is gone', async ({
+    page,
+  }) => {
+    await openMore(page);
+    const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
+    await startFrames(page);
+    // A second pointer tap cannot land on the closing panel (its links stop being
+    // hit-testable as it slides out), so both picks are dispatched in one task: the
+    // fastest a keyboard or assistive-technology user could repeat a pick.
+    await page.evaluate(() => {
+      const links = [...document.querySelectorAll<HTMLAnchorElement>('[role="dialog"] a')];
+      links.find((link) => link.textContent.trim() === 'Diagnostics')?.click();
+      links.find((link) => link.textContent.trim() === 'Backup')?.click();
+    });
+    await expect(page).toHaveURL(/\/backup$/, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/library', '/backup']);
+    expectNoDoubleExposure(frames, '/library', fromHeading);
+  });
+
+  test('Given a tapped sheet link, When a tab is tapped during the exit, Then the tab wins and the pick never routes', async ({
+    page,
+  }) => {
+    const sheet = await openMore(page);
+    await startFrames(page);
+    await sheet
+      .getByRole('link', { name: 'Diagnostics', exact: true })
+      .click({ noWaitAfter: true });
+    await page.waitForTimeout(60);
+    await page.getByRole('link', { name: 'Search', exact: true }).click({ noWaitAfter: true });
+    await expect(page).toHaveURL(/\/search$/, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/library', '/search']);
+    await expect(page).toHaveURL(/\/search$/);
+  });
+
+  test('Given a tapped sheet link, When Back runs during the exit, Then Back wins and the pick never routes', async ({
+    page,
+  }) => {
+    // An in-app history entry to go back to.
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+
+    const sheet = await openMore(page);
+    await startFrames(page);
+    await sheet.getByRole('link', { name: 'Backup', exact: true }).click({ noWaitAfter: true });
+    await page.waitForTimeout(40);
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/settings', '/library']);
+    await expect(page).toHaveURL(/\/library$/);
+  });
+});

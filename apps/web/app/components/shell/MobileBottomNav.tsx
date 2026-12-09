@@ -1,5 +1,5 @@
-import { useRef, useState, type MouseEvent } from 'react';
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useCallback, useRef, useState, type MouseEvent } from 'react';
+import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Menu } from 'lucide-react';
 import {
   Sheet,
@@ -17,6 +17,12 @@ import { isNavActive, mobileMoreItems, mobileTabs, type NavItem } from './nav-it
  * before routing anyway, so a stuck or skipped animation cannot eat the tap.
  */
 const SHEET_EXIT_FALLBACK_MS = 400;
+
+/** A sheet link's destination and the path it was picked on. */
+interface PendingPick {
+  readonly to: string;
+  readonly from: string;
+}
 
 /** A plain primary click: modified clicks keep the browser's own link behavior. */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -76,27 +82,45 @@ export function MobileBottomNav() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
+  const router = useRouter();
   // The destination a sheet link picked, held until the sheet's exit finishes. Routing
   // while the sheet slides out painted the next page (and its route enter) under the
   // fading scrim: a double exposure that read as a flicker on iPhone (#497).
-  const pendingRef = useRef<{ to: string } | null>(null);
+  const pendingRef = useRef<PendingPick | null>(null);
+  const fallbackRef = useRef<number | undefined>(undefined);
 
-  const routePending = (pending: { to: string } | null) => {
-    if (pending === null || pendingRef.current !== pending) return;
+  const dropPick = useCallback(() => {
     pendingRef.current = null;
-    void navigate({ to: pending.to });
+    window.clearTimeout(fallbackRef.current);
+    fallbackRef.current = undefined;
+  }, []);
+
+  // A ref callback with a cleanup, stable across renders: the bar unmounting (a route
+  // that leaves this shell) drops a pick still waiting on the sheet's exit.
+  const dropPickOnUnmount = useCallback(() => dropPick, [dropPick]);
+
+  const routePending = (pending: PendingPick | null) => {
+    if (pending === null || pendingRef.current !== pending) return;
+    dropPick();
+    // The page moved on during the exit (a tab tap, Back, or a route that left this
+    // shell): that later choice wins over the pick.
+    if (router.state.location.pathname !== pending.from) return;
+    // A rejected navigation drops the pick, as a failed Link click would; the route's
+    // own error boundary reports loader failures.
+    navigate({ to: pending.to }).catch(() => undefined);
   };
 
   const closeThenNavigate = (to: string) => {
-    const pending = { to };
+    dropPick();
+    const pending = { to, from: router.state.location.pathname };
     pendingRef.current = pending;
     setSheetOpen(false);
-    window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
+    fallbackRef.current = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
   };
 
   const changeOpen = (open: boolean) => {
     // Reopening before the exit finished cancels the pick.
-    if (open) pendingRef.current = null;
+    if (open) dropPick();
     setSheetOpen(open);
   };
 
@@ -136,7 +160,7 @@ export function MobileBottomNav() {
         data-mobile-bottom-nav=""
         className="absolute bottom-0 left-0 right-0 z-50 min-h-14 md:hidden"
       >
-        <nav aria-label="Primary" className="h-full safe-area-bottom">
+        <nav ref={dropPickOnUnmount} aria-label="Primary" className="h-full safe-area-bottom">
           {/* Equal-width tabs: five `flex-1 basis-0` items share the bar, so the
               longest label truncates instead of pushing the row past 320px. */}
           <div className="safe-area-x flex h-14 items-stretch">
