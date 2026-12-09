@@ -241,6 +241,28 @@ describe('web gateway routing', () => {
     ).toBe(false);
   });
 
+  it('leaves a direct 401 alone: these APIs are unauthenticated, so the gateway cannot cure it', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        return new Response('unauthorized', { status: 401 });
+      }
+      return new Response('{"gateway":true}', { status: 200 });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the direct 401 response');
+    expect(result.value.status).toBe(401);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
   it('surfaces a gateway 403 once without a retry loop', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       if (String(input).startsWith('https://api.comick.dev/')) {
