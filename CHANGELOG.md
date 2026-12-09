@@ -27,6 +27,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- signing in to sync now uses a one-time code emailed to you instead of an invite-code password. Accounts remain invite-only.
 - a provider that cannot be reached is marked Unreachable until it answers again, and background failures toast once per provider with a Details view.
 - a provider that cannot be reached now explains why in plain words, with Retry and Copy details.
 - the settings, theme, migration, backup, storage, diagnostics, extensions and search surfaces now share the shipped liquid-glass tokens at 1440 and 390 in both themes: sheets dock flush with 24px glass corners, the search field is the approved pill, and skeleton, select and switch motion resolves to its end state under reduced motion.
