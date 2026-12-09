@@ -13,7 +13,7 @@ export interface ReplyDeduper<T> {
   size(): number;
 }
 
-export const DEFAULT_DEDUP_LIMIT = 256;
+const DEFAULT_DEDUP_LIMIT = 256;
 
 export function createReplyDeduper<T>(limit = DEFAULT_DEDUP_LIMIT): ReplyDeduper<T> {
   const completed = new Map<number, T>();

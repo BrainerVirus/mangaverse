@@ -114,7 +114,7 @@ function lockManager(): BrowserLockManager | undefined {
  * probe, so a browser without usable OPFS lands all of them on the IndexedDB fallback
  * instead of one tab failing into IDB while the others relay into a dead channel.
  */
-export async function probeBrowserDataHostSupport(): Promise<boolean> {
+async function probeBrowserDataHostSupport(): Promise<boolean> {
   if (!detectBrowserHostSupport()) return false;
   const storage = (globalThis.navigator as Navigator | undefined)?.storage;
   if (storage?.getDirectory === undefined) return false;
