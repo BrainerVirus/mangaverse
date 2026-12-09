@@ -36,7 +36,7 @@ interface StubSupabase {
   close(): Promise<void>;
 }
 
-/** A Supabase stub the host can reach over loopback: auth, redeem, push, pull, delete. */
+/** A Supabase stub the host can reach over loopback: email OTP, push, pull, delete. */
 async function startStubSupabase(): Promise<StubSupabase> {
   const requests: string[] = [];
   let seq = 0;
@@ -54,7 +54,10 @@ async function startStubSupabase(): Promise<StubSupabase> {
     request.on('end', () => {
       const body = chunks.length === 0 ? undefined : JSON.parse(Buffer.concat(chunks).toString());
 
-      if (url.pathname === '/auth/v1/token') {
+      if (url.pathname === '/auth/v1/otp') {
+        return send(response, 200, {});
+      }
+      if (url.pathname === '/auth/v1/verify') {
         return send(response, 200, {
           access_token: ACCESS_TOKEN,
           refresh_token: 'e2e-host-refresh-token',
@@ -62,8 +65,13 @@ async function startStubSupabase(): Promise<StubSupabase> {
           user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
         });
       }
-      if (url.pathname === '/rest/v1/rpc/redeem_invite') {
-        return send(response, 200, { invite_id: 'e2e-invite', generation: 0 });
+      if (url.pathname === '/auth/v1/token') {
+        return send(response, 200, {
+          access_token: ACCESS_TOKEN,
+          refresh_token: 'e2e-host-refresh-token',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
+        });
       }
       if (url.pathname === '/rest/v1/accounts') {
         return send(response, 200, [{ generation: 0 }]);
@@ -204,8 +212,9 @@ test('Given a signed-out device, When Settings → Sync signs in and uploads, Th
   await expect(page.getByText(/Sync is invite-only/)).toBeVisible();
 
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Invite code').fill('invite-code-1');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
 
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
@@ -230,9 +239,9 @@ test('Given a signed-out device, When Settings → Sync signs in and uploads, Th
     })
     .toBeGreaterThan(pullsBeforeReload);
 
-  // The engine ran in the host: auth, redeem and both sync RPCs reached the stub.
-  expect(stub.requests).toContain('POST /auth/v1/token');
-  expect(stub.requests).toContain('POST /rest/v1/rpc/redeem_invite');
+  // The engine ran in the host: the OTP request/verify and both sync RPCs reached the stub.
+  expect(stub.requests).toContain('POST /auth/v1/otp');
+  expect(stub.requests).toContain('POST /auth/v1/verify');
   expect(stub.requests).toContain('POST /rest/v1/rpc/push');
   expect(stub.requests).toContain('POST /rest/v1/rpc/pull');
 
@@ -253,7 +262,7 @@ test('Given a signed-out device, When Settings → Sync signs in and uploads, Th
   expect(rendererStorage.session).not.toContain(ACCESS_TOKEN);
 
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByLabel('Invite code')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible();
   await page.goto('app://app/library');
   await expect(page.getByText('Host Sync Title').first()).toBeVisible({ timeout: 20_000 });
 });

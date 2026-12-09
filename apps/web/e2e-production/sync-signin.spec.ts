@@ -32,7 +32,7 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 /**
- * A fake Supabase on a build-time host: auth, redeem, pull/push and delete. The app was
+ * A fake Supabase on a build-time host: email OTP, pull/push and delete. The app was
  * compiled with SUPABASE_URL pointing at this host (playwright.production.config.ts), so
  * the test drives the real sign-in seam and engine without any cloud access.
  */
@@ -50,7 +50,12 @@ async function fakeSupabase(page: Page): Promise<FakeSupabase> {
         return route.fulfill({ status: 204, headers: CORS });
       }
 
-      if (url.pathname === '/auth/v1/token') {
+      if (url.pathname === '/auth/v1/otp') {
+        // Neutral for every address, like GoTrue with create_user: false.
+        return json(route, {});
+      }
+
+      if (url.pathname === '/auth/v1/verify') {
         const body = bodyOf(route);
         return json(route, {
           access_token: 'e2e-access',
@@ -60,8 +65,13 @@ async function fakeSupabase(page: Page): Promise<FakeSupabase> {
         });
       }
 
-      if (url.pathname === '/rest/v1/rpc/redeem_invite') {
-        return json(route, { invite_id: 'e2e-invite', generation: state.generation });
+      if (url.pathname === '/auth/v1/token') {
+        return json(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
+        });
       }
 
       if (url.pathname === '/rest/v1/accounts') {
@@ -128,8 +138,9 @@ async function addOneTitle(page: Page): Promise<void> {
 
 async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Invite code').fill('invite-code-1');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview.getByText('Titles')).toBeVisible();
@@ -156,11 +167,13 @@ test('Given a signed-out device, When the invite is accepted and uploaded, Then 
   await expect(section.getByText('Last synced')).toBeVisible();
   await expect(section.getByText('Just now')).toBeVisible();
   await expect(section.getByText('Nothing waiting')).toBeVisible();
+  expect(supabase.requests).toContain('POST /auth/v1/otp');
+  expect(supabase.requests).toContain('POST /auth/v1/verify');
   expect(supabase.requests).toContain('POST /rest/v1/rpc/push');
   expect(supabase.requests).toContain('POST /rest/v1/rpc/pull');
 
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByLabel('Invite code')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByText(/Sync is invite-only/)).toBeVisible();
 
   await waitForPingQuiet(page);

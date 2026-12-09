@@ -250,6 +250,10 @@ export const reorderLibraryCategories = route(
   'reorderLibraryCategories',
   procedures.reorderLibraryCategories,
 );
+export const requestSyncSignInCode = route(
+  'requestSyncSignInCode',
+  procedures.requestSyncSignInCode,
+);
 export const resetTitleReaderSettings = route(
   'resetTitleReaderSettings',
   procedures.resetTitleReaderSettings,
@@ -480,6 +484,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'removeLocalSyncData',
   'removeSavedSearch',
   'reorderLibraryCategories',
+  'requestSyncSignInCode',
   'resetTitleReaderSettings',
   'restoreSyncAfterGenerationStop',
   'rewriteCacheBlobKeys',

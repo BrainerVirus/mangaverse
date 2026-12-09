@@ -5,12 +5,15 @@ import {
   completeSignIn,
   deleteMySyncData,
   removeLocalSyncData,
+  requestSignInCode,
   runSyncNow,
   signOut,
   startSignIn,
   uploadAfterGenerationStop,
   type PendingSignIn,
+  type RequestCodeResult,
   type SignInChoice,
+  type StartSignInResult,
   type SyncRunOutcome,
 } from '../actions.js';
 import { readSyncConfig } from '../config.js';
@@ -29,6 +32,16 @@ export interface SyncSettingsSectionProps {
 type ConfirmAction = 'delete' | 'remove';
 
 const SECTION_DESCRIPTION = 'Optional. Copy library metadata and reading progress between devices.';
+
+/** The first sign-in step that failed, as the one line the form shows under its fields. */
+function signInErrorMessage(
+  request: RequestCodeResult | undefined,
+  start: StartSignInResult | undefined,
+): string | null {
+  if (request?.kind === 'error') return request.message;
+  if (start?.kind === 'error') return start.message;
+  return null;
+}
 
 function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
   if (outcome === undefined) return null;
@@ -50,7 +63,7 @@ function UnavailableSection({ message }: { readonly message: string }) {
 }
 
 /**
- * Settings → Sync (#227): invite sign-in, status, Sync now, delete-my-sync-data and
+ * Settings → Sync (#227/#481): email-code sign-in, status, Sync now, delete-my-sync-data and
  * sign-out. A build without Supabase, or a window on the desktop data host, explains
  * itself instead of offering controls it cannot honor.
  */
@@ -60,6 +73,11 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
   const [confirm, dispatchConfirm] = useStateReducer(
     (_previous: ConfirmAction | null, next: ConfirmAction | null) => next,
     null as ConfirmAction | null,
+  );
+  // Stays true while the code step is open, including across a failed resend.
+  const [codeSent, setCodeSent] = useStateReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
   );
 
   const overviewQuery = useQuery({
@@ -73,6 +91,13 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
     void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
   };
 
+  const requestMutation = useMutation({
+    mutationFn: (email: string) => requestSignInCode(db, config!, email),
+    onSuccess: (result) => {
+      if (result.kind === 'sent') setCodeSent(true);
+    },
+    onSettled: refresh,
+  });
   const startMutation = useMutation({
     mutationFn: (input: { email: string; code: string }) => startSignIn(db, config!, input),
     onSettled: refresh,
@@ -81,7 +106,11 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
     mutationFn: (input: { pending: PendingSignIn; choice: SignInChoice }) =>
       completeSignIn(db, config!, input.pending, input.choice),
     onSuccess: (result) => {
-      if (result.kind === 'signed-in') startMutation.reset();
+      if (result.kind === 'signed-in') {
+        requestMutation.reset();
+        startMutation.reset();
+        setCodeSent(false);
+      }
     },
     onSettled: refresh,
   });
@@ -140,9 +169,17 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
         />
       ) : (
         <SignInForm
+          isRequesting={requestMutation.isPending}
           isSubmitting={startMutation.isPending}
-          error={startMutation.data?.kind === 'error' ? startMutation.data.message : null}
+          codeSent={codeSent}
+          error={signInErrorMessage(requestMutation.data, startMutation.data)}
+          onRequestCode={(email) => requestMutation.mutate(email)}
           onSubmit={(input) => startMutation.mutate(input)}
+          onEditEmail={() => {
+            requestMutation.reset();
+            startMutation.reset();
+            setCodeSent(false);
+          }}
         />
       )}
 

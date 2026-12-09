@@ -12,6 +12,14 @@ export async function getSyncOverview(db: AppDrizzleDb, configured: boolean) {
   return operations.readSyncOverview(db, configured);
 }
 
+export async function requestSyncSignInCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  input: { readonly email: string },
+) {
+  return operations.requestSyncSignInCode(db, config, input);
+}
+
 export async function beginSyncSignIn(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,

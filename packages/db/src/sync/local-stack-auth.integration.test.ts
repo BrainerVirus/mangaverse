@@ -1,11 +1,15 @@
 /**
- * Invite sign-in against the LOCAL Supabase stack (#227).
+ * Passwordless email sign-in against the LOCAL Supabase stack (#227/#481).
  *
  * Skipped unless `SYNC_LOCAL_STACK=1` (run with the other local-stack test through
- * `pnpm test:sync-client`). It provisions a user and invite with the owner script, signs
- * in through the same fetch-based seam the renderer uses, uploads a first-sign-in
- * snapshot, converges a second device that signs in with the same email + code, then
- * deletes the account's sync data and proves the other device stops.
+ * `pnpm test:sync-client`). It provisions a user with the owner script (admin user + a
+ * `sync.accounts` marker), asks for an emailed one-time code, reads the code from the
+ * local mail catcher (Inbucket), verifies it, uploads a first-sign-in snapshot, converges
+ * a second device that signs in the same way, then deletes the account's sync data and
+ * proves the other device stops. It also measures that an unknown address gets the same
+ * neutral answer and no auth user.
+ *
+ * Codes and tokens are read into local variables only; nothing here prints them.
  */
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -21,7 +25,7 @@ import {
 } from '../repositories/library.js';
 import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { upsertChapterReadState } from '../repositories/read-state.js';
-import { signInWithInvite } from './auth.js';
+import { requestSignInCode, verifySignInCode } from './auth.js';
 import { createSyncEngine } from './engine.js';
 import { enqueueLocalSnapshot } from './snapshot.js';
 import { setSyncSession } from './local-state.js';
@@ -34,6 +38,9 @@ interface StackEnv {
   readonly apiUrl: string;
   readonly restUrl: string;
   readonly anonKey: string;
+  readonly serviceRoleKey: string;
+  /** The mail catcher origin (Mailpit on newer CLI, Inbucket on older). */
+  readonly mailcatcherUrl: string;
 }
 
 function readStack(): StackEnv {
@@ -50,12 +57,20 @@ function readStack(): StackEnv {
   const apiUrl = values.API_URL ?? 'http://127.0.0.1:54321';
   const restUrl = values.REST_URL ?? `${apiUrl}/rest/v1`;
   const anonKey = values.ANON_KEY;
+  const serviceRoleKey = values.SERVICE_ROLE_KEY;
   if (anonKey === undefined) throw new Error('local Supabase anon key missing');
-  return { apiUrl, restUrl, anonKey };
+  if (serviceRoleKey === undefined) throw new Error('local Supabase service-role key missing');
+  return {
+    apiUrl,
+    restUrl,
+    anonKey,
+    serviceRoleKey,
+    mailcatcherUrl: values.MAILPIT_URL ?? values.INBUCKET_URL ?? 'http://127.0.0.1:54324',
+  };
 }
 
-/** Runs the owner procedure and returns the invitee's email + code. */
-function provisionInvite(): { email: string; code: string; userId: string } {
+/** Runs the owner procedure and returns the provisioned address + id (never a secret). */
+function provisionUser(): { email: string; userId: string } {
   const output = execFileSync(
     process.execPath,
     [
@@ -67,7 +82,117 @@ function provisionInvite(): { email: string; code: string; userId: string } {
   );
   const line = output.trim().split('\n').at(-1);
   if (line === undefined) throw new Error('provision script printed nothing');
-  return JSON.parse(line) as { email: string; code: string; userId: string };
+  const parsed = JSON.parse(line) as { email: string; userId: string };
+  if (typeof parsed.email !== 'string' || typeof parsed.userId !== 'string') {
+    throw new Error('provision script output is missing email or userId');
+  }
+  return parsed;
+}
+
+interface MailMessage {
+  /** Mailpit uses `ID`; Inbucket uses `id`. */
+  readonly ID?: string;
+  readonly id?: string;
+  readonly To?: readonly { readonly Address?: string }[];
+  readonly Text?: string;
+  readonly HTML?: string;
+  readonly body?: { readonly text?: string; readonly html?: string };
+  readonly text?: string;
+  readonly html?: string;
+}
+
+function sixDigitCode(text: string): string | undefined {
+  return /\b(\d{6})\b/.exec(text)?.[1];
+}
+
+async function mailpitCode(stack: StackEnv, email: string): Promise<string | undefined> {
+  const listed = await fetch(`${stack.mailcatcherUrl}/api/v1/messages?limit=50`).catch(
+    () => undefined,
+  );
+  if (listed === undefined || !listed.ok) return undefined;
+  const body = (await listed.json().catch(() => null)) as {
+    readonly messages?: readonly MailMessage[];
+  } | null;
+  const matching = (body?.messages ?? []).filter((message) =>
+    (message.To ?? []).some((recipient) => recipient.Address === email),
+  );
+  for (const summary of matching) {
+    if (summary.ID === undefined) continue;
+    const detail = await fetch(
+      `${stack.mailcatcherUrl}/api/v1/message/${encodeURIComponent(summary.ID)}`,
+    ).catch(() => undefined);
+    if (detail === undefined || !detail.ok) continue;
+    const message = (await detail.json().catch(() => null)) as MailMessage | null;
+    const code = sixDigitCode(`${message?.Text ?? ''}\n${message?.HTML ?? ''}`);
+    if (code !== undefined) return code;
+  }
+  return undefined;
+}
+
+async function inbucketCode(stack: StackEnv, email: string): Promise<string | undefined> {
+  for (const mailbox of [email, email.split('@')[0] ?? email]) {
+    const listed = await fetch(
+      `${stack.mailcatcherUrl}/api/v1/mailbox/${encodeURIComponent(mailbox)}`,
+    ).catch(() => undefined);
+    if (listed === undefined || !listed.ok) continue;
+    const body = (await listed.json().catch(() => null)) as unknown;
+    const messages = Array.isArray(body)
+      ? (body as readonly MailMessage[])
+      : ((body as { messages?: readonly MailMessage[] } | null)?.messages ?? []);
+    const newest = messages.at(-1);
+    if (newest?.id === undefined) continue;
+    const detail = await fetch(
+      `${stack.mailcatcherUrl}/api/v1/mailbox/${encodeURIComponent(mailbox)}/${encodeURIComponent(newest.id)}`,
+    ).catch(() => undefined);
+    if (detail === undefined || !detail.ok) continue;
+    const message = (await detail.json().catch(() => null)) as MailMessage | null;
+    const code = sixDigitCode(
+      `${message?.body?.text ?? message?.text ?? ''}\n${message?.body?.html ?? message?.html ?? ''}`,
+    );
+    if (code !== undefined) return code;
+  }
+  return undefined;
+}
+
+/**
+ * Waits for the address's newest message and returns its six-digit code. Newer Supabase
+ * CLIs run Mailpit; older ones run Inbucket, so both are tried. The code lives only in
+ * this local variable; it is never logged or asserted against.
+ */
+async function waitForCode(stack: StackEnv, email: string): Promise<string> {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const code = (await mailpitCode(stack, email)) ?? (await inbucketCode(stack, email));
+    if (code !== undefined) return code;
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 1_000));
+  }
+  throw new Error('no one-time code arrived in the local mail catcher');
+}
+
+async function findAuthUser(stack: StackEnv, email: string): Promise<unknown> {
+  const response = await fetch(`${stack.apiUrl}/auth/v1/admin/users?page=1&per_page=1000`, {
+    headers: {
+      apikey: stack.serviceRoleKey,
+      Authorization: `Bearer ${stack.serviceRoleKey}`,
+    },
+  });
+  if (!response.ok) throw new Error(`admin list users failed (${response.status})`);
+  const body = (await response.json()) as unknown;
+  const users = Array.isArray(body) ? body : ((body as { users?: unknown[] }).users ?? []);
+  return (users as readonly { email?: unknown }[]).find((user) => user.email === email);
+}
+
+/** The raw HTTP answer for an OTP request; used only to measure anti-enumeration. */
+async function rawOtpStatus(stack: StackEnv, email: string): Promise<number> {
+  const response = await fetch(`${stack.apiUrl}/auth/v1/otp`, {
+    method: 'POST',
+    headers: {
+      apikey: stack.anonKey,
+      Authorization: `Bearer ${stack.anonKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email, create_user: false }),
+  });
+  return response.status;
 }
 
 function authConfig(stack: StackEnv) {
@@ -120,20 +245,28 @@ function engineFor(
   return createSyncEngine({ db, transport: transportFor(stack, token), session, pullLimit: 200 });
 }
 
-describe.skipIf(!enabled)('invite sign-in against the local stack', () => {
+describe.skipIf(!enabled)('email OTP sign-in against the local stack', () => {
   it('signs in, uploads a first snapshot and converges a second device, then stops after delete', async () => {
     const stack = readStack();
-    const invite = provisionInvite();
+    const user = provisionUser();
 
-    const first = await signInWithInvite(authConfig(stack), {
-      email: invite.email,
-      code: invite.code,
-    });
+    // Anti-enumeration (measured): an unknown address answers like the provisioned one
+    // through the seam, and asking for it creates no auth user.
+    const unknownEmail = `unknown-${Date.now()}@example.test`;
+    const unknownStatus = await rawOtpStatus(stack, unknownEmail);
+    expect(unknownStatus).toBeLessThan(500);
+    expect(await findAuthUser(stack, unknownEmail)).toBeUndefined();
+    // The seam's answer must be identical for the unknown and the provisioned address.
+    expect(await requestSignInCode(authConfig(stack), { email: unknownEmail })).toEqual(
+      await requestSignInCode(authConfig(stack), { email: user.email }),
+    );
+
+    const code = await waitForCode(stack, user.email);
+    const first = await verifySignInCode(authConfig(stack), { email: user.email, code });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
-    expect(first.value.session.userId).toBe(invite.userId);
+    expect(first.value.session.userId).toBe(user.userId);
     expect(first.value.generation).toBe(0);
-    expect(first.value.returning).toBe(false);
 
     const accountId = first.value.session.userId;
     const deviceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -182,16 +315,20 @@ describe.skipIf(!enabled)('invite sign-in against the local stack', () => {
     const uploaded = await engineA.syncNow();
     expect(uploaded.pushed).toBeGreaterThan(1);
 
-    // The second device signs in with the same email + code; the invite is already used,
-    // which the seam accepts for this user's existing account.
-    const second = await signInWithInvite(authConfig(stack), {
-      email: invite.email,
-      code: invite.code,
+    // The second device signs in the same way with a fresh code. Supabase refuses a
+    // second send for the same address inside its minimum window, so wait it out.
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 2_000));
+    const secondRequest = await requestSignInCode(authConfig(stack), { email: user.email });
+    expect(secondRequest).toEqual({ ok: true, value: { sent: true } });
+    const secondCode = await waitForCode(stack, user.email);
+    const second = await verifySignInCode(authConfig(stack), {
+      email: user.email,
+      code: secondCode,
     });
     expect(second.ok).toBe(true);
     if (!second.ok) return;
-    expect(second.value.returning).toBe(true);
     expect(second.value.session.userId).toBe(accountId);
+    expect(second.value.generation).toBe(0);
 
     const b = await createSqlJsHarness();
     const engineB = engineFor(
@@ -213,13 +350,8 @@ describe.skipIf(!enabled)('invite sign-in against the local stack', () => {
     const stopped = await engineB.syncNow();
     expect(stopped.stopped).toBe('generation-mismatch');
 
-    // A later sign-in sees the bumped generation instead of the original one.
-    const returning = await signInWithInvite(authConfig(stack), {
-      email: invite.email,
-      code: invite.code,
-    });
-    expect(returning.ok).toBe(true);
-    if (!returning.ok) return;
-    expect(returning.value.generation).toBe(1);
-  }, 120_000);
+    // The stored session's next read sees the bumped generation, the value a later sign-in
+    // will carry (a third email would exceed the local send rate limit).
+    expect(await transportFor(stack, second.value.session.accessToken).readGeneration()).toBe(1);
+  }, 180_000);
 });

@@ -25,6 +25,7 @@ import {
   getSyncOverview,
   listLibraryEntries,
   removeLocalSyncData,
+  requestSyncSignInCode,
   restoreSyncAfterGenerationStop,
   runSyncPass,
   signOutSync,
@@ -82,7 +83,11 @@ function fakeSupabase(): FakeSupabase {
     requests.push(`${method} ${url.pathname}`);
     const body = init?.body === undefined ? undefined : JSON.parse(String(init.body));
 
-    if (url.pathname === '/auth/v1/token') {
+    if (url.pathname === '/auth/v1/otp') {
+      // Neutral for every address, like GoTrue with create_user: false.
+      return json(200, {});
+    }
+    if (url.pathname === '/auth/v1/verify') {
       return json(200, {
         access_token: STUB_ACCESS_TOKEN,
         refresh_token: STUB_REFRESH_TOKEN,
@@ -90,8 +95,13 @@ function fakeSupabase(): FakeSupabase {
         user: { id: ACCOUNT_A, email: String((body as { email?: unknown })?.email ?? 'a@test') },
       });
     }
-    if (url.pathname === '/rest/v1/rpc/redeem_invite') {
-      return json(200, { invite_id: 'invite-1', generation });
+    if (url.pathname === '/auth/v1/token') {
+      return json(200, {
+        access_token: STUB_ACCESS_TOKEN,
+        refresh_token: STUB_REFRESH_TOKEN,
+        expires_in: 3600,
+        user: { id: ACCOUNT_A, email: 'a@test' },
+      });
     }
     if (url.pathname === '/rest/v1/accounts') {
       return json(200, [{ generation }]);
@@ -329,6 +339,13 @@ describe('sync operations in the data host', () => {
     const a = await opened(supabase);
     const b = await opened(supabase);
 
+    // Requesting a code for any address is neutral and reaches the host's network.
+    const requested = await requestSyncSignInCode(a.client.handle, null, {
+      email: 'nobody@test',
+    });
+    expect(requested).toEqual({ kind: 'sent' });
+    expect(supabase.requests).toContain('POST /auth/v1/otp');
+
     const created = await createMangaIdentityWithInitialMapping(a.client.handle, {
       canonicalTitle: 'Host Sync Title',
       status: 'ongoing',
@@ -345,17 +362,17 @@ describe('sync operations in the data host', () => {
 
     const startedA = await beginSyncSignIn(a.client.handle, null, {
       email: 'a@test',
-      code: 'invite-code',
+      code: '123456',
     });
     expect(startedA.kind).toBe('ready');
     const signedA = await completeSyncSignIn(a.client.handle, null, 'upload');
     expect(signedA).toMatchObject({ kind: 'signed-in', sync: { kind: 'synced' } });
     expect(supabase.requests).toContain('POST /rest/v1/rpc/push');
 
-    // Device B reuses the invite as a returning account and keeps its empty library.
+    // Device B signs in to the same account and keeps its empty library.
     const startedB = await beginSyncSignIn(b.client.handle, null, {
       email: 'a@test',
-      code: 'invite-code',
+      code: '123456',
     });
     expect(startedB.kind).toBe('ready');
     const signedB = await completeSyncSignIn(b.client.handle, null, 'keep');
@@ -381,10 +398,14 @@ describe('sync operations in the data host', () => {
     const results: [name: string, value: unknown][] = [];
 
     results.push(['getSyncOverview (signed out)', await getSyncOverview(a.client.handle, true)]);
+    results.push([
+      'requestSyncSignInCode',
+      await requestSyncSignInCode(a.client.handle, null, { email: 'nobody@test' }),
+    ]);
 
     const startedA = await beginSyncSignIn(a.client.handle, null, {
       email: 'a@test',
-      code: 'invite-code',
+      code: '123456',
     });
     results.push(['beginSyncSignIn (first account)', startedA]);
     if (startedA.kind !== 'ready') throw new Error('first sign-in did not become ready');
@@ -403,7 +424,7 @@ describe('sync operations in the data host', () => {
 
     const startedB = await beginSyncSignIn(b.client.handle, null, {
       email: 'a@test',
-      code: 'invite-code',
+      code: '123456',
     });
     results.push(['beginSyncSignIn (second device)', startedB]);
     const signedB = await completeSyncSignIn(b.client.handle, null, 'keep');

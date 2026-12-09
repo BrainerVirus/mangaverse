@@ -53,31 +53,91 @@ describe('SyncSettingsSection', () => {
 });
 
 describe('SignInForm', () => {
-  it('states that sign-up is not available and submits the trimmed values', () => {
-    const onSubmit = vi.fn<(input: { email: string; code: string }) => void>();
-    render(<SignInForm isSubmitting={false} error={null} onSubmit={onSubmit} />);
-
-    expect(screen.getByText(/There is no public sign-up/)).toBeVisible();
-    const submit = screen.getByRole('button', { name: 'Sign in' });
-    expect(submit).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' reader@test ' } });
-    fireEvent.change(screen.getByLabelText('Invite code'), { target: { value: ' code-1 ' } });
-    expect(submit).toBeEnabled();
-    fireEvent.click(submit);
-
-    expect(onSubmit).toHaveBeenCalledWith({ email: 'reader@test', code: 'code-1' });
-  });
-
-  it('shows an authentication error inline', () => {
+  it('states that sign-up is not available and sends a code for the trimmed email', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
     render(
       <SignInForm
+        isRequesting={false}
         isSubmitting={false}
-        error="That invite code is not valid."
+        codeSent={false}
+        error={null}
+        onRequestCode={onRequestCode}
         onSubmit={() => {}}
+        onEditEmail={() => {}}
       />,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('That invite code is not valid.');
+
+    expect(screen.getByText(/There is no public sign-up/)).toBeVisible();
+    const send = screen.getByRole('button', { name: 'Send code' });
+    expect(send).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' reader@test ' } });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+
+    expect(onRequestCode).toHaveBeenCalledWith('reader@test');
+  });
+
+  it('asks for the code with neutral copy once a code was requested', () => {
+    const onSubmit = vi.fn<(input: { email: string; code: string }) => void>();
+    const props = {
+      isRequesting: false,
+      isSubmitting: false,
+      error: null,
+      onRequestCode: () => {},
+      onSubmit,
+      onEditEmail: () => {},
+    };
+    const { rerender } = render(<SignInForm {...props} codeSent={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' reader@test ' } });
+    rerender(<SignInForm {...props} codeSent />);
+
+    expect(screen.getByText(/If that email has an account/)).toBeVisible();
+    const verify = screen.getByRole('button', { name: 'Verify code' });
+    expect(verify).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('One-time code'), { target: { value: ' 123456 ' } });
+    fireEvent.click(verify);
+
+    expect(onSubmit).toHaveBeenCalledWith({ email: 'reader@test', code: '123456' });
+  });
+
+  it('offers resend and a different email without revealing whether the account exists', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
+    const onEditEmail = vi.fn<() => void>();
+    const props = {
+      isRequesting: false,
+      isSubmitting: false,
+      error: null,
+      onRequestCode,
+      onSubmit: () => {},
+      onEditEmail,
+    };
+    const { rerender } = render(<SignInForm {...props} codeSent={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@test' } });
+    rerender(<SignInForm {...props} codeSent />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
+    expect(onRequestCode).toHaveBeenCalledWith('reader@test');
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(onEditEmail).toHaveBeenCalled();
+  });
+
+  it('shows a validation error inline', () => {
+    render(
+      <SignInForm
+        isRequesting={false}
+        isSubmitting={false}
+        codeSent
+        error="That code is not valid or has expired. Request a new code."
+        onRequestCode={() => {}}
+        onSubmit={() => {}}
+        onEditEmail={() => {}}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'That code is not valid or has expired. Request a new code.',
+    );
   });
 });
 

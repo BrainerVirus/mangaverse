@@ -5,11 +5,13 @@ import {
   isLocalSyncHandle,
   readAuthSession,
   removeLocalSyncDataProcedure,
+  requestSyncSignInCode,
   restoreSyncAfterGenerationStop,
   runSyncPass,
   signOutSyncProcedure,
   type DbSyncRunOutcome,
   type SyncPendingSignIn,
+  type SyncRequestCodeResult,
   type SyncServiceConfig,
   type SyncSignInChoice,
   type SyncSignInResult,
@@ -31,6 +33,9 @@ export type SyncRunOutcome = DbSyncRunOutcome;
 export type PendingSignIn = SyncPendingSignIn;
 
 export type StartSignInResult = SyncStartSignInResult;
+
+/** Neutral answer to "send me a code": a provisioned and an unknown email look alike. */
+export type RequestCodeResult = SyncRequestCodeResult;
 
 export type SignInChoice = SyncSignInChoice;
 
@@ -55,7 +60,23 @@ function seedGatewayToken(db: unknown): void {
   rememberGatewayAccessToken(readAuthSession(db)?.accessToken);
 }
 
-/** Authenticates and redeems the invite, then describes what signing in would do. */
+/**
+ * Asks Supabase to email a one-time code. The answer is neutral whether or not the
+ * address has an account, so the UI cannot be used to enumerate users.
+ */
+export async function requestSignInCode(
+  db: unknown,
+  config: SyncConfig,
+  email: string,
+): Promise<RequestCodeResult> {
+  return requestSyncSignInCode(
+    db as Parameters<typeof requestSyncSignInCode>[0],
+    operationConfig(db, config),
+    { email },
+  );
+}
+
+/** Verifies the emailed code, then describes what signing in would do. */
 export async function startSignIn(
   db: unknown,
   config: SyncConfig,

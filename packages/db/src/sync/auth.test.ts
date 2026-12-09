@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ensureFreshAuthSession,
   refreshAuthSession,
-  signInWithInvite,
+  requestSignInCode,
+  verifySignInCode,
   type SupabaseAuthConfig,
   type SyncAuthSession,
 } from './auth.js';
@@ -37,118 +38,142 @@ function fakeConfig(routes: readonly (readonly [string, FakeRoute])[]): {
   return { config: { url: 'http://sync.test', anonKey: 'anon', fetchImpl, now }, calls };
 }
 
+const EMAIL = 'reader@example.test';
+const CODE = '123456';
+
 const TOKEN_BODY = {
   access_token: 'access-1',
   refresh_token: 'refresh-1',
   expires_in: 3600,
-  user: { id: 'user-1', email: 'reader@example.test' },
+  user: { id: 'user-1', email: EMAIL },
 };
 
-describe('signInWithInvite', () => {
-  it('signs in with the password grant and redeems the invite once', async () => {
-    const { config, calls } = fakeConfig([
-      ['/auth/v1/token?grant_type=password', { body: TOKEN_BODY }],
-      ['/rpc/redeem_invite', { body: { invite_id: 'invite-1', generation: 0 } }],
-    ]);
+describe('requestSignInCode', () => {
+  it('asks for an email OTP without ever creating a user', async () => {
+    const { config, calls } = fakeConfig([['/auth/v1/otp', { body: {} }]]);
 
-    const result = await signInWithInvite(config, {
-      email: 'reader@example.test',
-      code: 'code-1',
-    });
+    const result = await requestSignInCode(config, { email: EMAIL });
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.value.generation).toBe(0);
-    expect(result.value.returning).toBe(false);
-    expect(result.value.session.userId).toBe('user-1');
-    expect(result.value.session.expiresAt).toBe(1_000_000 + 3_600_000);
-    expect(calls[0]?.url).toContain('/auth/v1/token?grant_type=password');
-    expect(calls[0]?.body).toEqual({ email: 'reader@example.test', password: 'code-1' });
-    expect(calls[1]?.url).toContain('/rpc/redeem_invite');
+    expect(result).toEqual({ ok: true, value: { sent: true } });
+    expect(calls[0]?.url).toContain('/auth/v1/otp');
+    expect(calls[0]?.body).toEqual({ email: EMAIL, create_user: false });
     // Public sign-up is never called: there is no /signup request at all.
     expect(calls.some((call) => call.url.includes('/signup'))).toBe(false);
   });
 
-  it('refuses a wrong email or code without redeeming', async () => {
-    const { config, calls } = fakeConfig([
-      ['/auth/v1/token', { status: 400, body: { error: 'invalid_grant' } }],
+  it('answers an unknown address exactly like a provisioned one', async () => {
+    // GoTrue may answer 200 or a signups-disabled 422 for an unknown address.
+    const unknown = fakeConfig([
+      ['/auth/v1/otp', { status: 422, body: { error_code: 'signup_disabled' } }],
     ]);
+    const known = fakeConfig([['/auth/v1/otp', { body: {} }]]);
 
-    const result = await signInWithInvite(config, {
-      email: 'reader@example.test',
-      code: 'wrong',
-    });
+    const unknownResult = await requestSignInCode(unknown.config, { email: 'nobody@example.test' });
+    const knownResult = await requestSignInCode(known.config, { email: EMAIL });
 
-    expect(result).toEqual({
-      ok: false,
-      code: 'invalid-credentials',
-      message: 'That email and invite code did not match an account.',
-    });
-    expect(calls).toHaveLength(1);
+    expect(unknownResult).toEqual({ ok: true, value: { sent: true } });
+    expect(unknownResult).toEqual(knownResult);
   });
 
-  it('reports an expired invite', async () => {
-    const { config } = fakeConfig([
-      ['/auth/v1/token', { body: TOKEN_BODY }],
-      ['/rpc/redeem_invite', { status: 400, body: { message: 'invite expired' } }],
-    ]);
+  it('rejects an empty email without a request', async () => {
+    const { config, calls } = fakeConfig([]);
+    const result = await requestSignInCode(config, { email: '  ' });
+    expect(result.ok).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
 
-    const result = await signInWithInvite(config, { email: 'a@b.test', code: 'c' });
+  it('reports rate limiting', async () => {
+    const { config } = fakeConfig([['/auth/v1/otp', { status: 429, body: {} }]]);
+    const result = await requestSignInCode(config, { email: EMAIL });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.code).toBe('invite-expired');
-  });
-
-  it('refuses a used invite that belongs to someone else', async () => {
-    const { config } = fakeConfig([
-      ['/auth/v1/token', { body: TOKEN_BODY }],
-      ['/rpc/redeem_invite', { status: 400, body: { message: 'invite already used' } }],
-      ['/rest/v1/accounts?select=generation', { body: [] }],
-    ]);
-
-    const result = await signInWithInvite(config, { email: 'a@b.test', code: 'c' });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.code).toBe('invite-used');
-  });
-
-  it('accepts a used invite when this user already has an account (returning sign-in)', async () => {
-    const { config } = fakeConfig([
-      ['/auth/v1/token', { body: TOKEN_BODY }],
-      ['/rpc/redeem_invite', { status: 400, body: { message: 'invite already used' } }],
-      ['/rest/v1/accounts?select=generation', { body: [{ generation: 4 }] }],
-    ]);
-
-    const result = await signInWithInvite(config, { email: 'a@b.test', code: 'c' });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.value.returning).toBe(true);
-    expect(result.value.generation).toBe(4);
+    expect(result.code).toBe('rate-limited');
   });
 
   it('reports an unreachable service', async () => {
     const fetchImpl = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
-    const result = await signInWithInvite(
+    const result = await requestSignInCode(
       { url: 'http://sync.test', anonKey: 'anon', fetchImpl },
-      { email: 'a@b.test', code: 'c' },
+      { email: EMAIL },
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe('unreachable');
   });
+});
+
+describe('verifySignInCode', () => {
+  it('verifies the code and reads the pre-created account generation', async () => {
+    const { config, calls } = fakeConfig([
+      ['/auth/v1/verify', { body: TOKEN_BODY }],
+      ['/rest/v1/accounts?select=generation', { body: [{ generation: 2 }] }],
+    ]);
+
+    const result = await verifySignInCode(config, { email: EMAIL, code: ` ${CODE} ` });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.generation).toBe(2);
+    expect(result.value.session.userId).toBe('user-1');
+    expect(result.value.session.expiresAt).toBe(1_000_000 + 3_600_000);
+    expect(calls[0]?.url).toContain('/auth/v1/verify');
+    expect(calls[0]?.body).toEqual({ type: 'email', email: EMAIL, token: CODE });
+    expect(calls[1]?.url).toContain('/rest/v1/accounts?select=generation');
+    expect(calls.some((call) => call.url.includes('/signup'))).toBe(false);
+  });
+
+  it('reports a wrong or expired code as one generic failure', async () => {
+    const { config, calls } = fakeConfig([
+      ['/auth/v1/verify', { status: 403, body: { error_code: 'otp_expired' } }],
+    ]);
+
+    const result = await verifySignInCode(config, { email: EMAIL, code: '000000' });
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'invalid-code',
+      message: 'That code is not valid or has expired. Request a new code.',
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refuses a session whose account marker is missing', async () => {
+    const { config } = fakeConfig([
+      ['/auth/v1/verify', { body: TOKEN_BODY }],
+      ['/rest/v1/accounts?select=generation', { body: [] }],
+    ]);
+
+    const result = await verifySignInCode(config, { email: EMAIL, code: CODE });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('not-provisioned');
+    // The message names no address and carries no token.
+    expect(result.message).not.toContain('@');
+  });
 
   it('reports rate limiting', async () => {
-    const { config } = fakeConfig([['/auth/v1/token', { status: 429, body: {} }]]);
-    const result = await signInWithInvite(config, { email: 'a@b.test', code: 'c' });
+    const { config } = fakeConfig([['/auth/v1/verify', { status: 429, body: {} }]]);
+    const result = await verifySignInCode(config, { email: EMAIL, code: CODE });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe('rate-limited');
+  });
+
+  it('reports an unreachable service', async () => {
+    const fetchImpl = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+    const result = await verifySignInCode(
+      { url: 'http://sync.test', anonKey: 'anon', fetchImpl },
+      { email: EMAIL, code: CODE },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('unreachable');
   });
 });
 
 const SESSION: SyncAuthSession = {
   userId: 'user-1',
-  email: 'reader@example.test',
+  email: EMAIL,
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
   expiresAt: 1_000_000 + 60_000,

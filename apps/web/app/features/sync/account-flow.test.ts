@@ -21,6 +21,7 @@ import {
   completeSignIn,
   deleteMySyncData,
   removeLocalSyncData,
+  requestSignInCode,
   runSyncNow,
   signOut,
   startSignIn,
@@ -62,18 +63,25 @@ function fakeSupabase(options?: { readonly pushStatus?: number; readonly generat
     const body = init?.body === undefined ? undefined : JSON.parse(String(init.body));
     calls.push({ url, method, body, authorization: headers.get('Authorization') });
 
+    if (url.includes('/auth/v1/otp')) {
+      // Neutral for every address, like GoTrue with create_user: false.
+      return json(200, {});
+    }
+    if (url.includes('/auth/v1/verify')) {
+      return json(200, {
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+        expires_in: 3600,
+        user: { id: body.email === 'b@test' ? USER_B : USER_A },
+      });
+    }
     if (url.includes('/auth/v1/token')) {
       return json(200, {
         access_token: 'access-token',
         refresh_token: 'refresh-token',
         expires_in: 3600,
-        user: {
-          id: url.includes('refresh_token') ? USER_A : body.email === 'b@test' ? USER_B : USER_A,
-        },
+        user: { id: USER_A },
       });
-    }
-    if (url.includes('/rpc/redeem_invite')) {
-      return json(200, { invite_id: 'invite-1', generation });
     }
     if (url.includes('/rest/v1/accounts?select=generation')) {
       return json(200, [{ generation }]);
@@ -162,6 +170,21 @@ describe('resolveSyncConfig', () => {
     expect(
       resolveSyncConfig({ SUPABASE_URL: 'https://x.supabase.co/', SUPABASE_ANON_KEY: 'k' }),
     ).toEqual({ url: 'https://x.supabase.co', anonKey: 'k' });
+  });
+});
+
+describe('code request', () => {
+  it('answers neutrally and persists no session before the code is verified', async () => {
+    const harness = await createSqlJsHarness();
+    const { fetchImpl, calls } = fakeSupabase();
+
+    const requested = await requestSignInCode(harness.db, { ...CONFIG, fetchImpl }, 'unknown@test');
+
+    expect(requested).toEqual({ kind: 'sent' });
+    expect(calls[0]?.url).toContain('/auth/v1/otp');
+    expect(calls[0]?.body).toEqual({ email: 'unknown@test', create_user: false });
+    expect(readAuthSession(harness.db)).toBeUndefined();
+    expect(currentSyncSession(harness.db)).toBeUndefined();
   });
 });
 

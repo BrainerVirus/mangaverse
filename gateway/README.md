@@ -36,7 +36,7 @@ Bodies are streamed and never written down. Errors are JSON `{ error }`:
 | ------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | 400    | `bad_url`                                                                       | missing, malformed, non-HTTPS, or credential-bearing URL               |
 | 401    | `unauthenticated`                                                               | no/expired/forged token, wrong issuer or audience, Supabase rejects it |
-| 403    | `not_invited`                                                                   | valid token but no `sync.accounts` marker (never redeemed an invite)   |
+| 403    | `not_invited`                                                                   | valid token but no `sync.accounts` marker (never provisioned)          |
 | 403    | `not_allowlisted` / `redirect_not_allowed`                                      | host off the committed allowlist, on the first hop or a redirect       |
 | 403    | `blocked_address`                                                               | private, loopback, link-local or IP-literal host                       |
 | 404    | `not_available`                                                                 | host or user disabled by the KV kill switch                            |
@@ -57,7 +57,7 @@ stop, not this client's rate. Per-user/per-host limits use 429.
    (cached five minutes; imported keys cached by `kid`).
 2. **Claims**: `exp` (exact), `nbf` (60 s skew), `iss` = `${SUPABASE_URL}/auth/v1`,
    `aud` includes `authenticated`, non-empty `sub`.
-3. **Invite-only**: the same token must read its own `sync.accounts` row through
+3. **Provisioned-account gate**: the same token must read its own `sync.accounts` row through
    PostgREST (`GET /rest/v1/accounts?select=user_id&limit=1`,
    `Accept-Profile: sync`, `apikey: SUPABASE_ANON_KEY`). RLS returns only the
    caller's row; an empty result is `403 not_invited`. The result is cached 30 s.

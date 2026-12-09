@@ -509,6 +509,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
 
   // sync (#459)
   getSyncOverview: z.tuple([flag]),
+  requestSyncSignInCode: z.tuple([syncServiceConfig, z.object({ email: text })]),
   beginSyncSignIn: z.tuple([syncServiceConfig, z.object({ email: text, code: text })]),
   completeSyncSignIn: z.tuple([syncServiceConfig, syncSignInChoice, count.optional()]),
   runSyncPass: z.tuple([syncServiceConfig, count.optional()]),
