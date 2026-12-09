@@ -1,6 +1,7 @@
 {
   "name": "mangaverse-gateway",
   "main": "src/worker.ts",
+  "preview_urls": false,
   "compatibility_date": "2026-12-01",
   "observability": {
     "enabled": true,
@@ -12,9 +13,8 @@
     "HOST_RPM": "120",
     "DAILY_BUDGET": "100000",
   },
-  // Local `wrangler dev` simulates this namespace without an account. Replace the
-  // placeholder id with the real namespace id at deploy time (gateway/README.md).
-  "kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "00000000000000000000000000000000" }],
+  // Production namespace (created 2026-12-09); the kill-switch binding for the deployed Worker.
+  "kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "b13f835988f0417daf5ea498a15add34" }],
   // Deploy-time additions:
   //
   // SUPABASE_URL and SUPABASE_ANON_KEY are public values but project-specific:
