@@ -23,7 +23,16 @@ export interface FeedbackMeta {
   readonly saving?: boolean;
   /** Toasted when the action succeeds. */
   readonly success?: string;
+  /**
+   * Groups queries whose identical failures arrive together (a provider's
+   * section previews warmed in parallel) so the burst is logged and surfaced
+   * once instead of once per query. Distinct failures keep their own entry.
+   */
+  readonly coalesce?: string;
 }
+
+/** How close two identical grouped failures must be to count as one burst. */
+export const FEEDBACK_COALESCE_WINDOW_MS = 1_000;
 
 /** The meta of a user's save: "Saving…" when slow, a toast with retry when it fails. */
 export function saveFeedback(
@@ -89,9 +98,37 @@ export interface Feedback {
 
 export function createFeedback(deps: FeedbackDeps): Feedback {
   const pendingSaves = new Map<number, ReturnType<typeof setTimeout>>();
+  const recentBursts = new Map<string, { readonly signature: string; at: number }>();
   let savingShown = false;
 
   const isReading = () => deps.pathname().startsWith('/reader/');
+
+  /**
+   * True when this failure repeats the group's previous one inside the burst
+   * window. A provider's section previews fail together with the same provider,
+   * code, cause and text, so five queries collapse into one entry; a different
+   * provider, cause or message keeps its own.
+   */
+  function isRepeatOfBurst(coalesce: string, failure: ClassifiedAppError): boolean {
+    const signature = [
+      failure.providerId ?? '',
+      failure.code,
+      failure.networkCause ?? '',
+      failureLogText(failure),
+    ].join('|');
+    const at = Date.now();
+    const previous = recentBursts.get(coalesce);
+    if (
+      previous !== undefined &&
+      previous.signature === signature &&
+      at - previous.at < FEEDBACK_COALESCE_WINDOW_MS
+    ) {
+      recentBursts.set(coalesce, { signature, at: previous.at });
+      return true;
+    }
+    recentBursts.set(coalesce, { signature, at });
+    return false;
+  }
 
   function classify(error: unknown, message: string | undefined): ClassifiedAppError {
     return classifyAppError(error, {
@@ -136,6 +173,12 @@ export function createFeedback(deps: FeedbackDeps): Feedback {
     onFailure(error, { source, feedback, hasCachedData = false, onRetry }) {
       if (isCancellationError(error)) return;
       const failure = classify(error, feedback?.message);
+      // One provider load can fail in every section preview at once; the first
+      // failure carries the surface and the log, the rest of the burst is the
+      // same failure repeated.
+      if (feedback?.coalesce !== undefined && isRepeatOfBurst(feedback.coalesce, failure)) {
+        return;
+      }
       record(failure, source);
       signalProviderFailure(failure);
       // The reader reports what stops reading on its own surface; a toast over

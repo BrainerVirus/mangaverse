@@ -4,7 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createFeedback } from '../../lib/feedback.js';
 import type { ProviderContract } from '@app/extensions-sdk';
 import type * as SettingsModule from '@/features/settings';
 import type { ExtensionInstallMetadata } from '@app/shared';
@@ -195,6 +196,53 @@ describe('/discover route provider feed', () => {
     await vi.waitFor(() => expect(container.textContent).toContain('Popular couldn’t load'));
     expect(container.textContent).toContain('Back to discover');
     expect(container.textContent).not.toContain('Could not load discover feed');
+  });
+
+  it('Given every section preview fails, When discover mounts, Then one error is logged for the provider', async () => {
+    const record = vi.fn<() => void>();
+    const feedback = createFeedback({
+      record,
+      notify: {
+        failure: vi.fn<() => void>(),
+        success: vi.fn<() => void>(),
+        saving: vi.fn<() => void>(),
+        saved: vi.fn<() => void>(),
+        dismissSaving: vi.fn<() => void>(),
+      },
+      pathname: () => '/discover',
+      isOnline: () => true,
+    });
+    const client = new QueryClient({
+      queryCache: new QueryCache({
+        onError: (error, query) =>
+          feedback.onFailure(error, {
+            source: 'query discover',
+            feedback: query.meta?.feedback,
+            hasCachedData: query.state.data !== undefined,
+          }),
+      }),
+      defaultOptions: { queries: { retry: false } },
+    });
+    const provider = healthyProvider();
+    provider.browseLatest = async () => {
+      throw new Error('HTTP 403.');
+    };
+    provider.browsePopular = async () => {
+      throw new Error('HTTP 403.');
+    };
+    mocks.resolveInstalledProviderFrom.mockReturnValue(provider);
+
+    act(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <DiscoverRoute />
+        </QueryClientProvider>,
+      );
+    });
+
+    await vi.waitFor(() => expect(container.textContent).toContain('Latest couldn’t load'));
+    await vi.waitFor(() => expect(container.textContent).toContain('Popular couldn’t load'));
+    expect(record).toHaveBeenCalledOnce();
   });
 
   it('Given the install read fails, When discover loads, Then the route error state renders', async () => {

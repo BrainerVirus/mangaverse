@@ -46,7 +46,9 @@ export function discoverPreviewQueryOptions(
       fetchProviderSectionPreview(db, providerId, sectionId, signal, explicitContent),
     retry: false,
     retryOnMount: false,
-    meta: { feedback: { surface: 'inline' } },
+    // A provider's sections are warmed in parallel; their identical failures are
+    // one provider-load failure in the log, while each section keeps its Retry.
+    meta: { feedback: { surface: 'inline', coalesce: 'discover-preview' } },
   });
 }
 
