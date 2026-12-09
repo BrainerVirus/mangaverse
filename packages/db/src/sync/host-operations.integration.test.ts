@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { compareHlcOrder } from '@app/shared';
 import type { SyncPushInput, SyncPushResult } from '@app/shared';
 import { createDataHostClient, type DataHostClient } from '../data-host-client.js';
+import { openNativeDatabase } from '../host/open-native.js';
 import { createDataHost, type DataHost } from '../host/serve.js';
 import {
   addLibraryEntry,
@@ -21,8 +22,12 @@ import {
   completeSyncSignIn,
   createMangaIdentityWithInitialMapping,
   deleteSyncData,
+  getSyncOverview,
   listLibraryEntries,
+  removeLocalSyncData,
+  restoreSyncAfterGenerationStop,
   runSyncPass,
+  signOutSync,
 } from '../routed.gen.js';
 
 const CLEANUPS: (() => void)[] = [];
@@ -53,6 +58,10 @@ interface FakeSupabase {
 
 const ACCOUNT_A = '11111111-1111-4111-8111-111111111111';
 
+/** What the stub auth endpoint hands out; the stored session must hold exactly these. */
+const STUB_ACCESS_TOKEN = 'stub-access-token';
+const STUB_REFRESH_TOKEN = 'stub-refresh-token';
+
 /** A minimal PostgREST + auth stub with the merged merge semantics the engine needs. */
 function fakeSupabase(): FakeSupabase {
   const requests: string[] = [];
@@ -75,8 +84,8 @@ function fakeSupabase(): FakeSupabase {
 
     if (url.pathname === '/auth/v1/token') {
       return json(200, {
-        access_token: 'stub-access-token',
-        refresh_token: 'stub-refresh-token',
+        access_token: STUB_ACCESS_TOKEN,
+        refresh_token: STUB_REFRESH_TOKEN,
         expires_in: 3600,
         user: { id: ACCOUNT_A, email: String((body as { email?: unknown })?.email ?? 'a@test') },
       });
@@ -232,6 +241,88 @@ async function opened(supabase: FakeSupabase): Promise<Device> {
   return created;
 }
 
+/**
+ * Reads the token the host actually persisted, through a side connection to the same file,
+ * so the leak check hunts for the real stored value rather than only the stub's literal.
+ */
+function storedAccessToken(target: Device): string {
+  const side = openNativeDatabase(join(target.directory, 'library.sqlite'));
+  try {
+    const row = side.client.database
+      .prepare("SELECT value_json AS valueJson FROM sync_state WHERE key = 'auth'")
+      .get();
+    if (row === undefined) throw new Error('no auth row stored in sync_state');
+    const parsed: unknown = JSON.parse(String(row.valueJson));
+    if (parsed === null || typeof parsed !== 'object' || !('accessToken' in parsed)) {
+      throw new Error('no access token stored in sync_state');
+    }
+    const token = parsed.accessToken;
+    if (typeof token !== 'string' || token.length === 0) {
+      throw new Error('no access token stored in sync_state');
+    }
+    return token;
+  } finally {
+    side.close();
+  }
+}
+
+/** A key no renderer-visible sync result may carry, in camelCase or snake_case. */
+function isTokenMaterialKey(key: string): boolean {
+  const normalized = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return (
+    normalized === 'token' ||
+    normalized.endsWith('token') ||
+    normalized === 'authorization' ||
+    normalized === 'jwt'
+  );
+}
+
+/** A compact JWT: three dot-separated parts, the header beginning with base64url `{"`. */
+const JWT_LIKE = /^eyJ[\w-]*\.[\w-]+\.[\w-]+$/;
+
+/**
+ * Walks every nested object and array in the named results and reports token-material keys,
+ * JWT-looking values, and any occurrence of a known secret in a value or in the whole JSON.
+ */
+function findTokenMaterial(
+  results: readonly (readonly [name: string, value: unknown])[],
+  secrets: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  const walk = (value: unknown, path: string): void => {
+    if (typeof value === 'string') {
+      if (JWT_LIKE.test(value)) problems.push(`${path}: JWT-looking value`);
+      for (const secret of secrets) {
+        if (secret.length > 0 && value.includes(secret)) {
+          problems.push(`${path}: value contains a stored token`);
+        }
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => walk(item, `${path}[${index}]`));
+      return;
+    }
+    if (value !== null && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) {
+        if (isTokenMaterialKey(key)) problems.push(`${path}.${key}: token-material key`);
+        walk(child, `${path}.${key}`);
+      }
+    }
+  };
+
+  for (const [name, value] of results) {
+    walk(value, name);
+    const serialized = JSON.stringify(value);
+    for (const secret of secrets) {
+      if (secret.length > 0 && serialized.includes(secret)) {
+        problems.push(`${name}: serialized result contains a stored token`);
+      }
+    }
+  }
+  return problems;
+}
+
 describe('sync operations in the data host', () => {
   it('signs a second device in by pull, then stops it after delete-my-data', async () => {
     const supabase = fakeSupabase();
@@ -281,5 +372,60 @@ describe('sync operations in the data host', () => {
     // B must stop, not restore the deleted rows.
     const stopped = await runSyncPass(b.client.handle, null);
     expect(stopped).toMatchObject({ kind: 'stopped', reason: 'generation-mismatch' });
+  }, 60_000);
+
+  it('never exposes token material in any renderer-visible sync result', async () => {
+    const supabase = fakeSupabase();
+    const a = await opened(supabase);
+    const b = await opened(supabase);
+    const results: [name: string, value: unknown][] = [];
+
+    results.push(['getSyncOverview (signed out)', await getSyncOverview(a.client.handle, true)]);
+
+    const startedA = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: 'invite-code',
+    });
+    results.push(['beginSyncSignIn (first account)', startedA]);
+    if (startedA.kind !== 'ready') throw new Error('first sign-in did not become ready');
+    // The upload preview the renderer shows before anything is persisted.
+    results.push(['sign-in preview', startedA.pending]);
+
+    const signedA = await completeSyncSignIn(a.client.handle, null, 'upload');
+    results.push(['completeSyncSignIn (upload)', signedA]);
+
+    // Hunt for the value the host actually persisted, not just what the stub sent.
+    const stored = storedAccessToken(a);
+    expect(stored).toBe(STUB_ACCESS_TOKEN);
+
+    results.push(['getSyncOverview (signed in)', await getSyncOverview(a.client.handle, true)]);
+    results.push(['runSyncPass (synced)', await runSyncPass(a.client.handle, null)]);
+
+    const startedB = await beginSyncSignIn(b.client.handle, null, {
+      email: 'a@test',
+      code: 'invite-code',
+    });
+    results.push(['beginSyncSignIn (second device)', startedB]);
+    const signedB = await completeSyncSignIn(b.client.handle, null, 'keep');
+    results.push(['completeSyncSignIn (keep)', signedB]);
+
+    // A's delete makes B's next pass stop, covering the other run outcome shape.
+    results.push(['deleteSyncData', await deleteSyncData(a.client.handle, null)]);
+    results.push(['runSyncPass (stopped)', await runSyncPass(b.client.handle, null)]);
+    results.push([
+      'restoreSyncAfterGenerationStop',
+      await restoreSyncAfterGenerationStop(b.client.handle, null),
+    ]);
+
+    // The void procedures hand the renderer nothing at all.
+    expect(await signOutSync(b.client.handle)).toBeUndefined();
+    expect(await removeLocalSyncData(b.client.handle)).toBeUndefined();
+    results.push(['getSyncOverview (signed out)', await getSyncOverview(b.client.handle, true)]);
+    results.push([
+      'completeSyncSignIn (no pending sign-in)',
+      await completeSyncSignIn(b.client.handle, null, 'keep'),
+    ]);
+
+    expect(findTokenMaterial(results, [stored, STUB_REFRESH_TOKEN])).toEqual([]);
   }, 60_000);
 });
