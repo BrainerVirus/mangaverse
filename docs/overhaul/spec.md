@@ -76,7 +76,7 @@ web gateway only streams them through to the user who asked.
 | D13 | Telemetry is local-only and redacted. Nothing leaves the device.                                                                                                                           | Reading data is private.                                                                        |
 | D14 | Reader has three levels: defaults, quick panel, advanced.                                                                                                                                  | Great with no setup, with every detail tunable.                                                 |
 | D15 | Rewrite `DESIGN.md` for playful, welcoming liquid glass. Concept screens are approved before the visual redesign.                                                                          | Replaces "calm, deep", which conflicts with the goal.                                           |
-| D16 | TanStack DB is the UI data layer on top of Drizzle and SQLite, which stay the source of truth. Pin `@tanstack/db` and `@tanstack/react-db` to exactly `1.0.0-rc.1.1`, and adopt gradually. | Live queries and optimistic updates, without giving up migrations and multi-table transactions. |
+| D16 | TanStack DB is the UI data layer on top of Drizzle and SQLite, which stay the source of truth. Pin `@tanstack/db` and `@tanstack/react-db` to exactly `1.0.0-rc.1.7`, and adopt gradually. | Live queries and optimistic updates, without giving up migrations and multi-table transactions. |
 
 ## Limits the product must state plainly
 
