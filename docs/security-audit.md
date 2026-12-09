@@ -31,6 +31,25 @@ this slice (no credentials were used and none were needed for the confirmed find
 Counts below are rows in the per-surface tables; every "hardened-ok" row names a test id, source
 file, or probe result. A row without such a pointer would be a bug in this document.
 
+### Final verification (this worktree)
+
+| Command                                                             | Result                                                                                                          |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `workit check test`                                                 | passed, exit 0 (configured gate)                                                                                |
+| `workit check lint`                                                 | passed, exit 0 (configured gate; warnings are the repo's pre-existing set)                                      |
+| `workit check typecheck`                                            | passed, exit 0 (configured gate)                                                                                |
+| `pnpm format:check`                                                 | passed, exit 0                                                                                                  |
+| `pnpm knip`                                                         | exit 0                                                                                                          |
+| `pnpm run doctor`                                                   | `No issues found!`, exit 0                                                                                      |
+| `pnpm build`                                                        | 10/10 tasks, exit 0                                                                                             |
+| Fresh-build header probe (`/library`, `/sw.js` on `127.0.0.1:4792`) | confirms `SEC-WEB-1`: no CSP / X-Frame-Options / frame-ancestors / HSTS / Permissions-Policy / Referrer-Policy. |
+
+Two harness changes were needed to keep the gates green and are recorded as deviations, not
+product risk: (a) `apps/web/app/__tests__/routes/extensions-search-invalidation.test.tsx` stubbed
+`fetch` with a plain object instead of a `Response`, which failed independently of any source
+change; it now returns a real `Response`; (b) the `manifest-fetch.ts` change removes one
+`try/catch`, so `lint/baseline.json` was shrunk (3 → 2) with `lint:baseline --shrink`.
+
 ## Summary
 
 | Surface                     | Checks dispositioned |                    Confirmed findings |          Fixed in this slice |
