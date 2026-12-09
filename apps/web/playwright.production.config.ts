@@ -49,8 +49,12 @@ if (memoized === undefined) {
   process.env.E2E_RESOLVED_PORT = String(port);
 }
 const baseURL = `http://127.0.0.1:${port}`;
-// CI builds once and shares .output; local runs keep building before serving.
-const webServerCommand = process.env.E2E_WEB_SERVER_COMMAND ?? 'pnpm build && pnpm start';
+// #499: serve-production.mjs owns both the build and the preflight. It builds web and its
+// deps through turbo with the E2E env pinned (so an env-less cache entry can never be
+// served) and refuses a bundle without the sync surface. CI prebuilds and downloads
+// .output, so `E2E_WEB_SERVER_COMMAND: pnpm start` skips the build but still preflights;
+// documented manual runs keep their explicit server command the same way.
+const webServerCommand = 'node e2e-production/serve-production.mjs';
 
 // #492: the production sweep runs Chromium everywhere, and a cross-engine smoke
 // subset on WebKit (iPhone 14 Pro) and Firefox (desktop + mobile viewport). The
