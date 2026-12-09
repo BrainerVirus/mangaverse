@@ -65,9 +65,9 @@ export const SYNC_BACKOFF_BASE_MS = 30 * 1000;
 /** A down server is retried at most every 30 minutes. */
 export const SYNC_BACKOFF_MAX_MS = 30 * 60 * 1000;
 /** A burst of online/visibility events within this window makes one pass. */
-export const SYNC_TRIGGER_COALESCE_MS = 1_000;
+const SYNC_TRIGGER_COALESCE_MS = 1_000;
 /** Never start two passes closer together than this. */
-export const SYNC_MIN_GAP_MS = 5_000;
+const SYNC_MIN_GAP_MS = 5_000;
 
 const PASS_LOCK_NAME = 'mangaverse.sync-pass';
 

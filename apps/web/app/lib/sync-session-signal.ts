@@ -7,11 +7,11 @@
  * so neither imports the other (which would close a cycle through `features/sync`).
  */
 
-export interface SyncSessionSignal {
+interface SyncSessionSignal {
   readonly signedIn: boolean;
 }
 
-export type SyncSessionListener = (signal: SyncSessionSignal) => void;
+type SyncSessionListener = (signal: SyncSessionSignal) => void;
 
 const listeners = new Set<SyncSessionListener>();
 
