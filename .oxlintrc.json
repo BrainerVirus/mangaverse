@@ -341,13 +341,19 @@
     },
     {
       // no-restyle is consumer-scope: these paths author components and themes.
-      // require-static-classes is likewise disabled inside component implementations
-      // (@shadcn/lint docs: components call their own variant functions, which the
-      // rule cannot resolve at the call site). Unknown classes remain checked via
-      // the exact root allowlist.
+      // Unknown classes remain checked via the exact root allowlist.
       "files": ["**/packages/design-system/**", "**/apps/web/app/features/theme/**"],
       "rules": {
-        "shadcn/no-restyle": "off",
+        "shadcn/no-restyle": "off"
+      }
+    },
+    {
+      // require-static-classes is disabled only inside component implementations
+      // (@shadcn/lint docs: components call their own variant functions, which the
+      // rule cannot resolve at the call site). Theme files build static classes and
+      // stay checked (re-enabling it there reports 0 findings).
+      "files": ["**/packages/design-system/**"],
+      "rules": {
         "shadcn/require-static-classes": "off"
       }
     },
