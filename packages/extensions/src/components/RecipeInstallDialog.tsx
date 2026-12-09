@@ -13,7 +13,7 @@ import {
   Label,
   ListRow,
 } from '@app/design-system';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import type { RecipeInstallReview } from '../core/index.js';
 import { ContentFlagsGrid } from './ContentFlagsGrid.js';
 
@@ -21,6 +21,8 @@ export interface RecipeInstallDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   review: RecipeInstallReview | null;
+  /** False while the local database is still opening; review actions stay disabled. */
+  ready?: boolean;
   isLoading: boolean;
   errorMessage: string | null;
   onReviewText: (text: string) => void;
@@ -147,6 +149,75 @@ function DiffPanel({ review }: { review: RecipeInstallReview }) {
   );
 }
 
+/** The paste/file/URL inputs shown before a review exists. */
+function InstallFields({
+  jsonRef,
+  urlRef,
+  ready,
+  isLoading,
+  onReviewFile,
+  onReviewUrl,
+}: {
+  readonly jsonRef: RefObject<HTMLTextAreaElement | null>;
+  readonly urlRef: RefObject<HTMLInputElement | null>;
+  readonly ready: boolean;
+  readonly isLoading: boolean;
+  readonly onReviewFile: (file: File) => void;
+  readonly onReviewUrl: (url: string) => void;
+}) {
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="recipe-json">Recipe JSON</Label>
+        <textarea
+          id="recipe-json"
+          ref={jsonRef}
+          defaultValue=""
+          spellCheck={false}
+          placeholder='{"schemaVersion":1,"id":"my-recipe", …}'
+          className="min-h-32 w-full rounded-control border border-border bg-background px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="recipe-file">Recipe file</Label>
+        <Input
+          id="recipe-file"
+          type="file"
+          accept=".json,application/json"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file !== undefined) onReviewFile(file);
+          }}
+          disabled={isLoading || !ready}
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="recipe-url">Recipe URL</Label>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id="recipe-url"
+            ref={urlRef}
+            type="url"
+            className="min-w-48 flex-1"
+            placeholder="https://example.com/recipe.json"
+            disabled={isLoading}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onReviewUrl(urlRef.current?.value.trim() ?? '')}
+            disabled={isLoading || !ready}
+          >
+            Load
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /**
  * Reviews one recipe document before anything is stored. A recipe with the same
  * id as an installed provider is an update: the diff is shown and must be
@@ -156,6 +227,7 @@ export function RecipeInstallDialog({
   open,
   onOpenChange,
   review,
+  ready = true,
   isLoading,
   errorMessage,
   onReviewText,
@@ -193,55 +265,14 @@ export function RecipeInstallDialog({
           ) : null}
 
           {review === null ? (
-            <>
-              <div className="grid gap-2">
-                <Label htmlFor="recipe-json">Recipe JSON</Label>
-                <textarea
-                  id="recipe-json"
-                  ref={jsonRef}
-                  defaultValue=""
-                  spellCheck={false}
-                  placeholder='{"schemaVersion":1,"id":"my-recipe", …}'
-                  className="min-h-32 w-full rounded-control border border-border bg-background px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="recipe-file">Recipe file</Label>
-                <Input
-                  id="recipe-file"
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file !== undefined) onReviewFile(file);
-                  }}
-                  disabled={isLoading}
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="recipe-url">Recipe URL</Label>
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    id="recipe-url"
-                    ref={urlRef}
-                    type="url"
-                    className="min-w-48 flex-1"
-                    placeholder="https://example.com/recipe.json"
-                    disabled={isLoading}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => onReviewUrl(urlRef.current?.value.trim() ?? '')}
-                    disabled={isLoading}
-                  >
-                    Load
-                  </Button>
-                </div>
-              </div>
-            </>
+            <InstallFields
+              jsonRef={jsonRef}
+              urlRef={urlRef}
+              ready={ready}
+              isLoading={isLoading}
+              onReviewFile={onReviewFile}
+              onReviewUrl={onReviewUrl}
+            />
           ) : (
             <>
               <ReviewPanel review={review} />
@@ -271,9 +302,9 @@ export function RecipeInstallDialog({
             <Button
               type="button"
               onClick={() => onReviewText(jsonRef.current?.value ?? '')}
-              disabled={isLoading}
+              disabled={isLoading || !ready}
             >
-              {isLoading ? 'Reviewing…' : 'Review recipe'}
+              {!ready ? 'Loading…' : isLoading ? 'Reviewing…' : 'Review recipe'}
             </Button>
           ) : (
             <Button

@@ -77,6 +77,12 @@ describe('RecipeInstallDialog', () => {
     expect(onReviewText).toHaveBeenCalledWith('{"schemaVersion":1}');
   });
 
+  it('Given the database is still opening, Then review actions stay disabled', () => {
+    renderDialog({ ready: false });
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load' })).toBeDisabled();
+  });
+
   it('Given a valid recipe review, Then name, version, source, domains, languages and checksum show', () => {
     renderDialog({ review: REVIEW });
     const dialog = screen.getByTestId('recipe-install-dialog');

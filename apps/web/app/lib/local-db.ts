@@ -1,5 +1,4 @@
 import type { AppDrizzleDb } from '@app/db/browser';
-import type { BundledMigrationJournal } from '@app/db/browser';
 import type {
   DataHostChangeEvent,
   DataHostClient,
@@ -8,96 +7,37 @@ import type {
 } from '@app/db/browser';
 import { notify } from '@app/design-system';
 import type { AppResult } from '@app/shared';
-import type { SqlJsStatic } from 'sql.js';
 import { failureMessage, feedback } from './app-feedback.js';
+import type { BrowserDataHostClient } from './browser-data-host/index.js';
+import {
+  loadBundledMigrations,
+  loadSqlJs,
+  resolveInitSqlJs,
+  resolveWasmAssetUrl,
+} from './local-db-bootstrap.js';
 import { createFlushCoordinator } from './local-db-flush.js';
+
+// Re-exported because the local-db tests and any interop fix live here historically.
+export { resolveInitSqlJs, resolveWasmAssetUrl };
 
 let dbPromise: Promise<PersistentDatabase> | undefined;
 /** The Electron data host's handle; `null` when its import failed and sql.js stays in use. */
 let hostPromise: Promise<AppDrizzleDb | null> | undefined;
-/** The connected data host client; `null` on the web and after a failed import. */
+/** The connected data host client (Electron or the browser owner); `null` on the fallback. */
 let hostClient: DataHostClient | null = null;
+/** The browser Worker data host once it mounted; `null` before or on the IndexedDB fallback. */
+let browserHostClient: BrowserDataHostClient | null = null;
 let generation = 0;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-const INITIAL_MIGRATION_HASH = '975ad6e194cffda2f81ec7effd5535768834630dc7df0145821e717bb5b624ea';
-
-const CACHE_ASSET_MIGRATION_HASH =
-  'be8c129e37327e353096a7daf815a2963471cbc0429ca76b2b5a2129251fd175';
-
-const THEMES_MIGRATION_HASH = 'b82ae03e19ad700a913d2407db98b5c89dbe24913d764eaa01b116b930f4fdd5';
-
-const LIBRARY_UNIQUE_MANGA_MIGRATION_HASH =
-  '438c0cf16e33a1fbd49d724396f8babf64c778498ff3daffbafd76a690fdbf42';
-
-const MIGRATION_HISTORY_UNDO_MIGRATION_HASH =
-  'bd23ab297e509cdcf4fd4ed91bb7cebb3a4236549257c507bb6d103cf9a7f6ef';
-const LIBRARY_CATEGORY_PINNED_MIGRATION_HASH =
-  'f88fba5bb7715abf811036f0da8d3a895956819fc07782392454640c3ae755b9';
-const INSTALLED_EXTENSION_MANIFEST_URL_MIGRATION_HASH =
-  'bd9dd7619965a6b2a7d88a59d84e65b58f179683c738edcf676703a04047f6fc';
-const EXTENSION_LOGS_MIGRATION_HASH =
-  'f5f3e68be2c6f46ff21681f230763e499e788ed133b0de3df942b443b5f07d12';
-const LIBRARY_PAGE_INDEXES_MIGRATION_HASH =
-  '3e1d8437b48edaa6b8c2f90af9e0e863b1a2f120604ce533c1d21a2855fb285b';
-const DOWNLOADS_MIGRATION_HASH = '972b8031ccfb59c9dde30b52d04f6d4ede700bd25f806669fd0e47616188c6bc';
-const DROP_UNUSED_LIBRARY_INDEXES_MIGRATION_HASH =
-  '478d2a006ce56dff7ce9325f23742ddd78d2834e34acad1b2ce3efd7cef5ebe2';
-
-const SYNC_OUTBOX_MIGRATION_HASH =
-  '81233dafe7f9aadff06255ca257407ddd97d24ba93c08de7b11e92f007242326';
-
-const SYNC_DEVICE_TIEBREAK_MIGRATION_HASH =
-  '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e';
-
-type InitSqlJs = (config?: { locateFile?: (file: string) => string }) => Promise<SqlJsStatic>;
-
-export type SqlJsDynamicModule = {
-  default?: unknown;
-  initSqlJs?: unknown;
-};
-
-/** Resolves initSqlJs across ESM/CJS/Vite dynamic-import interop shapes. */
-export function resolveInitSqlJs(sqlModule: SqlJsDynamicModule | InitSqlJs): InitSqlJs {
-  const unwrap = (value: unknown, depth = 0): unknown => {
-    if (depth > 4) return value;
-    if (typeof value === 'function') return value;
-    if (!value || typeof value !== 'object') return value;
-
-    const record = value as SqlJsDynamicModule;
-    if (typeof record.initSqlJs === 'function') return record.initSqlJs;
-
-    const nestedDefault = record.default;
-    if (typeof nestedDefault === 'function') return nestedDefault;
-    if (nestedDefault && typeof nestedDefault === 'object') {
-      return unwrap(nestedDefault, depth + 1);
-    }
-
-    return value;
-  };
-
-  const candidate = unwrap(typeof sqlModule === 'function' ? sqlModule : sqlModule);
-
-  if (typeof candidate !== 'function') {
-    throw new Error('sql.js dynamic import did not provide initSqlJs');
-  }
-
-  return candidate as InitSqlJs;
-}
-
-export function resolveWasmAssetUrl(wasmModule: { default?: unknown }): string {
-  const url = wasmModule.default;
-  if (typeof url !== 'string' || url.length === 0) {
-    throw new Error('sql.js WASM asset import did not provide a URL');
-  }
-  return url;
-}
 
 export function resetLocalDb(): void {
   const session = dbPromise;
   dbPromise = undefined;
   hostPromise = undefined;
   hostClient = null;
+  browserHostPromise = undefined;
+  browserHostClient?.dispose();
+  browserHostClient = null;
   generation += 1;
   if (session !== undefined) {
     // Close the WASM database so retries do not leak memory.
@@ -116,51 +56,16 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
     const attempt = (async () => {
       try {
         const [
-          sqlModule,
-          wasmModule,
+          SQL,
+          migrations,
           { openPersistentDatabase },
-          { default: initialMigrationSql },
-          { default: cacheAssetMigrationSql },
-          { default: themesMigrationSql },
-          { default: libraryUniqueMangaMigrationSql },
-          { default: migrationHistoryUndoMigrationSql },
-          { default: libraryCategoryPinnedMigrationSql },
-          { default: installedExtensionManifestUrlMigrationSql },
-          { default: extensionLogsMigrationSql },
-          { default: libraryPageIndexesMigrationSql },
-          { default: downloadsMigrationSql },
-          { default: dropUnusedLibraryIndexesMigrationSql },
-          { default: syncOutboxMigrationSql },
-          { default: syncDeviceTiebreakMigrationSql },
-          { default: migrationJournal },
           { createIndexedDbPersistedBytesStore },
         ] = await Promise.all([
-          import('sql.js'),
-          import('sql.js/dist/sql-wasm.wasm?url'),
+          loadSqlJs(),
+          loadBundledMigrations(),
           import('@app/db/browser'),
-          import('@app/db/migrations/0000_initial.sql?raw'),
-          import('@app/db/migrations/0001_cache_asset_metadata.sql?raw'),
-          import('@app/db/migrations/0002_themes.sql?raw'),
-          import('@app/db/migrations/0003_library_unique_manga.sql?raw'),
-          import('@app/db/migrations/0004_migration_history_undo.sql?raw'),
-          import('@app/db/migrations/0005_library_category_pinned.sql?raw'),
-          import('@app/db/migrations/0006_installed_extension_manifest_url.sql?raw'),
-          import('@app/db/migrations/0007_extension_logs.sql?raw'),
-          import('@app/db/migrations/0008_library_page_indexes.sql?raw'),
-          import('@app/db/migrations/0009_downloads.sql?raw'),
-          import('@app/db/migrations/0010_drop_unused_library_indexes.sql?raw'),
-          import('@app/db/migrations/0011_sync_outbox.sql?raw'),
-          import('@app/db/migrations/0012_sync_device_tiebreak.sql?raw'),
-          import('@app/db/migrations/meta/_journal.json'),
           import('./persisted-bytes-idb.js'),
         ]);
-
-        const initSqlJs = resolveInitSqlJs(sqlModule);
-        const sqlWasm = resolveWasmAssetUrl(wasmModule);
-
-        const SQL = await initSqlJs({
-          locateFile: () => sqlWasm,
-        });
 
         return openPersistentDatabase({
           sqlModule: SQL,
@@ -172,76 +77,7 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
             scheduleLocalDbFlush();
             for (const listener of sessionListeners) listener({ kind: 'resync' });
           },
-          migrations: {
-            journal: migrationJournal as BundledMigrationJournal,
-            files: [
-              {
-                tag: '0000_initial',
-                sql: initialMigrationSql,
-                hash: INITIAL_MIGRATION_HASH,
-              },
-              {
-                tag: '0001_cache_asset_metadata',
-                sql: cacheAssetMigrationSql,
-                hash: CACHE_ASSET_MIGRATION_HASH,
-              },
-              {
-                tag: '0002_themes',
-                sql: themesMigrationSql,
-                hash: THEMES_MIGRATION_HASH,
-              },
-              {
-                tag: '0003_library_unique_manga',
-                sql: libraryUniqueMangaMigrationSql,
-                hash: LIBRARY_UNIQUE_MANGA_MIGRATION_HASH,
-              },
-              {
-                tag: '0004_migration_history_undo',
-                sql: migrationHistoryUndoMigrationSql,
-                hash: MIGRATION_HISTORY_UNDO_MIGRATION_HASH,
-              },
-              {
-                tag: '0005_library_category_pinned',
-                sql: libraryCategoryPinnedMigrationSql,
-                hash: LIBRARY_CATEGORY_PINNED_MIGRATION_HASH,
-              },
-              {
-                tag: '0006_installed_extension_manifest_url',
-                sql: installedExtensionManifestUrlMigrationSql,
-                hash: INSTALLED_EXTENSION_MANIFEST_URL_MIGRATION_HASH,
-              },
-              {
-                tag: '0007_extension_logs',
-                sql: extensionLogsMigrationSql,
-                hash: EXTENSION_LOGS_MIGRATION_HASH,
-              },
-              {
-                tag: '0008_library_page_indexes',
-                sql: libraryPageIndexesMigrationSql,
-                hash: LIBRARY_PAGE_INDEXES_MIGRATION_HASH,
-              },
-              {
-                tag: '0009_downloads',
-                sql: downloadsMigrationSql,
-                hash: DOWNLOADS_MIGRATION_HASH,
-              },
-              {
-                tag: '0010_drop_unused_library_indexes',
-                sql: dropUnusedLibraryIndexesMigrationSql,
-                hash: DROP_UNUSED_LIBRARY_INDEXES_MIGRATION_HASH,
-              },
-              {
-                tag: '0011_sync_outbox',
-                sql: syncOutboxMigrationSql,
-                hash: SYNC_OUTBOX_MIGRATION_HASH,
-              },
-              {
-                tag: '0012_sync_device_tiebreak',
-                sql: syncDeviceTiebreakMigrationSql,
-                hash: SYNC_DEVICE_TIEBREAK_MIGRATION_HASH,
-              },
-            ],
-          },
+          migrations,
         });
       } catch (error) {
         // Only clear the slot when this attempt is still the current one; a
@@ -440,8 +276,9 @@ async function openDataHost(bridge: DataHostBridge): Promise<AppDrizzleDb | null
 }
 
 /**
- * The `db` repositories take: the data host's handle in the Electron app, the sql.js session's
- * Drizzle handle on the web (and in Electron after a failed import).
+ * The `db` repositories take: the data host's handle in the Electron app, the browser
+ * Worker host on the web where OPFS and Web Locks exist, and the sql.js session's Drizzle
+ * handle on the fallback (and in Electron after a failed import).
  */
 export async function getLocalDb(): Promise<AppDrizzleDb> {
   const bridge = typeof window === 'undefined' ? undefined : dataHostBridge();
@@ -457,8 +294,37 @@ export async function getLocalDb(): Promise<AppDrizzleDb> {
     const handle = await hostPromise;
     if (handle !== null) return handle;
   }
+  const browserHost = await getBrowserDataHost();
+  if (browserHost !== null) return browserHost.handle;
   const session = await getLocalDbSession();
   return session.db;
+}
+
+let browserHostPromise: Promise<BrowserDataHostClient | null> | undefined;
+
+/**
+ * Mounts the browser data host when its capabilities exist (a dedicated Worker, OPFS
+ * sync access and Web Locks). `null` means this browser keeps today's main-thread
+ * sql.js + IndexedDB path, which is also the fallback when the host cannot start.
+ */
+async function getBrowserDataHost(): Promise<BrowserDataHostClient | null> {
+  if (typeof window === 'undefined' || dataHostBridge() !== undefined) return null;
+  if (browserHostPromise === undefined) {
+    const attempt = (async () => {
+      const { createBrowserDataHost } = await import('./browser-data-host/index.js');
+      const client = await createBrowserDataHost();
+      if (client !== null) {
+        browserHostClient = client;
+        hostClient = client;
+      }
+      return client;
+    })();
+    browserHostPromise = attempt;
+    void attempt.then(undefined, () => {
+      if (browserHostPromise === attempt) browserHostPromise = undefined;
+    });
+  }
+  return browserHostPromise;
 }
 
 const SYNC_NOTIFY_KEY = 'mangaverse.local-db.version';
@@ -501,7 +367,11 @@ const flushCoordinator = createFlushCoordinator({
 /** Durability point; resolves only once writes known at call time are durable. */
 export async function flushLocalDb(): Promise<void> {
   try {
-    await flushCoordinator.request();
+    if (browserHostClient !== null) {
+      await browserHostClient.flush();
+    } else {
+      await flushCoordinator.request();
+    }
     persistenceErrorHandler?.(null);
   } catch (error) {
     // Surface the failure for the UI and keep it out of unhandled rejections.
@@ -535,6 +405,24 @@ async function syncLocalDbFromOtherTab(): Promise<AppDrizzleDb | null> {
 export function watchLocalDbForExternalChanges(
   onExternalChange: (db: AppDrizzleDb) => void,
 ): () => void {
+  // The Worker host already broadcasts committed changes between tabs; its handle is
+  // stable, so a remote write only needs the queries invalidated. Focus is the same
+  // convergence point the IndexedDB path uses, in case an event arrived while hidden.
+  if (browserHostClient !== null) {
+    const client = browserHostClient;
+    const notify = () => onExternalChange(client.handle);
+    const unsubscribe = client.onExternalChange(notify);
+    const visibilityListener = () => {
+      if (document.visibilityState === 'visible') notify();
+    };
+    document.addEventListener('visibilitychange', visibilityListener);
+    window.addEventListener('focus', notify);
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', visibilityListener);
+      window.removeEventListener('focus', notify);
+    };
+  }
   // Retired handles stay open for one generation (see openPersistentDatabase),
   // so syncing while hidden cannot break an in-flight query.
   const trySync = () => {

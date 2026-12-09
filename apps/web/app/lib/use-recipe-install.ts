@@ -16,6 +16,8 @@ import { refreshRecipeProviderBindings } from './provider-registry.js';
 
 export interface RecipeInstallController {
   readonly review: RecipeInstallReview | null;
+  /** False while the local database is still opening; review actions must wait. */
+  readonly ready: boolean;
   readonly isLoading: boolean;
   readonly error: string | null;
   readonly prepareText: (text: string) => void;
@@ -97,6 +99,7 @@ export function useRecipeInstall(
 
   return {
     review: prepare.data ?? null,
+    ready: db !== null,
     isLoading: prepare.isPending || confirm.isPending,
     error,
     prepareText: (text) => prepare.mutate({ kind: 'text', text }),

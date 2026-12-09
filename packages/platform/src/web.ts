@@ -7,12 +7,7 @@ import {
   type ConnectionProbeResult,
 } from '@app/shared';
 import { detectWebCapabilities } from './capabilities.js';
-import {
-  deleteIndexedDbBlob,
-  getIndexedDbBlob,
-  listIndexedDbBlobKeys,
-  putIndexedDbBlob,
-} from './blob-storage-idb.js';
+import { deleteWebBlob, getWebBlob, listWebBlobKeys, putWebBlob } from './blob-storage-web.js';
 import { firstConcreteHost, NEUTRAL_PROBE_HOST, PROBE_TIMEOUT_MS } from './network-probe.js';
 import {
   fetchNetworkBytes,
@@ -533,11 +528,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
 
     blobStorage: {
       put: async (key: string, data: ArrayBuffer, mimeType: string) => {
-        if (!env.indexedDB) {
-          return err(platformUnsupported('Blob storage is not available in this environment.'));
-        }
         try {
-          await putIndexedDbBlob(key, data, mimeType, { indexedDB: env.indexedDB });
+          await putWebBlob(key, data, mimeType, env.indexedDB);
           return ok(undefined);
         } catch (error) {
           return err(
@@ -548,33 +540,24 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         }
       },
       get: async (key: string) => {
-        if (!env.indexedDB) {
-          return err(platformUnsupported('Blob storage is not available in this environment.'));
-        }
         try {
-          const record = await getIndexedDbBlob(key, { indexedDB: env.indexedDB });
+          const record = await getWebBlob(key, env.indexedDB);
           return ok(record);
         } catch {
           return err(platformUnsupported('Could not read blob.'));
         }
       },
       delete: async (key: string) => {
-        if (!env.indexedDB) {
-          return err(platformUnsupported('Blob storage is not available in this environment.'));
-        }
         try {
-          await deleteIndexedDbBlob(key, { indexedDB: env.indexedDB });
+          await deleteWebBlob(key, env.indexedDB);
           return ok(undefined);
         } catch {
           return err(platformUnsupported('Could not delete blob.'));
         }
       },
       listKeys: async () => {
-        if (!env.indexedDB) {
-          return err(platformUnsupported('Blob storage is not available in this environment.'));
-        }
         try {
-          return ok(await listIndexedDbBlobKeys({ indexedDB: env.indexedDB }));
+          return ok(await listWebBlobKeys(env.indexedDB));
         } catch {
           return err(platformUnsupported('Could not list blobs.'));
         }

@@ -2,9 +2,16 @@
 import './lib/zod-jitless.js';
 // Before hydration: the bridge must see UI SDK controls as they mount.
 import './lib/ui-agent.js';
+import { startInstallGuidance } from './lib/install-guidance.js';
+import { registerServiceWorker } from './lib/service-worker.js';
 import { StrictMode, startTransition } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { StartClient } from '@tanstack/react-start/client';
+
+// Capture the browser's install prompt before the first paint, and park any waiting
+// shell worker until the person accepts it (never on the reader surface).
+startInstallGuidance();
+registerServiceWorker();
 
 startTransition(() => {
   hydrateRoot(

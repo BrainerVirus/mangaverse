@@ -114,6 +114,8 @@ test('Given the theme gallery, Then each preview fills its column at 390 and 768
   await expect(page.getByRole('heading', { name: 'Theme', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
+  // The gallery reads its themes from the data host, so wait for the first card.
+  await expect(page.locator('[data-theme-preview]').first()).toBeVisible({ timeout: 20_000 });
 
   const mobile = await measurePreviews();
   expect(mobile).toHaveLength(2);

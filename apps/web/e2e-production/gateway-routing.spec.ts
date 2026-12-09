@@ -247,7 +247,7 @@ async function search(page: Page, query: string): Promise<void> {
 
 test('Given an approved recipe and a signed-in session, When the direct request is blocked, Then the gateway serves the search with the session token', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   void mockMangaDex;
@@ -270,7 +270,7 @@ test('Given an approved recipe and a signed-in session, When the direct request 
 
 test('Given an approved recipe and a signed-out session, When the direct request is blocked, Then the gateway is never called', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   void mockMangaDex;
@@ -290,7 +290,7 @@ test('Given an approved recipe and a signed-out session, When the direct request
 
 test('Given an unapproved recipe and a signed-in session, When the direct request is blocked, Then the gateway is never called', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   void mockMangaDex;

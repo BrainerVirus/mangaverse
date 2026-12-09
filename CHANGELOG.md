@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- the web app now works fully offline with an installable shell, keeps its library in a worker-backed local database shared safely across tabs, and stores downloaded pages on this device to resume.
 - web requests can route through an invite-only Cloudflare gateway that only fetches owner-approved recipe hosts, with rate limits and a daily budget stop.
 - opt-in invite-only sync sign-in with an upload preview, per-account sync status, sign-out, and delete-my-sync-data.
 - install a provider recipe from pasted JSON, a file or a URL after reviewing its domains and version, update it with a change review, and disable it without affecting other providers.

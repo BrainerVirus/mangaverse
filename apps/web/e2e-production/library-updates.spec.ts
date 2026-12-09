@@ -133,7 +133,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 test('Given two titles and one failing provider, When updates are checked, Then the report persists and a retry clears it', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

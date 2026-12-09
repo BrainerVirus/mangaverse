@@ -25,7 +25,7 @@ export function ReaderLayout({ children }: { children: React.ReactNode }) {
       <div className="flex h-full flex-col">
         {/* Above the reader chrome (z-50): a storage failure outranks the
               controls that would otherwise paint over it. */}
-        <AppNotices className="z-60" />
+        <AppNotices className="z-60" surface="reader" />
         {/* h-full, not the default min-h-full: the reader surface sizes with
               percentage heights, and an indefinite parent collapses it. */}
         <AnimatedRouteOutlet variant="reader" className="min-h-0 flex-1">

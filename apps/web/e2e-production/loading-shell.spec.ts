@@ -59,7 +59,7 @@ async function seedLibrary(page: Page): Promise<void> {
 
 test('Given the local database is slow, When /library loads, Then the page chrome shows at once and only the rows wait, without moving', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -173,7 +173,7 @@ const SHELL_ROUTES: readonly ShellRoute[] = [
 for (const route of SHELL_ROUTES) {
   test(`Given the local database is slow, When ${route.path} loads, Then its header shows at once and neither the header nor the first section moves`, async ({
     page,
-    quickOnboarding,
+    localQuickOnboarding,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -211,7 +211,7 @@ for (const route of SHELL_ROUTES) {
 
 test('Given a route chunk is slow, When the router shows its pending component, Then the shell stays and no card grid is painted for the page that has not loaded', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/discover');

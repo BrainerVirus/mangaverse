@@ -1,6 +1,7 @@
 // Browser-safe @app/db entry — no Node fs/url migration path.
 // Callers name `AppDrizzleDb` for the `db` they pass around: a local database or a host handle.
 export type { AppDb as AppDrizzleDb, DataHostHandle } from './data-host-handle.js';
+export { DATA_HOST_HANDLE } from './data-host-handle.js';
 export type { AppDrizzleDb as SqliteDrizzleDb } from './adapter.js';
 export { createDrizzleFromSqlJs } from './client.js';
 export {
@@ -68,7 +69,9 @@ export {
 export {
   DATA_HOST_ERROR,
   DataHostError,
+  type CacheBlobKeyRewrite,
   type DataHostChangeEvent,
+  type DataHostMessage,
   type DataHostOpenResult,
   type DataHostStatus,
   type RowChange,
@@ -86,5 +89,8 @@ export {
   type PersistedBytesStore,
   type PersistedSnapshot,
 } from './persisted-bytes-store.js';
+// The browser data host worker serves the same repository procedures as the Electron host.
+// This entry imports only their sources (no node:sqlite), so a Worker can bundle it.
+export { PROCEDURES, PROCEDURE_INPUTS, type ProcedureSpec } from './host/procedures.js';
 
 export * from './routed.gen.js';
