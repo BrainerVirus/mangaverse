@@ -9,6 +9,11 @@ import type {
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 
+/** A generation rejection is batch-wide; no items were merged or acknowledged. */
+type SyncPushOutcome =
+  | { readonly kind: 'merged'; readonly result: SyncPushResult }
+  | { readonly kind: 'generation-mismatch'; readonly generation: number };
+
 /**
  * The Supabase surface the engine uses: three PostgREST RPCs and nothing else. The web
  * feature supplies a `fetch`-based implementation with the user's JWT; the Node
@@ -18,8 +23,11 @@ import type { AppDrizzleDb } from '../adapter.js';
 export interface SyncTransport {
   /** `sync.pull` — rows newer than the cursor, oldest first. */
   pull(input: { readonly cursor: number; readonly limit: number }): Promise<SyncPullResult>;
-  /** `sync.push` — transactional merge by (hlc, device_id). */
-  push(records: SyncPushInput): Promise<SyncPushResult>;
+  /** `sync.push` — transactional merge by (hlc, device_id) at the pass's generation. */
+  push(input: {
+    readonly records: SyncPushInput;
+    readonly generation: number;
+  }): Promise<SyncPushOutcome>;
   /** `sync.delete_my_data` — deletes the caller's rows and bumps their generation. */
   deleteMyData(): Promise<SyncDeleteResult>;
   /** Reads the account generation through `sync.accounts` (RLS-scoped). */

@@ -12,13 +12,6 @@ import { createHmac } from 'node:crypto';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { encodeHlc } from '@app/shared';
-import type {
-  SyncPullResult,
-  SyncPushInput,
-  SyncPushResult,
-  SyncRecordRow,
-  SyncSettingFieldRow,
-} from '@app/shared';
 import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.js';
 import { createMangaIdentityWithInitialMapping } from '../repositories/identities.js';
 import {
@@ -36,6 +29,7 @@ import {
 } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
 import { enqueueRecordUpsert, setSyncSession } from './local-state.js';
+import { createSupabaseSyncTransport } from './transport.js';
 import type { SyncTransport } from './types.js';
 import { chapters, libraryEntries, mangaIdentities } from '../schema.js';
 import { toChapterId, toProviderMappingId } from '@app/shared';
@@ -46,6 +40,7 @@ interface StackEnv {
   readonly restUrl: string;
   readonly anonKey: string;
   readonly jwtSecret: string;
+  readonly serviceRoleKey: string;
 }
 
 function readStack(): StackEnv {
@@ -63,8 +58,11 @@ function readStack(): StackEnv {
   const restUrl = values.REST_URL ?? 'http://127.0.0.1:54321/rest/v1';
   const anonKey = values.ANON_KEY;
   const jwtSecret = values.JWT_SECRET;
-  if (!anonKey || !jwtSecret) throw new Error('local Supabase anon key or JWT secret missing');
-  return { restUrl, anonKey, jwtSecret };
+  const serviceRoleKey = values.SERVICE_ROLE_KEY;
+  if (!anonKey || !jwtSecret || !serviceRoleKey) {
+    throw new Error('local Supabase anon key, JWT secret or service-role key missing');
+  }
+  return { restUrl, anonKey, jwtSecret, serviceRoleKey };
 }
 
 function signJwt(stack: StackEnv, userId: string): string {
@@ -80,52 +78,42 @@ function signJwt(stack: StackEnv, userId: string): string {
   return `${header}.${payload}.${signature}`;
 }
 
-function headers(stack: StackEnv, token: string, profile: 'sync' = 'sync'): HeadersInit {
-  return {
-    apikey: stack.anonKey,
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-    'Accept-Profile': profile,
-    'Content-Profile': profile,
-  };
-}
-
 /** A PostgREST transport for one signed-in user. */
 function transportFor(stack: StackEnv, userId: string): SyncTransport {
-  const token = signJwt(stack, userId);
-  const rpc = async <T>(path: string, body: unknown): Promise<T> => {
-    const response = await fetch(`${stack.restUrl}${path}`, {
-      method: 'POST',
-      headers: headers(stack, token),
-      body: JSON.stringify(body),
-    });
-    const text = await response.text();
-    if (!response.ok) throw new Error(`${path} failed (${response.status}): ${text}`);
-    return JSON.parse(text) as T;
-  };
-  return {
-    pull: ({ cursor, limit }) =>
-      rpc<SyncPullResult>('/rpc/pull', { p_cursor: cursor, p_limit: limit }),
-    push: (records: SyncPushInput) => rpc<SyncPushResult>('/rpc/push', { p_records: records }),
-    deleteMyData: () => rpc<{ generation: number }>('/rpc/delete_my_data', {}),
-    async readGeneration() {
-      const response = await fetch(`${stack.restUrl}/accounts?select=generation`, {
-        headers: headers(stack, token),
-        method: 'GET',
-      });
-      const rows = (await response.json()) as { generation: number }[];
-      return rows[0]?.generation ?? 0;
-    },
-  };
+  return createSupabaseSyncTransport({ ...stack, accessToken: signJwt(stack, userId) });
 }
 
-function device(harness: SqlJsHarness, accountId: string, deviceId: string) {
+async function provisionAccount(): Promise<string> {
+  const stack = readStack();
+  const userId = crypto.randomUUID();
+  const response = await fetch(`${stack.restUrl}/accounts`, {
+    method: 'POST',
+    headers: {
+      apikey: stack.serviceRoleKey,
+      Authorization: `Bearer ${stack.serviceRoleKey}`,
+      'Content-Type': 'application/json',
+      'Content-Profile': 'sync',
+    },
+    body: JSON.stringify({ user_id: userId }),
+  });
+  if (!response.ok) throw new Error(`local account fixture failed (${response.status})`);
+  return userId;
+}
+
+function device(
+  harness: SqlJsHarness,
+  accountId: string,
+  deviceId: string,
+  transport = transportFor(readStack(), accountId),
+  pushChunkSize?: number,
+) {
   setSyncSession(harness.db, { accountId, deviceId, expectedGeneration: 0 });
   return createSyncEngine({
     db: harness.db,
-    transport: transportFor(readStack(), accountId),
+    transport,
     session: { accountId, deviceId, expectedGeneration: 0 },
     pullLimit: 200,
+    ...(pushChunkSize === undefined ? {} : { pushChunkSize }),
   });
 }
 
@@ -142,8 +130,44 @@ async function seedTitle(harness: SqlJsHarness, remote: string) {
 }
 
 describe.skipIf(!enabled)('sync client against the local stack', () => {
+  it('keeps server data deleted when another device is about to send its next push chunk', async () => {
+    const accountId = await provisionAccount();
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    const transport = transportFor(readStack(), accountId);
+    const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', transport);
+    let attempts = 0;
+    let deletedGeneration: number | undefined;
+    const engineB = device(
+      b,
+      accountId,
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      {
+        ...transport,
+        async push(input) {
+          attempts += 1;
+          if (attempts === 2) deletedGeneration = await engineA.deleteMyData();
+          return transport.push(input);
+        },
+      },
+      1,
+    );
+    enqueueRecordUpsert(b.db, 'categories', 'first', { name: 'First' }, 1);
+    enqueueRecordUpsert(b.db, 'categories', 'second', { name: 'Second' }, 2);
+
+    const result = await engineB.syncNow();
+    const server = await transport.pull({ cursor: 0, limit: 100 });
+    expect(deletedGeneration).toBe(1);
+    expect(server.records).toEqual([]);
+    expect(server.setting_fields).toEqual([]);
+    expect(result).toMatchObject({ stopped: 'generation-mismatch', pushed: 1, pulled: 0 });
+    expect(b.raw.exec('SELECT record_key FROM sync_outbox')[0]?.values).toEqual([['second']]);
+    expect((await engineB.syncNow()).stopped).toBe('generation-mismatch');
+    expect(attempts).toBe(2);
+  }, 30_000);
+
   it('converges a title with progress and no pages on a second device', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const a = await createSqlJsHarness();
     const b = await createSqlJsHarness();
     const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -186,7 +210,7 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
   }, 30_000);
 
   it('deletes on the other device and does not resurrect', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const a = await createSqlJsHarness();
     const b = await createSqlJsHarness();
     const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -207,7 +231,7 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
   }, 30_000);
 
   it('converges the same manga added on two devices to one identity', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const a = await createSqlJsHarness();
     const b = await createSqlJsHarness();
     const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -235,7 +259,7 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
   }, 60_000);
 
   it('shares only shareable settings', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const a = await createSqlJsHarness();
     const b = await createSqlJsHarness();
     const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -254,7 +278,7 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
   }, 30_000);
 
   it('refuses a second user reading the first user\u2019s rows', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const otherUser = crypto.randomUUID();
     const a = await createSqlJsHarness();
     const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -269,7 +293,7 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
   }, 30_000);
 
   it('breaks an equal-HLC tie by device id and converges on the real server', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const highDevice = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
     const lowDevice = '00000000-0000-4000-8000-000000000000';
     const a = await createSqlJsHarness();
@@ -303,7 +327,7 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
   }, 30_000);
 
   it('holds a collection with no local apply instead of acking and dropping it', async () => {
-    const accountId = crypto.randomUUID();
+    const accountId = await provisionAccount();
     const a = await createSqlJsHarness();
     const b = await createSqlJsHarness();
     const engineA = device(a, accountId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -325,6 +349,3 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     expect(countOnB('SELECT COUNT(*) FROM saved_searches')).toBe(0);
   }, 30_000);
 });
-
-// Keep the helper types referenced for readers of the transport above.
-export type { SyncRecordRow, SyncSettingFieldRow };
