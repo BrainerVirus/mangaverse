@@ -33,7 +33,7 @@ import {
 } from './local-state.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
 import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
-import type { SyncRunResult, SyncSession, SyncStopReason } from './types.js';
+import type { SyncSession, SyncStopReason } from './types.js';
 
 /** Public Supabase values plus test seams. Never contains a token. */
 export interface SyncServiceConfig {
@@ -403,7 +403,7 @@ export async function runSyncPass(
   const result = attempt.value;
   if (result instanceof Error) return { kind: 'failed', message: result.message };
 
-  const outcome = result as SyncRunResult;
+  const outcome = result;
   const pending = countPendingOutbox(db, session.accountId);
   if (outcome.stopped !== undefined) return { kind: 'stopped', reason: outcome.stopped, pending };
   writeSyncState(db, session.accountId, { lastSyncedAt: new Date(now).toISOString() }, now);
