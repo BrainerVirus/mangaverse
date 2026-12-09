@@ -39,7 +39,9 @@ function AdvancedRoute() {
               <Link to={item.to} className="block w-full text-left">
                 <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
                   <div>
-                    <CardTitle className="text-base">{item.label}</CardTitle>
+                    <CardTitle level={2} className="text-base">
+                      {item.label}
+                    </CardTitle>
                     <CardDescription>{item.description}</CardDescription>
                   </div>
                   <ChevronRight

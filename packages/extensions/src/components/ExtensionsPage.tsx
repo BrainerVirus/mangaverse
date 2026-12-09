@@ -123,7 +123,9 @@ function ProviderCard({
               <Puzzle aria-hidden className="size-5" />
             </div>
             <div className="min-w-0">
-              <CardTitle className="truncate text-base">{provider.name}</CardTitle>
+              <CardTitle level={2} className="truncate text-base">
+                {provider.name}
+              </CardTitle>
               <CardDescription>v{provider.version}</CardDescription>
             </div>
           </div>

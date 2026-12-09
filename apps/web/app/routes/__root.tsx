@@ -15,6 +15,11 @@ export const Route = createRootRoute({
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { title: 'MangaVerse' },
+      {
+        name: 'description',
+        content:
+          'A calm, local-first reader for manga, comics and webtoons. Your library stays on your device.',
+      },
     ],
     links: [
       {

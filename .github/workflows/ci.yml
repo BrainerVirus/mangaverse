@@ -162,11 +162,14 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
+      # The production config wires Chromium plus the WebKit (iPhone) and Firefox
+      # (desktop + phone viewport) smoke projects; a shard fails to launch a
+      # project whose browser is missing.
       - name: Install Playwright system deps
-        run: pnpm --filter @app/web exec playwright install-deps chromium
+        run: pnpm --filter @app/web exec playwright install-deps chromium webkit firefox
 
-      - name: Install Chromium
-        run: pnpm --filter @app/web exec playwright install chromium
+      - name: Install Playwright browsers
+        run: pnpm --filter @app/web exec playwright install chromium webkit firefox
 
       - name: Download web build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

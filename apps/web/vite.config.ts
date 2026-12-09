@@ -82,12 +82,17 @@ export default defineConfig({
     viteReact(),
     babel({ presets: [reactCompiler] }),
     // Nitro still bundles the server that prerenders the shell, then build.mjs leaves it behind.
+    // The web server precompresses public assets (gzip + brotli, negotiated per request):
+    // uncompressed, the 2.7 MB entry chunk alone cost ~14 s of LCP on throttled mobile (#492).
     // The web-only security headers live in `server/plugins`; Nitro's Vite integration does not
-    // auto-scan that directory, so the plugin is registered explicitly.
+    // auto-scan that directory, so the plugin is registered explicitly (#515).
     nitro(
       staticShell
         ? { output: { dir: 'dist/static-shell' } }
-        : { plugins: ['./server/plugins/security-headers.ts'] },
+        : {
+            compressPublicAssets: { gzip: true, brotli: true },
+            plugins: ['./server/plugins/security-headers.ts'],
+          },
     ),
     ...(staticShell ? [staticShellBuildExit()] : []),
   ],

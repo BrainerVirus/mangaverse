@@ -95,13 +95,27 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
     } else {
       body = fixture('search.json');
     }
-    await route.fulfill({ status: 200, contentType: 'application/json', body });
+    // WebKit (unlike Chromium) applies CORS to a Playwright-fulfilled cross-origin
+    // response; a real API sends this header, so the fixture does too.
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body,
+    });
   });
   await page.route('**/uploads.mangadex.org/**', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
+      body: TINY_JPEG,
+    });
   });
   await page.route('**/*.mangadex.network/**', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
+      body: TINY_JPEG,
+    });
   });
 }
 

@@ -52,6 +52,45 @@ const baseURL = `http://127.0.0.1:${port}`;
 // CI builds once and shares .output; local runs keep building before serving.
 const webServerCommand = process.env.E2E_WEB_SERVER_COMMAND ?? 'pnpm build && pnpm start';
 
+// #492: the production sweep runs Chromium everywhere, and a cross-engine smoke
+// subset on WebKit (iPhone 14 Pro) and Firefox (desktop + mobile viewport). The
+// full challenge-*.spec.ts suite runs on Chromium mobile + desktop in CI; the
+// WebKit/Firefox projects carry the flows their engine can prove (see
+// e2e-production/challenge-matrix.md for the exact matrix and limits).
+const CHALLENGE_ALL = /challenge-.*\.spec\.ts$/;
+const CHALLENGE_SMOKE = /challenge-smoke\.spec\.ts$/;
+
+const projects = [
+  { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+  {
+    name: 'chromium-mobile',
+    use: { ...devices['Pixel 7'] },
+    testMatch: CHALLENGE_ALL,
+  },
+  {
+    name: 'webkit-mobile',
+    // Playwright WebKit routes a provider fetch through the controlling service
+    // worker, where `page.route` does not see it (and OPFS sync access handles in
+    // a Worker fail), so the cross-engine smoke blocks the worker on this engine
+    // and tests the UI/data paths on the sql.js fallback. Offline/service-worker
+    // behaviour is asserted on Chromium only.
+    use: { ...devices['iPhone 14 Pro'], serviceWorkers: 'block' },
+    testMatch: CHALLENGE_SMOKE,
+  },
+  {
+    name: 'firefox',
+    use: { ...devices['Desktop Firefox'] },
+    testMatch: CHALLENGE_SMOKE,
+  },
+  {
+    name: 'firefox-mobile',
+    // Firefox has no `isMobile` emulation; the viewport + touch flag is the
+    // closest Playwright offers and the sweep never asserts a mobile-only API.
+    use: { ...devices['Desktop Firefox'], viewport: { width: 390, height: 844 }, hasTouch: true },
+    testMatch: CHALLENGE_SMOKE,
+  },
+];
+
 export default defineConfig({
   testDir: './e2e-production',
   forbidOnly: !!process.env.CI,
@@ -71,5 +110,5 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects,
 });
