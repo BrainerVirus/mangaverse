@@ -191,6 +191,7 @@ export function useReaderGestures({
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const gesture = (pointerRef.current ??= createPointerGesture());
       const wasEmpty = gesture.pointers.size === 0;
+      // oxlint-disable-next-line react/immutability -- pointerRef is a mutable gesture record; the rule treats ref fields read in the resize effect as immutable
       gesture.moved = false;
       gesture.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (wasEmpty) {
@@ -222,6 +223,7 @@ export function useReaderGestures({
       gesture.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
       if (gesture.pointers.size >= 2 && gesture.pinch !== null) {
+        // oxlint-disable-next-line react/immutability -- pointerRef is a mutable gesture record; the rule treats ref fields read in the resize effect as immutable
         gesture.moved = true;
         gesture.pendingPinch = true;
         scheduleZoomFlush();
@@ -254,6 +256,7 @@ export function useReaderGestures({
       flushZoom();
       gesture.pointers.delete(event.pointerId);
       if (gesture.pointers.size < 2) {
+        // oxlint-disable-next-line react/immutability -- pointerRef is a mutable gesture record; the rule treats ref fields read in the resize effect as immutable
         gesture.pinch = null;
         gesture.pendingPinch = false;
       }
@@ -278,6 +281,7 @@ export function useReaderGestures({
       // devices get it too; `dblclick` never fires there).
       const tap = { time: Date.now(), x: event.clientX, y: event.clientY };
       const doubleTap = !gesture.moved && isDoubleTap(gesture.lastTap, tap, gestureSensitivity);
+      // oxlint-disable-next-line react/immutability -- pointerRef is a mutable gesture record; the rule treats ref fields read in the resize effect as immutable
       gesture.lastTap = gesture.moved ? null : tap;
       gesture.moved = false;
       if (doubleTap) {

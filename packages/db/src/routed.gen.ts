@@ -508,4 +508,6 @@ export const ROUTED_PROCEDURE_NAMES = [
 // Fails to compile, naming the procedure, when a `db`-first export is missing here.
 type Unrouted = Exclude<ProcedureName, (typeof ROUTED_PROCEDURE_NAMES)[number]>;
 const routedCoversEveryProcedure: [Unrouted] extends [never] ? true : Unrouted = true;
+// The value only exists to carry the compile-time invariant above; `void` marks it used.
+// oxlint-disable-next-line typescript/no-meaningless-void-operator -- deliberate compile-time assertion variable
 void routedCoversEveryProcedure;

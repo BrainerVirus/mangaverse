@@ -39,8 +39,9 @@
       "ignore": ["app/routeTree.gen.ts"]
     },
     "apps/desktop": {
-      // `scripts/after-sign.mjs` is electron-builder's `afterSign` hook, named in electron-builder.yml.
-      "entry": ["src/preload/index.ts", "src/renderer/src/main.tsx", "scripts/after-sign.mjs"]
+      // electron-builder's `afterSign` hook (scripts/after-sign.mjs) is discovered from
+      // electron-builder.yml by knip's plugin, so it needs no manual entry here.
+      "entry": ["src/preload/index.ts", "src/renderer/src/main.tsx"]
     }
   }
 }

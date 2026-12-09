@@ -277,7 +277,6 @@ export const test = base.extend<{
     await use(true);
   },
   localQuickOnboarding: async ({ page, localHandle }, use) => {
-    void localHandle;
     await finishOnboardingQuick(page);
     await use();
   },
@@ -286,7 +285,6 @@ export const test = base.extend<{
     await use(true);
   },
   noServiceWorkerOnboarding: async ({ page, noServiceWorker }, use) => {
-    void noServiceWorker;
     await finishOnboardingQuick(page);
     await use();
   },

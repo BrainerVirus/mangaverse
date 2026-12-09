@@ -56,8 +56,6 @@ export function transitionExtensionInstall(
       };
     case 'manifestFetched': {
       const { lastError, manifestFetchUrl, ...rest } = session;
-      void lastError;
-      void manifestFetchUrl;
       return {
         ...rest,
         step: 'awaitingConfirmation',
@@ -83,7 +81,6 @@ export function transitionExtensionInstall(
       }
       {
         const { lastError, ...rest } = session;
-        void lastError;
         return { ...rest, step: 'installing' };
       }
     case 'cancel':
@@ -92,7 +89,6 @@ export function transitionExtensionInstall(
       }
       {
         const { lastError, ...rest } = session;
-        void lastError;
         return { ...rest, step: 'cancelled' };
       }
     case 'installSucceeded':
