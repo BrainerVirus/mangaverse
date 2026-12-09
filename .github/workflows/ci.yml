@@ -62,6 +62,11 @@ jobs:
         # 5s Vitest timeout. Bound the task concurrency instead of raising timeouts.
         run: pnpm exec turbo run test --concurrency=2 && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs
 
+      - name: Gateway tests
+        # gateway/ is a standalone wrangler project outside the workspace, so turbo
+        # never runs its suite; without this step a gateway regression ships unseen.
+        run: pnpm test:gateway
+
   build:
     name: Build, Doctor, Knip
     runs-on: ubuntu-24.04
