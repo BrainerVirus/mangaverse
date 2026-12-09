@@ -18,6 +18,7 @@ import { createKillSwitch, type KillSwitchEnv } from './kill-switch.ts';
 import {
   createLimits,
   DEFAULT_LIMITS,
+  endpointClass,
   parseRetryAfter,
   readPositiveInt,
   type Limits,
@@ -38,6 +39,7 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv {
   readonly GATEWAY_ORIGIN?: string;
   readonly USER_RPM?: string;
   readonly HOST_RPM?: string;
+  readonly USER_DAILY_BUDGET?: string;
   readonly DAILY_BUDGET?: string;
   readonly GATEWAY_TIMEOUT_MS?: string;
   readonly GATEWAY_MAX_BYTES?: string;
@@ -139,18 +141,24 @@ async function fetchUpstream(ctx: RequestContext, start: TargetUrl): Promise<Fet
   let target = start;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    const endpoint = endpointClass(target.host, target.url.pathname);
     if (killSwitch.isHostDisabled(killState, target.host)) {
       return {
         kind: 'refused',
         response: json({ error: 'not_available' }, 404, ctx.cors),
       };
     }
-    const parked = ctx.limits.hostParkedFor(target.host);
+    const parked = ctx.limits.endpointParkedFor(endpoint);
     if (parked > 0) {
       return {
         kind: 'refused',
         response: new Response(
-          JSON.stringify({ error: 'rate_limited', retryAfterMs: parked, host: target.host }),
+          JSON.stringify({
+            error: 'rate_limited',
+            retryAfterMs: parked,
+            host: target.host,
+            endpoint,
+          }),
           {
             status: 429,
             headers: {
@@ -305,13 +313,28 @@ async function fetchUpstream(ctx: RequestContext, start: TargetUrl): Promise<Fet
     }
 
     if (response.status === 429) {
-      const parkMs = parseRetryAfter(response.headers.get('retry-after'), DEFAULT_UPSTREAM_PARK_MS);
-      ctx.limits.parkHost(target.host, parkMs);
+      // `Retry-After`, else MangaDex's `x-ratelimit-retry-after` (epoch seconds),
+      // else 60 s. Park only this endpoint class: an at-home 429 must not stop
+      // /manga or /chapter on the same host.
+      const parkMs = parseRetryAfter(
+        response.headers.get('retry-after'),
+        DEFAULT_UPSTREAM_PARK_MS,
+        {
+          epochValue: response.headers.get('x-ratelimit-retry-after'),
+          nowMs: ctx.now(),
+        },
+      );
+      ctx.limits.parkEndpoint(endpoint, parkMs);
       await response.body?.cancel().catch(() => undefined);
       return {
         kind: 'refused',
         response: new Response(
-          JSON.stringify({ error: 'rate_limited', retryAfterMs: parkMs, host: target.host }),
+          JSON.stringify({
+            error: 'rate_limited',
+            retryAfterMs: parkMs,
+            host: target.host,
+            endpoint,
+          }),
           {
             status: 429,
             headers: {
@@ -363,7 +386,19 @@ function passThrough(ctx: RequestContext, upstream: UpstreamResult): Response {
   // upstream text/html or image/svg+xml body must not run script here if opened directly.
   headers['x-content-type-options'] = 'nosniff';
   headers['content-security-policy'] = "default-src 'none'; sandbox";
-  return new Response(cappedBody(upstream.response.body, ctx.maxBytes), {
+
+  // FU8: streaming a large body through the counting transform costs CPU that can
+  // exceed the free plan's 10 ms per request. When the upstream declares a length
+  // within the cap, HTTP framing already bounds the body, so return it natively and
+  // spend no per-chunk JS. A chunked/unknown-length body keeps the counted stream,
+  // which also enforces the cap on a source that declares nothing. The declared
+  // length was pre-checked in fetchUpstream; an oversize declaration never gets here.
+  const declared = Number(upstream.response.headers.get('content-length') ?? Number.NaN);
+  const body =
+    Number.isFinite(declared) && declared <= ctx.maxBytes
+      ? upstream.response.body
+      : cappedBody(upstream.response.body, ctx.maxBytes);
+  return new Response(body, {
     status: upstream.response.status,
     headers,
   });
@@ -382,6 +417,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     {
       userRpm: readPositiveInt(env.USER_RPM, DEFAULT_LIMITS.userRpm),
       hostRpm: readPositiveInt(env.HOST_RPM, DEFAULT_LIMITS.hostRpm),
+      userDaily: readPositiveInt(env.USER_DAILY_BUDGET, DEFAULT_LIMITS.userDaily),
       dailyBudget: readPositiveInt(env.DAILY_BUDGET, DEFAULT_LIMITS.dailyBudget),
     },
     now,
@@ -455,6 +491,29 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
             ...cors,
             'content-type': 'application/json; charset=utf-8',
             'retry-after': retryAfterSeconds(userRate.retryAfterMs),
+            'cache-control': 'no-store',
+          },
+        },
+      );
+    }
+    // Each user's share of the shared daily budget, separate from the minute bucket.
+    // Reset at UTC midnight like the global budget; the retry-after points there.
+    const userDaily = limits.consumeUserDaily(userId);
+    if (!userDaily.ok) {
+      return new Response(
+        JSON.stringify({
+          error: 'rate_limited',
+          scope: 'user_daily',
+          message:
+            "You have reached your share of the gateway's daily budget. Try again after midnight UTC.",
+          retryAfterMs: userDaily.retryAfterMs,
+        }),
+        {
+          status: 429,
+          headers: {
+            ...cors,
+            'content-type': 'application/json; charset=utf-8',
+            'retry-after': retryAfterSeconds(userDaily.retryAfterMs),
             'cache-control': 'no-store',
           },
         },

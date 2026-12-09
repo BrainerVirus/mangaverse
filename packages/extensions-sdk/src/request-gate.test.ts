@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createRequestGate, parseRetryAfterMs } from './request-gate';
+import { createRequestGate, parseRetryAfterMs, requestScope } from './request-gate';
 
 interface FakeClock {
   now: () => number;
@@ -126,6 +126,16 @@ describe('createRequestGate', () => {
     expect(gate.blockedUntilMs()).toBe(nowMs + 5_000);
   });
 
+  it('Given x-ratelimit-retry-after epoch seconds, Then the horizon is computed from that epoch', () => {
+    const nowMs = Date.parse('2026-01-01T00:00:00Z');
+    const epoch = Math.floor(nowMs / 1000) + 5;
+    expect(parseRetryAfterMs({ 'x-ratelimit-retry-after': String(epoch) }, nowMs)).toBe(5_000);
+    // Both headers present: the longer horizon wins so a source's full wait is kept.
+    expect(
+      parseRetryAfterMs({ 'retry-after': '2', 'x-ratelimit-retry-after': String(epoch) }, nowMs),
+    ).toBe(5_000);
+  });
+
   it('Given a 429 without Retry-After, Then the gate falls back to a minute', () => {
     const nowMs = 0;
     expect(parseRetryAfterMs({}, nowMs)).toBe(60_000);
@@ -183,5 +193,52 @@ describe('createRequestGate', () => {
 
     clock.set(3_000);
     expect(gate.remainingWaitMs()).toBe(0);
+  });
+
+  it('Given an at-home park, When a sibling endpoint starts, Then only the at-home endpoint waits', async () => {
+    const clock = fakeClock(1_000);
+    const gate = createRequestGate({
+      defaultRequestsPerMinute: 40,
+      now: clock.now,
+      sleep: clock.sleep,
+    });
+    const retryAt = Math.floor((clock.now() + 3_000) / 1000);
+    gate.noteResponse(
+      429,
+      { 'x-ratelimit-retry-after': String(retryAt) },
+      'api.mangadex.org/at-home',
+    );
+
+    await gate.acquire({ scope: 'api.mangadex.org/manga' });
+    expect(clock.delays).toEqual([]);
+
+    await gate.acquire({ scope: 'api.mangadex.org/at-home' });
+    expect(clock.delays).toHaveLength(1);
+    expect(clock.delays[0]).toBeGreaterThanOrEqual(2_000);
+    // The scoped horizon has passed, so nothing remains parked.
+    expect(gate.blockedUntilMs()).toBeUndefined();
+  });
+
+  it('Given an unscoped park, Then every scoped endpoint waits', async () => {
+    const clock = fakeClock(1_000);
+    const gate = createRequestGate({
+      defaultRequestsPerMinute: 40,
+      now: clock.now,
+      sleep: clock.sleep,
+    });
+    gate.noteResponse(429, { 'retry-after': '2' });
+
+    await gate.acquire({ scope: 'api.mangadex.org/manga' });
+    expect(clock.delays).toHaveLength(1);
+    expect(clock.delays[0]).toBeGreaterThanOrEqual(2_000);
+  });
+
+  it('Given a URL, When scoped, Then the key is host plus the first path segment', () => {
+    expect(requestScope('https://api.mangadex.org/at-home/server/abc')).toBe(
+      'api.mangadex.org/at-home',
+    );
+    expect(requestScope('https://api.mangadex.org/manga?limit=1')).toBe('api.mangadex.org/manga');
+    expect(requestScope('https://api.mangadex.org/')).toBe('api.mangadex.org');
+    expect(requestScope('not a url')).toBeUndefined();
   });
 });

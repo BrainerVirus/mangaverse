@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createClock,
   createHarness,
   healthRequest,
   kvStub,
@@ -286,7 +287,47 @@ test("a stream that crosses the cap is aborted mid-stream", async () => {
   await assert.rejects(() => response.arrayBuffer());
 });
 
-test("an upstream 429 with Retry-After parks the host", async () => {
+test("a declared content-length within the cap is passed through natively", async () => {
+  const bytes = new TextEncoder().encode("declared-body");
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+  const harness = await createHarness({
+    handler: () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "image/jpeg", "content-length": String(bytes.byteLength) },
+      }),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-length"), String(bytes.byteLength));
+  // The counting TransformStream is skipped: the body is the upstream stream itself.
+  assert.equal(response.body, stream);
+  assert.equal(await textOf(response), "declared-body");
+});
+
+test("a chunked body with no declared length keeps the counted stream", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("chunked-body"));
+      controller.close();
+    },
+  });
+  const harness = await createHarness({
+    handler: () => new Response(stream, { status: 200, headers: { "content-type": "image/jpeg" } }),
+  });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 200);
+  // No declared length: the body is piped through the counting transform, not the raw stream.
+  assert.notEqual(response.body, stream);
+  assert.equal(await textOf(response), "chunked-body");
+});
+
+test("an upstream 429 with Retry-After parks the endpoint", async () => {
   let count = 0;
   const harness = await createHarness({
     handler: () => {
@@ -308,6 +349,66 @@ test("an upstream 429 with Retry-After parks the host", async () => {
   const third = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
   assert.equal(third.status, 429); // still the upstream 429, now a fresh call
   assert.equal(count, 2);
+});
+
+test("an at-home 429 honours x-ratelimit-retry-after and parks only that endpoint", async () => {
+  const AT_HOME = "https://api.mangadex.org/at-home/server/chapter-1";
+  const clock = createClock();
+  let atHomeCalls = 0;
+  const harness = await createHarness({
+    clock,
+    handler: (url) => {
+      if (url.startsWith("https://api.mangadex.org/at-home/")) {
+        atHomeCalls += 1;
+        if (atHomeCalls === 1) {
+          const retryAt = Math.floor((clock.now() + 5_000) / 1000);
+          return new Response("slow down", {
+            status: 429,
+            headers: { "x-ratelimit-retry-after": String(retryAt), "x-ratelimit-limit": "40" },
+          });
+        }
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ ok: true });
+    },
+  });
+
+  const first = await harness.gateway.handle(targetRequest(AT_HOME, harness.token));
+  assert.equal(first.status, 429);
+  // Epoch seconds is converted against the gateway clock: ~5 s, not the 60 s default.
+  assert.equal(first.headers.get("retry-after"), "5");
+  assert.equal((await first.json()).endpoint, "api.mangadex.org/at-home");
+
+  // A sibling endpoint on the same host is not parked.
+  const sibling = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(sibling.status, 200);
+
+  // The parked endpoint is refused without another upstream call.
+  const parked = await harness.gateway.handle(targetRequest(AT_HOME, harness.token));
+  assert.equal(parked.status, 429);
+  assert.equal(atHomeCalls, 1);
+
+  // Once the header's horizon passes, the endpoint is fetched again.
+  clock.advance(5_100);
+  const again = await harness.gateway.handle(targetRequest(AT_HOME, harness.token));
+  assert.equal(again.status, 200);
+  assert.equal(atHomeCalls, 2);
+});
+
+test("a 429 with no retry headers parks the endpoint for the 60 s default", async () => {
+  let calls = 0;
+  const harness = await createHarness({
+    handler: () => {
+      calls += 1;
+      return new Response("", { status: 429 });
+    },
+  });
+  const first = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(first.status, 429);
+  assert.equal(first.headers.get("retry-after"), "60");
+  const second = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(second.status, 429);
+  assert.equal(calls, 1);
 });
 
 test("a per-user bucket stops one user without affecting another", async () => {
@@ -341,6 +442,36 @@ test("the daily budget stops fetching with 503 and a clear message", async () =>
   assert.equal(body.error, "budget_reached");
   assert.match(String(body.message), /daily request budget/);
   assert.ok(Number(stopped.headers.get("retry-after")) > 0);
+});
+
+test("a user's daily share stops that user while another user still succeeds", async () => {
+  const harness = await createHarness({ env: { USER_RPM: "100", USER_DAILY_BUDGET: "2" } });
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  const capped = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(capped.status, 429);
+  const body = await capped.json();
+  assert.equal(body.scope, "user_daily");
+  assert.match(String(body.message), /daily budget/);
+  assert.ok(Number(capped.headers.get("retry-after")) > 0);
+
+  // The other user has their own share and is unaffected.
+  const other = await harness.gateway.handle(targetRequest(MANGADEX, harness.otherToken));
+  assert.equal(other.status, 200);
+});
+
+test("a user's daily share resets at UTC midnight like the global budget", async () => {
+  // One minute before UTC midnight; the token (one hour) outlives the reset.
+  const clock = createClock(Date.UTC(2026, 0, 1, 23, 59, 0));
+  const harness = await createHarness({
+    clock,
+    env: { USER_RPM: "100", USER_DAILY_BUDGET: "1" },
+  });
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 429);
+
+  clock.advance(2 * 60_000);
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
 });
 
 test("the KV kill switch disables a host immediately with 404", async () => {
