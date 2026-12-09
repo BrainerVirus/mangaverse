@@ -39,8 +39,9 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   const useGateway = !hasDesktopBridge() && readGatewayConfig() !== null;
   if (useGateway) connectGatewayAccess(() => readGatewayAccess(db, config));
 
+  const locks = lockManager();
   const scheduler = createSyncScheduler({
-    locks: lockManager(),
+    ...(locks === undefined ? {} : { locks }),
     run: async () => {
       const outcome = await runSyncNow(db, config);
       void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
