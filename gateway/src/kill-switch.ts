@@ -13,6 +13,11 @@
  * open or closed: a takedown stays applied from the previous read, and a cold
  * isolate with no successful read yet disables nothing. That trade-off is
  * documented in the README.
+ *
+ * A successful read is reused for `KILL_SWITCH_CACHE_MS`. Free KV allows 100,000
+ * reads a day, and reading both keys on every request would spend that at 50,000
+ * requests, half the Workers allowance (#500). KV itself propagates a write within
+ * about 60 s, so the isolate cache adds at most 30 s to a takedown.
  */
 import { hostMatches } from './policy.ts';
 
@@ -61,27 +66,41 @@ function parseList(raw: string | null): readonly string[] {
     .filter((entry) => entry.length > 0);
 }
 
-export function createKillSwitch(env: KillSwitchEnv): KillSwitch {
+/** How long one successful KV read is reused by this isolate. */
+export const KILL_SWITCH_CACHE_MS = 30_000;
+
+export function createKillSwitch(
+  env: KillSwitchEnv,
+  now: () => number = () => Date.now(),
+): KillSwitch {
   let lastGood: KillSwitchState = { disabledHosts: [], disabledUsers: [] };
+  /** When `lastGood` was last read successfully; a failed read never refreshes it. */
+  let readAt: number | null = null;
   let readInflight: Promise<KillSwitchState> | null = null;
 
   async function load(): Promise<KillSwitchState> {
     const kv = env.GATEWAY_KV;
     if (kv === undefined) return lastGood;
+    const startedAt = now();
     try {
       const [hosts, users] = await Promise.all([
         kv.get('disabled-hosts'),
         kv.get('disabled-users'),
       ]);
       lastGood = { disabledHosts: parseList(hosts), disabledUsers: parseList(users) };
+      readAt = startedAt;
     } catch {
-      // Keep the previous snapshot; never invalidate an applied takedown.
+      // Keep the previous snapshot; never invalidate an applied takedown. The next
+      // request retries, because `readAt` is unchanged.
     }
     return lastGood;
   }
 
   return {
     read() {
+      if (readAt !== null && now() - readAt < KILL_SWITCH_CACHE_MS) {
+        return Promise.resolve(lastGood);
+      }
       if (readInflight !== null) return readInflight;
       readInflight = load().finally(() => {
         readInflight = null;

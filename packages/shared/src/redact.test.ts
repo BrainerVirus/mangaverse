@@ -167,6 +167,65 @@ describe('sanitizeLogMessage', () => {
     expect(sanitizeLogMessage(once)).toBe(once);
   });
 
+  it('redacts a bare JWT that carries no key or Bearer prefix (#500)', () => {
+    const jwt =
+      'eyJhbGciOiJFUzI1NiIsImtpZCI6IngifQ.eyJzdWIiOiIxMjMiLCJleHAiOjF9.c2lnbmF0dXJlLXNpZ25hdHVyZQ';
+    expect(sanitizeLogMessage(`refresh failed for ${jwt} (401)`)).toBe(
+      'refresh failed for [redacted-jwt] (401)',
+    );
+  });
+
+  // Valid JSON may carry whitespace before or after `{`, which base64url-encodes to a
+  // prefix other than `eyJ`; the token is still a token.
+  const segment = (json: string) =>
+    btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const SIGNATURE = 'c2lnbmF0dXJlLXNpZ25hdHVyZS1zaWduYXR1cmU';
+
+  it.each([
+    [
+      'whitespace inside both segments',
+      '{ "alg": "ES256", "typ": "JWT" }',
+      '{ "sub": "123", "exp": 1 }',
+    ],
+    ['a newline before each object', '\n{"alg":"HS256"}', '\n\t{"sub":"123"}'],
+    ['padded segments', '{"alg":"ES256","kid":"k1"}', '{"sub":"12"}'],
+  ])('redacts a JWT whose JSON has %s', (name, header, payload) => {
+    const pad = name === 'padded segments';
+    const encode = (json: string) => (pad ? btoa(json) : segment(json));
+    const jwt = `${encode(header)}.${encode(payload)}.${SIGNATURE}`;
+    expect(sanitizeLogMessage(`refresh failed for ${jwt} (401)`)).toBe(
+      'refresh failed for [redacted-jwt] (401)',
+    );
+  });
+
+  it('redacts a token-shaped value even if the decoded header is malformed JSON', () => {
+    const jwt = `${segment(' { "alg": }')}.${segment('{"sub":"123"}')}.${SIGNATURE}`;
+    expect(sanitizeLogMessage(`refresh failed for ${jwt} (401)`)).toBe(
+      'refresh failed for [redacted-jwt] (401)',
+    );
+  });
+
+  it.each([
+    ['a version string', 'upgraded 1.2.3 to 10.20.30-beta.4'],
+    [
+      'a dotted hostname with long labels',
+      'resolved cdn-edge-node.mangadexcdn.network-edge-cache-01',
+    ],
+    [
+      'dotted hex hashes',
+      'blob e1b2c3d4e5f6a7b8.deadbeefcafebabe.0123456789abcdef0123456789abcdef',
+    ],
+    ['a dotted file name', 'saved chapter_0001.page-000123.thumbnail-large-webp'],
+  ])('keeps %s that only looks like three dotted segments', (_name, text) => {
+    expect(sanitizeLogMessage(text)).toBe(text);
+  });
+
+  it('keeps dotted text that is not a JWT', () => {
+    expect(sanitizeLogMessage('chapter 1.2.3 of eyJ-like.name')).toBe(
+      'chapter 1.2.3 of eyJ-like.name',
+    );
+  });
+
   it('does not treat ordinary words as credentials', () => {
     const text = 'author: Mina, monkey=banana, invalid token: ';
     expect(sanitizeLogMessage(text)).toBe(text);

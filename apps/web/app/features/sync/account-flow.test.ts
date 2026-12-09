@@ -42,13 +42,20 @@ interface Call {
 }
 
 /** A fake Supabase covering auth + the sync RPCs, accepting every push. */
-function fakeSupabase(options?: { readonly pushStatus?: number; readonly generation?: number }): {
+function fakeSupabase(options?: {
+  readonly pushStatus?: number;
+  /** Answers only the first push with this status, then accepts. */
+  readonly firstPushStatus?: number;
+  readonly refreshStatus?: number;
+  readonly generation?: number;
+}): {
   fetchImpl: typeof fetch;
   calls: Call[];
 } {
   const calls: Call[] = [];
   let seq = 0;
   let generation = options?.generation ?? 0;
+  let pushes = 0;
 
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -76,8 +83,11 @@ function fakeSupabase(options?: { readonly pushStatus?: number; readonly generat
       });
     }
     if (url.includes('/auth/v1/token')) {
+      if (options?.refreshStatus !== undefined) {
+        return json(options.refreshStatus, { error_code: 'refresh_token_not_found' });
+      }
       return json(200, {
-        access_token: 'access-token',
+        access_token: 'refreshed-access-token',
         refresh_token: 'refresh-token',
         expires_in: 3600,
         user: { id: USER_A },
@@ -87,7 +97,11 @@ function fakeSupabase(options?: { readonly pushStatus?: number; readonly generat
       return json(200, [{ generation }]);
     }
     if (url.includes('/rpc/push')) {
+      pushes += 1;
       if (options?.pushStatus !== undefined) return json(options.pushStatus, { message: 'nope' });
+      if (pushes === 1 && options?.firstPushStatus !== undefined) {
+        return json(options.firstPushStatus, { message: 'JWT expired' });
+      }
       const accepted: unknown[] = [];
       for (const item of body.p_records as Record<string, unknown>[]) {
         if (typeof item.fields === 'object' && item.fields !== null) {
@@ -328,15 +342,75 @@ describe('sync outcomes', () => {
     expect((await loadSyncOverview(harness.db, true)).lastSyncedAt).not.toBeNull();
   });
 
-  it('signs out on a 401 and keeps local data', async () => {
+  it('signs out on a 401 when the refresh token is gone too, and keeps local data', async () => {
     const harness = await seedLibrary();
-    const { fetchImpl } = fakeSupabase({ pushStatus: 401 });
+    const { fetchImpl } = fakeSupabase({ pushStatus: 401, refreshStatus: 400 });
     writeSignInState(harness.db, { outbox: true });
     const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl }, NOW);
     expect(outcome.kind).toBe('signed-out');
     expect(readAuthSession(harness.db)).toBeUndefined();
     expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
+  });
+
+  it('a 401 mid-pass refreshes and retries instead of signing out (#500)', async () => {
+    // The access token can expire during a long pass (ensureFresh only refreshes inside
+    // two minutes of expiry). Signing out would force an emailed code, and the hosted
+    // project sends two emails an hour for everyone.
+    const harness = await seedLibrary();
+    const { fetchImpl, calls } = fakeSupabase({ firstPushStatus: 401 });
+    writeSignInState(harness.db, { outbox: true });
+    const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl, now: () => NOW }, NOW);
+    expect(outcome.kind).toBe('synced');
+    expect(readAuthSession(harness.db)?.accessToken).toBe('refreshed-access-token');
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
+    const pushes = calls.filter((call) => call.url.includes('/rpc/push'));
+    expect(pushes.at(-1)?.authorization).toBe('Bearer refreshed-access-token');
+  });
+
+  it('signs out when the server still refuses a freshly refreshed token', async () => {
+    const harness = await seedLibrary();
+    const { fetchImpl, calls } = fakeSupabase({ pushStatus: 401 });
+    writeSignInState(harness.db, { outbox: true });
+    const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl, now: () => NOW }, NOW);
+    expect(outcome.kind).toBe('signed-out');
+    expect(calls.filter((call) => call.url.includes('/auth/v1/token'))).toHaveLength(1);
+    expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
+  });
+
+  it('delete-my-data refreshes once on a 401 instead of signing out', async () => {
+    const harness = await seedLibrary();
+    const base = fakeSupabase();
+    let deletes = 0;
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/rpc/delete_my_data') && deletes++ === 0) {
+        return new Response(JSON.stringify({ message: 'JWT expired' }), { status: 401 });
+      }
+      return base.fetchImpl(input, init);
+    }) as typeof fetch;
+    writeSignInState(harness.db, { outbox: true });
+    const result = await deleteMySyncData(
+      harness.db,
+      { ...CONFIG, fetchImpl, now: () => NOW },
+      NOW,
+    );
+    expect(result.kind).toBe('deleted');
+    expect(readAuthSession(harness.db)?.accessToken).toBe('refreshed-access-token');
+  });
+
+  it('delete-my-data keeps the rotated refresh token it obtained (#500)', async () => {
+    // Refresh tokens rotate: dropping the new one leaves a spent token that, replayed
+    // after the 10 s reuse window, makes GoTrue revoke the whole session.
+    const harness = await seedLibrary();
+    const { fetchImpl } = fakeSupabase();
+    writeSignInState(harness.db, { outbox: true, expiresAt: NOW + 60_000 });
+    const result = await deleteMySyncData(
+      harness.db,
+      { ...CONFIG, fetchImpl, now: () => NOW },
+      NOW,
+    );
+    expect(result.kind).toBe('deleted');
+    expect(readAuthSession(harness.db)?.refreshToken).toBe('refresh-token');
   });
 
   it('stops on a newer generation and reports it', async () => {
@@ -380,7 +454,7 @@ describe('sync outcomes', () => {
 // Local helpers that write the same rows completeSignIn would, without a network round trip.
 function writeSignInState(
   db: Parameters<typeof readAuthSession>[0],
-  options?: { outbox?: boolean },
+  options?: { outbox?: boolean; expiresAt?: number },
 ) {
   writeAuthSession(
     db,
@@ -389,7 +463,7 @@ function writeSignInState(
       email: 'a@test',
       accessToken: 'access',
       refreshToken: 'refresh',
-      expiresAt: 9_000_000,
+      expiresAt: options?.expiresAt ?? 9_000_000,
       uploadLocalData: true,
     },
     NOW,

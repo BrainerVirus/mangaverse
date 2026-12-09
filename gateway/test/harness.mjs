@@ -63,6 +63,7 @@ export function createFakeFetch(options) {
       });
     }
     if (url.startsWith(`${SUPABASE}/rest/v1/accounts`)) {
+      if (options.invited === "unreachable") throw new TypeError("fetch failed");
       if (options.invited === "unauthorized") {
         return new Response(JSON.stringify({ message: "JWT expired" }), {
           status: 401,

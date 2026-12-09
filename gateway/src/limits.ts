@@ -25,8 +25,9 @@ export const DEFAULT_LIMITS: LimitConfig = {
   // 120/min per host leaves room for two or three simultaneous readers while
   // staying inside a small provider's patience.
   hostRpm: 120,
-  // Free Workers allow 100,000 requests a day (docs/overhaul/10-web.md); the
-  // budget stops at that figure so the owner sees a clear 503, not a hard cap.
+  // Free Workers allow 100,000 requests a day (docs/overhaul/10-web.md), counting
+  // every invocation: a browser preflights each distinct /fetch URL, so one fetch
+  // usually costs two. The count includes preflights so the 503 reflects that.
   dailyBudget: 100_000,
 };
 
@@ -92,8 +93,13 @@ export interface Limits {
   parkHost(host: string, retryAfterMs: number): void;
   /** Non-zero while a host is parked after its own `Retry-After`. */
   hostParkedFor(host: string): number;
-  /** Takes one request from today's budget; false when it is spent. */
-  takeBudget(): boolean;
+  /**
+   * Counts one Worker invocation against today's budget. Every request counts,
+   * preflights and refusals included, because the platform allowance does.
+   */
+  countRequest(): void;
+  /** True once today's count has passed the budget; the counted request is refused. */
+  budgetSpent(): boolean;
   /** Seconds until the UTC day (and the budget) resets. */
   secondsUntilBudgetReset(): number;
   /** Remaining requests today, for `/health`. */
@@ -155,11 +161,13 @@ export function createLimits(config: LimitConfig, now: () => number): Limits {
       }
       return remaining;
     },
-    takeBudget() {
+    countRequest() {
       ensureDay();
-      if (budgetUsed >= config.dailyBudget) return false;
       budgetUsed += 1;
-      return true;
+    },
+    budgetSpent() {
+      ensureDay();
+      return budgetUsed > config.dailyBudget;
     },
     secondsUntilBudgetReset() {
       const at = now();

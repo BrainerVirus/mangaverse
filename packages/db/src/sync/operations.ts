@@ -18,6 +18,7 @@ import {
 } from './account.js';
 import {
   ensureFreshAuthSession,
+  refreshAuthSession,
   requestSignInCode,
   verifySignInCode,
   type SyncAuthSession,
@@ -32,7 +33,7 @@ import {
 } from './local-state.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
 import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
-import type { SyncRunResult, SyncSession, SyncStopReason } from './types.js';
+import type { SyncSession, SyncStopReason } from './types.js';
 
 /** Public Supabase values plus test seams. Never contains a token. */
 export interface SyncServiceConfig {
@@ -185,6 +186,48 @@ function restCredentials(config: SyncServiceConfig, auth: SyncAuthSession, sessi
     deviceId: session.deviceId,
     generation: session.expectedGeneration,
   };
+}
+
+function isUnauthorized(result: unknown): boolean {
+  return result instanceof SyncRequestError && result.status === 401;
+}
+
+/**
+ * Runs one authenticated step and, on a 401, refreshes once and retries it (#500).
+ *
+ * `ensureFreshAuthSession` refreshes only inside two minutes of expiry, so a long pass
+ * can outlive its access token. A 401 then says the access token is stale, not that the
+ * session is gone: signing out would force a new emailed code, and the hosted project
+ * sends two auth emails an hour in total. The session ends only when the refresh is
+ * refused or the server rejects the freshly issued token as well.
+ */
+async function withAuthRetry<T>(
+  db: AppDrizzleDb,
+  service: SyncServiceConfig,
+  auth: SyncAuthSession,
+  now: number,
+  step: (auth: SyncAuthSession) => Promise<T>,
+): Promise<
+  | { readonly kind: 'done'; readonly value: T | Error }
+  | { readonly kind: 'expired' }
+  | { readonly kind: 'failed'; readonly message: string }
+> {
+  const first = await step(auth).catch((error: unknown) => toError(error));
+  if (!isUnauthorized(first)) return { kind: 'done', value: first };
+  const renewed = await refreshAuthSession(authConfig(service), auth);
+  if (!renewed.ok) {
+    return renewed.code === 'session-expired'
+      ? { kind: 'expired' }
+      : { kind: 'failed', message: renewed.message };
+  }
+  writeAuthSession(db, renewed.value, now);
+  const second = await step(renewed.value).catch((error: unknown) => toError(error));
+  if (isUnauthorized(second)) return { kind: 'expired' };
+  return { kind: 'done', value: second };
+}
+
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
 }
 
 function expireSession(db: AppDrizzleDb): SyncRunOutcome {
@@ -344,22 +387,23 @@ export async function runSyncPass(
   }
   if (fresh.value.accessToken !== auth.accessToken) writeAuthSession(db, fresh.value, now);
 
-  const engine = createSyncEngine({
-    db,
-    transport: createSupabaseSyncTransport(restCredentials(service, fresh.value, session)),
-    session: {
-      accountId: session.accountId,
-      deviceId: session.deviceId,
-      expectedGeneration: session.expectedGeneration,
-    },
-  });
-  const result = await engine.syncNow().catch((error: unknown) => error);
-  if (result instanceof Error) {
-    if (result instanceof SyncRequestError && result.status === 401) return expireSession(db);
-    return { kind: 'failed', message: result.message };
-  }
+  const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
+    createSyncEngine({
+      db,
+      transport: createSupabaseSyncTransport(restCredentials(service, current, session)),
+      session: {
+        accountId: session.accountId,
+        deviceId: session.deviceId,
+        expectedGeneration: session.expectedGeneration,
+      },
+    }).syncNow(),
+  );
+  if (attempt.kind === 'expired') return expireSession(db);
+  if (attempt.kind === 'failed') return { kind: 'failed', message: attempt.message };
+  const result = attempt.value;
+  if (result instanceof Error) return { kind: 'failed', message: result.message };
 
-  const outcome = result as SyncRunResult;
+  const outcome = result;
   const pending = countPendingOutbox(db, session.accountId);
   if (outcome.stopped !== undefined) return { kind: 'stopped', reason: outcome.stopped, pending };
   writeSyncState(db, session.accountId, { lastSyncedAt: new Date(now).toISOString() }, now);
@@ -384,21 +428,26 @@ export async function deleteSyncData(
     if (fresh.code === 'session-expired') expireSession(db);
     return { kind: 'error', message: fresh.message };
   }
-  const engine = createSyncEngine({
-    db,
-    transport: createSupabaseSyncTransport(restCredentials(service, fresh.value, session)),
-    session: {
-      accountId: session.accountId,
-      deviceId: session.deviceId,
-      expectedGeneration: session.expectedGeneration,
-    },
-  });
-  const result = await engine.deleteMyData().catch((error: unknown) => error);
-  if (result instanceof Error) {
-    if (result instanceof SyncRequestError && result.status === 401) expireSession(db);
-    return { kind: 'error', message: result.message };
+  if (fresh.value.accessToken !== auth.accessToken) writeAuthSession(db, fresh.value, now);
+  const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
+    createSyncEngine({
+      db,
+      transport: createSupabaseSyncTransport(restCredentials(service, current, session)),
+      session: {
+        accountId: session.accountId,
+        deviceId: session.deviceId,
+        expectedGeneration: session.expectedGeneration,
+      },
+    }).deleteMyData(),
+  );
+  if (attempt.kind === 'expired') {
+    expireSession(db);
+    return { kind: 'error', message: 'Your sync session expired. Sign in again.' };
   }
-  const generation = result as number;
+  if (attempt.kind === 'failed') return { kind: 'error', message: attempt.message };
+  const result = attempt.value;
+  if (result instanceof Error) return { kind: 'error', message: result.message };
+  const generation = result;
   setSyncSession(db, { ...session, expectedGeneration: generation }, now);
   return { kind: 'deleted', generation };
 }
