@@ -40,7 +40,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
-    "electron": "^44.7.0",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "oxlint": "^1.97.0",
