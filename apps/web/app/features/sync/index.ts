@@ -1,5 +1,5 @@
 /**
- * The sync feature (#227/#459): invite-only sign-in, the first-sign-in preview, the
+ * The sync feature (#227/#459/#481): invite-only email-code sign-in, the first-sign-in preview, the
  * second-account choice, Settings status/controls, and the account lifecycle actions.
  * The operations themselves live in `@app/db` and run beside the database: in the
  * Electron data host, or against the local sql.js database on web.
@@ -8,11 +8,13 @@ export {
   completeSignIn,
   deleteMySyncData,
   removeLocalSyncData,
+  requestSignInCode,
   runSyncNow,
   signOut,
   startSignIn,
   uploadAfterGenerationStop,
   type PendingSignIn,
+  type RequestCodeResult,
   type SignInChoice,
   type SignInResult,
   type StartSignInResult,
