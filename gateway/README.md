@@ -61,6 +61,9 @@ stop, not this client's rate. Per-user/per-host limits use 429.
    PostgREST (`GET /rest/v1/accounts?select=user_id&limit=1`,
    `Accept-Profile: sync`, `apikey: SUPABASE_ANON_KEY`). RLS returns only the
    caller's row; an empty result is `403 not_invited`. The result is cached 30 s.
+   PostgREST checks only the signature and expiry, and the marker has no foreign
+   key to `auth.users`, so deleting a user does not end a live token: list the
+   user in `disabled-users` first (item 4).
 4. **Disabled users**: a banned account keeps a validly signed token until it
    expires; the anon key cannot read the admin API. The owner therefore revokes
    within about 90 s with the KV `disabled-users` list (below), and a token stops
