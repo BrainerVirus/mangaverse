@@ -1,6 +1,13 @@
 packages:
   - "apps/*"
   - "packages/*"
+overrides:
+  # SEC-SC-1 (#519): seroval 1.6.9, reached transitively via @tanstack/router-core,
+  # @tanstack/start-client-core and @tanstack/start-server-core, carries two moderate
+  # serialization advisories: GHSA-f86p-h4j2-7qgj (fixed in 1.6.11) and
+  # GHSA-9wx9-5pv9-3349 (fixed in 1.6.10). Those dependents declare `seroval: ^1.6.7`,
+  # so the patched 1.x line is the compatible fix; the override stays scoped to seroval.
+  seroval: ^1.6.11
 allowBuilds:
   "@parcel/watcher": true
   electron: true
