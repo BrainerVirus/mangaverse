@@ -143,6 +143,19 @@ node scripts/sync/provision-invite.mjs --email you@example.test
 # prints {"email","userId"}; the person signs in with that email and an emailed code
 ```
 
+Owner provisioning for the hosted project needs an explicit `--hosted` flag, so it can
+never target the cloud by accident. It reads `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` from the environment or the gitignored repo-root `.env.local`
+(environment wins); with either missing it refuses before making any call or write. The
+same shared semantics apply: create or refresh the confirmed auth user with a random
+unshared password, then insert its `sync.accounts` marker over PostgREST with
+`Content-Profile: sync`. Only `{"email","userId"}` is printed; no key, password, code or
+token ever is.
+
+```sh
+node scripts/sync/provision-invite.mjs --hosted --email you@example.test
+```
+
 The sign-in email must show the six-digit code, not only a magic link. `config.jsonc`
 points `auth.email.template.magic_link` at `supabase/templates/magic_link.html` (which
 renders Supabase's `{{ .Token }}`); set the same template in the hosted project's Auth
