@@ -1,8 +1,8 @@
 /**
  * Security hunt probes (#501). Every case here is one registry row in
  * docs/security-audit.md (ids GW-*). The assertions pin the behaviour observed
- * on 2026-12-09; a `todo` test is an open finding's repro and is expected to
- * fail until its follow-up lands.
+ * on 2026-12-09; an open finding's repro is `skip`ped with its `SEC-*` id in the
+ * reason and stays runnable via SECURITY_HUNT_OPEN_FINDINGS=1.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -26,6 +26,9 @@ import {
 import { createGateway } from "../src/gateway.ts";
 
 const MANGADEX = "https://api.mangadex.org/manga";
+
+/** Open-finding repros stay `skip`ped in CI; set this to run them and watch them fail. */
+const RUN_OPEN_FINDINGS = process.env.SECURITY_HUNT_OPEN_FINDINGS === "1";
 
 /** [id, raw URL, expected: "refused:<reason>" | "allow" | "deny"] */
 const URL_CASES = [
@@ -258,10 +261,30 @@ test("GW-JWT-26 a not-invited answer is cached per user for 30s, then re-asked",
   assert.equal(accountCalls(), 2);
 });
 
+/**
+ * GW-JWT-27 / SEC-GW-1 (open finding, medium): `keyFor()` caches the imported
+ * CryptoKey per `kid` forever, so a signing key removed from the project JWKS
+ * (rotation, or response to a compromise) keeps verifying for the isolate's
+ * lifetime and a stolen key is never actually revoked.
+ *
+ * Repro below: mint with key pair A (kid `kA`) and take a 200; swap the JWKS the
+ * verifier fetches to pair B (as a rotation/revocation does); advance past the
+ * 5-minute JWKS cache so the next token refreshes it; mint a pair-B token to force
+ * that refresh; replay the pair-A token. Expected after the fix: 401, because `kA`
+ * is no longer published. Observed today: 200, so the assertion fails.
+ *
+ * The case is `skip`ed (not `todo`) so the suite exits 0 on every Node version — a
+ * throwing `todo` body can still fail the run. It stays runnable on demand:
+ * `SECURITY_HUNT_OPEN_FINDINGS=1 node --test gateway/test/security-hunt.test.mjs`.
+ * A `SEC-GW-1` fix flips it to a required assertion (drop `skip`), as
+ * docs/security-audit.md's follow-up list says.
+ */
 test(
-  "GW-JWT-27 FINDING SEC-GW-1: a signing key removed from the JWKS stays trusted in the isolate",
+  "GW-JWT-27 [SEC-GW-1 open] a signing key removed from the JWKS stops verifying",
   {
-    todo: "SEC-GW-1 open: keyFor() caches CryptoKey per kid forever (gateway/src/auth.ts:164-166)",
+    skip: RUN_OPEN_FINDINGS
+      ? false
+      : "SEC-GW-1 open: keyFor() caches CryptoKey per kid forever (gateway/src/auth.ts:164-166)",
   },
   async () => {
     const keysA = await createKeys("kA");
@@ -455,16 +478,22 @@ test("GW-HTTP-13 the per-user limit is keyed by the verified sub, not a client h
   assert.equal(second.status, 429);
 });
 
-test("GW-HTTP-14 an unauthenticated request never consumes the daily budget", async () => {
-  const harness = await createHarness({});
-  const before = (
-    await (await harness.gateway.handle(new Request("https://gateway.test/health"))).json()
-  ).budgetRemaining;
-  for (let i = 0; i < 5; i += 1) await harness.gateway.handle(targetRequest(MANGADEX, "x.y.z"));
-  const after = (
-    await (await harness.gateway.handle(new Request("https://gateway.test/health"))).json()
-  ).budgetRemaining;
-  assert.equal(after, before);
+test("GW-HTTP-14 an anonymous flood spends one shared daily unit per request, never a user's rate budget", async () => {
+  const harness = await createHarness({ env: { USER_RPM: "1" } });
+  const budgetRemaining = async () =>
+    (await (await harness.gateway.handle(new Request("https://gateway.test/health"))).json())
+      .budgetRemaining;
+  const before = await budgetRemaining();
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, "x.y.z"))).status, 401);
+  }
+  // The anonymous flood never touched the verified caller's per-`sub` minute bucket.
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  // #500 counts every invocation, refusals and /health included, against the shared
+  // Workers allowance: 5 anonymous 401s + 1 authenticated 200 + the second /health.
+  assert.equal(before - (await budgetRemaining()), 7);
+  // Only the authenticated request reached the provider.
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
 });
 
 test("GW-HTTP-15 Retry-After from an upstream is clamped to one hour", () => {
