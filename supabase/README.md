@@ -48,11 +48,11 @@ hosted project schedule it with `pg_cron` (the function comment has the exact re
 
 ## Access model
 
-Every table has RLS enabled **and forced**; the four policies are
-`user_id = auth.uid()` for select/insert/update/delete. `sync.invites` policies use
-`created_by = auth.uid()` and authenticated clients get SELECT only: invite minting and
-redemption go through security-definer functions. `anon` gets no schema usage or table
-privileges.
+Every table has RLS enabled **and forced**; the owner policies scope rows to
+`user_id = auth.uid()`. `sync.accounts` keeps select/update/delete policies and is
+service-role-only on insert; `sync.invites` policies use `created_by = auth.uid()` and
+authenticated clients get SELECT only: invite minting and redemption go through
+security-definer functions. `anon` gets no schema usage or table privileges.
 
 The `sync` schema is listed in `api.schemas` so the pull/push/delete RPCs are
 callable in one request. Tables are reachable through PostgREST too, but the same RLS
@@ -60,20 +60,27 @@ policies apply; the app should use the RPCs. `authenticated` gets exactly the DM
 RPCs and the device cursor need. The service role is used only by owner-side scripts and
 maintenance.
 
+`sync.accounts` is the invite/provisioning gate, so its marker is **service-role-only on
+insert**: provisioning (`scripts/sync/provision-invite.mjs`) and the security-definer
+`sync.redeem_invite` create it; an authenticated client cannot re-create a marker the
+owner deleted. `generation` is server-owned: authenticated keeps UPDATE on the other
+account columns, but not on `generation`, and `sync.delete_my_data()` is its only writer.
+
 ## RPCs
 
 | Signature                                           | Access              | Behavior                                                                                                                                            |
 | --------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sync.pull(p_cursor bigint, p_limit int)`           | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                                                    |
-| `sync.push(p_records jsonb, p_generation bigint)`   | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`. |
-| `sync.delete_my_data()`                             | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`.                                                           |
+| `sync.push(p_records jsonb, p_generation bigint)`   | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`; a batch over 8 MiB is rejected with `SG002`. |
+| `sync.delete_my_data()`                             | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. Security definer; the only generation writer. |
 | `sync.redeem_invite(p_code text)`                   | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                                          |
 | `sync.mint_invite(p_created_by uuid, p_expires_in)` | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                                             |
 | `sync.purge_tombstones(p_retention interval)`       | service role / psql | Deletes tombstones older than 180 days (default).                                                                                                   |
 
-`pull`/`push`/`delete_my_data` are security invoker, so RLS and the explicit
-`auth.uid()` checks both apply. `redeem_invite` and the owner helpers are security
-definer with `set search_path = ''` and their own authorization checks.
+`pull`/`push` are security invoker, so RLS and the explicit `auth.uid()` checks both
+apply. `delete_my_data`, `redeem_invite` and the owner helpers are security definer with
+`set search_path = ''` and their own authorization checks; `delete_my_data` runs as the
+owner because `generation` is not a client-updatable column.
 
 ### Push input
 
@@ -85,6 +92,13 @@ that loses the race fails with PostgreSQL code `SG001` (PostgREST HTTP 400), and
 unlike an individual `stale` HLC rejection. A missing account marker is refused with
 `42501`; delete does not recreate it. Pull is read-only and returns no deleted server
 rows to a request that starts after deletion commits.
+
+A push whose serialized `p_records` exceeds **8 MiB** fails with PostgreSQL code `SG002`
+(PostgREST HTTP 400, message `push batch exceeds the 8 MiB limit`) before the account lock
+and before any insert or update. The whole batch is refused with nothing accepted or
+acknowledged; the client reports a failed pass and does not retry. The engine chunks by
+at most 500 records, so 8 MiB leaves about 16 KiB per record of headroom over real
+metadata payloads (a single payload is also capped at 1 MiB by the table constraint).
 
 The one-argument push signature is removed. Coordinate the hosted migration with the
 client rollout: older clients must reload or upgrade before they can push.
@@ -129,7 +143,8 @@ responsible for that filter.
 `supabase/config.jsonc` sets `auth.enable_signup = false` (S3). Accounts stay owner-created
 and invite-only; there is no public sign-up. Provisioning is a service-role procedure (the
 script below or the Admin API): create the auth user with a random unshared password that
-is never communicated, then insert that user's `sync.accounts` marker directly. The marker
+is never communicated, then insert that user's `sync.accounts` marker directly with the
+service role. The marker
 is what the gateway and the client check; `generation` starts at 0.
 
 The old `sync.invites` table, `sync.mint_invite` and `sync.redeem_invite` remain in the

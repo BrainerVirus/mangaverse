@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createSupabaseSyncTransport,
+  SyncPushTooLargeError,
+  SyncRequestError,
+} from './transport.js';
+
+const CONFIG = { restUrl: 'http://sync.test/rest/v1', anonKey: 'anon', accessToken: 'token' };
+
+function respond(status: number, body: unknown): typeof fetch {
+  return async () =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+}
+
+describe('Supabase sync transport', () => {
+  it('maps SG002 to a typed too-large error instead of a generation mismatch', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(400, { code: 'SG002', message: 'push batch exceeds the 8 MiB limit' }),
+    });
+    const push = transport.push({ records: [], generation: 0 });
+    await expect(push).rejects.toBeInstanceOf(SyncPushTooLargeError);
+    await expect(push).rejects.toMatchObject({ name: 'SyncPushTooLargeError', status: 400 });
+  });
+
+  it('keeps SG001 as a generation-mismatch outcome with the DETAIL generation', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(400, {
+        code: 'SG001',
+        message: 'sync account generation mismatch',
+        details: '3',
+      }),
+    });
+    await expect(transport.push({ records: [], generation: 0 })).resolves.toEqual({
+      kind: 'generation-mismatch',
+      generation: 3,
+    });
+  });
+
+  it('leaves every other push failure as a generic request error', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(500, { message: 'boom' }),
+    });
+    const push = transport.push({ records: [], generation: 0 });
+    await expect(push).rejects.toBeInstanceOf(SyncRequestError);
+    await expect(push).rejects.not.toBeInstanceOf(SyncPushTooLargeError);
+  });
+});

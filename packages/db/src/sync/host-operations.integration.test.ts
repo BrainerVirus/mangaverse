@@ -55,6 +55,8 @@ interface FakeSupabase {
   readonly fetchImpl: typeof fetch;
   readonly requests: string[];
   beforePush?: () => Promise<void>;
+  /** When set, every push answers HTTP 400 with this SQLSTATE. */
+  pushErrorCode?: 'SG002';
   generation: number;
   /** Records deleted through delete_my_data, proving the server copy was cleared. */
   deletedAccounts: number;
@@ -119,6 +121,12 @@ function fakeSupabase(): FakeSupabase {
     if (url.pathname === '/rest/v1/rpc/push') {
       const args = body as SyncRpc['push']['args'];
       await stub.beforePush?.();
+      if (stub.pushErrorCode !== undefined) {
+        return json(400, {
+          code: stub.pushErrorCode,
+          message: 'push batch exceeds the 8 MiB limit',
+        });
+      }
       if (args.p_generation !== generation) {
         return json(400, {
           code: 'SG001',
@@ -454,6 +462,55 @@ describe('sync operations in the data host', () => {
       'POST /rest/v1/rpc/delete_my_data',
       'GET /rest/v1/accounts',
     ]);
+  }, 60_000);
+
+  it('surfaces an over-cap push as a failed pass without signing out, stopping or retrying', async () => {
+    const supabase = fakeSupabase();
+    const a = await opened(supabase);
+
+    const created = await createMangaIdentityWithInitialMapping(a.client.handle, {
+      canonicalTitle: 'Cap Base Title',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'mangadex',
+      providerMangaId: 'cap-base',
+    });
+    expect(created.ok).toBe(true);
+    const started = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(started.kind).toBe('ready');
+    const signed = await completeSyncSignIn(a.client.handle, null, 'upload');
+    expect(signed).toMatchObject({ kind: 'signed-in', sync: { kind: 'synced' } });
+
+    const pending = await createMangaIdentityWithInitialMapping(a.client.handle, {
+      canonicalTitle: 'Cap Pending Title',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'mangadex',
+      providerMangaId: 'cap-pending',
+    });
+    expect(pending.ok).toBe(true);
+    const before = await getSyncOverview(a.client.handle, true);
+    expect(before.pending).toBeGreaterThan(0);
+
+    supabase.pushErrorCode = 'SG002';
+    const offset = supabase.requests.length;
+    const failed = await runSyncPass(a.client.handle, null);
+    expect(failed).toEqual({ kind: 'failed', message: expect.stringContaining('8 MiB') });
+    // One read of the generation and one push: SG002 is not retried.
+    expect(supabase.requests.slice(offset)).toEqual([
+      'GET /rest/v1/accounts',
+      'POST /rest/v1/rpc/push',
+    ]);
+    // A failed pass neither signs out nor records a generation stop, and keeps the outbox.
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: true,
+      generationStopped: false,
+      pending: before.pending,
+      lastSyncedAt: before.lastSyncedAt,
+    });
   }, 60_000);
 
   it('never exposes token material in any renderer-visible sync result', async () => {
