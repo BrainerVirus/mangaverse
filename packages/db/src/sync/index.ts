@@ -35,7 +35,8 @@ export {
 export {
   ensureFreshAuthSession,
   refreshAuthSession,
-  signInWithInvite,
+  requestSignInCode,
+  verifySignInCode,
   type AuthFailure,
   type AuthFailureCode,
   type AuthResult,
@@ -53,6 +54,7 @@ export {
   type SyncDeleteOutcome,
   type SyncOverview,
   type SyncPendingSignIn,
+  type SyncRequestCodeResult,
   type SyncRunOutcome,
   type SyncServiceConfig,
   type SyncServiceEnv,

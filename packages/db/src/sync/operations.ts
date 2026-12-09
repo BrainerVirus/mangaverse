@@ -16,7 +16,12 @@ import {
   writeAuthSession,
   writeKnownAccount,
 } from './account.js';
-import { ensureFreshAuthSession, signInWithInvite, type SyncAuthSession } from './auth.js';
+import {
+  ensureFreshAuthSession,
+  requestSignInCode,
+  verifySignInCode,
+  type SyncAuthSession,
+} from './auth.js';
 import { createSyncEngine } from './engine.js';
 import {
   clearSyncSession,
@@ -128,6 +133,14 @@ export type SyncStartSignInResult =
   | { readonly kind: 'ready'; readonly pending: SyncPendingSignIn }
   | { readonly kind: 'error'; readonly message: string };
 
+/**
+ * The answer to "send me a code". `sent` covers both a provisioned and an unknown email:
+ * the UI cannot tell them apart, which is the point (anti-enumeration).
+ */
+export type SyncRequestCodeResult =
+  | { readonly kind: 'sent' }
+  | { readonly kind: 'error'; readonly message: string };
+
 export type SyncSignInChoice = 'upload' | 'keep' | 'remove-previous';
 
 export type SyncSignInResult =
@@ -200,8 +213,30 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
 }
 
 /**
- * Authenticates and redeems the invite, then describes what signing in would do. Nothing
- * is persisted until the user confirms the preview; the token waits in this module's memory.
+ * Asks Supabase to email a one-time code. The caller may be an unknown address; the
+ * operation still answers `sent` so the UI never reveals whether an account exists.
+ * No account or session is created here (`create_user: false`).
+ */
+export async function requestSyncSignInCode(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  input: { readonly email: string },
+): Promise<SyncRequestCodeResult> {
+  // `db` is unused, but keeping it first makes this a host-routed procedure like its siblings.
+  // oxlint-disable-next-line typescript/no-meaningless-void-operator -- the db first parameter is what routes this call into the Electron data host; the request itself needs no database state
+  void db;
+  const service = effectiveConfig(config);
+  if (service === null) {
+    return { kind: 'error', message: 'Sync is not configured in this build.' };
+  }
+  const requested = await requestSignInCode(authConfig(service), input);
+  if (!requested.ok) return { kind: 'error', message: requested.message };
+  return { kind: 'sent' };
+}
+
+/**
+ * Verifies the emailed one-time code, then describes what signing in would do. Nothing is
+ * persisted until the user confirms the preview; the token waits in this module's memory.
  */
 export async function beginSyncSignIn(
   db: AppDrizzleDb,
@@ -213,7 +248,7 @@ export async function beginSyncSignIn(
   if (service === null) {
     return { kind: 'error', message: 'Sync is not configured in this build.' };
   }
-  const signed = await signInWithInvite(authConfig(service), input);
+  const signed = await verifySignInCode(authConfig(service), input);
   if (!signed.ok) return { kind: 'error', message: signed.message };
 
   const known = readKnownAccount(db);
@@ -259,7 +294,7 @@ export async function completeSyncSignIn(
   const pending = pendingSignIn;
   pendingSignIn = null;
   if (pending === null) {
-    return { kind: 'error', message: 'That sign-in expired. Enter your invite code again.' };
+    return { kind: 'error', message: 'That sign-in expired. Request a new code and try again.' };
   }
 
   if (choice === 'remove-previous' && pending.previousAccountId !== null) {
