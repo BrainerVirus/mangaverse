@@ -5,10 +5,10 @@
  * JWKS, then `exp`/`nbf`/`iss`/`aud`. Verifying locally keeps the hot path off
  * the auth server; the JWKS response and imported key are cached in the isolate.
  *
- * Invite-only is enforced server-side by the account existing: a verified token
- * must also read its own `sync.accounts` row through PostgREST with that same
- * token. RLS returns only the caller's row, so an empty result means the account
- * never redeemed an invite. A token Supabase itself rejects (unknown/deleted
+ * The provisioned-account gate is enforced server-side by the marker existing: a
+ * verified token must also read its own `sync.accounts` row through PostgREST with
+ * that same token. RLS returns only the caller's row, so an empty result means the
+ * account was never provisioned. A token Supabase itself rejects (unknown/deleted
  * user) fails the same call.
  *
  * Disabled users: a banned account keeps a validly signed token until it

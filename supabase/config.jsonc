@@ -204,8 +204,9 @@
     // Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
-    // Accounts are invite-only (spec S3). The owner provisions users with the service role and
-    // mints an invite; public sign-up stays off. Existing users can still sign in.
+    // Accounts are invite-only (spec S3). The owner provisions users with the service role
+    // (admin API + a sync.accounts marker); public sign-up stays off. Provisioned users sign
+    // in with an emailed one-time code, which does not create users (`create_user: false`).
     "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
@@ -271,8 +272,9 @@
       "max_frequency": "1s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
-      // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // Number of seconds before the email OTP expires. Ten minutes is enough to type the
+      // code from the email and keeps a stolen code short-lived.
+      "otp_expiry": 600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -285,13 +287,14 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // The sign-in email must show the 6-digit code, not only a magic link: the app asks
+      // for a code. `{{ .Token }}` is Supabase's own one-time code; no custom crypto.
+      "template": {
+        "magic_link": {
+          "subject": "Your MangaVerse sync code",
+          "content_path": "./supabase/templates/magic_link.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
