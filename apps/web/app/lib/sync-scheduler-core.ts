@@ -145,20 +145,18 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     const locks = options.locks;
     if (locks === undefined) return options.run();
     const progress = { ran: false };
-    try {
-      return await locks.request(
-        PASS_LOCK_NAME,
-        { mode: 'exclusive', ifAvailable: true },
-        async (lock) => {
+    return (
+      locks
+        .request(PASS_LOCK_NAME, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
           if (lock === null) return 'skipped';
           progress.ran = true;
           return options.run();
-        },
-      );
-    } catch {
-      // A missing/throwing locks API must not disable sync: fall back to this tab only.
-      return progress.ran ? 'skipped' : options.run();
-    }
+        })
+        // A throwing locks API must not disable sync: fall back to this tab only.
+        .catch((): SyncPassResult | Promise<SyncPassResult> =>
+          progress.ran ? 'skipped' : options.run(),
+        )
+    );
   };
 
   const runPass = async (): Promise<void> => {
@@ -170,12 +168,8 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     state.running = true;
     const epoch = state.sessionEpoch;
     state.lastRunStartMs = now();
-    let result: SyncPassResult;
-    try {
-      result = await execute();
-    } catch {
-      result = 'failed';
-    }
+    // `run` must resolve; a rejected pass still releases the running guard as `failed`.
+    const result = await execute().catch((): SyncPassResult => 'failed');
     state.running = false;
     if (state.disposed) return;
     if (epoch !== state.sessionEpoch) {
