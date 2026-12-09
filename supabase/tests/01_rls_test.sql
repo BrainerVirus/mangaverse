@@ -156,7 +156,7 @@ select is(
   'A cannot select B accounts'
 );
 select is_empty(
-  $sql$update sync.accounts set generation = 99
+  $sql$update sync.accounts set updated_at = now()
        where user_id = '22222222-2222-4222-8222-222222222222' returning 1$sql$,
   'A cannot update B accounts'
 );

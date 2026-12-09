@@ -38,15 +38,43 @@ class SyncGenerationMismatch extends SyncRequestError {
   }
 }
 
-async function pushGenerationMismatch(response: Response): Promise<number | undefined> {
+/**
+ * `sync.push` refused the whole batch for exceeding the aggregate 8 MiB cap (SQLSTATE
+ * SG002). It is not a generation mismatch: the session stays signed in, no outbox row is
+ * acknowledged, and there is no retry — the pass fails and the caller backs off quietly.
+ */
+export class SyncPushTooLargeError extends SyncRequestError {
+  constructor(path: string, status: number, detail: string) {
+    super(path, status, detail);
+    this.name = 'SyncPushTooLargeError';
+  }
+}
+
+interface PushErrorBody {
+  readonly code: string;
+  readonly details?: unknown;
+}
+
+async function readPushError(response: Response): Promise<PushErrorBody | undefined> {
   // PostgREST exposes SQLSTATE as `code` and DETAIL as `details`.
   const error: unknown = await response.json().catch(() => null);
   if (
     typeof error !== 'object' ||
     error === null ||
     !('code' in error) ||
-    error.code !== 'SG001' ||
-    !('details' in error) ||
+    typeof error.code !== 'string'
+  ) {
+    return undefined;
+  }
+  return {
+    code: error.code,
+    ...('details' in error ? { details: error.details } : {}),
+  };
+}
+
+function pushGenerationMismatch(error: PushErrorBody | undefined): number | undefined {
+  if (
+    error?.code !== 'SG001' ||
     typeof error.details !== 'string' ||
     !/^\d+$/.test(error.details)
   ) {
@@ -79,10 +107,11 @@ async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
-    const generation =
-      path === '/rpc/push' && response.status === 400
-        ? await pushGenerationMismatch(response.clone())
-        : undefined;
+    const pushError = path === '/rpc/push' ? await readPushError(response.clone()) : undefined;
+    if (pushError?.code === 'SG002') {
+      throw new SyncPushTooLargeError(path, response.status, await response.text());
+    }
+    const generation = pushGenerationMismatch(pushError);
     const detail = await response.text();
     if (generation !== undefined) {
       throw new SyncGenerationMismatch(path, response.status, detail, generation);
