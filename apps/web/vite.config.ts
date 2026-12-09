@@ -82,7 +82,13 @@ export default defineConfig({
     viteReact(),
     babel({ presets: [reactCompiler] }),
     // Nitro still bundles the server that prerenders the shell, then build.mjs leaves it behind.
-    nitro(staticShell ? { output: { dir: 'dist/static-shell' } } : {}),
+    // The web-only security headers live in `server/plugins`; Nitro's Vite integration does not
+    // auto-scan that directory, so the plugin is registered explicitly.
+    nitro(
+      staticShell
+        ? { output: { dir: 'dist/static-shell' } }
+        : { plugins: ['./server/plugins/security-headers.ts'] },
+    ),
     ...(staticShell ? [staticShellBuildExit()] : []),
   ],
 });

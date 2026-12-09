@@ -29,6 +29,8 @@
         "public/theme-boot.js",
         // The offline shell worker is registered by URL, never imported.
         "public/sw.js",
+        // Registered by path from the Nitro config in vite.config.ts, never imported.
+        "server/plugins/security-headers.ts",
         // The client sync engine (#226) is the API the sign-in slice (#227) will call;
         // it has no in-app caller yet, so it is an entry rather than dead code.
         "app/features/sync/index.ts"
