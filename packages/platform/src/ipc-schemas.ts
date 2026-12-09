@@ -99,6 +99,9 @@ const providerNetworkRegistration = z
   .object({
     providerId: providerNetworkProviderId,
     domains: z.array(providerNetworkDomain).max(32),
+    // Web-only routing metadata (spec W5): the renderer sends it on every
+    // registration; desktop main ignores it but must not reject the payload.
+    approvedForWeb: z.boolean().exactOptional(),
   })
   .strict();
 
