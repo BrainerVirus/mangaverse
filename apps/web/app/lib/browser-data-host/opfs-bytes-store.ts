@@ -68,11 +68,15 @@ export async function createOpfsPersistedBytesStore(
 }
 
 async function openStore(root: OpfsDirectory): Promise<OpfsBytesStore | null> {
-  const dataFile = await root.getFileHandle(DATABASE_FILE, { create: true });
-  const metaFile = await root.getFileHandle(META_FILE, { create: true });
+  const [dataFile, metaFile] = await Promise.all([
+    root.getFileHandle(DATABASE_FILE, { create: true }),
+    root.getFileHandle(META_FILE, { create: true }),
+  ]);
   if (typeof dataFile.createSyncAccessHandle !== 'function') return null;
-  const data = await dataFile.createSyncAccessHandle();
-  const meta = await metaFile.createSyncAccessHandle();
+  const [data, meta] = await Promise.all([
+    dataFile.createSyncAccessHandle(),
+    metaFile.createSyncAccessHandle(),
+  ]);
   let version = readVersion(meta);
 
   return {
