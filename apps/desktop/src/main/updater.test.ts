@@ -64,7 +64,14 @@ function setup(
   } as unknown as BrowserWindow;
   const handle = registerAutoUpdate({
     ipcMain: {
-      handle: (channel: string, handler: Handler) => void handlers.set(channel, handler),
+      // Electron throws when a channel is handled twice; the fake does too, so every
+      // registration here is proven exactly-once.
+      handle: (channel: string, handler: Handler) => {
+        if (handlers.has(channel)) {
+          throw new Error(`Handler already registered for '${channel}'`);
+        }
+        handlers.set(channel, handler);
+      },
       removeHandler: (channel: string) => void handlers.delete(channel),
     } as never,
     getPromptWindow: () => window,
@@ -101,9 +108,38 @@ describe('registerAutoUpdate', () => {
     expect([...ctx.handlers.keys()].sort()).toEqual([
       PLATFORM_IPC.UPDATE_CHECK_NOW,
       PLATFORM_IPC.UPDATE_GET_STATE,
+      PLATFORM_IPC.UPDATE_SET_READER_ACTIVE,
     ]);
     expect(ctx.updater.listenerCount('update-downloaded')).toBe(0);
     expect(ctx.log).toHaveBeenCalledWith('disabled (not a packaged build with a publish feed)');
+  });
+
+  it('accepts the reader-active signal as a no-op when updates are disabled (#476)', () => {
+    const ctx = setup({ hasFeed: false });
+    const sender = new FakeSender(1);
+    expect(reading(ctx, sender, true)).toEqual({ ok: true, value: undefined });
+    expect(reading(ctx, sender, false)).toEqual({ ok: true, value: undefined });
+    // No updater is driven, so there is nothing to hold or install.
+    expect(ctx.updater.listenerCount('update-downloaded')).toBe(0);
+    expect(ctx.send).not.toHaveBeenCalled();
+  });
+
+  it('still validates the reader-active signal when updates are disabled', () => {
+    const ctx = setup({ hasFeed: false });
+    expect(reading(ctx, new FakeSender(1), 'yes' as never)).toMatchObject({ ok: false });
+    const denied = ctx.invoke(
+      PLATFORM_IPC.UPDATE_SET_READER_ACTIVE,
+      new FakeSender(1),
+      untrusted,
+      true,
+    );
+    expect(denied).toMatchObject({ ok: false, error: { code: 'platform.permission-denied' } });
+  });
+
+  it('removes the reader-active handler when a disabled updater stops', () => {
+    const ctx = setup({ hasFeed: false });
+    ctx.handle.stop();
+    expect(ctx.handlers.size).toBe(0);
   });
 
   it('downloads in the background but never installs on quit', () => {
