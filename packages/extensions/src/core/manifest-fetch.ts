@@ -26,38 +26,47 @@ type BoundedRead =
  * memory before the size check runs. Cancels the stream on the first over-cap
  * chunk and never throws.
  */
-async function readBodyWithCap(response: Response, maxBytes: number): Promise<BoundedRead> {
+function readBodyWithCap(response: Response, maxBytes: number): Promise<BoundedRead> {
   const body = response.body;
   if (body === null) {
     // A synthetic Response (tests, a runtime without streams) still has text();
     // the caller re-checks the byte length on that path.
-    try {
-      return { ok: true, text: await response.text() };
-    } catch (cause) {
-      return { ok: false, reason: 'failed', cause };
-    }
+    return response.text().then(
+      (text): BoundedRead => ({ ok: true, text }),
+      (cause): BoundedRead => ({ ok: false, reason: 'failed', cause }),
+    );
   }
   const reader = body.getReader();
   const decoder = new TextDecoder();
+  const chunks: string[] = [];
   let seen = 0;
-  let text = '';
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      seen += value.byteLength;
-      if (seen > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return { ok: false, reason: 'too_large' };
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    text += decoder.decode();
-    return { ok: true, text };
-  } catch (cause) {
-    await reader.cancel().catch(() => undefined);
-    return { ok: false, reason: 'failed', cause };
-  }
+
+  const step = (): Promise<BoundedRead> =>
+    reader.read().then(
+      ({ done, value }): BoundedRead | Promise<BoundedRead> => {
+        if (done) {
+          chunks.push(decoder.decode());
+          return { ok: true, text: chunks.join('') };
+        }
+        seen += value.byteLength;
+        if (seen > maxBytes) {
+          return reader
+            .cancel()
+            .catch(() => undefined)
+            .then((): BoundedRead => ({ ok: false, reason: 'too_large' }));
+        }
+        chunks.push(decoder.decode(value, { stream: true }));
+        return step();
+      },
+      (cause): Promise<BoundedRead> =>
+        reader
+          .cancel()
+          .catch(() => undefined)
+          .then((): BoundedRead => ({ ok: false, reason: 'failed', cause })),
+    );
+
+  // A decoder/join failure resolves as a typed read failure, never a rejected call.
+  return step().catch((cause): BoundedRead => ({ ok: false, reason: 'failed', cause }));
 }
 
 function abortReason(

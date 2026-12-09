@@ -34,17 +34,7 @@ const optionalText = z.string().exactOptional();
  * http(s) URLs, so a backup that carries `javascript:` or `data:` is not a
  * value this app produced; refuse it instead of trusting the file.
  */
-const webUrl = z.string().refine(
-  (value) => {
-    try {
-      const protocol = new URL(value).protocol;
-      return protocol === 'http:' || protocol === 'https:';
-    } catch {
-      return false;
-    }
-  },
-  { error: 'Must be an http(s) URL.' },
-);
+const webUrl = z.url({ protocol: /^https?$/, error: 'Must be an http(s) URL.' });
 
 const mangaTitleSchema = z.object({
   locale: optionalString,

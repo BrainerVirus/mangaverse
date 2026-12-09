@@ -522,8 +522,11 @@ describe('registerPlatformIpc', () => {
         ok: boolean;
         error?: { code?: string };
       };
-      expect(result.ok, channel).toBe(false);
-      expect(result.error?.code, channel).toBe(PLATFORM_IPC_UNAUTHORIZED_FRAME);
+      expect({ channel, ok: result.ok }).toEqual({ channel, ok: false });
+      expect({ channel, code: result.error?.code }).toEqual({
+        channel,
+        code: PLATFORM_IPC_UNAUTHORIZED_FRAME,
+      });
     }
     expect(secureGet).not.toHaveBeenCalled();
     expect(openExternal).not.toHaveBeenCalled();

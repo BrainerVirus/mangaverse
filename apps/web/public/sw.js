@@ -73,17 +73,18 @@ async function networkFirst(request) {
  */
 async function networkFirstUnhashed(request) {
   const cache = await caches.open(SHELL_CACHE);
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      await cache.put(request, response.clone());
-    }
-    return response;
-  } catch (error) {
-    const cached = await cache.match(request);
-    if (cached !== undefined) return cached;
-    throw error;
-  }
+  return fetch(request)
+    .then(async (response) => {
+      if (response.ok) {
+        await cache.put(request, response.clone());
+      }
+      return response;
+    })
+    .catch(async (error) => {
+      const cached = await cache.match(request);
+      if (cached !== undefined) return cached;
+      throw error;
+    });
 }
 
 async function cacheFirst(request) {
