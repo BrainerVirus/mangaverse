@@ -163,6 +163,17 @@ Classification: local-only spec-harness false positive (an existing spec, kept
 out of this slice's editable set and not chased). Proposed follow-up title:
 `test(web): manga-card-geometry counts the page background as cover bleed at fractional DPR`.
 
+**Fixed (#529).** The detector now counts only cover-coloured pixels: a pixel
+must be red-dominant in the fixture cover's own hue
+(`r ≥ 200`, `r − g ≥ 80`, `r − b ≥ 100`, `g ≤ 160`, `b ≤ 110`), so the warm
+`rgb(250,239,215)` page background inside the rounded corners is no longer read
+as bleed. The geometry assertions keep their original sample regions and zero
+threshold. Proof: chromium is green at both failing cases (390px@1.5x and
+1440px@1.25x); a throwaway mutation that removes the title plate
+(`[data-card-plate]{background:none}`) makes the same detector fail with 1317
+and 1227 cover-coloured pixels in the bottom band, so a real bleed still goes
+red.
+
 ## Final validation run
 
 The full production suite ran at the merged head `7992decb` (all five projects,
@@ -170,6 +181,31 @@ The full production suite ran at the merged head `7992decb` (all five projects,
 detector false positives above. The `challenge-*` flows and the cross-engine
 smoke are green, and `test`/`lint`/`typecheck`/`format:check`/`knip`/`doctor`
 pass at the same head.
+
+## Production E2E environment (#499)
+
+Vite inlines `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `GATEWAY_URL` at build time,
+so the served bundle must be built with them. `@app/desktop` depends on
+`@app/web`, and every `turbo run test|lint|typecheck|build` that reaches desktop
+runs `@app/web#build` through its `^build` edge under that invocation's ambient
+env. A repo check therefore builds/restores the **env-less** `.output`; the old
+`E2E_WEB_SERVER_COMMAND=pnpm start` path then served it and the sync specs failed
+on a missing sign-in form for environment reasons, not product reasons.
+
+Turbo does hash the declared build env (env-less and env-ful `@app/web#build`
+have different hashes), so the defect was the config trusting whatever `.output`
+was on disk. `playwright.production.config.ts` now always runs
+`e2e-production/serve-production.mjs`, which:
+
+1. builds `@app/web` and its dependencies through turbo with the E2E env pinned
+   (unless `E2E_SKIP_BUILD=1` or a custom `E2E_WEB_SERVER_COMMAND` says the
+   artifact is prebuilt), so it can only restore the env-ful cache entry; and
+2. preflights the built `.output` for the three inlined values and exits with a
+   message naming the missing env before starting a server.
+
+CI keeps its prebuilt artifact (`E2E_WEB_SERVER_COMMAND: pnpm start`) and now
+gets the same preflight; a no-env artifact fails loudly instead of producing
+mysterious missing-section failures.
 
 ## Host mode
 

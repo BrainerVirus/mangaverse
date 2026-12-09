@@ -113,9 +113,9 @@ function expectSameBoxes(actual: Boxes, expected: Boxes, label: string): void {
 }
 
 interface Leaks {
-  /** Tinted pixels in the first three device pixels inside the box, mid-edge on every side. */
+  /** Cover-coloured pixels in the first three device pixels inside the box, mid-edge on every side. */
   readonly edges: number;
-  /** Tinted pixels in the bottom 8 css px of the card, corners included. */
+  /** Cover-coloured pixels in the bottom 8 css px of the card, corners included. */
   readonly bottom: number;
 }
 
@@ -145,10 +145,19 @@ async function leaks(page: Page, card: Locator, grid: boolean): Promise<Leaks> {
       context.drawImage(image, 0, 0);
       const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
       const dpr = window.devicePixelRatio;
-      const tinted = (x: number, y: number): boolean => {
+      // #529: a bare chroma threshold read the app's warm page background
+      // rgb(250,239,215) (chroma 35) inside the card's rounded corners as cover bleed.
+      // Sample for the fixture cover's own hue instead: the cover is a saturated
+      // rgb(255,100,0), so only a red-dominant pixel counts. This stays at full
+      // strength: pure cover colour is always counted, so a deliberate bleed (cover
+      // colour where the title plate belongs) still fails; a 50% antialias blend of
+      // cover and page background is not cover colour.
+      const isCover = (x: number, y: number): boolean => {
         const offset = (y * canvas.width + x) * 4;
-        const channels = [data[offset]!, data[offset + 1]!, data[offset + 2]!];
-        return Math.max(...channels) - Math.min(...channels) > 28;
+        const r = data[offset]!;
+        const g = data[offset + 1]!;
+        const b = data[offset + 2]!;
+        return r >= 200 && r - g >= 80 && r - b >= 100 && g <= 160 && b <= 110;
       };
       const x0 = Math.round((rect.x - origin.x) * dpr);
       const y0 = Math.round((rect.y - origin.y) * dpr);
@@ -158,14 +167,14 @@ async function leaks(page: Page, card: Locator, grid: boolean): Promise<Leaks> {
       const midY = Math.round(y0 + (y1 - y0) * 0.4);
       let edges = 0;
       for (let depth = 0; depth < 3; depth += 1) {
-        if (tinted(x0 + depth, midY)) edges += 1;
-        if (tinted(x1 - 1 - depth, midY)) edges += 1;
-        if (tinted(midX, y0 + depth)) edges += 1;
-        if (tinted(midX, y1 - 1 - depth)) edges += 1;
+        if (isCover(x0 + depth, midY)) edges += 1;
+        if (isCover(x1 - 1 - depth, midY)) edges += 1;
+        if (isCover(midX, y0 + depth)) edges += 1;
+        if (isCover(midX, y1 - 1 - depth)) edges += 1;
       }
       let bottom = 0;
       for (let y = y1 - Math.round(8 * dpr); bottomRows && y < y1; y += 1)
-        for (let x = x0; x < x1; x += 1) if (tinted(x, y)) bottom += 1;
+        for (let x = x0; x < x1; x += 1) if (isCover(x, y)) bottom += 1;
       return { edges, bottom };
     },
     { base64: png.toString('base64'), rect: box, origin: clip, bottomRows: grid },

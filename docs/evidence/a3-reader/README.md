@@ -112,7 +112,10 @@ never the unpackaged E2E fixture seam.
 ## Reproduce
 
 ```sh
-pnpm --filter @app/web build
+# The production config now preflights the bundle for the E2E sync/gateway env (#499);
+# a custom server command skips the build, so build with the same env first.
+SUPABASE_URL=http://supabase.e2e.test SUPABASE_ANON_KEY=e2e-anon-key \
+  GATEWAY_URL=http://gateway.e2e.test pnpm --filter @app/web build
 E2E_PORT=5201 E2E_WEB_SERVER_COMMAND='node .output/server/index.mjs' \
   pnpm --filter @app/web exec playwright test \
   --config playwright.production.config.ts \
