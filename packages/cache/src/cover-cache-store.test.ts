@@ -9,8 +9,9 @@ import {
   resolveCoverObjectUrl,
   storeCoverInCache,
 } from './cover-cache-store.js';
-import { evictCacheToLimit } from './cache-maintenance.js';
-import { buildCoverBlobKey } from './constants.js';
+import { evictCacheToLimit, runCacheMaintenance } from './cache-maintenance.js';
+import { blobLockName } from './blob-writes.js';
+import { buildCoverBlobKey, buildCoverPageKey } from './constants.js';
 import { installFakeWebLocks } from './testing/fake-web-locks.js';
 
 function createMockAdapter(
@@ -360,6 +361,80 @@ describe('cover cache store with a main-side fetch-and-store', () => {
     });
     expect(cached).toMatchObject({ fromCache: true, objectUrl: 'page://store/cover' });
     expect(storeCalls).toHaveLength(1);
+  });
+
+  it('Given main writes the cover before the row, When a sweep runs in that window, Then the write guard keeps the blob', async () => {
+    const { db } = await createSqlJsHarness();
+    const blobStore = new Map<string, { data: ArrayBuffer; mimeType: string }>();
+    const adapter = createMockAdapter(blobStore);
+    const fakeLocks = installFakeWebLocks();
+    const key = buildCoverPageKey('mangadex', 'dev-md-race');
+    const remoteUrl = 'https://uploads.mangadex.org/covers/race.jpg';
+    adapter.blobStorage.resolveUrl = async (candidate) =>
+      ok(blobStore.has(candidate) ? 'page://store/cover' : undefined);
+    let releaseStore!: () => void;
+    const storeGate = new Promise<void>((resolve) => {
+      releaseStore = resolve;
+    });
+    let markFileWritten!: () => void;
+    const fileWritten = new Promise<void>((resolve) => {
+      markFileWritten = resolve;
+    });
+    Object.assign(adapter.providerNetwork, {
+      fetchAndStore: async (input: { url: string; key: string }) => {
+        // Main writes the file before it replies; the renderer's row upsert runs after.
+        blobStore.set(input.key, {
+          data: new Uint8Array([0xff, 0xd8, 0xff]).buffer,
+          mimeType: 'image/jpeg',
+        });
+        markFileWritten();
+        await storeGate;
+        return ok({ url: 'page://store/cover', mimeType: 'image/jpeg', byteSize: 3 });
+      },
+    });
+
+    try {
+      const resolving = resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'dev-md-race',
+        remoteUrl,
+      });
+      await fileWritten;
+
+      const maintenance = runCacheMaintenance(db, adapter, 1000);
+      await vi.waitFor(async () => {
+        const pending = (await fakeLocks.fake.locks.query()).pending;
+        const queued = pending.some(
+          (request) =>
+            typeof request === 'object' &&
+            request !== null &&
+            Reflect.get(request, 'name') === blobLockName(key),
+        );
+        // Either the unguarded sweep already deleted the file, or the guard queued it.
+        expect(!blobStore.has(key) || queued).toBe(true);
+      });
+
+      releaseStore();
+      const resolved = await resolving;
+      const outcome = await maintenance;
+
+      expect(outcome.reclaimedBlobs).toBe(0);
+      expect(blobStore.has(key)).toBe(true);
+      expect(resolved).toMatchObject({ fromCache: false });
+      expect(
+        await getCachedCoverObjectUrl({
+          db,
+          adapter,
+          providerId: 'mangadex',
+          mangaId: 'dev-md-race',
+          remoteUrl,
+        }),
+      ).toMatchObject({ fromCache: true });
+    } finally {
+      fakeLocks.restore();
+    }
   });
 
   it('Given a user-supplied custom cover, When resolving it, Then main stores it without the provider allowlist and only page:// comes back', async () => {
