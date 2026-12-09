@@ -82,7 +82,13 @@ export default defineConfig({
     viteReact(),
     babel({ presets: [reactCompiler] }),
     // Nitro still bundles the server that prerenders the shell, then build.mjs leaves it behind.
-    nitro(staticShell ? { output: { dir: 'dist/static-shell' } } : {}),
+    // The web server precompresses public assets (gzip + brotli, negotiated per request):
+    // uncompressed, the 2.7 MB entry chunk alone cost ~14 s of LCP on throttled mobile (#492).
+    nitro(
+      staticShell
+        ? { output: { dir: 'dist/static-shell' } }
+        : { compressPublicAssets: { gzip: true, brotli: true } },
+    ),
     ...(staticShell ? [staticShellBuildExit()] : []),
   ],
 });

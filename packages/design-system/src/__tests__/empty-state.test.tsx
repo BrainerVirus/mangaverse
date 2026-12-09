@@ -45,6 +45,14 @@ describe('EmptyState', () => {
     expect(title).not.toHaveClass('type-display-xl');
   });
 
+  it('titles the state one level under the page h1, so heading order stays sequential', () => {
+    render(<EmptyState type="no-library" />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Your library is empty', level: 2 }),
+    ).toBeInTheDocument();
+  });
+
   it('renders no-provider type correctly', () => {
     render(<EmptyState type="no-provider" />);
 

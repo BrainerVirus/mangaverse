@@ -102,7 +102,7 @@ export function EmptyState({ type, action }: EmptyStateProps) {
       className={cn('text-center', reducedMotion ? 'opacity-100' : 'opacity-0')}
     >
       <div className="mb-4 opacity-50">{config.icon}</div>
-      <h3 className="type-heading text-foreground">{config.title}</h3>
+      <h2 className="type-heading text-foreground">{config.title}</h2>
       <p className="type-body mt-2 max-w-sm text-muted-foreground">{config.description}</p>
       {action && (
         <Button onClick={action.onClick} className="mt-6" variant="default">
