@@ -87,11 +87,8 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
 } {
   const context = input.context;
   const requestKey = `${String(input.providerId)}\u0000${String(input.mangaId)}\u0000${String(input.chapterId)}\u0000${String(input.pageIndex)}\u0000${input.remoteUrl}\u0000${input.retention}\u0000${String(input.maxDisplayEdge)}`;
-  // The ref is what the fetch effect reads; the state only paints the alert. Keeping
-  // them separate stops a failed attempt from re-running the effect into a retry loop.
-  const failedRef = useRef(failedPages.has(requestKey));
   const [src, setSrc] = useState<string | undefined>(undefined);
-  const [failed, setFailed] = useState(failedRef.current);
+  const [failed, setFailed] = useState(() => failedPages.has(requestKey));
   const [attempt, setAttempt] = useState(0);
   const loadRef = useRef<PageLoadState>({
     startedAt: 0,
@@ -107,8 +104,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   );
   if (resetKey.context !== context || resetKey.request !== requestKey) {
     setResetKey({ context, request: requestKey });
-    failedRef.current = failedPages.has(requestKey);
-    setFailed(failedRef.current);
+    setFailed(failedPages.has(requestKey));
   }
 
   const emitFailure = useEffectEvent(() => {
@@ -122,8 +118,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     let cancelled = false;
 
     const recoverOnline = () => {
-      if (cancelled || !failedRef.current) return;
-      failedRef.current = false;
+      if (cancelled || !failedPages.has(requestKey)) return;
       forgetPageFailure(requestKey);
       setFailed(false);
       setSrc(undefined);
@@ -133,7 +128,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
 
     // A remembered failure waits for an explicit Retry (or the online event), so a
     // page that scrolls out of view and remounts cannot silently re-fetch.
-    if (failedRef.current) {
+    if (failedPages.has(requestKey)) {
       return () => {
         cancelled = true;
         window.removeEventListener('online', recoverOnline);
@@ -178,7 +173,6 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
       }
 
       if (result === undefined) {
-        failedRef.current = true;
         rememberPageFailure(requestKey);
         setFailed(true);
         setSrc(undefined);
@@ -195,13 +189,11 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
           };
 
       forgetPageFailure(requestKey);
-      failedRef.current = false;
       loadRef.current.fromCache = result.fromCache;
       loadRef.current.byteSize = result.byteSize;
       setSrc(result.objectUrl);
     })().catch(() => {
       if (!cancelled) {
-        failedRef.current = true;
         rememberPageFailure(requestKey);
         setFailed(true);
         setSrc(undefined);
@@ -232,20 +224,17 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     src,
     failed,
     retry: () => {
-      failedRef.current = false;
       forgetPageFailure(requestKey);
       setFailed(false);
       setSrc(undefined);
       setAttempt((value) => value + 1);
     },
     reportLoaded: () => {
-      failedRef.current = false;
       forgetPageFailure(requestKey);
       const metric = takePageMetric(loadRef.current, 'loaded');
       if (metric !== undefined) input.onMetric?.(metric);
     },
     reportFailed: () => {
-      failedRef.current = true;
       rememberPageFailure(requestKey);
       setFailed(true);
       const metric = takePageMetric(loadRef.current, 'failed');

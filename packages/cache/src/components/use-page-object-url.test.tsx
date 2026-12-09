@@ -5,9 +5,9 @@ import { act } from 'react';
 import type { CoverCacheContextValue } from './CoverCacheProvider.js';
 
 const mocks = vi.hoisted(() => ({
-  acquire: vi.fn(),
-  resolve: vi.fn(),
-  release: vi.fn(async () => {}),
+  acquire: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  resolve: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  release: vi.fn<() => Promise<void>>(async () => {}),
 }));
 
 vi.mock('../page-object-url-registry.js', () => ({
