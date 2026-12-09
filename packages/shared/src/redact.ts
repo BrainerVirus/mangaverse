@@ -173,18 +173,56 @@ function redactBareJwts(text: string): string {
   );
 }
 
+/**
+ * A standard email address: local part, `@`, and a dotted domain whose labels
+ * start and end alphanumerically. Text without a dotted TLD (HackerNews-style
+ * `user@host`, CSS at-rules) is left alone.
+ */
+const EMAIL_ADDRESS =
+  /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?![A-Za-z0-9.-])/g;
+
+/**
+ * Known secret-token prefixes followed by their token alphabet. The leading
+ * boundary plus the minimum run length keep ordinary hyphenated words such as
+ * `risk-free`, `task-management` and `sk-learn` intact.
+ */
+const SECRET_PREFIXED_TOKEN =
+  /(?<![A-Za-z0-9_-])(?:sb_secret_|sbp_|sk-[A-Za-z0-9]|sk_live_|sk_test_|rk_live_|rk_test_|gh[pousr]_|github_pat_|glpat-|xox[abposr]-|npm_|hf_)[A-Za-z0-9_-]{8,}/g;
+
+/**
+ * A standalone 6-8 digit one-time code only where the text labels it as one.
+ * Requiring the `code`/`otp`/`pin`/`passcode` keyword keeps ordinary numbers,
+ * versions, chapter/page numbers, dates and order ids intact.
+ */
+const OTP_IN_CONTEXT =
+  /(\b(?:codes?|otps?|pins?|passcodes?|pass\s?codes?)\b(?:\s*(?:is|was|:|=|#|-))?\s*)(\d{6,8})(?!\d)/gi;
+
+/**
+ * A 64-hex invite code, masked only where the text calls it an invite so
+ * content hashes and checksums in logs stay readable.
+ */
+const INVITE_CODE =
+  /(\b(?:invites?|invitations?)\b[^\n\r]{0,32}?)(?<![0-9a-fA-F])([0-9a-fA-F]{64})(?![0-9a-fA-F])/gi;
+
+/** Masks free-text secrets that carry no key, header or JWT shape. */
+function redactFreeTextSecrets(text: string): string {
+  return text
+    .replace(EMAIL_ADDRESS, '[redacted-email]')
+    .replace(SECRET_PREFIXED_TOKEN, '[redacted-secret]')
+    .replace(OTP_IN_CONTEXT, '$1[redacted-otp]')
+    .replace(INVITE_CODE, '$1[redacted-invite]');
+}
+
 /** Removes credentials, cookies, query strings and authorization values from anything persisted. */
 export function sanitizeLogMessage(message: string): string {
-  return truncate(
-    redactBareJwts(redactCredentials(message))
-      .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
-      .replace(/https?:\/\/[^\s]+/gi, (raw) => {
-        if (!URL.canParse(raw)) return '[url]';
-        const url = new URL(raw);
-        return `${url.origin}${url.pathname}`;
-      }),
-    300,
-  );
+  const scrubbed = redactBareJwts(redactCredentials(message))
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
+    .replace(/https?:\/\/[^\s]+/gi, (raw) => {
+      if (!URL.canParse(raw)) return '[url]';
+      const url = new URL(raw);
+      return `${url.origin}${url.pathname}`;
+    });
+  return truncate(redactFreeTextSecrets(scrubbed), 300);
 }
 
 export function sanitizeLogDetails(

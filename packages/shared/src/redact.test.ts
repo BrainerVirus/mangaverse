@@ -226,6 +226,98 @@ describe('sanitizeLogMessage', () => {
     );
   });
 
+  it.each([
+    ['a plain code', 'Sign-in failed for code 482913', 'Sign-in failed for code [redacted-otp]'],
+    [
+      'a verification code with a colon',
+      'verification code: 12345678',
+      'verification code: [redacted-otp]',
+    ],
+    ['an OTP label', 'OTP 987654 expired', 'OTP [redacted-otp] expired'],
+    ['a passcode', 'passcode is 123456', 'passcode is [redacted-otp]'],
+    ['a PIN', 'PIN: 654321', 'PIN: [redacted-otp]'],
+  ])('redacts a bare one-time code (%s, SEC-DATA-2)', (_name, input, expected) => {
+    expect(sanitizeLogMessage(input)).toBe(expected);
+  });
+
+  it.each([
+    [
+      'an ordinary address',
+      'user alice@example.com requested a code',
+      'user [redacted-email] requested a code',
+    ],
+    [
+      'a plus-tagged address',
+      'contact bob+tag@mail.example.co.uk now',
+      'contact [redacted-email] now',
+    ],
+    ['a dotted local part', 'first.last@example.org failed', '[redacted-email] failed'],
+  ])('redacts an email address (%s, SEC-DATA-2)', (_name, input, expected) => {
+    expect(sanitizeLogMessage(input)).toBe(expected);
+  });
+
+  it.each([
+    [
+      'a Supabase secret key',
+      `sb_secret_${'ABCdef1234567890'} in message`,
+      '[redacted-secret] in message',
+    ],
+    [
+      'a Supabase personal token',
+      `token sbp_${'0123456789abcdef0123456789abcdef01234567'} leaked`,
+      'token [redacted-secret] leaked',
+    ],
+    [
+      'an OpenAI project key',
+      `sk-proj-${'AbCdEf0123456789abcdef'} was rejected`,
+      '[redacted-secret] was rejected',
+    ],
+    ['a Stripe live key', `sk_live_${'51Habcdefghijklmnop'} found`, '[redacted-secret] found'],
+    [
+      'a GitHub token',
+      `ghp_${'abcdefghijklmnopqrstuvwxyz0123456789'} pushed`,
+      '[redacted-secret] pushed',
+    ],
+    ['a Slack token', `xoxb-${'123456789012-abcdefghij'} sent`, '[redacted-secret] sent'],
+  ])('redacts a secret-prefixed token (%s, SEC-DATA-2)', (_name, input, expected) => {
+    expect(sanitizeLogMessage(input)).toBe(expected);
+  });
+
+  it.each([
+    ['a bare OTP', 'Sign-in failed for code 482913'],
+    ['an email', 'user alice@example.com requested a code'],
+    ['a secret-prefixed token', `sb_secret_${'ABCdef1234567890'} in message`],
+    ['an invite code', `invite ${'9f'.repeat(32)}`],
+  ])('is stable when applied twice to free-text secret %s', (_name, input) => {
+    const once = sanitizeLogMessage(input);
+    expect(sanitizeLogMessage(once)).toBe(once);
+  });
+
+  it('redacts a 64-hex invite code only in invite context (SEC-DATA-2)', () => {
+    const code = '9f'.repeat(32);
+    expect(sanitizeLogMessage(`invite ${code}`)).toBe('invite [redacted-invite]');
+    expect(sanitizeLogMessage(`invitation: ${code}`)).toBe('invitation: [redacted-invite]');
+  });
+
+  it.each([
+    ['an ordinary number', 'Downloaded 482913 bytes'],
+    ['a longer ordinary number', 'processed 1234567 records'],
+    ['a version string', 'upgraded 1.2.3 to 10.20.30-beta.4'],
+    ['a chapter number', 'chapter 482913 of 500000'],
+    ['a date and time', 'released 2026-12-09 at 10:20:30'],
+    ['an order id', 'order 482913 and order id 12345678'],
+    [
+      'a dotted content hash',
+      'blob e1b2c3d4e5f6a7b8.deadbeefcafebabe.0123456789abcdef0123456789abcdef',
+    ],
+    ['a generic 64-hex content hash', `content hash ${'a1'.repeat(32)}`],
+    ['hyphenated words that contain sk-', 'the risk-free task-management disk-usage report'],
+    ['a Python library that starts with sk-', 'sk-learn tutorial'],
+    ['prose without an address', 'user @home near example.com'],
+  ])('keeps %s intact (SEC-DATA-2 false positive)', (_name, text) => {
+    expect(sanitizeLogMessage(text)).toBe(text);
+  });
+
   it('does not treat ordinary words as credentials', () => {
     const text = 'author: Mina, monkey=banana, invalid token: ';
     expect(sanitizeLogMessage(text)).toBe(text);

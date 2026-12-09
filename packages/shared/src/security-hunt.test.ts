@@ -207,6 +207,14 @@ describe('DATA-LOG on-device log redaction', () => {
     ['DATA-LOG-08 cookie header', 'cookie: sb-access-token=xyz; a=1', 'xyz'],
     ['DATA-LOG-09 password with spaces', 'password: "pa ss word"', 'pa ss'],
     ['DATA-LOG-10 x-api-key', 'x-api-key=AKIAIOSFODNN7EXAMPLE', 'AKIAIOSFODNN7EXAMPLE'],
+    ['DATA-LOG-12 bare OTP code in prose', 'Sign-in failed for code 482913', '482913'],
+    ['DATA-LOG-13 email address', 'user alice@example.com requested a code', 'alice@example.com'],
+    [
+      'DATA-LOG-14 bare sb_secret_ key',
+      'sb_secret_ABCdef1234567890 in message',
+      'sb_secret_ABCdef1234567890',
+    ],
+    ['DATA-LOG-15 64-hex invite code', `invite ${'9f'.repeat(32)}`, '9f'.repeat(32)],
   ];
   for (const [label, input, secret] of redacted) {
     it(`${label}`, () => {
@@ -219,20 +227,6 @@ describe('DATA-LOG on-device log redaction', () => {
       sanitizeLogDetails({ email: 'a@b.test', code: '482913', url: 'https://x?t=1', status: 401 }),
     ).toEqual({ status: 401 });
   });
-
-  // Gaps (SEC-DATA-2, low): free-text secrets with no key are kept. No caller is known to log
-  // these today; a bare JWT is being fixed separately under #500.
-  const kept: readonly (readonly [string, string])[] = [
-    ['DATA-LOG-12 bare OTP code in prose', 'Sign-in failed for code 482913'],
-    ['DATA-LOG-13 email address', 'user alice@example.com requested a code'],
-    ['DATA-LOG-14 bare sb_secret_ key', 'sb_secret_ABCdef1234567890 in message'],
-    ['DATA-LOG-15 64-hex invite code', `invite ${'9f'.repeat(32)}`],
-  ];
-  for (const [label, input] of kept) {
-    it(`${label} is kept verbatim (gap)`, () => {
-      expect(sanitizeLogMessage(input)).toBe(input);
-    });
-  }
 
   it('DATA-LOG-16 messages are truncated to 300 characters', () => {
     expect(sanitizeLogMessage('x'.repeat(1000)).length).toBeLessThanOrEqual(300);

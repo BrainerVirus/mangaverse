@@ -14,8 +14,8 @@ describe('EXT-URL manifest URL policy', () => {
     ['EXT-URL-04 data:', 'data:application/json,{}', false],
     ['EXT-URL-05 .js code URL', 'https://example.com/provider.js', false],
     ['EXT-URL-06 .mjs code URL', 'https://example.com/provider.mjs', false],
-    // SEC-EXT-2: cleartext manifests are accepted (MITM can swap the manifest under review).
-    ['EXT-URL-07 http manifest (accepted, finding)', 'http://example.com/m.json', true],
+    // SEC-EXT-2 fixed: cleartext manifests are refused (a MITM cannot swap the manifest under review).
+    ['EXT-URL-07 http manifest (rejected)', 'http://example.com/m.json', false],
     ['EXT-URL-08 not a URL', 'example.com/m.json', false],
   ];
   for (const [label, url, expected] of cases) {
