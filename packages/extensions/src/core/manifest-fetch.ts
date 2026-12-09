@@ -27,8 +27,8 @@ type BoundedRead =
  * chunk and never throws.
  */
 function readBodyWithCap(response: Response, maxBytes: number): Promise<BoundedRead> {
-  const body = response.body;
-  if (body === null) {
+  const body = response.body as ReadableStream<Uint8Array> | null | undefined;
+  if (body == null || typeof body.getReader !== 'function') {
     // A synthetic Response (tests, a runtime without streams) still has text();
     // the caller re-checks the byte length on that path.
     return response.text().then(
