@@ -40,6 +40,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- on the website, provider requests refused by MangaDex are now retried through the gateway automatically when signed in.
 - pages or covers fetched on desktop could occasionally be reclaimed before being recorded, showing as missing images.
 - a spurious 'No handler registered' error when opening the reader in builds without an update feed.
 - secondary text in the Cyberpunk and Warm Paper themes now meets WCAG AA contrast.
