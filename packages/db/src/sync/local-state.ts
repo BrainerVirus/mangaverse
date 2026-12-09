@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import {
   advanceHlc,
   appSettingSyncPolicy,
+  calibratedNowMs,
   providerSettingSyncPolicy,
   type SyncCollection,
   type SyncPerFieldCollection,
@@ -52,6 +53,7 @@ const EMPTY_STATE: SyncStateRow = {
   generation: 0,
   clock: null,
   serverTimeMs: null,
+  serverOffsetMs: null,
   lastSyncedAt: null,
 };
 
@@ -74,6 +76,13 @@ export function writeSyncState(
  * Advances and persists the device HLC. Every enqueue calls this so events stay
  * monotonic across restarts and across multiple changes in one transaction. The
  * persisted value is the source of truth; the caller's `last` is only a hint.
+ *
+ * A device whose clock runs behind the server keeps editing at that wrong wall time even
+ * after a sync, because `advanceHlc` only bumps the counter past the adopted clock. The
+ * persisted server offset (server − local at the last sync) is applied here so a later
+ * edit gets a wall time near the server's, not one frozen at the sync moment (FU6). The
+ * offset is bounded by `calibratedNowMs`, and `advanceHlc` still keeps the result
+ * monotonic, so this can only move an event forward.
  */
 export function nextHlc(
   db: AppDrizzleDb,
@@ -81,7 +90,7 @@ export function nextHlc(
   now = Date.now(),
 ): { readonly hlc: string; readonly state: SyncStateRow } {
   const state = readSyncState(db, accountId);
-  const clock = advanceHlc(state.clock, now);
+  const clock = advanceHlc(state.clock, calibratedNowMs(now, state.serverOffsetMs));
   const next: SyncStateRow = { ...state, clock: clock.hlc };
   writeValue(db, stateKey(accountId), next, now);
   return { hlc: clock.hlc, state: next };
