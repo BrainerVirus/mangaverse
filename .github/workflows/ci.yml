@@ -63,8 +63,9 @@ jobs:
         run: pnpm exec turbo run test --concurrency=2 && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs
 
       - name: Gateway and script tests
-        # gateway/ is a standalone wrangler project outside the workspace, so turbo
-        # never runs its suite; without this step a gateway regression ships unseen.
+        # gateway/ is a standalone wrangler project outside the workspace, so turbo never
+        # runs its suite; without this step a broken gateway export (#501) or a sync
+        # provision script regression ships unnoticed.
         run: pnpm test:gateway && node --test scripts/sync/provision-email.test.mjs
 
   build:
