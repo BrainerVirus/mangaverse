@@ -23,6 +23,7 @@ import {
   setPersistenceErrorHandler,
   watchLocalDbForExternalChanges,
 } from '../lib/local-db.js';
+import { shouldRefetchAfterLocalDbChange } from '../lib/local-db-invalidation.js';
 import { setRouteDataDb } from '../lib/route-data.js';
 
 export type LocalDbStatus = 'loading' | 'ready' | 'error';
@@ -182,7 +183,9 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-query-cache-sync: the cross-tab snapshot handler swaps the handle; invalidating here (after the commit that closes over the new handle) is what makes observers refetch against it.
   useEffect(() => {
     if (value.status !== 'ready' || handleVersion === 0) return;
-    void queryClient.invalidateQueries();
+    // Only the queries that read the local database converge from a change; a
+    // provider-network read would refetch its own failure log back into itself.
+    void queryClient.invalidateQueries({ predicate: shouldRefetchAfterLocalDbChange });
   }, [handleVersion, queryClient, value.status]);
 
   const contextValue = useMemo<LocalDbContextValue>(

@@ -97,5 +97,6 @@ export function migrationTargetSearchQueryOptions(
     enabled: enabled && providerId !== null && trimmed.length > 0,
     staleTime: QUERY_STALE_TIMES.search,
     gcTime: QUERY_GC_TIMES.search,
+    meta: { providerNetwork: true },
   });
 }

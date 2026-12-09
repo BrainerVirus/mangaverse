@@ -51,7 +51,16 @@ export function saveFeedback(
 
 declare module '@tanstack/react-query' {
   interface Register {
-    queryMeta: { readonly feedback?: FeedbackMeta };
+    queryMeta: {
+      readonly feedback?: FeedbackMeta;
+      /**
+       * A read whose answer comes from a provider over the network, not from the local
+       * database. A local-database change must not force it to run again: it never reads
+       * the database, and a failed call writes the provider failure log, which is itself
+       * a database change — refetching it here would make the failure refeed itself.
+       */
+      readonly providerNetwork?: boolean;
+    };
     mutationMeta: { readonly feedback?: FeedbackMeta };
   }
 }

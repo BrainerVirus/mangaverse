@@ -41,6 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Discover no longer reload-loops when a provider refuses requests; failed sections now settle on one error with Retry.
 - on the website, provider requests refused by MangaDex are now retried through the gateway automatically when signed in.
 - pages or covers fetched on desktop could occasionally be reclaimed before being recorded, showing as missing images.
 - a spurious 'No handler registered' error when opening the reader in builds without an update feed.

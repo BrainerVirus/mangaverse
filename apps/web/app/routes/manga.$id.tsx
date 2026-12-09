@@ -263,6 +263,7 @@ function useMangaDetailRouteElement() {
       fetchProviderRelatedTitles(db!, activeMapping!, 'recommendations', signal),
     enabled: canLoadRelated(activeProvider, activeMapping, 'recommendations', ready),
     retry: false,
+    meta: { providerNetwork: true },
   });
 
   const relatedTitlesQuery = useQuery({
@@ -271,6 +272,7 @@ function useMangaDetailRouteElement() {
       fetchProviderRelatedTitles(db!, activeMapping!, 'relatedTitles', signal),
     enabled: canLoadRelated(activeProvider, activeMapping, 'relatedTitles', ready),
     retry: false,
+    meta: { providerNetwork: true },
   });
 
   const chapterHydrationQuery = useQuery({
@@ -281,7 +283,7 @@ function useMangaDetailRouteElement() {
       await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
       return written;
     },
-    meta: { feedback: { surface: 'inline' } },
+    meta: { feedback: { surface: 'inline' }, providerNetwork: true },
     enabled:
       canHydrateChapters(
         activeProvider,

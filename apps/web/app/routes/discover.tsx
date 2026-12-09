@@ -199,7 +199,7 @@ function useExpandedSection(
     initialPageParam: 0,
     getNextPageParam: (lastPage) =>
       lastPage.hasMore ? lastPage.offset + PROVIDER_SECTION_PAGE_SIZE : undefined,
-    meta: { feedback: { surface: 'inline' } },
+    meta: { feedback: { surface: 'inline' }, providerNetwork: true },
     // Interactive: never queue a second request behind a parked gate or timeout.
     retry: false,
     enabled:

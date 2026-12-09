@@ -117,7 +117,7 @@ export function mangaDetailRefreshQueryOptions(
     // Long enough for the page to take over what its route loader warmed, a failure included;
     // `warmMangaDetail` forgets the leftover on the next visit, so every visit checks again.
     gcTime: ROUTE_DATA_HANDOFF_GC_MS,
-    meta: { feedback: { surface: 'silent' } },
+    meta: { feedback: { surface: 'silent' }, providerNetwork: true },
   });
 }
 
