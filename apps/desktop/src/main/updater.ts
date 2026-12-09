@@ -125,11 +125,23 @@ export function registerAutoUpdate(options: RegisterAutoUpdateOptions): AutoUpda
   if (!enabled) {
     log('disabled (not a packaged build with a publish feed)');
     ipc.handle(PLATFORM_IPC.UPDATE_CHECK_NOW, (event) => guard(event) ?? ok(state.get()));
+    // The renderer reports reading state whenever a chapter opens, whatever the update
+    // state (#476): with no update to hold back the signal is a validated no-op, never a
+    // missing handler.
+    ipc.handle(PLATFORM_IPC.UPDATE_SET_READER_ACTIVE, (event, active: unknown) => {
+      const denied = guard(event);
+      if (denied !== null) return denied;
+      if (typeof active !== 'boolean') {
+        return err(platformUnexpected('Invalid reader-active payload.'));
+      }
+      return ok(undefined);
+    });
     return {
       enabled: false,
       stop: () => {
         ipc.removeHandler(PLATFORM_IPC.UPDATE_GET_STATE);
         ipc.removeHandler(PLATFORM_IPC.UPDATE_CHECK_NOW);
+        ipc.removeHandler(PLATFORM_IPC.UPDATE_SET_READER_ACTIVE);
       },
     };
   }

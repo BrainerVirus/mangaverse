@@ -39,6 +39,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- a spurious 'No handler registered' error when opening the reader in builds without an update feed.
 - secondary text in the Cyberpunk and Warm Paper themes now meets WCAG AA contrast.
 - a nested Select in the command palette closes on the first Escape without closing the palette.
 - Title settings can be reset from the quick panel again, and the phone back pill leads with the
