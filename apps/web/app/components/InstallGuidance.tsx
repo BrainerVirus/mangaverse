@@ -3,6 +3,7 @@ import { Alert, AlertDescription, AlertTitle, Button } from '@app/design-system'
 import {
   dismissInstallGuidance,
   getInstallGuidance,
+  getServerInstallGuidance,
   promptInstall,
   subscribeToInstallGuidance,
 } from '../lib/install-guidance.js';
@@ -16,7 +17,7 @@ export function InstallGuidance() {
   const { kind, dismissed } = useSyncExternalStore(
     subscribeToInstallGuidance,
     getInstallGuidance,
-    getInstallGuidance,
+    getServerInstallGuidance,
   );
   if (dismissed || kind === 'none') return null;
 

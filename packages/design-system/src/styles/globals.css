@@ -294,12 +294,15 @@
   #root {
     isolation: isolate;
     min-height: 100vh;
-    min-height: 100dvh;
+    min-height: 100svh;
   }
 
-  /* The shell fills the visible viewport so mobile browser chrome cannot hide the bottom nav;
-     the 100vh line is the fallback for engines without `dvh`. Its background still paints under
-     the notch; the padded content box keeps the rail and main inside the safe area. */
+  /* The shell fills the small viewport: the height with Safari's toolbar and URL pill
+     present. `dvh` followed the dynamic chrome and moved the shell (and everything
+     anchored to it) while a sheet's scroll lock released, which the owner saw as a
+     full-page flicker after closing the More sheet (#485). The 100vh line is the
+     fallback for engines without `svh`. The background still paints under the bars;
+     the padded content box keeps the rail and main inside the safe area. */
   /* The desktop's app-drawn title bar (TitleBar.tsx) is fixed at the top; the shell and the reader
      start below it. The heights are `TITLE_BAR_HEIGHTS` in @app/platform (macOS 28px, Windows and
      Linux 32px, the native title bar's thickness), so they stay in CSS pixels. Without the strip (the web
@@ -319,7 +322,7 @@
 
   [data-app-shell] {
     height: 100vh;
-    height: 100dvh;
+    height: 100svh;
     padding-block-start: calc(env(safe-area-inset-top) + var(--title-bar-height));
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
@@ -1093,4 +1096,15 @@
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+}
+
+/* #485 — the phone tab bar sits flush like a native tab bar: square bottom corners
+   and the glass background reaching left, right and bottom edges. `GlassSurface`
+   always adds `rounded-glass` and cn does not merge `rounded-none` away, so this
+   unlayered rule (higher than the utilities layer) squares the corners reliably and
+   draws the one top hairline. The bar's `edge={false}` keeps GlassSurface's own
+   all-round hairline off. */
+[data-mobile-bottom-nav] {
+  border-radius: 0;
+  border-top: 1px solid var(--glass-edge);
 }

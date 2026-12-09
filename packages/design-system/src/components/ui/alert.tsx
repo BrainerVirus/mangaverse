@@ -22,7 +22,10 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
             // 4.5:1 on the alert's own tinted fill; `--destructive` stays on the
             // solid badge and the 40% border.
             'border-destructive/40 bg-destructive/10 [&>svg]:text-destructive-glass [&_[data-alert-title]]:text-destructive-glass'
-          : '[&>svg]:text-muted-foreground',
+          : // DESIGN §3.1 content surface: a solid fill, so a notice stays readable
+            // over the page wash and over content scrolling under it. The old
+            // default was transparent and its text was illegible on a phone.
+            'border-border bg-surface [&>svg]:text-muted-foreground',
         className,
       )}
       {...props}

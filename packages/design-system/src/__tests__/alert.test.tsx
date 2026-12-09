@@ -46,6 +46,20 @@ describe('Alert', () => {
     expect(alert?.className).toContain('[&>svg]:absolute');
   });
 
+  it('Given a default alert, Then it paints a solid content surface so its copy stays readable over scrolling content', () => {
+    render(
+      <Alert>
+        <AlertTitle>Install MangaVerse</AlertTitle>
+        <AlertDescription>Install the app for steadier local storage.</AlertDescription>
+      </Alert>,
+    );
+
+    const alert = document.querySelector('[data-alert]');
+    // A transparent default made the sticky shell notice unreadable over content (#485).
+    expect(alert?.className).toContain('bg-surface');
+    expect(alert?.className).toContain('border-border');
+  });
+
   it('Given an alert title, Then it is a level-3 heading that does not skip levels', () => {
     render(
       <Alert>

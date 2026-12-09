@@ -30,12 +30,13 @@ vi.mock('@app/design-system', () => ({
     children,
     level,
     className,
+    ...props
   }: {
     children: React.ReactNode;
     level: string;
     className?: string;
   }) => (
-    <div data-glass-tier={level} className={`glass-${level} ${className ?? ''}`}>
+    <div data-glass-tier={level} className={`glass-${level} ${className ?? ''}`} {...props}>
       {children}
     </div>
   ),
@@ -103,7 +104,7 @@ describe('MobileBottomNav', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile' });
     const { MobileBottomNav } = await import('../shell/MobileBottomNav.js');
     const html = renderWithProviders(<MobileBottomNav />);
-    expect(html).toContain('fixed bottom-0');
+    expect(html).toContain('absolute bottom-0');
     expect(html).toContain('min-h-14');
   });
 
@@ -117,11 +118,14 @@ describe('MobileBottomNav', () => {
     expect(html).not.toContain('px-3 py-1.5');
   });
 
-  it('renders the bottom navigation as thick glass', async () => {
+  it('Given the bottom bar, Then it uses the thick glass tier, tagged flush', async () => {
     const { MobileBottomNav } = await import('../shell/MobileBottomNav.js');
     const html = renderWithProviders(<MobileBottomNav />);
 
+    expect(html).toContain('data-mobile-bottom-nav');
     expect(html).toContain('data-glass-tier="thick"');
     expect(html).toContain('glass-thick');
+    // The theme's unlayered [data-mobile-bottom-nav] rule squares the corners.
+    expect(html).toContain('absolute bottom-0');
   });
 });

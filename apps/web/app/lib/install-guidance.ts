@@ -19,6 +19,16 @@ const DISMISS_KEY = 'mangaverse.install-guidance.dismissed';
 const listeners = new Set<() => void>();
 let deferred: BeforeInstallPromptEvent | null = null;
 
+/**
+ * The state the server renders and hydration must agree on. `navigator.userAgent`
+ * and localStorage are browser facts: reading them while this module is imported
+ * (as the first version did) made the client's first render differ from the
+ * server's tree, so React threw #418 and discarded the SSR output (#485).
+ */
+const SERVER_STATE: InstallGuidanceState = { kind: 'none', dismissed: false };
+let state: InstallGuidanceState = SERVER_STATE;
+let resolved = false;
+
 function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   if (window.matchMedia?.('(display-mode: standalone)').matches === true) return true;
@@ -37,16 +47,21 @@ function wasDismissed(): boolean {
   return globalThis.localStorage?.getItem?.(DISMISS_KEY) === '1';
 }
 
-function initialKind(): GuidanceKind {
-  if (typeof window === 'undefined') return 'none';
-  if (isStandalone()) return 'none';
-  return isIos() ? 'ios' : 'none';
-}
+/** The browser-only facts, read after hydration has committed. */
+function resolveIfNeeded(): void {
+  if (resolved || typeof window === 'undefined') return;
+  resolved = true;
 
-let state: InstallGuidanceState = {
-  kind: initialKind(),
-  dismissed: wasDismissed(),
-};
+  const dismissed = wasDismissed();
+  const kind: GuidanceKind = (() => {
+    if (isStandalone()) return 'none';
+    if (isIos()) return 'ios';
+    return deferred !== null ? 'prompt' : 'none';
+  })();
+
+  state = { kind, dismissed };
+  emit();
+}
 
 function emit(): void {
   for (const listener of [...listeners]) listener();
@@ -56,7 +71,15 @@ export function getInstallGuidance(): InstallGuidanceState {
   return state;
 }
 
+/** The stable tree both the server render and hydration read. */
+export function getServerInstallGuidance(): InstallGuidanceState {
+  return SERVER_STATE;
+}
+
 export function subscribeToInstallGuidance(listener: () => void): () => void {
+  // React subscribes in an effect after hydration, so this is the first point
+  // where the browser facts can safely change the rendered tree.
+  resolveIfNeeded();
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -93,6 +116,8 @@ export function startInstallGuidance(): void {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferred = event as BeforeInstallPromptEvent;
+    // Before hydration the deferred event is enough; resolveIfNeeded applies it.
+    if (!resolved) return;
     if (!state.dismissed && state.kind === 'none' && !isStandalone()) {
       state = { ...state, kind: 'prompt' };
       emit();
