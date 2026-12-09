@@ -31,8 +31,20 @@ export interface BrowserDataHostClient extends DataHostClient {
 
 const LOCK_NAME = 'mangaverse.browser-data-host';
 const CHANNEL_NAME = 'mangaverse.browser-data-host.channel';
+const PROBE_DIRECTORY = 'mangaverse-probe';
+const PROBE_FILE = 'probe';
 const PING_KEY = 'mangaverse.local-db.version';
 const REQUEST_TIMEOUT_MS = 30_000;
+
+/** A retryable failure to open the Worker host after the lock was taken (F3). */
+export class BrowserDataHostError extends Error {
+  readonly retryable = true;
+
+  constructor(message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = 'BrowserDataHostError';
+  }
+}
 
 /** The parts of the API this module feature-detects; exported for the fallback unit test. */
 export interface BrowserHostCapabilities {
@@ -90,14 +102,45 @@ interface BrowserLockManager {
   ): Promise<T>;
 }
 
+export type { BrowserLockManager };
+
 function lockManager(): BrowserLockManager | undefined {
   const locks = (globalThis.navigator as Navigator & { locks?: BrowserLockManager }).locks;
   return typeof locks?.request === 'function' ? locks : undefined;
 }
 
+/**
+ * Probes OPFS write access before any tab takes the lock (F3). Every tab runs the same
+ * probe, so a browser without usable OPFS lands all of them on the IndexedDB fallback
+ * instead of one tab failing into IDB while the others relay into a dead channel.
+ */
+export async function probeBrowserDataHostSupport(): Promise<boolean> {
+  if (!detectBrowserHostSupport()) return false;
+  const storage = (globalThis.navigator as Navigator | undefined)?.storage;
+  if (storage?.getDirectory === undefined) return false;
+  // A per-tab directory: two tabs probing at once must not remove each other's file.
+  const probeDirectory =
+    typeof crypto?.randomUUID === 'function'
+      ? `${PROBE_DIRECTORY}-${crypto.randomUUID()}`
+      : `${PROBE_DIRECTORY}-${Math.random().toString(36).slice(2)}`;
+  return storage
+    .getDirectory()
+    .then(async (root) => {
+      const directory = await root.getDirectoryHandle(probeDirectory, { create: true });
+      const file = await directory.getFileHandle(PROBE_FILE, { create: true });
+      if (typeof file.createWritable !== 'function') return false;
+      const writable = await file.createWritable();
+      await writable.write(new ArrayBuffer(1));
+      await writable.close();
+      await root.removeEntry(probeDirectory, { recursive: true }).catch(() => undefined);
+      return true;
+    })
+    .catch(() => false);
+}
+
 type Listener = () => void;
 
-interface Backend {
+export interface BrowserDataHostBackend {
   request(request: BrowserHostRequest): Promise<BrowserHostReply>;
   dispose(): void;
 }
@@ -136,7 +179,7 @@ function createOwnerBackend(
   tabId: string,
   onChange: () => void,
   onExternalChange: () => void,
-): Backend {
+): BrowserDataHostBackend {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
     name: 'mangaverse-data-host',
@@ -250,7 +293,7 @@ function createRemoteBackend(
   tabId: string,
   onChange: () => void,
   onExternalChange: () => void,
-): Backend {
+): BrowserDataHostBackend {
   const channel = new BroadcastChannel(CHANNEL_NAME);
   let nextId = 1;
   const pending = new Map<number, (reply: BrowserHostReply) => void>();
@@ -339,7 +382,7 @@ async function startOwner(
   tabId: string,
   onChange: () => void,
   onExternalChange: () => void,
-): Promise<Backend> {
+): Promise<BrowserDataHostBackend> {
   let lastError: unknown = new Error('The browser data host did not start.');
   // A reloading owner can release the tab lock before its Worker's OPFS handle closes;
   // the new owner retries until the old handle is gone.
@@ -359,7 +402,7 @@ async function attemptOwner(
   tabId: string,
   onChange: () => void,
   onExternalChange: () => void,
-): Promise<Backend> {
+): Promise<BrowserDataHostBackend> {
   const backend = createOwnerBackend(tabId, onChange, onExternalChange);
   const statusReply = await backend.request({ kind: 'status', id: 0 }).catch((error: unknown) => {
     backend.dispose();
@@ -385,8 +428,9 @@ async function attemptOwner(
 function createFacade(): InstallableClient {
   const changeListeners = new Set<(event: DataHostChangeEvent) => void>();
   const externalListeners = new Set<Listener>();
-  let backend: Backend | null = null;
+  let backend: BrowserDataHostBackend | null = null;
   let owner = false;
+  let fatal: Error | null = null;
 
   const emitChange = () => {
     for (const listener of [...changeListeners]) listener({ kind: 'resync' });
@@ -394,16 +438,26 @@ function createFacade(): InstallableClient {
   const emitExternal = () => {
     for (const listener of [...externalListeners]) listener();
   };
-  const install = (next: Backend, isOwner: boolean) => {
+  const install = (next: BrowserDataHostBackend, isOwner: boolean) => {
     backend?.dispose();
     backend = next;
     owner = isOwner;
+    fatal = null;
     // Diagnostics/E2E only: which role this tab holds. A takeover flips it to `owner`.
     (globalThis as { __mangaverseDataHost?: 'owner' | 'relay' | undefined }).__mangaverseDataHost =
       isOwner ? 'owner' : 'relay';
   };
 
   const dispatch = async (request: BrowserHostRequest): Promise<AppResult<unknown>> => {
+    if (fatal !== null) {
+      return err(
+        createAppError({
+          code: 'data-host.unavailable',
+          message: fatal.message,
+          retryable: true,
+        }),
+      );
+    }
     if (backend === null) {
       return err(
         createAppError({ code: 'data-host.unavailable', message: 'The data host is not ready.' }),
@@ -463,6 +517,7 @@ function createFacade(): InstallableClient {
     dispose: () => {
       backend?.dispose();
       backend = null;
+      fatal = null;
       changeListeners.clear();
       externalListeners.clear();
       (
@@ -472,24 +527,67 @@ function createFacade(): InstallableClient {
     __install: install,
     __emitResync: emitChange,
     __emitExternal: emitExternal,
+    __fail: (error: unknown) => {
+      backend?.dispose();
+      backend = null;
+      fatal =
+        error instanceof BrowserDataHostError
+          ? error
+          : new BrowserDataHostError(
+              'The local library could not be opened. Retry to try again.',
+              error,
+            );
+      emitExternal();
+    },
   };
 
   return client;
 }
 
 interface InstallableClient extends BrowserDataHostClient {
-  __install: (next: Backend, isOwner: boolean) => void;
+  __install: (next: BrowserDataHostBackend, isOwner: boolean) => void;
   __emitResync: () => void;
   __emitExternal: () => void;
+  __fail: (error: unknown) => void;
 }
 
+export interface BrowserDataHostOptions {
+  /** Runs before any lock is taken; all tabs must get the same answer (F3). */
+  readonly probe?: () => Promise<boolean>;
+  readonly locks?: () => BrowserLockManager | undefined;
+  readonly startOwner?: (
+    tabId: string,
+    onChange: () => void,
+    onExternalChange: () => void,
+  ) => Promise<BrowserDataHostBackend>;
+  readonly createRelay?: (
+    tabId: string,
+    onChange: () => void,
+    onExternalChange: () => void,
+  ) => BrowserDataHostBackend;
+}
+
+type Election =
+  | { readonly kind: 'owner'; readonly backend: BrowserDataHostBackend }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'failed'; readonly error: unknown };
+
 /**
- * Mounts the owner Worker or the relay. Returns `null` when the browser lacks a
- * capability, which keeps today's main-thread sql.js + IndexedDB path.
+ * Mounts the owner Worker or the relay. Returns `null` when the pre-lock OPFS probe
+ * fails, which keeps today's main-thread sql.js + IndexedDB path for every tab. Once the
+ * lock is held, an open failure releases it and surfaces a retryable error instead of
+ * silently falling back to the stale IndexedDB import in one tab only (F3).
  */
-export async function createBrowserDataHost(): Promise<BrowserDataHostClient | null> {
-  if (!detectBrowserHostSupport()) return null;
-  const locks = lockManager();
+export async function createBrowserDataHost(
+  options: BrowserDataHostOptions = {},
+): Promise<BrowserDataHostClient | null> {
+  const probe = options.probe ?? probeBrowserDataHostSupport;
+  const locksOf = options.locks ?? lockManager;
+  const start = options.startOwner ?? startOwner;
+  const relay = options.createRelay ?? createRemoteBackend;
+
+  if (!(await probe())) return null;
+  const locks = locksOf();
   if (locks === undefined) return null;
 
   const tabId =
@@ -500,39 +598,57 @@ export async function createBrowserDataHost(): Promise<BrowserDataHostClient | n
   const onChange = () => client.__emitResync();
   const onExternalChange = () => client.__emitExternal();
 
-  const acquired = await new Promise<boolean>((resolve) => {
+  const election = await new Promise<Election>((resolve) => {
     void locks.request(LOCK_NAME, { mode: 'exclusive', ifAvailable: true }, (lock) => {
       if (lock === null) {
-        resolve(false);
+        resolve({ kind: 'busy' });
         return;
       }
-      resolve(true);
-      // Hold the lock for this tab's lifetime; the browser releases it on close/crash.
-      return new Promise<void>(() => {});
+      return Promise.resolve()
+        .then(() => start(tabId, onChange, onExternalChange))
+        .then(
+          (backend) => {
+            resolve({ kind: 'owner', backend });
+            // Hold the lock for this tab's lifetime; the browser releases it on close.
+            return new Promise<void>(() => {});
+          },
+          (error: unknown) => {
+            // Returning releases the lock so another tab can try or fall back cleanly.
+            resolve({ kind: 'failed', error });
+          },
+        );
     });
   });
 
-  if (acquired) {
-    const started = await startOwner(tabId, onChange, onExternalChange).catch(() => null);
-    if (started === null) {
-      client.dispose();
-      return null;
-    }
-    client.__install(started, true);
+  if (election.kind === 'failed') {
+    client.dispose();
+    throw new BrowserDataHostError(
+      'The local library could not be opened. Retry to try again.',
+      election.error,
+    );
+  }
+  if (election.kind === 'owner') {
+    client.__install(election.backend, true);
     return client;
   }
 
   // Another tab owns it: relay now, and take over when the owner closes.
-  client.__install(createRemoteBackend(tabId, onChange, onExternalChange), false);
-  void locks.request(LOCK_NAME, { mode: 'exclusive' }, async () => {
-    const started = await startOwner(tabId, onChange, onExternalChange).catch(() => null);
-    if (started !== null) {
-      client.__install(started, true);
-      client.__emitResync();
-      client.__emitExternal();
-    }
-    // Keep relaying if the takeover cannot open OPFS; the next tab will try.
-    return new Promise<void>(() => {});
-  });
+  client.__install(relay(tabId, onChange, onExternalChange), false);
+  void locks.request(LOCK_NAME, { mode: 'exclusive' }, () =>
+    Promise.resolve()
+      .then(() => start(tabId, onChange, onExternalChange))
+      .then(
+        (backend) => {
+          client.__install(backend, true);
+          client.__emitResync();
+          client.__emitExternal();
+          return new Promise<void>(() => {});
+        },
+        (error: unknown) => {
+          // Release the lock and stop relaying into a dead channel instead of timing out.
+          client.__fail(error);
+        },
+      ),
+  );
   return client;
 }
