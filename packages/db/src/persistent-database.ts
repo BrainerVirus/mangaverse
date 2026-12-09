@@ -1,5 +1,5 @@
 import type { Database, SqlJsStatic } from 'sql.js';
-import { createDrizzleFromSqlJs, registerSqlJsFunctions } from './client.js';
+import { createDrizzleFromSqlJs } from './client.js';
 import type { AppDrizzleDb } from './adapter.js';
 import {
   migrateDatabaseFromBundled,
@@ -77,10 +77,11 @@ export async function openPersistentDatabase(
   const { store, sqlModule, migrations, onMutation } = input;
 
   /**
-   * `sql.js` `export()` detaches the update hook and resets `PRAGMA
-   * foreign_keys`; every export and every stored-bytes open must re-establish
-   * both, or later writes run without FK enforcement and without scheduling
-   * durable flushes.
+   * A stored-bytes open needs the update hook and `PRAGMA foreign_keys`
+   * re-established, or later writes run without FK enforcement and without
+   * scheduling durable flushes. `sql.js` >=1.15.2 `export()` snapshots through
+   * SQLite's backup API and keeps the connection open, preserving both, so a
+   * flush no longer re-runs this.
    */
   const enforceConnectionInvariants = (rawDb: Database): void => {
     rawDb.run('PRAGMA foreign_keys = ON');
@@ -114,12 +115,10 @@ export async function openPersistentDatabase(
     db: createDrizzleFromSqlJs(raw),
     quarantinedBytes,
     flush: async (): Promise<FlushResult> => {
+      // sql.js >=1.15.2 `export()` snapshots through SQLite's backup API and keeps
+      // the connection open, so registered functions, the update hook and PRAGMAs
+      // survive it; nothing needs re-establishing here.
       const bytes = session.raw.export();
-      // sql.js `export()` closes and reopens the handle, dropping every JS-backed
-      // function; the title folds must be registered again or title sort/search and
-      // the overview fail after the first flush.
-      registerSqlJsFunctions(session.raw);
-      enforceConnectionInvariants(session.raw);
       const committed = await store.write(bytes, baseVersion);
       if (committed !== null) {
         baseVersion = committed.version;
