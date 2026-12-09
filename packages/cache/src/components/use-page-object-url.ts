@@ -36,6 +36,29 @@ interface PageLoadState {
   reported: boolean;
 }
 
+/**
+ * Page-load failures that outlive a page box. Paged reading unmounts the page that
+ * scrolls out of view; a later remount must show the same failure alert and wait for
+ * Retry instead of silently re-fetching. The Worker host's async cache read made that
+ * remount re-fetch deterministic, which is why the alert vanished (the PR #467 reader
+ * regression). Successful loads and Retry clear the entry, and the map is bounded.
+ */
+const PAGE_FAILURE_LIMIT = 256;
+const failedPages = new Map<string, true>();
+
+function rememberPageFailure(key: string): void {
+  failedPages.set(key, true);
+  while (failedPages.size > PAGE_FAILURE_LIMIT) {
+    const oldest = failedPages.keys().next().value;
+    if (oldest === undefined) break;
+    failedPages.delete(oldest);
+  }
+}
+
+function forgetPageFailure(key: string): void {
+  failedPages.delete(key);
+}
+
 /** Builds at most one metric per load attempt; retries reset the state. */
 function takePageMetric(
   state: PageLoadState,
@@ -63,17 +86,19 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   readonly reportFailed: () => void;
 } {
   const context = input.context;
+  const requestKey = `${String(input.providerId)}\u0000${String(input.mangaId)}\u0000${String(input.chapterId)}\u0000${String(input.pageIndex)}\u0000${input.remoteUrl}\u0000${input.retention}\u0000${String(input.maxDisplayEdge)}`;
+  // The ref is what the fetch effect reads; the state only paints the alert. Keeping
+  // them separate stops a failed attempt from re-running the effect into a retry loop.
+  const failedRef = useRef(failedPages.has(requestKey));
   const [src, setSrc] = useState<string | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(failedRef.current);
   const [attempt, setAttempt] = useState(0);
-  const failedRef = useRef(false);
   const loadRef = useRef<PageLoadState>({
     startedAt: 0,
     fromCache: false,
     byteSize: 0,
     reported: false,
   });
-  const requestKey = `${String(input.providerId)}\u0000${String(input.mangaId)}\u0000${String(input.chapterId)}\u0000${String(input.pageIndex)}\u0000${input.remoteUrl}\u0000${input.retention}\u0000${String(input.maxDisplayEdge)}`;
   const [resetKey, setResetKey] = useState<{ readonly context: unknown; readonly request: string }>(
     {
       context,
@@ -82,7 +107,8 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   );
   if (resetKey.context !== context || resetKey.request !== requestKey) {
     setResetKey({ context, request: requestKey });
-    setFailed(false);
+    failedRef.current = failedPages.has(requestKey);
+    setFailed(failedRef.current);
   }
 
   const emitFailure = useEffectEvent(() => {
@@ -93,8 +119,27 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: resolving the page blob is an IndexedDB + network call keyed by props, with cancellation on cleanup; no event or derived value can start it
   useEffect(() => {
     if (context === null) return;
-
     let cancelled = false;
+
+    const recoverOnline = () => {
+      if (cancelled || !failedRef.current) return;
+      failedRef.current = false;
+      forgetPageFailure(requestKey);
+      setFailed(false);
+      setSrc(undefined);
+      setAttempt((current) => current + 1);
+    };
+    window.addEventListener('online', recoverOnline);
+
+    // A remembered failure waits for an explicit Retry (or the online event), so a
+    // page that scrolls out of view and remounts cannot silently re-fetch.
+    if (failedRef.current) {
+      return () => {
+        cancelled = true;
+        window.removeEventListener('online', recoverOnline);
+      };
+    }
+
     loadRef.current = {
       startedAt: performance.now(),
       fromCache: false,
@@ -108,14 +153,6 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     const isRetry = attempt > 0 && navigator.onLine;
     let release: (() => void) | undefined;
 
-    const recoverOnline = () => {
-      if (cancelled || !failedRef.current) return;
-      failedRef.current = false;
-      setFailed(false);
-      setSrc(undefined);
-      setAttempt((current) => current + 1);
-    };
-    window.addEventListener('online', recoverOnline);
     void (async () => {
       const pageInput: RegistryPageObjectUrlInput = {
         db: context.db,
@@ -142,6 +179,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
 
       if (result === undefined) {
         failedRef.current = true;
+        rememberPageFailure(requestKey);
         setFailed(true);
         setSrc(undefined);
         emitFailure();
@@ -156,12 +194,15 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
             void releasePageObjectUrl(pageInput);
           };
 
+      forgetPageFailure(requestKey);
+      failedRef.current = false;
       loadRef.current.fromCache = result.fromCache;
       loadRef.current.byteSize = result.byteSize;
       setSrc(result.objectUrl);
     })().catch(() => {
       if (!cancelled) {
         failedRef.current = true;
+        rememberPageFailure(requestKey);
         setFailed(true);
         setSrc(undefined);
         emitFailure();
@@ -177,6 +218,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   }, [
     attempt,
     context,
+    requestKey,
     input.chapterId,
     input.mangaId,
     input.maxDisplayEdge,
@@ -191,16 +233,20 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     failed,
     retry: () => {
       failedRef.current = false;
+      forgetPageFailure(requestKey);
       setFailed(false);
       setSrc(undefined);
       setAttempt((value) => value + 1);
     },
     reportLoaded: () => {
+      failedRef.current = false;
+      forgetPageFailure(requestKey);
       const metric = takePageMetric(loadRef.current, 'loaded');
       if (metric !== undefined) input.onMetric?.(metric);
     },
     reportFailed: () => {
       failedRef.current = true;
+      rememberPageFailure(requestKey);
       setFailed(true);
       const metric = takePageMetric(loadRef.current, 'failed');
       if (metric !== undefined) input.onMetric?.(metric);
