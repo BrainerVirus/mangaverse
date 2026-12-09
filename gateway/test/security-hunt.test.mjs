@@ -1,8 +1,8 @@
 /**
  * Security hunt probes (#501). Every case here is one registry row in
  * docs/security-audit.md (ids GW-*). The assertions pin the behaviour observed
- * on 2026-12-09; an open finding's repro is `skip`ped with its `SEC-*` id in the
- * reason and stays runnable via SECURITY_HUNT_OPEN_FINDINGS=1.
+ * on 2026-12-09; an open finding's repro was `skip`ped until its fix landed and
+ * is now a required assertion (e.g. GW-JWT-27 / SEC-GW-1, fixed in #516).
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -26,9 +26,6 @@ import {
 import { createGateway } from "../src/gateway.ts";
 
 const MANGADEX = "https://api.mangadex.org/manga";
-
-/** Open-finding repros stay `skip`ped in CI; set this to run them and watch them fail. */
-const RUN_OPEN_FINDINGS = process.env.SECURITY_HUNT_OPEN_FINDINGS === "1";
 
 /** [id, raw URL, expected: "refused:<reason>" | "allow" | "deny"] */
 const URL_CASES = [
@@ -262,55 +259,59 @@ test("GW-JWT-26 a not-invited answer is cached per user for 30s, then re-asked",
 });
 
 /**
- * GW-JWT-27 / SEC-GW-1 (open finding, medium): `keyFor()` caches the imported
- * CryptoKey per `kid` forever, so a signing key removed from the project JWKS
- * (rotation, or response to a compromise) keeps verifying for the isolate's
- * lifetime and a stolen key is never actually revoked.
+ * GW-JWT-27 / SEC-GW-1 (closed in #516): the imported CryptoKey used to be cached
+ * per `kid` forever, so a signing key removed from the project JWKS (rotation, or
+ * response to a compromise) kept verifying for the isolate's lifetime and a stolen
+ * key was never actually revoked.
  *
- * Repro below: mint with key pair A (kid `kA`) and take a 200; swap the JWKS the
- * verifier fetches to pair B (as a rotation/revocation does); advance past the
- * 5-minute JWKS cache so the next token refreshes it; mint a pair-B token to force
- * that refresh; replay the pair-A token. Expected after the fix: 401, because `kA`
- * is no longer published. Observed today: 200, so the assertion fails.
+ * The key cache now carries the `at` of the JWKS response that produced each key,
+ * the same TTL/clock as the JWKS document (`deps.now()` / JWKS_CACHE_MS), so it is
+ * re-imported from a fresh fetch once that document expires.
  *
- * The case is `skip`ed (not `todo`) so the suite exits 0 on every Node version — a
- * throwing `todo` body can still fail the run. It stays runnable on demand:
- * `SECURITY_HUNT_OPEN_FINDINGS=1 node --test gateway/test/security-hunt.test.mjs`.
- * A `SEC-GW-1` fix flips it to a required assertion (drop `skip`), as
- * docs/security-audit.md's follow-up list says.
+ * Repro: mint with pair A (kid `kA`) and take a 200; a second token must not trigger
+ * another JWKS fetch; swap the served JWKS to pair B (as rotation/revocation does);
+ * advance past the 5-minute TTL; mint a pair-B token to force the refresh; replay
+ * the pair-A token. It is refused with 401 because `kA` is no longer published.
  */
-test(
-  "GW-JWT-27 [SEC-GW-1 open] a signing key removed from the JWKS stops verifying",
-  {
-    skip: RUN_OPEN_FINDINGS
-      ? false
-      : "SEC-GW-1 open: keyFor() caches CryptoKey per kid forever (gateway/src/auth.ts:164-166)",
-  },
-  async () => {
-    const keysA = await createKeys("kA");
-    const keysB = await createKeys("kB");
-    let jwks = keysA.jwks;
-    const clock = createClock();
-    const fetchImpl = async (input) => {
-      const url = String(input.url ?? input);
-      if (url.endsWith("jwks.json")) return new Response(JSON.stringify({ keys: jwks }));
-      if (url.includes("/rest/v1/accounts"))
-        return new Response(JSON.stringify([{ user_id: USER_ID }]));
-      return new Response("ok");
-    };
-    const gateway = createGateway(
-      { SUPABASE_URL: SUPABASE, SUPABASE_ANON_KEY: "k" },
-      { fetchImpl, now: clock.now },
-    );
-    const exp = Math.floor(clock.now() / 1000) + 3600;
-    const revoked = await mintToken(keysA, { kid: "kA", exp });
-    assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 200);
-    jwks = keysB.jwks; // the project rotated and revoked kA
-    clock.advance(6 * 60_000); // past the 5-minute JWKS cache
-    await gateway.handle(targetRequest(MANGADEX, await mintToken(keysB, { kid: "kB", exp })));
-    assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 401);
-  },
-);
+test("GW-JWT-27 a signing key removed from the JWKS stops verifying after the TTL", async () => {
+  const keysA = await createKeys("kA");
+  const keysB = await createKeys("kB");
+  let jwks = keysA.jwks;
+  let jwksFetches = 0;
+  const clock = createClock();
+  const fetchImpl = async (input) => {
+    const url = String(input.url ?? input);
+    if (url.endsWith("jwks.json")) {
+      jwksFetches += 1;
+      return new Response(JSON.stringify({ keys: jwks }));
+    }
+    if (url.includes("/rest/v1/accounts"))
+      return new Response(JSON.stringify([{ user_id: USER_ID }]));
+    return new Response("ok");
+  };
+  const gateway = createGateway(
+    { SUPABASE_URL: SUPABASE, SUPABASE_ANON_KEY: "k" },
+    { fetchImpl, now: clock.now },
+  );
+  const exp = Math.floor(clock.now() / 1000) + 3600;
+  const revoked = await mintToken(keysA, { kid: "kA", exp });
+  // kA verifies while its JWKS document is fresh, and a repeat does not refetch it.
+  assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 200);
+  assert.equal(jwksFetches, 1);
+  assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 200);
+  assert.equal(jwksFetches, 1, "a cached key must not trigger another JWKS fetch within the TTL");
+
+  jwks = keysB.jwks; // the project rotated and revoked kA
+  clock.advance(6 * 60_000); // past the 5-minute JWKS cache
+  assert.equal(
+    (await gateway.handle(targetRequest(MANGADEX, await mintToken(keysB, { kid: "kB", exp }))))
+      .status,
+    200,
+  );
+  assert.equal(jwksFetches, 2, "the expired JWKS is refreshed exactly once");
+  // Replaying the pair-A token now sees a fresh JWKS that no longer lists kA -> 401.
+  assert.equal((await gateway.handle(targetRequest(MANGADEX, revoked))).status, 401);
+});
 
 // --- Gateway behaviour --------------------------------------------------------
 
