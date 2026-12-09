@@ -18,6 +18,10 @@ and may only be declared, never blanket-ignored).
 | `firefox`         | Firefox (desktop)           | 1280×720                                        | `challenge-smoke.spec.ts`   |
 | `firefox-mobile`  | Firefox with phone viewport | 390×844, touch (no `isMobile` in Firefox)       | `challenge-smoke.spec.ts`   |
 
+CI installs Chromium, WebKit and Firefox before the shards (`ci.yml`), so all
+five projects above run there; locally the three engines come from
+`pnpm exec playwright install webkit firefox`.
+
 ### WebKit/Firefox limits (proven in this sweep)
 
 - Playwright WebKit cannot open an OPFS sync access handle inside a Worker on
@@ -51,6 +55,25 @@ and may only be declared, never blanket-ignored).
 | ------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Focus/visibility churn refetch loop (#491) | 125 provider requests in the churn (first sweep probe)                 | chromium and chromium-mobile: 5 requests on first visit, 5 on reload, **0** during 12 churn rounds and 20 s idle; error survives                                                            | `challenge-loop`: churn adds 0 requests, error stays visible |
 | iOS install guidance card (#490)           | floating rounded card, 226 px tall at 390, long storage-mechanics copy | flush strip on all five projects: 0 px radius, left 0 / right = viewport, one action row, 13 px under actions; height 148 px at 390 and 172 px at 320 (touch), 140/164 px (desktop pointer) | `challenge-smoke` iOS guidance: geometry at 390 and 320      |
+
+## Full runs at HEAD
+
+Every run is the production build served by `node .output/server/index.mjs`,
+one worker, all five projects, with the E2E Supabase/gateway env baked in at
+build time (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GATEWAY_URL`) and passed to the
+server.
+
+| Run                                                    | Result               | Notes                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ffae4bab`, 30.6 min                                   | 344 passed, 2 failed | The two failures are the `manga-card-geometry` detector false positive above.                                                                                                                                                                                    |
+| `c67a8435`, 39.7 min                                   | 338 passed, 8 failed | Two are the same detector. The other six (4 sync, 2 gateway) hit the no-`Email` sign-in form: the served bundle was the turbo cache restore without the env vars (`#499` trap), made by a repo check after the explicit build. The six are not product failures. |
+| same six, after an env-explicit rebuild (`--force`)    | 7 passed (54.2 s)    | `challenge-sync` ×2, `gateway-routing` ×3, `sync-signin` ×2: green with the env in the bundle, so the six above are environment, not product.                                                                                                                    |
+| `c67a8435`, env bundle, second full attempt            | aborted at 86/346    | The shared server was killed externally (`ERR_CONNECTION_REFUSED` on 5185, no server stderr); other agents' servers were live on this host. Not a test failure.                                                                                                  |
+| `c67a8435`, env bundle, env-sensitive subset (6.2 min) | 45 passed            | `loading-shell`, `design-audit`, `shell-glass-settings`, `advanced-routes`, `challenge-shell`, `challenge-smoke` on chromium + chromium-mobile, i.e. every settings/heading surface `c67a8435` touches.                                                          |
+
+Verdict at `c67a8435`: no product failure in the sweep; the only red assertions
+are the `manga-card-geometry` detector. `#499` remains open: the production E2E
+must not depend on a build that a later turbo task can replace without the env.
 
 ## Core Web Vitals (owner gate)
 
@@ -115,11 +138,29 @@ Still missing the gates (out of this slice's scope):
 
 ## Other findings
 
-- `manga-card-geometry.spec.ts:254` (390px at 1.5x, "cover colour in the border
-  ring", 1 px) and `:291` (1440px at 1.25x, "cover colour on the bottom edge",
-  205 px) fail every time on this host's Chromium. They fail the same way with
-  this slice's product changes reverted, so they come from `00327fd2` or the host,
-  not from this sweep.
+### `manga-card-geometry` is a detector false positive, not cover bleed
+
+`manga-card-geometry.spec.ts:254` (390px at 1.5x, "cover colour in the border
+ring", 1 px) and `:291` (1440px at 1.25x, "cover colour on the bottom edge",
+205 px) are the only red assertions in the full sweep (`2 failed`, `344 passed`,
+`ffae4bab`). Rerun alone on this host (`--project=chromium`, 24.8 s): `2 failed`,
+`2 passed`, the same two assertions with the same numbers. So they are
+deterministic here, not a random flake.
+
+The counted pixels are the app's own page background, not the cover. The fixture
+cover is `rgb(255,100,0)`; a pixel dump of the failing card shows every one of
+the 205 bottom pixels is `rgb(250,239,215)` — the warm `--background` cream,
+chroma 35, above the spec's fixed `> 28` "tinted" threshold — sampled inside the
+card's 18 px rounded bottom corners, where the page background is legitimately
+visible inside the card's bounding box. The `edges` failure is the same
+background at a subpixel-rounded edge (1 px). The attached card screenshot shows
+the title plate covering the cover's bottom edge with no orange in the bottom
+band. Counts are identical with this slice's product changes reverted, so no
+product path is implicated.
+
+Classification: local-only spec-harness false positive (an existing spec, kept
+out of this slice's editable set and not chased). Proposed follow-up title:
+`test(web): manga-card-geometry counts the page background as cover bleed at fractional DPR`.
 
 ## Host mode
 
