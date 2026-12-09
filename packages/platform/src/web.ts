@@ -768,8 +768,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         clearTimeout(timer);
         if (!direct.ok) {
           // A CORS or network failure rejects; only an approved recipe may retry
-          // through the gateway, and only while the user holds a token.
-          if (access !== undefined) return providerRequestThroughGateway(input);
+          // through the gateway, and only while the user holds a token. A direct
+          // timeout is not retried: it already spent the caller's budget.
+          if (access !== undefined && !controller.signal.aborted) {
+            return providerRequestThroughGateway(input);
+          }
           return err(platformIoFailed('Provider request failed.', direct.error));
         }
         const outcome = direct.outcome;
