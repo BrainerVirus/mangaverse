@@ -8,7 +8,7 @@
 //     password = the Resend API key),
 //   - smtp_admin_email (the From address, on a Resend-verified domain) and
 //     smtp_sender_name `MangaVerse`,
-//   - rate_limit_email_sent (default 30/hour). Enabling SMTP over the API keeps the
+//   - rate_limit_email_sent (default 4/hour). Enabling SMTP over the API keeps the
 //     built-in 2/hour limit until this field is set explicitly,
 //   - the magic-link (OTP) subject from `supabase/config.jsonc`
 //     (`auth.email.template.magic_link.subject`, the local stack's own value) and body
@@ -28,7 +28,7 @@
 // Missing values refuse the run before any network call.
 //
 // Usage:
-//   node scripts/sync/configure-hosted-smtp.mjs --from noreply@example.com [--rate-limit 30]
+//   node scripts/sync/configure-hosted-smtp.mjs --from noreply@example.com [--rate-limit 4]
 //   node scripts/sync/configure-hosted-smtp.mjs --from noreply@example.com --check
 // `--config <path>` reads the subject from another config.jsonc (default
 // supabase/config.jsonc); a missing or unreadable subject refuses before any call.
@@ -47,7 +47,7 @@ const SMTP_HOST = "smtp.resend.com";
 const SMTP_PORT = 587;
 const SMTP_USER = "resend";
 const SENDER_NAME = "MangaVerse";
-const DEFAULT_RATE_LIMIT = 30;
+const DEFAULT_RATE_LIMIT = 4;
 const CONFIG_PATH = join(repoRoot, "supabase", "config.jsonc");
 const TEMPLATE_PATH = join(repoRoot, "supabase", "templates", "magic_link.html");
 
