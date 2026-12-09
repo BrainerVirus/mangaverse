@@ -9,6 +9,7 @@ import {
   type PersistentDatabase,
 } from '@app/db/browser';
 import { loadBundledMigrations, loadSqlJs } from '../local-db-bootstrap.js';
+import { createReplyDeduper } from './dedup.js';
 import { createOpfsPersistedBytesStore, type OpfsBytesStore } from './opfs-bytes-store.js';
 import type {
   BrowserHostEvent,
@@ -152,22 +153,7 @@ function broadcast(event: BrowserHostEvent): void {
   for (const port of ports) port.postMessage(event);
 }
 
-async function handle(port: WorkerPort, data: unknown): Promise<void> {
-  const request = data as BrowserHostRequest | null;
-  if (request === null || typeof request !== 'object' || typeof request.id !== 'number') {
-    port.postMessage({
-      id: -1,
-      result: err(
-        createAppError({
-          code: DATA_HOST_ERROR.malformedMessage,
-          message: 'The data host refused a malformed message.',
-        }),
-      ),
-      flushed: false,
-    } satisfies BrowserHostReply);
-    return;
-  }
-
+async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostReply> {
   const answer = await run(request).catch((error: unknown): AppResult<unknown> =>
     failure(DATA_HOST_ERROR.procedureFailed, error, 'The request failed.'),
   );
@@ -180,7 +166,7 @@ async function handle(port: WorkerPort, data: unknown): Promise<void> {
       (error: unknown) => error,
     );
     if (flushError !== null) {
-      port.postMessage({
+      return {
         id: request.id,
         result: failure(
           DATA_HOST_ERROR.procedureFailed,
@@ -188,26 +174,40 @@ async function handle(port: WorkerPort, data: unknown): Promise<void> {
           'The local save did not finish.',
         ),
         flushed: false,
-      } satisfies BrowserHostReply);
-      return;
+      };
     }
     dirty = false;
     flushedNow = true;
   }
 
-  port.postMessage({
-    id: request.id,
-    result: answer,
-    flushed: flushedNow,
-  } satisfies BrowserHostReply);
   // A read changes nothing; only a write needs the other tabs to refetch.
   if (request.kind === 'call' && flushedNow) broadcast({ kind: 'resync' });
+  return { id: request.id, result: answer, flushed: flushedNow };
 }
 
 function attach(port: WorkerPort): void {
   ports.add(port);
+  const deduper = createReplyDeduper<BrowserHostReply>();
   port.onmessage = (event) => {
-    tail = tail.then(() => handle(port, event.data));
+    tail = tail.then(async () => {
+      const request = event.data as BrowserHostRequest | null;
+      if (request === null || typeof request !== 'object' || typeof request.id !== 'number') {
+        port.postMessage({
+          id: -1,
+          result: err(
+            createAppError({
+              code: DATA_HOST_ERROR.malformedMessage,
+              message: 'The data host refused a malformed message.',
+            }),
+          ),
+          flushed: false,
+        } satisfies BrowserHostReply);
+        return;
+      }
+      // A relay re-posts until it hears back; execute each id once and reuse the reply.
+      const reply = await deduper.run(request.id, () => executeRequest(request));
+      port.postMessage(reply);
+    });
   };
   port.start?.();
 }
