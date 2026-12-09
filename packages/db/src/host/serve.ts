@@ -13,6 +13,7 @@ import { installChangeCapture, type ChangeCapture } from './change-capture.js';
 import { importSnapshot } from './import-snapshot.js';
 import { openNativeDatabase, type NativeDatabase } from './open-native.js';
 import { PROCEDURES } from './procedures.js';
+import { configureSyncService, type SyncServiceConfig } from '../sync/operations.js';
 
 /** One window's end of its MessagePort, whatever the runtime calls it. */
 export interface DataHostPort {
@@ -71,8 +72,17 @@ function failure(code: string, error: unknown, fallback: string): AppError {
  * strictly one at a time in arrival order, so an async repository never interleaves with
  * another call at its `await` points (ADR 0001, decision 5).
  */
-export function createDataHost(options: { readonly databasePath: string }): DataHost {
+export function createDataHost(options: {
+  readonly databasePath: string;
+  /**
+   * Supabase service config for the sync engine (#459). Production main resolves it from
+   * the build-time values; tests inject a stub `fetch`. A renderer call may still pass its
+   * own public config, which is how web keeps working.
+   */
+  readonly syncService?: SyncServiceConfig | null;
+}): DataHost {
   const { databasePath } = options;
+  configureSyncService(options.syncService ?? null);
   let database: NativeDatabase | null = null;
   let capture: ChangeCapture | null = null;
   let tail: Promise<void> = Promise.resolve();

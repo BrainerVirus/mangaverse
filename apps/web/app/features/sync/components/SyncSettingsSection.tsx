@@ -80,8 +80,8 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
   const completeMutation = useMutation({
     mutationFn: (input: { pending: PendingSignIn; choice: SignInChoice }) =>
       completeSignIn(db, config!, input.pending, input.choice),
-    onSuccess: () => {
-      startMutation.reset();
+    onSuccess: (result) => {
+      if (result.kind === 'signed-in') startMutation.reset();
     },
     onSettled: refresh,
   });
@@ -107,6 +107,9 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
     );
   }
   if (!dbReady || db === null) {
+    return <UnavailableSection message="Sync status loads with your library." />;
+  }
+  if (overviewQuery.isLoading) {
     return <UnavailableSection message="Sync status loads with your library." />;
   }
   if (!overview.available) {
@@ -147,7 +150,7 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
         <UploadPreviewDialog
           pending={pending}
           isSubmitting={completeMutation.isPending}
-          error={null}
+          error={completeMutation.data?.kind === 'error' ? completeMutation.data.message : null}
           onCancel={() => {
             completeMutation.reset();
             startMutation.reset();

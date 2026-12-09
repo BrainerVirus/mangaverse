@@ -2,8 +2,9 @@
  * The client sync engine (#226). Local SQLite remains the source of truth (spec S1);
  * this module records changes in an outbox, pushes them over the merged RPCs, pulls and
  * applies server rows in dependency order, and merges duplicate identities. It never
- * touches Supabase tables directly: `SyncTransport` is the only side door, and the web
- * feature supplies a PostgREST implementation with the user's JWT.
+ * touches Supabase tables directly: `SyncTransport` is the only side door, and
+ * `transport.ts` supplies the PostgREST implementation used by both the web renderer and
+ * the Electron data host (#459).
  */
 export { SyncEngine, createSyncEngine } from './engine.js';
 export {
@@ -43,6 +44,28 @@ export {
   type SupabaseAuthConfig,
   type SyncAuthSession,
 } from './auth.js';
+export {
+  configureSyncService,
+  getSyncServiceConfig,
+  readSyncOverview,
+  resolveSyncServiceConfig,
+  EMPTY_SYNC_OVERVIEW,
+  type SyncDeleteOutcome,
+  type SyncOverview,
+  type SyncPendingSignIn,
+  type SyncRunOutcome,
+  type SyncServiceConfig,
+  type SyncServiceEnv,
+  type SyncSignInChoice,
+  type SyncSignInMode,
+  type SyncSignInResult,
+  type SyncStartSignInResult,
+} from './operations.js';
+export {
+  createSupabaseSyncTransport,
+  SyncRequestError,
+  type SupabaseSyncConfig,
+} from './transport.js';
 export {
   enqueueLocalSnapshot,
   summarizeLocalSyncData,

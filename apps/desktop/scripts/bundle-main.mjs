@@ -29,6 +29,13 @@ const shared = {
   sourcemap: false,
   logLevel: "info",
   banner: { js: cjsShims },
+  // Public sync config, baked so a packaged app's data host can reach Supabase without a
+  // runtime env. A launch-time SUPABASE_URL/SUPABASE_ANON_KEY still wins (see
+  // src/main/data-host-process.ts), which the Electron E2E uses for its localhost stub.
+  define: {
+    __MANGAVERSE_BUILD_SUPABASE_URL__: JSON.stringify(process.env.SUPABASE_URL ?? ""),
+    __MANGAVERSE_BUILD_SUPABASE_ANON_KEY__: JSON.stringify(process.env.SUPABASE_ANON_KEY ?? ""),
+  },
 };
 
 await Promise.all([

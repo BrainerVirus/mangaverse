@@ -84,6 +84,11 @@ jobs:
       # the data host and the preload into apps/desktop/dist.
       - name: Build desktop app
         run: pnpm --filter @app/desktop build
+        env:
+          # Build-time sync config baked into the renderer/host bundles (Vite/bundle defines);
+          # the sync-settings spec overrides the host URL at launch with its localhost stub.
+          SUPABASE_URL: http://supabase.e2e.test
+          SUPABASE_ANON_KEY: e2e-anon-key
 
       # Electron needs a display on Linux; xvfb-run -a picks a free display number.
       # CI=true (set by Actions) turns on forbidOnly in playwright.config.ts.
