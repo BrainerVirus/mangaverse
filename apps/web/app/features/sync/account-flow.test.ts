@@ -196,7 +196,7 @@ describe('first sign-in preview', () => {
     expect(readAuthSession(harness.db)?.uploadLocalData).toBe(true);
     expect(currentSyncSession(harness.db)?.accountId).toBe(USER_A);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
-    const overview = loadSyncOverview(harness.db, true);
+    const overview = await loadSyncOverview(harness.db, true);
     expect(overview.signedIn).toBe(true);
     expect(overview.email).toBe('a@test');
     expect(overview.pending).toBe(0);
@@ -219,7 +219,7 @@ describe('first sign-in preview', () => {
     expect(completed.kind).toBe('signed-in');
     expect(readAuthSession(harness.db)?.uploadLocalData).toBe(false);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
-    expect(loadSyncOverview(harness.db, true).uploadLocalData).toBe(false);
+    expect((await loadSyncOverview(harness.db, true)).uploadLocalData).toBe(false);
   });
 });
 
@@ -274,7 +274,7 @@ describe('sign-out and local removal', () => {
 
     expect(readAuthSession(harness.db)).toBeUndefined();
     expect(currentSyncSession(harness.db)).toBeUndefined();
-    expect(loadSyncOverview(harness.db, true).signedIn).toBe(false);
+    expect((await loadSyncOverview(harness.db, true)).signedIn).toBe(false);
     expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
   });
@@ -302,7 +302,7 @@ describe('sync outcomes', () => {
     const outcome = await runSyncNow(harness.db, { ...CONFIG, fetchImpl }, NOW);
     expect(outcome.kind).toBe('synced');
     expect(calls.some((call) => call.url.includes('/rpc/pull'))).toBe(true);
-    expect(loadSyncOverview(harness.db, true).lastSyncedAt).not.toBeNull();
+    expect((await loadSyncOverview(harness.db, true)).lastSyncedAt).not.toBeNull();
   });
 
   it('signs out on a 401 and keeps local data', async () => {
@@ -324,7 +324,7 @@ describe('sync outcomes', () => {
     expect(outcome.kind).toBe('stopped');
     if (outcome.kind !== 'stopped') return;
     expect(outcome.reason).toBe('generation-mismatch');
-    expect(loadSyncOverview(harness.db, true).generationStopped).toBe(true);
+    expect((await loadSyncOverview(harness.db, true)).generationStopped).toBe(true);
   });
 
   it('upload-after-generation-stop is an explicit restore and clears the stop', async () => {
@@ -337,7 +337,7 @@ describe('sync outcomes', () => {
     expect(restored.kind).toBe('synced');
     expect(readAuthSession(harness.db)?.uploadLocalData).toBe(true);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
-    expect(loadSyncOverview(harness.db, true).generationStopped).toBe(false);
+    expect((await loadSyncOverview(harness.db, true)).generationStopped).toBe(false);
   });
 
   it('delete-my-data clears the outbox and accepts the new generation', async () => {
@@ -349,7 +349,7 @@ describe('sync outcomes', () => {
     if (result.kind !== 'deleted') return;
     expect(result.generation).toBeGreaterThan(0);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
-    const overview = loadSyncOverview(harness.db, true);
+    const overview = await loadSyncOverview(harness.db, true);
     expect(overview.generationStopped).toBe(false);
   });
 });

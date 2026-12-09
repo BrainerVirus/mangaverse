@@ -54,7 +54,7 @@ export function UploadPreviewDialog({
   onChoose,
 }: UploadPreviewDialogProps) {
   const secondAccount = pending.mode === 'second-account';
-  const email = pending.auth.email;
+  const email = pending.email;
 
   return (
     <Dialog

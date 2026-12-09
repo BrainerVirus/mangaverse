@@ -62,6 +62,26 @@ export {
   type SyncTransport,
 } from './sync/index.js';
 export {
+  configureSyncService,
+  getSyncServiceConfig,
+  readSyncOverview,
+  resolveSyncServiceConfig,
+  EMPTY_SYNC_OVERVIEW,
+  createSupabaseSyncTransport,
+  SyncRequestError,
+  type SupabaseSyncConfig,
+  type SyncDeleteOutcome,
+  type SyncOverview,
+  type SyncPendingSignIn,
+  type SyncRunOutcome,
+  type SyncServiceConfig,
+  type SyncServiceEnv,
+  type SyncSignInChoice,
+  type SyncSignInMode,
+  type SyncSignInResult,
+  type SyncStartSignInResult,
+} from './sync/index.js';
+export {
   createDataHostClient,
   type DataHostClient,
   type DataHostClientPort,

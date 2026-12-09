@@ -21,6 +21,7 @@ export const applyProviderMigration = route(
   'applyProviderMigration',
   procedures.applyProviderMigration,
 );
+export const beginSyncSignIn = route('beginSyncSignIn', procedures.beginSyncSignIn);
 export const changeReaderSettings = route('changeReaderSettings', procedures.changeReaderSettings);
 export const clearAllCacheEntries = route('clearAllCacheEntries', procedures.clearAllCacheEntries);
 export const clearExtensionLogs = route('clearExtensionLogs', procedures.clearExtensionLogs);
@@ -29,6 +30,7 @@ export const clearIdentityMergeMetadata = route(
   procedures.clearIdentityMergeMetadata,
 );
 export const clearSearchHistory = route('clearSearchHistory', procedures.clearSearchHistory);
+export const completeSyncSignIn = route('completeSyncSignIn', procedures.completeSyncSignIn);
 export const countExtensionLogs = route('countExtensionLogs', procedures.countExtensionLogs);
 export const countSavedSearches = route('countSavedSearches', procedures.countSavedSearches);
 export const countSearchHistory = route('countSearchHistory', procedures.countSearchHistory);
@@ -51,6 +53,7 @@ export const deleteLibraryCategory = route(
   'deleteLibraryCategory',
   procedures.deleteLibraryCategory,
 );
+export const deleteSyncData = route('deleteSyncData', procedures.deleteSyncData);
 export const deleteThemeDefinition = route(
   'deleteThemeDefinition',
   procedures.deleteThemeDefinition,
@@ -103,6 +106,7 @@ export const getProviderSettingsRecord = route(
   procedures.getProviderSettingsRecord,
 );
 export const getReaderSettings = route('getReaderSettings', procedures.getReaderSettings);
+export const getSyncOverview = route('getSyncOverview', procedures.getSyncOverview);
 export const getThemeDefinition = route('getThemeDefinition', procedures.getThemeDefinition);
 export const getThemeSettings = route('getThemeSettings', procedures.getThemeSettings);
 export const getTitleReaderSettings = route(
@@ -240,6 +244,7 @@ export const removeLibraryEntriesFromCategories = route(
   procedures.removeLibraryEntriesFromCategories,
 );
 export const removeLibraryEntry = route('removeLibraryEntry', procedures.removeLibraryEntry);
+export const removeLocalSyncData = route('removeLocalSyncData', procedures.removeLocalSyncData);
 export const removeSavedSearch = route('removeSavedSearch', procedures.removeSavedSearch);
 export const reorderLibraryCategories = route(
   'reorderLibraryCategories',
@@ -249,11 +254,16 @@ export const resetTitleReaderSettings = route(
   'resetTitleReaderSettings',
   procedures.resetTitleReaderSettings,
 );
+export const restoreSyncAfterGenerationStop = route(
+  'restoreSyncAfterGenerationStop',
+  procedures.restoreSyncAfterGenerationStop,
+);
 export const rewriteCacheBlobKeys = route('rewriteCacheBlobKeys', procedures.rewriteCacheBlobKeys);
 export const rollbackProviderMigration = route(
   'rollbackProviderMigration',
   procedures.rollbackProviderMigration,
 );
+export const runSyncPass = route('runSyncPass', procedures.runSyncPass);
 export const setChapterCompleted = route('setChapterCompleted', procedures.setChapterCompleted);
 export const setDefaultProviderMapping = route(
   'setDefaultProviderMapping',
@@ -291,6 +301,7 @@ export const setPreferredChapterSource = route(
   'setPreferredChapterSource',
   procedures.setPreferredChapterSource,
 );
+export const signOutSync = route('signOutSync', procedures.signOutSync);
 export const summarizeCacheStorage = route(
   'summarizeCacheStorage',
   procedures.summarizeCacheStorage,
@@ -372,11 +383,13 @@ export const ROUTED_PROCEDURE_NAMES = [
   'appendSearchHistory',
   'applyBackupRestore',
   'applyProviderMigration',
+  'beginSyncSignIn',
   'changeReaderSettings',
   'clearAllCacheEntries',
   'clearExtensionLogs',
   'clearIdentityMergeMetadata',
   'clearSearchHistory',
+  'completeSyncSignIn',
   'countExtensionLogs',
   'countSavedSearches',
   'countSearchHistory',
@@ -387,6 +400,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'deleteCacheEntry',
   'deleteInstalledExtension',
   'deleteLibraryCategory',
+  'deleteSyncData',
   'deleteThemeDefinition',
   'exportBackupDocumentV1',
   'findMigrationHistoryByProviders',
@@ -409,6 +423,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getMangaIdentity',
   'getProviderSettingsRecord',
   'getReaderSettings',
+  'getSyncOverview',
   'getThemeDefinition',
   'getThemeSettings',
   'getTitleReaderSettings',
@@ -462,11 +477,14 @@ export const ROUTED_PROCEDURE_NAMES = [
   'removeDownload',
   'removeLibraryEntriesFromCategories',
   'removeLibraryEntry',
+  'removeLocalSyncData',
   'removeSavedSearch',
   'reorderLibraryCategories',
   'resetTitleReaderSettings',
+  'restoreSyncAfterGenerationStop',
   'rewriteCacheBlobKeys',
   'rollbackProviderMigration',
+  'runSyncPass',
   'setChapterCompleted',
   'setDefaultProviderMapping',
   'setLibraryCategoryPinned',
@@ -477,6 +495,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'setLibraryEntryFavorite',
   'setMangaCoverOverride',
   'setPreferredChapterSource',
+  'signOutSync',
   'summarizeCacheStorage',
   'summarizeLocalDatabase',
   'toLibraryEntry',

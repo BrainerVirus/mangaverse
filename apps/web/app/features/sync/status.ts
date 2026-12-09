@@ -1,29 +1,14 @@
-import {
-  assertLocalDrizzle,
-  countPendingOutbox,
-  currentSyncSession,
-  isLocalSyncHandle,
-  readAuthSession,
-  readSyncState,
-} from '@/data/sync-repository';
+import { getSyncOverview, type SyncOverview } from '@/data/sync-repository';
 
 /**
  * The signed-in state a Settings page renders. Reads only the local bookkeeping rows;
  * `configured` comes from the build config, so a build without Supabase still explains
  * itself instead of hiding the section.
+ *
+ * On Electron the same call runs inside the data host, so the renderer never touches the
+ * database and never sees a token.
  */
-export interface SyncOverview {
-  readonly configured: boolean;
-  /** False when the window holds the desktop data-host handle instead of SQLite. */
-  readonly available: boolean;
-  readonly signedIn: boolean;
-  readonly email: string | null;
-  readonly lastSyncedAt: string | null;
-  readonly pending: number;
-  /** True when another device deleted the account's sync data (spec lifecycle). */
-  readonly generationStopped: boolean;
-  readonly uploadLocalData: boolean;
-}
+export type { SyncOverview };
 
 export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   configured: false,
@@ -36,26 +21,12 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   uploadLocalData: true,
 };
 
-export function loadSyncOverview(db: unknown, configured: boolean): SyncOverview {
-  if (db === null || db === undefined) return { ...EMPTY_SYNC_OVERVIEW, configured };
-  if (!isLocalSyncHandle(db)) {
-    return { ...EMPTY_SYNC_OVERVIEW, configured, available: false };
+export function loadSyncOverview(db: unknown, configured: boolean): Promise<SyncOverview> {
+  if (db === null || db === undefined) {
+    return Promise.resolve({ ...EMPTY_SYNC_OVERVIEW, configured });
   }
-  const local = assertLocalDrizzle(db);
-  const auth = readAuthSession(local);
-  const session = currentSyncSession(local);
-  if (auth === undefined || session === undefined) {
-    return { ...EMPTY_SYNC_OVERVIEW, configured, available: true };
-  }
-  const state = readSyncState(local, session.accountId);
-  return {
+  return getSyncOverview(
+    db as Parameters<typeof getSyncOverview>[0],
     configured,
-    available: true,
-    signedIn: true,
-    email: auth.email,
-    lastSyncedAt: state.lastSyncedAt,
-    pending: countPendingOutbox(local, session.accountId),
-    generationStopped: state.generation > session.expectedGeneration,
-    uploadLocalData: auth.uploadLocalData,
-  };
+  ) as Promise<SyncOverview>;
 }

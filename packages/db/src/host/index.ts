@@ -4,3 +4,10 @@ export { createDataHost, type DataHost, type DataHostPort } from './serve.js';
 export { importSnapshot, importMarkerPath } from './import-snapshot.js';
 export { openNativeDatabase, NATIVE_PRAGMAS, type NativeDatabase } from './open-native.js';
 export { PROCEDURES, PROCEDURE_INPUTS } from './procedures.js';
+export {
+  configureSyncService,
+  getSyncServiceConfig,
+  resolveSyncServiceConfig,
+  type SyncServiceConfig,
+  type SyncServiceEnv,
+} from '../sync/operations.js';

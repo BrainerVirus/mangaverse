@@ -15,14 +15,7 @@ afterEach(() => {
 });
 
 const PENDING: PendingSignIn = {
-  auth: {
-    userId: '11111111-1111-4111-8111-111111111111',
-    email: 'reader@example.test',
-    accessToken: 'access',
-    refreshToken: 'refresh',
-    expiresAt: 1,
-    uploadLocalData: true,
-  },
+  email: 'reader@example.test',
   generation: 0,
   mode: 'first',
   previousEmail: null,

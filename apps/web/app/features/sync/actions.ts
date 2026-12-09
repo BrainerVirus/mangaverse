@@ -1,118 +1,71 @@
 import {
-  assertLocalDrizzle,
-  clearAccountSyncData,
-  clearAuthSession,
-  clearSyncSession,
-  countPendingOutbox,
-  createSyncEngineForSession,
-  currentSyncSession,
-  ensureFreshAuthSession,
-  enqueueLocalSnapshot,
-  getOrCreateDeviceId,
+  beginSyncSignIn,
+  completeSyncSignIn,
+  deleteSyncData,
+  isLocalSyncHandle,
   readAuthSession,
-  readKnownAccount,
-  readSyncState,
-  setSyncSession,
-  signInWithInvite,
-  summarizeLocalSyncData,
-  SyncRequestError,
-  writeAuthSession,
-  writeKnownAccount,
-  writeSyncState,
-  type SyncAuthSession,
-  type SyncLocalCounts,
-  type SyncRunResult,
-  type SyncStopReason,
+  removeLocalSyncDataProcedure,
+  restoreSyncAfterGenerationStop,
+  runSyncPass,
+  signOutSyncProcedure,
+  type DbSyncRunOutcome,
+  type SyncPendingSignIn,
+  type SyncServiceConfig,
+  type SyncSignInChoice,
+  type SyncSignInResult,
+  type SyncStartSignInResult,
 } from '@/data/sync-repository';
 import { rememberGatewayAccessToken } from '@/lib/gateway-routing';
 import type { SyncConfig } from './config.js';
 
-export type SyncRunOutcome =
-  | {
-      readonly kind: 'synced';
-      readonly pushed: number;
-      readonly pulled: number;
-      readonly pending: number;
-    }
-  | { readonly kind: 'stopped'; readonly reason: SyncStopReason; readonly pending: number }
-  | { readonly kind: 'signed-out'; readonly message: string }
-  | { readonly kind: 'failed'; readonly message: string };
+/**
+ * The sync feature's account actions (#227/#459). The work itself lives in `@app/db`: on
+ * web it runs against the local sql.js database, and on Electron the same procedures run
+ * inside the data host, where the Drizzle handle and the outbox are local. This module
+ * adds only the web gateway token seed and the feature's public result types.
+ */
 
-type SignInMode = 'first' | 'second-account' | 'same-account';
+export type SyncRunOutcome = DbSyncRunOutcome;
 
 /** A completed auth step waiting for the preview/second-account choice. Never persisted. */
-export interface PendingSignIn {
-  readonly auth: SyncAuthSession;
-  readonly generation: number;
-  readonly mode: SignInMode;
-  readonly previousEmail: string | null;
-  readonly previousAccountId: string | null;
-  readonly counts: SyncLocalCounts;
-}
+export type PendingSignIn = SyncPendingSignIn;
 
-export type StartSignInResult =
-  | { readonly kind: 'ready'; readonly pending: PendingSignIn }
-  | { readonly kind: 'error'; readonly message: string };
+export type StartSignInResult = SyncStartSignInResult;
 
-export type SignInChoice = 'upload' | 'keep' | 'remove-previous';
+export type SignInChoice = SyncSignInChoice;
 
-export interface SignInResult {
-  readonly kind: 'signed-in';
-  readonly sync: SyncRunOutcome;
-}
+export type SignInResult = SyncSignInResult;
 
-function restCredentials(
-  config: SyncConfig,
-  auth: SyncAuthSession,
-  session: {
-    readonly accountId: string;
-    readonly deviceId: string;
-    readonly expectedGeneration: number;
-  },
-) {
-  return {
-    restUrl: `${config.url}/rest/v1`,
-    anonKey: config.anonKey,
-    accessToken: auth.accessToken,
-    ...(config.fetchImpl === undefined ? {} : { fetchImpl: config.fetchImpl }),
-    accountId: session.accountId,
-    deviceId: session.deviceId,
-    generation: session.expectedGeneration,
-  };
+/**
+ * A host handle cannot carry a function across the port, so only the public values cross.
+ * The Electron host still prefers its own build-time/runtime config; the web browser
+ * Worker host, which has no host config, uses these public values.
+ */
+function operationConfig(db: unknown, config: SyncConfig): SyncServiceConfig {
+  if (isLocalSyncHandle(db)) return config;
+  return { url: config.url, anonKey: config.anonKey };
 }
 
 /**
- * Authenticates and redeems the invite, then describes what signing in would do. Nothing
- * is persisted until the user confirms the preview or the second-account choice.
+ * The web gateway reads the Supabase access token from this module. On Electron the token
+ * never leaves the data host, and the desktop platform has no gateway, so nothing is read.
  */
+function seedGatewayToken(db: unknown): void {
+  if (!isLocalSyncHandle(db)) return;
+  rememberGatewayAccessToken(readAuthSession(db)?.accessToken);
+}
+
+/** Authenticates and redeems the invite, then describes what signing in would do. */
 export async function startSignIn(
   db: unknown,
   config: SyncConfig,
   input: { readonly email: string; readonly code: string },
 ): Promise<StartSignInResult> {
-  const local = assertLocalDrizzle(db);
-  const signed = await signInWithInvite(config, input);
-  if (!signed.ok) return { kind: 'error', message: signed.message };
-
-  const known = readKnownAccount(local);
-  const mode: SignInMode =
-    known === undefined
-      ? 'first'
-      : known.accountId === signed.value.session.userId
-        ? 'same-account'
-        : 'second-account';
-
-  return {
-    kind: 'ready',
-    pending: {
-      auth: signed.value.session,
-      generation: signed.value.generation,
-      mode,
-      previousEmail: known?.email ?? null,
-      previousAccountId: known?.accountId ?? null,
-      counts: summarizeLocalSyncData(local),
-    },
-  };
+  return beginSyncSignIn(
+    db as Parameters<typeof beginSyncSignIn>[0],
+    operationConfig(db, config),
+    input,
+  );
 }
 
 /**
@@ -123,35 +76,18 @@ export async function startSignIn(
 export async function completeSignIn(
   db: unknown,
   config: SyncConfig,
-  pending: PendingSignIn,
+  _pending: PendingSignIn,
   choice: SignInChoice,
   now = Date.now(),
 ): Promise<SignInResult> {
-  const local = assertLocalDrizzle(db);
-  if (choice === 'remove-previous') {
-    if (pending.previousAccountId !== null) {
-      clearAccountSyncData(local, pending.previousAccountId);
-    }
-  }
-
-  const upload = choice === 'upload';
-  const deviceId = getOrCreateDeviceId(local);
-  writeAuthSession(local, { ...pending.auth, uploadLocalData: upload }, now);
-  rememberGatewayAccessToken(pending.auth.accessToken);
-  const session = {
-    accountId: pending.auth.userId,
-    deviceId,
-    expectedGeneration: pending.generation,
-  };
-  setSyncSession(local, session, now);
-  writeKnownAccount(
-    local,
-    { accountId: pending.auth.userId, email: pending.auth.email, deviceId },
+  const result = await completeSyncSignIn(
+    db as Parameters<typeof completeSyncSignIn>[0],
+    operationConfig(db, config),
+    choice,
     now,
   );
-  if (upload) enqueueLocalSnapshot(local, session, now);
-
-  return { kind: 'signed-in', sync: await runSyncNow(local, config, now) };
+  if (result.kind === 'signed-in') seedGatewayToken(db);
+  return result;
 }
 
 /**
@@ -163,82 +99,24 @@ export async function runSyncNow(
   config: SyncConfig,
   now = Date.now(),
 ): Promise<SyncRunOutcome> {
-  const local = assertLocalDrizzle(db);
-  const auth = readAuthSession(local);
-  const session = currentSyncSession(local);
-  if (auth === undefined || session === undefined) {
-    return { kind: 'signed-out', message: 'Not signed in.' };
-  }
-
-  const fresh = await ensureFreshAuthSession(config, auth);
-  if (!fresh.ok) {
-    if (fresh.code === 'session-expired') {
-      clearAuthSession(local);
-      clearSyncSession(local);
-      rememberGatewayAccessToken(undefined);
-      return { kind: 'signed-out', message: 'Your sync session expired. Sign in again.' };
-    }
-    return { kind: 'failed', message: fresh.message };
-  }
-  if (fresh.value.accessToken !== auth.accessToken) writeAuthSession(local, fresh.value, now);
-  rememberGatewayAccessToken(fresh.value.accessToken);
-
-  const engine = createSyncEngineForSession(local, restCredentials(config, fresh.value, session));
-  const result = await engine.syncNow().catch((error: unknown) => error);
-  if (result instanceof Error) {
-    if (result instanceof SyncRequestError && result.status === 401) {
-      clearAuthSession(local);
-      clearSyncSession(local);
-      rememberGatewayAccessToken(undefined);
-      return { kind: 'signed-out', message: 'Your sync session expired. Sign in again.' };
-    }
-    return { kind: 'failed', message: result.message };
-  }
-
-  const outcome = result as SyncRunResult;
-  const pending = countPendingOutbox(local, session.accountId);
-  if (outcome.stopped !== undefined) return { kind: 'stopped', reason: outcome.stopped, pending };
-  writeSyncState(local, session.accountId, { lastSyncedAt: new Date(now).toISOString() }, now);
-  return { kind: 'synced', pushed: outcome.pushed, pulled: outcome.pulled, pending };
+  const outcome = await runSyncPass(
+    db as Parameters<typeof runSyncPass>[0],
+    operationConfig(db, config),
+    now,
+  );
+  seedGatewayToken(db);
+  return outcome;
 }
 
 /** Deletes the server copy, clears this device's outbox and accepts the new generation. */
-export async function deleteMySyncData(
-  db: unknown,
-  config: SyncConfig,
-  now = Date.now(),
-): Promise<
-  | { readonly kind: 'deleted'; readonly generation: number }
-  | { readonly kind: 'error'; readonly message: string }
-> {
-  const local = assertLocalDrizzle(db);
-  const auth = readAuthSession(local);
-  const session = currentSyncSession(local);
-  if (auth === undefined || session === undefined) {
-    return { kind: 'error', message: 'Sign in first.' };
-  }
-  const fresh = await ensureFreshAuthSession(config, auth);
-  if (!fresh.ok) {
-    if (fresh.code === 'session-expired') {
-      clearAuthSession(local);
-      clearSyncSession(local);
-      rememberGatewayAccessToken(undefined);
-    }
-    return { kind: 'error', message: fresh.message };
-  }
-  const engine = createSyncEngineForSession(local, restCredentials(config, fresh.value, session));
-  const result = await engine.deleteMyData().catch((error: unknown) => error);
-  if (result instanceof Error) {
-    if (result instanceof SyncRequestError && result.status === 401) {
-      clearAuthSession(local);
-      clearSyncSession(local);
-      rememberGatewayAccessToken(undefined);
-    }
-    return { kind: 'error', message: result.message };
-  }
-  const generation = result as number;
-  setSyncSession(local, { ...session, expectedGeneration: generation }, now);
-  return { kind: 'deleted', generation };
+export async function deleteMySyncData(db: unknown, config: SyncConfig, now = Date.now()) {
+  const result = await deleteSyncData(
+    db as Parameters<typeof deleteSyncData>[0],
+    operationConfig(db, config),
+    now,
+  );
+  if (result.kind === 'deleted') seedGatewayToken(db);
+  return result;
 }
 
 /**
@@ -246,9 +124,9 @@ export async function deleteMySyncData(
  * and the active session, so a later sign-in as the same account resumes where it stopped.
  */
 export function signOut(db: unknown): void {
-  const local = assertLocalDrizzle(db);
-  clearAuthSession(local);
-  clearSyncSession(local);
+  void signOutSyncProcedure(db as Parameters<typeof signOutSyncProcedure>[0]).catch(
+    () => undefined,
+  );
   rememberGatewayAccessToken(undefined);
 }
 
@@ -258,11 +136,9 @@ export function signOut(db: unknown): void {
  * device data, not account rows (see the ruling in the slice report).
  */
 export function removeLocalSyncData(db: unknown): void {
-  const local = assertLocalDrizzle(db);
-  const accountId = currentSyncSession(local)?.accountId ?? readKnownAccount(local)?.accountId;
-  if (accountId !== undefined) clearAccountSyncData(local, accountId);
-  clearAuthSession(local);
-  clearSyncSession(local);
+  void removeLocalSyncDataProcedure(db as Parameters<typeof removeLocalSyncDataProcedure>[0]).catch(
+    () => undefined,
+  );
   rememberGatewayAccessToken(undefined);
 }
 
@@ -275,18 +151,11 @@ export async function uploadAfterGenerationStop(
   config: SyncConfig,
   now = Date.now(),
 ): Promise<SyncRunOutcome> {
-  const local = assertLocalDrizzle(db);
-  const auth = readAuthSession(local);
-  const session = currentSyncSession(local);
-  if (auth === undefined || session === undefined) {
-    return { kind: 'signed-out', message: 'Not signed in.' };
-  }
-  const state = readSyncState(local, session.accountId);
-  const accepted = { ...session, expectedGeneration: state.generation };
-  setSyncSession(local, accepted, now);
-  // The button promises to send this device's library again, so it does regardless of
-  // the earlier keep-local choice; this is the explicit restore the lifecycle requires.
-  writeAuthSession(local, { ...auth, uploadLocalData: true }, now);
-  enqueueLocalSnapshot(local, accepted, now);
-  return runSyncNow(local, config, now);
+  const outcome = await restoreSyncAfterGenerationStop(
+    db as Parameters<typeof restoreSyncAfterGenerationStop>[0],
+    operationConfig(db, config),
+    now,
+  );
+  seedGatewayToken(db);
+  return outcome;
 }

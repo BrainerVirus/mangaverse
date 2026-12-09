@@ -197,6 +197,12 @@ const providerPair = {
 
 const categoryInput = z.object({ name: text, color: text.optional() });
 
+// Sync calls carry no token: on Electron the host owns the service config and the token
+// in `sync_state`. The nullable config exists only for the web renderer/tests, which run
+// the same operation against their local sql.js database.
+const syncServiceConfig = z.object({ url: text, anonKey: text }).loose().nullable();
+const syncSignInChoice = z.enum(['upload', 'keep', 'remove-previous']);
+
 /** Arguments after `db`, as a tuple; a trailing optional parameter may be left out. */
 export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readonly unknown[]> } = {
   // backup
@@ -500,6 +506,16 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   getThemeDefinition: z.tuple([text]),
   upsertThemeDefinition: z.tuple([object]),
   deleteThemeDefinition: z.tuple([text]),
+
+  // sync (#459)
+  getSyncOverview: z.tuple([flag]),
+  beginSyncSignIn: z.tuple([syncServiceConfig, z.object({ email: text, code: text })]),
+  completeSyncSignIn: z.tuple([syncServiceConfig, syncSignInChoice, count.optional()]),
+  runSyncPass: z.tuple([syncServiceConfig, count.optional()]),
+  deleteSyncData: z.tuple([syncServiceConfig, count.optional()]),
+  signOutSync: z.tuple([]),
+  removeLocalSyncData: z.tuple([]),
+  restoreSyncAfterGenerationStop: z.tuple([syncServiceConfig, count.optional()]),
 };
 
 type Procedure = (db: AppDrizzleDb, ...args: readonly unknown[]) => Promise<unknown>;

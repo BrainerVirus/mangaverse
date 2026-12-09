@@ -1,23 +1,9 @@
 /**
- * The sync feature (#227): invite-only sign-in, the first-sign-in preview, the
+ * The sync feature (#227/#459): invite-only sign-in, the first-sign-in preview, the
  * second-account choice, Settings status/controls, and the account lifecycle actions.
- * The engine and its Supabase transport live in the data port (`@/data/sync-repository`);
- * the #226 engine surface stays re-exported here for the feature's callers.
+ * The operations themselves live in `@app/db` and run beside the database: in the
+ * Electron data host, or against the local sql.js database on web.
  */
-export {
-  assertLocalDrizzle,
-  beginSyncSession,
-  createSupabaseSyncTransport,
-  createSyncEngineForSession,
-  currentSyncSession,
-  syncNow,
-  type SupabaseSyncConfig,
-  type SyncCredentials,
-  type SyncEngine,
-  type SyncRunResult,
-  type SyncSession,
-  type SyncTransport,
-} from '@/data/sync-repository';
 export {
   completeSignIn,
   deleteMySyncData,
