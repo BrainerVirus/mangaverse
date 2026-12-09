@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, waitForPingQuiet, test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, clickContinue, waitForPingQuiet, test } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -222,4 +222,48 @@ test('Given an iPhone that is not installed, When the app opens, Then it explain
   await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
 
   await iphone.close();
+});
+
+test('Given a browser without OPFS, When two tabs open, Then both use the IndexedDB fallback', async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  // `navigator.storage.getDirectory` is what the pre-lock probe writes through. Removing
+  // it makes every tab take the fallback without taking the Web Lock.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      value: {
+        estimate: async () => ({}),
+        persisted: async () => false,
+        persist: async () => false,
+      },
+    });
+  });
+  const tabA = await context.newPage();
+  await tabA.goto('/onboarding');
+  for (let step = 0; step < 4; step += 1) await clickContinue(tabA);
+  await tabA.getByRole('button', { name: 'Finish without provider' }).click();
+  await expect(tabA).toHaveURL(/\/library/, { timeout: 20_000 });
+  await expect
+    .poll(
+      () =>
+        tabA.evaluate(() => (globalThis as { __mangaverseDataHost?: string }).__mangaverseDataHost),
+      { timeout: 20_000 },
+    )
+    .toBeUndefined();
+
+  // The second tab must make the same decision and still see the finished onboarding.
+  const tabB = await context.newPage();
+  await tabB.goto('/library');
+  await expect(tabB).toHaveURL(/\/library/, { timeout: 20_000 });
+  await expect
+    .poll(
+      () =>
+        tabB.evaluate(() => (globalThis as { __mangaverseDataHost?: string }).__mangaverseDataHost),
+      { timeout: 20_000 },
+    )
+    .toBeUndefined();
+
+  await context.close();
 });
