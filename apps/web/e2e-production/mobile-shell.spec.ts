@@ -152,6 +152,178 @@ test('Given a fresh iPhone at /onboarding, Then the bar is flush, the offset mat
   }
 });
 
+/**
+ * #490: the install-guidance banner read as a floating rounded card with a tall
+ * void under its single action and five lines of storage mechanics. On a phone it
+ * must be a full-bleed strip (square top corners, edges flush, one bottom
+ * hairline) with short plain copy and one compact action row; the iOS primary
+ * opens a sheet of three plain Home Screen steps. Desktop keeps the rounded card.
+ */
+test('Given an iPhone install banner, Then it is a flush compact strip and its Home Screen sheet has three plain steps', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
+
+  const banner = page.locator('[data-alert]').filter({ hasText: 'Add MangaVerse' });
+  await expect(banner).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(300);
+
+  const measure = () =>
+    banner.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const buttons = [...element.querySelectorAll('button')];
+      const primary = buttons[0]?.getBoundingClientRect();
+      const dismiss = buttons.at(-1)?.getBoundingClientRect();
+      const actionBottom = Math.max(primary?.bottom ?? 0, dismiss?.bottom ?? 0);
+      return {
+        height: rect.height,
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        radiusTopLeft: style.borderTopLeftRadius,
+        radiusTopRight: style.borderTopRightRadius,
+        radiusBottomLeft: style.borderBottomLeftRadius,
+        borderTopWidth: style.borderTopWidth,
+        borderBottomWidth: style.borderBottomWidth,
+        backgroundColor: style.backgroundColor,
+        bottomGap: rect.bottom - actionBottom,
+        buttonsSameRow:
+          primary !== undefined && dismiss !== undefined
+            ? Math.abs(primary.y - dismiss.y) < 4
+            : false,
+        viewportWidth: window.innerWidth,
+      };
+    });
+
+  const at390 = await measure();
+  await page.screenshot({ path: testInfo.outputPath('iphone-install-strip-390.png') });
+
+  // Copy is short and plain: one line under the title, then the actions.
+  await expect(banner).toContainText(
+    "So your library and progress aren't deleted after 7 days without a visit.",
+  );
+  await expect(banner.getByRole('button', { name: 'Add to Home Screen' })).toBeVisible();
+  await expect(banner.getByRole('button', { name: 'Not now' })).toBeVisible();
+
+  // Flush full-bleed strip: no side margin, square top corners, only a bottom hairline.
+  expect(at390.left).toBe(0);
+  expect(at390.right).toBe(at390.viewportWidth);
+  expect(at390.top).toBeLessThanOrEqual(1);
+  expect(at390.radiusTopLeft).toBe('0px');
+  expect(at390.radiusTopRight).toBe('0px');
+  expect(at390.radiusBottomLeft).toBe('0px');
+  expect(at390.borderTopWidth).toBe('0px');
+  expect(at390.borderBottomWidth).toBe('1px');
+  expect(at390.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(at390.backgroundColor).not.toBe('transparent');
+
+  // Compact: title + two-line body + one action row, no empty void under the buttons.
+  // The pre-fix card was 226px tall at 390px; 25% of the viewport is the regression bound.
+  expect(at390.height).toBeLessThan(844 * 0.25);
+  expect(at390.bottomGap).toBeLessThanOrEqual(20);
+  expect(at390.buttonsSameRow).toBe(true);
+
+  // The strip belongs to the page and scrolls away with it.
+  await page.evaluate(() => {
+    const main = document.querySelector('main');
+    if (main !== null) main.scrollTop = 300;
+    window.scrollTo(0, 300);
+  });
+  const scrolledTop = await page
+    .locator('[data-app-notices]')
+    .evaluate((element) => element.getBoundingClientRect().top);
+  await page.screenshot({ path: testInfo.outputPath('iphone-install-strip-scrolled.png') });
+  expect(scrolledTop).toBeLessThan(0);
+  await page.evaluate(() => {
+    const main = document.querySelector('main');
+    if (main !== null) main.scrollTop = 0;
+    window.scrollTo(0, 0);
+  });
+
+  // At 320px the copy wraps but the strip stays flush and has no void under the actions.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.waitForTimeout(250);
+  const at320 = await measure();
+  await page.screenshot({ path: testInfo.outputPath('iphone-install-strip-320.png') });
+  expect(at320.left).toBe(0);
+  expect(at320.right).toBe(320);
+  expect(at320.radiusTopLeft).toBe('0px');
+  expect(at320.borderBottomWidth).toBe('1px');
+  expect(at320.height).toBeLessThan(844 * 0.25);
+  expect(at320.bottomGap).toBeLessThanOrEqual(20);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+
+  // The iOS primary opens a bottom sheet with three plain icon steps.
+  await page.getByRole('button', { name: 'Add to Home Screen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add to Home Screen' });
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: testInfo.outputPath('iphone-install-sheet.png') });
+  const steps = dialog.getByRole('listitem');
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toContainText('Tap the Share button');
+  await expect(steps.nth(1)).toContainText('Choose "Add to Home Screen"');
+  await expect(steps.nth(2)).toContainText('Open MangaVerse from your Home Screen');
+  // The sheet is anchored to the bottom edge.
+  const sheetBox = await dialog.boundingBox();
+  expect(sheetBox).not.toBeNull();
+  expect((sheetBox?.y ?? 0) + (sheetBox?.height ?? 0)).toBeCloseTo(844, 0);
+
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 10_000 });
+  await page.waitForTimeout(300);
+
+  // It also closes from a press outside the sheet.
+  await page.getByRole('button', { name: 'Add to Home Screen' }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(dialog).toHaveCount(0, { timeout: 10_000 });
+
+  // Onboarding copy is plain: no storage or browser-implementation jargon.
+  const visibleText = await page
+    .locator('main#main-content')
+    .evaluate((element) => (element as HTMLElement).innerText);
+  for (const term of ['SQLite', 'OPFS', 'WASM', 'service worker', 'Worker']) {
+    expect(visibleText.toLowerCase()).not.toContain(term.toLowerCase());
+  }
+  expect(visibleText).toContain('stay on your device');
+});
+
+test.describe('desktop notice control', () => {
+  test.use({ viewport: { width: 900, height: 900 } });
+
+  test('Given a wide viewport, Then the install notice stays a rounded sticky card', async ({
+    page,
+  }) => {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
+
+    const banner = page.locator('[data-alert]').filter({ hasText: 'Add MangaVerse' });
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(300);
+
+    const desktop = await banner.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        radiusTopLeft: style.borderTopLeftRadius,
+        borderTopWidth: style.borderTopWidth,
+        borderBottomWidth: style.borderBottomWidth,
+      };
+    });
+    expect(desktop.radiusTopLeft).not.toBe('0px');
+    expect(desktop.borderTopWidth).toBe('1px');
+    expect(desktop.borderBottomWidth).toBe('1px');
+    expect(
+      await page
+        .locator('[data-app-notices]')
+        .evaluate((element) => getComputedStyle(element).position),
+    ).toBe('sticky');
+  });
+});
+
 test.describe('More sheet', () => {
   test('Given the More sheet on an iPhone, When it closes, Then the shell height and the scroll position survive and the sheet fits the small viewport', async ({
     page,

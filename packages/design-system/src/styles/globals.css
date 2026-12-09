@@ -1108,3 +1108,24 @@
   border-radius: 0;
   border-top: 1px solid var(--glass-edge);
 }
+
+/* #490 — on a phone every notice banner is a full-bleed strip: square corners,
+   the fill reaching the left, right and top edges and one bottom hairline. The
+   error banners sit in `px-3 pt-3` wrappers, so both that wrapper padding and
+   the banner's rounded box are reset here. This is unlayered, so it beats the
+   utilities (`rounded-box`, `p-4`, `gap-2`) without a per-banner className and
+   applies uniformly to every `AppNotices` child; desktop keeps the rounded
+   card because the query only matches below `md`. */
+@media (width < 48rem) {
+  [data-app-notices] {
+    gap: 0;
+  }
+  [data-app-notices] > div {
+    padding: 0;
+  }
+  [data-app-notices] [data-alert] {
+    border-radius: 0;
+    border-width: 0 0 1px;
+    padding: 0.75rem 1rem;
+  }
+}

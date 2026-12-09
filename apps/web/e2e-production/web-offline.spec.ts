@@ -218,7 +218,7 @@ test('Given an iPhone that is not installed, When the app opens, Then it explain
   await expect(page.getByText('Add MangaVerse to your Home Screen')).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText(/seven days without a visit/)).toBeVisible();
+  await expect(page.getByText(/after 7 days without a visit\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
 
   await iphone.close();

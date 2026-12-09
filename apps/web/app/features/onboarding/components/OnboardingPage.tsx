@@ -116,12 +116,12 @@ const WELCOME_FACTS = [
     icon: HardDrive,
     title: 'Local-first storage',
     description:
-      'Library entries, progress, and settings stay in SQLite on your device. Optional cloud sync may come later.',
+      'Library entries, progress, and settings stay on your device. Optional cloud sync may come later.',
   },
   {
     icon: ShieldCheck,
     title: 'Extension safety',
-    description: 'Providers install only after manifest validation and your explicit confirmation.',
+    description: 'Providers install only after you review and confirm them.',
   },
   {
     icon: SlidersHorizontal,
@@ -370,7 +370,7 @@ function PreferencesStep({
             }
           />
           <p id="onboarding-preferred-languages-help" className="type-body text-muted-foreground">
-            Comma-separated ISO codes, for example en, ja, es.
+            Language codes separated by commas, for example en, ja, es.
           </p>
         </div>
       </section>
@@ -420,8 +420,7 @@ function ProviderStep({ onInstallProvider }: { onInstallProvider: () => void }) 
           Review before installing
         </h2>
         <p className="type-body text-muted-foreground">
-          You will review manifest details, permissions, and capabilities before anything is
-          installed.
+          You will review what a provider can access before anything is installed.
         </p>
         <Button type="button" variant="outline" onClick={onInstallProvider}>
           Open provider install
