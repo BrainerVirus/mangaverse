@@ -14,6 +14,12 @@
 
 interface SyncSessionSignal {
   readonly signedIn: boolean;
+  /**
+   * The announcing tab's sign-in action already ran its own sync pass. Only the local
+   * tab knows this: other tabs receive `false` and resume normally, because a completed
+   * pass in another tab is not a pass in this one's database on the fallback path.
+   */
+  readonly passCompleted: boolean;
 }
 
 type SyncSessionListener = (signal: SyncSessionSignal) => void;
@@ -23,8 +29,8 @@ const CHANNEL_NAME = 'mangaverse.sync-session';
 const listeners = new Set<SyncSessionListener>();
 let channel: BroadcastChannel | null | undefined;
 
-function emit(signedIn: boolean): void {
-  for (const listener of [...listeners]) listener({ signedIn });
+function emit(signedIn: boolean, passCompleted: boolean): void {
+  for (const listener of [...listeners]) listener({ signedIn, passCompleted });
 }
 
 /** Opens the cross-tab channel on first use; `null` outside a browser. */
@@ -39,7 +45,7 @@ function channelFor(): BroadcastChannel | null {
       const data: unknown = event.data;
       if (data === null || typeof data !== 'object') return;
       const signedIn = Reflect.get(data, 'signedIn');
-      if (typeof signedIn === 'boolean') emit(signedIn);
+      if (typeof signedIn === 'boolean') emit(signedIn, false);
     };
   }
   return channel;
@@ -54,8 +60,12 @@ export function subscribeSyncSessionChanged(listener: SyncSessionListener): () =
   };
 }
 
-/** Announces a completed sign-in or a sign-out/account removal. */
-export function notifySyncSessionChanged(signedIn: boolean): void {
-  emit(signedIn);
+/**
+ * Announces a completed sign-in or a sign-out/account removal. `passCompleted` is local
+ * to this tab: it tells its scheduler not to repeat the sign-in action's own pass. The
+ * broadcast intentionally omits it, so another tab still resumes with one pass.
+ */
+export function notifySyncSessionChanged(signedIn: boolean, passCompleted = false): void {
+  emit(signedIn, passCompleted);
   channelFor()?.postMessage({ signedIn });
 }

@@ -55,8 +55,8 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   };
   window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisibilityChange);
-  const unsubscribeSession = subscribeSyncSessionChanged(({ signedIn }) =>
-    scheduler.setSignedIn(signedIn),
+  const unsubscribeSession = subscribeSyncSessionChanged(({ signedIn, passCompleted }) =>
+    scheduler.setSignedIn(signedIn, { passCompleted }),
   );
 
   scheduler.start();

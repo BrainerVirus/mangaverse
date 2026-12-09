@@ -120,8 +120,10 @@ describe('sync scheduler core', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(run).toHaveBeenCalledTimes(1);
 
-    // A visible document fires several events; the coalescer queues one pass, after the
-    // minimum gap that keeps start + focus + visibility from triple-running.
+    // Let the post-pass cooldown elapse, then a visible document fires several events;
+    // the coalescer queues one pass, after the minimum gap that keeps start + focus +
+    // visibility from triple-running.
+    await vi.advanceTimersByTimeAsync(16_000);
     scheduler.notifyVisible();
     scheduler.notifyVisible();
     scheduler.notifyVisible();
@@ -158,6 +160,30 @@ describe('sync scheduler core', () => {
 
     scheduler.setSignedIn(true);
     await vi.advanceTimersByTimeAsync(5_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('resumes at the normal cadence when the sign-in action already ran a pass', async () => {
+    const run = scriptedRun('synced');
+    const scheduler = createSyncScheduler({ run, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    scheduler.setSignedIn(false);
+    scheduler.setSignedIn(true, { passCompleted: true });
+    await vi.advanceTimersByTimeAsync(0);
+    // No immediate duplicate pass (and therefore no second token refresh).
+    expect(run).toHaveBeenCalledTimes(1);
+
+    // A focus/visibility burst right after sign-in is covered by the completed pass.
+    scheduler.notifyVisible();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    // The periodic cadence still resumes.
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS);
     expect(run).toHaveBeenCalledTimes(2);
     scheduler.dispose();
   });

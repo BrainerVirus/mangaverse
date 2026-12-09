@@ -50,8 +50,12 @@ export interface SyncScheduler {
   start(): void;
   /** Stops every timer and ignores any in-flight result. */
   dispose(): void;
-  /** Sign-out pauses and clears timers; sign-in resumes and runs once. */
-  setSignedIn(signedIn: boolean): void;
+  /**
+   * Sign-out pauses and clears timers; sign-in resumes. `passCompleted` says the sign-in
+   * action already ran a pass, so resume at the normal cadence instead of running a
+   * second one immediately (and spending another token refresh).
+   */
+  setSignedIn(signedIn: boolean, options?: { readonly passCompleted?: boolean }): void;
   /** The shell's `online` event. */
   notifyOnline(): void;
   /** A `visibilitychange` that became visible. */
@@ -68,6 +72,12 @@ export const SYNC_BACKOFF_MAX_MS = 30 * 60 * 1000;
 const SYNC_TRIGGER_COALESCE_MS = 1_000;
 /** Never start two passes closer together than this. */
 const SYNC_MIN_GAP_MS = 5_000;
+/**
+ * A pass that just finished already covers an immediate online/visibility trigger. This
+ * also stops a sign-in action's own pass from being repeated by a focus event in the same
+ * moment (and spending a second token refresh).
+ */
+const SYNC_TRIGGER_COOLDOWN_MS = 15_000;
 
 const PASS_LOCK_NAME = 'mangaverse.sync-pass';
 
@@ -92,6 +102,7 @@ interface SchedulerState {
   failures: number;
   sessionEpoch: number;
   lastRunStartMs: number | null;
+  lastPassCompletedAt: number | null;
   timer: TimerHandle | undefined;
   pendingKind: PendingKind;
 }
@@ -116,6 +127,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     failures: 0,
     sessionEpoch: 0,
     lastRunStartMs: null,
+    lastPassCompletedAt: null,
     timer: undefined,
     pendingKind: null,
   };
@@ -171,6 +183,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     // `run` must resolve; a rejected pass still releases the running guard as `failed`.
     const result = await execute().catch((): SyncPassResult => 'failed');
     state.running = false;
+    state.lastPassCompletedAt = now();
     if (state.disposed) return;
     if (epoch !== state.sessionEpoch) {
       // Signed out/in mid-pass: this result belongs to the old session. Start over if the
@@ -204,6 +217,14 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       state.rerun = true;
       return;
     }
+    // A pass that just finished (including the sign-in action's own pass) already covers
+    // this trigger; a burst of online/visibility events must not buy another refresh.
+    if (
+      state.lastPassCompletedAt !== null &&
+      now() - state.lastPassCompletedAt < SYNC_TRIGGER_COOLDOWN_MS
+    ) {
+      return;
+    }
     // A burst of triggers already queued one pass; do not keep resetting its timer.
     if (state.pendingKind === 'trigger') return;
     let delay = coalesceMs;
@@ -228,19 +249,24 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       state.sessionEpoch += 1;
       clearPending();
     },
-    setSignedIn(signedIn: boolean) {
+    setSignedIn(signedIn: boolean, change?: { readonly passCompleted?: boolean }) {
       if (state.disposed) return;
       state.paused = !signedIn;
       state.sessionEpoch += 1;
       state.rerun = false;
       clearPending();
       if (!signedIn) return;
+      const passCompleted = change?.passCompleted === true;
+      if (passCompleted) state.lastPassCompletedAt = now();
       if (!state.started) return;
       if (state.running) {
-        state.rerun = true;
+        // The external pass already synced this device; do not queue a duplicate.
+        if (!passCompleted) state.rerun = true;
         return;
       }
-      schedule(0, 'trigger');
+      // The sign-in action's pass just ran; resume at the normal cadence rather than
+      // spending a second token refresh immediately.
+      schedule(passCompleted ? intervalMs : 0, passCompleted ? 'periodic' : 'trigger');
     },
     notifyOnline: trigger,
     notifyVisible: trigger,

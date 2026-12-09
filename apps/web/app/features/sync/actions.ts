@@ -114,7 +114,9 @@ export async function completeSignIn(
   if (result.kind === 'signed-in') {
     resetGatewayAccessToken();
     // Resume the periodic scheduler for the new account (it may have paused on sign-out).
-    notifySyncSessionChanged(true);
+    // `completeSyncSignIn` already ran a pass, so do not make the scheduler repeat it and
+    // spend a second token refresh right after sign-in. A failed pass still retries.
+    notifySyncSessionChanged(result.sync.kind !== 'signed-out', result.sync.kind !== 'failed');
   }
   return result;
 }
