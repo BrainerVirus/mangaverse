@@ -156,10 +156,51 @@ token ever is.
 node scripts/sync/provision-invite.mjs --hosted --email you@example.test
 ```
 
-The sign-in email must show the six-digit code, not only a magic link. `config.jsonc`
+The sign-in email must show the one-time code, not only a magic link. `config.jsonc`
 points `auth.email.template.magic_link` at `supabase/templates/magic_link.html` (which
-renders Supabase's `{{ .Token }}`); set the same template in the hosted project's Auth
-settings. The code expiry is `auth.email.otp_expiry` (600 seconds locally).
+renders Supabase's `{{ .Token }}`); the hosted project gets the same template from the
+SMTP script below. The code expiry is `auth.email.otp_expiry` (600 seconds locally). The
+hosted project's own OTP settings are not managed here: it currently sends 8-digit codes
+that expire after 3600 seconds, and the app accepts any code length.
+
+### Hosted email delivery (Resend custom SMTP)
+
+Supabase's built-in mailer allows about 2 emails per hour, which made hosted sign-in fail
+with `429 over_email_send_rate_limit`. The hosted project therefore sends auth email through
+Resend custom SMTP (#496):
+
+| Setting                 | Value                                                                     |
+| ----------------------- | ------------------------------------------------------------------------- |
+| SMTP host / port / user | `smtp.resend.com` / `587` / `resend`                                      |
+| SMTP password           | the Resend API key (`RESEND_API_KEY`)                                     |
+| From                    | `MangaVerse <noreply@cristhoferpincetti.dev>` (Resend-verified)           |
+| `rate_limit_email_sent` | `30` per hour                                                             |
+| Magic-link template     | `supabase/templates/magic_link.html`, subject "Your MangaVerse sync code" |
+
+Apply or re-apply it (idempotent) with:
+
+```sh
+node scripts/sync/configure-hosted-smtp.mjs --from noreply@cristhoferpincetti.dev
+```
+
+The script reads `RESEND_API_KEY` and `SUPABASE_URL` (the project ref is its first label;
+`SUPABASE_PROJECT_REF` overrides it) from the environment or the gitignored repo-root
+`.env.local`. The Management API token is `SUPABASE_ACCESS_TOKEN`, or the Supabase CLI
+token from the macOS keychain (`supabase login` stores it under the service "Supabase CLI").
+The From address has no default: pass `--from` or set `SMTP_FROM_EMAIL`. With any input
+missing, it refuses before making a call. It writes only the SMTP fields, the rate limit,
+and the magic-link subject and body (plus `external_email_enabled`, only when it is off).
+It then reads `GET /v1/projects/{ref}/config/auth` back and exits non-zero unless every
+value persisted. Only statuses and safe values (host, port, From, rate limit) are printed.
+
+The rate limit must be set explicitly: enabling custom SMTP through the Management API
+keeps the 2/hour limit (only the dashboard raises it to 30). Supabase's per-address limits
+still apply, and Resend's daily quota is the practical ceiling. Change it with
+`--rate-limit <n>`.
+
+To check the live config without writing, run the same command with `--check`. To rotate
+the key, create a new Resend API key with sending access, replace `RESEND_API_KEY` in
+`.env.local`, re-run the script, and then revoke the old key in Resend.
 
 The app is compiled with `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Both are public build
 inputs (RLS is the boundary). With either missing, the Sync section says sync is not
