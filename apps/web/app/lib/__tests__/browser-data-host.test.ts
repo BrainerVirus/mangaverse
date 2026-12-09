@@ -1,10 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import { detectBrowserHostSupport } from '../browser-data-host/index.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createBrowserDataHost, detectBrowserHostSupport } from '../browser-data-host/index.js';
 import {
   createOpfsPersistedBytesStore,
   encodeLegacyMeta,
   type OpfsDirectory,
 } from '../browser-data-host/opfs-bytes-store.js';
+import type {
+  BrowserHostEvent,
+  BrowserHostReply,
+  BrowserHostRequest,
+} from '../browser-data-host/protocol.js';
+import type * as bootstrap from '../local-db-bootstrap.js';
+
+vi.mock('../local-db-bootstrap.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof bootstrap>()),
+  // Use sql.js's Node WASM loader instead of fetching a browser asset URL.
+  loadSqlJs: async () => (await import('sql.js')).default(),
+}));
 
 const ALL_CAPABILITIES = {
   dedicatedWorker: true,
@@ -50,7 +62,7 @@ interface FakeDirectory {
 }
 
 /** A shared byte buffer standing in for one OPFS file. */
-function fakeHandle(file: FakeFile) {
+function fakeHandle(file: FakeFile, beforeWrite?: () => void) {
   return {
     async createSyncAccessHandle() {
       return {
@@ -61,6 +73,7 @@ function fakeHandle(file: FakeFile) {
           return slice.byteLength;
         },
         write(buffer: Uint8Array, options?: { at?: number }) {
+          beforeWrite?.();
           const at = options?.at ?? 0;
           const next = new Uint8Array(Math.max(file.bytes.byteLength, at + buffer.byteLength));
           next.set(file.bytes);
@@ -83,7 +96,7 @@ function fakeHandle(file: FakeFile) {
   };
 }
 
-function fakeDirectory(): FakeDirectory {
+function fakeDirectory(beforeWrite?: () => void): FakeDirectory {
   const files = new Map<string, FakeFile>();
   const directory: OpfsDirectory = {
     async getFileHandle(name: string, options?: { create?: boolean }) {
@@ -93,7 +106,7 @@ function fakeDirectory(): FakeDirectory {
         file = { bytes: new Uint8Array() };
         files.set(name, file);
       }
-      return fakeHandle(file);
+      return fakeHandle(file, beforeWrite);
     },
     async removeEntry(name: string) {
       files.delete(name);
@@ -130,6 +143,159 @@ function concat(...parts: readonly Uint8Array[]): Uint8Array {
 async function open(fake: FakeDirectory) {
   return createOpfsPersistedBytesStore(Promise.resolve(fake.directory));
 }
+
+async function attachWorker(fake: FakeDirectory) {
+  type WorkerPort = {
+    postMessage(message: BrowserHostReply | BrowserHostEvent): void;
+    onmessage?: (event: { data: BrowserHostRequest }) => void;
+  };
+  const scope: {
+    onmessage?: (event: { data: unknown; ports: WorkerPort[] }) => void;
+  } = {};
+  vi.resetModules();
+  vi.stubGlobal('self', scope);
+  vi.stubGlobal('navigator', {
+    storage: { getDirectory: async () => fake.directory },
+  });
+  await import('../browser-data-host/worker.js');
+  const events: BrowserHostEvent[] = [];
+  const pending = new Map<number, (reply: BrowserHostReply) => void>();
+  const port: WorkerPort = {
+    postMessage(message) {
+      if ('id' in message) {
+        pending.get(message.id)?.(message);
+        pending.delete(message.id);
+      } else {
+        events.push(message);
+      }
+    },
+  };
+  scope.onmessage?.({ data: { kind: 'attach' }, ports: [port] });
+  const send = (request: BrowserHostRequest) =>
+    new Promise<BrowserHostReply>((resolve) => {
+      pending.set(request.id, resolve);
+      port.onmessage?.({ data: request });
+    });
+  const opened = await send({ id: 1, kind: 'open', snapshot: null });
+  expect(opened.result.ok).toBe(true);
+  let nextId = 2;
+  return {
+    send: (request: BrowserHostRequest) => send({ ...request, id: nextId++ }),
+    events,
+  };
+}
+
+describe('browser data host write replies', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('Given OPFS quota is exhausted, When saving a setting, Then the reply reports storage-full without announcing a durable write', async () => {
+    const fake = fakeDirectory(() => {
+      throw new DOMException('Write failed. Bearer private-token', 'QuotaExceededError');
+    });
+    const { send, events } = await attachWorker(fake);
+    const reply = await send({
+      id: 2,
+      kind: 'call',
+      method: 'upsertAppSetting',
+      args: ['test', true],
+    });
+
+    expect(reply).toMatchObject({
+      id: 2,
+      flushed: false,
+      result: {
+        ok: false,
+        error: {
+          code: 'storage-full',
+          message: 'This device is out of storage. Free some space and try again.',
+          cause: {
+            name: 'QuotaExceededError',
+            message: 'QuotaExceededError: Write failed. Bearer [redacted]',
+          },
+        },
+      },
+    });
+    expect(events).toEqual([]);
+  });
+
+  it('Given a failed OPFS save, When the host client rejects, Then feedback offers storage instead of retry and logs the redacted cause', async () => {
+    const write = vi.fn<() => void>(() => {
+      throw new DOMException('Write failed. Bearer private-token', 'QuotaExceededError');
+    });
+    const { send } = await attachWorker(fakeDirectory(write));
+    vi.unstubAllGlobals();
+    const { notify } = await import('@app/design-system');
+    const notice = vi.spyOn(notify, 'failure').mockImplementation(() => {});
+    const openStorage = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+    const { feedback, failureMessage } = await import('../app-feedback.js');
+    const { eventLog } = await import('../event-log.js');
+    await eventLog.clear();
+    const client = await createBrowserDataHost({
+      probe: async () => true,
+      locks: () => ({ request: async (name, _options, accept) => accept({ name }) }),
+      startOwner: async () => ({ request: send, dispose() {} }),
+    });
+    const error = await client!.handle.call('upsertAppSetting', ['test', true]).then(
+      () => {
+        throw new Error('Expected a failed save');
+      },
+      (rejection: unknown) => rejection,
+    );
+    expect(error).toMatchObject({ code: 'storage-full' });
+    expect(failureMessage(error, 'Could not save settings.')).toBe(
+      'This device is out of storage. Free some space and try again.',
+    );
+    feedback.onFailure(error, {
+      source: 'save settings',
+      feedback: { surface: 'toast' },
+      onRetry: () => {},
+    });
+    expect(notice).toHaveBeenCalledExactlyOnceWith({
+      key: 'storage-full',
+      message: 'This device is out of storage. Free some space and try again.',
+      action: { label: 'Manage storage', onClick: expect.any(Function) },
+    });
+    notice.mock.calls[0]?.[0].action?.onClick();
+    expect(openStorage).toHaveBeenCalledExactlyOnceWith('/storage', '_blank', 'noopener');
+    expect((await eventLog.list())[0]).toMatchObject({
+      code: 'storage-full',
+      message: expect.stringContaining('QuotaExceededError: Write failed. Bearer [redacted]'),
+    });
+
+    // The rejected write stays dirty; an explicit flush still reports the typed
+    // error, but does not spin on the known quota failure.
+    const attempts = write.mock.calls.length;
+    await expect(client!.flush()).rejects.toMatchObject({ code: 'storage-full' });
+    expect(write).toHaveBeenCalledTimes(attempts + 1);
+    client!.dispose();
+    await eventLog.clear();
+  });
+
+  it('Given a non-quota OPFS failure, When saving a setting, Then the generic procedure failure is unchanged', async () => {
+    const fake = fakeDirectory(() => {
+      throw new DOMException('Write failed.', 'InvalidStateError');
+    });
+    const { send, events } = await attachWorker(fake);
+    const reply = await send({
+      id: 2,
+      kind: 'call',
+      method: 'upsertAppSetting',
+      args: ['test', true],
+    });
+    expect(reply).toEqual({
+      id: 2,
+      flushed: false,
+      result: {
+        ok: false,
+        error: { code: 'data-host.procedure_failed', message: 'Write failed.' },
+      },
+    });
+    expect(events).toEqual([]);
+  });
+});
 
 describe('OPFS snapshot store', () => {
   it('Given no stored snapshot, When read, Then it reports none', async () => {

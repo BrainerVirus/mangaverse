@@ -1,7 +1,14 @@
 // The browser data host: sql.js in a dedicated Worker, backed by OPFS (W8, ADR 0003).
 // Only the owning tab starts this Worker; other tabs relay through the owner over a
 // BroadcastChannel, so there is still exactly one writer.
-import { createAppError, err, ok, type AppResult } from '@app/shared';
+import {
+  classifyAppError,
+  createAppError,
+  err,
+  ok,
+  sanitizeLogMessage,
+  type AppResult,
+} from '@app/shared';
 import {
   DATA_HOST_ERROR,
   PROCEDURES,
@@ -45,6 +52,27 @@ function failure(code: string, error: unknown, fallback: string): AppResult<neve
       code,
       message: typeof cause?.message === 'string' ? cause.message : fallback,
       ...(typeof cause?.code === 'string' ? { details: { cause: cause.code } } : {}),
+    }),
+  );
+}
+
+function quotaFailure(error: unknown): AppResult<never> | undefined {
+  // Only the snapshot flush can exhaust the origin quota. Reuse the shared
+  // classifier (the same one downloads use) and preserve exactly one verdict:
+  // storage-full. Every other flush, procedure or open failure keeps today's
+  // message-only `procedureFailed` shape, so no typed failure is widened here.
+  const classified = classifyAppError(error);
+  if (classified.code !== 'storage-full') return undefined;
+  const source = error as { name?: unknown; message?: unknown } | null;
+  const name = typeof source?.name === 'string' ? source.name : 'StorageError';
+  const detail = typeof source?.message === 'string' ? `${name}: ${source.message}` : String(error);
+  return err(
+    createAppError({
+      code: classified.code,
+      message: classified.message,
+      // A plain object survives the reply's structured clone; the sanitized
+      // detail stays available to diagnostics without the raw error.
+      cause: { name, message: sanitizeLogMessage(detail) },
     }),
   );
 }
@@ -154,9 +182,15 @@ function broadcast(event: BrowserHostEvent): void {
 }
 
 async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostReply> {
-  const answer = await run(request).catch((error: unknown): AppResult<unknown> =>
-    failure(DATA_HOST_ERROR.procedureFailed, error, 'The request failed.'),
+  const answer = await run(request).catch(
+    (error: unknown): AppResult<unknown> =>
+      (request.kind === 'flush' ? quotaFailure(error) : undefined) ??
+      failure(DATA_HOST_ERROR.procedureFailed, error, 'The request failed.'),
   );
+  // An explicit flush already tried to write. Don't repeat a known quota failure.
+  if (request.kind === 'flush' && !answer.ok && answer.error.code === 'storage-full') {
+    return { id: request.id, result: answer, flushed: false };
+  }
 
   // A write is durable before its reply, so a tab may reload as soon as it returns.
   let flushedNow = false;
@@ -168,11 +202,9 @@ async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostR
     if (flushError !== null) {
       return {
         id: request.id,
-        result: failure(
-          DATA_HOST_ERROR.procedureFailed,
-          flushError,
-          'The local save did not finish.',
-        ),
+        result:
+          quotaFailure(flushError) ??
+          failure(DATA_HOST_ERROR.procedureFailed, flushError, 'The local save did not finish.'),
         flushed: false,
       };
     }

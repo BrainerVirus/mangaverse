@@ -10,7 +10,7 @@ import type {
   DataHostStatus,
 } from '@app/db/browser';
 import { DATA_HOST_HANDLE } from '@app/db/browser';
-import { createAppError, err, type AppResult } from '@app/shared';
+import { createAppError, err, type AppError, type AppResult } from '@app/shared';
 import { createIndexedDbPersistedBytesStore } from '../persisted-bytes-idb.js';
 import type {
   BrowserHostReply,
@@ -425,6 +425,16 @@ async function attemptOwner(
   return backend;
 }
 
+async function toHostError(error: AppError): Promise<Error> {
+  const { DataHostError } = await import('@app/db/browser');
+  const rejection = new DataHostError(error);
+  // Shared feedback classifies from the cause chain. The only code this host
+  // preserves through it is the flush's storage-full verdict; every other host
+  // failure keeps today's message-only behavior.
+  if (error.code === 'storage-full') rejection.cause = error.cause;
+  return rejection;
+}
+
 function createFacade(): InstallableClient {
   const changeListeners = new Set<(event: DataHostChangeEvent) => void>();
   const externalListeners = new Set<Listener>();
@@ -472,10 +482,7 @@ function createFacade(): InstallableClient {
     [DATA_HOST_HANDLE]: true as const,
     call: async (method: string, args: readonly unknown[]) => {
       const result = await dispatch({ kind: 'call', id: 0, method, args });
-      if (!result.ok) {
-        const { DataHostError } = await import('@app/db/browser');
-        throw new DataHostError(result.error);
-      }
+      if (!result.ok) throw await toHostError(result.error);
       return result.value;
     },
   };
@@ -511,7 +518,9 @@ function createFacade(): InstallableClient {
       ),
     flush: async () => {
       const result = await dispatch({ kind: 'flush', id: 0 });
-      if (!result.ok) throw new Error(result.error.message);
+      if (result.ok) return;
+      if (result.error.code === 'storage-full') throw await toHostError(result.error);
+      throw new Error(result.error.message);
     },
     isOwner: () => owner,
     dispose: () => {
