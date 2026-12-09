@@ -223,8 +223,10 @@ a kill switch are the controls this code adds. They do not replace advice.
 - The gateway is used only when the provider's install record is
   `approvedForWeb: true`, the build has `GATEWAY_URL`, and the signed-in session
   holds an access token.
-- The trigger is a CORS/network failure on the direct request (or a redirect the
-  browser hid), or `preferGateway` when a deployment wants gateway-first.
+- The trigger is a CORS/network failure on the direct request, a direct
+  HTTP 403 (the provider edge refusing the browser origin, e.g. MangaDex
+  off-localhost), a redirect the browser hid, or `preferGateway` when a
+  deployment wants gateway-first.
 - Images (`network.fetchBytes`) follow the same rule; API requests
   (`providerNetwork.request`) pass the gateway's status/body through.
 - Desktop is untouched: `approvedForWeb` and the gateway config are read only by
