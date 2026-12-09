@@ -24,9 +24,16 @@ export function AnimatedRouteOutlet({
   const pathname = useMatches({ select: (matches) => matches.at(-1)?.pathname });
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  // The first page is already on screen when the app mounts; sliding it in would
+  // move the first paint (and shift the heading) for no navigation.
+  const firstRender = useRef(true);
 
   useGSAP(
     () => {
+      if (firstRender.current) {
+        firstRender.current = false;
+        return;
+      }
       if (!ref.current) return;
       routeEnter(ref.current, { reducedMotion, variant });
     },

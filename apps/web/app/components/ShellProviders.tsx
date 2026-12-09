@@ -12,6 +12,8 @@ import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';
 import { ShellAppearanceBridge } from '../providers/shell-appearance-bridge.js';
 import { LocalDataPrefetch } from './LocalDataPrefetch.js';
 import { OnboardingGate } from './OnboardingGate.js';
+import { OnboardingWelcomeSurface } from './OnboardingWelcomeSurface.js';
+import type { OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
@@ -64,6 +66,8 @@ function DeferredOverlays() {
 interface ShellProvidersProps {
   children: ReactNode;
   detectFn?: (() => PlatformCapabilities) | undefined;
+  /** Server-read routing hint; `null` means first visit or unreadable cookies. */
+  initialOnboardingCookie?: OnboardingCookie | null;
 }
 
 function KeyboardShortcuts() {
@@ -92,7 +96,11 @@ function KeyboardShortcuts() {
   return null;
 }
 
-export function ShellProviders({ children, detectFn }: ShellProvidersProps) {
+export function ShellProviders({
+  children,
+  detectFn,
+  initialOnboardingCookie = null,
+}: ShellProvidersProps) {
   return (
     <QueryProvider>
       <LocalDbProvider>
@@ -106,7 +114,14 @@ export function ShellProviders({ children, detectFn }: ShellProvidersProps) {
                 <KeyboardShortcuts />
                 <DeferredOverlays />
                 <Toaster />
-                <OnboardingGate>
+                <OnboardingGate
+                  initialCookie={initialOnboardingCookie}
+                  fallback={
+                    <AppLayout>
+                      <OnboardingWelcomeSurface />
+                    </AppLayout>
+                  }
+                >
                   <AppLayout>{children}</AppLayout>
                 </OnboardingGate>
               </ThemeProvider>

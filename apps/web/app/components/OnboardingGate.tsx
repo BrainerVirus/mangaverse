@@ -9,13 +9,23 @@ import {
 } from '@/features/onboarding/index.js';
 
 import { localDataProbe } from '../lib/local-data-probe.js';
+import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
-export function OnboardingGate({ children }: { children: ReactNode }) {
+interface OnboardingGateProps {
+  readonly children: ReactNode;
+  /** Server-rendered first-visit welcome; replaces the route until the DB answers. */
+  readonly fallback: ReactNode;
+  /** Routing hint from the request cookie; `null` when absent or unreadable. */
+  readonly initialCookie: OnboardingCookie | null;
+}
+
+export function OnboardingGate({ children, fallback, initialCookie }: OnboardingGateProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const isOnboardingRoute = location.pathname.startsWith('/onboarding');
 
   const onboardingQuery = useQuery({
     queryKey: onboardingQueryKeys.state(),
@@ -32,25 +42,28 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     retry: false,
   });
 
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting is a router side effect that may only fire after the onboarding query resolves; rendering nothing would flash the wrong route, and navigating during render is not allowed.
-  useEffect(() => {
-    if (location.pathname.startsWith('/onboarding')) {
-      return;
-    }
+  const dbAnswered = dbStatus === 'ready' && onboardingQuery.data !== undefined;
+  const dbFinished = dbAnswered && isOnboardingFinished(onboardingQuery.data);
+  // Before the database answers, the cookie decides the first paint. After it
+  // answers, the database is authoritative and a mismatch is corrected in place.
+  const showWelcome = !isOnboardingRoute && (dbAnswered ? !dbFinished : initialCookie !== 'done');
 
-    // Once the database answers, it is authoritative: finishing setup inside
-    // this session must not be undone by the one-time fresh-profile probe.
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting and recording the routing hint are router/storage side effects that may only fire after the onboarding query resolves; navigating during render is not allowed.
+  useEffect(() => {
     if (dbStatus === 'ready' && onboardingQuery.data !== undefined) {
-      if (isOnboardingFinished(onboardingQuery.data)) return;
+      const finished = isOnboardingFinished(onboardingQuery.data);
+      writeOnboardingCookie(finished ? 'done' : 'setup');
+      if (isOnboardingRoute || finished) return;
       void navigate({ to: '/onboarding', replace: true });
       return;
     }
 
     // No stored snapshot: setup cannot have been completed on this browser.
-    if (localDataQuery.data === false) {
+    if (!isOnboardingRoute && localDataQuery.data === false) {
+      writeOnboardingCookie('setup');
       void navigate({ to: '/onboarding', replace: true });
     }
-  }, [dbStatus, localDataQuery.data, location.pathname, navigate, onboardingQuery.data]);
+  }, [dbStatus, isOnboardingRoute, localDataQuery.data, navigate, onboardingQuery.data]);
 
-  return children;
+  return showWelcome ? fallback : children;
 }

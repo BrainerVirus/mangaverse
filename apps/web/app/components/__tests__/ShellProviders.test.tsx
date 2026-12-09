@@ -92,13 +92,23 @@ describe('ShellProviders', () => {
     container.remove();
   });
 
-  it('renders children without crashing', () => {
+  it('renders children without crashing for a returning browser', () => {
     const html = renderToString(
-      <ShellProviders>
+      <ShellProviders initialOnboardingCookie="done">
         <div>Hello</div>
       </ShellProviders>,
     );
     expect(html).toContain('Hello');
+  });
+
+  it('server-renders the welcome surface for a first visit', () => {
+    const html = renderToString(
+      <ShellProviders initialOnboardingCookie={null}>
+        <div>Hello</div>
+      </ShellProviders>,
+    );
+    expect(html).toContain('Welcome to MangaVerse');
+    expect(html).not.toContain('Hello');
   });
 
   it('opens the command palette on Cmd+K', async () => {
