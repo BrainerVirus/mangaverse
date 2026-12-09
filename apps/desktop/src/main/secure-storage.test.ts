@@ -8,9 +8,11 @@ describe('createSecureStorageModel', () => {
     const storePath = join(tmpdir(), `mv-secure-${Date.now()}.json`);
     const map = new Map<string, string>();
     const safeStorage = {
-      isEncryptionAvailable: () => true,
-      encryptString: (value: string) => Buffer.from(`enc:${value}`, 'utf8'),
-      decryptString: (buf: Buffer) => buf.toString('utf8').replace(/^enc:/, ''),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (value: string) => Buffer.from(`enc:${value}`, 'utf8'),
+      decryptStringAsync: async (buf: Buffer) => ({
+        result: buf.toString('utf8').replace(/^enc:/, ''),
+      }),
     };
     const model = createSecureStorageModel({
       safeStorage,
@@ -35,9 +37,9 @@ describe('createSecureStorageModel', () => {
     const storePath = join(tmpdir(), `mv-secure-del-${Date.now()}.json`);
     const map = new Map<string, string>();
     const safeStorage = {
-      isEncryptionAvailable: () => true,
-      encryptString: (v: string) => Buffer.from(v, 'utf8'),
-      decryptString: (b: Buffer) => b.toString('utf8'),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (v: string) => Buffer.from(v, 'utf8'),
+      decryptStringAsync: async (b: Buffer) => ({ result: b.toString('utf8') }),
     };
     const model = createSecureStorageModel({
       safeStorage,
@@ -61,9 +63,9 @@ describe('createSecureStorageModel', () => {
     'falls back to an empty store for corrupt content %j',
     async (raw) => {
       const safeStorage = {
-        isEncryptionAvailable: () => true,
-        encryptString: (v: string) => Buffer.from(v),
-        decryptString: (b: Buffer) => b.toString('utf8'),
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (v: string) => Buffer.from(v),
+        decryptStringAsync: async (b: Buffer) => ({ result: b.toString('utf8') }),
       };
       const model = createSecureStorageModel({
         safeStorage,
@@ -79,9 +81,9 @@ describe('createSecureStorageModel', () => {
 
   it('rejects invalid keys', async () => {
     const safeStorage = {
-      isEncryptionAvailable: () => true,
-      encryptString: (v: string) => Buffer.from(v),
-      decryptString: (b: Buffer) => b.toString('utf8'),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (v: string) => Buffer.from(v),
+      decryptStringAsync: async (b: Buffer) => ({ result: b.toString('utf8') }),
     };
     const model = createSecureStorageModel({
       safeStorage,
@@ -95,9 +97,9 @@ describe('createSecureStorageModel', () => {
 
   it('returns unsupported when encryption is unavailable', async () => {
     const safeStorage = {
-      isEncryptionAvailable: () => false,
-      encryptString: (_v: string) => Buffer.alloc(0),
-      decryptString: (_b: Buffer) => '',
+      isAsyncEncryptionAvailable: async () => false,
+      encryptStringAsync: async (_v: string) => Buffer.alloc(0),
+      decryptStringAsync: async (_b: Buffer) => ({ result: '' }),
     };
     const model = createSecureStorageModel({
       safeStorage,
@@ -115,11 +117,11 @@ describe('createSecureStorageModel', () => {
 
   it('does not include secret values in errors', async () => {
     const safeStorage = {
-      isEncryptionAvailable: () => true,
-      encryptString: () => {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async () => {
         throw new Error('SECRET_PAYLOAD');
       },
-      decryptString: (_b: Buffer) => '',
+      decryptStringAsync: async (_b: Buffer) => ({ result: '' }),
     };
     const model = createSecureStorageModel({
       safeStorage,

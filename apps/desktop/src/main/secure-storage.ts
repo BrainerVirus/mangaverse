@@ -7,10 +7,12 @@ import {
 } from '@app/platform';
 import { z } from 'zod';
 
+// Electron 45 deprecates the synchronous safeStorage calls (removed in 46); the async pair
+// uses the same per-platform key stores and can read what the sync calls wrote.
 interface ElectronSafeStorageLike {
-  isEncryptionAvailable(): boolean;
-  encryptString(value: string): Buffer;
-  decryptString(encrypted: Buffer): string;
+  isAsyncEncryptionAvailable(): Promise<boolean>;
+  encryptStringAsync(value: string): Promise<Buffer>;
+  decryptStringAsync(encrypted: Buffer): Promise<{ readonly result: string }>;
 }
 
 type JsonStore = Record<string, string>;
@@ -41,7 +43,7 @@ export function createSecureStorageModel(deps: SecureStorageModelDeps) {
 
   return {
     async get(key: string): Promise<AppResult<string | undefined>> {
-      if (!deps.safeStorage.isEncryptionAvailable()) {
+      if (!(await deps.safeStorage.isAsyncEncryptionAvailable())) {
         return err(
           platformSecureStorageUnavailable('Secure storage is unavailable on this system.'),
         );
@@ -55,15 +57,15 @@ export function createSecureStorageModel(deps: SecureStorageModelDeps) {
         return ok(undefined);
       }
       try {
-        const plain = deps.safeStorage.decryptString(Buffer.from(encB64, 'base64'));
-        return ok(plain);
+        const { result } = await deps.safeStorage.decryptStringAsync(Buffer.from(encB64, 'base64'));
+        return ok(result);
       } catch {
         return err(platformIoFailed('Could not read secure storage entry.'));
       }
     },
 
     async set(key: string, value: string): Promise<AppResult<void>> {
-      if (!deps.safeStorage.isEncryptionAvailable()) {
+      if (!(await deps.safeStorage.isAsyncEncryptionAvailable())) {
         return err(
           platformSecureStorageUnavailable('Secure storage is unavailable on this system.'),
         );
@@ -73,7 +75,7 @@ export function createSecureStorageModel(deps: SecureStorageModelDeps) {
       }
       try {
         const store = await readStore();
-        const enc = deps.safeStorage.encryptString(value);
+        const enc = await deps.safeStorage.encryptStringAsync(value);
         store[key] = enc.toString('base64');
         await writeStore(store);
         return ok(undefined);
@@ -83,7 +85,7 @@ export function createSecureStorageModel(deps: SecureStorageModelDeps) {
     },
 
     async delete(key: string): Promise<AppResult<void>> {
-      if (!deps.safeStorage.isEncryptionAvailable()) {
+      if (!(await deps.safeStorage.isAsyncEncryptionAvailable())) {
         return err(
           platformSecureStorageUnavailable('Secure storage is unavailable on this system.'),
         );
