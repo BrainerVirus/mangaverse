@@ -272,7 +272,7 @@ Recorded in the Workit ledger with `workit ledger list --type decision`, and in 
 - No native mobile, phone bridge, browser extension route, paired helper, Vercel or Redis.
 - No rotating hosts or anti-bot circumvention.
 - TanStack DB is the UI data layer on Drizzle and SQLite, not a replacement. Pin `@tanstack/db` and
-  `@tanstack/react-db` to exactly `1.0.0-rc.1.1`. The #209 spike installed it in a throwaway directory, so product code adds it on first use, because `knip` fails on an unused dependency.
+  `@tanstack/react-db` to exactly `1.0.0-rc.1.7`. The #209 spike installed it in a throwaway directory, so product code adds it on first use, because `knip` fails on an unused dependency.
 
 ## Packaging (#215)
 

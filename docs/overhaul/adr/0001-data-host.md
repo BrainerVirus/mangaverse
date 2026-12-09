@@ -203,5 +203,8 @@ library query must land before the budget can be met.
 - `node:sqlite` on Windows and Linux, checked first thing in #215.
 - Code signing, which only `better-sqlite3` would add native-binary work to.
 - Whether `listLibraryEntries` is fixed before or with the library's collection.
-- TanStack DB is pinned to a release candidate. The adapter uses `begin`, `write`, `commit`, `markReady`, `fail` and
-  `loadSubset`. A bump reruns the Electron probe.
+- TanStack DB stays pinned to a release candidate: `1.0.0-rc.1.7` (upgraded from `1.0.0-rc.1.1` in #461). No stable
+  1.0.x is published—npm's `latest` and `rc` tags both point at an RC—and rc.1.2–rc.1.7 are patch releases that leave
+  the adapter surface unchanged (verified by diffing the `@tanstack/db` type declarations). The adapter uses
+  `begin`, `write`, `commit`, `markReady`, `fail` and `loadSubset`. Stay exact on the RC line, rerun the Electron probe
+  on each bump, and move to a range once npm publishes a stable 1.0.0.
