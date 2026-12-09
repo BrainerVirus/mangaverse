@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Owner-side provisioning for the invite-only local stack (#227/#481).
+// Owner-side provisioning for the invite-only stack (#227/#481/#483).
 //
 // Public sign-up is disabled (supabase/config.jsonc) and the app signs in with an emailed
 // one-time code. This script uses the service role to:
@@ -10,11 +10,19 @@
 // Nothing here is imported by the app: it is the documentation-backed owner procedure the
 // integration test and a developer both use.
 //
-// Usage: node scripts/sync/provision-invite.mjs [--email you@example.test]
-// Prints one JSON line: { "email", "userId" }. No code, password or token is ever printed.
+// Modes (the hosted mode is opt-in so it can never run by accident):
+//   - default: the local stack, discovered with `supabase status -o env` (unchanged).
+//   - `--hosted`: the cloud project, using SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from
+//     the process environment or the repo-root `.env.local` (gitignored). Both are
+//     required: missing one refuses the whole run before any network call or write.
+//
+// Usage: node scripts/sync/provision-invite.mjs [--hosted] [--email you@example.test]
+// Prints one JSON line: { "email", "userId" }. No code, password, key or token is ever
+// printed; errors report an HTTP status only.
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,13 +42,62 @@ function readLocalStatus() {
   return values;
 }
 
-const status = readLocalStatus();
-const apiUrl = status.API_URL ?? status.SUPABASE_URL ?? "http://127.0.0.1:54321";
-const serviceKey = status.SERVICE_ROLE_KEY ?? status.SECRET_KEY;
-if (serviceKey === undefined) {
-  console.error("FAIL: no service-role key from `supabase status`; is the stack running?");
-  process.exit(1);
+/** Reads KEY=value pairs from a dotenv file without printing or logging anything. */
+function readDotEnv(path) {
+  if (!existsSync(path)) return {};
+  const values = {};
+  for (const rawLine of readFileSync(path, "utf8").split("\n")) {
+    const line = rawLine.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (match === null) continue;
+    values[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
+  }
+  return values;
 }
+
+/** Local stack: unchanged behavior — `supabase status` is the only source. */
+function readLocalConfig() {
+  const status = readLocalStatus();
+  const apiUrl = status.API_URL ?? status.SUPABASE_URL ?? "http://127.0.0.1:54321";
+  const serviceKey = status.SERVICE_ROLE_KEY ?? status.SECRET_KEY;
+  if (serviceKey === undefined) {
+    console.error("FAIL: no service-role key from `supabase status`; is the stack running?");
+    process.exit(1);
+  }
+  return { apiUrl, serviceKey };
+}
+
+/**
+ * Hosted project: explicit opt-in. Values come from the environment first, then the
+ * gitignored repo-root `.env.local`. Missing either value refuses before any write.
+ */
+function readHostedConfig() {
+  const fileValues = readDotEnv(join(repoRoot, ".env.local"));
+  const pick = (name) => {
+    const fromProcess = process.env[name];
+    if (typeof fromProcess === "string" && fromProcess.trim() !== "") return fromProcess.trim();
+    const fromFile = fileValues[name];
+    if (typeof fromFile === "string" && fromFile.trim() !== "") return fromFile.trim();
+    return undefined;
+  };
+  const url = pick("SUPABASE_URL");
+  const serviceKey = pick("SUPABASE_SERVICE_ROLE_KEY");
+  const missing = [];
+  if (url === undefined) missing.push("SUPABASE_URL");
+  if (serviceKey === undefined) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+  if (missing.length > 0) {
+    console.error(
+      `FAIL: hosted mode needs ${missing.join(" + ")} in the environment or .env.local (nothing was written).`,
+    );
+    process.exit(1);
+  }
+  // `SUPABASE_URL` is a project origin (no `/rest` or `/auth` suffix); drop any trailing slash.
+  return { apiUrl: url.replace(/\/+$/, ""), serviceKey };
+}
+
+const hosted = process.argv.includes("--hosted");
+const { apiUrl, serviceKey } = hosted ? readHostedConfig() : readLocalConfig();
 
 const emailArgIndex = process.argv.indexOf("--email");
 const inviteeEmail =
