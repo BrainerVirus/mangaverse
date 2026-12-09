@@ -15,7 +15,6 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { toChapterId, toProviderMappingId } from '@app/shared';
-import type { SyncPullResult, SyncPushInput, SyncPushResult } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { createMangaIdentityWithInitialMapping } from '../repositories/identities.js';
 import {
@@ -29,7 +28,8 @@ import { requestSignInCode, verifySignInCode } from './auth.js';
 import { createSyncEngine } from './engine.js';
 import { enqueueLocalSnapshot } from './snapshot.js';
 import { setSyncSession } from './local-state.js';
-import type { SyncSession, SyncTransport } from './types.js';
+import { createSupabaseSyncTransport } from './transport.js';
+import type { SyncSession } from './types.js';
 
 const enabled = process.env.SYNC_LOCAL_STACK === '1';
 const repoRoot = resolve(process.cwd(), '../..');
@@ -199,40 +199,8 @@ function authConfig(stack: StackEnv) {
   return { url: stack.apiUrl, anonKey: stack.anonKey };
 }
 
-function transportFor(stack: StackEnv, accessToken: string): SyncTransport {
-  const rpc = async <T>(path: string, body: unknown): Promise<T> => {
-    const response = await fetch(`${stack.restUrl}${path}`, {
-      method: 'POST',
-      headers: {
-        apikey: stack.anonKey,
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'Accept-Profile': 'sync',
-        'Content-Profile': 'sync',
-      },
-      body: JSON.stringify(body),
-    });
-    const text = await response.text();
-    if (!response.ok) throw new Error(`${path} failed (${response.status}): ${text}`);
-    return JSON.parse(text) as T;
-  };
-  return {
-    pull: ({ cursor, limit }) =>
-      rpc<SyncPullResult>('/rpc/pull', { p_cursor: cursor, p_limit: limit }),
-    push: (records: SyncPushInput) => rpc<SyncPushResult>('/rpc/push', { p_records: records }),
-    deleteMyData: () => rpc<{ generation: number }>('/rpc/delete_my_data', {}),
-    async readGeneration() {
-      const response = await fetch(`${stack.restUrl}/accounts?select=generation`, {
-        headers: {
-          apikey: stack.anonKey,
-          Authorization: `Bearer ${accessToken}`,
-          'Accept-Profile': 'sync',
-        },
-      });
-      const rows = (await response.json()) as { generation: number }[];
-      return rows[0]?.generation ?? 0;
-    },
-  };
+function transportFor(stack: StackEnv, accessToken: string) {
+  return createSupabaseSyncTransport({ ...stack, accessToken });
 }
 
 function engineFor(

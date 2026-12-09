@@ -168,6 +168,7 @@ export interface SyncRpc {
   readonly push: {
     readonly args: {
       readonly p_records: SyncPushInput;
+      readonly p_generation: number;
     };
     readonly returns: SyncPushResult;
   };

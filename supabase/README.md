@@ -62,20 +62,34 @@ maintenance.
 
 ## RPCs
 
-| Signature                                           | Access              | Behavior                                                                                                                      |
-| --------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `sync.pull(p_cursor bigint, p_limit int)`           | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                              |
-| `sync.push(p_records jsonb)`                        | authenticated       | Transactional merge by `(hlc, device_id)`; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`. |
-| `sync.delete_my_data()`                             | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`.                                     |
-| `sync.redeem_invite(p_code text)`                   | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                    |
-| `sync.mint_invite(p_created_by uuid, p_expires_in)` | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                       |
-| `sync.purge_tombstones(p_retention interval)`       | service role / psql | Deletes tombstones older than 180 days (default).                                                                             |
+| Signature                                           | Access              | Behavior                                                                                                                                            |
+| --------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sync.pull(p_cursor bigint, p_limit int)`           | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                                                    |
+| `sync.push(p_records jsonb, p_generation bigint)`   | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`. |
+| `sync.delete_my_data()`                             | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`.                                                           |
+| `sync.redeem_invite(p_code text)`                   | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                                          |
+| `sync.mint_invite(p_created_by uuid, p_expires_in)` | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                                             |
+| `sync.purge_tombstones(p_retention interval)`       | service role / psql | Deletes tombstones older than 180 days (default).                                                                                                   |
 
 `pull`/`push`/`delete_my_data` are security invoker, so RLS and the explicit
 `auth.uid()` checks both apply. `redeem_invite` and the owner helpers are security
 definer with `set search_path = ''` and their own authorization checks.
 
 ### Push input
+
+Send `{ p_generation, p_records }` on each request, with the same generation for every
+chunk of a sync pass. Push locks the account row before checking the generation and
+keeps the lock through commit; delete bumps that row before clearing the data. A batch
+that loses the race fails with PostgreSQL code `SG001` (PostgREST HTTP 400), and
+`details` gives the current generation as decimal text. This rejects the entire batch,
+unlike an individual `stale` HLC rejection. A missing account marker is refused with
+`42501`; delete does not recreate it. Pull is read-only and returns no deleted server
+rows to a request that starts after deletion commits.
+
+The one-argument push signature is removed. Coordinate the hosted migration with the
+client rollout: older clients must reload or upgrade before they can push.
+
+`p_records` is an array containing either shape below.
 
 Whole records:
 

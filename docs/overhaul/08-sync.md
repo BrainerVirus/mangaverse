@@ -68,7 +68,9 @@ release, because progress covers the need and history grows quickly.
   missing was deleted, unless edited locally since its last sync, in which case the edit is kept and uploaded
   as a restore. A row that never reached the server is new and uploads.
 - **Delete-my-sync-data:** deletes the server rows, clears this device's outbox, and increments an account
-  generation. Devices seeing a newer generation stop syncing and ask, so a pending outbox cannot restore data.
+  generation. Each push batch carries the generation observed at the start of the pass. The server
+  checks it under the same account lock as deletion, so a batch either commits before deletion or
+  is rejected without writes. A device that sees a newer generation stops until the user opts to upload again.
 - **Logging out:** local data stays and the outbox is held per account. A separate action removes local data.
 
 ### Free-tier limits

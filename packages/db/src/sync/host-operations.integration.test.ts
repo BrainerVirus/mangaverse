@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { compareHlcOrder } from '@app/shared';
-import type { SyncPushInput, SyncPushResult } from '@app/shared';
+import type { SyncPushResult, SyncRpc } from '@app/shared';
 import { createDataHostClient, type DataHostClient } from '../data-host-client.js';
 import { openNativeDatabase } from '../host/open-native.js';
 import { createDataHost, type DataHost } from '../host/serve.js';
@@ -46,7 +46,7 @@ interface StoredRecord {
   readonly device_id: string;
   readonly deleted: boolean;
   readonly deleted_at: string | null;
-  readonly payload: Record<string, unknown> | null;
+  readonly payload: Readonly<Record<string, unknown>> | null;
   readonly updated_at: string;
   readonly server_seq: number;
 }
@@ -54,6 +54,7 @@ interface StoredRecord {
 interface FakeSupabase {
   readonly fetchImpl: typeof fetch;
   readonly requests: string[];
+  beforePush?: () => Promise<void>;
   generation: number;
   /** Records deleted through delete_my_data, proving the server copy was cleared. */
   deletedAccounts: number;
@@ -116,14 +117,21 @@ function fakeSupabase(): FakeSupabase {
       return json(200, [{ generation }]);
     }
     if (url.pathname === '/rest/v1/rpc/push') {
-      const input = body as { p_records: SyncPushInput };
+      const args = body as SyncRpc['push']['args'];
+      await stub.beforePush?.();
+      if (args.p_generation !== generation) {
+        return json(400, {
+          code: 'SG001',
+          message: 'sync account generation mismatch',
+          details: String(generation),
+          hint: null,
+        });
+      }
       const accepted: SyncPushResult['accepted'][number][] = [];
       const rejected: SyncPushResult['rejected'][number][] = [];
-      for (const item of input.p_records as unknown as readonly Record<string, unknown>[]) {
-        if (typeof item.fields === 'object' && item.fields !== null) {
-          for (const [field, value] of Object.entries(
-            item.fields as Record<string, { hlc: string; device_id: string }>,
-          )) {
+      for (const item of args.p_records) {
+        if ('fields' in item) {
+          for (const [field, value] of Object.entries(item.fields)) {
             seq += 1;
             accepted.push({
               collection: String(item.collection),
@@ -160,7 +168,7 @@ function fakeSupabase(): FakeSupabase {
           device_id: incomingDevice,
           deleted,
           deleted_at: deleted ? updatedAt : null,
-          payload: (item.payload ?? null) as Record<string, unknown> | null,
+          payload: item.payload ?? null,
           updated_at: updatedAt,
           server_seq: seq,
         });
@@ -203,7 +211,7 @@ function fakeSupabase(): FakeSupabase {
     return json(404, { message: `unexpected ${method} ${url.pathname}` });
   }) as typeof fetch;
 
-  return {
+  const stub: FakeSupabase = {
     fetchImpl,
     requests,
     get generation() {
@@ -219,6 +227,7 @@ function fakeSupabase(): FakeSupabase {
       return refreshes;
     },
   };
+  return stub;
 }
 
 interface Device {
@@ -361,7 +370,7 @@ function findTokenMaterial(
 }
 
 describe('sync operations in the data host', () => {
-  it('signs a second device in by pull, then stops it after delete-my-data', async () => {
+  it('stops the second device when push rejects the generation after its initial check', async () => {
     const supabase = fakeSupabase();
     const a = await opened(supabase);
     const b = await opened(supabase);
@@ -408,14 +417,43 @@ describe('sync operations in the data host', () => {
     const onB = await listLibraryEntries(b.client.handle);
     expect(onB.map((entry) => entry.mangaId)).toEqual([created.value.mangaId]);
 
-    // A deletes the server copy and accepts the next generation.
-    const deleted = await deleteSyncData(a.client.handle, null);
-    expect(deleted).toEqual({ kind: 'deleted', generation: 1 });
-    expect(supabase.deletedAccounts).toBe(1);
+    // B queues a change, then its first push reaches Supabase only after A's delete.
+    const remote = await createMangaIdentityWithInitialMapping(b.client.handle, {
+      canonicalTitle: 'Pending on B',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'mangadex',
+      providerMangaId: 'pending-on-b',
+    });
+    expect(remote.ok).toBe(true);
+    const before = await getSyncOverview(b.client.handle, true);
+    expect(before.pending).toBeGreaterThan(0);
+    supabase.beforePush = async () => {
+      expect(await deleteSyncData(a.client.handle, null)).toEqual({
+        kind: 'deleted',
+        generation: 1,
+      });
+    };
 
-    // B must stop, not restore the deleted rows.
+    const offset = supabase.requests.length;
     const stopped = await runSyncPass(b.client.handle, null);
-    expect(stopped).toMatchObject({ kind: 'stopped', reason: 'generation-mismatch' });
+    expect(stopped).toEqual({
+      kind: 'stopped',
+      reason: 'generation-mismatch',
+      pending: before.pending,
+    });
+    expect(supabase.deletedAccounts).toBe(1);
+    expect(await getSyncOverview(b.client.handle, true)).toMatchObject({
+      generationStopped: true,
+      lastSyncedAt: before.lastSyncedAt,
+    });
+    expect(await runSyncPass(b.client.handle, null)).toEqual(stopped);
+    expect(supabase.requests.slice(offset)).toEqual([
+      'GET /rest/v1/accounts',
+      'POST /rest/v1/rpc/push',
+      'POST /rest/v1/rpc/delete_my_data',
+      'GET /rest/v1/accounts',
+    ]);
   }, 60_000);
 
   it('never exposes token material in any renderer-visible sync result', async () => {

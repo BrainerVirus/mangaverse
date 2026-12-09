@@ -217,10 +217,11 @@ export class SyncEngine {
     const state = readSyncState(this.db, accountId);
 
     const serverGeneration = await this.transport.readGeneration();
-    const knownGeneration = Math.max(state.generation, this.session.expectedGeneration);
-    if (serverGeneration > knownGeneration) {
-      // A pending outbox must not restore data another device deleted. Stop and report.
-      writeSyncState(this.db, accountId, { generation: serverGeneration }, now);
+    if (serverGeneration !== this.session.expectedGeneration) {
+      // Observing a generation does not accept it; only explicit recovery does.
+      if (serverGeneration !== state.generation) {
+        writeSyncState(this.db, accountId, { generation: serverGeneration }, now);
+      }
       return {
         pushed: 0,
         pulled: 0,
@@ -235,7 +236,18 @@ export class SyncEngine {
     }
 
     const pendingHeld = await drainPending(this.db, this.session, now);
-    const pushed = await this.pushAll(now);
+    const pushed = await this.pushAll(serverGeneration, now);
+    if (pushed.generationMismatch !== undefined) {
+      writeSyncState(this.db, accountId, { generation: pushed.generationMismatch }, now);
+      return {
+        pushed: pushed.pushed,
+        pulled: 0,
+        pendingHeld,
+        cursor: state.cursor,
+        stopped: 'generation-mismatch',
+        rejected: pushed.rejected,
+      };
+    }
     const pulled = await this.pullAll(now);
 
     return {
@@ -247,9 +259,13 @@ export class SyncEngine {
     };
   }
 
-  private async pushAll(now: number): Promise<{
+  private async pushAll(
+    generation: number,
+    now: number,
+  ): Promise<{
     readonly pushed: number;
     readonly rejected: { collection?: string; reason: string }[];
+    readonly generationMismatch?: number;
   }> {
     let pushed = 0;
     const rejected: { collection?: string; reason: string }[] = [];
@@ -260,8 +276,11 @@ export class SyncEngine {
       const { input, index } = buildPushInput(entries);
       if (input.length === 0) break;
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- push then acknowledge, chunk by chunk
-      const result = await this.transport.push(input);
-      const progressed = this.handlePushResult(index, result, now);
+      const outcome = await this.transport.push({ records: input, generation });
+      if (outcome.kind === 'generation-mismatch') {
+        return { pushed, rejected, generationMismatch: outcome.generation };
+      }
+      const progressed = this.handlePushResult(index, outcome.result, now);
       pushed += progressed.pushed;
       rejected.push(...progressed.rejected);
       if (!progressed.progressed) break;

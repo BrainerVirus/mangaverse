@@ -37,7 +37,7 @@ select sync.push($json$[{
   "hlc": "0000000000000001-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "1"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 
 select is(
   jsonb_array_length((select result->'accepted' from push_result)),
@@ -65,7 +65,7 @@ select sync.push($json$[{
   "hlc": "0000000000000009-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "spoof"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select user_id from sync.records where user_id = auth.uid()
     and collection = 'library_entries' and record_key = 'spoofed-owner'),
@@ -81,7 +81,7 @@ select sync.push($json$[{
   "hlc": "0000000000000002-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "2"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 
 select is(
   (select result->'accepted'->0->>'hlc' from push_result),
@@ -103,7 +103,7 @@ select sync.push($json$[{
   "hlc": "0000000000000001-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "old"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 
 select is(
   (select result->'rejected'->0->>'reason' from push_result),
@@ -126,7 +126,7 @@ select sync.push($json$[{
   "hlc": "0000000000000003-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "low"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'accepted'->0->>'hlc' from push_result),
   '0000000000000003-000000',
@@ -141,7 +141,7 @@ select sync.push($json$[{
   "hlc": "0000000000000003-000000",
   "device_id": "20000000-0000-4000-8000-000000000002",
   "payload": {"v": "high"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select payload->>'v' from sync.records where user_id = auth.uid()
     and collection = 'library_entries' and record_key = 'a-record'),
@@ -157,7 +157,7 @@ select sync.push($json$[{
   "hlc": "0000000000000003-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "lost"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'rejected'->0->>'reason' from push_result),
   'stale',
@@ -177,7 +177,7 @@ select sync.push($json$[{
       "value": true
     }
   }
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'accepted'->0->'field' from push_result),
   '"explicitContent"'::jsonb,
@@ -196,7 +196,7 @@ select sync.push($json$[{
       "value": false
     }
   }
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'rejected'->0->>'reason' from push_result),
   'stale',
@@ -212,7 +212,7 @@ select sync.push($json$[{
   "hlc": "9999999999999999-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {"v": "future"}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'accepted'->0->>'hlc' from push_result) < '9999999999999999-000000',
   true,
@@ -233,7 +233,7 @@ select sync.push($json$[{
   "hlc": "0000000000000001-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'rejected'->0->>'reason' from push_result),
   'unsupported_collection',
@@ -248,7 +248,7 @@ select sync.push($json$[{
   "hlc": "0000000000000001-000000",
   "device_id": "10000000-0000-4000-8000-000000000001",
   "payload": {}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'rejected'->0->>'reason' from push_result),
   'fields_required',
@@ -261,7 +261,7 @@ select sync.push($json$[{
   "collection": "app_settings",
   "record_key": "global",
   "fields": {}
-}]$json$::jsonb);
+}]$json$::jsonb, 3);
 select is(
   (select result->'rejected'->0->>'reason' from push_result),
   'invalid_fields',

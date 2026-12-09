@@ -40,7 +40,7 @@ select is(
   'authenticated cannot mint invites'
 );
 select is(
-  has_function_privilege('authenticated', 'sync.push(jsonb)', 'execute'),
+  has_function_privilege('authenticated', 'sync.push(jsonb,bigint)', 'execute'),
   true,
   'authenticated can execute push'
 );

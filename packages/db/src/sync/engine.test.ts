@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { compareHlcOrder, encodeHlc } from '@app/shared';
 import type {
   SyncPullResult,
-  SyncPushInput,
   SyncPushResult,
   SyncRecordRow,
   SyncSettingFieldRow,
@@ -37,10 +36,13 @@ class FakeServer implements SyncTransport {
     return this.seq;
   }
 
-  async push(input: SyncPushInput): Promise<SyncPushResult> {
+  async push({ records, generation }: Parameters<SyncTransport['push']>[0]) {
+    if (generation !== this.generation) {
+      return { kind: 'generation-mismatch' as const, generation: this.generation };
+    }
     const accepted: SyncPushResult['accepted'][number][] = [];
     const rejected: SyncPushResult['rejected'][number][] = [];
-    for (const item of input) {
+    for (const item of records) {
       if ('fields' in item) {
         for (const [field, value] of Object.entries(item.fields)) {
           const key = `${item.collection}\u0000${item.record_key}\u0000${field}`;
@@ -110,7 +112,10 @@ class FakeServer implements SyncTransport {
         server_seq: row.server_seq,
       });
     }
-    return { accepted, rejected, server_time: new Date().toISOString() };
+    return {
+      kind: 'merged' as const,
+      result: { accepted, rejected, server_time: new Date().toISOString() },
+    };
   }
 
   async pull({ cursor, limit }: { cursor: number; limit: number }): Promise<SyncPullResult> {
@@ -356,7 +361,7 @@ describe('sync engine', () => {
     expect(onB.imageCacheLimitBytes).toBe(defaults.imageCacheLimitBytes);
   });
 
-  it('stops when the server generation is newer', async () => {
+  it('stays stopped across passes when the server generation is newer', async () => {
     const server = new FakeServer();
     const a = await createSqlJsHarness();
     const { mangaId } = await seedTitle(a, 'm-3');
@@ -365,6 +370,7 @@ describe('sync engine', () => {
     server.generation = 1;
     const result = await engineFor(a, server, 'dev-a').syncNow();
     expect(result.stopped).toBe('generation-mismatch');
+    expect((await engineFor(a, server, 'dev-a').syncNow()).stopped).toBe('generation-mismatch');
   });
 
   it('breaks an equal-HLC tie by device id and converges', async () => {
