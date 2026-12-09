@@ -254,9 +254,11 @@ export const test = base.extend<{
   durableOnboarding: void;
   /**
    * Forces the pre-W8 local sql.js + IndexedDB path and keeps the service worker out of
-   * the way. The Worker host does not expose the in-process sync engine (same as the
-   * Electron host), and several specs simulate IndexedDB/wasm failures or intercept
-   * hashed assets, both of which only behave as the specs assume without the host/SW.
+   * the way. Several specs simulate IndexedDB/wasm failures or intercept hashed assets,
+   * and the gateway spec seeds its session token from the local database in the renderer;
+   * both only behave as the specs assume without the Worker host/SW. Sync is not a reason:
+   * since #459 the db-first sync procedures run in the Worker host too, so a host handle
+   * reports `available: true` (packages/db/src/repositories/sync.ts, ADR 0003).
    */
   localHandle: boolean;
   /** Quick onboarding on the forced local path. */
