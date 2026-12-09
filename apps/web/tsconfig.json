@@ -12,6 +12,6 @@
     "types": ["vite/client"],
     "noEmit": true
   },
-  "include": ["app/", "vite.config.ts"],
+  "include": ["app/", "server/", "vite.config.ts"],
   "exclude": ["dist", "node_modules", ".vinxi", ".output", "app/**/__tests__/**"]
 }

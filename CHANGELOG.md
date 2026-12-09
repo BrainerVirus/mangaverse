@@ -61,6 +61,7 @@ All notable changes to this project are documented here. The format follows
 ### Security
 
 - remote extension manifests now require HTTPS, and logs redact codes, emails and secret-shaped tokens in free text.
+- the web app now sends strict security headers (content security policy, clickjacking and transport protection) on every page.
 
 ## [0.0.3] - Unreleased
 
