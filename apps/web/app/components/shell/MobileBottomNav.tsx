@@ -71,7 +71,18 @@ export function MobileBottomNav() {
         </SheetContent>
       </Sheet>
 
-      <GlassSurface level="thick" className="fixed bottom-0 left-0 right-0 z-50 min-h-14 md:hidden">
+      {/* A flush native-style tab bar: its background reaches every edge and the
+          bottom corners stay square. `GlassSurface` always carries `rounded-glass`,
+          which cn does not merge away, so the bar tags itself and the theme's
+          unlayered `[data-mobile-bottom-nav]` rule squares the corners and draws
+          the top hairline. It is anchored to the shell, whose height is the small
+          viewport, so Safari's bottom bar cannot cover it (#485). */}
+      <GlassSurface
+        level="thick"
+        edge={false}
+        data-mobile-bottom-nav=""
+        className="absolute bottom-0 left-0 right-0 z-50 min-h-14 md:hidden"
+      >
         <nav aria-label="Primary" className="h-full safe-area-bottom">
           {/* Equal-width tabs: five `flex-1 basis-0` items share the bar, so the
               longest label truncates instead of pushing the row past 320px. */}

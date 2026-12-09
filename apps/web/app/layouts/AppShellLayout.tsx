@@ -36,7 +36,10 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
   }, [toggleSidebar]);
 
   return (
-    <div data-app-shell className="flex overflow-hidden max-md:flex-col max-md:overflow-visible">
+    <div
+      data-app-shell
+      className="relative flex overflow-hidden max-md:flex-col max-md:overflow-visible"
+    >
       <AmbientBackdrop />
       {/* The skip link and the title bar come before the shell, in AppLayout. */}
       <DesktopSidebar />
