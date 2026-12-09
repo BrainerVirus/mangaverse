@@ -163,6 +163,14 @@ Classification: local-only spec-harness false positive (an existing spec, kept
 out of this slice's editable set and not chased). Proposed follow-up title:
 `test(web): manga-card-geometry counts the page background as cover bleed at fractional DPR`.
 
+## Final validation run
+
+The full production suite ran at the merged head `7992decb` (all five projects,
+350 tests, 30.9 min): **348 passed, 2 failed**, both the `manga-card-geometry`
+detector false positives above. The `challenge-*` flows and the cross-engine
+smoke are green, and `test`/`lint`/`typecheck`/`format:check`/`knip`/`doctor`
+pass at the same head.
+
 ## Host mode
 
 The browser data host exposes `globalThis.__mangaverseDataHost` (`owner` /
