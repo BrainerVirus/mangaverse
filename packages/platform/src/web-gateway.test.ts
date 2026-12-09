@@ -1,0 +1,258 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { PlatformAdapter, WebGatewayConfig } from './types.js';
+import { createWebPlatformAdapter } from './web.js';
+
+type FetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+async function setup(options: {
+  fetchImpl: FetchFn;
+  gateway?: WebGatewayConfig;
+  approvedForWeb?: boolean;
+}): Promise<PlatformAdapter> {
+  const adapter = createWebPlatformAdapter({
+    fetch: options.fetchImpl,
+    ...(options.gateway !== undefined ? { gateway: options.gateway } : {}),
+  });
+  await adapter.providerNetwork.replaceProviders(
+    [
+      {
+        providerId: 'comick-recipe',
+        domains: ['api.comick.dev', 'meo.comick.pictures'],
+        approvedForWeb: options.approvedForWeb ?? true,
+      },
+    ],
+    1,
+  );
+  return adapter;
+}
+
+function gatewayConfig(overrides: Partial<WebGatewayConfig> = {}): WebGatewayConfig {
+  return {
+    url: 'https://gateway.test',
+    getAccessToken: () => 'session-token',
+    ...overrides,
+  };
+}
+
+const API_URL = 'https://api.comick.dev/v1.0/search?q=solo';
+
+describe('web gateway routing', () => {
+  it('falls back to the gateway when the direct request fails with a network error', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      const url = String(input);
+      if (url.startsWith('https://api.comick.dev/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the gateway to serve the request');
+    expect(result.value.status).toBe(200);
+    const gatewayCall = fetchImpl.mock.calls.find(([input]) =>
+      String(input).startsWith('https://gateway.test/fetch'),
+    );
+    expect(gatewayCall).toBeDefined();
+    const gatewayUrl = new URL(String(gatewayCall?.[0]));
+    expect(gatewayUrl.searchParams.get('url')).toBe(API_URL);
+    expect(new Headers(gatewayCall?.[1]?.headers).get('authorization')).toBe(
+      'Bearer session-token',
+    );
+  });
+
+  it('never routes an unapproved recipe through the gateway', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig(),
+      approvedForWeb: false,
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
+  it('never routes without a session token', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ getAccessToken: () => undefined }),
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
+  it('keeps the direct route when it works, without calling the gateway', async () => {
+    const fetchImpl = vi.fn<FetchFn>(
+      async () =>
+        new Response('{"direct":true}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ getAccessToken: () => 'session-token' }),
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the direct request to succeed');
+    expect(result.value.bodyText).toBe('{"direct":true}');
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
+  it('uses the gateway first when preferGateway is configured', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://gateway.test/')) {
+        return new Response('{"gateway":true}', { status: 200 });
+      }
+      return new Response('{"direct":true}', { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ preferGateway: true }),
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the gateway request to succeed');
+    expect(result.value.bodyText).toBe('{"gateway":true}');
+  });
+
+  it('falls back when a browser hides a redirect (opaque redirect)', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        const response = new Response(null);
+        Object.defineProperty(response, 'type', { value: 'opaqueredirect' });
+        Object.defineProperty(response, 'status', { value: 0 });
+        return response;
+      }
+      return new Response('{"via":"gateway"}', { status: 200 });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the gateway to serve the request');
+    expect(result.value.bodyText).toBe('{"via":"gateway"}');
+  });
+
+  it('routes image bytes through the gateway when the direct fetch yields nothing', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://meo.comick.pictures/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.network.fetchBytes('https://meo.comick.pictures/a.jpg', {
+      providerId: 'comick-recipe',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected image bytes');
+    expect(result.value?.mimeType).toBe('image/jpeg');
+    expect(result.value?.data.byteLength).toBe(3);
+  });
+
+  it('does not route image bytes for an unapproved recipe', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://meo.comick.pictures/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response(new Uint8Array([1]), { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig(),
+      approvedForWeb: false,
+    });
+
+    const result = await adapter.network.fetchBytes('https://meo.comick.pictures/a.jpg', {
+      providerId: 'comick-recipe',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected an ok result');
+    expect(result.value).toBeUndefined();
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
+  it('drops approval when a provider is revoked', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+    await adapter.providerNetwork.revokeProvider('comick-recipe', 2);
+    // Re-declare the domains but not the approval, as a stale snapshot could.
+    await adapter.providerNetwork.replaceProviders(
+      [{ providerId: 'comick-recipe', domains: ['api.comick.dev'] }],
+      3,
+    );
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+});

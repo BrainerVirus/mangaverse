@@ -14,7 +14,13 @@ import {
   putIndexedDbBlob,
 } from './blob-storage-idb.js';
 import { firstConcreteHost, NEUTRAL_PROBE_HOST, PROBE_TIMEOUT_MS } from './network-probe.js';
-import { fetchNetworkBytes, fetchWithCheckedRedirects } from './network-fetch.js';
+import {
+  fetchNetworkBytes,
+  fetchWithCheckedRedirects,
+  NETWORK_FETCH_TIMEOUT_MS,
+  type CheckedRedirectOutcome,
+} from './network-fetch.js';
+import { fetchThroughGateway } from './gateway.js';
 import {
   isStorageFullFailure,
   platformInvalidUrl,
@@ -31,10 +37,13 @@ import type {
   PlatformFileSaveOptions,
   PlatformFileResult,
   PlatformInstallPromptState,
+  PlatformNetworkFetchResult,
+  PlatformProviderRequest,
   PlatformProviderResponse,
   PlatformStorageEstimate,
   ProviderNetworkRefusal,
   ProviderNetworkRegistration,
+  WebGatewayConfig,
   WebPlatformEnvironment,
 } from './types.js';
 import { isSafeExternalUrl } from './url-protocol.js';
@@ -47,6 +56,8 @@ import { isSafeExternalUrl } from './url-protocol.js';
  * sees the last snapshot the app synced.
  */
 const providerDomainsByProvider = new Map<string, readonly string[]>();
+/** Providers the owner approved to run on the web; only these may use the gateway. */
+const approvedForWebProviders = new Set<string>();
 
 function normalizeProviderId(providerId: string): string {
   return providerId.trim().toLowerCase();
@@ -87,16 +98,18 @@ function isProviderHostAllowed(providerId: string, url: string): boolean {
 
 function replaceProviderDomains(providers: readonly ProviderNetworkRegistration[]): void {
   const next = new Map<string, readonly string[]>();
+  const approved = new Set<string>();
   for (const registration of providers) {
-    next.set(
-      normalizeProviderId(registration.providerId),
-      normalizeProviderDomains(registration.domains),
-    );
+    const providerId = normalizeProviderId(registration.providerId);
+    next.set(providerId, normalizeProviderDomains(registration.domains));
+    if (registration.approvedForWeb === true) approved.add(providerId);
   }
   providerDomainsByProvider.clear();
   for (const [providerId, domains] of next) {
     providerDomainsByProvider.set(providerId, domains);
   }
+  approvedForWebProviders.clear();
+  for (const providerId of approved) approvedForWebProviders.add(providerId);
 }
 
 function deriveWebEnvironment(): WebPlatformEnvironment {
@@ -206,6 +219,87 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   const reportRefusal = (refusal: ProviderNetworkRefusal): void => {
     env.onProviderRequestRefused?.(refusal);
   };
+
+  /**
+   * The gateway for one provider, or undefined when the provider is not approved
+   * for the web, no gateway is configured, or the user is signed out. The
+   * gateway re-checks all three server-side; this only avoids a doomed request.
+   */
+  const gatewayFor = (
+    providerId: string,
+  ): { readonly config: WebGatewayConfig; readonly accessToken: string } | undefined => {
+    const config = env.gateway;
+    if (config === undefined || config.url.trim().length === 0) return undefined;
+    if (!approvedForWebProviders.has(normalizeProviderId(providerId))) return undefined;
+    const accessToken = config.getAccessToken();
+    if (accessToken === undefined || accessToken.length === 0) return undefined;
+    return { config, accessToken };
+  };
+
+  const sharedFetch =
+    env.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+
+  function providerRequestThroughGateway(
+    input: PlatformProviderRequest,
+  ): Promise<AppResult<PlatformProviderResponse>> {
+    const access = gatewayFor(input.providerId);
+    if (access === undefined) {
+      return Promise.resolve(err(platformInvalidUrl('Provider may not reach this host.')));
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
+    return fetchThroughGateway(access.config, {
+      targetUrl: input.url,
+      accessToken: access.accessToken,
+      fetchImpl: sharedFetch,
+      init: { signal: controller.signal },
+    })
+      .then(async (response): Promise<AppResult<PlatformProviderResponse>> => {
+        const bodyText = await response.text();
+        const headers: Record<string, string> = {};
+        response.headers.forEach((value, name) => {
+          headers[name.toLowerCase()] = value;
+        });
+        return ok({
+          status: response.status,
+          headers,
+          bodyText,
+          // The gateway follows redirects itself; the request URL is the target.
+          finalUrl: input.url,
+        });
+      })
+      .catch((error: unknown) =>
+        err(platformIoFailed('Provider request failed through the gateway.', error)),
+      )
+      .finally(() => clearTimeout(timer));
+  }
+
+  function fetchBytesThroughGateway(
+    url: string,
+    providerId: string,
+  ): Promise<PlatformNetworkFetchResult | undefined> {
+    const access = gatewayFor(providerId);
+    if (access === undefined) return Promise.resolve(undefined);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
+    return fetchThroughGateway(access.config, {
+      targetUrl: url,
+      accessToken: access.accessToken,
+      fetchImpl: sharedFetch,
+      init: { signal: controller.signal },
+    })
+      .then(async (response): Promise<PlatformNetworkFetchResult | undefined> => {
+        if (!response.ok) return undefined;
+        const data = await response.arrayBuffer();
+        if (data.byteLength === 0) return undefined;
+        return {
+          data,
+          mimeType: response.headers.get('content-type') ?? 'application/octet-stream',
+        };
+      })
+      .catch(() => undefined)
+      .finally(() => clearTimeout(timer));
+  }
 
   const capabilitiesSnapshot = (): PlatformCapabilities => {
     const derivedProbe: WebPlatformEnvironment['capabilityProbe'] = {
@@ -522,6 +616,12 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
 
+        const access = providerId === undefined ? undefined : gatewayFor(providerId);
+        if (access?.config.preferGateway === true) {
+          const viaGateway = await fetchBytesThroughGateway(url, providerId as string);
+          if (viaGateway !== undefined) return ok(viaGateway);
+        }
+
         let refused: { readonly url: string | undefined } | undefined;
         const result = await fetchNetworkBytes(url, {
           ...(env.fetch !== undefined ? { fetchImpl: env.fetch } : {}),
@@ -539,7 +639,17 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             host: refusedHost(refused.url),
             reason: 'redirected-host',
           });
+          // A redirect the browser hides cannot be checked, but the gateway sees
+          // and validates it: an approved recipe may still load through there.
+          if (access !== undefined && refused.url === undefined) {
+            return ok(await fetchBytesThroughGateway(url, providerId as string));
+          }
           return err(platformInvalidUrl('Provider may not reach this host.'));
+        }
+        if (result === undefined && access !== undefined) {
+          // A CORS or network failure looks the same as "no bytes"; only an
+          // approved recipe with a session token may fall back to the gateway.
+          return ok(await fetchBytesThroughGateway(url, providerId as string));
         }
         return ok(result);
       },
@@ -597,18 +707,21 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
 
     providerNetwork: {
       // The browser has no main process: the page's own fetch is the transport,
-      // but the manifest domain table still gates every provider request.
+      // but the manifest domain table still gates every provider request. An
+      // owner-approved recipe with a session token may retry through the gateway
+      // when the direct CORS request cannot work (spec W4).
       replaceProviders: async (providers: readonly ProviderNetworkRegistration[]) => {
         replaceProviderDomains(providers);
         return ok(undefined);
       },
       revokeProvider: async (providerId: string) => {
         providerDomainsByProvider.delete(normalizeProviderId(providerId));
+        approvedForWebProviders.delete(normalizeProviderId(providerId));
         return ok(undefined);
       },
       nextRevision: async () => ok(Date.now()),
       isAllowedHost: (providerId, url) => isProviderHostAllowed(providerId, url),
-      request: (input) => {
+      request: async (input) => {
         if (!isProviderHostAllowed(input.providerId, input.url)) {
           reportRefusal({
             kind: 'api',
@@ -616,14 +729,21 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             host: providerHostOf(input.url) ?? '(invalid)',
             reason: 'undeclared-host',
           });
-          return Promise.resolve(err(platformInvalidUrl('Provider may not reach this host.')));
+          return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        const fetchImpl = env.fetch ?? globalThis.fetch;
+        const access = gatewayFor(input.providerId);
+        if (access?.config.preferGateway === true) {
+          const viaGateway = await providerRequestThroughGateway(input);
+          if (viaGateway.ok) return viaGateway;
+        }
+        const fetchImpl =
+          env.fetch ??
+          ((left: RequestInfo | URL, right?: RequestInit) => globalThis.fetch(left, right));
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
         // Redirects are followed here, one hop at a time, so an undeclared
         // host is refused before it is ever contacted.
-        return fetchWithCheckedRedirects(
+        const direct = await fetchWithCheckedRedirects(
           fetchImpl,
           input.url,
           {
@@ -635,35 +755,50 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             referrerPolicy: 'no-referrer',
           },
           (target) => isProviderHostAllowed(input.providerId, target),
-        )
-          .then(
-            async (outcome): Promise<AppResult<PlatformProviderResponse>> => {
-              if (outcome.kind === 'refused') {
-                reportRefusal({
-                  kind: 'api',
-                  providerId: input.providerId,
-                  host: refusedHost(outcome.url),
-                  reason: 'redirected-host',
-                });
-                return err(platformInvalidUrl('Provider may not reach this host.'));
-              }
-              const { response } = outcome;
-              const bodyText = await response.text();
-              const headers: Record<string, string> = {};
-              response.headers.forEach((value, name) => {
-                headers[name.toLowerCase()] = value;
-              });
-              return ok({
-                status: response.status,
-                headers,
-                bodyText,
-                finalUrl: outcome.url,
-              });
-            },
-            (e: unknown): AppResult<PlatformProviderResponse> =>
-              err(platformIoFailed('Provider request failed.', e)),
-          )
-          .finally(() => clearTimeout(timer));
+        ).then(
+          (outcome): { readonly ok: true; readonly outcome: CheckedRedirectOutcome } => ({
+            ok: true,
+            outcome,
+          }),
+          (error: unknown): { readonly ok: false; readonly error: unknown } => ({
+            ok: false,
+            error,
+          }),
+        );
+        clearTimeout(timer);
+        if (!direct.ok) {
+          // A CORS or network failure rejects; only an approved recipe may retry
+          // through the gateway, and only while the user holds a token.
+          if (access !== undefined) return providerRequestThroughGateway(input);
+          return err(platformIoFailed('Provider request failed.', direct.error));
+        }
+        const outcome = direct.outcome;
+        if (outcome.kind === 'refused') {
+          reportRefusal({
+            kind: 'api',
+            providerId: input.providerId,
+            host: refusedHost(outcome.url),
+            reason: 'redirected-host',
+          });
+          // An opaque redirect (url undefined) is the browser hiding a CORS
+          // redirect; the gateway can see and validate it.
+          if (access !== undefined && outcome.url === undefined) {
+            return providerRequestThroughGateway(input);
+          }
+          return err(platformInvalidUrl('Provider may not reach this host.'));
+        }
+        const { response } = outcome;
+        const bodyText = await response.text();
+        const headers: Record<string, string> = {};
+        response.headers.forEach((value, name) => {
+          headers[name.toLowerCase()] = value;
+        });
+        return ok({
+          status: response.status,
+          headers,
+          bodyText,
+          finalUrl: outcome.url,
+        });
       },
     },
   };

@@ -65,6 +65,7 @@ export default defineConfig({
       PORT: String(port),
       SUPABASE_URL: process.env.SUPABASE_URL ?? 'http://supabase.e2e.test',
       SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? 'e2e-anon-key',
+      GATEWAY_URL: process.env.GATEWAY_URL ?? 'http://gateway.e2e.test',
     },
     url: `${baseURL}/favicon.svg`,
     reuseExistingServer: false,

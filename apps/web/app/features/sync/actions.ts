@@ -24,6 +24,7 @@ import {
   type SyncRunResult,
   type SyncStopReason,
 } from '@/data/sync-repository';
+import { rememberGatewayAccessToken } from '@/lib/gateway-routing';
 import type { SyncConfig } from './config.js';
 
 export type SyncRunOutcome =
@@ -136,6 +137,7 @@ export async function completeSignIn(
   const upload = choice === 'upload';
   const deviceId = getOrCreateDeviceId(local);
   writeAuthSession(local, { ...pending.auth, uploadLocalData: upload }, now);
+  rememberGatewayAccessToken(pending.auth.accessToken);
   const session = {
     accountId: pending.auth.userId,
     deviceId,
@@ -173,11 +175,13 @@ export async function runSyncNow(
     if (fresh.code === 'session-expired') {
       clearAuthSession(local);
       clearSyncSession(local);
+      rememberGatewayAccessToken(undefined);
       return { kind: 'signed-out', message: 'Your sync session expired. Sign in again.' };
     }
     return { kind: 'failed', message: fresh.message };
   }
   if (fresh.value.accessToken !== auth.accessToken) writeAuthSession(local, fresh.value, now);
+  rememberGatewayAccessToken(fresh.value.accessToken);
 
   const engine = createSyncEngineForSession(local, restCredentials(config, fresh.value, session));
   const result = await engine.syncNow().catch((error: unknown) => error);
@@ -185,6 +189,7 @@ export async function runSyncNow(
     if (result instanceof SyncRequestError && result.status === 401) {
       clearAuthSession(local);
       clearSyncSession(local);
+      rememberGatewayAccessToken(undefined);
       return { kind: 'signed-out', message: 'Your sync session expired. Sign in again.' };
     }
     return { kind: 'failed', message: result.message };
@@ -217,6 +222,7 @@ export async function deleteMySyncData(
     if (fresh.code === 'session-expired') {
       clearAuthSession(local);
       clearSyncSession(local);
+      rememberGatewayAccessToken(undefined);
     }
     return { kind: 'error', message: fresh.message };
   }
@@ -226,6 +232,7 @@ export async function deleteMySyncData(
     if (result instanceof SyncRequestError && result.status === 401) {
       clearAuthSession(local);
       clearSyncSession(local);
+      rememberGatewayAccessToken(undefined);
     }
     return { kind: 'error', message: result.message };
   }
@@ -242,6 +249,7 @@ export function signOut(db: unknown): void {
   const local = assertLocalDrizzle(db);
   clearAuthSession(local);
   clearSyncSession(local);
+  rememberGatewayAccessToken(undefined);
 }
 
 /**
@@ -255,6 +263,7 @@ export function removeLocalSyncData(db: unknown): void {
   if (accountId !== undefined) clearAccountSyncData(local, accountId);
   clearAuthSession(local);
   clearSyncSession(local);
+  rememberGatewayAccessToken(undefined);
 }
 
 /**
