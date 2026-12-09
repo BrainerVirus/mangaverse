@@ -237,6 +237,14 @@ export async function reloadDurable(page: Page, previousPing?: string | null): P
  * The suite's shared test: recorded MangaDex routes and provider-less
  * onboarding as fixtures, so specs only carry their own flow assertions.
  */
+function disableBrowserDataHost(): void {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+}
+
+function disableServiceWorker(): void {
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: undefined });
+}
+
 export const test = base.extend<{
   /** Recorded MangaDex responses plus the count of API calls they served. */
   mockMangaDex: ApiCalls;
@@ -244,11 +252,43 @@ export const test = base.extend<{
   quickOnboarding: void;
   /** Quick onboarding plus a durable-write checkpoint and reload. */
   durableOnboarding: void;
+  /**
+   * Forces the pre-W8 local sql.js + IndexedDB path and keeps the service worker out of
+   * the way. The Worker host does not expose the in-process sync engine (same as the
+   * Electron host), and several specs simulate IndexedDB/wasm failures or intercept
+   * hashed assets, both of which only behave as the specs assume without the host/SW.
+   */
+  localHandle: boolean;
+  /** Quick onboarding on the forced local path. */
+  localQuickOnboarding: void;
+  /** Keeps the service worker from controlling the page. */
+  noServiceWorker: boolean;
+  /** Quick onboarding without a controlling service worker. */
+  noServiceWorkerOnboarding: void;
 }>({
   mockMangaDex: async ({ page }, use) => {
     const calls: ApiCalls = { count: 0 };
     await mockMangaDexApi(page, calls);
     await use(calls);
+  },
+  localHandle: async ({ page }, use) => {
+    await page.addInitScript(disableBrowserDataHost);
+    await page.addInitScript(disableServiceWorker);
+    await use(true);
+  },
+  localQuickOnboarding: async ({ page, localHandle }, use) => {
+    void localHandle;
+    await finishOnboardingQuick(page);
+    await use();
+  },
+  noServiceWorker: async ({ page }, use) => {
+    await page.addInitScript(disableServiceWorker);
+    await use(true);
+  },
+  noServiceWorkerOnboarding: async ({ page, noServiceWorker }, use) => {
+    void noServiceWorker;
+    await finishOnboardingQuick(page);
+    await use();
   },
   quickOnboarding: async ({ page }, use) => {
     await finishOnboardingQuick(page);

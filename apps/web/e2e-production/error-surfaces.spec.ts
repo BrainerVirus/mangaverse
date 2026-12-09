@@ -65,7 +65,7 @@ test('Given an unknown URL, When it loads, Then a 404 page leads back to the lib
 
 test('Given a route throws internal text, When it renders, Then a status page recovers and only the log has the text', async ({
   page,
-  quickOnboarding,
+  noServiceWorkerOnboarding,
 }) => {
   await expect(page.getByRole('link', { name: 'Library' }).first()).toBeVisible();
   await page.route(/\/assets\/advanced\.diagnostics[^/]*\.js/, (route) =>

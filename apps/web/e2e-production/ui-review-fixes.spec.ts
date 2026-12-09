@@ -180,7 +180,7 @@ for (const viewport of [
 
 test('Given a failing durable write, When the banner shows at 390 and 1440, Then it sits below the header and Retry is reachable', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
 }) => {
   await page.addInitScript(() => {
     // oxlint-disable-next-line typescript/unbound-method -- the native method is re-invoked with its original receiver below

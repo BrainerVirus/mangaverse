@@ -106,6 +106,8 @@ test('Given seeded token-bearing events, When Diagnostics loads, filters, clears
   page.on('request', (request) => {
     const url = request.url();
     if (url.startsWith('blob:') || url.startsWith('data:')) return;
+    // First-party assets the Worker host loads lazily are not an outbound request.
+    if (new URL(url).origin === new URL(page.url()).origin) return;
     outbound.push(url);
   });
 

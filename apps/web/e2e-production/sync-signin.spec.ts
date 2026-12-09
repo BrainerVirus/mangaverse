@@ -140,7 +140,7 @@ async function signIn(page: Page): Promise<void> {
 
 test('Given a signed-out device, When the invite is accepted and uploaded, Then Settings shows the synced account and sign-out keeps the library', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   const supabase = await fakeSupabase(page);
@@ -171,7 +171,7 @@ test('Given a signed-out device, When the invite is accepted and uploaded, Then 
 
 test('Given a synced account, When Delete my sync data is confirmed, Then the server rows are deleted and the device stays signed in', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   const supabase = await fakeSupabase(page);

@@ -193,7 +193,7 @@ test('Given the provider cannot be resolved, When the reader opens a chapter wit
 
 test('Given the local database failed to open, When the reader retries, Then the query re-enables and the chapter loads', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   // Persist the chapter list while the database is healthy, so recovery has
@@ -228,7 +228,7 @@ test('Given the local database failed to open, When the reader retries, Then the
 
 test('Given a durable write fails, When the reader persists progress, Then it surfaces a retryable failure and recovers', async ({
   page,
-  quickOnboarding,
+  localQuickOnboarding,
   mockMangaDex,
 }) => {
   await openReader(page);

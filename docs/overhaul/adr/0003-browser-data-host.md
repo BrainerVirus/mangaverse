@@ -117,6 +117,15 @@ is proven on the SSR build.
 - A relayed call crosses a BroadcastChannel, so `AppError.cause` loses its class, exactly as
   ADR 0001 records for the Electron port. Callers already classify by `code`.
 - The owner tab is a bottleneck for other tabs' writes; only one tab writes at a time by design.
+- **Sync is not routed through this host.** The sync engine (#225-#227) runs repository
+  functions that take a raw Drizzle handle, not the `route()` wrappers. Like the Electron
+  data host, a host handle reports `available: false`, so Settings explains that sync needs the
+  in-process database. A build with sync configured therefore needs the fallback for sign-in
+  until the sync procedures are generated too. This slice does not hide that: the sync and
+  gateway production specs force the local path, and the host's own spec covers the Worker.
+- The E2E suite forces the pre-W8 local path for specs that simulate IndexedDB/wasm failures or
+  intercept hashed assets; the service worker would otherwise serve those from its cache. The
+  host has its own production spec and the multi-tab/persistence specs run on it.
 - OPFS is origin storage: clearing site data clears the database. The export path still matters
   and the iOS guidance says so.
 - The service worker caches navigations only after a successful visit. A brand-new offline start

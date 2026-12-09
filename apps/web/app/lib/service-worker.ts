@@ -66,7 +66,7 @@ function watchInstalling(reg: ServiceWorkerRegistration): void {
  * `app://` shell and Vite's dev server keep their current behaviour.
  */
 export function registerServiceWorker(): void {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (typeof window === 'undefined' || navigator.serviceWorker === undefined) return;
   if (import.meta.env.DEV) return;
   if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
   if ((window as { mangaversePlatform?: unknown }).mangaversePlatform !== undefined) return;
