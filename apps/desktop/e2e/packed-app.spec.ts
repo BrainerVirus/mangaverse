@@ -349,29 +349,25 @@ async function seedLegacyProfile(): Promise<LegacyProfile> {
  */
 async function seedReadingProfile(): Promise<LegacyProfile & { readonly chapterId: string }> {
   const { userDataDir, mangaId } = await seedLegacyProfile();
-  const seeded = await launchPackaged(userDataDir);
-  await expect.poll(() => existsSync(join(userDataDir, MARKER)), { timeout: 60_000 }).toBe(true);
+  // The cache's canonical blob key, so the reader's cache lookup finds each page by
+  // (provider, manga, chapter, page) instead of trying to fetch a page:// URL.
+  const blobKeys = Array.from(
+    { length: READER_PAGES },
+    (_, index) => `page:mangadex:${mangaId}:${READER_CHAPTER_ID}:${index}`,
+  );
 
-  // Store each page under the cache's canonical blob key, so the reader's cache lookup finds
-  // it by (provider, manga, chapter, page) instead of trying to fetch a page:// URL.
-  const blobKeys: string[] = [];
-  for (let index = 0; index < READER_PAGES; index += 1) {
-    const blobKey = `page:mangadex:${mangaId}:${READER_CHAPTER_ID}:${index}`;
-    // oxlint-disable-next-line eslint/no-await-in-loop -- the bridge stores one page per call; parallel puts would race its temp files
-    const stored = await seeded.page.evaluate(
-      ({ key, bytes }) =>
-        (window as unknown as { mangaversePlatform: PackedBridge }).mangaversePlatform.pageStorePut(
-          key,
-          Uint8Array.from(bytes).buffer,
-          'image/png',
-        ),
-      { key: blobKey, bytes: [...READER_PAGE] },
-    );
-    if (!stored.ok) throw new Error(`page store put ${index} failed: ${JSON.stringify(stored)}`);
-    blobKeys.push(blobKey);
+  // First launch: run the one-way legacy import so the native database exists, then close
+  // before this process touches that database.
+  const imported = await launchPackaged(userDataDir);
+  try {
+    await expect.poll(() => existsSync(join(userDataDir, MARKER)), { timeout: 60_000 }).toBe(true);
+  } finally {
+    await imported.close();
   }
-  await seeded.close();
 
+  // Rows before blobs. The sweep reclaims a page-store file only while it has no cache row
+  // and no in-flight write; this raw bridge put bypasses the renderer's in-flight guard, so
+  // every cache_entries row must already exist when its file lands.
   const db = new DatabaseSync(join(userDataDir, DATABASE));
   try {
     const mapping = db
@@ -424,6 +420,25 @@ async function seedReadingProfile(): Promise<LegacyProfile & { readonly chapterI
   } finally {
     db.close();
   }
+
+  // Second launch: write the page files now that their rows protect them from the sweep.
+  const seeded = await launchPackaged(userDataDir);
+  try {
+    for (let index = 0; index < READER_PAGES; index += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the bridge stores one page per call; parallel puts would race its temp files
+      const stored = await seeded.page.evaluate(
+        ({ key, bytes }) =>
+          (
+            window as unknown as { mangaversePlatform: PackedBridge }
+          ).mangaversePlatform.pageStorePut(key, Uint8Array.from(bytes).buffer, 'image/png'),
+        { key: blobKeys[index]!, bytes: [...READER_PAGE] },
+      );
+      if (!stored.ok) throw new Error(`page store put ${index} failed: ${JSON.stringify(stored)}`);
+    }
+  } finally {
+    await seeded.close();
+  }
+
   return { userDataDir, mangaId, chapterId: READER_CHAPTER_ID };
 }
 
