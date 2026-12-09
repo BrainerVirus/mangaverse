@@ -186,6 +186,108 @@ describe('web gateway routing', () => {
     expect(result.value.bodyText).toBe('{"via":"gateway"}');
   });
 
+  it('retries once through the gateway when the direct request answers 403', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        return new Response('forbidden', { status: 403 });
+      }
+      return new Response('{"gateway":true}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the gateway to serve the 403');
+    expect(result.value.status).toBe(200);
+    expect(result.value.bodyText).toBe('{"gateway":true}');
+    const gatewayCalls = fetchImpl.mock.calls.filter(([input]) =>
+      String(input).startsWith('https://gateway.test/fetch'),
+    );
+    expect(gatewayCalls).toHaveLength(1);
+    expect(new URL(String(gatewayCalls[0]?.[0])).searchParams.get('url')).toBe(API_URL);
+  });
+
+  it('surfaces a direct 403 without a session and never calls the gateway', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        return new Response('forbidden', { status: 403 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ getAccessToken: () => undefined }),
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    // The platform keeps the 403 as a normal response; the SDK's request client
+    // turns a non-ok reply into the typed `extensions.sdk.request.http_error`.
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the direct 403 response');
+    expect(result.value.status).toBe(403);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
+  it('surfaces a gateway 403 once without a retry loop', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        return new Response('forbidden', { status: 403 });
+      }
+      return new Response('gateway forbidden', { status: 403 });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the gateway 403 response');
+    expect(result.value.status).toBe(403);
+    expect(result.value.bodyText).toBe('gateway forbidden');
+    const gatewayCalls = fetchImpl.mock.calls.filter(([input]) =>
+      String(input).startsWith('https://gateway.test/fetch'),
+    );
+    expect(gatewayCalls).toHaveLength(1);
+  });
+
+  it('does not retry a direct timeout through the gateway', async () => {
+    const fetchImpl = vi.fn<FetchFn>(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('timeout', 'AbortError')),
+          );
+        }),
+    );
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+      timeoutMs: 5,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
   it('routes image bytes through the gateway when the direct fetch yields nothing', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       if (String(input).startsWith('https://meo.comick.pictures/')) {

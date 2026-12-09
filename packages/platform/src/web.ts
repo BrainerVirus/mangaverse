@@ -774,6 +774,21 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         const { response } = outcome;
+        // A completed 403 is a real HTTP reply, not a CORS throw: MangaDex's edge
+        // refuses non-localhost browser origins this way. An approved provider
+        // with a session token may still reach the host through the gateway, so
+        // retry once there and surface its result. A 401 is deliberately not
+        // retried: every provider API here is unauthenticated, so a 401 is not a
+        // cross-origin refusal the gateway can cure. `preferGateway` already made
+        // its one gateway attempt above; do not spend a second.
+        if (
+          access !== undefined &&
+          access.config.preferGateway !== true &&
+          response.status === 403
+        ) {
+          if (response.body !== null) await response.body.cancel().catch(() => undefined);
+          return providerRequestThroughGateway(input);
+        }
         const bodyText = await response.text();
         const headers: Record<string, string> = {};
         response.headers.forEach((value, name) => {

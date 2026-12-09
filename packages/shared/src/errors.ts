@@ -149,7 +149,10 @@ function readSignals(error: unknown): FailureSignals {
     const code = stringField(field(current, 'code'));
     if (code !== undefined) codes.push(code.toLowerCase());
     const message = stringField(field(current, 'message'));
-    if (message !== undefined) text.push(message);
+    // A caller that rewraps a typed failure sets the same message on the wrapper
+    // and leaves it on the cause; keep one copy so the log reads `HTTP 403.`
+    // rather than `HTTP 403. HTTP 403.`.
+    if (message !== undefined && message !== text[text.length - 1]) text.push(message);
     const details = field(current, 'details');
     status ??=
       numberField(field(current, 'status')) ??

@@ -3,6 +3,7 @@ import { DATA_HOST_ERROR, DataHostError } from '@app/db';
 import { createAppError } from '@app/shared';
 import {
   createFeedback,
+  FEEDBACK_COALESCE_WINDOW_MS,
   SAVING_INDICATOR_DELAY_MS,
   type FeedbackDeps,
 } from '../../lib/feedback.js';
@@ -150,6 +151,61 @@ describe('failure surfaces', () => {
     expect(toast?.onRetry).toBeUndefined();
     expect(toast?.message).toMatch(/may or may not have been saved/);
     expect(toast?.message).not.toMatch(/try again|retry|redo/i);
+  });
+});
+
+describe('discover preview bursts', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const previewFailure = (status: number, providerId: string) =>
+    Object.assign(new Error(`HTTP ${status}.`), { status, providerId });
+  const preview = { surface: 'inline', coalesce: 'discover-preview' } as const;
+
+  it('Given every section preview of one provider fails together, Then it logs once', () => {
+    vi.useFakeTimers();
+    const { feedback, record } = harness('/discover');
+    for (let index = 0; index < 5; index += 1) {
+      feedback.onFailure(previewFailure(403, 'mangadex'), {
+        source: 'query discover',
+        feedback: preview,
+      });
+    }
+    expect(record).toHaveBeenCalledOnce();
+  });
+
+  it('Given a different provider or cause in the same burst, Then those failures stay distinct', () => {
+    vi.useFakeTimers();
+    const { feedback, record } = harness('/discover');
+    feedback.onFailure(previewFailure(403, 'mangadex'), {
+      source: 'query discover',
+      feedback: preview,
+    });
+    feedback.onFailure(previewFailure(403, 'comick'), {
+      source: 'query discover',
+      feedback: preview,
+    });
+    feedback.onFailure(previewFailure(500, 'mangadex'), {
+      source: 'query discover',
+      feedback: preview,
+    });
+    expect(record).toHaveBeenCalledTimes(3);
+  });
+
+  it('Given a later provider load outside the burst window, Then it logs again', () => {
+    vi.useFakeTimers();
+    const { feedback, record } = harness('/discover');
+    feedback.onFailure(previewFailure(403, 'mangadex'), {
+      source: 'query discover',
+      feedback: preview,
+    });
+    vi.advanceTimersByTime(FEEDBACK_COALESCE_WINDOW_MS);
+    feedback.onFailure(previewFailure(403, 'mangadex'), {
+      source: 'query discover',
+      feedback: preview,
+    });
+    expect(record).toHaveBeenCalledTimes(2);
   });
 });
 

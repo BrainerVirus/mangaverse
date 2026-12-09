@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { errorMessage } from '../errors.js';
+import { classifyAppError, errorMessage, failureLogText } from '../errors.js';
+
+describe('failureLogText', () => {
+  it('logs a rewrapped HTTP status once, not once per wrapper', () => {
+    const typed = { code: 'extensions.sdk.request.http_error', message: 'HTTP 403.' };
+    const wrapped = Object.assign(new Error('HTTP 403.', { cause: typed }), {
+      providerId: 'mangadex',
+    });
+    expect(failureLogText(classifyAppError(wrapped))).toBe('HTTP 403.');
+  });
+
+  it('keeps genuinely different cause messages', () => {
+    const typed = { code: 'extensions.sdk.request.http_error', message: 'HTTP 403.' };
+    const wrapped = Object.assign(new Error('Provider request failed.', { cause: typed }), {
+      providerId: 'mangadex',
+    });
+    expect(failureLogText(classifyAppError(wrapped))).toBe('Provider request failed. HTTP 403.');
+  });
+});
 
 describe('errorMessage', () => {
   it('uses an Error message', () => {
