@@ -9,8 +9,8 @@
 --    rows, but a client UPDATE that names `generation` is refused at the column privilege.
 -- 3. `sync.push` rejects an aggregate batch above 8 MiB before it locks the account or
 --    writes anything. The client chunks by 500 records; real metadata payloads are a few
---    KiB, so 8 MiB leaves ~16 KiB per record of headroom while staying below a typical
---    10 MB request-body limit.
+--    KiB, so 8 MiB leaves ~16 KiB per record of headroom while cutting the work a single
+--    RPC can drive from the 1 GiB worst case to at most 8 MiB.
 
 -- SEC-SYNC-1: marker insert is service-role-only. Owner select/update/delete stay.
 drop policy if exists accounts_insert_own on sync.accounts;
