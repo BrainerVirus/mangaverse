@@ -1,0 +1,345 @@
+import { expect, type Page } from '@playwright/test';
+
+import { test } from './helpers.js';
+
+test.describe.configure({ timeout: 120_000 });
+
+/**
+ * #497 More-sheet navigation flicker (owner iPhone 14 Pro Safari). A sheet link
+ * used to route on the same click that started the sheet's 200 ms slide-out and
+ * scrim fade, so the next page (and its GSAP route enter) painted under the
+ * still-fading scrim: a double exposure that read as a full re-render.
+ *
+ * The contract measured here, frame by frame: the page under the sheet does not
+ * change while any part of the sheet (panel or scrim) is on screen; the route
+ * changes after the sheet is gone, and the next page enters once.
+ *
+ * Emulation limits: Chromium mobile has no Safari toolbar, so the iOS bar
+ * returning on scroll-lock release is not observable here; it is the owner's
+ * post-merge physical retest.
+ */
+const IPHONE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+test.use({
+  userAgent: IPHONE_UA,
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+});
+
+interface Frame {
+  t: number;
+  path: string;
+  sheet: boolean;
+  heading: string;
+  outletOpacity: string;
+  mainScrollTop: number;
+  shellHeight: number;
+}
+
+declare global {
+  interface Window {
+    sheetFrameSampler?: { frames: Frame[]; stop: () => void };
+  }
+}
+
+/** Samples every animation frame from now until `stopFrames`. */
+async function startFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const frames: Frame[] = [];
+    const t0 = performance.now();
+    let running = true;
+    const read = () => {
+      const main = document.querySelector('main');
+      const outlet = main?.lastElementChild ?? null;
+      frames.push({
+        t: performance.now() - t0,
+        path: location.pathname,
+        // The panel and the scrim both count: either one over the next page is the flicker.
+        sheet:
+          document.querySelector('[role="dialog"]') !== null ||
+          document.querySelector('.glass-scrim') !== null,
+        heading: document.querySelector('main h1')?.textContent.trim() ?? '',
+        outletOpacity: outlet === null ? '' : getComputedStyle(outlet).opacity,
+        mainScrollTop: main?.scrollTop ?? 0,
+        shellHeight:
+          document.querySelector('[data-app-shell]')?.getBoundingClientRect().height ?? 0,
+      });
+      if (running) requestAnimationFrame(read);
+    };
+    requestAnimationFrame(read);
+    window.sheetFrameSampler = {
+      frames,
+      stop: () => {
+        running = false;
+      },
+    };
+  });
+}
+
+async function stopFrames(page: Page): Promise<Frame[]> {
+  return page.evaluate(() => {
+    const sampler = window.sheetFrameSampler;
+    if (sampler === undefined) throw new Error('frame sampling was not started');
+    sampler.stop();
+    return sampler.frames;
+  });
+}
+
+async function openMore(page: Page) {
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const sheet = page.getByRole('dialog', { name: 'More' });
+  await expect(sheet).toBeVisible();
+  // Let the 300 ms slide-in settle so the sampled window holds only the exit.
+  await page.waitForTimeout(450);
+  return sheet;
+}
+
+/** Every frame where the sheet is on screen still shows the page it was opened over. */
+function expectNoDoubleExposure(frames: Frame[], fromPath: string, fromHeading: string) {
+  expect(frames.length, 'sampled frames').toBeGreaterThan(5);
+  expect(frames[0]?.sheet, 'the sheet is open when sampling starts').toBe(true);
+  const overlap = frames.filter(
+    (frame) => frame.sheet && (frame.path !== fromPath || frame.heading !== fromHeading),
+  );
+  expect(overlap, 'frames with the next route under the closing sheet').toEqual([]);
+
+  const lastSheet = frames.findLastIndex((frame) => frame.sheet);
+  const firstRoute = frames.findIndex((frame) => frame.path !== fromPath);
+  expect(lastSheet, 'the sheet closes').toBeGreaterThanOrEqual(0);
+  expect(firstRoute, 'the route changes').toBeGreaterThan(lastSheet);
+}
+
+test('Given the More sheet on an iPhone, When Diagnostics is tapped, Then the sheet is gone before the route changes and the page enters once', async ({
+  page,
+  quickOnboarding,
+}, testInfo) => {
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+  const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
+  const shellBefore = await page
+    .locator('[data-app-shell]')
+    .evaluate((shell) => shell.getBoundingClientRect().height);
+
+  const sheet = await openMore(page);
+  await startFrames(page);
+  await sheet.getByRole('link', { name: 'Diagnostics', exact: true }).click();
+  await expect(page).toHaveURL(/\/advanced\/diagnostics$/, { timeout: 20_000 });
+  await expect(sheet).toHaveCount(0);
+  // Let the route enter finish so the sample holds the whole sequence.
+  await page.waitForTimeout(700);
+  const frames = await stopFrames(page);
+  await testInfo.attach('frames.json', {
+    body: JSON.stringify(frames, null, 1),
+    contentType: 'application/json',
+  });
+  await page.screenshot({ path: testInfo.outputPath('iphone-sheet-diagnostics.png') });
+
+  expectNoDoubleExposure(frames, '/library', fromHeading);
+
+  // The next page enters once, after the sheet: its outlet fades in from below 1 and
+  // settles at 1, and never dips again once it has settled. The URL moves a frame
+  // before the outlet swaps, so the entry is keyed on the destination's heading.
+  const firstPaint = frames.findIndex((frame) => frame.heading === 'Diagnostics');
+  expect(firstPaint, 'the destination paints').toBeGreaterThan(0);
+  const entered = frames.slice(firstPaint);
+  const settled = entered.findIndex((frame) => frame.outletOpacity === '1');
+  expect(settled, 'the route enter settles').toBeGreaterThanOrEqual(0);
+  expect(
+    entered.slice(settled).filter((frame) => frame.outletOpacity !== '1'),
+    'frames where the entered page dips again',
+  ).toEqual([]);
+  // Navigating from the sheet does not resize the shell.
+  for (const frame of frames) expect(frame.shellHeight).toBeCloseTo(shellBefore, 0);
+});
+
+test('Given reduced motion, When a sheet link is tapped, Then it still closes before routing, at once', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+  const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
+
+  const sheet = await openMore(page);
+  await startFrames(page);
+  await sheet.getByRole('link', { name: 'Backup', exact: true }).click();
+  await expect(page).toHaveURL(/\/backup$/, { timeout: 20_000 });
+  await page.waitForTimeout(300);
+  const frames = await stopFrames(page);
+
+  expectNoDoubleExposure(frames, '/library', fromHeading);
+  // No exit animation to wait for: the route follows well inside the 200 ms slide.
+  const firstRoute = frames.find((frame) => frame.path !== '/library');
+  expect(firstRoute?.t ?? Number.POSITIVE_INFINITY).toBeLessThan(200);
+});
+
+test('Given a scrolled page, When a sheet link routes away and back, Then the destination starts at the top and Back restores the scroll', async ({
+  page,
+  quickOnboarding,
+}) => {
+  // Reached in-app: loading /onboarding directly replays onboarding, and its gate then
+  // holds every other route.
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible({
+    timeout: 30_000,
+  });
+  // The iOS guidance banner arrives after hydration and lengthens the page.
+  await expect(page.getByText('Add MangaVerse to your Home Screen')).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.waitForTimeout(500);
+  const main = page.locator('main');
+  await main.evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  const before = await main.evaluate((element) => element.scrollTop);
+  // There is scroll to restore, so the Back check cannot pass trivially.
+  expect(before).toBeGreaterThan(0);
+
+  const sheet = await openMore(page);
+  await startFrames(page);
+  await sheet.getByRole('link', { name: 'Backup', exact: true }).click();
+  await expect(page).toHaveURL(/\/backup$/, { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Backup' })).toBeVisible();
+  await page.waitForTimeout(500);
+  const frames = await stopFrames(page);
+
+  // While the sheet closes over the old page, its scroll position holds.
+  for (const frame of frames.filter((f) => f.sheet)) {
+    expect(frame.mainScrollTop, `scroll under the closing sheet at ${frame.t} ms`).toBeCloseTo(
+      before,
+      0,
+    );
+  }
+  expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect
+    .poll(() => main.evaluate((element) => element.scrollTop), { timeout: 10_000 })
+    .toBeCloseTo(before, 0);
+});
+
+for (const [how, dismiss] of [
+  ['the Close button', (page: Page) => page.getByRole('button', { name: 'Close' }).click()],
+  ['Escape', (page: Page) => page.keyboard.press('Escape')],
+  ['an outside press', (page: Page) => page.mouse.click(195, 60)],
+] as const) {
+  test(`Given the More sheet, When it is dismissed with ${how}, Then nothing routes and focus returns to More`, async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    const sheet = await openMore(page);
+    await dismiss(page);
+    await expect(sheet).toHaveCount(0, { timeout: 10_000 });
+    // Past the 400 ms routing fallback: a dismissal never schedules a route.
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/\/library$/);
+    await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
+  });
+}
+
+/**
+ * A sheet link's pick is held until the sheet's exit ends; anything the user does
+ * in that window must win over it. The tab bar and the More button stay hit-testable
+ * during the exit (measured in WebKit and Chromium), so a real tap can land there.
+ */
+test.describe('a pending sheet pick', () => {
+  /** The distinct paths the page went through while frames were sampled. */
+  function pathsOf(frames: Frame[]): string[] {
+    return frames.reduce<string[]>(
+      (paths, frame) => (paths.at(-1) === frame.path ? paths : [...paths, frame.path]),
+      [],
+    );
+  }
+
+  test.beforeEach(async ({ page, quickOnboarding }) => {
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test('Given a tapped sheet link, When More is reopened during the exit, Then the pick is cancelled and the sheet stays open', async ({
+    page,
+  }) => {
+    const sheet = await openMore(page);
+    await startFrames(page);
+    await sheet.getByRole('link', { name: 'Backup', exact: true }).click({ noWaitAfter: true });
+    await page.waitForTimeout(60);
+    await page.getByRole('button', { name: 'Open navigation menu' }).click({ noWaitAfter: true });
+    // Past the 400 ms routing fallback, so a surviving pick would have routed.
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/library']);
+    await expect(page).toHaveURL(/\/library$/);
+    await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+  });
+
+  test('Given two sheet links picked in a row, Then exactly one route runs, to the last pick, after the sheet is gone', async ({
+    page,
+  }) => {
+    await openMore(page);
+    const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
+    await startFrames(page);
+    // A second pointer tap cannot land on the closing panel (its links stop being
+    // hit-testable as it slides out), so both picks are dispatched in one task: the
+    // fastest a keyboard or assistive-technology user could repeat a pick.
+    await page.evaluate(() => {
+      const links = [...document.querySelectorAll<HTMLAnchorElement>('[role="dialog"] a')];
+      links.find((link) => link.textContent.trim() === 'Diagnostics')?.click();
+      links.find((link) => link.textContent.trim() === 'Backup')?.click();
+    });
+    await expect(page).toHaveURL(/\/backup$/, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/library', '/backup']);
+    expectNoDoubleExposure(frames, '/library', fromHeading);
+  });
+
+  test('Given a tapped sheet link, When a tab is tapped during the exit, Then the tab wins and the pick never routes', async ({
+    page,
+  }) => {
+    const sheet = await openMore(page);
+    await startFrames(page);
+    await sheet
+      .getByRole('link', { name: 'Diagnostics', exact: true })
+      .click({ noWaitAfter: true });
+    await page.waitForTimeout(60);
+    await page.getByRole('link', { name: 'Search', exact: true }).click({ noWaitAfter: true });
+    await expect(page).toHaveURL(/\/search$/, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/library', '/search']);
+    await expect(page).toHaveURL(/\/search$/);
+  });
+
+  test('Given a tapped sheet link, When Back runs during the exit, Then Back wins and the pick never routes', async ({
+    page,
+  }) => {
+    // An in-app history entry to go back to.
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+
+    const sheet = await openMore(page);
+    await startFrames(page);
+    await sheet.getByRole('link', { name: 'Backup', exact: true }).click({ noWaitAfter: true });
+    await page.waitForTimeout(40);
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const frames = await stopFrames(page);
+
+    expect(pathsOf(frames)).toEqual(['/settings', '/library']);
+    await expect(page).toHaveURL(/\/library$/);
+  });
+});

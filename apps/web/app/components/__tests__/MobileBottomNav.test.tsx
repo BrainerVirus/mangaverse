@@ -22,6 +22,10 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
+vi.mock('../../lib/app-feedback.js', () => ({
+  feedback: { onFailure: vi.fn<(error: unknown) => void>() },
+}));
+
 vi.mock('@app/design-system', () => ({
   Button: ({ children, ...props }: { children: React.ReactNode }) => (
     <button {...props}>{children}</button>
