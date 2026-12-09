@@ -10,6 +10,7 @@ import {
   GlassSurface,
   cn,
 } from '@app/design-system';
+import { feedback } from '../../lib/app-feedback.js';
 import { isNavActive, mobileMoreItems, mobileTabs, type NavItem } from './nav-items.js';
 
 /**
@@ -18,9 +19,10 @@ import { isNavActive, mobileMoreItems, mobileTabs, type NavItem } from './nav-it
  */
 const SHEET_EXIT_FALLBACK_MS = 400;
 
-/** A sheet link's destination and the path it was picked on. */
+/** A sheet link's destination, its label, and the path it was picked on. */
 interface PendingPick {
   readonly to: string;
+  readonly label: string;
   readonly from: string;
 }
 
@@ -43,7 +45,7 @@ function SheetLinks({
 }: {
   items: readonly NavItem[];
   currentPath: string;
-  onNavigate: (to: string) => void;
+  onNavigate: (item: NavItem) => void;
 }) {
   return (
     <div className="flex flex-col gap-1 px-2">
@@ -60,7 +62,7 @@ function SheetLinks({
               if (!isPlainClick(event)) return;
               // The router Link skips a prevented click; the sheet routes once it has closed.
               event.preventDefault();
-              onNavigate(to);
+              onNavigate(item);
             }}
             className={cn(
               'flex items-center gap-3 rounded-control px-2 py-3 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -99,20 +101,32 @@ export function MobileBottomNav() {
   // that leaves this shell) drops a pick still waiting on the sheet's exit.
   const dropPickOnUnmount = useCallback(() => dropPick, [dropPick]);
 
+  // The sheet is already closed when the route runs, so a rejected navigation would
+  // leave the tap with no answer. It goes through the app's feedback pipeline like any
+  // other failed action: logged for Diagnostics, and toasted with a Retry that routes
+  // again. Each retry is the user's own press, so a failure never loops.
+  const routeTo = (pick: PendingPick) => {
+    navigate({ to: pick.to }).catch((error: unknown) => {
+      feedback.onFailure(error, {
+        source: 'mobile-nav.more-sheet',
+        feedback: { surface: 'toast', message: `Could not open ${pick.label}.` },
+        onRetry: () => routeTo(pick),
+      });
+    });
+  };
+
   const routePending = (pending: PendingPick | null) => {
     if (pending === null || pendingRef.current !== pending) return;
     dropPick();
     // The page moved on during the exit (a tab tap, Back, or a route that left this
     // shell): that later choice wins over the pick.
     if (router.state.location.pathname !== pending.from) return;
-    // A rejected navigation drops the pick, as a failed Link click would; the route's
-    // own error boundary reports loader failures.
-    navigate({ to: pending.to }).catch(() => undefined);
+    routeTo(pending);
   };
 
-  const closeThenNavigate = (to: string) => {
+  const closeThenNavigate = ({ to, label }: NavItem) => {
     dropPick();
-    const pending = { to, from: router.state.location.pathname };
+    const pending = { to, label, from: router.state.location.pathname };
     pendingRef.current = pending;
     setSheetOpen(false);
     fallbackRef.current = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);

@@ -15,6 +15,12 @@ const navigate = vi.fn<(options: { to: string }) => void>();
 // `then` to a returned promise to track it, which would hide a missing handler.
 const navigation: { result: () => Promise<void> } = { result: () => Promise.resolve() };
 const sheet: { onOpenChangeComplete?: (open: boolean) => void } = {};
+const onFailure =
+  vi.fn<
+    (error: unknown, input: { source: string; feedback?: unknown; onRetry?: () => void }) => void
+  >();
+
+vi.mock('../../lib/app-feedback.js', () => ({ feedback: { onFailure } }));
 
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: (opts: { select: (state: typeof router.state) => unknown }) =>
@@ -87,6 +93,7 @@ describe('MobileBottomNav pending sheet pick', () => {
     vi.useFakeTimers();
     router.state.location.pathname = '/library';
     navigate.mockReset();
+    onFailure.mockReset();
     navigation.result = () => Promise.resolve();
     render(<MobileBottomNav />);
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
@@ -157,19 +164,41 @@ describe('MobileBottomNav pending sheet pick', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('Given a pick whose navigation rejects, Then the rejection is handled and the pick is dropped', async () => {
-    const failure = Promise.reject(new Error('navigation failed'));
-    // `catch` and `await` both reach the promise's own `then`; a handler for the
-    // rejection is a function in its second argument.
-    const then = vi.spyOn(failure, 'then');
-    navigation.result = () => failure;
-    pick('Diagnostics');
-    exitCompletes();
-    await vi.advanceTimersByTimeAsync(1_000);
+  for (const [path, settle] of [
+    ['the exit completes', () => exitCompletes()],
+    ['the 400 ms fallback fires', () => advance(400)],
+  ] as const) {
+    it(`Given a pick whose navigation rejects when ${path}, Then the user is told with a Retry that routes again`, async () => {
+      const error = new Error('navigation failed');
+      navigation.result = () => Promise.reject(error);
+      pick('Diagnostics');
+      settle();
+      await vi.advanceTimersByTimeAsync(1_000);
 
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(then.mock.calls.some(([, onRejected]) => typeof onRejected === 'function')).toBe(true);
-    // The pick is spent: no retry through the fallback.
-    expect(navigate).toHaveBeenCalledTimes(1);
-  });
+      // Exactly one report, through the app's feedback pipeline: logged and toasted.
+      expect(navigate.mock.calls).toEqual([[{ to: '/advanced/diagnostics' }]]);
+      expect(onFailure).toHaveBeenCalledTimes(1);
+      const [reported, input] = onFailure.mock.calls[0] ?? [];
+      expect(reported).toBe(error);
+      expect(input).toMatchObject({
+        source: 'mobile-nav.more-sheet',
+        feedback: { surface: 'toast', message: 'Could not open Diagnostics.' },
+      });
+
+      // Nothing routes again on its own: no loop, no second toast.
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(onFailure).toHaveBeenCalledTimes(1);
+
+      // Retry routes to the same pick.
+      navigation.result = () => Promise.resolve();
+      input?.onRetry?.();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(navigate.mock.calls).toEqual([
+        [{ to: '/advanced/diagnostics' }],
+        [{ to: '/advanced/diagnostics' }],
+      ]);
+      expect(onFailure).toHaveBeenCalledTimes(1);
+    });
+  }
 });
