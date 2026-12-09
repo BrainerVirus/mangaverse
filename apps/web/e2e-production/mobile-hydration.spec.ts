@@ -1,0 +1,109 @@
+import { expect, type Page } from '@playwright/test';
+
+import { test } from './helpers.js';
+
+test.describe.configure({ timeout: 90_000 });
+
+/**
+ * #485: on an iPhone, the install guidance read `navigator.userAgent` and
+ * localStorage while its module was imported, so the client's first render
+ * disagreed with the server's (kind=none / dismissed=false) and React threw
+ * #418 and discarded the server tree. The guidance must stay server-identical
+ * until after hydration, then resolve and appear. The first and second loads
+ * (dismissed) both have to hydrate without a page error, and a desktop browser
+ * must stay clean and never show the iOS guidance.
+ */
+const IPHONE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+function collectPageErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  return errors;
+}
+
+/** Waits until the shell is on screen, then lets hydration finish before asserting. */
+async function waitForShell(page: Page): Promise<void> {
+  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+}
+
+test.describe('iPhone Safari hydration', () => {
+  test.use({
+    userAgent: IPHONE_UA,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('Given a fresh iPhone profile, When /library loads, Then hydration is clean and the guidance appears after mount', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectPageErrors(page);
+
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await waitForShell(page);
+
+    // The guidance is a client fact (iOS UA): it may only render after hydration.
+    const guidance = page.getByText('Add MangaVerse to your Home Screen');
+    await expect(guidance).toBeVisible({ timeout: 30_000 });
+
+    // Let any late hydration error surface before asserting a clean run.
+    await page.waitForTimeout(500);
+    await testInfo.attach('iphone-first-load-errors', {
+      body: errors.join('\n'),
+      contentType: 'text/plain',
+    });
+    await page.screenshot({ path: testInfo.outputPath('iphone-first-load.png') });
+    expect(errors).toEqual([]);
+  });
+
+  test('Given a returning iPhone profile, When the dismissed page reloads, Then hydration is clean and no guidance renders', async ({
+    page,
+  }) => {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await waitForShell(page);
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
+
+    const errors = collectPageErrors(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForShell(page);
+    await page.waitForTimeout(500);
+
+    expect(
+      await page.evaluate(() => localStorage.getItem('mangaverse.install-guidance.dismissed')),
+    ).toBe('1');
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('desktop hydration', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('Given a fresh desktop profile, When /library loads, Then hydration is clean and no iOS guidance renders', async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await waitForShell(page);
+    await page.waitForTimeout(500);
+
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
+    // Desktop keeps the sticky notices stack (only phones go in-flow).
+    expect(
+      await page
+        .locator('[data-app-notices]')
+        .evaluate((element) => getComputedStyle(element).position),
+    ).toBe('sticky');
+    expect(errors).toEqual([]);
+  });
+});
