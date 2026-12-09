@@ -41,6 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- signed-in web users on modern browsers now reach providers through the gateway (token seeding worked only on the fallback path), and sign-in rate-limit guidance now says up to an hour.
 - tapping an item in the mobile More menu no longer flashes the next page underneath the closing menu.
 - Discover no longer reload-loops when a provider refuses requests; failed sections now settle on one error with Retry.
 - on the website, provider requests refused by MangaDex are now retried through the gateway automatically when signed in.

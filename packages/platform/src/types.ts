@@ -128,8 +128,11 @@ export interface ProviderNetworkRegistration {
 export interface WebGatewayConfig {
   /** Gateway base URL, e.g. `https://gateway.example`. */
   readonly url: string;
-  /** The current Supabase access token, or undefined when signed out. */
-  readonly getAccessToken: () => string | undefined;
+  /**
+   * The current Supabase access token, or undefined when signed out. It may be async: the
+   * session holder can refresh first. Asked only when a gateway request is about to be made.
+   */
+  readonly getAccessToken: () => string | undefined | Promise<string | undefined>;
   /**
    * Skip the direct attempt and use the gateway first. Defaults to false: local
    * data, then direct where CORS allows, then the gateway.

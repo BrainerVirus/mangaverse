@@ -138,8 +138,10 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 /** The minimal fake Supabase the sign-in flow needs; no cloud access. */
-async function fakeSupabase(page: Page): Promise<void> {
-  await page.route(
+async function fakeSupabase(page: Page, expiresImmediately = false): Promise<string[]> {
+  const refreshes: string[] = [];
+  // Requests originate in the Worker when OPFS is active, not in the page.
+  await page.context().route(
     (url) => url.hostname === SUPABASE_HOST,
     async (route) => {
       const request = route.request();
@@ -153,15 +155,24 @@ async function fakeSupabase(page: Page): Promise<void> {
         return json(route, {
           access_token: 'e2e-access',
           refresh_token: 'e2e-refresh',
-          expires_in: 3600,
+          expires_in: expiresImmediately ? 0 : 3600,
           user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: String(body.email) },
         });
       }
       if (url.pathname === '/auth/v1/token') {
+        const { refresh_token } = bodyOf(route);
+        if (refresh_token !== 'e2e-refresh' && refresh_token !== 'e2e-refresh-1') {
+          return json(route, {}, 400);
+        }
+        refreshes.push(refresh_token);
+        const attempt = refreshes.length;
         return json(route, {
-          access_token: 'e2e-access',
-          refresh_token: 'e2e-refresh',
-          expires_in: 3600,
+          access_token: `e2e-access-${attempt}`,
+          refresh_token: `e2e-refresh-${attempt}`,
+          // The verify response triggers the normal sign-in sync refresh. Leave
+          // that stored session expired too, so the *next* refresh is owed by
+          // the gateway, not by application boot or the sign-in action.
+          expires_in: expiresImmediately && attempt === 1 ? 0 : 3600,
           user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
         });
       }
@@ -176,6 +187,7 @@ async function fakeSupabase(page: Page): Promise<void> {
       return json(route, { message: `unexpected ${request.method()} ${url.pathname}` }, 404);
     },
   );
+  return refreshes;
 }
 
 /** Answers the gateway host and records every /fetch request it receives. */
@@ -254,27 +266,65 @@ async function search(page: Page, query: string): Promise<void> {
   await searchbox.fill(query);
 }
 
-test('Given an approved recipe and a signed-in session, When the direct request is blocked, Then the gateway serves the search with the session token', async ({
-  page,
-  localQuickOnboarding,
-  mockMangaDex,
-}) => {
-  await fakeSupabase(page);
-  const gateway = await stubGateway(page);
-  await blockDirectComick(page);
+async function expectWorkerHost(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(globalThis, '__mangaverseDataHost') === 'owner'))
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const opfs = await navigator.storage.getDirectory();
+        const slotSizes = await Promise.all(
+          ['mangaverse.sqlite.0', 'mangaverse.sqlite.1'].map(async (name) => {
+            const slot = await opfs.getFileHandle(name);
+            return (await slot.getFile()).size;
+          }),
+        );
+        return Math.max(...slotSizes);
+      }),
+    )
+    .toBeGreaterThan(12);
+}
 
-  await installRecipe(page, true);
-  await signIn(page);
-  await search(page, 'solo');
+for (const expired of [false, true]) {
+  test(`Given an approved recipe and a ${expired ? 'signed-in but expired' : 'fresh signed-in'} Worker-host session, When the direct request is blocked, Then the gateway serves search with a fresh token`, async ({
+    page,
+    noServiceWorkerOnboarding,
+    mockMangaDex,
+  }) => {
+    const refreshes = await fakeSupabase(page, expired);
+    const gateway = await stubGateway(page);
+    await blockDirectComick(page);
+    const consoleMessages: string[] = [];
+    page.on('console', (message) => consoleMessages.push(message.text()));
 
-  await expect(page.getByRole('button', { name: 'Solo Leveling' }).first()).toBeVisible({
-    timeout: 30_000,
+    await installRecipe(page, true);
+    await signIn(page);
+    await expectWorkerHost(page);
+    expect(refreshes).toEqual(expired ? ['e2e-refresh'] : []);
+
+    // Stay in this document so application boot cannot refresh the session.
+    await page.getByRole('link', { name: 'Search', exact: true }).click();
+    await page.getByRole('searchbox', { name: 'Search manga' }).fill('solo');
+
+    await expect
+      .poll(() => gateway.find((call) => call.target?.includes('/v1.0/search'))?.authorization, {
+        timeout: 10_000,
+      })
+      .toBe(`Bearer ${expired ? 'e2e-access-2' : 'e2e-access'}`);
+    await expect(page.getByRole('button', { name: 'Solo Leveling' }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(refreshes).toEqual(expired ? ['e2e-refresh', 'e2e-refresh-1'] : []);
+    const rendererStorage = await page.evaluate(() =>
+      JSON.stringify([localStorage, sessionStorage]),
+    );
+    for (const marker of ['e2e-access', 'e2e-refresh']) {
+      expect(rendererStorage).not.toContain(marker);
+      expect(JSON.stringify(consoleMessages)).not.toContain(marker);
+    }
   });
-  await expect.poll(() => gateway.length, { timeout: 20_000 }).toBeGreaterThan(0);
-  const fetchCall = gateway.find((call) => call.target?.includes('/v1.0/search'));
-  expect(fetchCall).toBeDefined();
-  expect(fetchCall?.authorization).toBe('Bearer e2e-access');
-});
+}
 
 test('Given an approved recipe and a signed-out session, When the direct request is blocked, Then the gateway is never called', async ({
   page,
@@ -288,10 +338,9 @@ test('Given an approved recipe and a signed-out session, When the direct request
   await installRecipe(page, true);
   await search(page, 'solo');
 
-  // The result can only come through the gateway, which needs a token.
-  await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0, {
-    timeout: 20_000,
-  });
+  // Wait for the direct error, not just the first render before any request.
+  await expect(page.getByText(/Provider search unavailable/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0);
   expect(gateway).toHaveLength(0);
 });
 

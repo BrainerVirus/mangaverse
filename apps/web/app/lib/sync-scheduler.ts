@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import { isLocalSyncHandle, readAuthSession } from '@/data/sync-repository';
-import { readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
-import { rememberGatewayAccessToken } from './gateway-routing.js';
+import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
+import { readGatewayAccess, readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
+import { connectGatewayAccess, readGatewayConfig } from './gateway-routing.js';
 
 let running = false;
 
@@ -12,18 +12,21 @@ let running = false;
  * caller-owned. A signed-out device returns immediately, so local use never waits on it.
  *
  * The trigger stays in the renderer on both platforms, but on Electron `runSyncNow` calls
- * the data host's procedure, so the engine itself runs beside the database. The gateway
- * token seed is web-only: on Electron the token never leaves the host.
+ * the data host's procedure, so the engine itself runs beside the database.
+ *
+ * It also points the web gateway at this database for its token, whichever backend holds
+ * it (#504): the gateway asks on demand and the session holder refreshes. On Electron the
+ * desktop platform has no gateway, so nothing ever asks.
  */
 export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient): () => void {
   const config = readSyncConfig();
   if (config === null) return () => {};
 
+  const useGateway = !hasDesktopBridge() && readGatewayConfig() !== null;
+  if (useGateway) connectGatewayAccess(() => readGatewayAccess(db, config));
+
   const run = () => {
     if (running) return;
-    // Seed the gateway transport with the session this database already holds,
-    // including after a reload: it never reads the database itself.
-    if (isLocalSyncHandle(db)) rememberGatewayAccessToken(readAuthSession(db)?.accessToken);
     running = true;
     void runSyncNow(db, config).finally(() => {
       running = false;
@@ -35,5 +38,6 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   window.addEventListener('online', run);
   return () => {
     window.removeEventListener('online', run);
+    if (useGateway) connectGatewayAccess(undefined);
   };
 }

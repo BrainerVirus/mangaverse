@@ -116,6 +116,71 @@ describe('web gateway routing', () => {
     ).toBe(false);
   });
 
+  it('awaits an async token source and sends its token to the gateway', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ getAccessToken: async () => 'refreshed-token' }),
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    const gatewayCall = fetchImpl.mock.calls.find(([input]) =>
+      String(input).startsWith('https://gateway.test/fetch'),
+    );
+    expect(new Headers(gatewayCall?.[1]?.headers).get('authorization')).toBe(
+      'Bearer refreshed-token',
+    );
+  });
+
+  it.each([
+    { mode: 'answers nothing', getAccessToken: async () => undefined },
+    { mode: 'rejects', getAccessToken: () => Promise.reject(new Error('host unavailable')) },
+  ])('keeps the direct error when the async token source $mode', async ({ getAccessToken }) => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith('https://api.comick.dev/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig({ getAccessToken }) });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected the direct failure');
+    expect(result.error.message).toBe('Provider request failed.');
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(false);
+  });
+
+  it('never asks for the token while the direct route works', async () => {
+    const getAccessToken = vi.fn<() => Promise<string>>(async () => 'session-token');
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response('{}', { status: 200 }));
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig({ getAccessToken }) });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'comick-recipe',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(getAccessToken).not.toHaveBeenCalled();
+  });
+
   it('keeps the direct route when it works, without calling the gateway', async () => {
     const fetchImpl = vi.fn<FetchFn>(
       async () =>

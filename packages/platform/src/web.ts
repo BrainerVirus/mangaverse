@@ -54,6 +54,12 @@ const providerDomainsByProvider = new Map<string, readonly string[]>();
 /** Providers the owner approved to run on the web; only these may use the gateway. */
 const approvedForWebProviders = new Set<string>();
 
+/** A gateway request's config with the session token it sends. */
+interface GatewayAccess {
+  readonly config: WebGatewayConfig;
+  readonly accessToken: string;
+}
+
 function normalizeProviderId(providerId: string): string {
   return providerId.trim().toLowerCase();
 }
@@ -216,17 +222,29 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   };
 
   /**
-   * The gateway for one provider, or undefined when the provider is not approved
-   * for the web, no gateway is configured, or the user is signed out. The
-   * gateway re-checks all three server-side; this only avoids a doomed request.
+   * The gateway config for one provider, or undefined when the provider is not
+   * approved for the web or no gateway is configured. Synchronous and free: the
+   * token is only asked for once a gateway request is actually about to be made.
    */
-  const gatewayFor = (
-    providerId: string,
-  ): { readonly config: WebGatewayConfig; readonly accessToken: string } | undefined => {
+  const gatewayConfigFor = (providerId: string): WebGatewayConfig | undefined => {
     const config = env.gateway;
     if (config === undefined || config.url.trim().length === 0) return undefined;
     if (!approvedForWebProviders.has(normalizeProviderId(providerId))) return undefined;
-    const accessToken = config.getAccessToken();
+    return config;
+  };
+
+  /**
+   * The gateway with the session token, or undefined when the user is signed out or
+   * the token source fails. The gateway re-checks approval, config and auth
+   * server-side; this only avoids a doomed request.
+   */
+  const gatewayAccess = async (
+    config: WebGatewayConfig | undefined,
+  ): Promise<GatewayAccess | undefined> => {
+    if (config === undefined) return undefined;
+    const accessToken = await Promise.resolve()
+      .then(() => config.getAccessToken())
+      .catch(() => undefined);
     if (accessToken === undefined || accessToken.length === 0) return undefined;
     return { config, accessToken };
   };
@@ -236,11 +254,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
 
   function providerRequestThroughGateway(
     input: PlatformProviderRequest,
+    access: GatewayAccess,
   ): Promise<AppResult<PlatformProviderResponse>> {
-    const access = gatewayFor(input.providerId);
-    if (access === undefined) {
-      return Promise.resolve(err(platformInvalidUrl('Provider may not reach this host.')));
-    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
     return fetchThroughGateway(access.config, {
@@ -271,10 +286,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
 
   function fetchBytesThroughGateway(
     url: string,
-    providerId: string,
+    access: GatewayAccess,
   ): Promise<PlatformNetworkFetchResult | undefined> {
-    const access = gatewayFor(providerId);
-    if (access === undefined) return Promise.resolve(undefined);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
     return fetchThroughGateway(access.config, {
@@ -599,9 +612,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
 
-        const access = providerId === undefined ? undefined : gatewayFor(providerId);
-        if (access?.config.preferGateway === true) {
-          const viaGateway = await fetchBytesThroughGateway(url, providerId as string);
+        const gateway = providerId === undefined ? undefined : gatewayConfigFor(providerId);
+        if (gateway?.preferGateway === true) {
+          const access = await gatewayAccess(gateway);
+          const viaGateway =
+            access === undefined ? undefined : await fetchBytesThroughGateway(url, access);
           if (viaGateway !== undefined) return ok(viaGateway);
         }
 
@@ -624,15 +639,15 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           });
           // A redirect the browser hides cannot be checked, but the gateway sees
           // and validates it: an approved recipe may still load through there.
-          if (access !== undefined && refused.url === undefined) {
-            return ok(await fetchBytesThroughGateway(url, providerId as string));
-          }
+          const access = refused.url === undefined ? await gatewayAccess(gateway) : undefined;
+          if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        if (result === undefined && access !== undefined) {
+        if (result === undefined) {
           // A CORS or network failure looks the same as "no bytes"; only an
           // approved recipe with a session token may fall back to the gateway.
-          return ok(await fetchBytesThroughGateway(url, providerId as string));
+          const access = await gatewayAccess(gateway);
+          if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
         }
         return ok(result);
       },
@@ -714,10 +729,12 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           });
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        const access = gatewayFor(input.providerId);
-        if (access?.config.preferGateway === true) {
-          const viaGateway = await providerRequestThroughGateway(input);
-          if (viaGateway.ok) return viaGateway;
+        const gateway = gatewayConfigFor(input.providerId);
+        if (gateway?.preferGateway === true) {
+          const access = await gatewayAccess(gateway);
+          const viaGateway =
+            access === undefined ? undefined : await providerRequestThroughGateway(input, access);
+          if (viaGateway?.ok === true) return viaGateway;
         }
         const fetchImpl =
           env.fetch ??
@@ -753,9 +770,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           // A CORS or network failure rejects; only an approved recipe may retry
           // through the gateway, and only while the user holds a token. A direct
           // timeout is not retried: it already spent the caller's budget.
-          if (access !== undefined && !controller.signal.aborted) {
-            return providerRequestThroughGateway(input);
-          }
+          const access = controller.signal.aborted ? undefined : await gatewayAccess(gateway);
+          if (access !== undefined) return providerRequestThroughGateway(input, access);
           return err(platformIoFailed('Provider request failed.', direct.error));
         }
         const outcome = direct.outcome;
@@ -768,9 +784,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           });
           // An opaque redirect (url undefined) is the browser hiding a CORS
           // redirect; the gateway can see and validate it.
-          if (access !== undefined && outcome.url === undefined) {
-            return providerRequestThroughGateway(input);
-          }
+          const access = outcome.url === undefined ? await gatewayAccess(gateway) : undefined;
+          if (access !== undefined) return providerRequestThroughGateway(input, access);
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         const { response } = outcome;
@@ -781,13 +796,13 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         // retried: every provider API here is unauthenticated, so a 401 is not a
         // cross-origin refusal the gateway can cure. `preferGateway` already made
         // its one gateway attempt above; do not spend a second.
-        if (
-          access !== undefined &&
-          access.config.preferGateway !== true &&
-          response.status === 403
-        ) {
+        const access =
+          gateway !== undefined && gateway.preferGateway !== true && response.status === 403
+            ? await gatewayAccess(gateway)
+            : undefined;
+        if (access !== undefined) {
           if (response.body !== null) await response.body.cancel().catch(() => undefined);
-          return providerRequestThroughGateway(input);
+          return providerRequestThroughGateway(input, access);
         }
         const bodyText = await response.text();
         const headers: Record<string, string> = {};

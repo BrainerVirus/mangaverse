@@ -53,6 +53,18 @@ export async function deleteSyncData(
   return operations.deleteSyncData(db, config, now);
 }
 
+/**
+ * The web gateway's token source (#504). Its answer is the only procedure result that
+ * carries a token, and only to web callers: the Electron data host answers `null`.
+ */
+export async function readSyncGatewayAccess(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.readGatewayAccess(db, config, now);
+}
+
 export async function signOutSync(db: AppDrizzleDb) {
   operations.signOutSync(db);
 }

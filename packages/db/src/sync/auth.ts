@@ -216,7 +216,10 @@ export async function requestSignInCode(
 
   if (response.ok) return { ok: true, value: { sent: true } };
   if (response.status === 429) {
-    return failure('rate-limited', 'Too many attempts. Wait a moment and try again.');
+    return failure(
+      'rate-limited',
+      'Too many sign-in emails were requested. Wait up to an hour and try again.',
+    );
   }
   if (response.status >= 500) {
     return failure('server-error', `Could not send a code (HTTP ${response.status}).`);

@@ -16,6 +16,7 @@ export {
   completeSyncSignIn,
   deleteSyncData,
   getSyncOverview,
+  readSyncGatewayAccess,
   removeLocalSyncData as removeLocalSyncDataProcedure,
   restoreSyncAfterGenerationStop,
   requestSyncSignInCode,

@@ -174,7 +174,7 @@ Resend custom SMTP (#496):
 | SMTP host / port / user | `smtp.resend.com` / `587` / `resend`                                                                         |
 | SMTP password           | the Resend API key (`RESEND_API_KEY`)                                                                        |
 | From                    | `MangaVerse <noreply@cristhoferpincetti.dev>` (Resend-verified)                                              |
-| `rate_limit_email_sent` | `30` per hour                                                                                                |
+| `rate_limit_email_sent` | `4` per hour                                                                                                 |
 | Magic-link template     | `supabase/templates/magic_link.html`; subject from `config.jsonc` (`auth.email.template.magic_link.subject`) |
 
 Apply or re-apply it (idempotent) with:
@@ -194,9 +194,8 @@ It then reads `GET /v1/projects/{ref}/config/auth` back and exits non-zero unles
 value persisted. Only statuses and safe values (host, port, From, rate limit) are printed.
 
 The rate limit must be set explicitly: enabling custom SMTP through the Management API
-keeps the 2/hour limit (only the dashboard raises it to 30). Supabase's per-address limits
-still apply, and Resend's daily quota is the practical ceiling. Change it with
-`--rate-limit <n>`.
+keeps the 2/hour limit. The script defaults to 4/hour across the project; Supabase's
+per-address limits still apply. Change the project limit with `--rate-limit <n>`.
 
 To check the live config without writing, run the same command with `--check`. To rotate
 the key, create a new Resend API key with sending access, replace `RESEND_API_KEY` in

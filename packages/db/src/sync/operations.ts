@@ -21,6 +21,7 @@ import {
   refreshAuthSession,
   requestSignInCode,
   verifySignInCode,
+  type AuthResult,
   type SyncAuthSession,
 } from './auth.js';
 import { createSyncEngine } from './engine.js';
@@ -188,6 +189,74 @@ function restCredentials(config: SyncServiceConfig, auth: SyncAuthSession, sessi
   };
 }
 
+/**
+ * Refreshes in flight, scoped to the database that persists each rotated session.
+ * A sync pass and gateway lookup spending the same token must share one refresh.
+ */
+const refreshes = new WeakMap<
+  AppDrizzleDb,
+  { readonly token: string; readonly result: Promise<AuthResult<SyncAuthSession>> }
+>();
+
+/**
+ * The stored session, refreshed first when it is near expiry. A rotated session is
+ * persisted before any waiter resumes, so a later reader never sees the spent token.
+ */
+function freshAuthSession(
+  db: AppDrizzleDb,
+  service: SyncServiceConfig,
+  auth: SyncAuthSession,
+  now: number,
+  force = false,
+): Promise<AuthResult<SyncAuthSession>> {
+  const inFlight = refreshes.get(db);
+  if (inFlight?.token === auth.refreshToken) return inFlight.result;
+  const attempt = force
+    ? refreshAuthSession(authConfig(service), auth)
+    : ensureFreshAuthSession(authConfig(service), auth);
+  const refresh = attempt
+    .then((fresh): AuthResult<SyncAuthSession> => {
+      const current = readAuthSession(db);
+      // Local sql.js operations can interleave. Never reinstate a signed-out
+      // session, overwrite another sign-in, or expire its credentials.
+      if (current?.refreshToken !== auth.refreshToken || current.userId !== auth.userId) {
+        return { ok: false, code: 'unreachable', message: 'The sync session changed. Try again.' };
+      }
+      if (!fresh.ok) return fresh;
+      if (fresh.value === auth) return { ok: true, value: current };
+      const rotated = { ...fresh.value, uploadLocalData: current.uploadLocalData };
+      writeAuthSession(db, rotated, now);
+      return { ok: true, value: rotated };
+    })
+    .finally(() => {
+      if (refreshes.get(db)?.result === refresh) refreshes.delete(db);
+    });
+  refreshes.set(db, { token: auth.refreshToken, result: refresh });
+  return refresh;
+}
+
+/**
+ * The one token-bearing answer a caller may receive (#504): the current access token for
+ * the web gateway, refreshed first when near expiry, the rotated session persisted here.
+ * Signed out, unconfigured or a refused refresh answer `null`, and the caller stays on
+ * the direct path. A refused refresh never signs the user out here: the next sync pass
+ * owns that decision and the message the user sees. The native host denies delivery at
+ * the procedure boundary.
+ */
+export async function readGatewayAccess(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<{ readonly accessToken: string } | null> {
+  const service = effectiveConfig(config);
+  if (service === null) return null;
+  const auth = readAuthSession(db);
+  if (auth === undefined || getSyncSession(db) === undefined) return null;
+  const fresh = await freshAuthSession(db, service, auth, now);
+  if (!fresh.ok || fresh.value.expiresAt <= (service.now ?? Date.now)()) return null;
+  return { accessToken: fresh.value.accessToken };
+}
+
 function isUnauthorized(result: unknown): boolean {
   return result instanceof SyncRequestError && result.status === 401;
 }
@@ -214,13 +283,12 @@ async function withAuthRetry<T>(
 > {
   const first = await step(auth).catch((error: unknown) => toError(error));
   if (!isUnauthorized(first)) return { kind: 'done', value: first };
-  const renewed = await refreshAuthSession(authConfig(service), auth);
+  const renewed = await freshAuthSession(db, service, auth, now, true);
   if (!renewed.ok) {
     return renewed.code === 'session-expired'
       ? { kind: 'expired' }
       : { kind: 'failed', message: renewed.message };
   }
-  writeAuthSession(db, renewed.value, now);
   const second = await step(renewed.value).catch((error: unknown) => toError(error));
   if (isUnauthorized(second)) return { kind: 'expired' };
   return { kind: 'done', value: second };
@@ -380,12 +448,11 @@ export async function runSyncPass(
     return { kind: 'signed-out', message: 'Not signed in.' };
   }
 
-  const fresh = await ensureFreshAuthSession(authConfig(service), auth);
+  const fresh = await freshAuthSession(db, service, auth, now);
   if (!fresh.ok) {
     if (fresh.code === 'session-expired') return expireSession(db);
     return { kind: 'failed', message: fresh.message };
   }
-  if (fresh.value.accessToken !== auth.accessToken) writeAuthSession(db, fresh.value, now);
 
   const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
     createSyncEngine({
@@ -423,7 +490,7 @@ export async function deleteSyncData(
   if (auth === undefined || session === undefined) {
     return { kind: 'error', message: 'Sign in first.' };
   }
-  const fresh = await ensureFreshAuthSession(authConfig(service), auth);
+  const fresh = await freshAuthSession(db, service, auth, now);
   if (!fresh.ok) {
     if (fresh.code === 'session-expired') expireSession(db);
     return { kind: 'error', message: fresh.message };

@@ -24,12 +24,14 @@ import {
   deleteSyncData,
   getSyncOverview,
   listLibraryEntries,
+  readSyncGatewayAccess,
   removeLocalSyncData,
   requestSyncSignInCode,
   restoreSyncAfterGenerationStop,
   runSyncPass,
   signOutSync,
 } from '../routed.gen.js';
+import { readAuthSession, writeAuthSession } from './account.js';
 
 const CLEANUPS: (() => void)[] = [];
 
@@ -55,6 +57,8 @@ interface FakeSupabase {
   generation: number;
   /** Records deleted through delete_my_data, proving the server copy was cleared. */
   deletedAccounts: number;
+  /** Refresh-token grants the auth endpoint answered. */
+  readonly refreshes: number;
 }
 
 const ACCOUNT_A = '11111111-1111-4111-8111-111111111111';
@@ -62,6 +66,9 @@ const ACCOUNT_A = '11111111-1111-4111-8111-111111111111';
 /** What the stub auth endpoint hands out; the stored session must hold exactly these. */
 const STUB_ACCESS_TOKEN = 'stub-access-token';
 const STUB_REFRESH_TOKEN = 'stub-refresh-token';
+/** What a refresh rotates the session to. */
+const ROTATED_ACCESS_TOKEN = 'stub-access-token-rotated';
+const ROTATED_REFRESH_TOKEN = 'stub-refresh-token-rotated';
 
 /** A minimal PostgREST + auth stub with the merged merge semantics the engine needs. */
 function fakeSupabase(): FakeSupabase {
@@ -70,6 +77,7 @@ function fakeSupabase(): FakeSupabase {
   let generation = 0;
   let seq = 0;
   let deletedAccounts = 0;
+  let refreshes = 0;
 
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -96,9 +104,10 @@ function fakeSupabase(): FakeSupabase {
       });
     }
     if (url.pathname === '/auth/v1/token') {
+      refreshes += 1;
       return json(200, {
-        access_token: STUB_ACCESS_TOKEN,
-        refresh_token: STUB_REFRESH_TOKEN,
+        access_token: ROTATED_ACCESS_TOKEN,
+        refresh_token: ROTATED_REFRESH_TOKEN,
         expires_in: 3600,
         user: { id: ACCOUNT_A, email: 'a@test' },
       });
@@ -206,6 +215,9 @@ function fakeSupabase(): FakeSupabase {
     get deletedAccounts() {
       return deletedAccounts;
     },
+    get refreshes() {
+      return refreshes;
+    },
   };
 }
 
@@ -215,11 +227,16 @@ interface Device {
   readonly directory: string;
 }
 
-function device(supabase: FakeSupabase): Device {
+/**
+ * `gatewayTokens` stands the host in for the web's OPFS Worker host, the one backend that
+ * hands its token to the gateway (#504); the default is the Electron data host.
+ */
+function device(supabase: FakeSupabase, options: { gatewayTokens?: boolean } = {}): Device {
   const directory = mkdtempSync(join(tmpdir(), 'mangaverse-sync-host-'));
   const host = createDataHost({
     databasePath: join(directory, 'library.sqlite'),
     syncService: { url: 'http://sync.test', anonKey: 'anon-key', fetchImpl: supabase.fetchImpl },
+    ...(options.gatewayTokens === undefined ? {} : { gatewayTokens: options.gatewayTokens }),
   });
   const { port1, port2 } = new MessageChannel();
   host.attach({
@@ -244,8 +261,11 @@ function device(supabase: FakeSupabase): Device {
   return { host, client, directory };
 }
 
-async function opened(supabase: FakeSupabase): Promise<Device> {
-  const created = device(supabase);
+async function opened(
+  supabase: FakeSupabase,
+  options: { gatewayTokens?: boolean } = {},
+): Promise<Device> {
+  const created = device(supabase, options);
   const result = await created.client.open(null);
   if (!result.ok) throw new Error(result.error.message);
   return created;
@@ -256,21 +276,28 @@ async function opened(supabase: FakeSupabase): Promise<Device> {
  * so the leak check hunts for the real stored value rather than only the stub's literal.
  */
 function storedAccessToken(target: Device): string {
+  return storedSession(target).accessToken;
+}
+
+/** Reads the stored session through a side connection to the host's file. */
+function storedSession(target: Device) {
   const side = openNativeDatabase(join(target.directory, 'library.sqlite'));
   try {
-    const row = side.client.database
-      .prepare("SELECT value_json AS valueJson FROM sync_state WHERE key = 'auth'")
-      .get();
-    if (row === undefined) throw new Error('no auth row stored in sync_state');
-    const parsed: unknown = JSON.parse(String(row.valueJson));
-    if (parsed === null || typeof parsed !== 'object' || !('accessToken' in parsed)) {
-      throw new Error('no access token stored in sync_state');
-    }
-    const token = parsed.accessToken;
-    if (typeof token !== 'string' || token.length === 0) {
-      throw new Error('no access token stored in sync_state');
-    }
-    return token;
+    const session = readAuthSession(side.db);
+    if (session === undefined) throw new Error('no auth row stored in sync_state');
+    return session;
+  } finally {
+    side.close();
+  }
+}
+
+/** Ages the stored access token past expiry, as an hour without a sync pass would. */
+function expireStoredSession(target: Device): void {
+  const session = storedSession(target);
+  const side = openNativeDatabase(join(target.directory, 'library.sqlite'));
+  try {
+    const now = Date.now();
+    writeAuthSession(side.db, { ...session, expiresAt: now - 1 }, now);
   } finally {
     side.close();
   }
@@ -421,6 +448,10 @@ describe('sync operations in the data host', () => {
 
     results.push(['getSyncOverview (signed in)', await getSyncOverview(a.client.handle, true)]);
     results.push(['runSyncPass (synced)', await runSyncPass(a.client.handle, null)]);
+    // The Electron data host never hands its token over, even to the gateway procedure.
+    const electronGateway = await readSyncGatewayAccess(a.client.handle, null);
+    expect(electronGateway).toBeNull();
+    results.push(['readSyncGatewayAccess (Electron data host)', electronGateway]);
 
     const startedB = await beginSyncSignIn(b.client.handle, null, {
       email: 'a@test',
@@ -448,5 +479,66 @@ describe('sync operations in the data host', () => {
     ]);
 
     expect(findTokenMaterial(results, [stored, STUB_REFRESH_TOKEN])).toEqual([]);
+  }, 60_000);
+
+  /**
+   * The one documented exception to the walk above (#504, ruling in the slice report): on
+   * the web, `readSyncGatewayAccess` hands the access token to the renderer's memory for the
+   * gateway's `Authorization` header. It is excluded by name only; every other result,
+   * including the status the same host reports, stays token-free, and the refresh token
+   * never crosses the port.
+   */
+  it('hands the web gateway its access token over the port, refreshing an expired session host-side', async () => {
+    const supabase = fakeSupabase();
+    const web = await opened(supabase, { gatewayTokens: true });
+
+    expect(await readSyncGatewayAccess(web.client.handle, null)).toBeNull();
+
+    const started = await beginSyncSignIn(web.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(started.kind).toBe('ready');
+    await completeSyncSignIn(web.client.handle, null, 'keep');
+
+    expect(await readSyncGatewayAccess(web.client.handle, null)).toEqual({
+      accessToken: STUB_ACCESS_TOKEN,
+    });
+    expect(supabase.refreshes).toBe(0);
+
+    // An hour without a sync pass: the next gateway request refreshes first, once.
+    expireStoredSession(web);
+    const [first, second] = await Promise.all([
+      readSyncGatewayAccess(web.client.handle, null),
+      readSyncGatewayAccess(web.client.handle, null),
+    ]);
+    expect(first).toEqual({ accessToken: ROTATED_ACCESS_TOKEN });
+    expect(second).toEqual({ accessToken: ROTATED_ACCESS_TOKEN });
+    expect(supabase.refreshes).toBe(1);
+    // The rotated session is persisted beside the database, never handed over.
+    expect(storedSession(web)).toMatchObject({
+      accessToken: ROTATED_ACCESS_TOKEN,
+      refreshToken: ROTATED_REFRESH_TOKEN,
+    });
+
+    // The exception is narrow: only this procedure's answer carries the token.
+    expect(
+      findTokenMaterial([['readSyncGatewayAccess', first]], [ROTATED_ACCESS_TOKEN]),
+    ).not.toEqual([]);
+    const status: [name: string, value: unknown][] = [
+      ['getSyncOverview (web host, signed in)', await getSyncOverview(web.client.handle, true)],
+      ['runSyncPass (web host)', await runSyncPass(web.client.handle, null)],
+    ];
+    expect(
+      findTokenMaterial(status, [
+        STUB_ACCESS_TOKEN,
+        STUB_REFRESH_TOKEN,
+        ROTATED_ACCESS_TOKEN,
+        ROTATED_REFRESH_TOKEN,
+      ]),
+    ).toEqual([]);
+
+    await signOutSync(web.client.handle);
+    expect(await readSyncGatewayAccess(web.client.handle, null)).toBeNull();
   }, 60_000);
 });

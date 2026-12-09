@@ -82,12 +82,13 @@ describe('requestSignInCode', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('reports rate limiting', async () => {
+  it('tells users an email rate limit may take up to an hour to clear', async () => {
     const { config } = fakeConfig([['/auth/v1/otp', { status: 429, body: {} }]]);
     const result = await requestSignInCode(config, { email: EMAIL });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe('rate-limited');
+    expect(result.message).toContain('up to an hour');
   });
 
   it('reports an unreachable service', async () => {
