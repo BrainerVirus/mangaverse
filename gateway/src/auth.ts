@@ -48,6 +48,12 @@ interface JsonWebKeySet {
   readonly keys: readonly (JsonWebKey & { readonly kid?: string })[];
 }
 
+/** One JWKS response plus the `deps.now()` reading taken when it was fetched. */
+interface JwksSnapshot {
+  readonly at: number;
+  readonly keys: JsonWebKeySet;
+}
+
 /** How long a verified token's account marker is trusted before PostgREST is asked again. */
 const ACCOUNT_CACHE_MS = 30_000;
 /** How long the project's JWKS is cached; Supabase rotates signing keys rarely. */
@@ -117,9 +123,13 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
   const anonKey = env.SUPABASE_ANON_KEY?.trim() ?? '';
   const issuer = base.length > 0 ? `${base}/auth/v1` : '';
 
-  let jwksCache: { readonly at: number; readonly keys: JsonWebKeySet } | null = null;
-  let jwksInflight: Promise<JsonWebKeySet | null> | null = null;
-  const keyCache = new Map<string, CryptoKey>();
+  let jwksCache: JwksSnapshot | null = null;
+  let jwksInflight: Promise<JwksSnapshot | null> | null = null;
+  // Each imported key is stamped with the `at` of the JWKS response it came from, so a
+  // key's trust never outlives that document: once the fetch that produced it is older
+  // than JWKS_CACHE_MS the key is dropped and re-imported from a fresh JWKS (rotation or
+  // compromise revocation takes effect within one TTL instead of the isolate's lifetime).
+  const keyCache = new Map<string, { readonly key: CryptoKey; readonly at: number }>();
   const accountCache = new Map<string, { readonly at: number; readonly invited: boolean }>();
 
   const unauthenticated = (reason: string): AuthOutcome => ({
@@ -129,9 +139,9 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
     reason,
   });
 
-  async function loadJwks(): Promise<JsonWebKeySet | null> {
+  async function loadJwks(): Promise<JwksSnapshot | null> {
     const now = deps.now();
-    if (jwksCache !== null && now - jwksCache.at < JWKS_CACHE_MS) return jwksCache.keys;
+    if (jwksCache !== null && now - jwksCache.at < JWKS_CACHE_MS) return jwksCache;
     if (jwksInflight !== null) return jwksInflight;
     jwksInflight = (async () => {
       try {
@@ -147,8 +157,12 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
           deps.log?.({ event: 'jwks_failed', status: 'shape' });
           return null;
         }
-        jwksCache = { at: now, keys: body };
-        return body;
+        const snapshot: JwksSnapshot = { at: now, keys: body };
+        jwksCache = snapshot;
+        // Any key imported from an older document is now unvouched for. It would be
+        // rejected on its own next lookup; clearing keeps the map bounded across rotations.
+        keyCache.clear();
+        return snapshot;
       } catch (error) {
         deps.log?.({
           event: 'jwks_failed',
@@ -165,14 +179,19 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
 
   async function keyFor(kid: string): Promise<CryptoKey | null> {
     const cached = keyCache.get(kid);
-    if (cached !== undefined) return cached;
-    const jwks = await loadJwks();
-    if (jwks === null) {
+    if (cached !== undefined) {
+      if (deps.now() - cached.at < JWKS_CACHE_MS) return cached.key;
+      // The JWKS response that vouched for this key has expired; drop it so a key
+      // removed from the project JWKS stops verifying after one TTL.
+      keyCache.delete(kid);
+    }
+    const snapshot = await loadJwks();
+    if (snapshot === null) {
       // A failed refresh must not pin a stale empty set; retry on the next request.
       jwksCache = null;
       return null;
     }
-    const jwk = jwks.keys.find((candidate) => candidate.kid === kid);
+    const jwk = snapshot.keys.keys.find((candidate) => candidate.kid === kid);
     if (jwk === undefined || jwk.kty !== 'EC' || jwk.crv !== 'P-256') {
       deps.log?.({ event: 'jwks_failed', status: 'key_shape' });
       return null;
@@ -185,7 +204,7 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
         false,
         ['verify'],
       );
-      keyCache.set(kid, key);
+      keyCache.set(kid, { key, at: snapshot.at });
       return key;
     } catch (error) {
       deps.log?.({
