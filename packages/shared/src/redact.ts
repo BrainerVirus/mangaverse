@@ -134,16 +134,50 @@ function redactCredentials(text: string): string {
 }
 
 /**
- * A compact JWS: base64url header and payload (both JSON, so both start `eyJ`) and a
- * signature. Supabase access tokens have this shape even without a key or `Bearer`.
+ * A compact JWS candidate: three dot-separated base64url segments (optional `=` padding),
+ * the last long enough to be a signature (HS256 is 43 characters, ES256 86). The shape
+ * alone is not proof, and an `eyJ` prefix is not required: JSON may start with
+ * whitespace, which encodes to another prefix. `isJwtHeader` decides instead.
  */
-const BARE_JWT = /\beyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{16,}/g;
+const JWT_CANDIDATE =
+  /(?<![A-Za-z0-9_=-])[A-Za-z0-9_-]{2,}={0,2}\.[A-Za-z0-9_-]{2,}={0,2}\.[A-Za-z0-9_-]{16,}={0,2}(?![A-Za-z0-9_=-])/g;
+
+function decodeBase64Url(segment: string): string | undefined {
+  const base64 = segment.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (base64.length % 4 === 1) return undefined;
+  try {
+    return atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * True when the first segment decodes to a JSON object, as every JOSE header does.
+ * Arbitrary dotted text (versions, hostnames, hashes, file names) decodes to bytes that
+ * do not parse as JSON, so it is left alone.
+ */
+function isJwtHeader(segment: string): boolean {
+  const decoded = decodeBase64Url(segment);
+  if (decoded === undefined || !decoded.trimStart().startsWith('{')) return false;
+  try {
+    const parsed: unknown = JSON.parse(decoded);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
+function redactBareJwts(text: string): string {
+  return text.replace(JWT_CANDIDATE, (candidate) =>
+    isJwtHeader(candidate.slice(0, candidate.indexOf('.'))) ? '[redacted-jwt]' : candidate,
+  );
+}
 
 /** Removes credentials, cookies, query strings and authorization values from anything persisted. */
 export function sanitizeLogMessage(message: string): string {
   return truncate(
-    redactCredentials(message)
-      .replace(BARE_JWT, '[redacted-jwt]')
+    redactBareJwts(redactCredentials(message))
       .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
       .replace(/https?:\/\/[^\s]+/gi, (raw) => {
         if (!URL.canParse(raw)) return '[url]';
