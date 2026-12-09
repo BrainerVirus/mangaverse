@@ -117,12 +117,13 @@ is proven on the SSR build.
 - A relayed call crosses a BroadcastChannel, so `AppError.cause` loses its class, exactly as
   ADR 0001 records for the Electron port. Callers already classify by `code`.
 - The owner tab is a bottleneck for other tabs' writes; only one tab writes at a time by design.
-- **Sync is not routed through this host.** The sync engine (#225-#227) runs repository
-  functions that take a raw Drizzle handle, not the `route()` wrappers. Like the Electron
-  data host, a host handle reports `available: false`, so Settings explains that sync needs the
-  in-process database. A build with sync configured therefore needs the fallback for sign-in
-  until the sync procedures are generated too. This slice does not hide that: the sync and
-  gateway production specs force the local path, and the host's own spec covers the Worker.
+- **Sync runs through this host.** Since #459 the sync account lifecycle is db-first
+  procedures (`packages/db/src/repositories/sync.ts`), routed like the rest of the data layer:
+  on Electron the engine, auth and token live in the data host, and in the browser they run in
+  the Worker host, so a host handle reports `available: true` and Settings reads the account
+  normally. The sync and gateway production specs still force the pre-W8 local path, as do
+  specs that simulate IndexedDB/wasm failures or intercept hashed assets; the gateway needs the
+  renderer-side token seed, and the host's own spec covers the Worker.
 - The E2E suite forces the pre-W8 local path for specs that simulate IndexedDB/wasm failures or
   intercept hashed assets; the service worker would otherwise serve those from its cache. The
   host has its own production spec and the multi-tab/persistence specs run on it.
