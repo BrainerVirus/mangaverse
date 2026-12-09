@@ -75,7 +75,14 @@ const mountedTitles = () =>
 describe('VirtualSearchGrid', () => {
   beforeEach(() => {
     // jsdom has no layout: give the real virtualizer a viewport and measured rows.
+    // The core measures the scroll element's viewport through `clientHeight` and each
+    // virtualized row through `offsetHeight`, so both need the jsdom layout stand-in.
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset['index'] === undefined ? VIEWPORT_HEIGHT : ROW_HEIGHT;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
       return this.dataset['index'] === undefined ? VIEWPORT_HEIGHT : ROW_HEIGHT;
