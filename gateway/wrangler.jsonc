@@ -1,0 +1,23 @@
+{
+  "name": "mangaverse-gateway",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true,
+  },
+  "vars": {
+    // Non-secret, owner-tunable limits. The daily budget is the free Workers
+    // request allowance from docs/overhaul/10-web.md.
+    "USER_RPM": "60",
+    "HOST_RPM": "120",
+    "DAILY_BUDGET": "100000",
+  },
+  // Local `wrangler dev` simulates this namespace without an account. Replace the
+  // placeholder id with the real namespace id at deploy time (gateway/README.md).
+  "kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "00000000000000000000000000000000" }],
+  // Deploy-time additions:
+  //
+  // SUPABASE_URL and SUPABASE_ANON_KEY are public values but project-specific:
+  // set them with `wrangler secret put SUPABASE_URL` / `SUPABASE_ANON_KEY`, or
+  // as `vars` for a private deployment. Do not commit a service-role key.
+}

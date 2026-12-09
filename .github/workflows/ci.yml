@@ -98,6 +98,7 @@ jobs:
           # intercepts. Vite inlines these at build time, so runtime env cannot add them.
           SUPABASE_URL: http://supabase.e2e.test
           SUPABASE_ANON_KEY: e2e-anon-key
+          GATEWAY_URL: http://gateway.e2e.test
 
       # After the build: the turbo cache and the package dist/ trees are warm,
       # and a red gate fails the job before the slower E2E steps run.

@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { currentSyncSession, isLocalSyncHandle, readAuthSession } from '@/data/sync-repository';
 import { readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
+import { rememberGatewayAccessToken } from './gateway-routing.js';
 
 let running = false;
 
@@ -16,7 +17,11 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
 
   const run = () => {
     if (running) return;
-    if (readAuthSession(db) === undefined || currentSyncSession(db) === undefined) return;
+    const auth = readAuthSession(db);
+    // Seed the gateway transport with the session this database already holds,
+    // including after a reload: it never reads the database itself.
+    rememberGatewayAccessToken(auth?.accessToken);
+    if (auth === undefined || currentSyncSession(db) === undefined) return;
     running = true;
     void runSyncNow(db, config).finally(() => {
       running = false;

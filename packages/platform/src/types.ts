@@ -114,6 +114,27 @@ export interface PlatformProviderUserStoreRequest {
 export interface ProviderNetworkRegistration {
   readonly providerId: string;
   readonly domains: readonly string[];
+  /**
+   * The owner approved this recipe to run on the web (spec W5). Only the web
+   * adapter reads it; desktop ignores it because main runs any installed recipe.
+   */
+  readonly approvedForWeb?: boolean;
+}
+
+/**
+ * The web gateway (spec W4): a shared, authenticated fetch proxy used only for
+ * owner-approved recipes when the browser's direct request cannot work.
+ */
+export interface WebGatewayConfig {
+  /** Gateway base URL, e.g. `https://gateway.example`. */
+  readonly url: string;
+  /** The current Supabase access token, or undefined when signed out. */
+  readonly getAccessToken: () => string | undefined;
+  /**
+   * Skip the direct attempt and use the gateway first. Defaults to false: local
+   * data, then direct where CORS allows, then the gateway.
+   */
+  readonly preferGateway?: boolean;
 }
 
 export interface PlatformProviderStoreResult {
@@ -512,6 +533,11 @@ export interface WebPlatformEnvironment {
     readText: () => Promise<string>;
     writeText: (text: string) => Promise<void>;
   };
+  /**
+   * The shared gateway for approved recipes. Absent means web stays direct-only
+   * (the pre-gateway behavior).
+   */
+  readonly gateway?: WebGatewayConfig;
   readonly getDocumentElement?: () => Element | null;
   readonly requestFullscreen?: (element: Element) => Promise<void>;
   readonly exitFullscreen?: () => Promise<void>;

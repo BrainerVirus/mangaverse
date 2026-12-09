@@ -1,0 +1,244 @@
+# MangaVerse web gateway
+
+A Cloudflare Worker that fetches provider URLs for the website. MangaDex does not
+allow cross-origin API or image requests and requires other sites to proxy them
+([limitations](https://api.mangadex.org/docs/2-limitations/)); a static page with
+no server cannot read them. This Worker is that server, for **owner-approved
+recipes only**, behind an invite-only Supabase account.
+
+Spec: `docs/overhaul/10-web.md` (W1–W7). The desktop transport
+(`apps/desktop/src/main/main-process-fetch.ts`) is the policy this mirrors.
+
+```
+browser ── local data ──▶ direct fetch ──(CORS/network fails)──▶ gateway /fetch ──▶ provider
+                              │                                      │
+                              └── unapproved recipe: direct only     └── JWT + account + allowlist
+                                                                          + SSRF + limits + kill switch
+```
+
+The Worker only **fetches and returns bytes**. Recipes parse the response on the
+device (spec W3), so provider logic stays shared with Electron and never runs on
+the edge.
+
+## Routes
+
+| Route             | Auth         | Purpose                                                                              |
+| ----------------- | ------------ | ------------------------------------------------------------------------------------ |
+| `GET /health`     | none         | Deploy/uptime check: `{ status, authConfigured, allowlistedHosts, budgetRemaining }` |
+| `GET /fetch?url=` | Supabase JWT | Fetch one allowlisted HTTPS URL and stream the response back                         |
+| `OPTIONS *`       | none         | CORS preflight (the browser sends `Authorization`)                                   |
+
+`/fetch` responses pass the upstream status (2xx–4xx) and the safe headers
+(`content-type`, `content-length`, `cache-control`, `etag`, `last-modified`).
+Bodies are streamed and never written down. Errors are JSON `{ error }`:
+
+| Status | `error`                                                                         | When                                                                   |
+| ------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 400    | `bad_url`                                                                       | missing, malformed, non-HTTPS, or credential-bearing URL               |
+| 401    | `unauthenticated`                                                               | no/expired/forged token, wrong issuer or audience, Supabase rejects it |
+| 403    | `not_invited`                                                                   | valid token but no `sync.accounts` marker (never redeemed an invite)   |
+| 403    | `not_allowlisted` / `redirect_not_allowed`                                      | host off the committed allowlist, on the first hop or a redirect       |
+| 403    | `blocked_address`                                                               | private, loopback, link-local or IP-literal host                       |
+| 404    | `not_available`                                                                 | host or user disabled by the KV kill switch                            |
+| 405    | `method_not_allowed`                                                            | not `GET`                                                              |
+| 429    | `rate_limited`                                                                  | per-user or per-host bucket, or an upstream `Retry-After` park         |
+| 502    | `upstream_error` / `upstream_timeout` / `body_too_large` / `too_many_redirects` | the provider failed, timed out, or broke a bound                       |
+| 503    | `budget_reached`                                                                | the daily request budget is spent (resets at midnight UTC)             |
+| 503    | `not_configured` / `auth_unavailable`                                           | missing env, or Supabase unreachable (fail closed)                     |
+
+A 429 and a 503 budget stop both carry `Retry-After`; a budget stop also carries
+`retryAfterSeconds`. The budget uses **503** on purpose: it is a service-wide
+stop, not this client's rate. Per-user/per-host limits use 429.
+
+## Auth
+
+1. **Signature**: `Authorization: Bearer <jwt>`, ES256 only, verified against
+   the project's JWKS at `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`
+   (cached five minutes; imported keys cached by `kid`).
+2. **Claims**: `exp` (exact), `nbf` (60 s skew), `iss` = `${SUPABASE_URL}/auth/v1`,
+   `aud` includes `authenticated`, non-empty `sub`.
+3. **Invite-only**: the same token must read its own `sync.accounts` row through
+   PostgREST (`GET /rest/v1/accounts?select=user_id&limit=1`,
+   `Accept-Profile: sync`, `apikey: SUPABASE_ANON_KEY`). RLS returns only the
+   caller's row; an empty result is `403 not_invited`. The result is cached 30 s.
+4. **Disabled users**: a banned account keeps a validly signed token until it
+   expires; the anon key cannot read the admin API. The owner therefore revokes
+   immediately with the KV `disabled-users` list (below), and a token stops
+   refreshing within the project's `jwt_expiry` (one hour in
+   `supabase/config.jsonc`). This latency is a real limitation, stated here
+   rather than hidden.
+
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` are public values (the anon key is public
+by design; RLS is the boundary). Never put a service-role key in the Worker.
+
+## Allowlist and address checks
+
+`src/allowlist.ts` is the single committed source of truth and is **default-deny**.
+It mirrors the owner-approved recipes in
+`packages/extensions-sdk/src/recipe/examples/`:
+
+| Recipe            | Hosts                                                            |
+| ----------------- | ---------------------------------------------------------------- |
+| `mangadex-recipe` | `api.mangadex.org`, `uploads.mangadex.org`, `*.mangadex.network` |
+| `comick-recipe`   | `api.comick.dev`, `meo.comick.pictures`                          |
+
+Wildcards match subdomains only, never the apex (the same rule as
+`providerDomainsAllowHost`). Extending the list is a deploy: review the recipe's
+declared domains, add them, ship a new Worker version.
+
+Every hop is checked before it is contacted:
+
+- HTTPS only; no embedded credentials.
+- The literal host may not be `localhost`, an IP literal in a private/loopback/
+  link-local/CGNAT/reserved range, or `metadata.google.internal`. The WHATWG URL
+  parser canonicalizes decimal, hex and IPv4-mapped IPv6 forms first, so
+  `0x7f000001`, `2130706433` and `[::ffff:127.0.0.1]` are refused.
+- At most 5 redirects; every `Location` is re-parsed, re-checked and refused
+  unless it is on the allowlist and still HTTPS (no TLS downgrade).
+- **Honest difference from desktop**: a Worker cannot resolve arbitrary DNS
+  itself and pin the address it validated. Workerd resolves the hostname
+  server-side after these string checks. A DNS-rebinding-style attack (a public
+  name resolving to a private address at fetch time) is therefore not closed by
+  this Worker the way the desktop main process closes it by pinning a validated
+  address. The allowlist is the primary control: only known provider hostnames
+  are fetched.
+
+Other mirrors of the desktop policy: a real `User-Agent`
+(`MangaVerse/0.0.1 (+https://github.com/BrainerVirus/mangaverse)`), no `Via`
+header, a 10 s per-hop timeout, an 8 MiB body cap (declared `Content-Length`
+first, then enforced while streaming), and no request headers or cookies sent
+upstream.
+
+## Limits and kill switch
+
+| Control           | Default                      | Where                                                       |
+| ----------------- | ---------------------------- | ----------------------------------------------------------- |
+| Per-user rate     | 60/min                       | `USER_RPM` var                                              |
+| Per-host rate     | 120/min                      | `HOST_RPM` var                                              |
+| Daily budget      | 100,000                      | `DAILY_BUDGET` var (free Workers allowance)                 |
+| Upstream 429 park | its `Retry-After`, else 60 s | in-memory, per host                                         |
+| Upstream timeout  | 10 s                         | `GATEWAY_TIMEOUT_MS` var                                    |
+| Response cap      | 8 MiB                        | `GATEWAY_MAX_BYTES` var                                     |
+| Allowed origin    | `*`                          | `GATEWAY_ORIGIN` var (set to the site origin in production) |
+
+Limits are **in-memory and per isolate**. Cloudflare runs several isolates, so
+these are honest per-isolate figures and the daily budget is a best-effort stop
+that can be overshot by the number of live isolates. Persistent counters would
+need a Durable Object, which this slice does not add. The budget resets at
+midnight UTC, matching the spec's failure table.
+
+**Kill switch** (KV namespace bound as `GATEWAY_KV`, read on every request):
+
+| Key              | Value                                                                                             | Effect                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `disabled-hosts` | JSON array (or newline list) of hosts/wildcards, e.g. `["api.mangadex.org","*.mangadex.network"]` | `404 not_available`, no outbound request |
+| `disabled-users` | JSON array of Supabase user ids (`sub`)                                                           | `404 not_available` for that session     |
+
+A KV read failure keeps the last good snapshot, so an applied takedown is never
+invalidated by a transient KV error; a cold isolate with no successful read yet
+disables nothing. The binding is optional in code, but `wrangler.jsonc` declares
+it with a placeholder id so local dev and the smoke test can exercise it.
+
+## Local development
+
+Prerequisites: Node 22+ (this repo uses 25) and no Cloudflare account.
+
+```sh
+cd gateway
+npx wrangler@4.172.1 dev \
+  --var SUPABASE_URL:http://127.0.0.1:54321 \
+  --var SUPABASE_ANON_KEY:<local anon key>
+```
+
+Or put the two values in `gateway/.dev.vars` (gitignored):
+
+```
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=<local anon key>
+```
+
+`SUPABASE_URL=http://127.0.0.1:54321` is what `supabase start` serves locally;
+its JWKS and PostgREST are the same endpoints the Worker uses in production. A
+signed-in session token from the local web app is a valid test token.
+
+Health check: `curl http://127.0.0.1:8787/health`.
+
+## Tests
+
+```sh
+cd gateway
+npm test          # node --test test/*.test.mjs — every policy case against the handler
+npm run test:smoke # real workerd through `wrangler dev` + a local Supabase stub
+```
+
+`npm test` covers: health, preflight, method/path errors, missing/malformed/
+expired/wrong-issuer/wrong-audience/forged tokens, the invite marker and a
+Supabase rejection, allowlisted streaming with the real User-Agent, off-allowlist
+and private hosts with zero outbound calls, bad URLs, redirects to an allowed
+host, off-allowlist/downgrade/looping redirects, upstream 5xx and timeouts, the
+declared and streamed size caps, upstream 429 parking, per-user and per-host
+buckets, the daily budget, and the host/user/wildcard/stale KV kill switch.
+
+`test:smoke` boots the real Worker in workerd, with a local stub for
+`SUPABASE_URL` (JWKS + account marker) and mints a real ES256 token. It asserts
+health, 401 without a token, 403 off-allowlist and for private literals, 400 for
+HTTP, a real allowlisted MangaDex fetch (skipped offline), and a KV kill-switch
+takedown written with `wrangler kv key put --local`.
+
+## Deploy (when the owner provides a Cloudflare account)
+
+Deploy is **not part of this slice**: there is no account, and the real-site gate
+in the spec is the owner's decision. The steps, for then:
+
+1. `wrangler login` (or `CLOUDFLARE_API_TOKEN`).
+2. Create the KV namespace: `npx wrangler kv namespace create GATEWAY_KV`, then
+   replace the placeholder id in `wrangler.jsonc`.
+3. Set the public project values:
+   `npx wrangler secret put SUPABASE_URL` and
+   `npx wrangler secret put SUPABASE_ANON_KEY`.
+4. Set `GATEWAY_ORIGIN` to the website origin (not `*`) in `wrangler.jsonc`.
+5. `npx wrangler deploy`.
+6. Add the resulting Worker URL as `GATEWAY_URL` to the web build environment
+   (Vite inlines `VITE_`/`SUPABASE_*`/`GATEWAY_URL`; see
+   `apps/web/vite.config.ts`).
+7. Check `GET /health`, then one allowed URL with a real session token.
+
+A takedown is a KV write, no deploy:
+`npx wrangler kv key put --binding GATEWAY_KV disabled-hosts '["api.example"]'`.
+
+## Legal note (from the spec)
+
+> The gateway fetches and transmits pages itself, which is the highest legal
+> exposure in this product. Keep it private, and get legal advice before any
+> public use.
+
+Invite-only, owner-approved recipes, a private deployment, a rate/budget stop and
+a kill switch are the controls this code adds. They do not replace advice.
+
+## Client routing seam
+
+`packages/platform/src/web.ts` keeps the gateway as a transport option:
+
+- Requests go local data → direct → gateway (`spec W4`).
+- The gateway is used only when the provider's install record is
+  `approvedForWeb: true`, the build has `GATEWAY_URL`, and the signed-in session
+  holds an access token.
+- The trigger is a CORS/network failure on the direct request (or a redirect the
+  browser hid), or `preferGateway` when a deployment wants gateway-first.
+- Images (`network.fetchBytes`) follow the same rule; API requests
+  (`providerNetwork.request`) pass the gateway's status/body through.
+- Desktop is untouched: `approvedForWeb` and the gateway config are read only by
+  the web adapter.
+- Unapproved recipes stay direct-only and therefore unavailable on the web, as
+  before.
+
+## Known limitations
+
+- **Deploy deferred.** No Cloudflare account was used; everything above was
+  built and tested locally in workerd.
+- Per-isolate limits and budget (see above).
+- Disabled-user revocation is KV-immediate or expiry-bounded (see Auth).
+- DNS rebinding is not pinned (see Allowlist).
+- Metadata caching (`W6` allows it) is not implemented; every request goes
+  upstream.
+- One region/one Worker; no Durable Objects, no persistent counters.

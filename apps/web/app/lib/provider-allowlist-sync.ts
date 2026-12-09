@@ -94,7 +94,12 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
     if (!entry.enabled) continue;
     const domains = entry.manifest.network?.domains;
     if (domains !== undefined && domains.length > 0) {
-      snapshot.push({ providerId: String(entry.manifest.id), domains });
+      snapshot.push({
+        providerId: String(entry.manifest.id),
+        domains,
+        // Only an owner-approved recipe may use the web gateway (spec W5).
+        approvedForWeb: entry.manifest.approvedForWeb === true,
+      });
     }
   }
 

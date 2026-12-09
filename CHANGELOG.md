@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- web requests can route through an invite-only Cloudflare gateway that only fetches owner-approved recipe hosts, with rate limits and a daily budget stop.
 - opt-in invite-only sync sign-in with an upload preview, per-account sync status, sign-out, and delete-my-sync-data.
 - install a provider recipe from pasted JSON, a file or a URL after reviewing its domains and version, update it with a change review, and disable it without affecting other providers.
 - Check connection on a provider failure, which tests the network and the source and suggests what to try (DNS, VPN, or the site in a browser).

@@ -7,6 +7,7 @@ import {
   ok,
   providerAllowsHost,
   toExtensionInstallId,
+  toProviderId,
   type ExtensionInstallMetadata,
 } from '@app/shared';
 
@@ -125,6 +126,31 @@ describe('provider allowlist sync', () => {
       {
         providerId: 'mangadex',
         domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
+        approvedForWeb: false,
+      },
+    ]);
+  });
+
+  it('Given an owner-approved recipe, When the allowlist syncs, Then it carries approvedForWeb so only it may use the gateway', async () => {
+    store = [
+      entry({
+        id: toExtensionInstallId('comick-recipe'),
+        manifest: {
+          ...MANGADEX_MANIFEST,
+          id: toProviderId('comick-recipe'),
+          recipe: {},
+          approvedForWeb: true,
+        },
+      }),
+    ];
+
+    await syncProviderNetworkAllowlist(db);
+
+    expect(calls.at(-1)?.providers).toEqual([
+      {
+        providerId: 'comick-recipe',
+        domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
+        approvedForWeb: true,
       },
     ]);
   });

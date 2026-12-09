@@ -1,0 +1,12 @@
+{
+  "name": "mangaverse-gateway",
+  "version": "0.0.1",
+  "private": true,
+  "description": "MangaVerse web gateway Worker: JWT-verified, allowlisted provider fetch proxy (spec W1-W7).",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.mjs",
+    "test:smoke": "node test/wrangler-smoke.mjs"
+  }
+}

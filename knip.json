@@ -1,6 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".agents/**"],
+  // `gateway/` is a standalone wrangler project, not a workspace package: its entry is
+  // named in gateway/wrangler.jsonc and its tests run through `pnpm test:gateway`.
+  "ignore": [".agents/**", "gateway/**"],
   "workspaces": {
     ".": {
       // `scripts/sync/*.mjs` are invoked by `run-tests.mjs` through child processes, which

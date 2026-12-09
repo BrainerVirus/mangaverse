@@ -8,6 +8,7 @@ import {
 import { createAppError } from '@app/shared';
 
 import { feedback } from '../../lib/app-feedback.js';
+import { readGatewayConfig } from '../../lib/gateway-routing.js';
 
 function readDesktopBridge(): DesktopPlatformBridge | undefined {
   if (typeof globalThis === 'undefined') {
@@ -55,5 +56,9 @@ export function createAppPlatformAdapter(): PlatformAdapter {
     return createElectronPlatformAdapter(bridge);
   }
 
-  return createWebPlatformAdapter({ onProviderRequestRefused: reportProviderNetworkRefusal });
+  const gateway = readGatewayConfig();
+  return createWebPlatformAdapter({
+    onProviderRequestRefused: reportProviderNetworkRefusal,
+    ...(gateway !== null ? { gateway } : {}),
+  });
 }

@@ -70,6 +70,23 @@ const valid: PlatformIpcRequest[] = [
     ],
   },
   {
+    // The renderer sends web-approval metadata on every registration; desktop
+    // main must accept (and ignore) it instead of rejecting the whole table.
+    channel: PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
+    args: [
+      {
+        revision: 2,
+        providers: [
+          {
+            providerId: 'comick-recipe',
+            domains: ['api.comick.dev'],
+            approvedForWeb: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     channel: PLATFORM_IPC.PROVIDER_NETWORK_REVOKE,
     args: [{ revision: 2, providerId: 'mangadex' }],
   },
