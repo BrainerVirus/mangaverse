@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { MIGRATION_BATCH_LIMIT, type MigrationHandoffError } from '@/features/migration/index.js';
+import { MIGRATION_BATCH_LIMIT } from '@/features/migration/batch-migration.js';
+import type { MigrationHandoffError } from '@/features/migration/types.js';
 
 const MIGRATION_SOURCES_LIMIT = 50;
 

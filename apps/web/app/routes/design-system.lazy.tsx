@@ -1,7 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createLazyFileRoute } from '@tanstack/react-router';
 import { DesignSystemPage } from '../components/design-system/DesignSystemPage.js';
 
-export const Route = createFileRoute('/design-system')({
+export const Route = createLazyFileRoute('/design-system')({
   component: DesignSystemRoute,
 });
 

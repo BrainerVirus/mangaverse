@@ -17,6 +17,7 @@ let pageProps: Record<string, unknown> = {};
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: mocks.useSearch }),
+  createLazyFileRoute: () => (options: unknown) => ({ options, useSearch: mocks.useSearch }),
   useNavigate: () => mocks.navigate,
   useRouterState: (opts?: { select?: (state: { location: { state: object } }) => unknown }) => {
     const state = { location: { state: { __TSR_index: 0 } } };
@@ -54,7 +55,7 @@ vi.mock('../../lib/local-db.js', () => ({
   subscribeToLocalChanges: () => () => {},
 }));
 
-import { Route } from '../../routes/library.js';
+import { Route } from '../../routes/library.lazy.js';
 
 const LibraryRoute = Route.options.component;
 

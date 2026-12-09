@@ -46,6 +46,10 @@ vi.mock('@app/db/browser', () => ({
   listInstalledExtensions: mocks.listInstalledExtensions,
 }));
 
+vi.mock('@app/db/browser/extensions', () => ({
+  listInstalledExtensions: mocks.listInstalledExtensions,
+}));
+
 vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
   createAppPlatformAdapter: () => ({
     providerNetwork: { replaceProviders: mocks.replaceProviders, nextRevision: mocks.nextRevision },

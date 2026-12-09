@@ -3,7 +3,6 @@ import {
   ErrorState,
   Input,
   Label,
-  LoadingState,
   Select,
   SelectContent,
   SelectGroup,
@@ -89,9 +88,16 @@ function parsePreferredLanguages(value: string, fallback: readonly string[]): re
 function StepPanel({ step, children }: { step: OnboardingStepId; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  // The first step is server-rendered content and must paint immediately; only a
+  // step change animates, so the entry chunk can never hide the LCP text.
+  const firstStep = useRef(true);
 
   useGSAP(
     () => {
+      if (firstStep.current) {
+        firstStep.current = false;
+        return;
+      }
       if (!ref.current) return;
       fadeIn(ref.current, { reducedMotion });
     },
@@ -103,7 +109,6 @@ function StepPanel({ step, children }: { step: OnboardingStepId; children: React
       ref={ref}
       key={step}
       className="flex flex-col gap-6"
-      style={{ opacity: reducedMotion ? 1 : 0 }}
       aria-labelledby={`onboarding-step-${step}`}
     >
       {children}
@@ -471,7 +476,11 @@ function OnboardingLoading() {
           </Button>
         </div>
         <div className="flex flex-col gap-6">
-          <LoadingState type="list" count={3} />
+          {/* The welcome step is static and is the first step of every fresh
+              profile, so show its real copy while the local database opens
+              instead of placeholder rows. A resuming profile swaps to its own
+              step when the read lands. */}
+          <WelcomeStep />
         </div>
         <footer
           data-no-bottom-fade

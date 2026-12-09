@@ -50,7 +50,7 @@ vi.mock('@/features/settings', () => ({
   settingsQueryKeys: { reader: () => ['settings', 'reader'] },
 }));
 
-import { Route } from '@/routes/reader.$chapterId.js';
+import { Route } from '@/routes/reader.$chapterId.lazy.js';
 
 function readerData(pageCount: number, chapterId = DEV_CHAPTER) {
   const settings = getDefaultReaderSettings();

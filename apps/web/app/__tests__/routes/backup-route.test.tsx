@@ -66,7 +66,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 }));
 
 import { Route as BackupRoute } from '../../routes/backup.lazy.js';
-import { Route as SettingsAppRoute } from '../../routes/settings.app.js';
+import { Route as SettingsAppRoute } from '../../routes/settings.app.lazy.js';
 
 /** Restore writes the row; reads afterwards must come from this store. */
 let storedSettings: AppSettings;

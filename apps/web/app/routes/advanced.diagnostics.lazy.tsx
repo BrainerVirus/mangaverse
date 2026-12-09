@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createLazyFileRoute } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageContainer } from '@app/design-system';
 import {
@@ -13,7 +13,7 @@ import { eventLog } from '../lib/event-log.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { usePlatform } from '../providers/platform-provider.js';
 
-export const Route = createFileRoute('/advanced/diagnostics')({
+export const Route = createLazyFileRoute('/advanced/diagnostics')({
   component: DiagnosticsRoute,
 });
 

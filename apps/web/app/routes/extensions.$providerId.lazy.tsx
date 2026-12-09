@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   extensionsQueryKeys,
@@ -38,7 +38,7 @@ function canProbeNetwork(data: ProviderDetailData | null | undefined): boolean {
   );
 }
 
-export const Route = createFileRoute('/extensions/$providerId')({
+export const Route = createLazyFileRoute('/extensions/$providerId')({
   component: ProviderDetailRoute,
 });
 

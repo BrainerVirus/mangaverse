@@ -39,7 +39,7 @@ vi.mock('../../lib/use-coalesced-settings-write.js', () => ({
   }),
 }));
 
-import { Route } from '../../routes/settings.reader.js';
+import { Route } from '../../routes/settings.reader.lazy.js';
 
 async function renderRoute(
   search: { title?: string } = { title: 'manga-1' },

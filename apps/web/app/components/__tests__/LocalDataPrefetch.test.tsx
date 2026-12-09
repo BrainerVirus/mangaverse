@@ -12,6 +12,10 @@ vi.mock('../../queries/prefetch-core-local-data.js', () => ({
   prefetchCoreLocalData,
 }));
 
+vi.mock('../../lib/local-data-probe.js', () => ({
+  localDataProbe: () => Promise.resolve(true),
+}));
+
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => ({ id: 'mock-db' }),
   useLocalDbStatus: () => 'ready' as const,
@@ -53,7 +57,11 @@ describe('LocalDataPrefetch', () => {
       });
 
       expect(prefetchCoreLocalData).not.toHaveBeenCalled();
-      await act(async () => vi.advanceTimersByTimeAsync(200));
+      // Let the local-data probe resolve, then reach the fallback timer.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
       expect(prefetchCoreLocalData).toHaveBeenCalledTimes(1);
       expect(prefetchCoreLocalData).toHaveBeenCalledWith(queryClient, { id: 'mock-db' });
     } finally {
@@ -72,7 +80,10 @@ describe('LocalDataPrefetch', () => {
         );
       });
       act(() => root.unmount());
-      await act(async () => vi.advanceTimersByTimeAsync(200));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
       expect(prefetchCoreLocalData).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

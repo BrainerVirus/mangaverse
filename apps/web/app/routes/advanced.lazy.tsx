@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { createLazyFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import {
   Card,
@@ -10,7 +10,7 @@ import {
 } from '@app/design-system';
 import { SETTINGS_NAV_SECTIONS } from '@/features/settings';
 
-export const Route = createFileRoute('/advanced')({
+export const Route = createLazyFileRoute('/advanced')({
   component: AdvancedRoute,
 });
 

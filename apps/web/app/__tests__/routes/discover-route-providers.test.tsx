@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }),
+  createLazyFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }),
   useNavigate: () => mocks.navigate,
   useRouter: () => ({ history: { canGoBack: () => false } }),
 }));
@@ -63,7 +64,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDbRetry: () => vi.fn<() => void>(),
 }));
 
-import { Route } from '../../routes/discover.js';
+import { Route } from '../../routes/discover.lazy.js';
 
 const DiscoverRoute = Route.options.component;
 

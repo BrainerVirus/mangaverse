@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createCustomThemeId,
@@ -22,7 +22,7 @@ import { saveFeedback } from '../lib/feedback.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
 
-export const Route = createFileRoute('/advanced/theme')({
+export const Route = createLazyFileRoute('/advanced/theme')({
   component: ThemeEditorRoute,
 });
 

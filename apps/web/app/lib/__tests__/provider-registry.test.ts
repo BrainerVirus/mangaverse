@@ -19,7 +19,7 @@ const { listInstalledExtensions: listInstalledExtensionsMock } = vi.hoisted(() =
   listInstalledExtensions: vi.fn<(...args: unknown[]) => unknown>(),
 }));
 
-vi.mock('@app/db/browser', () => ({
+vi.mock('@app/db/browser/extensions', () => ({
   listInstalledExtensions: listInstalledExtensionsMock,
 }));
 
@@ -117,32 +117,32 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
     delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
   });
 
-  it('Given an enabled, web-approved recipe, Then both id lookups resolve its binding', () => {
-    registerInstalledRecipeProviders({} as never, [recipeEntry({ approvedForWeb: true })]);
+  it('Given an enabled, web-approved recipe, Then both id lookups resolve its binding', async () => {
+    await registerInstalledRecipeProviders({} as never, [recipeEntry({ approvedForWeb: true })]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)?.providerId).toBe('comick-recipe');
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)?.providerId).toBe('comick-recipe');
   });
 
-  it('Given a disabled recipe, Then both lookups resolve nothing', () => {
-    registerInstalledRecipeProviders({} as never, [recipeEntry({ enabled: false })]);
+  it('Given a disabled recipe, Then both lookups resolve nothing', async () => {
+    await registerInstalledRecipeProviders({} as never, [recipeEntry({ enabled: false })]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
-  it('Given an unapproved recipe on the web, Then both lookups resolve nothing', () => {
-    registerInstalledRecipeProviders({} as never, [recipeEntry({ approvedForWeb: false })]);
+  it('Given an unapproved recipe on the web, Then both lookups resolve nothing', async () => {
+    await registerInstalledRecipeProviders({} as never, [recipeEntry({ approvedForWeb: false })]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
-  it('Given a recipe disabled after being registered, Then re-registering clears both lookups', () => {
-    registerInstalledRecipeProviders({} as never, [recipeEntry()]);
+  it('Given a recipe disabled after being registered, Then re-registering clears both lookups', async () => {
+    await registerInstalledRecipeProviders({} as never, [recipeEntry()]);
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).not.toBeNull();
 
-    registerInstalledRecipeProviders({} as never, [recipeEntry({ enabled: false })]);
+    await registerInstalledRecipeProviders({} as never, [recipeEntry({ enabled: false })]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
@@ -185,7 +185,7 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
 
     // With no recipe left, the restored record cannot become a recipe binding,
     // so detail and page hydration cannot run the crafted document.
-    registerInstalledRecipeProviders(db, installed);
+    await registerInstalledRecipeProviders(db, installed);
     expect(getProviderBinding('comick-recipe')).toBeNull();
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
   });

@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db/browser';
-import { listInstalledExtensions } from '@app/db/browser';
+import { listInstalledExtensions } from '@app/db/browser/extensions';
 import {
   buildMangaDetailData,
   createMangaDexProvider,
@@ -12,22 +12,15 @@ import {
   providerItemToMangaIdentity,
   toMangadexChapterPages,
 } from '@app/extensions/mangadex';
-import {
-  createRecipeIdentityMapping,
-  createRecipeProvider,
-  installedRecipe,
-  markProviderUnavailable,
-  RECIPE_DEFAULT_RATE_LIMIT_RPM,
-} from '@app/extensions';
 import type {
   ProviderChapter,
   ProviderContract,
   ProviderDetails,
   ProviderPage,
   ProviderSearchResultItem,
-  RequestGate,
-} from '@app/extensions-sdk';
-import { createRequestGate } from '@app/extensions-sdk';
+} from '@app/extensions-sdk/contract-types';
+import type { RequestGate } from '@app/extensions-sdk/request-gate';
+import { createRequestGate } from '@app/extensions-sdk/request-gate';
 import type { MangaDetailData } from '@/features/library';
 
 import { createProviderFetch } from './provider-fetch.js';
@@ -148,13 +141,28 @@ export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
   return hasDesktopBridge() || manifest.approvedForWeb === true;
 }
 
-/** Replaces the whole recipe binding set from one install-table snapshot. */
-export function registerInstalledRecipeProviders(
+/**
+ * Replaces the whole recipe binding set from one install-table snapshot.
+ *
+ * The recipe runtime (HTML parsing, public-suffix data, the operation engine) is
+ * imported only when the install table actually holds a recipe. A fresh profile
+ * with the bundled provider never pays for it, and it stays out of the entry
+ * chunk that gates the first paint.
+ */
+export async function registerInstalledRecipeProviders(
   db: AppDrizzleDb,
   installed: readonly ExtensionInstallMetadata[],
-): void {
+): Promise<void> {
   recipeBindings.clear();
   recipeBindingStates.clear();
+  if (!installed.some((entry) => entry.manifest.recipe !== undefined)) return;
+  const {
+    createRecipeIdentityMapping,
+    createRecipeProvider,
+    installedRecipe,
+    markProviderUnavailable,
+    RECIPE_DEFAULT_RATE_LIMIT_RPM,
+  } = await import('@app/extensions');
   for (const entry of installed) {
     const recipe = installedRecipe(entry);
     if (recipe === null) continue;
@@ -189,7 +197,7 @@ export function registerInstalledRecipeProviders(
 
 /** Re-reads the install table and rebuilds recipe bindings. */
 export async function refreshRecipeProviderBindings(db: AppDrizzleDb): Promise<void> {
-  registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
+  await registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
 }
 
 export function listProviderBindings(): readonly ProviderAppBinding[] {

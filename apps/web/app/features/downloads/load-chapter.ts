@@ -3,7 +3,6 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ChapterId } from '@app/shared';
 
 import { getBindingForChapterId } from '../../lib/provider-registry.js';
-import { ensureProviderChapterPages } from '../../queries/provider-query-options.js';
 import type { DownloadChapterSource } from './download-engine.js';
 
 /**
@@ -29,6 +28,9 @@ export async function loadDownloadChapter(
   chapterId: ChapterId,
   signal?: AbortSignal,
 ): Promise<DownloadChapterSource | undefined> {
+  // The provider page graph loads when a download actually starts, not with the
+  // shell's downloads provider.
+  const { ensureProviderChapterPages } = await import('../../queries/provider-query-options.js');
   await ensureProviderChapterPages(db, chapterId, signal);
   return readDownloadChapter(db, chapterId);
 }

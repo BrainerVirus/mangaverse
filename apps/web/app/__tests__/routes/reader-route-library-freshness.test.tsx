@@ -51,7 +51,7 @@ vi.mock('@/features/settings', () => ({
   settingsQueryKeys: { reader: () => ['settings', 'reader'] },
 }));
 
-import { Route } from '@/routes/reader.$chapterId.js';
+import { Route } from '@/routes/reader.$chapterId.lazy.js';
 
 const LIBRARY_PAGE_KEY = libraryQueryKeys.page(DEFAULT_LIBRARY_VIEW_STATE);
 const LIBRARY_STALE_TIME_MS = 5 * 60 * 1_000;

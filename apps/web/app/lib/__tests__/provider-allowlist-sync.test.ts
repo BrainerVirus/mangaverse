@@ -30,7 +30,7 @@ const {
   onFailure: vi.fn<(error: unknown, input: { onRetry?: () => void }) => void>(),
 }));
 
-vi.mock('@app/db/browser', () => ({
+vi.mock('@app/db/browser/extensions', () => ({
   listInstalledExtensions,
   upsertInstalledExtension,
 }));

@@ -143,20 +143,20 @@
   "apps/web/app/queries/use-migration-controller.ts": {
     "no-use-state": 11
   },
-  "apps/web/app/routes/advanced.theme.tsx": {
+  "apps/web/app/routes/advanced.theme.lazy.tsx": {
     "no-use-state": 3
   },
   "apps/web/app/routes/backup.lazy.tsx": {
     "no-use-state": 5
   },
-  "apps/web/app/routes/extensions.$providerId.tsx": {
+  "apps/web/app/routes/extensions.$providerId.lazy.tsx": {
     "no-use-state": 1
   },
-  "apps/web/app/routes/extensions.tsx": {
+  "apps/web/app/routes/extensions.lazy.tsx": {
     "no-try-catch": 1,
     "no-use-state": 14
   },
-  "apps/web/app/routes/library.tsx": {
+  "apps/web/app/routes/library.lazy.tsx": {
     "no-try-catch": 1,
     "no-use-state": 3
   },
@@ -538,6 +538,50 @@
       "to": "packages/extensions/src/mangadex/provider.ts",
       "rules": {
         "no-try-catch": 1
+      }
+    },
+    {
+      "from": "apps/web/app/routes/advanced.theme.tsx",
+      "to": "apps/web/app/routes/advanced.theme.lazy.tsx",
+      "rules": {
+        "no-use-state": 3
+      }
+    },
+    {
+      "from": "apps/web/app/routes/extensions.$providerId.tsx",
+      "to": "apps/web/app/routes/extensions.$providerId.lazy.tsx",
+      "rules": {
+        "no-use-state": 1
+      }
+    },
+    {
+      "from": "apps/web/app/routes/extensions.tsx",
+      "to": "apps/web/app/routes/extensions.lazy.tsx",
+      "rules": {
+        "no-use-state": 14,
+        "no-try-catch": 1
+      }
+    },
+    {
+      "from": "apps/web/app/routes/library.tsx",
+      "to": "apps/web/app/routes/library.lazy.tsx",
+      "rules": {
+        "no-use-state": 3,
+        "no-try-catch": 1
+      }
+    },
+    {
+      "from": "apps/web/app/routes/search.tsx",
+      "to": "apps/web/app/routes/search.lazy.tsx",
+      "rules": {
+        "no-use-state": 1
+      }
+    },
+    {
+      "from": "apps/web/app/routes/search.lazy.tsx",
+      "to": "apps/web/app/routes/search.tsx",
+      "rules": {
+        "no-use-state": 1
       }
     }
   ]

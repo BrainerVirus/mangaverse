@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createLazyFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCoverCacheUsage } from '@app/cache';
 import type { PlatformDnsState } from '@app/platform';
@@ -21,7 +21,7 @@ import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
-export const Route = createFileRoute('/settings/app')({
+export const Route = createLazyFileRoute('/settings/app')({
   component: SettingsAppRoute,
 });
 

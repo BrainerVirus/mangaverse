@@ -10,7 +10,7 @@ const { listInstalledExtensions, upsertInstalledExtension } = vi.hoisted(() => (
   ),
 }));
 
-vi.mock('@app/db/browser', () => ({
+vi.mock('@app/db/browser/extensions', () => ({
   listInstalledExtensions,
   upsertInstalledExtension,
 }));
