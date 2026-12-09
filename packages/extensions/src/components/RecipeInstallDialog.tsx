@@ -21,6 +21,8 @@ export interface RecipeInstallDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   review: RecipeInstallReview | null;
+  /** False while the local database is still opening; review actions stay disabled. */
+  ready?: boolean;
   isLoading: boolean;
   errorMessage: string | null;
   onReviewText: (text: string) => void;
@@ -156,6 +158,7 @@ export function RecipeInstallDialog({
   open,
   onOpenChange,
   review,
+  ready = true,
   isLoading,
   errorMessage,
   onReviewText,
@@ -216,7 +219,7 @@ export function RecipeInstallDialog({
                     const file = event.target.files?.[0];
                     if (file !== undefined) onReviewFile(file);
                   }}
-                  disabled={isLoading}
+                  disabled={isLoading || !ready}
                 />
               </div>
 
@@ -235,7 +238,7 @@ export function RecipeInstallDialog({
                     type="button"
                     variant="outline"
                     onClick={() => onReviewUrl(urlRef.current?.value.trim() ?? '')}
-                    disabled={isLoading}
+                    disabled={isLoading || !ready}
                   >
                     Load
                   </Button>
@@ -271,9 +274,9 @@ export function RecipeInstallDialog({
             <Button
               type="button"
               onClick={() => onReviewText(jsonRef.current?.value ?? '')}
-              disabled={isLoading}
+              disabled={isLoading || !ready}
             >
-              {isLoading ? 'Reviewing…' : 'Review recipe'}
+              {!ready ? 'Loading…' : isLoading ? 'Reviewing…' : 'Review recipe'}
             </Button>
           ) : (
             <Button

@@ -124,6 +124,9 @@ async function installRecipe(page: Page, document: string): Promise<void> {
   await page.goto('/extensions?recipe=1');
   const dialog = page.getByRole('dialog', { name: /Install recipe|Review recipe update/ });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
+  // The dialog opens from the URL param before the local database is ready; the
+  // Review actions stay disabled until then, so wait for the loaded list first.
+  await expect(page.getByTestId('provider-card').first()).toBeVisible({ timeout: 30_000 });
   await dialog.getByLabel('Recipe JSON').fill(document);
   await dialog.getByRole('button', { name: 'Review recipe' }).click();
   await expect(dialog.getByTestId('recipe-review')).toBeVisible({ timeout: 20_000 });

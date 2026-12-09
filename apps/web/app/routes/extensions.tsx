@@ -563,6 +563,7 @@ function ExtensionsRoute() {
           }
         }}
         review={recipe.review}
+        ready={recipe.ready}
         isLoading={recipe.isLoading}
         errorMessage={recipe.error}
         onReviewText={recipe.prepareText}
