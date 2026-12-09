@@ -198,6 +198,13 @@ describe('sanitizeLogMessage', () => {
     );
   });
 
+  it('redacts a token-shaped value even if the decoded header is malformed JSON', () => {
+    const jwt = `${segment(' { "alg": }')}.${segment('{"sub":"123"}')}.${SIGNATURE}`;
+    expect(sanitizeLogMessage(`refresh failed for ${jwt} (401)`)).toBe(
+      'refresh failed for [redacted-jwt] (401)',
+    );
+  });
+
   it.each([
     ['a version string', 'upgraded 1.2.3 to 10.20.30-beta.4'],
     [

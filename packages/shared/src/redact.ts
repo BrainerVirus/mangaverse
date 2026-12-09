@@ -142,30 +142,29 @@ function redactCredentials(text: string): string {
 const JWT_CANDIDATE =
   /(?<![A-Za-z0-9_=-])[A-Za-z0-9_-]{2,}={0,2}\.[A-Za-z0-9_-]{2,}={0,2}\.[A-Za-z0-9_-]{16,}={0,2}(?![A-Za-z0-9_=-])/g;
 
+/**
+ * Decodes one base64url segment. The candidate pattern admits only the base64url
+ * alphabet, and a length of 1 mod 4 is refused here, so `atob` never sees input it
+ * would reject.
+ */
 function decodeBase64Url(segment: string): string | undefined {
   const base64 = segment.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
   if (base64.length % 4 === 1) return undefined;
-  try {
-    return atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
-  } catch {
-    return undefined;
-  }
+  return atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
 }
 
+/** A JSON object with at least one string key, as every JOSE header (`alg`) is. */
+const JSON_OBJECT_WITH_KEY = /^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:[\s\S]*\}\s*$/;
+
 /**
- * True when the first segment decodes to a JSON object, as every JOSE header does.
- * Arbitrary dotted text (versions, hostnames, hashes, file names) decodes to bytes that
- * do not parse as JSON, so it is left alone.
+ * True when the first segment decodes to a JSON object. Arbitrary dotted text
+ * (versions, hostnames, hashes, file names) decodes to bytes without that shape, so it
+ * is left alone. This is a structural check, not a full parse: a header that is
+ * object-shaped but malformed JSON is still redacted, which fails closed.
  */
 function isJwtHeader(segment: string): boolean {
   const decoded = decodeBase64Url(segment);
-  if (decoded === undefined || !decoded.trimStart().startsWith('{')) return false;
-  try {
-    const parsed: unknown = JSON.parse(decoded);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
-  } catch {
-    return false;
-  }
+  return decoded !== undefined && JSON_OBJECT_WITH_KEY.test(decoded);
 }
 
 function redactBareJwts(text: string): string {
