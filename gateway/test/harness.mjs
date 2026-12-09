@@ -1,0 +1,159 @@
+/**
+ * Local test harness for the gateway Worker. No network, no Cloudflare account:
+ * a fake `fetch` answers JWKS, the PostgREST account marker and the upstream
+ * hosts, and the tests mint a real ES256 token with Node's WebCrypto so the
+ * signature path is exercised for real.
+ */
+import { createGateway } from "../src/gateway.ts";
+
+export const SUPABASE = "https://project.test";
+export const KID = "test-key";
+export const USER_ID = "11111111-1111-4111-8111-111111111111";
+export const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
+
+function base64Url(bytes) {
+  return Buffer.from(bytes).toString("base64url");
+}
+
+/** One P-256 key pair plus the public JWKS document Supabase would serve. */
+export async function createKeys(kid = KID) {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  return {
+    privateKey: pair.privateKey,
+    jwks: [{ ...jwk, kid, alg: "ES256", use: "sig" }],
+  };
+}
+
+/** Mints a real signed token; the header alg defaults to ES256. */
+export async function mintToken(keys, options = {}) {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const header = { alg: options.alg ?? "ES256", kid: options.kid ?? KID, typ: "JWT" };
+  const payload = {
+    sub: options.sub ?? USER_ID,
+    role: "authenticated",
+    aud: options.aud ?? "authenticated",
+    iss: options.iss ?? `${SUPABASE}/auth/v1`,
+    iat: options.iat ?? nowSeconds,
+    exp: options.exp ?? nowSeconds + 3600,
+  };
+  const encodedHeader = base64Url(new TextEncoder().encode(JSON.stringify(header)));
+  const encodedPayload = base64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const signingInput = `${encodedHeader}.${encodedPayload}`;
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    keys.privateKey,
+    new TextEncoder().encode(signingInput),
+  );
+  return `${signingInput}.${base64Url(signature)}`;
+}
+
+export function createFakeFetch(options) {
+  const calls = [];
+  const fetchImpl = async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    calls.push({ url, method: init?.method ?? "GET", headers: new Headers(init?.headers) });
+    if (url === `${SUPABASE}/auth/v1/.well-known/jwks.json`) {
+      return new Response(JSON.stringify({ keys: options.jwks }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.startsWith(`${SUPABASE}/rest/v1/accounts`)) {
+      if (options.invited === "unauthorized") {
+        return new Response(JSON.stringify({ message: "JWT expired" }), {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      const rows = options.invited === false ? [] : [{ user_id: USER_ID }];
+      return new Response(JSON.stringify(rows), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (options.handler !== undefined) {
+      return options.handler(url, init);
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  return { fetchImpl, calls };
+}
+
+export function createClock(start = 1_780_000_000_000) {
+  let current = start;
+  return {
+    now: () => current,
+    advance(ms) {
+      current += ms;
+    },
+    set(value) {
+      current = value;
+    },
+  };
+}
+
+export async function createHarness(options) {
+  const keys = await createKeys(options.kid ?? KID);
+  const clock = options.clock ?? createClock();
+  const fake = createFakeFetch({
+    jwks: keys.jwks,
+    invited: options.invited,
+    handler: options.handler,
+  });
+  const logs = [];
+  const gateway = createGateway(
+    {
+      SUPABASE_URL: SUPABASE,
+      SUPABASE_ANON_KEY: "test-anon-key",
+      ...(options.kv !== undefined ? { GATEWAY_KV: options.kv } : {}),
+      ...(options.env ?? {}),
+    },
+    {
+      fetchImpl: fake.fetchImpl,
+      now: clock.now,
+      ...(options.allowlist !== undefined ? { allowlist: options.allowlist } : {}),
+      log: (event) => logs.push(event),
+    },
+  );
+  const baseExp = Math.floor(clock.now() / 1000) + 3600;
+  const token = await mintToken(keys, { sub: USER_ID, exp: baseExp });
+  const otherToken = await mintToken(keys, { sub: OTHER_USER_ID, exp: baseExp });
+  return { gateway, keys, clock, fake, calls: fake.calls, logs, token, otherToken };
+}
+
+export function targetRequest(target, token, init = {}) {
+  const url = `https://gateway.test/fetch?url=${encodeURIComponent(target)}`;
+  const headers = new Headers(init.headers ?? {});
+  if (token !== undefined && token !== null) headers.set("authorization", `Bearer ${token}`);
+  return new Request(url, { ...init, headers });
+}
+
+export function healthRequest() {
+  return new Request("https://gateway.test/health");
+}
+
+export function kvStub(values) {
+  return {
+    async get(key) {
+      return values[key] ?? null;
+    },
+  };
+}
+
+/** How many of the recorded calls reached `host` (auth calls excluded). */
+export function upstreamCalls(calls, host) {
+  return calls.filter((call) => {
+    try {
+      return new URL(call.url).hostname === host;
+    } catch {
+      return false;
+    }
+  });
+}

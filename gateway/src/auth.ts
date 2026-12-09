@@ -1,0 +1,295 @@
+/**
+ * Supabase access-token verification for the gateway (spec W1).
+ *
+ * The token is verified locally: ES256 signature against the project's public
+ * JWKS, then `exp`/`nbf`/`iss`/`aud`. Verifying locally keeps the hot path off
+ * the auth server; the JWKS response and imported key are cached in the isolate.
+ *
+ * Invite-only is enforced server-side by the account existing: a verified token
+ * must also read its own `sync.accounts` row through PostgREST with that same
+ * token. RLS returns only the caller's row, so an empty result means the account
+ * never redeemed an invite. A token Supabase itself rejects (unknown/deleted
+ * user) fails the same call.
+ *
+ * Disabled users: a banned account keeps a validly signed token until it
+ * expires (the JWT layer cannot see the ban), and the anon key cannot read the
+ * admin API. The owner therefore revokes immediately with the KV `disabled-users`
+ * list this gateway checks per request; a token stops refreshing within the
+ * project's `jwt_expiry` (one hour in `supabase/config.jsonc`). Be honest about
+ * that latency in the README.
+ */
+export interface AuthEnv {
+  /** Project base URL, e.g. `https://<ref>.supabase.co`; the JWKS and PostgREST live under it. */
+  readonly SUPABASE_URL?: string;
+  /** Public anon/publishable key; PostgREST requires it even with a user bearer. */
+  readonly SUPABASE_ANON_KEY?: string;
+}
+
+export interface AuthDeps {
+  readonly fetchImpl: typeof fetch;
+  readonly now: () => number;
+  /** Status-only diagnostics; never the URL, query or token. */
+  readonly log?: (event: Record<string, unknown>) => void;
+}
+
+export type AuthOutcome =
+  | { readonly ok: true; readonly userId: string }
+  | {
+      readonly ok: false;
+      readonly status: 401 | 403 | 502 | 503;
+      readonly error: 'unauthenticated' | 'not_invited' | 'auth_unavailable' | 'not_configured';
+      /** Internal stage for the log; never sent to the client. */
+      readonly reason: string;
+    };
+
+interface JsonWebKeySet {
+  readonly keys: readonly (JsonWebKey & { readonly kid?: string })[];
+}
+
+/** How long a verified token's account marker is trusted before PostgREST is asked again. */
+const ACCOUNT_CACHE_MS = 30_000;
+/** How long the project's JWKS is cached; Supabase rotates signing keys rarely. */
+const JWKS_CACHE_MS = 5 * 60_000;
+/** Tolerated clock difference on `nbf`; `exp` is enforced exactly. */
+const CLOCK_SKEW_SECONDS = 60;
+
+function decodeBase64Url(value: string): Uint8Array | null {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  try {
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function decodeJsonSegment<T>(segment: string): T | null {
+  const bytes = decodeBase64Url(segment);
+  if (bytes === null) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  } catch {
+    return null;
+  }
+}
+
+interface TokenHeader {
+  readonly alg?: unknown;
+  readonly kid?: unknown;
+  readonly typ?: unknown;
+}
+
+interface TokenPayload {
+  readonly sub?: unknown;
+  readonly exp?: unknown;
+  readonly nbf?: unknown;
+  readonly iss?: unknown;
+  readonly aud?: unknown;
+  readonly role?: unknown;
+}
+
+function audienceIncludes(value: unknown, expected: string): boolean {
+  if (typeof value === 'string') return value === expected;
+  if (Array.isArray(value)) return value.some((entry) => entry === expected);
+  return false;
+}
+
+export interface AuthVerifier {
+  verify(authorization: string | null): Promise<AuthOutcome>;
+  /** True when a bearer bearer was present and well-formed; used to pick the 401 body. */
+}
+
+export interface CreateAuthVerifierOptions {
+  readonly env: AuthEnv;
+  readonly deps: AuthDeps;
+}
+
+export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVerifier {
+  const { env, deps } = options;
+  const base = env.SUPABASE_URL?.trim().replace(/\/+$/, '') ?? '';
+  const anonKey = env.SUPABASE_ANON_KEY?.trim() ?? '';
+  const issuer = base.length > 0 ? `${base}/auth/v1` : '';
+
+  let jwksCache: { readonly at: number; readonly keys: JsonWebKeySet } | null = null;
+  let jwksInflight: Promise<JsonWebKeySet | null> | null = null;
+  const keyCache = new Map<string, CryptoKey>();
+  const accountCache = new Map<string, { readonly at: number; readonly invited: boolean }>();
+
+  const unauthenticated = (reason: string): AuthOutcome => ({
+    ok: false,
+    status: 401,
+    error: 'unauthenticated',
+    reason,
+  });
+
+  async function loadJwks(): Promise<JsonWebKeySet | null> {
+    const now = deps.now();
+    if (jwksCache !== null && now - jwksCache.at < JWKS_CACHE_MS) return jwksCache.keys;
+    if (jwksInflight !== null) return jwksInflight;
+    jwksInflight = (async () => {
+      try {
+        const response = await deps.fetchImpl(`${base}/auth/v1/.well-known/jwks.json`, {
+          headers: { accept: 'application/json' },
+        });
+        if (!response.ok) {
+          deps.log?.({ event: 'jwks_failed', status: response.status });
+          return null;
+        }
+        const body = (await response.json()) as JsonWebKeySet;
+        if (!Array.isArray(body.keys)) {
+          deps.log?.({ event: 'jwks_failed', status: 'shape' });
+          return null;
+        }
+        jwksCache = { at: now, keys: body };
+        return body;
+      } catch (error) {
+        deps.log?.({
+          event: 'jwks_failed',
+          status: 'fetch',
+          name: error instanceof Error ? error.name : 'unknown',
+        });
+        return null;
+      } finally {
+        jwksInflight = null;
+      }
+    })();
+    return jwksInflight;
+  }
+
+  async function keyFor(kid: string): Promise<CryptoKey | null> {
+    const cached = keyCache.get(kid);
+    if (cached !== undefined) return cached;
+    const jwks = await loadJwks();
+    if (jwks === null) {
+      // A failed refresh must not pin a stale empty set; retry on the next request.
+      jwksCache = null;
+      return null;
+    }
+    const jwk = jwks.keys.find((candidate) => candidate.kid === kid);
+    if (jwk === undefined || jwk.kty !== 'EC' || jwk.crv !== 'P-256') {
+      deps.log?.({ event: 'jwks_failed', status: 'key_shape' });
+      return null;
+    }
+    try {
+      const key = await crypto.subtle.importKey(
+        'jwk',
+        jwk,
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        false,
+        ['verify'],
+      );
+      keyCache.set(kid, key);
+      return key;
+    } catch (error) {
+      deps.log?.({
+        event: 'jwks_failed',
+        status: 'import',
+        name: error instanceof Error ? error.name : 'unknown',
+      });
+      return null;
+    }
+  }
+
+  async function isInvited(userId: string, token: string): Promise<AuthOutcome> {
+    const now = deps.now();
+    const cached = accountCache.get(userId);
+    if (cached !== undefined && now - cached.at < ACCOUNT_CACHE_MS) {
+      return cached.invited
+        ? { ok: true, userId }
+        : { ok: false, status: 403, error: 'not_invited', reason: 'account_missing_cached' };
+    }
+    let response: Response;
+    try {
+      response = await deps.fetchImpl(`${base}/rest/v1/accounts?select=user_id&limit=1`, {
+        headers: {
+          apikey: anonKey,
+          authorization: `Bearer ${token}`,
+          'accept-profile': 'sync',
+        },
+      });
+    } catch {
+      return { ok: false, status: 503, error: 'auth_unavailable' };
+    }
+    if (response.status === 401 || response.status === 403) {
+      // Supabase itself refused the token: expired, deleted or disabled account.
+      accountCache.delete(userId);
+      return unauthenticated('supabase_rejected');
+    }
+    if (!response.ok) {
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'account_status' };
+    }
+    let rows: unknown;
+    try {
+      rows = await response.json();
+    } catch {
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'account_body' };
+    }
+    const invited = Array.isArray(rows) && rows.length > 0;
+    accountCache.set(userId, { at: now, invited });
+    if (accountCache.size > 10_000) {
+      for (const key of accountCache.keys()) {
+        if (accountCache.size <= 5_000) break;
+        accountCache.delete(key);
+      }
+    }
+    return invited
+      ? { ok: true, userId }
+      : { ok: false, status: 403, error: 'not_invited', reason: 'account_missing' };
+  }
+
+  async function verify(authorization: string | null): Promise<AuthOutcome> {
+    if (base.length === 0 || anonKey.length === 0) {
+      return { ok: false, status: 503, error: 'not_configured', reason: 'env' };
+    }
+    if (authorization === null) return unauthenticated('no_header');
+    const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+    if (match === null) return unauthenticated('scheme');
+    const token = match[1] as string;
+    const segments = token.split('.');
+    if (segments.length !== 3) return unauthenticated('segments');
+    const [encodedHeader, encodedPayload, encodedSignature] = segments as [string, string, string];
+
+    const header = decodeJsonSegment<TokenHeader>(encodedHeader);
+    const payload = decodeJsonSegment<TokenPayload>(encodedPayload);
+    if (header === null || payload === null) return unauthenticated('decode');
+    if (header.alg !== 'ES256' || typeof header.kid !== 'string') return unauthenticated('header');
+    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+      return unauthenticated('sub');
+    }
+    if (typeof payload.exp !== 'number') return unauthenticated('exp_missing');
+    const nowSeconds = deps.now() / 1000;
+    if (payload.exp <= nowSeconds) return unauthenticated('expired');
+    if (typeof payload.nbf === 'number' && payload.nbf > nowSeconds + CLOCK_SKEW_SECONDS) {
+      return unauthenticated('nbf');
+    }
+    if (payload.iss !== issuer) return unauthenticated('issuer');
+    if (!audienceIncludes(payload.aud, 'authenticated')) return unauthenticated('audience');
+
+    const key = await keyFor(header.kid);
+    if (key === null) return unauthenticated('jwk');
+    const signature = decodeBase64Url(encodedSignature);
+    if (signature === null) return unauthenticated('signature_encode');
+    const signingInput = new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`);
+    let valid: boolean;
+    try {
+      valid = await crypto.subtle.verify(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        key,
+        signature,
+        signingInput,
+      );
+    } catch {
+      return unauthenticated('signature_error');
+    }
+    if (!valid) return unauthenticated('signature');
+
+    return isInvited(payload.sub, token);
+  }
+
+  return { verify };
+}

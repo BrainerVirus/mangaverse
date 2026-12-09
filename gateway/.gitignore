@@ -1,0 +1,4 @@
+# Local `wrangler dev` state, caches and secrets. Never commit these.
+.wrangler/
+.dev.vars
+node_modules/
