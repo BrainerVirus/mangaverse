@@ -250,7 +250,6 @@ test('Given an approved recipe and a signed-in session, When the direct request 
   localQuickOnboarding,
   mockMangaDex,
 }) => {
-  void mockMangaDex;
   await fakeSupabase(page);
   const gateway = await stubGateway(page);
   await blockDirectComick(page);
@@ -273,7 +272,6 @@ test('Given an approved recipe and a signed-out session, When the direct request
   localQuickOnboarding,
   mockMangaDex,
 }) => {
-  void mockMangaDex;
   await fakeSupabase(page);
   const gateway = await stubGateway(page);
   await blockDirectComick(page);
@@ -293,7 +291,6 @@ test('Given an unapproved recipe and a signed-in session, When the direct reques
   localQuickOnboarding,
   mockMangaDex,
 }) => {
-  void mockMangaDex;
   await fakeSupabase(page);
   const gateway = await stubGateway(page);
   await blockDirectComick(page);

@@ -43,9 +43,8 @@ export function setSyncSession(db: AppDrizzleDb, session: SyncSession, now = Dat
   writeValue(db, SESSION_KEY, session, now);
 }
 
-export function clearSyncSession(db: AppDrizzleDb, now = Date.now()): void {
+export function clearSyncSession(db: AppDrizzleDb): void {
   db.delete(syncState).where(eq(syncState.key, SESSION_KEY)).run();
-  void now;
 }
 
 const EMPTY_STATE: SyncStateRow = {

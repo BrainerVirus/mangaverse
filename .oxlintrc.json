@@ -68,9 +68,11 @@
     // zoom/scroll layers and their jsdom fixtures set measurement output inline,
     // which no class can carry. Everything else in the repo is checked.
     "shadcn/no-inline-styles": "error",
-    // @shadcn/lint 0.2.1 cannot resolve these exact @utility/@theme class names
-    // from the design-system stylesheet in consumer files; each was measured with
-    // the package override removed. Keep every other unknown class an error.
+    // @shadcn/lint 0.2.5 still cannot resolve these exact @utility/@theme class names
+    // from the design-system stylesheet in consumer files (re-measured at the 0.2.5
+    // upgrade: removing this allowlist produces 181 no-unknown-classes findings); each
+    // was measured with the package override removed. Keep every other unknown class an
+    // error.
     "shadcn/no-unknown-classes": [
       "error",
       {
@@ -135,7 +137,14 @@
     "react/react-in-jsx-scope": "off",
     "no-console": "warn",
     "no-debugger": "error",
-    "no-unused-vars": "error",
+    // `ignoreRestSiblings` is the standard rest-destructuring contract: a binding
+    // that is a sibling of a rest element (`const { drop, ...rest } = value`) is
+    // deliberately omitted, not a forgotten variable. The `_` patterns keep the
+    // rule's built-in default, which an options object otherwise replaces.
+    "no-unused-vars": [
+      "error",
+      { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }
+    ],
 
     // shortcut: rules oxlint 1.x newly promotes to `error` (plus the type-aware set that
     // only started running once oxlint-tsgolint was installed). The react/typescript
@@ -332,10 +341,14 @@
     },
     {
       // no-restyle is consumer-scope: these paths author components and themes.
-      // Unknown classes remain checked via the exact root allowlist.
+      // require-static-classes is likewise disabled inside component implementations
+      // (@shadcn/lint docs: components call their own variant functions, which the
+      // rule cannot resolve at the call site). Unknown classes remain checked via
+      // the exact root allowlist.
       "files": ["**/packages/design-system/**", "**/apps/web/app/features/theme/**"],
       "rules": {
-        "shadcn/no-restyle": "off"
+        "shadcn/no-restyle": "off",
+        "shadcn/require-static-classes": "off"
       }
     },
     {
@@ -435,9 +448,10 @@
     {
       // Playwright fixtures activate by being destructured even when the body does
       // not read them (`quickOnboarding`, `mockMangaDex`); renaming them would stop
-      // the fixture from running. Only unused arguments are excused — unused locals
-      // and imports still fail in these files.
-      "files": ["**/e2e-production/**/*.spec.ts"],
+      // the fixture from running. `helpers.ts` defines fixtures with the same
+      // contract. Only unused arguments are excused — unused locals and imports
+      // still fail in these files.
+      "files": ["**/e2e-production/**/*.spec.ts", "**/e2e-production/helpers.ts"],
       "rules": { "no-unused-vars": ["error", { "args": "none" }] }
     },
     {

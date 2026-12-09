@@ -171,9 +171,12 @@ export function createPageStore(root: string): PageStore {
   const withRoot = <T>(run: (dir: string) => Promise<T>): Promise<T> => {
     const used = realRoot();
     return used.then(run).then(undefined, (error: unknown) => {
-      if (
-        !(typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT')
-      ) {
+      if (!(
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      )) {
         throw error;
       }
       if (ready === used) ready = undefined;

@@ -420,8 +420,6 @@ export function validateProviderManifest(input: unknown): AppResult<ProviderMani
 export function withoutRecipeFields(manifest: ProviderManifest): ProviderManifest {
   if (manifest.recipe === undefined && manifest.approvedForWeb === undefined) return manifest;
   const { recipe, approvedForWeb, ...rest } = manifest;
-  void recipe;
-  void approvedForWeb;
   return rest;
 }
 

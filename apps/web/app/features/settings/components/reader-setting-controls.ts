@@ -34,12 +34,11 @@ type Controls = {
     ? { readonly kind: 'toggle' }
     : K extends 'backgroundColor'
       ? { readonly kind: 'color' }
-      :
-          | {
-              readonly kind: 'select';
-              readonly options: readonly (readonly [ReaderSettings[K], string])[];
-            }
-          | (ReaderSettings[K] extends number ? SliderControl : never);
+      : | {
+            readonly kind: 'select';
+            readonly options: readonly (readonly [ReaderSettings[K], string])[];
+          }
+        | (ReaderSettings[K] extends number ? SliderControl : never);
 };
 
 function slider(

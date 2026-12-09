@@ -137,7 +137,6 @@ test('Given a fixture recipe installed and approved on the web, When searched an
   quickOnboarding,
   mockMangaDex,
 }) => {
-  void mockMangaDex;
   await mockComick(page);
   await page.setViewportSize({ width: 1440, height: 900 });
 

@@ -28,6 +28,7 @@ const BOOT_SCRIPT = readFileSync(
 
 /** Runs the shipped head script exactly as the browser would: a classic script in global scope. */
 async function runBootScript(): Promise<void> {
+  // oxlint-disable-next-line typescript/no-implied-eval -- the test evaluates the shipped classic boot script exactly as the browser loads it
   new Function(BOOT_SCRIPT)();
   await Promise.resolve();
   await Promise.resolve();
@@ -96,6 +97,7 @@ async function runAgainstFakes(stored: string | null): Promise<{
       return key === THEME_PAINT_SNAPSHOT_KEY ? stored : null;
     },
   };
+  // oxlint-disable-next-line typescript/no-implied-eval -- the test runs the shipped classic boot script with a fake global document and localStorage
   new Function('document', 'localStorage', BOOT_SCRIPT)(fakeDocument, fakeStorage);
   await Promise.resolve();
   await Promise.resolve();
