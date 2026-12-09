@@ -9,7 +9,26 @@ import { markProviderUnreachable } from './provider-reachability.js';
 export const feedback = createFeedback({
   record: (event) => void eventLog.record(event),
   onProviderFailure: (signal) => markProviderUnreachable(signal),
-  notify,
+  notify: {
+    ...notify,
+    failure: (input) => {
+      if (input.key === 'storage-full' && !('mangaversePlatform' in globalThis)) {
+        notify.failure({
+          key: input.key,
+          message: input.message,
+          action: {
+            label: 'Manage storage',
+            // Leave the owning tab and its still-dirty SQLite session alive.
+            onClick: () => {
+              globalThis.open('/storage', '_blank', 'noopener');
+            },
+          },
+        });
+        return;
+      }
+      notify.failure(input);
+    },
+  },
   pathname: () => globalThis.location.pathname,
   isOnline: () => globalThis.navigator.onLine,
 });
