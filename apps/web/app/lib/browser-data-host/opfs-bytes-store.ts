@@ -243,11 +243,10 @@ async function adoptLegacySnapshot(
 }
 
 async function removeLegacyFiles(root: OpfsDirectory): Promise<void> {
-  if (root.removeEntry === undefined) return;
+  const removeEntry = root.removeEntry?.bind(root);
+  if (removeEntry === undefined) return;
   await Promise.all(
-    [LEGACY_DATA_FILE, LEGACY_META_FILE].map((name) =>
-      root.removeEntry?.(name).catch(() => undefined),
-    ),
+    [LEGACY_DATA_FILE, LEGACY_META_FILE].map((name) => removeEntry(name).catch(() => undefined)),
   );
 }
 
