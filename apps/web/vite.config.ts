@@ -8,7 +8,14 @@ import tailwindcss from '@tailwindcss/vite';
 // React Compiler through Babel: the experimental `compiler` option skips SSR, so use the
 // documented preset and apply it to every environment. `panicThreshold: none` skips a
 // component the compiler cannot handle instead of failing the build.
-// Keep @babel/core on 7: compiler 1.0.0 errors on destructuring defaults under Babel 8.
+// Keep @babel/core on 7. Babel 8 dropped AssignmentPattern and RestElement from the `LVal`
+// alias, so babel-plugin-react-compiler 1.0.0's `path.isLVal()` check rejects a props
+// default (`{ size = 'md' }`) and skips the component:
+//   (BuildHIR::lowerAssignment) Expected object property value to be an LVal, got: AssignmentPattern
+// With `panicThreshold: none` that is silent: 52 of 147 app/design-system .tsx files lose
+// memoization under 8.1.5 (Babel 7.29.17: 5 unrelated bailouts). Revisit when a
+// react-compiler release stops relying on the v7 LVal alias; the plugin peers already
+// accept @babel/core 8 (@rolldown/plugin-babel 0.3.2 allows ^7.29.0 || ^8.0.0-rc.1).
 const reactCompiler = reactCompilerPreset({
   target: '19',
   panicThreshold: 'none',
