@@ -11,6 +11,8 @@ let onboardingState = {
   completedSteps: [] as readonly string[],
 };
 let pathname = '/library';
+let dbStatus: 'loading' | 'ready' | 'error' = 'ready';
+let probeData: boolean | undefined = true;
 
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname }),
@@ -18,14 +20,15 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({
-    data: onboardingState,
-  }),
+  useQuery: (options: { queryKey: readonly unknown[] }) =>
+    options.queryKey[0] === 'local-data-probe'
+      ? { data: probeData }
+      : { data: dbStatus === 'ready' ? onboardingState : undefined },
 }));
 
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => ({}),
-  useLocalDbStatus: () => 'ready' as const,
+  useLocalDbStatus: () => dbStatus,
 }));
 
 describe('OnboardingGate', () => {
@@ -35,6 +38,8 @@ describe('OnboardingGate', () => {
   beforeEach(() => {
     navigate.mockReset();
     pathname = '/library';
+    dbStatus = 'ready';
+    probeData = true;
     onboardingState = {
       status: 'not_started',
       currentStep: 'welcome',
@@ -98,6 +103,67 @@ describe('OnboardingGate', () => {
 
   it('does not redirect on nested onboarding paths', () => {
     pathname = '/onboarding/onboarding';
+
+    act(() => {
+      root.render(
+        <OnboardingGate>
+          <div>Onboarding content</div>
+        </OnboardingGate>,
+      );
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('undoes a probe redirect when the database answers finished', () => {
+    // The probe can read "fresh" while the database turns out finished
+    // (Electron's native file, a browser without OPFS/IDB enumeration). The
+    // redirect lands on /onboarding before the database answers; when it
+    // answers finished, the gate must send the user back where they were
+    // instead of stranding them in setup.
+    dbStatus = 'loading';
+    probeData = false;
+    pathname = '/search';
+
+    act(() => {
+      root.render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+    });
+    expect(navigate).toHaveBeenCalledWith({ to: '/onboarding', replace: true });
+
+    navigate.mockClear();
+    pathname = '/onboarding';
+    dbStatus = 'ready';
+    onboardingState = {
+      status: 'completed',
+      currentStep: 'provider',
+      completedSteps: ['welcome', 'theme', 'reading', 'preferences', 'provider'],
+    };
+
+    act(() => {
+      root.render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+    });
+
+    expect(navigate).toHaveBeenCalledWith({ to: '/search', replace: true });
+  });
+
+  it('does not leave onboarding when a finished user opens it themselves', () => {
+    // Replay from Settings reaches /onboarding without any probe redirect;
+    // a finished database must not bounce that intentional visit back out.
+    pathname = '/onboarding';
+    probeData = false;
+    onboardingState = {
+      status: 'completed',
+      currentStep: 'provider',
+      completedSteps: ['welcome', 'theme', 'reading', 'preferences', 'provider'],
+    };
 
     act(() => {
       root.render(
