@@ -48,11 +48,11 @@ hosted project schedule it with `pg_cron` (the function comment has the exact re
 
 ## Access model
 
-Every table has RLS enabled **and forced**; the four policies are
-`user_id = auth.uid()` for select/insert/update/delete. `sync.invites` policies use
-`created_by = auth.uid()` and authenticated clients get SELECT only: invite minting and
-redemption go through security-definer functions. `anon` gets no schema usage or table
-privileges.
+Every table has RLS enabled **and forced**; the owner policies scope rows to
+`user_id = auth.uid()`. `sync.accounts` keeps select/update/delete policies and is
+service-role-only on insert; `sync.invites` policies use `created_by = auth.uid()` and
+authenticated clients get SELECT only: invite minting and redemption go through
+security-definer functions. `anon` gets no schema usage or table privileges.
 
 The `sync` schema is listed in `api.schemas` so the pull/push/delete RPCs are
 callable in one request. Tables are reachable through PostgREST too, but the same RLS
