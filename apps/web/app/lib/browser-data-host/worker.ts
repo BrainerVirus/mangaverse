@@ -1,0 +1,224 @@
+// The browser data host: sql.js in a dedicated Worker, backed by OPFS (W8, ADR 0003).
+// Only the owning tab starts this Worker; other tabs relay through the owner over a
+// BroadcastChannel, so there is still exactly one writer.
+import { createAppError, err, ok, type AppResult } from '@app/shared';
+import {
+  DATA_HOST_ERROR,
+  PROCEDURES,
+  openPersistentDatabase,
+  type PersistentDatabase,
+} from '@app/db/browser';
+import { loadBundledMigrations, loadSqlJs } from '../local-db-bootstrap.js';
+import { createOpfsPersistedBytesStore, type OpfsBytesStore } from './opfs-bytes-store.js';
+import type {
+  BrowserHostEvent,
+  BrowserHostReply,
+  BrowserHostRequest,
+  BrowserHostStatus,
+} from './protocol.js';
+
+interface WorkerPort {
+  postMessage(message: unknown): void;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  start?: () => void;
+  close?: () => void;
+}
+
+interface WorkerScope {
+  onmessage: ((event: { data: unknown; ports: readonly WorkerPort[] }) => void) | null;
+}
+
+const scope = self as unknown as WorkerScope;
+
+const ports = new Set<WorkerPort>();
+let session: PersistentDatabase | null = null;
+let store: OpfsBytesStore | null = null;
+let opening: Promise<PersistentDatabase> | null = null;
+let dirty = false;
+let tail: Promise<void> = Promise.resolve();
+
+function failure(code: string, error: unknown, fallback: string): AppResult<never> {
+  const cause = error as { message?: unknown; code?: unknown } | null;
+  return err(
+    createAppError({
+      code,
+      message: typeof cause?.message === 'string' ? cause.message : fallback,
+      ...(typeof cause?.code === 'string' ? { details: { cause: cause.code } } : {}),
+    }),
+  );
+}
+
+function notOpen(): AppResult<never> {
+  return err(
+    createAppError({ code: DATA_HOST_ERROR.notOpen, message: 'The database is not open.' }),
+  );
+}
+
+async function openDatabase(snapshot: Uint8Array | null): Promise<PersistentDatabase> {
+  if (session !== null) return session;
+  if (opening !== null) return opening;
+  opening = (async () => {
+    const [SQL, migrations] = await Promise.all([loadSqlJs(), loadBundledMigrations()]);
+    const openedStore = store ?? (await createOpfsPersistedBytesStore());
+    if (openedStore === null) {
+      throw new Error('OPFS is not available.');
+    }
+    store = openedStore;
+    // First run after the IndexedDB era: adopt the renderer snapshot once, then
+    // every later start reads OPFS directly.
+    if (snapshot !== null && !openedStore.hasSnapshot()) {
+      const seeded = await openedStore.write(snapshot, 0);
+      if (seeded === null) throw new Error('The initial snapshot could not be written.');
+    }
+    const database = await openPersistentDatabase({
+      sqlModule: SQL,
+      store: openedStore,
+      migrations,
+      onMutation: () => {
+        dirty = true;
+      },
+    });
+    session = database;
+    return database;
+  })().finally(() => {
+    opening = null;
+  });
+  return opening;
+}
+
+async function run(request: BrowserHostRequest): Promise<AppResult<unknown>> {
+  switch (request.kind) {
+    case 'status': {
+      if (store === null) store = await createOpfsPersistedBytesStore();
+      const status: BrowserHostStatus = {
+        open: session !== null,
+        nativeExists: store?.hasSnapshot() ?? false,
+      };
+      return ok(status);
+    }
+    case 'open': {
+      return openDatabase(request.snapshot).then(
+        (database) => {
+          session = database;
+          return ok({ imported: null });
+        },
+        (error: unknown) =>
+          failure(
+            request.snapshot === null
+              ? DATA_HOST_ERROR.procedureFailed
+              : DATA_HOST_ERROR.importFailed,
+            error,
+            'The local database could not be opened.',
+          ),
+      );
+    }
+    case 'flush': {
+      if (session !== null && dirty) {
+        await session.flush();
+        dirty = false;
+      }
+      return ok(null);
+    }
+    case 'call': {
+      if (session === null) return notOpen();
+      const procedure = PROCEDURES.get(request.method);
+      if (procedure === undefined) {
+        return err(
+          createAppError({
+            code: DATA_HOST_ERROR.unknownProcedure,
+            message: `No procedure named ${request.method}.`,
+          }),
+        );
+      }
+      const input = procedure.input.safeParse(request.args);
+      if (!input.success) {
+        return err(
+          createAppError({
+            code: DATA_HOST_ERROR.invalidInput,
+            message: `Rejected arguments for ${request.method}.`,
+          }),
+        );
+      }
+      return Promise.resolve(procedure.run(session.db, ...request.args)).then(
+        (value) => ok(value),
+        (error: unknown) =>
+          failure(DATA_HOST_ERROR.procedureFailed, error, `${request.method} failed.`),
+      );
+    }
+  }
+}
+
+function broadcast(event: BrowserHostEvent): void {
+  for (const port of ports) port.postMessage(event);
+}
+
+async function handle(port: WorkerPort, data: unknown): Promise<void> {
+  const request = data as BrowserHostRequest | null;
+  if (request === null || typeof request !== 'object' || typeof request.id !== 'number') {
+    port.postMessage({
+      id: -1,
+      result: err(
+        createAppError({
+          code: DATA_HOST_ERROR.malformedMessage,
+          message: 'The data host refused a malformed message.',
+        }),
+      ),
+      flushed: false,
+    } satisfies BrowserHostReply);
+    return;
+  }
+
+  const answer = await run(request).catch((error: unknown): AppResult<unknown> =>
+    failure(DATA_HOST_ERROR.procedureFailed, error, 'The request failed.'),
+  );
+
+  // A write is durable before its reply, so a tab may reload as soon as it returns.
+  let flushedNow = false;
+  if (dirty && session !== null) {
+    const flushError = await session.flush().then(
+      () => null,
+      (error: unknown) => error,
+    );
+    if (flushError !== null) {
+      port.postMessage({
+        id: request.id,
+        result: failure(
+          DATA_HOST_ERROR.procedureFailed,
+          flushError,
+          'The local save did not finish.',
+        ),
+        flushed: false,
+      } satisfies BrowserHostReply);
+      return;
+    }
+    dirty = false;
+    flushedNow = true;
+  }
+
+  port.postMessage({
+    id: request.id,
+    result: answer,
+    flushed: flushedNow,
+  } satisfies BrowserHostReply);
+  // A read changes nothing; only a write needs the other tabs to refetch.
+  if (request.kind === 'call' && flushedNow) broadcast({ kind: 'resync' });
+}
+
+function attach(port: WorkerPort): void {
+  ports.add(port);
+  port.onmessage = (event) => {
+    tail = tail.then(() => handle(port, event.data));
+  };
+  port.start?.();
+}
+
+scope.onmessage = (event) => {
+  const [port] = event.ports;
+  if (port !== undefined) {
+    attach(port);
+    return;
+  }
+  // A transferable port is the only attach shape this host accepts.
+  const fallback = event.data as { kind?: unknown } | null;
+  if (fallback === null || fallback.kind !== 'attach') return;
+};
