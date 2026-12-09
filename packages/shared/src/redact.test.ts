@@ -167,6 +167,20 @@ describe('sanitizeLogMessage', () => {
     expect(sanitizeLogMessage(once)).toBe(once);
   });
 
+  it('redacts a bare JWT that carries no key or Bearer prefix (#500)', () => {
+    const jwt =
+      'eyJhbGciOiJFUzI1NiIsImtpZCI6IngifQ.eyJzdWIiOiIxMjMiLCJleHAiOjF9.c2lnbmF0dXJlLXNpZ25hdHVyZQ';
+    expect(sanitizeLogMessage(`refresh failed for ${jwt} (401)`)).toBe(
+      'refresh failed for [redacted-jwt] (401)',
+    );
+  });
+
+  it('keeps dotted text that is not a JWT', () => {
+    expect(sanitizeLogMessage('chapter 1.2.3 of eyJ-like.name')).toBe(
+      'chapter 1.2.3 of eyJ-like.name',
+    );
+  });
+
   it('does not treat ordinary words as credentials', () => {
     const text = 'author: Mina, monkey=banana, invalid token: ';
     expect(sanitizeLogMessage(text)).toBe(text);

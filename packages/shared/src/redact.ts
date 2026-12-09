@@ -133,10 +133,17 @@ function redactCredentials(text: string): string {
   return redacted + text.slice(copiedTo);
 }
 
+/**
+ * A compact JWS: base64url header and payload (both JSON, so both start `eyJ`) and a
+ * signature. Supabase access tokens have this shape even without a key or `Bearer`.
+ */
+const BARE_JWT = /\beyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{16,}/g;
+
 /** Removes credentials, cookies, query strings and authorization values from anything persisted. */
 export function sanitizeLogMessage(message: string): string {
   return truncate(
     redactCredentials(message)
+      .replace(BARE_JWT, '[redacted-jwt]')
       .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
       .replace(/https?:\/\/[^\s]+/gi, (raw) => {
         if (!URL.canParse(raw)) return '[url]';
