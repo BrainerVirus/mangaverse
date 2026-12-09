@@ -19,6 +19,7 @@ import {
   type SyncStartSignInResult,
 } from '@/data/sync-repository';
 import { resetGatewayAccessToken } from '@/lib/gateway-routing';
+import { notifySyncSessionChanged } from '@/lib/sync-session-signal';
 import type { SyncConfig } from './config.js';
 
 /**
@@ -110,7 +111,11 @@ export async function completeSignIn(
     now,
   );
   // A lookup may still be waiting for the previous account's token.
-  if (result.kind === 'signed-in') resetGatewayAccessToken();
+  if (result.kind === 'signed-in') {
+    resetGatewayAccessToken();
+    // Resume the periodic scheduler for the new account (it may have paused on sign-out).
+    notifySyncSessionChanged(true);
+  }
   return result;
 }
 
@@ -150,6 +155,8 @@ export function signOut(db: unknown): void {
     () => undefined,
   );
   resetGatewayAccessToken();
+  // Stop the timer now; a periodic pass must not outlive the session it was scheduled for.
+  notifySyncSessionChanged(false);
 }
 
 /**
@@ -162,6 +169,7 @@ export function removeLocalSyncData(db: unknown): void {
     () => undefined,
   );
   resetGatewayAccessToken();
+  notifySyncSessionChanged(false);
 }
 
 /**
