@@ -85,6 +85,8 @@ export function searchProviderQueryOptions(
       fetchProviderSearchIdentities(db, providerId, trimmed, signal, explicitContent),
     staleTime: QUERY_STALE_TIMES.search,
     gcTime: QUERY_GC_TIMES.search,
+    // A local-database change must not rerun the fan-out; only Retry or a new query does.
+    meta: { providerNetwork: true },
     // A rate-limit refusal is surfaced with its Retry control instead of silently
     // spending a second request. A transient provider failure gets one retry, so a
     // blip does not blank the remote results.

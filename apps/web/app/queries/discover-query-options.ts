@@ -48,7 +48,7 @@ export function discoverPreviewQueryOptions(
     retryOnMount: false,
     // A provider's sections are warmed in parallel; their identical failures are
     // one provider-load failure in the log, while each section keeps its Retry.
-    meta: { feedback: { surface: 'inline', coalesce: 'discover-preview' } },
+    meta: { feedback: { surface: 'inline', coalesce: 'discover-preview' }, providerNetwork: true },
   });
 }
 

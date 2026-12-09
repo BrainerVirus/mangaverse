@@ -91,7 +91,7 @@ function useChapterHydration({
       });
       return true;
     },
-    meta: { feedback: { surface: 'inline' } },
+    meta: { feedback: { surface: 'inline' }, providerNetwork: true },
     enabled: shouldHydrate,
     // A provider page fetch is visible work with its own Retry, not a cache
     // warm: no global retry policy and no refetch-on-reconnect duplicate.
