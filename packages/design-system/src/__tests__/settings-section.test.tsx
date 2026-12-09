@@ -29,6 +29,16 @@ describe('SettingsSection', () => {
     expect(title).not.toHaveClass('type-title');
   });
 
+  it('titles the section one level under the page h1, so heading order stays sequential', () => {
+    render(
+      <SettingsSection title="Library Settings">
+        <div>Content</div>
+      </SettingsSection>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Library Settings', level: 2 })).toBeInTheDocument();
+  });
+
   it('renders children correctly', () => {
     render(
       <SettingsSection title="Settings">

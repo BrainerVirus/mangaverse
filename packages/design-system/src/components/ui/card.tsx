@@ -28,13 +28,15 @@ interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
 
 const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
   ({ className, children, size = 'title', ...props }, ref) => (
-    <h3
+    // h2: a card title sits directly under the page's h1 (Settings, Storage, Backup,
+    // Extensions); an h3 skipped a level and failed Lighthouse heading-order (#492).
+    <h2
       ref={ref}
       className={cn(size === 'title' ? 'type-title' : 'type-heading', className)}
       {...props}
     >
       {children}
-    </h3>
+    </h2>
   ),
 );
 CardTitle.displayName = 'CardTitle';
