@@ -4,7 +4,10 @@ import { createAppError, err, ok } from '@app/shared';
 const CODE_URL_PATH = /\.(mjs|cjs|js|wasm)(\?|#|$)/i;
 
 /**
- * Validates that a URL is safe to fetch as a JSON manifest (http/https only, not a direct code asset URL).
+ * Validates that a URL is safe to fetch as a JSON manifest (https only, not a
+ * direct code asset URL). A cleartext `http:` manifest can be swapped by a
+ * network attacker between the install review and confirm, so it is refused
+ * even on loopback: there is no local-dev manifest-fetch seam that needs it.
  */
 export function validateRemoteManifestUrlForFetch(raw: string): AppResult<string> {
   let parsed: URL;
@@ -19,11 +22,11 @@ export function validateRemoteManifestUrlForFetch(raw: string): AppResult<string
     );
   }
 
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+  if (parsed.protocol !== 'https:') {
     return err(
       createAppError({
         code: 'extensions.sdk.manifest.unsafe_scheme',
-        message: 'Manifest URL must use http or https.',
+        message: 'Manifest URL must use https.',
       }),
     );
   }

@@ -58,6 +58,10 @@ All notable changes to this project are documented here. The format follows
 - mobile Safari first-load flicker, floating bottom bar, and unreadable notices — bottom bar now sits flush and notices are readable.
 - when this device is out of storage, saving now says so clearly and offers Manage storage instead of a generic save error.
 
+### Security
+
+- remote extension manifests now require HTTPS, and logs redact codes, emails and secret-shaped tokens in free text.
+
 ## [0.0.3] - Unreleased
 
 Third unsigned preview. Fixes Discover density and the repeated "source isn't responding"
