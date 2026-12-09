@@ -145,7 +145,10 @@ async function fakeSupabase(page: Page): Promise<void> {
       const request = route.request();
       const url = new URL(request.url());
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-      if (url.pathname === '/auth/v1/token') {
+      if (url.pathname === '/auth/v1/otp') {
+        return json(route, {});
+      }
+      if (url.pathname === '/auth/v1/verify') {
         const body = bodyOf(route);
         return json(route, {
           access_token: 'e2e-access',
@@ -154,8 +157,13 @@ async function fakeSupabase(page: Page): Promise<void> {
           user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: String(body.email) },
         });
       }
-      if (url.pathname === '/rest/v1/rpc/redeem_invite') {
-        return json(route, { invite_id: 'e2e-invite', generation: 0 });
+      if (url.pathname === '/auth/v1/token') {
+        return json(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
+        });
       }
       if (url.pathname === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
       if (url.pathname === '/rest/v1/rpc/push') {
@@ -228,10 +236,11 @@ async function installRecipe(page: Page, approveForWeb: boolean): Promise<void> 
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/settings/app');
-  await expect(page.getByLabel('Invite code')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Invite code').fill('invite-code-1');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
