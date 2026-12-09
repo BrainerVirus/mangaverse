@@ -65,6 +65,27 @@ async function networkFirst(request) {
     });
 }
 
+/**
+ * Unhashed shell files (theme-boot.js, favicon.svg) keep their name across
+ * deploys, so cache-first would pin an old copy forever. Prefer the network and
+ * fall back to the copy installed with the worker; never fall back to "/" for a
+ * script or icon.
+ */
+async function networkFirstUnhashed(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request);
+    if (cached !== undefined) return cached;
+    throw error;
+  }
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(ASSET_CACHE);
   const cached = await cache.match(request);
@@ -84,6 +105,10 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request));
+    return;
+  }
+  if (url.pathname === "/theme-boot.js" || url.pathname === "/favicon.svg") {
+    event.respondWith(networkFirstUnhashed(request));
     return;
   }
   if (isCacheableAsset(request)) {

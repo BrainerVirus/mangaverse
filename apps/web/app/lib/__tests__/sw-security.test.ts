@@ -102,9 +102,7 @@ describe('sw.js', () => {
     expect(await offline?.text()).toBe('shell');
   });
 
-  // FINDING SEC-WEB-2: the unhashed /theme-boot.js is cache-first forever in an
-  // unversioned cache, so a redeployed (fixed) copy never reaches an existing client.
-  it.fails('WEB-SW-06 a redeployed unhashed script reaches an existing client', async () => {
+  it('WEB-SW-06 a redeployed unhashed script reaches an existing client', async () => {
     let version = 'v1';
     const worker = loadWorker(() => new Response(`boot-${version}`));
     await worker.dispatch(`${ORIGIN}/theme-boot.js`);
