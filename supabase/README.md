@@ -169,13 +169,13 @@ Supabase's built-in mailer allows about 2 emails per hour, which made hosted sig
 with `429 over_email_send_rate_limit`. The hosted project therefore sends auth email through
 Resend custom SMTP (#496):
 
-| Setting                 | Value                                                                     |
-| ----------------------- | ------------------------------------------------------------------------- |
-| SMTP host / port / user | `smtp.resend.com` / `587` / `resend`                                      |
-| SMTP password           | the Resend API key (`RESEND_API_KEY`)                                     |
-| From                    | `MangaVerse <noreply@cristhoferpincetti.dev>` (Resend-verified)           |
-| `rate_limit_email_sent` | `30` per hour                                                             |
-| Magic-link template     | `supabase/templates/magic_link.html`, subject "Your MangaVerse sync code" |
+| Setting                 | Value                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| SMTP host / port / user | `smtp.resend.com` / `587` / `resend`                                                                         |
+| SMTP password           | the Resend API key (`RESEND_API_KEY`)                                                                        |
+| From                    | `MangaVerse <noreply@cristhoferpincetti.dev>` (Resend-verified)                                              |
+| `rate_limit_email_sent` | `30` per hour                                                                                                |
+| Magic-link template     | `supabase/templates/magic_link.html`; subject from `config.jsonc` (`auth.email.template.magic_link.subject`) |
 
 Apply or re-apply it (idempotent) with:
 

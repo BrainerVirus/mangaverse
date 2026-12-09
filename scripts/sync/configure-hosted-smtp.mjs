@@ -10,8 +10,9 @@
 //     smtp_sender_name `MangaVerse`,
 //   - rate_limit_email_sent (default 30/hour). Enabling SMTP over the API keeps the
 //     built-in 2/hour limit until this field is set explicitly,
-//   - the magic-link (OTP) subject and body from `supabase/templates/magic_link.html`,
-//     which renders `{{ .Token }}`,
+//   - the magic-link (OTP) subject from `supabase/config.jsonc`
+//     (`auth.email.template.magic_link.subject`, the local stack's own value) and body
+//     from `supabase/templates/magic_link.html`, which renders `{{ .Token }}`,
 //   - external_email_enabled=true, only when it is currently false.
 // Nothing else in the auth config is written. The run then reads the config back and
 // fails unless every value persisted.
@@ -29,6 +30,8 @@
 // Usage:
 //   node scripts/sync/configure-hosted-smtp.mjs --from noreply@example.com [--rate-limit 30]
 //   node scripts/sync/configure-hosted-smtp.mjs --from noreply@example.com --check
+// `--config <path>` reads the subject from another config.jsonc (default
+// supabase/config.jsonc); a missing or unreadable subject refuses before any call.
 // `--check` only reads the config back and asserts it (no write). Output is statuses and
 // safe values (host, port, From, rate limit); the key, token and password never print.
 
@@ -37,14 +40,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { magicLinkSubject } from "./supabase-config.mjs";
+
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SMTP_HOST = "smtp.resend.com";
 const SMTP_PORT = 587;
 const SMTP_USER = "resend";
 const SENDER_NAME = "MangaVerse";
 const DEFAULT_RATE_LIMIT = 30;
-// Mirrors `auth.email.template.magic_link.subject` in supabase/config.jsonc.
-const MAGIC_LINK_SUBJECT = "Your MangaVerse sync code";
+const CONFIG_PATH = join(repoRoot, "supabase", "config.jsonc");
 const TEMPLATE_PATH = join(repoRoot, "supabase", "templates", "magic_link.html");
 
 /** Reads KEY=value pairs from a dotenv file without printing or logging anything. */
@@ -124,6 +128,16 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) fail("the From address is not an e
 if (!Number.isInteger(rateLimit) || rateLimit < 1) fail("--rate-limit must be a positive integer.");
 const template = readFileSync(TEMPLATE_PATH, "utf8");
 if (!template.includes("{{ .Token }}")) fail("magic_link.html does not render {{ .Token }}.");
+const configPath = argValue("--config") || CONFIG_PATH;
+const subject = existsSync(configPath)
+  ? magicLinkSubject(readFileSync(configPath, "utf8"))
+  : undefined;
+if (subject === undefined) {
+  fail(
+    `no auth.email.template.magic_link.subject in ${configPath} (nothing was called or written).`,
+  );
+}
+process.stdout.write(`target mailer_subjects_magic_link=${JSON.stringify(subject)}\n`);
 
 const accessToken = pick("SUPABASE_ACCESS_TOKEN") ?? keychainToken();
 if (accessToken === undefined) {
@@ -164,7 +178,7 @@ function mismatches(config) {
     smtp_sender_name: SENDER_NAME,
     rate_limit_email_sent: String(rateLimit),
     external_email_enabled: "true",
-    mailer_subjects_magic_link: MAGIC_LINK_SUBJECT,
+    mailer_subjects_magic_link: subject,
     mailer_templates_magic_link_content: template,
   };
   return Object.entries(expected)
@@ -184,7 +198,7 @@ if (!checkOnly) {
     smtp_admin_email: from,
     smtp_sender_name: SENDER_NAME,
     rate_limit_email_sent: rateLimit,
-    mailer_subjects_magic_link: MAGIC_LINK_SUBJECT,
+    mailer_subjects_magic_link: subject,
     mailer_templates_magic_link_content: template,
   };
   if (before.external_email_enabled === false) patch.external_email_enabled = true;
