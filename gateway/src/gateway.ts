@@ -76,6 +76,8 @@ function corsHeaders(env: GatewayEnv): Record<string, string> {
     'access-control-allow-methods': 'GET, OPTIONS',
     'access-control-allow-headers': 'authorization',
     'access-control-expose-headers': 'retry-after',
+    // Browsers cap this (Chromium at 2 h); it saves a preflight only for a repeated URL.
+    'access-control-max-age': '7200',
     vary: 'Origin',
   };
 }
@@ -184,7 +186,7 @@ async function fetchUpstream(ctx: RequestContext, start: TargetUrl): Promise<Fet
       };
     }
 
-    if (hop === 0 && !ctx.limits.takeBudget()) {
+    if (hop === 0 && ctx.limits.budgetSpent()) {
       return {
         kind: 'refused',
         response: new Response(
@@ -384,7 +386,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     env,
     deps: { fetchImpl, now, ...(log !== undefined ? { log } : {}) },
   });
-  const killSwitch = createKillSwitch(env);
+  const killSwitch = createKillSwitch(env, now);
   const cors = corsHeaders(env);
   const timeoutMs = readPositiveInt(env.GATEWAY_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
   const maxBytes = readPositiveInt(env.GATEWAY_MAX_BYTES, DEFAULT_MAX_BYTES);
@@ -460,6 +462,8 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   }
 
   async function handle(request: Request): Promise<Response> {
+    // Every invocation, preflights included, spends the Workers daily allowance.
+    limits.countRequest();
     const path = new URL(request.url).pathname;
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors });

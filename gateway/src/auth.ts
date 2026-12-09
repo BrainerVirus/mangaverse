@@ -13,7 +13,7 @@
  *
  * Disabled users: a banned account keeps a validly signed token until it
  * expires (the JWT layer cannot see the ban), and the anon key cannot read the
- * admin API. The owner therefore revokes immediately with the KV `disabled-users`
+ * admin API. The owner therefore revokes within ~90 s with the KV `disabled-users`
  * list this gateway checks per request; a token stops refreshing within the
  * project's `jwt_expiry` (one hour in `supabase/config.jsonc`). Be honest about
  * that latency in the README.
@@ -213,7 +213,7 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
         },
       });
     } catch {
-      return { ok: false, status: 503, error: 'auth_unavailable' };
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'account_fetch' };
     }
     if (response.status === 401 || response.status === 403) {
       // Supabase itself refused the token: expired, deleted or disabled account.
