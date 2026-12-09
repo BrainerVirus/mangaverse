@@ -419,3 +419,84 @@ test("comick hosts are allowlisted too", async () => {
   assert.equal(response.status, 200);
   assert.equal(upstreamCalls(harness.calls, "api.comick.dev").length, 1);
 });
+
+// Edge-case hunt (#500): free-tier quotas and failure diagnostics.
+
+test("the kill switch reads KV at most once per cache window, not on every request", async () => {
+  // Free KV allows 100,000 reads a day; two reads per request would spend it at
+  // 50,000 requests, half the Workers allowance the daily budget is sized for.
+  let reads = 0;
+  const kv = {
+    async get() {
+      reads += 1;
+      return null;
+    },
+  };
+  const harness = await createHarness({ kv });
+  for (let index = 0; index < 5; index += 1) {
+    assert.equal(
+      (await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status,
+      200,
+    );
+  }
+  assert.equal(reads, 2);
+  harness.clock.advance(31_000);
+  await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(reads, 4);
+});
+
+test("a takedown written to KV applies within the cache window", async () => {
+  const values = {};
+  const harness = await createHarness({ kv: kvStub(values) });
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  values["disabled-hosts"] = JSON.stringify(["api.mangadex.org"]);
+  harness.clock.advance(31_000);
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 404);
+});
+
+test("a failed KV read is retried on the next request instead of cached", async () => {
+  let fail = true;
+  const kv = {
+    async get(key) {
+      if (fail) throw new Error("kv quota exceeded");
+      return key === "disabled-hosts" ? JSON.stringify(["api.mangadex.org"]) : null;
+    },
+  };
+  const harness = await createHarness({ kv });
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  fail = false;
+  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 404);
+});
+
+test("a CORS preflight counts against the daily budget like any Worker request", async () => {
+  // Every /fetch carries Authorization, so the browser preflights each distinct URL;
+  // the Workers free allowance counts those OPTIONS requests too.
+  const harness = await createHarness({ env: { DAILY_BUDGET: "1" } });
+  const preflight = await harness.gateway.handle(
+    new Request(`https://gateway.test/fetch?url=${encodeURIComponent(MANGADEX)}`, {
+      method: "OPTIONS",
+    }),
+  );
+  assert.equal(preflight.status, 204);
+  const fetched = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(fetched.status, 503);
+  assert.equal((await fetched.json()).error, "budget_reached");
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
+});
+
+test("a preflight answer is cacheable so a repeated URL is not preflighted again", async () => {
+  const { gateway } = await createHarness({});
+  const response = await gateway.handle(
+    new Request("https://gateway.test/fetch", { method: "OPTIONS" }),
+  );
+  assert.ok(Number(response.headers.get("access-control-max-age")) >= 600);
+});
+
+test("an unreachable account check is logged with its stage", async () => {
+  const harness = await createHarness({ invited: "unreachable" });
+  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "auth_unavailable");
+  const refused = harness.logs.find((event) => event.event === "auth_refused");
+  assert.equal(refused?.reason, "account_fetch");
+});

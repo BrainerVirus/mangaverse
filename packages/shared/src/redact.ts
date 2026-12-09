@@ -133,10 +133,50 @@ function redactCredentials(text: string): string {
   return redacted + text.slice(copiedTo);
 }
 
+/**
+ * A compact JWS candidate: three dot-separated base64url segments (optional `=` padding),
+ * the last long enough to be a signature (HS256 is 43 characters, ES256 86). The shape
+ * alone is not proof, and an `eyJ` prefix is not required: JSON may start with
+ * whitespace, which encodes to another prefix. `isJwtHeader` decides instead.
+ */
+const JWT_CANDIDATE =
+  /(?<![A-Za-z0-9_=-])[A-Za-z0-9_-]{2,}={0,2}\.[A-Za-z0-9_-]{2,}={0,2}\.[A-Za-z0-9_-]{16,}={0,2}(?![A-Za-z0-9_=-])/g;
+
+/**
+ * Decodes one base64url segment. The candidate pattern admits only the base64url
+ * alphabet, and a length of 1 mod 4 is refused here, so `atob` never sees input it
+ * would reject.
+ */
+function decodeBase64Url(segment: string): string | undefined {
+  const base64 = segment.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (base64.length % 4 === 1) return undefined;
+  return atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
+}
+
+/** A JSON object with at least one string key, as every JOSE header (`alg`) is. */
+const JSON_OBJECT_WITH_KEY = /^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:[\s\S]*\}\s*$/;
+
+/**
+ * True when the first segment decodes to a JSON object. Arbitrary dotted text
+ * (versions, hostnames, hashes, file names) decodes to bytes without that shape, so it
+ * is left alone. This is a structural check, not a full parse: a header that is
+ * object-shaped but malformed JSON is still redacted, which fails closed.
+ */
+function isJwtHeader(segment: string): boolean {
+  const decoded = decodeBase64Url(segment);
+  return decoded !== undefined && JSON_OBJECT_WITH_KEY.test(decoded);
+}
+
+function redactBareJwts(text: string): string {
+  return text.replace(JWT_CANDIDATE, (candidate) =>
+    isJwtHeader(candidate.slice(0, candidate.indexOf('.'))) ? '[redacted-jwt]' : candidate,
+  );
+}
+
 /** Removes credentials, cookies, query strings and authorization values from anything persisted. */
 export function sanitizeLogMessage(message: string): string {
   return truncate(
-    redactCredentials(message)
+    redactBareJwts(redactCredentials(message))
       .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
       .replace(/https?:\/\/[^\s]+/gi, (raw) => {
         if (!URL.canParse(raw)) return '[url]';

@@ -26,6 +26,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { findUserByEmail, normalizeInviteEmail } from "./provision-email.mjs";
+
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 function readLocalStatus() {
@@ -100,10 +102,11 @@ const hosted = process.argv.includes("--hosted");
 const { apiUrl, serviceKey } = hosted ? readHostedConfig() : readLocalConfig();
 
 const emailArgIndex = process.argv.indexOf("--email");
-const inviteeEmail =
+const inviteeEmail = normalizeInviteEmail(
   emailArgIndex >= 0 && process.argv[emailArgIndex + 1] !== undefined
     ? process.argv[emailArgIndex + 1]
-    : `invitee-${Date.now()}@example.test`;
+    : `invitee-${Date.now()}@example.test`,
+);
 
 function serviceHeaders(extra = {}) {
   return {
@@ -165,7 +168,7 @@ async function ensureAccount(userId) {
 }
 
 async function provision(email) {
-  const existing = (await listUsers()).find((user) => user.email === email);
+  const existing = findUserByEmail(await listUsers(), email);
   if (existing !== undefined) {
     // A returning account: rotate any old credential so an invite-as-password cannot work.
     await replacePassword(existing.id, randomUnsharedPassword());

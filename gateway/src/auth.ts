@@ -8,12 +8,14 @@
  * The provisioned-account gate is enforced server-side by the marker existing: a
  * verified token must also read its own `sync.accounts` row through PostgREST with
  * that same token. RLS returns only the caller's row, so an empty result means the
- * account was never provisioned. A token Supabase itself rejects (unknown/deleted
- * user) fails the same call.
+ * account was never provisioned. PostgREST checks only the token's signature and
+ * expiry, not whether the user still exists, and `sync.accounts` has no foreign key
+ * to `auth.users`: a deleted user's token keeps passing until it expires unless the
+ * user is on the KV `disabled-users` list (#500).
  *
  * Disabled users: a banned account keeps a validly signed token until it
  * expires (the JWT layer cannot see the ban), and the anon key cannot read the
- * admin API. The owner therefore revokes immediately with the KV `disabled-users`
+ * admin API. The owner therefore revokes within ~90 s with the KV `disabled-users`
  * list this gateway checks per request; a token stops refreshing within the
  * project's `jwt_expiry` (one hour in `supabase/config.jsonc`). Be honest about
  * that latency in the README.
@@ -213,10 +215,10 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
         },
       });
     } catch {
-      return { ok: false, status: 503, error: 'auth_unavailable' };
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'account_fetch' };
     }
     if (response.status === 401 || response.status === 403) {
-      // Supabase itself refused the token: expired, deleted or disabled account.
+      // PostgREST refused the token (bad signature or expired); it never checks the user.
       accountCache.delete(userId);
       return unauthenticated('supabase_rejected');
     }

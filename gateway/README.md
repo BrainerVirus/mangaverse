@@ -61,9 +61,12 @@ stop, not this client's rate. Per-user/per-host limits use 429.
    PostgREST (`GET /rest/v1/accounts?select=user_id&limit=1`,
    `Accept-Profile: sync`, `apikey: SUPABASE_ANON_KEY`). RLS returns only the
    caller's row; an empty result is `403 not_invited`. The result is cached 30 s.
+   PostgREST checks only the signature and expiry, and the marker has no foreign
+   key to `auth.users`, so deleting a user does not end a live token: list the
+   user in `disabled-users` first (item 4).
 4. **Disabled users**: a banned account keeps a validly signed token until it
    expires; the anon key cannot read the admin API. The owner therefore revokes
-   immediately with the KV `disabled-users` list (below), and a token stops
+   within about 90 s with the KV `disabled-users` list (below), and a token stops
    refreshing within the project's `jwt_expiry` (one hour in
    `supabase/config.jsonc`). This latency is a real limitation, stated here
    rather than hidden.
@@ -115,7 +118,7 @@ upstream.
 | ----------------- | ---------------------------- | ----------------------------------------------------------- |
 | Per-user rate     | 60/min                       | `USER_RPM` var                                              |
 | Per-host rate     | 120/min                      | `HOST_RPM` var                                              |
-| Daily budget      | 100,000                      | `DAILY_BUDGET` var (free Workers allowance)                 |
+| Daily budget      | 100,000 Worker invocations   | `DAILY_BUDGET` var (free Workers allowance)                 |
 | Upstream 429 park | its `Retry-After`, else 60 s | in-memory, per host                                         |
 | Upstream timeout  | 10 s                         | `GATEWAY_TIMEOUT_MS` var                                    |
 | Response cap      | 8 MiB                        | `GATEWAY_MAX_BYTES` var                                     |
@@ -127,7 +130,14 @@ that can be overshot by the number of live isolates. Persistent counters would
 need a Durable Object, which this slice does not add. The budget resets at
 midnight UTC, matching the spec's failure table.
 
-**Kill switch** (KV namespace bound as `GATEWAY_KV`, read on every request):
+The budget counts every invocation, because the Workers allowance does: `/fetch`
+sends `Authorization`, so the browser preflights each distinct URL and one fetch
+usually costs two requests (an `OPTIONS` and the `GET`). Preflight answers carry
+`Access-Control-Max-Age: 7200`, which saves the preflight only for a repeated URL.
+Plan on roughly 50,000 fetches a day on the free plan, not 100,000.
+
+**Kill switch** (KV namespace bound as `GATEWAY_KV`, read at most every 30 s per
+isolate; free KV allows 100,000 reads a day):
 
 | Key              | Value                                                                                             | Effect                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -136,7 +146,8 @@ midnight UTC, matching the spec's failure table.
 
 A KV read failure keeps the last good snapshot, so an applied takedown is never
 invalidated by a transient KV error; a cold isolate with no successful read yet
-disables nothing. The binding is optional in code, but `wrangler.jsonc` declares
+disables nothing, and retries on its next request. A write takes effect within
+about 90 s: KV propagates in up to 60 s and each isolate reuses a read for 30 s. The binding is optional in code, but `wrangler.jsonc` declares
 it with a placeholder id so local dev and the smoke test can exercise it.
 
 ## Local development
