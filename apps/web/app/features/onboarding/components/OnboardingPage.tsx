@@ -14,10 +14,8 @@ import {
   ThemePreview,
   PageContainer,
 } from '@app/design-system';
-import { fadeIn, useReducedMotion } from '@app/design-system/motion';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
-import { useGSAP } from '@gsap/react';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   getThemePreset,
   resolveEffectiveDark,
@@ -123,37 +121,6 @@ function PreferredLanguagesField({
         if (event.key === 'Enter') event.currentTarget.blur();
       }}
     />
-  );
-}
-
-function StepPanel({ step, children }: { step: OnboardingStepId; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotion();
-  // The first step is server-rendered content and must paint immediately; only a
-  // step change animates, so the entry chunk can never hide the LCP text.
-  const firstStep = useRef(true);
-
-  useGSAP(
-    () => {
-      if (firstStep.current) {
-        firstStep.current = false;
-        return;
-      }
-      if (!ref.current) return;
-      fadeIn(ref.current, { reducedMotion });
-    },
-    { scope: ref, dependencies: [step, reducedMotion] },
-  );
-
-  return (
-    <div
-      ref={ref}
-      key={step}
-      className="flex flex-col gap-6"
-      aria-labelledby={`onboarding-step-${step}`}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -445,33 +412,56 @@ function OnboardingStepNav({
   );
 }
 
-/** The step list, the skip control and the footer are static; only the step's own content waits. */
-function OnboardingLoading() {
+function OnboardingFrame({
+  step,
+  progress,
+  skip,
+  back,
+  actions,
+  children,
+}: {
+  step: OnboardingStepId;
+  progress?: ReturnType<typeof getOnboardingProgress>;
+  skip: ReactNode;
+  back?: ReactNode;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <PageContainer variant="read">
-      <section aria-label="Onboarding" className="flex w-full max-w-2xl flex-col">
-        <div className="mb-8 flex items-center justify-between gap-3">
-          <OnboardingStepNav currentStep={undefined} progress={undefined} />
-          <Button type="button" variant="ghost" disabled>
-            Skip setup
-          </Button>
+    // Only while this wizard is the outlet: size the route to the space left
+    // by shell notices and the shell's safe-area/tab-bar padding. Scroll the
+    // step, not the shell; the footer is its sibling, with nothing behind it.
+    <PageContainer
+      variant="read"
+      className="flex h-full flex-col [main:has(>div>&)]:flex [main:has(>div>&)]:flex-col [main:has(>div>&)]:overflow-hidden [main:has(>div>&)::before]:hidden [main>div:has(>&)]:min-h-0 [main>div:has(>&)]:flex-1"
+    >
+      <section aria-label="Onboarding" className="flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+        <div className="mb-8 flex shrink-0 items-center justify-between gap-3">
+          <OnboardingStepNav
+            currentStep={progress === undefined ? undefined : step}
+            progress={progress}
+          />
+          {skip}
         </div>
-        <div className="flex flex-col gap-6">
-          {/* The welcome step is static and is the first step of every fresh
-              profile, so show its real copy while the local database opens
-              instead of placeholder rows. A resuming profile swaps to its own
-              step when the read lands. */}
-          <WelcomeStep />
-        </div>
+
+        {/* Replace the whole scrollport in the same commit as its heading.
+            The new step starts at the top and never fades in from blank. */}
+        <section
+          key={step}
+          className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          aria-labelledby={`onboarding-step-${step}`}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Safari needs a tab stop to scroll the welcome content by keyboard.
+          tabIndex={0}
+        >
+          <div className="flex flex-col gap-6 pb-6">{children}</div>
+        </section>
+
         <footer
           data-no-bottom-fade
-          className="sticky bottom-0 mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background pt-4 pb-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-4"
         >
-          <div className="ml-auto flex flex-wrap justify-end gap-2">
-            <Button type="button" className="min-h-11" disabled>
-              Continue
-            </Button>
-          </div>
+          {back}
+          <div className="ml-auto flex flex-wrap justify-end gap-2">{actions}</div>
         </footer>
       </section>
     </PageContainer>
@@ -495,7 +485,25 @@ export function OnboardingPage({
   onInstallProvider,
   onFinish,
 }: OnboardingPageProps) {
-  if (isLoading) return <OnboardingLoading />;
+  if (isLoading) {
+    return (
+      <OnboardingFrame
+        step="welcome"
+        skip={
+          <Button type="button" variant="ghost" disabled>
+            Skip setup
+          </Button>
+        }
+        actions={
+          <Button type="button" className="min-h-11" disabled>
+            Continue
+          </Button>
+        }
+      >
+        <WelcomeStep />
+      </OnboardingFrame>
+    );
+  }
 
   if (
     isError ||
@@ -521,86 +529,78 @@ export function OnboardingPage({
   const isLastStep = state.currentStep === 'provider';
 
   return (
-    <PageContainer variant="read">
-      <section aria-label="Onboarding" className="flex w-full max-w-2xl flex-col">
-        <div className="mb-8 flex items-center justify-between gap-3">
-          <OnboardingStepNav currentStep={state.currentStep} progress={progress} />
-          {!isOnboardingFinished(state) ? (
-            <Button type="button" variant="ghost" disabled={isSaving} onClick={onSkip}>
-              Skip setup
-            </Button>
-          ) : null}
-        </div>
-
-        <StepPanel step={state.currentStep}>
-          {state.currentStep === 'welcome' ? <WelcomeStep /> : null}
-          {state.currentStep === 'theme' ? (
-            <ThemeStep settings={themeSettings} disabled={isSaving} onChange={onThemeChange} />
-          ) : null}
-          {state.currentStep === 'reading' ? (
-            <ReadingStep
-              settings={readerSettings}
-              disabled={isSaving}
-              onChange={onReaderSettingsChange}
-            />
-          ) : null}
-          {state.currentStep === 'preferences' ? (
-            <PreferencesStep
-              settings={appSettings}
-              disabled={isSaving}
-              onChange={onAppSettingsChange}
-            />
-          ) : null}
-          {state.currentStep === 'provider' ? (
-            <ProviderStep onInstallProvider={onInstallProvider} />
-          ) : null}
-        </StepPanel>
-
-        <footer
-          data-no-bottom-fade
-          className="sticky bottom-0 mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background pt-4 pb-4"
-        >
-          {isFirstStep ? null : (
+    <OnboardingFrame
+      step={state.currentStep}
+      progress={progress}
+      skip={
+        !isOnboardingFinished(state) && (
+          <Button type="button" variant="ghost" disabled={isSaving} onClick={onSkip}>
+            Skip setup
+          </Button>
+        )
+      }
+      back={
+        !isFirstStep && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={isSaving}
+            onClick={onBack}
+          >
+            Back
+          </Button>
+        )
+      }
+      actions={
+        isLastStep ? (
+          <>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               className="min-h-11"
               disabled={isSaving}
-              onClick={onBack}
+              onClick={onFinish}
             >
-              Back
+              Finish without provider
             </Button>
-          )}
-
-          <div className="ml-auto flex flex-wrap justify-end gap-2">
-            {isLastStep ? (
-              <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-11"
-                  disabled={isSaving}
-                  onClick={onFinish}
-                >
-                  Finish without provider
-                </Button>
-                <Button
-                  type="button"
-                  className="min-h-11"
-                  disabled={isSaving}
-                  onClick={onInstallProvider}
-                >
-                  Install a provider
-                </Button>
-              </>
-            ) : (
-              <Button type="button" className="min-h-11" disabled={isSaving} onClick={onNext}>
-                Continue
-              </Button>
-            )}
-          </div>
-        </footer>
-      </section>
-    </PageContainer>
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={isSaving}
+              onClick={onInstallProvider}
+            >
+              Install a provider
+            </Button>
+          </>
+        ) : (
+          <Button type="button" className="min-h-11" disabled={isSaving} onClick={onNext}>
+            Continue
+          </Button>
+        )
+      }
+    >
+      {state.currentStep === 'welcome' ? <WelcomeStep /> : null}
+      {state.currentStep === 'theme' ? (
+        <ThemeStep settings={themeSettings} disabled={isSaving} onChange={onThemeChange} />
+      ) : null}
+      {state.currentStep === 'reading' ? (
+        <ReadingStep
+          settings={readerSettings}
+          disabled={isSaving}
+          onChange={onReaderSettingsChange}
+        />
+      ) : null}
+      {state.currentStep === 'preferences' ? (
+        <PreferencesStep
+          settings={appSettings}
+          disabled={isSaving}
+          onChange={onAppSettingsChange}
+        />
+      ) : null}
+      {state.currentStep === 'provider' ? (
+        <ProviderStep onInstallProvider={onInstallProvider} />
+      ) : null}
+    </OnboardingFrame>
   );
 }

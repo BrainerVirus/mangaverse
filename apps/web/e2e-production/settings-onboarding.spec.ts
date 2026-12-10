@@ -12,17 +12,10 @@ import { clickContinue, currentPing, reloadDurable, test, waitForNewPing } from 
  * the welcome surface (the gate's first-run fallback) is painted outside
  * /onboarding. One such frame is the flash these tests guard against.
  */
-const PIXEL_7 = {
-  viewport: { width: 412, height: 839 },
-  userAgent:
-    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
-  deviceScaleFactor: 2.625,
-  isMobile: true,
-  hasTouch: true,
-} as const;
-
 test.describe.configure({ timeout: 90_000 });
-test.use(PIXEL_7);
+// The Chromium project is desktop by default. Keep both engines on a phone
+// without overriding the WebKit project's iPhone user agent or pixel ratio.
+test.use({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
 
 interface Frame {
   readonly path: string;
@@ -247,4 +240,211 @@ test('Given an onboarded phone mid-replay, When Skip is pressed, Then the librar
   expect(afterLeave.filter((frame) => frame.welcomeOutsideSetup)).toEqual([]);
   expect(afterLeave.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
   expect(await onboardingCookie(page)).toBe('done');
+});
+
+interface WizardFrame {
+  headings: string[];
+  headingInView: boolean;
+  footerBottom: number;
+  footerOffset: number;
+  opaque: boolean;
+  scrollTop: number;
+  scrollportBottom: number;
+  footerTop: number;
+  buttonsHit: boolean;
+}
+
+declare global {
+  interface Window {
+    wizardFrames?: { frames: WizardFrame[]; stop: () => void };
+  }
+}
+
+function wizardSection(page: Page) {
+  return page.getByRole('region', { name: 'Onboarding', exact: true });
+}
+
+async function startWizardFrames(page: Page) {
+  await wizardSection(page).evaluate((wizard) => {
+    const color = document.createElement('canvas').getContext('2d')!;
+    const frames: WizardFrame[] = [];
+    let sampling = true;
+
+    const alpha = (element: Element) => {
+      color.clearRect(0, 0, 1, 1);
+      color.fillStyle = getComputedStyle(element).backgroundColor;
+      color.fillRect(0, 0, 1, 1);
+      return color.getImageData(0, 0, 1, 1).data[3];
+    };
+    const paintedOpacity = (element: Element) => {
+      if (getComputedStyle(element).visibility !== 'visible' || !element.getClientRects().length) {
+        return 0;
+      }
+      let opacity = 1;
+      for (let parent: Element | null = element; parent; parent = parent.parentElement) {
+        opacity *= Number(getComputedStyle(parent).opacity);
+      }
+      return opacity;
+    };
+    const read = () => {
+      if (!sampling) return;
+      const headings = [...wizard.querySelectorAll('h1')].filter(
+        (heading) => paintedOpacity(heading) > 0.01,
+      );
+      const heading = wizard.querySelector('h1');
+      const footer = wizard.querySelector('footer');
+      const buttons = [...(footer?.querySelectorAll('button') ?? [])];
+      const footerBox = footer?.getBoundingClientRect();
+      const primaryNav = document
+        .querySelector('[data-mobile-bottom-nav]')
+        ?.getBoundingClientRect();
+      let scrollport = heading?.parentElement;
+      while (scrollport && !/auto|scroll/.test(getComputedStyle(scrollport).overflowY)) {
+        scrollport = scrollport.parentElement;
+      }
+      const scrollBox = scrollport?.getBoundingClientRect();
+      const headingBox = headings[0]?.getBoundingClientRect();
+      frames.push({
+        headings: headings.map((node) => node.textContent.trim()),
+        headingInView:
+          headingBox !== undefined &&
+          scrollBox !== undefined &&
+          headingBox.top >= scrollBox.top - 1 &&
+          headingBox.bottom <= scrollBox.bottom + 1,
+        footerBottom: footerBox?.bottom ?? -1,
+        footerOffset: (primaryNav?.top ?? innerHeight) - (footerBox?.bottom ?? -1),
+        opaque: footer !== null && paintedOpacity(footer) === 1 && alpha(footer) === 255,
+        scrollTop: scrollport?.scrollTop ?? -1,
+        scrollportBottom: scrollBox?.bottom ?? -1,
+        footerTop: footerBox?.top ?? -1,
+        buttonsHit:
+          buttons.length > 0 &&
+          buttons.every((button) => {
+            const { x, y, width, height } = button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          }),
+      });
+      requestAnimationFrame(read);
+    };
+    read();
+    window.wizardFrames = {
+      frames,
+      stop: () => {
+        sampling = false;
+      },
+    };
+  });
+}
+
+async function stopWizardFrames(page: Page) {
+  return page.evaluate(() => {
+    const sampler = window.wizardFrames;
+    if (sampler === undefined) throw new Error('Wizard sampling was not started');
+    sampler.stop();
+    return sampler.frames;
+  });
+}
+
+async function scrollWizard(page: Page, target: 'top' | 'middle' | 'bottom') {
+  return wizardSection(page)
+    .getByRole('heading', { level: 1 })
+    .evaluate((heading, edge) => {
+      let scrollport = heading.parentElement;
+      while (scrollport && !/auto|scroll/.test(getComputedStyle(scrollport).overflowY)) {
+        scrollport = scrollport.parentElement;
+      }
+      if (!scrollport) throw new Error('Wizard scrollport is missing');
+      const max = scrollport.scrollHeight - scrollport.clientHeight;
+      scrollport.scrollTop = edge === 'top' ? 0 : edge === 'middle' ? max / 2 : max;
+      return scrollport.scrollTop;
+    }, target);
+}
+
+async function openWizard(page: Page) {
+  await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+  await expect(wizardSection(page).getByRole('button', { name: 'Continue' })).toBeEnabled({
+    timeout: 20_000,
+  });
+}
+
+for (const step of ['Welcome to MangaVerse', 'Choose your look']) {
+  test(`Given ${step} on a short phone, When scrolling down and up, Then its solid footer stays pinned and clear of step content`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 393, height: 520 });
+    await openWizard(page);
+    if (step === 'Choose your look') await clickContinue(page);
+    await expect(wizardSection(page).getByRole('heading', { name: step })).toBeVisible();
+    expect(await scrollWizard(page, 'top')).toBe(0);
+    await startWizardFrames(page);
+    const scrollAndSample = async (edge: 'top' | 'middle' | 'bottom') => {
+      const scrollTop = await scrollWizard(page, edge);
+      if (edge !== 'top') expect(scrollTop).toBeGreaterThan(0);
+      await expect
+        .poll(() => page.evaluate(() => window.wizardFrames?.frames.at(-1)?.scrollTop))
+        .toBe(scrollTop);
+    };
+    await scrollAndSample('middle');
+    await scrollAndSample('bottom');
+    await scrollAndSample('middle');
+    await scrollAndSample('top');
+    const frames = await stopWizardFrames(page);
+    await testInfo.attach('wizard-scroll-frames.json', {
+      body: JSON.stringify(frames),
+      contentType: 'application/json',
+    });
+
+    expect(new Set(frames.map((frame) => frame.scrollTop)).size).toBeGreaterThanOrEqual(3);
+    expect(
+      frames.filter(
+        (frame) =>
+          !frame.opaque ||
+          !frame.buttonsHit ||
+          Math.abs(frame.footerBottom - frames[0]!.footerBottom) > 1 ||
+          frame.footerOffset < -1 ||
+          frame.scrollportBottom > frame.footerTop + 1,
+      ),
+      'frames with a moving, overlapping, transparent or obstructed footer',
+    ).toEqual([]);
+  });
+}
+
+test('Given the phone wizard, When Continue or Back is pressed, Then exactly one heading paints, with no blank or previous-step frames', async ({
+  page,
+}, testInfo) => {
+  await openWizard(page);
+  const expectStepSwap = async (action: 'Continue' | 'Back', from: string, to: string) => {
+    if (from === 'Choose your look') expect(await scrollWizard(page, 'bottom')).toBeGreaterThan(0);
+    await startWizardFrames(page);
+    // Drive the activation without Playwright scrolling the button back into
+    // view: the footer's real hit target is checked separately above.
+    await wizardSection(page)
+      .getByRole('button', { name: action, exact: true })
+      .evaluate((button: HTMLButtonElement) => button.click());
+    await expect(wizardSection(page).getByRole('heading', { name: to })).toBeVisible();
+    await expect(wizardSection(page).getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await page.waitForTimeout(300);
+    const frames = await stopWizardFrames(page);
+    await testInfo.attach(`wizard-${action}-${from}.json`, {
+      body: JSON.stringify(frames),
+      contentType: 'application/json',
+    });
+    const firstDestination = frames.findIndex((frame) => frame.headings.includes(to));
+    expect(frames.length).toBeGreaterThan(5);
+    expect(firstDestination, 'the destination takes over after an origin frame').toBeGreaterThan(0);
+    expect(
+      frames.slice(0, firstDestination).filter((frame) => frame.headings.join() !== from),
+      'blank or double-exposed frames before the destination',
+    ).toEqual([]);
+    expect(
+      frames
+        .slice(firstDestination)
+        .filter((frame) => frame.headings.join() !== to || !frame.headingInView),
+      'blank, overlapping, or scrolled-past destination frames',
+    ).toEqual([]);
+  };
+  await expectStepSwap('Continue', 'Welcome to MangaVerse', 'Choose your look');
+  await expectStepSwap('Continue', 'Choose your look', 'Reading defaults');
+  await expectStepSwap('Back', 'Reading defaults', 'Choose your look');
+  await expectStepSwap('Back', 'Choose your look', 'Welcome to MangaVerse');
 });
