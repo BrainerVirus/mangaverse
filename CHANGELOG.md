@@ -62,6 +62,7 @@ All notable changes to this project are documented here. The format follows
 - mobile Safari first-load flicker, floating bottom bar, and unreadable notices — bottom bar now sits flush and notices are readable.
 - when this device is out of storage, saving now says so clearly and offers Manage storage instead of a generic save error.
 - signed-in web browsing now loads through the gateway when a provider blocks direct requests.
+- navigating on phones no longer flashes a blank page.
 
 ### Security
 
