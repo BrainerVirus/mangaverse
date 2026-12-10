@@ -5,9 +5,15 @@ import { toExtensionInstallId } from '@app/shared';
 
 const { listInstalledExtensions, upsertInstalledExtension } = vi.hoisted(() => ({
   listInstalledExtensions: vi.fn<(...args: unknown[]) => unknown>(),
-  upsertInstalledExtension: vi.fn<(...args: unknown[]) => Promise<{ ok: true; value: undefined }>>(
-    async () => ({ ok: true as const, value: undefined }),
-  ),
+  upsertInstalledExtension: vi.fn<
+    (
+      _db: unknown,
+      metadata: ExtensionInstallMetadata,
+    ) => Promise<{
+      ok: true;
+      value: undefined;
+    }>
+  >(async () => ({ ok: true as const, value: undefined })),
 }));
 
 vi.mock('@app/db/browser/extensions', () => ({
@@ -46,9 +52,9 @@ describe('installFirstPartyProviders', () => {
     await installFirstPartyProviders(db);
 
     expect(upsertInstalledExtension).toHaveBeenCalledTimes(1);
-    const metadata = upsertInstalledExtension.mock.calls[0]?.[1] as ExtensionInstallMetadata;
-    expect(metadata.enabled).toBe(true);
-    expect(metadata.installedVersion).toBe(MANGADEX_MANIFEST.version);
+    const metadata = upsertInstalledExtension.mock.calls[0]?.[1];
+    expect(metadata?.enabled).toBe(true);
+    expect(metadata?.installedVersion).toBe(MANGADEX_MANIFEST.version);
   });
 
   it('Given the same version already installed, When installing, Then nothing is written', async () => {
@@ -64,9 +70,22 @@ describe('installFirstPartyProviders', () => {
     await installFirstPartyProviders(db);
 
     expect(upsertInstalledExtension).toHaveBeenCalledTimes(1);
-    const metadata = upsertInstalledExtension.mock.calls[0]?.[1] as ExtensionInstallMetadata;
-    expect(metadata.manifest.network?.domains).toEqual(MANGADEX_MANIFEST.network?.domains);
-    expect(metadata.enabled).toBe(true);
+    const metadata = upsertInstalledExtension.mock.calls[0]?.[1];
+    expect(metadata?.manifest.network?.domains).toEqual(MANGADEX_MANIFEST.network?.domains);
+    expect(metadata?.enabled).toBe(true);
+  });
+
+  it('Given a disabled MangaDex install from before web approval at the same version, When installing, Then it gains approval and stays disabled', async () => {
+    listInstalledExtensions.mockResolvedValue([
+      entry({ enabled: false, manifest: { ...MANGADEX_MANIFEST, approvedForWeb: undefined } }),
+    ]);
+
+    await installFirstPartyProviders(db);
+
+    expect(upsertInstalledExtension).toHaveBeenCalledOnce();
+    const metadata = upsertInstalledExtension.mock.calls[0]?.[1];
+    expect(metadata?.manifest.approvedForWeb).toBe(true);
+    expect(metadata?.enabled).toBe(false);
   });
 
   it('Given a disabled entry at an older version, When installing, Then the manifest refreshes without re-enabling', async () => {
@@ -76,8 +95,8 @@ describe('installFirstPartyProviders', () => {
     await installFirstPartyProviders(db);
 
     expect(upsertInstalledExtension).toHaveBeenCalledTimes(1);
-    const metadata = upsertInstalledExtension.mock.calls[0]?.[1] as ExtensionInstallMetadata;
-    expect(metadata.enabled).toBe(false);
-    expect(metadata.installedVersion).toBe(MANGADEX_MANIFEST.version);
+    const metadata = upsertInstalledExtension.mock.calls[0]?.[1];
+    expect(metadata?.enabled).toBe(false);
+    expect(metadata?.installedVersion).toBe(MANGADEX_MANIFEST.version);
   });
 });

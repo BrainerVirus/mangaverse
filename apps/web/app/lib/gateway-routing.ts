@@ -24,15 +24,26 @@ type GatewayAccessLoader = () => Promise<GatewayAccess | null>;
 /**
  * Coalesce overlapping lookups, but do not retain the answer after the lookup,
  * whether signed in or out. SQLite remains the only source of truth.
+ *
+ * Two kinds of reset, deliberately different:
+ * - Re-registration for the same database (`connectGatewayAccess` replacing
+ *   one loader with another) must not void a lookup callers are already
+ *   waiting on — the early registration and the deferred scheduler connect
+ *   their loaders for the same handle, and voiding the overlap made provider
+ *   rails settle direct-only.
+ * - Account change (`resetGatewayAccessToken` on sign-out/sign-in) must void
+ *   the in-flight lookup, so no waiter receives the previous account's token.
  */
 function createGatewayTokenProvider(load: GatewayAccessLoader) {
   let loading: Promise<string | undefined> | undefined;
+  let generation = 0;
 
   const get = (): Promise<string | undefined> => {
     if (loading !== undefined) return loading;
+    const atGeneration = generation;
     const pending: Promise<string | undefined> = Promise.resolve()
       .then(load)
-      .then((access) => (loading === pending ? access?.accessToken : undefined))
+      .then((access) => (generation === atGeneration ? access?.accessToken : undefined))
       .catch(() => undefined)
       .finally(() => {
         if (loading === pending) loading = undefined;
@@ -43,7 +54,13 @@ function createGatewayTokenProvider(load: GatewayAccessLoader) {
 
   return {
     get,
-    reset: () => {
+    /** Detach without voiding waiters already holding the pending lookup. */
+    detach: () => {
+      loading = undefined;
+    },
+    /** Void the in-flight lookup: its waiters resolve `undefined`. */
+    invalidate: () => {
+      generation += 1;
       loading = undefined;
     },
   };
@@ -53,13 +70,13 @@ let provider: ReturnType<typeof createGatewayTokenProvider> | undefined;
 
 /** Points the gateway at the session holder; the scheduler calls this once the database opens. */
 export function connectGatewayAccess(load: GatewayAccessLoader | undefined): void {
-  provider?.reset();
+  provider?.detach();
   provider = load === undefined ? undefined : createGatewayTokenProvider(load);
 }
 
 /** Discards a pending token lookup when the local account changes. */
 export function resetGatewayAccessToken(): void {
-  provider?.reset();
+  provider?.invalidate();
 }
 
 export function currentGatewayAccessToken(): Promise<string | undefined> {

@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Route } from '@playwright/test';
 
-import { TINY_JPEG, test } from './helpers.js';
+import { fixturesDir, TINY_JPEG, test } from './helpers.js';
 
 /**
  * Web gateway routing (spec W4/W5): local data → direct → gateway. A recipe the
  * owner approved for the web falls back to the gateway when the browser cannot
- * make the direct request; an unapproved recipe or a signed-out session never
- * reaches the gateway.
+ * make the direct request, as does bundled MangaDex on an HTTP 403. An
+ * unapproved recipe or a signed-out session never reaches the gateway.
  *
  * The build is compiled with GATEWAY_URL=http://gateway.e2e.test (the production
  * Playwright config), and this spec answers that host with a stub, exactly like
@@ -31,6 +31,7 @@ const recipeFixtures = new URL(
   import.meta.url,
 );
 const searchFixture = readFileSync(new URL('search.json', recipeFixtures), 'utf8');
+const mangaDexSearchFixture = readFileSync(`${fixturesDir}/search.json`, 'utf8');
 
 function recipeDocument(): string {
   return JSON.stringify({
@@ -207,6 +208,13 @@ async function stubGateway(page: Page): Promise<GatewayCall[]> {
         authorization: request.headers().authorization ?? null,
       });
       const target = url.searchParams.get('url') ?? '';
+      if (url.pathname === '/fetch' && target.startsWith('https://api.mangadex.org/manga?')) {
+        return route.fulfill({
+          status: 200,
+          headers: { ...CORS, 'content-type': 'application/json' },
+          body: mangaDexSearchFixture,
+        });
+      }
       if (url.pathname === '/fetch' && target.includes('/v1.0/search')) {
         return route.fulfill({
           status: 200,
@@ -285,6 +293,40 @@ async function expectWorkerHost(page: Page) {
     )
     .toBeGreaterThan(12);
 }
+
+test('Given bundled MangaDex and a signed-in session, When Discover gets a direct 403, Then the gateway supplies its titles', async ({
+  page,
+  noServiceWorkerOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fakeSupabase(page);
+  const gateway = await stubGateway(page);
+  await signIn(page);
+  await expectWorkerHost(page);
+
+  const direct = new Set<string>();
+  await page.route('https://api.mangadex.org/manga?**', async (route) => {
+    direct.add(route.request().url());
+    await json(route, { result: 'error' }, 403);
+  });
+  await page.goto('/discover');
+
+  const popular = page.getByTestId('discover-section-popular');
+  // Discover boots the worker host and five rails before the first gateway
+  // retry can land; on a contended CI runner that chain exceeds 10s even
+  // though every step works (measured locally at ~2s end-to-end). The poll
+  // stays a hard fail if the gateway is never engaged: settled error rails
+  // produce no gateway call at any timeout.
+  await expect
+    .poll(() => gateway.find((call) => call.target !== null && direct.has(call.target)), {
+      timeout: 30_000,
+    })
+    .toMatchObject({ method: 'GET', authorization: 'Bearer e2e-access' });
+  await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+    timeout: 20_000,
+  });
+});
 
 for (const expired of [false, true]) {
   test(`Given an approved recipe and a ${expired ? 'signed-in but expired' : 'fresh signed-in'} Worker-host session, When the direct request is blocked, Then the gateway serves search with a fresh token`, async ({

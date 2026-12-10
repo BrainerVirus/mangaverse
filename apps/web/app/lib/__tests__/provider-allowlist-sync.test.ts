@@ -110,10 +110,10 @@ describe('provider allowlist sync', () => {
     onFailure.mockReset();
   });
 
-  it('Given a stale entry main remembers, When syncing after a reload, Then the full snapshot removes it', async () => {
+  it('Given a fresh bundled install and a stale transport entry, When the allowlist syncs, Then only MangaDex is registered with gateway approval', async () => {
     main = new Map([['stale', ['api.stale.example']]]);
-    store = [entry()];
 
+    await installFirstPartyProviders(db);
     await syncProviderNetworkAllowlist(db);
 
     expect(main.has('stale')).toBe(false);
@@ -126,20 +126,31 @@ describe('provider allowlist sync', () => {
       {
         providerId: 'mangadex',
         domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
-        approvedForWeb: false,
+        approvedForWeb: true,
       },
     ]);
   });
 
-  it('Given an owner-approved recipe, When the allowlist syncs, Then it carries approvedForWeb so only it may use the gateway', async () => {
+  it('Given recipes with and without approval, When the allowlist syncs, Then only the approved recipe may use the gateway', async () => {
     store = [
       entry({
         id: toExtensionInstallId('comick-recipe'),
         manifest: {
           ...MANGADEX_MANIFEST,
           id: toProviderId('comick-recipe'),
+          network: { domains: ['api.comick.dev', 'meo.comick.pictures'] },
           recipe: {},
           approvedForWeb: true,
+        },
+      }),
+      entry({
+        id: toExtensionInstallId('unapproved-recipe'),
+        manifest: {
+          ...MANGADEX_MANIFEST,
+          id: toProviderId('unapproved-recipe'),
+          network: { domains: ['api.example.test'] },
+          recipe: {},
+          approvedForWeb: undefined,
         },
       }),
     ];
@@ -149,8 +160,13 @@ describe('provider allowlist sync', () => {
     expect(calls.at(-1)?.providers).toEqual([
       {
         providerId: 'comick-recipe',
-        domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
+        domains: ['api.comick.dev', 'meo.comick.pictures'],
         approvedForWeb: true,
+      },
+      {
+        providerId: 'unapproved-recipe',
+        domains: ['api.example.test'],
+        approvedForWeb: false,
       },
     ]);
   });

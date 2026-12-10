@@ -123,9 +123,10 @@ export interface ProviderManifest {
    */
   readonly recipe?: Readonly<Record<string, unknown>>;
   /**
-   * Owner approval to run this recipe on the web. Defaults to false (absent);
-   * Electron runs any installed recipe. This is a local metadata decision, not
-   * a signature: the checksum is integrity, not authenticity.
+   * Owner approval to use the web gateway; absent means false. Bundled
+   * providers may declare approval in their shipped manifest. Recipes still
+   * require explicit approval on web; Electron runs any installed recipe.
+   * This is local metadata, not a signature.
    */
   readonly approvedForWeb?: boolean;
 }

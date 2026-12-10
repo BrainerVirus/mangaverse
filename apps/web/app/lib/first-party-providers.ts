@@ -20,15 +20,14 @@ function sameDomains(
 }
 
 /**
- * Whether the bundled manifest carries content the stored copy lacks. A version
- * bump always refreshes, and so does a same-version edit to the network domains
- * or checksum: an older install may predate the `network` block entirely, and
- * without this refresh main would keep denying every request for it.
+ * Refresh bundled installs when their version, checksum, domains or gateway
+ * approval changes. Startup registers network access from the stored copy.
  */
 function needsRefresh(existing: ExtensionInstallMetadata, bundled: ProviderManifest): boolean {
   return (
     existing.installedVersion !== bundled.version ||
     existing.manifest.checksum !== bundled.checksum ||
+    (existing.manifest.approvedForWeb === true) !== (bundled.approvedForWeb === true) ||
     !sameDomains(providerNetworkDomains(existing.manifest), providerNetworkDomains(bundled))
   );
 }
