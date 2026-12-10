@@ -43,6 +43,11 @@ function createGatewayTokenProvider(load: GatewayAccessLoader) {
     const atGeneration = generation;
     const pending: Promise<string | undefined> = Promise.resolve()
       .then(load)
+      // A lookup that loses a refresh race answers signed out: another tab (or a sync
+      // pass on a swapped fallback handle) rotated the session first, and the holder
+      // refuses to overwrite it. The rotated session is already stored, so one more
+      // read returns its token; a signed-out device reads null twice, locally.
+      .then((access) => (access === null && generation === atGeneration ? load() : access))
       .then((access) => (generation === atGeneration ? access?.accessToken : undefined))
       .catch(() => undefined)
       .finally(() => {
