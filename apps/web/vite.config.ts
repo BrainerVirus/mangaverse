@@ -96,7 +96,7 @@ export default defineConfig({
         ? { output: { dir: 'dist/static-shell' } }
         : {
             compressPublicAssets: { gzip: true, brotli: true },
-            plugins: ['./server/plugins/security-headers.ts'],
+            plugins: ['./server/plugins/security-headers.ts', './server/plugins/invite-admin.ts'],
           },
     ),
     ...(staticShell ? [staticShellBuildExit()] : []),
