@@ -6,7 +6,7 @@ import { QueryProvider } from '../providers/query-provider.js';
 import { LocalDbProvider } from '../providers/local-db-provider.js';
 import { CoverCacheBridge } from '../providers/cover-cache-bridge.js';
 import { DownloadsProvider } from '../features/downloads/index.js';
-import { PlatformProvider } from '../providers/platform-provider.js';
+import { PlatformProvider, usePlatform } from '../providers/platform-provider.js';
 import { ThemeProvider } from '../providers/theme-provider.js';
 import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';
 import { ShellAppearanceBridge } from '../providers/shell-appearance-bridge.js';
@@ -17,6 +17,7 @@ import type { OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
+import { useLayoutStore } from '../stores/useLayoutStore.js';
 
 /**
  * The palette and the failure-details sheet are overlays nobody sees on first
@@ -70,10 +71,12 @@ interface ShellProvidersProps {
   initialOnboardingCookie?: OnboardingCookie | null;
 }
 
+/**
+ * The global Cmd/Ctrl+K shortcut. It subscribes to nothing, so a palette toggle never re-renders
+ * it or re-binds the listener; the handler reads the stores at the moment of the press.
+ */
 function KeyboardShortcuts() {
-  const isOpen = useCommandPaletteStore((s) => s.isOpen);
-  const open = useCommandPaletteStore((s) => s.open);
-  const close = useCommandPaletteStore((s) => s.close);
+  const { runtime } = usePlatform();
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: a global Cmd/Ctrl+K shortcut is a window-level external-system subscription that must outlive any single input.
   useEffect(() => {
@@ -81,17 +84,24 @@ function KeyboardShortcuts() {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') {
         return;
       }
+      // The palette only exists where `CommandPalette` draws it (the desktop layout or the
+      // Electron app). Elsewhere the press must not arm a hidden `isOpen` that pops the
+      // palette later, when the window widens, nor swallow the key from a focused field.
+      const paletteShown =
+        runtime === 'electron' || useLayoutStore.getState().deviceLayout === 'desktop';
+      const palette = useCommandPaletteStore.getState();
+      if (!paletteShown && !palette.isOpen) return;
 
       e.preventDefault();
-      if (isOpen) {
-        close();
+      if (palette.isOpen) {
+        palette.close();
       } else {
-        open();
+        palette.open();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, open, close]);
+  }, [runtime]);
 
   return null;
 }
