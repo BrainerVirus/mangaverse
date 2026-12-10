@@ -36,10 +36,10 @@ type Frame = {
 /** Installs a rAF sampler that records what each frame paints. */
 async function startSampler(page: Page): Promise<void> {
   await page.evaluate(() => {
-    type Win = Window & { __frames?: unknown[]; __sampling?: boolean };
+    type Win = Window & { roundTwoFrames?: Frame[]; roundTwoSampling?: boolean };
     const w = window as Win;
-    w.__frames = [];
-    w.__sampling = true;
+    w.roundTwoFrames = [];
+    w.roundTwoSampling = true;
     const painted = (element: Element | null): boolean => {
       if (element === null) return false;
       let node: Element | null = element;
@@ -55,7 +55,7 @@ async function startSampler(page: Page): Promise<void> {
       return style.visibility !== 'hidden' && opacity > 0.02 && rect.width > 0 && rect.height > 0;
     };
     const tick = () => {
-      if (!w.__sampling) return;
+      if (!w.roundTwoSampling) return;
       const chrome = document.querySelector('[role="toolbar"][aria-label="Reader controls"]');
       const chromeStyle = chrome === null ? null : getComputedStyle(chrome);
       const pill = chrome?.querySelector('button') ?? null;
@@ -99,8 +99,8 @@ async function startSampler(page: Page): Promise<void> {
       }
       const pageNumbers = [...document.querySelectorAll('[data-testid="reader-page-number"]')]
         .filter((element) => painted(element))
-        .map((element) => element.textContent?.trim() ?? '');
-      w.__frames!.push({
+        .map((element) => element.textContent.trim());
+      w.roundTwoFrames!.push({
         t: performance.now(),
         chromeHidden: chrome?.getAttribute('aria-hidden') === 'true',
         chromeOpacity: chromeStyle === null ? 0 : Number(chromeStyle.opacity),
@@ -135,9 +135,9 @@ async function startSampler(page: Page): Promise<void> {
 
 async function stopSampler(page: Page): Promise<Frame[]> {
   return page.evaluate(() => {
-    const w = window as Window & { __frames?: unknown[]; __sampling?: boolean };
-    w.__sampling = false;
-    return (w.__frames ?? []) as Frame[];
+    const w = window as Window & { roundTwoFrames?: Frame[]; roundTwoSampling?: boolean };
+    w.roundTwoSampling = false;
+    return w.roundTwoFrames ?? [];
   });
 }
 
@@ -244,8 +244,7 @@ function expectSheetOpensWithoutFlash(frames: readonly Frame[], label: string): 
  * of the config's mobile project for that engine.
  */
 function mobileTest(engine: 'webkit' | 'chromium') {
-  const { defaultBrowserType: _ignored, ...device } =
-    engine === 'webkit' ? devices['iPhone 14 Pro'] : devices['Pixel 7'];
+  const device = engine === 'webkit' ? devices['iPhone 14 Pro'] : devices['Pixel 7'];
   return test.extend<object, { mobileBrowser: Browser }>({
     mobileBrowser: [
       async ({ playwright }, use) => {
@@ -277,221 +276,218 @@ const engines = [
   { name: 'Chromium mobile', test: mobileTest('chromium') },
 ];
 
-for (const engine of engines) {
-  const test = engine.test;
-  test.describe(engine.name, () => {
-    test('Given the reader, When the chrome is shown and hidden by tap, Then no frame double-exposes it and it rests in its state', async ({
-      page,
-      quickOnboarding,
-      mockMangaDex,
-    }) => {
-      await openReader(page);
-      await chromeHidden(page);
-      await startSampler(page);
-
-      await tap(page, 0.5, 0.5);
-      await chromeVisible(page);
-      await settle(page);
-      await tap(page, 0.5, 0.5);
-      await chromeHidden(page);
-      await settle(page);
-      const frames = await stopSampler(page);
-      expectCleanFrames(frames, 'show then hide');
-      expectChromeAtRest(frames, 'show then hide');
-    });
-
-    test('Given the reader, When the chrome is toggled twice within one show tween, Then it ends hidden with nothing painted', async ({
-      page,
-      quickOnboarding,
-      mockMangaDex,
-    }) => {
-      await openReader(page);
-      await startSampler(page);
-      // Two separate taps (far enough apart not to be a double tap) inside the
-      // 140 ms show tween: the hide must win, never the show's last frames.
-      await tap(page, 0.5, 0.4);
-      await tap(page, 0.5, 0.6);
-      await chromeHidden(page);
-      await settle(page);
-      const frames = await stopSampler(page);
-      expectCleanFrames(frames, 'show interrupted by hide');
-      expectChromeAtRest(frames, 'show interrupted by hide');
-
-      // And the reverse: a hide interrupted by a show rests fully shown.
-      await startSampler(page);
-      await tap(page, 0.5, 0.4);
-      await chromeVisible(page);
-      await settle(page);
-      await tap(page, 0.5, 0.6);
-      await tap(page, 0.5, 0.4);
-      await chromeVisible(page);
-      await settle(page);
-      const reverse = await stopSampler(page);
-      expectCleanFrames(reverse, 'hide interrupted by show');
-      expectChromeAtRest(reverse, 'hide interrupted by show');
-      // The reopened bar continues from where the hide left it: no dip back to
-      // transparent before it fades in again (a reopen flash).
-      const reopen = reverse.map((frame) => frame.chromeHidden).lastIndexOf(true) + 1;
-      const opacities = reverse.slice(reopen).map((frame) => frame.chromeOpacity);
-      expect(opacities, 'reopened chrome dips').toEqual([...opacities].sort((a, b) => a - b));
-    });
-
-    test('Given the settings panel, When it opens and closes by every dismissal, Then frames show no reopen flash, blank stage or leak', async ({
-      page,
-      quickOnboarding,
-      mockMangaDex,
-    }) => {
-      await openReader(page);
-      await tap(page, 0.5, 0.5);
-      await chromeVisible(page);
-      await settle(page);
-      const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-      const settingsButton = page.getByRole('button', { name: 'Settings', exact: true });
-
-      const dismissals: Record<string, () => Promise<void>> = {
-        Escape: () => page.keyboard.press('Escape'),
-        'Close button': () => dialog.getByRole('button', { name: 'Close', exact: true }).click(),
-        Backdrop: async () => {
-          // The sheet docks right; the strip left of it is the backdrop.
-          const box = (await dialog.boundingBox())!;
-          await page.touchscreen.tap(Math.max(4, box.x / 2), box.y + box.height / 2);
-        },
-      };
-
-      for (const [name, dismiss] of Object.entries(dismissals)) {
+for (const { name: engineName, test: engineTest } of engines) {
+  engineTest.describe(engineName, () => {
+    engineTest(
+      'Given the reader, When the chrome is shown and hidden by tap, Then no frame double-exposes it and it rests in its state',
+      async ({ page, quickOnboarding, mockMangaDex }) => {
+        await openReader(page);
+        await chromeHidden(page);
         await startSampler(page);
-        await settingsButton.click();
-        await expect(dialog).toBeVisible();
-        // At rest means within half a pixel and fully opaque: the open tween's
-        // tail (see the known-defect test below) runs past its nominal length.
-        await sheetAtRest(page);
-        const opening = await stopSampler(page);
-        expectCleanFrames(opening, `${name}: open`);
 
-        await startSampler(page);
-        await dismiss();
-        await expect(dialog).toBeHidden();
+        await tap(page, 0.5, 0.5);
+        await chromeVisible(page);
         await settle(page);
-        const closing = await stopSampler(page);
-        expectCleanFrames(closing, `${name}: close`);
-        // A closing sheet never snaps back to its open position.
-        // Whole pixels: the open tween's sub-pixel tail can still be settling
-        // when the dismissal lands; a snap back open is tens of pixels.
-        const sheetXs = closing.flatMap((frame) =>
-          frame.sheet === null ? [] : [Math.round(frame.sheet.x)],
+        await tap(page, 0.5, 0.5);
+        await chromeHidden(page);
+        await settle(page);
+        const frames = await stopSampler(page);
+        expectCleanFrames(frames, 'show then hide');
+        expectChromeAtRest(frames, 'show then hide');
+      },
+    );
+
+    engineTest(
+      'Given the reader, When the chrome is toggled twice within one show tween, Then it ends hidden with nothing painted',
+      async ({ page, quickOnboarding, mockMangaDex }) => {
+        await openReader(page);
+        await startSampler(page);
+        // Two separate taps (far enough apart not to be a double tap) inside the
+        // 140 ms show tween: the hide must win, never the show's last frames.
+        await tap(page, 0.5, 0.4);
+        await tap(page, 0.5, 0.6);
+        await chromeHidden(page);
+        await settle(page);
+        const frames = await stopSampler(page);
+        expectCleanFrames(frames, 'show interrupted by hide');
+        expectChromeAtRest(frames, 'show interrupted by hide');
+
+        // And the reverse: a hide interrupted by a show rests fully shown.
+        await startSampler(page);
+        await tap(page, 0.5, 0.4);
+        await chromeVisible(page);
+        await settle(page);
+        await tap(page, 0.5, 0.6);
+        await tap(page, 0.5, 0.4);
+        await chromeVisible(page);
+        await settle(page);
+        const reverse = await stopSampler(page);
+        expectCleanFrames(reverse, 'hide interrupted by show');
+        expectChromeAtRest(reverse, 'hide interrupted by show');
+        // The reopened bar continues from where the hide left it: no dip back to
+        // transparent before it fades in again (a reopen flash).
+        const reopen = reverse.map((frame) => frame.chromeHidden).lastIndexOf(true) + 1;
+        const opacities = reverse.slice(reopen).map((frame) => frame.chromeOpacity);
+        expect(opacities, 'reopened chrome dips').toEqual([...opacities].sort((a, b) => a - b));
+      },
+    );
+
+    engineTest(
+      'Given the settings panel, When it opens and closes by every dismissal, Then frames show no reopen flash, blank stage or leak',
+      async ({ page, quickOnboarding, mockMangaDex }) => {
+        await openReader(page);
+        await tap(page, 0.5, 0.5);
+        await chromeVisible(page);
+        await settle(page);
+        const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+        const settingsButton = page.getByRole('button', { name: 'Settings', exact: true });
+
+        const dismissals: Record<string, () => Promise<void>> = {
+          Escape: () => page.keyboard.press('Escape'),
+          'Close button': () => dialog.getByRole('button', { name: 'Close', exact: true }).click(),
+          Backdrop: async () => {
+            // The sheet docks right; the strip left of it is the backdrop.
+            const box = (await dialog.boundingBox())!;
+            await page.touchscreen.tap(Math.max(4, box.x / 2), box.y + box.height / 2);
+          },
+        };
+
+        /* oxlint-disable eslint/no-await-in-loop -- each dismissal opens and closes the one sheet in turn */
+        for (const [name, dismiss] of Object.entries(dismissals)) {
+          await startSampler(page);
+          await settingsButton.click();
+          await expect(dialog).toBeVisible();
+          // At rest means within half a pixel and fully opaque: the open tween's
+          // tail (see the known-defect test below) runs past its nominal length.
+          await sheetAtRest(page);
+          const opening = await stopSampler(page);
+          expectCleanFrames(opening, `${name}: open`);
+
+          await startSampler(page);
+          await dismiss();
+          await expect(dialog).toBeHidden();
+          await settle(page);
+          const closing = await stopSampler(page);
+          expectCleanFrames(closing, `${name}: close`);
+          // A closing sheet never snaps back to its open position.
+          // Whole pixels: the open tween's sub-pixel tail can still be settling
+          // when the dismissal lands; a snap back open is tens of pixels.
+          const sheetXs = closing.flatMap((frame) =>
+            frame.sheet === null ? [] : [Math.round(frame.sheet.x)],
+          );
+          expect(sheetXs, `${name}: close reopened`).toEqual([...sheetXs].sort((a, b) => a - b));
+          // Dismissing the panel leaves the chrome where it was, fully shown.
+          expectChromeAtRest(closing, `${name}: close`);
+          expect(closing.at(-1)!.chromeHidden, `${name}: chrome kept`).toBe(false);
+          await expect(page.getByText('1 / 37')).toBeVisible();
+        }
+        /* oxlint-enable eslint/no-await-in-loop */
+      },
+    );
+
+    engineTest(
+      'Given the settings panel, When it opens, Then its first frame is off-screen and it only slides in',
+      async ({ page, quickOnboarding, mockMangaDex }) => {
+        // Known defect outside this slice (the sheet in packages/reader/src/components and the
+        // design-system sheet): the panel paints fully open for one frame, then slips ~24px out
+        // and back as its GSAP tween runs. Expected to fail until that is fixed; an unexpected
+        // pass means the follow-up landed and this mark should go.
+        engineTest.fail();
+        await openReader(page);
+        await tap(page, 0.5, 0.5);
+        await chromeVisible(page);
+        await settle(page);
+        await startSampler(page);
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'Reader settings' })).toBeVisible();
+        await sheetAtRest(page);
+        expectSheetOpensWithoutFlash(await stopSampler(page), 'open');
+      },
+    );
+
+    engineTest(
+      'Given reduced motion, When the chrome and panel animate, Then each resolves to its end state with no residual transform or visibility',
+      async ({ page, quickOnboarding, mockMangaDex }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await openReader(page);
+        await startSampler(page);
+        await tap(page, 0.5, 0.5);
+        await chromeVisible(page);
+        await settle(page, 150);
+        const shown = await stopSampler(page);
+        // No in-between frame: once shown, the bar is fully there.
+        for (const frame of shown.filter((entry) => !entry.chromeHidden)) {
+          expect([frame.chromeOpacity, frame.chromeY, frame.chromeVisibility]).toEqual([
+            1,
+            0,
+            'visible',
+          ]);
+        }
+
+        const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+        await startSampler(page);
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await expect(dialog).toBeVisible();
+        await settle(page, 150);
+        const open = await stopSampler(page);
+        for (const frame of open.filter((entry) => entry.sheet !== null)) {
+          expect(frame.sheet, 'reduced-motion sheet frame').toMatchObject({ x: 0, opacity: 1 });
+        }
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+
+        // Motion turned back on after a reduced-motion hide: the next show must
+        // still make the bar visible (no leftover `visibility: hidden`).
+        await startSampler(page);
+        await tap(page, 0.5, 0.4);
+        await chromeHidden(page);
+        await settle(page, 150);
+        const hidden = await stopSampler(page);
+        for (const frame of hidden.filter((entry) => entry.chromeHidden)) {
+          expect(frame.chromeOpacity, 'reduced-motion hidden frame').toBe(0);
+        }
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await startSampler(page);
+        // Away from the last tap: two taps at one spot would be a double-tap zoom.
+        await tap(page, 0.5, 0.6);
+        await chromeVisible(page);
+        await settle(page);
+        const reshown = await stopSampler(page);
+        expectChromeAtRest(reshown, 'show after reduced-motion hide');
+        await expect(page.getByRole('toolbar', { name: 'Reader controls' })).toBeVisible();
+      },
+    );
+
+    engineTest(
+      'Given rapid next and previous tap-zone taps, When they settle, Then one page number is presented and progress matches',
+      async ({ page, quickOnboarding, mockMangaDex }) => {
+        await openReader(page);
+        await tap(page, 0.5, 0.5);
+        await chromeVisible(page);
+        await settle(page);
+        await startSampler(page);
+        // Distinct heights keep each tap out of the double-tap slop, so every one
+        // is a page turn and none a zoom.
+        const heights = [0.3, 0.45, 0.6, 0.75, 0.35, 0.5];
+        // oxlint-disable-next-line eslint/no-await-in-loop -- taps land one after another, as a reader's do
+        for (const fy of heights) await tap(page, 0.9, fy);
+        // oxlint-disable-next-line eslint/no-await-in-loop -- taps land one after another, as a reader's do
+        for (const fy of [0.3, 0.5]) await tap(page, 0.1, fy);
+        const expected = 1 + heights.length - 2;
+        await expect(page.getByTestId('reader-page-number')).toHaveText(`${expected} / 37`);
+        await settle(page, 600);
+        const frames = await stopSampler(page);
+        expectCleanFrames(frames, 'rapid page taps');
+        const last = frames.at(-1)!;
+        expect(last.pageNumbers).toEqual([`${expected} / 37`]);
+        expect(frames.filter((frame) => frame.pageNumbers.length > 1)).toEqual([]);
+        // The rail (progress state) agrees with the presented number.
+        await expect(page.getByRole('slider', { name: 'Page slider' })).toHaveAttribute(
+          'aria-valuenow',
+          String(expected),
         );
-        expect(sheetXs, `${name}: close reopened`).toEqual([...sheetXs].sort((a, b) => a - b));
-        // Dismissing the panel leaves the chrome where it was, fully shown.
-        expectChromeAtRest(closing, `${name}: close`);
-        expect(closing.at(-1)!.chromeHidden, `${name}: chrome kept`).toBe(false);
-        await expect(page.getByText('1 / 37')).toBeVisible();
-      }
-    });
-
-    test('Given the settings panel, When it opens, Then its first frame is off-screen and it only slides in', async ({
-      page,
-      quickOnboarding,
-      mockMangaDex,
-    }) => {
-      // Known defect outside this slice (the sheet in packages/reader/src/components and the
-      // design-system sheet): the panel paints fully open for one frame, then slips ~24px out
-      // and back as its GSAP tween runs. Expected to fail until that is fixed; an unexpected
-      // pass means the follow-up landed and this mark should go.
-      test.fail();
-      await openReader(page);
-      await tap(page, 0.5, 0.5);
-      await chromeVisible(page);
-      await settle(page);
-      await startSampler(page);
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: 'Reader settings' })).toBeVisible();
-      await sheetAtRest(page);
-      expectSheetOpensWithoutFlash(await stopSampler(page), 'open');
-    });
-
-    test('Given reduced motion, When the chrome and panel animate, Then each resolves to its end state with no residual transform or visibility', async ({
-      page,
-      quickOnboarding,
-      mockMangaDex,
-    }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await openReader(page);
-      await startSampler(page);
-      await tap(page, 0.5, 0.5);
-      await chromeVisible(page);
-      await settle(page, 150);
-      const shown = await stopSampler(page);
-      // No in-between frame: once shown, the bar is fully there.
-      for (const frame of shown.filter((entry) => !entry.chromeHidden)) {
-        expect([frame.chromeOpacity, frame.chromeY, frame.chromeVisibility]).toEqual([
-          1,
-          0,
-          'visible',
-        ]);
-      }
-
-      const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-      await startSampler(page);
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      await expect(dialog).toBeVisible();
-      await settle(page, 150);
-      const open = await stopSampler(page);
-      for (const frame of open.filter((entry) => entry.sheet !== null)) {
-        expect(frame.sheet, 'reduced-motion sheet frame').toMatchObject({ x: 0, opacity: 1 });
-      }
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-
-      // Motion turned back on after a reduced-motion hide: the next show must
-      // still make the bar visible (no leftover `visibility: hidden`).
-      await startSampler(page);
-      await tap(page, 0.5, 0.4);
-      await chromeHidden(page);
-      await settle(page, 150);
-      const hidden = await stopSampler(page);
-      for (const frame of hidden.filter((entry) => entry.chromeHidden)) {
-        expect(frame.chromeOpacity, 'reduced-motion hidden frame').toBe(0);
-      }
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-      await startSampler(page);
-      // Away from the last tap: two taps at one spot would be a double-tap zoom.
-      await tap(page, 0.5, 0.6);
-      await chromeVisible(page);
-      await settle(page);
-      const reshown = await stopSampler(page);
-      expectChromeAtRest(reshown, 'show after reduced-motion hide');
-      await expect(page.getByRole('toolbar', { name: 'Reader controls' })).toBeVisible();
-    });
-
-    test('Given rapid next and previous tap-zone taps, When they settle, Then one page number is presented and progress matches', async ({
-      page,
-      quickOnboarding,
-      mockMangaDex,
-    }) => {
-      await openReader(page);
-      await tap(page, 0.5, 0.5);
-      await chromeVisible(page);
-      await settle(page);
-      await startSampler(page);
-      // Distinct heights keep each tap out of the double-tap slop, so every one
-      // is a page turn and none a zoom.
-      const heights = [0.3, 0.45, 0.6, 0.75, 0.35, 0.5];
-      for (const fy of heights) await tap(page, 0.9, fy);
-      for (const fy of [0.3, 0.5]) await tap(page, 0.1, fy);
-      const expected = 1 + heights.length - 2;
-      await expect(page.getByTestId('reader-page-number')).toHaveText(`${expected} / 37`);
-      await settle(page, 600);
-      const frames = await stopSampler(page);
-      expectCleanFrames(frames, 'rapid page taps');
-      const last = frames.at(-1)!;
-      expect(last.pageNumbers).toEqual([`${expected} / 37`]);
-      expect(frames.filter((frame) => frame.pageNumbers.length > 1)).toEqual([]);
-      // The rail (progress state) agrees with the presented number.
-      await expect(page.getByRole('slider', { name: 'Page slider' })).toHaveAttribute(
-        'aria-valuenow',
-        String(expected),
-      );
-      await expect(page.getByText(/\d+ \/ 37/)).toHaveCount(1);
-    });
+        await expect(page.getByText(/\d+ \/ 37/)).toHaveCount(1);
+      },
+    );
   });
 }
