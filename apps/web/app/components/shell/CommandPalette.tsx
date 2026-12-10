@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import {
@@ -177,9 +177,30 @@ export function CommandPalette() {
 
   // Opening must paint the panel in the same commit as `isOpen` flips true; an
   // effect would paint one frame without it (and would cascade a render).
-  if (isOpen && !rendered) {
+  if (isOpen && !rendered && isDesktop) {
     setRendered(true);
   }
+  // Narrowed to a phone layout, the palette is not drawn: its dialog goes at once, with no exit,
+  // so widening again cannot replay it.
+  if (!isDesktop && rendered) {
+    setRendered(false);
+  }
+
+  // The panel leaving while the layout is no longer desktop means the palette went with its
+  // trigger. Closing the request then keeps a hidden `isOpen` from popping the palette back
+  // when the window widens, and from eating the next Cmd+K on the phone (round-2 retest).
+  const attachPanel = useCallback(
+    (node: HTMLDivElement | null) => {
+      panelRef.current = node;
+      return () => {
+        panelRef.current = null;
+        if (runtime !== 'electron' && useLayoutStore.getState().deviceLayout !== 'desktop') {
+          useCommandPaletteStore.getState().close();
+        }
+      };
+    },
+    [runtime],
+  );
 
   useGSAP(
     () => {
@@ -235,7 +256,7 @@ export function CommandPalette() {
       backdropRef={backdropRef}
     >
       <Command
-        ref={panelRef}
+        ref={attachPanel}
         aria-label="Commands"
         query={query}
         onQueryChange={changeQuery}
