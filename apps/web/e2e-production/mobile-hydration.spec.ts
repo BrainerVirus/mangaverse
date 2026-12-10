@@ -85,6 +85,93 @@ test.describe('iPhone Safari hydration', () => {
   });
 });
 
+test.describe('iPhone install guidance sheet', () => {
+  test.use({
+    userAgent: IPHONE_UA,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('Given the iOS banner, When the steps sheet opens and closes, Then the banner settles once and Not now keeps it gone across routes', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await waitForShell(page);
+    const banner = page.getByText('Add MangaVerse to your Home Screen');
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole('button', { name: 'Add to Home Screen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add to Home Screen' });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(banner).toBeVisible();
+
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(banner).toHaveCount(0);
+    // Count banner frames from here: a client-side route change must not repaint it.
+    await page.evaluate(() => {
+      const w = window as unknown as { __bannerFrames: number };
+      w.__bannerFrames = 0;
+      const sample = () => {
+        if (document.body.textContent?.includes('Add MangaVerse to your Home Screen')) {
+          w.__bannerFrames += 1;
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await page.evaluate(() => {
+      history.pushState({}, '', '/settings');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page).toHaveURL(/\/settings/);
+    await page.waitForTimeout(800);
+    expect(
+      await page.evaluate(() => (window as unknown as { __bannerFrames: number }).__bannerFrames),
+    ).toBe(0);
+  });
+});
+
+test.describe('Chromium install prompt', () => {
+  test.use({ viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true });
+
+  test('Given the browser offers an install prompt, When it is dismissed and offered again, Then the banner stays dismissed for the launch', async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await waitForShell(page);
+
+    const offerPrompt = () =>
+      page.evaluate(() => {
+        const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+          prompt: () => Promise.resolve(),
+        });
+        dispatchEvent(event);
+      });
+
+    await offerPrompt();
+    const banner = page.getByText('Install MangaVerse');
+    await expect(banner).toBeVisible();
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(banner).toHaveCount(0);
+
+    await offerPrompt();
+    await page.waitForTimeout(500);
+    await expect(banner).toHaveCount(0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForShell(page);
+    await offerPrompt();
+    await page.waitForTimeout(500);
+    await expect(banner).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('desktop hydration', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

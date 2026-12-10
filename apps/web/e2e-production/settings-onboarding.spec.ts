@@ -119,6 +119,52 @@ test('Given an onboarded phone, When a replay advances a step and the app relaun
   expect(relaunch.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
 });
 
+test('Given a fresh phone, When setup is finished, Then the library paints with no welcome frame or bounce back into setup', async ({
+  page,
+}) => {
+  await installFrameSampler(page);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
+  for (let step = 0; step < 4; step += 1) await clickContinue(page);
+  const start = await frameCount(page);
+
+  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+  await expect(page.locator('main#main-content')).toBeVisible();
+  await page.waitForTimeout(1500);
+
+  const frames = await framesSince(page, start);
+  const afterLeave = frames.slice(frames.findIndex((frame) => frame.path === '/library'));
+  expect(afterLeave.filter((frame) => frame.welcomeOutsideSetup)).toEqual([]);
+  expect(afterLeave.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
+  expect(await onboardingCookie(page)).toBe('done');
+});
+
+test('Given an onboarded phone whose routing cookie is gone, When /library loads, Then the shell replaces the welcome once and never returns to it or setup', async ({
+  page,
+  durableOnboarding,
+}) => {
+  // Cookies blocked or cleared: the server cannot know setup finished, so it
+  // renders the welcome; the database must then settle on the app for good.
+  await page.context().clearCookies();
+  await installFrameSampler(page);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-onboarding-fallback]')).toHaveCount(0, { timeout: 30_000 });
+  await page.waitForTimeout(1500);
+
+  const frames = await framesSince(page, 0);
+  // The welcome may paint once, from the server, as one unbroken run of frames.
+  const welcomeRuns = frames.filter(
+    (frame, index) => frame.welcomeOutsideSetup && !frames[index - 1]?.welcomeOutsideSetup,
+  ).length;
+  expect(welcomeRuns).toBeLessThanOrEqual(1);
+  expect(frames.at(-1)?.welcomeOutsideSetup).toBe(false);
+  expect(frames.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
+  await expect(page).toHaveURL(/\/library/);
+  expect(await onboardingCookie(page)).toBe('done');
+});
+
 test('Given an onboarded phone mid-replay, When Skip is pressed, Then the library paints once with no welcome frame or bounce back', async ({
   page,
   durableOnboarding,
