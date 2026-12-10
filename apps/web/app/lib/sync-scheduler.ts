@@ -32,12 +32,25 @@ import { subscribeSyncSessionChanged } from './sync-session-signal.js';
  * scheduler clears its timer; signing in resumes it, so switching accounts cannot leave a
  * timer running against the previous session.
  */
+/**
+ * The web gateway's token read for one database handle. Exported for the
+ * early registration in `local-db-provider` (which cannot import this module
+ * eagerly); `startSyncScheduler` registers the same read directly once the
+ * deferred sync graph has loaded.
+ */
+export function readGatewayAccessFor(
+  db: LocalDataHandle,
+  config: NonNullable<ReturnType<typeof readSyncConfig>>,
+) {
+  return readGatewayAccess(db, config);
+}
+
 export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient): () => void {
   const config = readSyncConfig();
   if (config === null) return () => {};
 
   const useGateway = !hasDesktopBridge() && readGatewayConfig() !== null;
-  if (useGateway) connectGatewayAccess(() => readGatewayAccess(db, config));
+  if (useGateway) connectGatewayAccess(() => readGatewayAccessFor(db, config));
 
   const locks = lockManager();
   const scheduler = createSyncScheduler({

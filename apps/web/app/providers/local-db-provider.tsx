@@ -23,6 +23,9 @@ import {
   watchLocalDbForExternalChanges,
 } from '../lib/local-db.js';
 import { shouldRefetchAfterLocalDbChange } from '../lib/local-db-invalidation.js';
+import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
+import { readSyncConfig } from '../features/sync/config.js';
+import { connectGatewayAccess, readGatewayConfig } from '../lib/gateway-routing.js';
 import { localDataProbe } from '../lib/local-data-probe.js';
 import { setRouteDataDb } from '../lib/route-data.js';
 
@@ -124,6 +127,18 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
           stopRefreshQueue = startMangaRefreshQueue(handle, queryClient);
           // Route loaders warm a page's queries only against a database that is ready.
           setRouteDataDb(handle);
+          // Point the web gateway at this database immediately, before the sync
+          // graph loads: provider rails can fire (and 403) inside the import
+          // gap, and a token asked for before registration reads as signed
+          // out — the rail then settles direct-only. Registration is inert
+          // until asked; the loader lazy-loads the sync module on first use.
+          const gatewaySyncConfig = readSyncConfig();
+          if (gatewaySyncConfig !== null && !hasDesktopBridge() && readGatewayConfig() !== null) {
+            connectGatewayAccess(async () => {
+              const syncModule = await loadSyncScheduler();
+              return syncModule.readGatewayAccessFor(handle, gatewaySyncConfig);
+            });
+          }
           setValue((current) => ({ ...current, status: 'ready', db: handle, errorMessage: null }));
           // An already signed-in device syncs once the database is ready, and again when
           // the network returns; a signed-out device makes no request (spec S1/S2). The
@@ -156,6 +171,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
       stopDns?.();
       stopRefreshQueue?.();
       stopSyncScheduler?.();
+      connectGatewayAccess(undefined);
       setRouteDataDb(null);
     };
   }, [attempt, queryClient]);
