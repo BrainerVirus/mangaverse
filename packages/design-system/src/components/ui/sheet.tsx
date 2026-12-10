@@ -117,7 +117,9 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
             sideClasses[side],
             surface === 'glass' &&
-              'border-0 bg-transparent p-0 shadow-none data-open:animate-none data-closed:animate-none',
+              // GSAP drives this path: the duration utilities above leave a
+              // 300ms transition-all that would chase every tween frame.
+              'border-0 bg-transparent p-0 shadow-none transition-none data-open:animate-none data-closed:animate-none',
             className,
           )}
           // The modal attribute Radix emitted, kept explicit (the reader's

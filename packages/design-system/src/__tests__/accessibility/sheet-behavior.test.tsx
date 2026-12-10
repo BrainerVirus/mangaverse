@@ -317,7 +317,12 @@ describe('Sheet behavior parity', () => {
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Glass' });
-    expect(dialog).toHaveClass('data-open:animate-none', 'data-closed:animate-none', 'border-0');
+    expect(dialog).toHaveClass(
+      'data-open:animate-none',
+      'data-closed:animate-none',
+      'border-0',
+      'transition-none',
+    );
     const panel = dialog.querySelector('[data-glass-tier="thick"]');
     expect(panel).toHaveClass('rounded-none');
     expect(panel).not.toHaveClass('rounded-l-glass');

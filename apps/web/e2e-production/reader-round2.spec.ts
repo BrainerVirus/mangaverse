@@ -388,11 +388,6 @@ for (const { name: engineName, test: engineTest } of engines) {
     engineTest(
       'Given the settings panel, When it opens, Then its first frame is off-screen and it only slides in',
       async ({ page, quickOnboarding, mockMangaDex }) => {
-        // Known defect outside this slice (the sheet in packages/reader/src/components and the
-        // design-system sheet): the panel paints fully open for one frame, then slips ~24px out
-        // and back as its GSAP tween runs. Expected to fail until that is fixed; an unexpected
-        // pass means the follow-up landed and this mark should go.
-        engineTest.fail();
         await openReader(page);
         await tap(page, 0.5, 0.5);
         await chromeVisible(page);
