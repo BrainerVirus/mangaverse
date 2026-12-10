@@ -8,6 +8,7 @@ import type {
 import { notify } from '@app/design-system';
 import type { AppResult } from '@app/shared';
 import { failureMessage, feedback } from './app-feedback.js';
+import type { MergingSnapshotStore } from './browser-data-host/fallback-snapshot-merge.js';
 import type { BrowserDataHostClient } from './browser-data-host/index.js';
 import {
   loadBundledMigrations,
@@ -27,6 +28,8 @@ let hostPromise: Promise<AppDrizzleDb | null> | undefined;
 let hostClient: DataHostClient | null = null;
 /** The browser Worker data host once it mounted; `null` before or on the IndexedDB fallback. */
 let browserHostClient: BrowserDataHostClient | null = null;
+/** The fallback's snapshot store, which merges a concurrent tab's snapshot (FU13). */
+let fallbackStore: MergingSnapshotStore | null = null;
 let generation = 0;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -35,6 +38,7 @@ export function resetLocalDb(): void {
   dbPromise = undefined;
   hostPromise = undefined;
   hostClient = null;
+  fallbackStore = null;
   browserHostPromise = undefined;
   browserHostClient?.dispose();
   browserHostClient = null;
@@ -60,16 +64,21 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
           migrations,
           { openPersistentDatabase },
           { createIndexedDbPersistedBytesStore },
+          { createMergingSnapshotStore },
         ] = await Promise.all([
           loadSqlJs(),
           loadBundledMigrations(),
           import('@app/db/browser'),
           import('./persisted-bytes-idb.js'),
+          import('./browser-data-host/fallback-snapshot-merge.js'),
         ]);
 
+        // Another tab's newer snapshot is merged with this tab's rows instead of replacing them.
+        const store = createMergingSnapshotStore(createIndexedDbPersistedBytesStore(), SQL);
+        fallbackStore = store;
         return openPersistentDatabase({
           sqlModule: SQL,
-          store: createIndexedDbPersistedBytesStore(),
+          store,
           // Coalesced snapshot writes after every mutation; unload is a fallback,
           // not the only durability point.
           onMutation: () => {
@@ -345,10 +354,18 @@ async function flushOnce(): Promise<{ status: 'saved' | 'reloaded' }> {
   const session = await dbPromise;
   // A reset while this flush awaited replaces the session; skip the stale one.
   if (openedAt !== generation) return { status: 'saved' };
+  const seqAtStart = mutationSeq;
   const result = await session.flush();
   if (result.status === 'reloaded') {
     await session.syncFromStore();
     return { status: 'reloaded' };
+  }
+  // The write merged this tab's rows into another tab's newer snapshot: swap the merged copy
+  // in so this tab shows both. A write since the export waits for its own flush, which merges
+  // it the same way and reloads then.
+  if (fallbackStore?.needsReload() === true && mutationSeq === seqAtStart) {
+    await session.syncFromStore();
+    for (const listener of sessionListeners) listener({ kind: 'resync' });
   }
   // Ping other tabs; storage events do not fire in the writing tab.
   try {
@@ -394,6 +411,15 @@ async function syncLocalDbFromOtherTab(): Promise<AppDrizzleDb | null> {
   const session = await dbPromise;
   // A reset while this sync awaited closes the session; reviving it would leak
   // a live handle nothing owns.
+  if (openedAt !== generation) return null;
+  // Persist this tab's unflushed writes first: a sync replaces the working copy, so a write
+  // that has not reached the store yet would be dropped (FU13). The flush merges it into the
+  // other tab's snapshot.
+  let seq: number;
+  do {
+    seq = mutationSeq;
+    await flushCoordinator.request();
+  } while (seq !== mutationSeq);
   if (openedAt !== generation) return null;
   await session.syncFromStore();
   // Re-check: a reset can also land while syncFromStore was in flight.
