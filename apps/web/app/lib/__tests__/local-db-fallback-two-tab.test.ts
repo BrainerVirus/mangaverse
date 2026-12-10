@@ -3,6 +3,7 @@ import initSqlJs from 'sql.js';
 import type { PersistedBytesStore, PersistedSnapshot } from '@app/db/browser';
 import { mergeSnapshots } from '../browser-data-host/fallback-snapshot-merge.js';
 import { detectBrowserHostSupport } from '../browser-data-host/index.js';
+import type * as LocalDb from '../local-db.js';
 
 /**
  * FU13 / D11: two tabs on the IndexedDB fallback (no OPFS sync access, no Web Locks).
@@ -56,7 +57,7 @@ vi.mock('../local-db-bootstrap.js', () => ({
   resolveWasmAssetUrl: () => '',
 }));
 
-type LocalDbModule = typeof import('../local-db.js');
+type LocalDbModule = typeof LocalDb;
 
 interface Tab {
   readonly mod: LocalDbModule;
@@ -110,14 +111,16 @@ describe('local-db IndexedDB fallback with two tabs (FU13)', () => {
   beforeEach(() => {
     shared.snapshot = undefined;
     // Capability stubbing: no OPFS directory, no Web Locks, so every tab takes the fallback.
-    vi.stubGlobal('navigator', { ...globalThis.navigator, storage: {}, locks: undefined });
+    Object.defineProperty(navigator, 'storage', { value: {}, configurable: true });
+    Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
 
   afterEach(() => {
     for (const tab of tabs.splice(0)) tab.mod.resetLocalDb();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'storage');
+    Reflect.deleteProperty(navigator, 'locks');
   });
 
   it('Given the stubbed capabilities, Then the Worker host is not supported and the fallback runs', async () => {
