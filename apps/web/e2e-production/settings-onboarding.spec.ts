@@ -246,11 +246,12 @@ interface WizardFrame {
   headings: string[];
   headingInView: boolean;
   footerBottom: number;
+  footerTop: number;
   footerOffset: number;
+  contentBottom: number;
+  footerFullyInView: boolean;
   opaque: boolean;
   scrollTop: number;
-  scrollportBottom: number;
-  footerTop: number;
   buttonsHit: boolean;
 }
 
@@ -264,6 +265,12 @@ function wizardSection(page: Page) {
   return page.getByRole('region', { name: 'Onboarding', exact: true });
 }
 
+/**
+ * The shell's `main` is the page scroller, so the in-flow notices scroll away
+ * and the column keeps its top fade. The step content and the footer are
+ * siblings in that scroller: the footer must follow the content (never pin over
+ * it) and stay solid and reachable where it is visible.
+ */
 async function startWizardFrames(page: Page) {
   await wizardSection(page).evaluate((wizard) => {
     const color = document.createElement('canvas').getContext('2d')!;
@@ -293,8 +300,10 @@ async function startWizardFrames(page: Page) {
       );
       const heading = wizard.querySelector('h1');
       const footer = wizard.querySelector('footer');
+      const content = wizard.querySelector('[data-onboarding-step-content]');
       const buttons = [...(footer?.querySelectorAll('button') ?? [])];
       const footerBox = footer?.getBoundingClientRect();
+      const contentBox = content?.getBoundingClientRect();
       const primaryNav = document
         .querySelector('[data-mobile-bottom-nav]')
         ?.getBoundingClientRect();
@@ -304,6 +313,8 @@ async function startWizardFrames(page: Page) {
       }
       const scrollBox = scrollport?.getBoundingClientRect();
       const headingBox = headings[0]?.getBoundingClientRect();
+      const footerFullyInView =
+        footerBox !== undefined && footerBox.top >= 0 && footerBox.bottom <= innerHeight;
       frames.push({
         headings: headings.map((node) => node.textContent.trim()),
         headingInView:
@@ -312,12 +323,14 @@ async function startWizardFrames(page: Page) {
           headingBox.top >= scrollBox.top - 1 &&
           headingBox.bottom <= scrollBox.bottom + 1,
         footerBottom: footerBox?.bottom ?? -1,
+        footerTop: footerBox?.top ?? -1,
         footerOffset: (primaryNav?.top ?? innerHeight) - (footerBox?.bottom ?? -1),
+        contentBottom: contentBox?.bottom ?? -1,
+        footerFullyInView,
         opaque: footer !== null && paintedOpacity(footer) === 1 && alpha(footer) === 255,
         scrollTop: scrollport?.scrollTop ?? -1,
-        scrollportBottom: scrollBox?.bottom ?? -1,
-        footerTop: footerBox?.top ?? -1,
         buttonsHit:
+          footerFullyInView &&
           buttons.length > 0 &&
           buttons.every((button) => {
             const { x, y, width, height } = button.getBoundingClientRect();
@@ -368,7 +381,7 @@ async function openWizard(page: Page) {
 }
 
 for (const step of ['Welcome to MangaVerse', 'Choose your look']) {
-  test(`Given ${step} on a short phone, When scrolling down and up, Then its solid footer stays pinned and clear of step content`, async ({
+  test(`Given ${step} on a short phone, When scrolling down and up, Then step content never goes under the solid footer and the footer clears the tab bar`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 393, height: 520 });
@@ -394,18 +407,32 @@ for (const step of ['Welcome to MangaVerse', 'Choose your look']) {
       contentType: 'application/json',
     });
 
+    const top = frames.filter((frame) => frame.scrollTop === 0).at(-1)!;
+    const bottom = frames.reduce((a, b) => (b.scrollTop > a.scrollTop ? b : a));
+    expect(top).toBeDefined();
     expect(new Set(frames.map((frame) => frame.scrollTop)).size).toBeGreaterThanOrEqual(3);
+    // The footer is the last sibling in the flow, so its top always follows the
+    // step content's bottom. A pinned (sticky) footer leaves content painted
+    // behind it and is exactly the overlap this suite guards against.
     expect(
-      frames.filter(
-        (frame) =>
-          !frame.opaque ||
-          !frame.buttonsHit ||
-          Math.abs(frame.footerBottom - frames[0]!.footerBottom) > 1 ||
-          frame.footerOffset < -1 ||
-          frame.scrollportBottom > frame.footerTop + 1,
-      ),
-      'frames with a moving, overlapping, transparent or obstructed footer',
+      frames.filter((frame) => frame.contentBottom > frame.footerTop + 1),
+      'frames with step content under the footer',
     ).toEqual([]);
+    expect(
+      frames.filter((frame) => !frame.opaque),
+      'frames with a transparent footer',
+    ).toEqual([]);
+    expect(
+      frames.filter((frame) => frame.footerFullyInView && !frame.buttonsHit),
+      'frames with an obstructed footer button',
+    ).toEqual([]);
+    // A short step still ends at the bottom of the page: scroll to the end and
+    // the footer is fully visible, above the primary tab bar.
+    expect(bottom.footerFullyInView, 'footer reachable at the end of the scroll').toBe(true);
+    expect(bottom.footerOffset, 'footer bottom vs tab bar top').toBeGreaterThanOrEqual(-1);
+    // The footer travels with the content rather than staying pinned to the
+    // viewport while the step scrolls beneath it.
+    expect(bottom.footerTop, 'footer scrolls with the step content').toBeLessThan(top.footerTop);
   });
 }
 

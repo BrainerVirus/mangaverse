@@ -15,7 +15,7 @@ import {
   PageContainer,
 } from '@app/design-system';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import {
   getThemePreset,
   resolveEffectiveDark,
@@ -414,6 +414,7 @@ function OnboardingStepNav({
 
 function OnboardingFrame({
   step,
+  sectionRef,
   progress,
   skip,
   back,
@@ -421,6 +422,7 @@ function OnboardingFrame({
   children,
 }: {
   step: OnboardingStepId;
+  sectionRef: RefObject<HTMLElement | null>;
   progress?: ReturnType<typeof getOnboardingProgress>;
   skip: ReactNode;
   back?: ReactNode;
@@ -428,14 +430,16 @@ function OnboardingFrame({
   children: ReactNode;
 }) {
   return (
-    // Only while this wizard is the outlet: size the route to the space left
-    // by shell notices and the shell's safe-area/tab-bar padding. Scroll the
-    // step, not the shell; the footer is its sibling, with nothing behind it.
-    <PageContainer
-      variant="read"
-      className="flex h-full flex-col [main:has(>div>&)]:flex [main:has(>div>&)]:flex-col [main:has(>div>&)]:overflow-hidden [main:has(>div>&)::before]:hidden [main>div:has(>&)]:min-h-0 [main>div:has(>&)]:flex-1"
-    >
-      <section aria-label="Onboarding" className="flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+    // The shell's main stays the page scroller: the in-flow notices must scroll
+    // away and the column's top fade must keep working on a phone. The footer is
+    // a sibling after the step content, so it can never paint over it; the
+    // container fills the viewport so a short step still ends at the bottom.
+    <PageContainer variant="read" className="flex min-h-full flex-col">
+      <section
+        ref={sectionRef}
+        aria-label="Onboarding"
+        className="flex w-full max-w-2xl flex-1 flex-col"
+      >
         <div className="mb-8 flex shrink-0 items-center justify-between gap-3">
           <OnboardingStepNav
             currentStep={progress === undefined ? undefined : step}
@@ -444,21 +448,15 @@ function OnboardingFrame({
           {skip}
         </div>
 
-        {/* Replace the whole scrollport in the same commit as its heading.
-            The new step starts at the top and never fades in from blank. */}
-        <section
-          key={step}
-          className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-          aria-labelledby={`onboarding-step-${step}`}
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Safari needs a tab stop to scroll the welcome content by keyboard.
-          tabIndex={0}
-        >
-          <div className="flex flex-col gap-6 pb-6">{children}</div>
-        </section>
+        {/* Replace the step in the same commit as its heading: the new step
+            starts at the top and never fades in from blank or double-paints. */}
+        <div key={step} data-onboarding-step-content className="flex flex-col gap-6 pb-8">
+          {children}
+        </div>
 
         <footer
           data-no-bottom-fade
-          className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-4"
+          className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-4"
         >
           {back}
           <div className="ml-auto flex flex-wrap justify-end gap-2">{actions}</div>
@@ -485,10 +483,22 @@ export function OnboardingPage({
   onInstallProvider,
   onFinish,
 }: OnboardingPageProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  // A step swap must show the new heading at the top instead of leaving the
+  // page scrolled to the previous step's end; the shell owns the scroller.
+  const keepStepAtTop = () => {
+    const section = sectionRef.current;
+    // jsdom (unit tests) does not implement scrolling; the browser shell does.
+    if (section !== null && 'scrollIntoView' in section) {
+      section.scrollIntoView({ block: 'start' });
+    }
+  };
+
   if (isLoading) {
     return (
       <OnboardingFrame
         step="welcome"
+        sectionRef={sectionRef}
         skip={
           <Button type="button" variant="ghost" disabled>
             Skip setup
@@ -531,6 +541,7 @@ export function OnboardingPage({
   return (
     <OnboardingFrame
       step={state.currentStep}
+      sectionRef={sectionRef}
       progress={progress}
       skip={
         !isOnboardingFinished(state) && (
@@ -546,7 +557,10 @@ export function OnboardingPage({
             variant="outline"
             className="min-h-11"
             disabled={isSaving}
-            onClick={onBack}
+            onClick={() => {
+              keepStepAtTop();
+              onBack();
+            }}
           >
             Back
           </Button>
@@ -574,7 +588,15 @@ export function OnboardingPage({
             </Button>
           </>
         ) : (
-          <Button type="button" className="min-h-11" disabled={isSaving} onClick={onNext}>
+          <Button
+            type="button"
+            className="min-h-11"
+            disabled={isSaving}
+            onClick={() => {
+              keepStepAtTop();
+              onNext();
+            }}
+          >
             Continue
           </Button>
         )
