@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import initSqlJs from 'sql.js';
 import type { PersistedBytesStore, PersistedSnapshot } from '@app/db/browser';
+import { mergeSnapshots } from '../browser-data-host/fallback-snapshot-merge.js';
 import { detectBrowserHostSupport } from '../browser-data-host/index.js';
 
 /**
@@ -183,6 +184,26 @@ describe('local-db IndexedDB fallback with two tabs (FU13)', () => {
     expect(body[0]?.values[0]?.[0]).toBe('v1');
   });
 
+  it('Given two tabs, When both edit the same row, Then the later updated_at wins whichever tab flushes last', async () => {
+    const seed = await openTab();
+    await seed.run("INSERT INTO notes (id, body, updated_at) VALUES ('n', 'v0', '2026-01-01')");
+    await settle();
+
+    const a = await openTab();
+    const b = await openTab();
+    await a.run("UPDATE notes SET body = 'later', updated_at = '2026-03-01' WHERE id = 'n'");
+    await b.run("UPDATE notes SET body = 'earlier', updated_at = '2026-02-01' WHERE id = 'n'");
+    await a.mod.flushLocalDb();
+    await b.mod.flushLocalDb();
+    await settle();
+
+    const fresh = await openTab();
+    const body = (await fresh.mod.getLocalDbSession()).raw.exec(
+      "SELECT body FROM notes WHERE id = 'n'",
+    );
+    expect(body[0]?.values[0]?.[0]).toBe('later');
+  });
+
   it('Given one tab, When it writes and flushes alone, Then the snapshot is written once per flush with no merge', async () => {
     const a = await openTab();
     await a.run("INSERT INTO notes (id, body) VALUES ('solo', 's')");
@@ -191,5 +212,52 @@ describe('local-db IndexedDB fallback with two tabs (FU13)', () => {
     await settle();
     expect(shared.snapshot?.version).toBe(2);
     expect(await reloadedIds()).toEqual(['solo', 'solo-2']);
+  });
+});
+
+describe('mergeSnapshots', () => {
+  const schema =
+    'CREATE TABLE notes (id TEXT PRIMARY KEY, body TEXT NOT NULL);' +
+    'CREATE TABLE note_tags (note_id TEXT NOT NULL REFERENCES notes(id), tag TEXT NOT NULL, PRIMARY KEY (note_id, tag));';
+
+  async function snapshot(statements: string): Promise<Uint8Array> {
+    const SQL = await initSqlJs();
+    const db = new SQL.Database();
+    db.exec(schema + statements);
+    const bytes = db.export();
+    db.close();
+    return bytes;
+  }
+
+  it('Given a schema the other tab does not have, Then it refuses to merge', async () => {
+    const SQL = await initSqlJs();
+    const base = await snapshot('');
+    const local = await snapshot("INSERT INTO notes VALUES ('a', 'x');");
+    const drifted = new SQL.Database();
+    drifted.exec(`${schema}CREATE TABLE extra (id TEXT PRIMARY KEY);`);
+    const remote = drifted.export();
+    drifted.close();
+    expect(await mergeSnapshots(SQL, base, local, remote)).toBeNull();
+  });
+
+  it('Given a local child row whose parent the other tab deleted, Then it refuses to merge rather than orphan it', async () => {
+    const SQL = await initSqlJs();
+    const base = await snapshot("INSERT INTO notes VALUES ('p', 'x');");
+    const local = await snapshot(
+      "INSERT INTO notes VALUES ('p', 'x'); INSERT INTO note_tags VALUES ('p', 't');",
+    );
+    const remote = await snapshot('');
+    expect(await mergeSnapshots(SQL, base, local, remote)).toBeNull();
+  });
+
+  it('Given no base (nothing was stored when the tab opened), Then every local row is added to the other snapshot', async () => {
+    const SQL = await initSqlJs();
+    const local = await snapshot("INSERT INTO notes VALUES ('a', 'x');");
+    const remote = await snapshot("INSERT INTO notes VALUES ('b', 'y');");
+    const merged = await mergeSnapshots(SQL, null, local, remote);
+    expect(merged).not.toBeNull();
+    const db = new SQL.Database(merged!);
+    expect(db.exec('SELECT id FROM notes ORDER BY id')[0]?.values).toEqual([['a'], ['b']]);
+    db.close();
   });
 });
