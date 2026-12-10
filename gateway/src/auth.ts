@@ -8,10 +8,13 @@
  * The provisioned-account gate is enforced server-side by the marker existing: a
  * verified token must also read its own `sync.accounts` row through PostgREST with
  * that same token. RLS returns only the caller's row, so an empty result means the
- * account was never provisioned. PostgREST checks only the token's signature and
- * expiry, not whether the user still exists, and `sync.accounts` has no foreign key
- * to `auth.users`: a deleted user's token keeps passing until it expires unless the
- * user is on the KV `disabled-users` list (#500).
+ * account was never provisioned or has been deleted. PostgREST checks only the
+ * token's signature and expiry, but deleting an auth user fires the
+ * `sync_purge_deleted_user` trigger (migration 20261209220000), which removes the
+ * marker in the same transaction, so the deleted user's still-unexpired token gets
+ * `403 not_invited` here. An isolate that admitted the user keeps its cached marker
+ * read for up to `ACCOUNT_CACHE_MS` (30 s); list the user in KV `disabled-users`
+ * before deleting it for an immediate cut (#500, FU11).
  *
  * Disabled users: a banned account keeps a validly signed token until it
  * expires (the JWT layer cannot see the ban), and the anon key cannot read the

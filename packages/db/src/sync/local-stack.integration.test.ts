@@ -29,7 +29,7 @@ import {
 } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
 import { enqueueRecordUpsert, readSyncState, setSyncSession } from './local-state.js';
-import { createSupabaseSyncTransport } from './transport.js';
+import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
 import type { SyncTransport } from './types.js';
 import { chapters, libraryEntries, mangaIdentities } from '../schema.js';
 import { toChapterId, toProviderMappingId } from '@app/shared';
@@ -301,10 +301,12 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     await addLibraryEntry(a.db, { mangaId, status: 'reading' });
     await engineA.syncNow();
 
-    // The other user's own pull is empty; RLS scopes records to auth.uid().
-    const otherPull = await transportFor(readStack(), otherUser).pull({ cursor: 0, limit: 100 });
-    expect(otherPull.records).toEqual([]);
-    expect(otherPull.setting_fields).toEqual([]);
+    // The other user has no sync.accounts marker, so pull refuses it outright (42501,
+    // PostgREST 403) instead of returning an empty page (FU11).
+    const otherPull = transportFor(readStack(), otherUser).pull({ cursor: 0, limit: 100 });
+    await expect(otherPull).rejects.toBeInstanceOf(SyncRequestError);
+    await expect(otherPull).rejects.toMatchObject({ status: 403 });
+    await expect(otherPull).rejects.toThrow(/sync account unavailable/);
   }, 30_000);
 
   it('breaks an equal-HLC tie by device id and converges on the real server', async () => {

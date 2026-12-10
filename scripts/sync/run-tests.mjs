@@ -5,7 +5,8 @@
 //
 // psql is not required on the host: each test file is piped into the database
 // container. A file fails when psql exits non-zero or any TAP line starts with
-// `not ok`. The script then runs the auth-level signup check.
+// `not ok`. The script then runs the auth-level signup check, the PostgREST probe and
+// the live offboarding proof (throwaway users, deleted again).
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
@@ -124,6 +125,18 @@ if (process.exitCode !== 1) {
   console.log("\n# PostgREST: sync.pull");
   try {
     execFileSync(process.execPath, [join(repoRoot, "scripts", "sync", "postgrest-rpc.mjs")], {
+      stdio: "inherit",
+      cwd: repoRoot,
+    });
+  } catch {
+    process.exitCode = 1;
+  }
+}
+
+if (process.exitCode !== 1) {
+  console.log("\n# offboarding: deleted auth user");
+  try {
+    execFileSync(process.execPath, [join(repoRoot, "scripts", "sync", "offboarding.mjs")], {
       stdio: "inherit",
       cwd: repoRoot,
     });
