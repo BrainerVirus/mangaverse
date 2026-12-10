@@ -29,10 +29,14 @@ export function dismissUpdate(): void {
   emit();
 }
 
+function isReading(): boolean {
+  return /^\/reader(?:\/|$)/.test(window.location.pathname);
+}
+
 /** Activates the parked worker, then reloads once it controls this page. */
 export function applyUpdate(): void {
   if (waiting === null || getUpdateState() !== 'waiting') return;
-  if (/^\/reader(?:\/|$)/.test(window.location.pathname)) return;
+  if (isReading()) return;
   const target = waiting;
   const channel = new MessageChannel();
   const worker = navigator.serviceWorker;
@@ -98,6 +102,11 @@ export function registerServiceWorker(): void {
   if ((window as { mangaversePlatform?: unknown }).mangaversePlatform !== undefined) return;
 
   const worker = navigator.serviceWorker;
+  worker.addEventListener('message', (event) => {
+    if (event.data?.type === 'CHECK_READER') {
+      event.ports[0]?.postMessage(isReading());
+    }
+  });
   void worker
     .getRegistration('/')
     .then((existing) => {

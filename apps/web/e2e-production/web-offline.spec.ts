@@ -238,9 +238,12 @@ test('Given the app loaded once, When it reloads offline, Then the shell and lib
 test('Given a downloaded chapter, When it is reopened offline after a reload, Then every page renders', async ({
   page,
   context,
-  quickOnboarding,
+  durableOnboarding,
   mockMangaDex,
 }) => {
+  // Warm the default shell route as well as the explicitly opened manga/reader.
+  await warmShell(page, '/library');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await warmShell(page, `/manga/${MANGADEX_APP_MANGA_ID}`);
   const chapter = page.getByRole('button', { name: CHAPTER_BUTTON });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
@@ -268,15 +271,15 @@ test('Given a downloaded chapter, When it is reopened offline after a reload, Th
   // reload can load it. A route never visited has no cached chunk.
   await chapter.click({ force: true });
   await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37', { timeout: 30_000 });
-  await page.goBack();
-  await expect(chapter).toBeVisible({ timeout: 20_000 });
+  const readerUrl = page.url();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37', { timeout: 30_000 });
 
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 
-  await expect(page.getByRole('button', { name: CHAPTER_BUTTON })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: CHAPTER_BUTTON }).click({ force: true });
+  await expect(page).toHaveURL(readerUrl);
   await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37', { timeout: 30_000 });
   const image = page.getByTestId('reader-surface').locator('img').first();
   await expect

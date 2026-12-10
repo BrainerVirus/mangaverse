@@ -34,17 +34,37 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function isReading(client) {
+  // WindowClient.url is the document URL, not necessarily the current SPA route.
+  // Unknown clients (older bundles, suspended tabs) cannot confirm it is safe.
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => finish(true), 1000);
+    function finish(reading) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(reading);
+    }
+    channel.port1.onmessage = (event) => finish(event.data !== false);
+    client.postMessage({ type: "CHECK_READER" }, [channel.port2]);
+  }).catch(() => true);
+}
+
 self.addEventListener("message", (event) => {
-  if (event.data?.type !== "SKIP_WAITING") return;
+  if (event.data?.type !== "SKIP_WAITING" || event.source?.type !== "window") return;
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      // skipWaiting changes the controller of all open clients, not only the
-      // one that clicked. Keep the update parked while another tab is reading.
-      if (windows.some((client) => /^\/reader(?:\/|$)/.test(new URL(client.url).pathname))) {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      // skipWaiting changes all controllers. The requester has already checked
+      // its own route; ask the other top-level tabs about their live SPA route.
+      const otherTabs = windows.filter(
+        (client) => client.id !== event.source.id && client.frameType !== "nested",
+      );
+      const reading = await Promise.all(otherTabs.map(isReading));
+      if (reading.some(Boolean)) {
         event.ports[0]?.postMessage({ type: "UPDATE_DEFERRED" });
-        return undefined;
+        return;
       }
-      return self.skipWaiting();
+      await self.skipWaiting();
     }),
   );
 });
