@@ -1,4 +1,4 @@
-import { createLazyFileRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
 import { SETTINGS_NAV_SECTIONS, SettingsIndexPage } from '@/features/settings';
 
 export const Route = createLazyFileRoute('/settings')({
@@ -7,10 +7,11 @@ export const Route = createLazyFileRoute('/settings')({
 
 function SettingsRoute() {
   const navigate = useNavigate();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isIndex = pathname === '/settings' || pathname === '/settings/';
+  // The matches on screen, not the URL: the URL moves when a navigation starts, and reading it
+  // here swapped the hub for an empty outlet (a blank frame) until the next page committed.
+  const hasChildPage = useChildMatches({ select: (matches) => matches.length > 0 });
 
-  if (!isIndex) {
+  if (hasChildPage) {
     return <Outlet />;
   }
 

@@ -1,4 +1,4 @@
-import { createLazyFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { createLazyFileRoute, Link, Outlet, useChildMatches } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import {
   Card,
@@ -19,10 +19,11 @@ const ADVANCED_TOOLS = SETTINGS_NAV_SECTIONS.filter((section) => section.title =
   .filter((item) => item.to !== '/advanced');
 
 function AdvancedRoute() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isIndex = pathname === '/advanced' || pathname === '/advanced/';
+  // The matches on screen, not the URL: the URL moves when a navigation starts, and reading it
+  // here swapped the hub for an empty outlet (a blank frame) until the next page committed.
+  const hasChildPage = useChildMatches({ select: (matches) => matches.length > 0 });
 
-  if (!isIndex) {
+  if (hasChildPage) {
     return <Outlet />;
   }
 

@@ -1,4 +1,4 @@
-import { createLazyFileRoute, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -301,9 +301,9 @@ export const Route = createLazyFileRoute('/extensions')({
 function ExtensionsRoute() {
   const navigate = useNavigate({ from: '/extensions' });
   const search = Route.useSearch();
-  const isExtensionsIndex = useLocation({
-    select: (location) => location.pathname === '/extensions',
-  });
+  // The matches on screen, not the URL: the URL moves when a navigation starts, and reading it
+  // here swapped the list for an empty outlet (a blank frame) until the next page committed.
+  const isExtensionsIndex = useChildMatches({ select: (matches) => matches.length === 0 });
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
