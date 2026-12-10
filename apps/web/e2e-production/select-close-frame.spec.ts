@@ -198,10 +198,9 @@ async function openSearchFilters(page: Page) {
 async function openReadingStep(page: Page) {
   await page.goto('/onboarding');
   const direction = page.getByRole('combobox', { name: 'Reading direction' });
-  for (let step = 0; step < 4 && !(await direction.isVisible()); step += 1) {
-    await clickContinue(page);
-    await page.waitForTimeout(400);
-  }
+  // Welcome, then theme, then the reading defaults.
+  await clickContinue(page);
+  await clickContinue(page);
   await expect(direction).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('combobox', { name: 'Page layout' })).toBeVisible();
   await page.waitForTimeout(500);
@@ -217,15 +216,13 @@ type Engine = 'webkit' | 'chromium';
 const engineTest = test.extend<{ engine: Engine }>({
   engine: ['chromium', { option: true }],
   page: async ({ engine, playwright, baseURL }, use) => {
-    const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 14 Pro'];
-    const { defaultBrowserType: _chromium, ...pixel } = devices['Pixel 7'];
     const browser = await playwright[engine].launch();
     const context = await browser.newContext({
       ...(engine === 'webkit'
         ? // As the webkit-mobile project: Playwright WebKit routes provider fetches
           // through the service worker, where `page.route` does not see them.
-          { ...iphone, serviceWorkers: 'block' as const }
-        : pixel),
+          { ...devices['iPhone 14 Pro'], serviceWorkers: 'block' as const }
+        : devices['Pixel 7']),
       ...(baseURL === undefined ? {} : { baseURL }),
     });
     const page = await context.newPage();
@@ -246,37 +243,37 @@ for (const { name: engineName, engine } of ENGINES) {
 
     for (const name of ['Sort results', 'Content rating']) {
       for (const [how, dismiss] of DISMISSALS) {
-        engineTest(`Given the Search ${name} select open, When it is closed by ${how}, Then it exits once with no reopen frame and the next tap opens it once`, async ({
-          page,
-          quickOnboarding,
-          mockMangaDex,
-        }, testInfo) => {
-          await openSearchFilters(page);
-          const { frames } = await closeOnce(page, name, dismiss);
-          await testInfo.attach('close-frames.json', {
-            body: JSON.stringify(frames, null, 1),
-            contentType: 'application/json',
-          });
-          expectSingleExit(frames);
-          await expectNextTapOpensOnce(page, name);
-        });
+        engineTest(
+          `Given the Search ${name} select open, When it is closed by ${how}, Then it exits once with no reopen frame and the next tap opens it once`,
+          async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+            await openSearchFilters(page);
+            const { frames } = await closeOnce(page, name, dismiss);
+            await testInfo.attach('close-frames.json', {
+              body: JSON.stringify(frames, null, 1),
+              contentType: 'application/json',
+            });
+            expectSingleExit(frames);
+            await expectNextTapOpensOnce(page, name);
+          },
+        );
       }
     }
 
     for (const name of ['Reading direction', 'Page layout']) {
       for (const [how, dismiss] of DISMISSALS) {
-        engineTest(`Given the onboarding ${name} select open, When it is closed by ${how}, Then it exits once with no reopen frame and the next tap opens it once`, async ({
-          page,
-        }, testInfo) => {
-          await openReadingStep(page);
-          const { frames } = await closeOnce(page, name, dismiss);
-          await testInfo.attach('close-frames.json', {
-            body: JSON.stringify(frames, null, 1),
-            contentType: 'application/json',
-          });
-          expectSingleExit(frames);
-          await expectNextTapOpensOnce(page, name);
-        });
+        engineTest(
+          `Given the onboarding ${name} select open, When it is closed by ${how}, Then it exits once with no reopen frame and the next tap opens it once`,
+          async ({ page }, testInfo) => {
+            await openReadingStep(page);
+            const { frames } = await closeOnce(page, name, dismiss);
+            await testInfo.attach('close-frames.json', {
+              body: JSON.stringify(frames, null, 1),
+              contentType: 'application/json',
+            });
+            expectSingleExit(frames);
+            await expectNextTapOpensOnce(page, name);
+          },
+        );
       }
     }
   });
