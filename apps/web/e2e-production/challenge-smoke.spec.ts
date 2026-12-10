@@ -57,6 +57,7 @@ async function failProviderSignedOut(page: Page, calls: { count: number }) {
 
 async function walkOnboarding(page: Page): Promise<void> {
   await page.goto('/');
+  await page.getByRole('link', { name: 'Start reading locally' }).click();
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

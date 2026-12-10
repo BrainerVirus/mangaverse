@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isRedirect } from '@tanstack/react-router';
+import { detectElectronCapabilities } from '@app/platform';
 import { getRouter } from '../router.js';
 import { routeTree } from '../routeTree.gen.js';
 import { Route as IndexRoute } from '../routes/index.js';
@@ -65,10 +66,16 @@ describe('router', () => {
     }
   });
 
-  it('redirects / to /discover before the landing document renders', () => {
+  it('keeps the web document at / so the landing entry can paint', () => {
+    expect(() => IndexRoute.options.beforeLoad?.({ context: {} } as never)).not.toThrow();
+  });
+
+  it('redirects the Electron renderer from / to /discover before the page renders', () => {
     let thrown: unknown;
     try {
-      IndexRoute.options.beforeLoad?.({} as never);
+      IndexRoute.options.beforeLoad?.({
+        context: { platformDetectFn: detectElectronCapabilities },
+      } as never);
     } catch (error) {
       thrown = error;
     }

@@ -7,6 +7,9 @@ import {
   isOnboardingFinished,
   onboardingQueryKeys,
 } from '@/features/onboarding/index.js';
+import { readSyncConfig } from '@/features/sync/config.js';
+import { syncQueryKeys } from '@/features/sync/query-keys.js';
+import { loadSyncOverview } from '@/features/sync/status.js';
 
 import { localDataProbe } from '../lib/local-data-probe.js';
 import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-cookie.js';
@@ -18,14 +21,22 @@ interface OnboardingGateProps {
   readonly fallback: ReactNode;
   /** Routing hint from the request cookie; `null` when absent or unreadable. */
   readonly initialCookie: OnboardingCookie | null;
+  /** Standalone web entry at `/`, not used for desktop or any deep link. */
+  readonly landing?: ReactNode;
 }
 
-export function OnboardingGate({ children, fallback, initialCookie }: OnboardingGateProps) {
+export function OnboardingGate({
+  children,
+  fallback,
+  initialCookie,
+  landing,
+}: OnboardingGateProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const isOnboardingRoute = location.pathname.startsWith('/onboarding');
+  const isLandingRoute = landing !== undefined;
 
   const onboardingQuery = useQuery({
     queryKey: onboardingQueryKeys.state(),
@@ -44,6 +55,12 @@ export function OnboardingGate({ children, fallback, initialCookie }: Onboarding
 
   const dbAnswered = dbStatus === 'ready' && onboardingQuery.data !== undefined;
   const dbFinished = dbAnswered && isOnboardingFinished(onboardingQuery.data);
+  const sessionQuery = useQuery({
+    queryKey: syncQueryKeys.overview(),
+    queryFn: () => loadSyncOverview(db, readSyncConfig() !== null),
+    enabled: isLandingRoute && dbStatus === 'ready' && db !== null && !dbFinished,
+  });
+  const offerLanding = isLandingRoute && sessionQuery.data?.signedIn !== true;
   // Before the database answers, the cookie decides the first paint. After it
   // answers, the database is authoritative and a mismatch is corrected in place.
   const showWelcome = !isOnboardingRoute && (dbAnswered ? !dbFinished : initialCookie !== 'done');
@@ -79,25 +96,33 @@ export function OnboardingGate({ children, fallback, initialCookie }: Onboarding
       }
       if (dbFinishedSeenRef.current) return;
       if (isOnboardingRoute) return;
+      if (offerLanding) return;
       void navigate({ to: '/onboarding', replace: true });
       return;
     }
 
     // No stored snapshot: setup cannot have been completed on this browser.
     // Never once the database has answered finished this session.
-    if (!dbFinishedSeenRef.current && !isOnboardingRoute && localDataQuery.data === false) {
+    if (
+      !isLandingRoute &&
+      !dbFinishedSeenRef.current &&
+      !isOnboardingRoute &&
+      localDataQuery.data === false
+    ) {
       probeRedirectFromRef.current = location.pathname;
       writeOnboardingCookie('setup');
       void navigate({ to: '/onboarding', replace: true });
     }
   }, [
     dbStatus,
+    isLandingRoute,
     isOnboardingRoute,
     localDataQuery.data,
     location.pathname,
     navigate,
     onboardingQuery.data,
+    offerLanding,
   ]);
 
-  return showWelcome ? fallback : children;
+  return showWelcome ? (offerLanding ? landing : fallback) : children;
 }

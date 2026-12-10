@@ -61,6 +61,7 @@ test.describe('SEC-WEB-1 web security headers', () => {
     // Walk onboarding with the listener already installed so the first page load,
     // the theme-boot script and hydration are measured too.
     await page.goto('/');
+    await page.getByRole('link', { name: 'Start reading locally' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
       timeout: 30_000,
     });
