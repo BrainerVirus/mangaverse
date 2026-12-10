@@ -103,11 +103,6 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
 
   const tabB = await context.newPage();
   await tabB.goto('/settings/app');
-  // The theme bridge drops the write while the database is still opening, so
-  // wait for tab B's host to be ready before clicking — visibility alone can
-  // precede readiness by seconds on a contended runner, and a dropped write
-  // leaves the commit ping unchanged forever.
-  await expect.poll(() => hostMode(tabB), { timeout: 20_000 }).not.toBeUndefined();
   // A theme write changes no preview key (unlike the content-gate setting), so any
   // preview request after it can only come from the change notification.
   const theme = tabB.getByRole('button', { name: 'Toggle theme' });
@@ -167,10 +162,6 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     });
     await tabB.setViewportSize({ width: 1280, height: 800 });
     await tabB.goto('/settings/app');
-    // Same readiness gate as the Worker-host case above: on the fallback the
-    // ready signal is the durable snapshot ping moving once, so wait for the
-    // first ping before clicking (a click during DB open drops the write).
-    await expect.poll(() => currentPing(tabB), { timeout: 20_000 }).not.toBeNull();
     const theme = tabB.getByRole('button', { name: 'Toggle theme' });
     await expect(theme).toBeVisible({ timeout: 20_000 });
     const writeFromTabB = async () => {
