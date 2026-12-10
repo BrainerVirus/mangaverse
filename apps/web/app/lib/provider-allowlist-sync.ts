@@ -97,7 +97,7 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       snapshot.push({
         providerId: String(entry.manifest.id),
         domains,
-        // Only an owner-approved recipe may use the web gateway (spec W5).
+        // Recipes still need explicit approval; the bundled manifest carries its own.
         approvedForWeb: entry.manifest.approvedForWeb === true,
       });
     }

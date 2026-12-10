@@ -21,6 +21,7 @@ export const MANGADEX_MANIFEST: ProviderManifest = {
   network: {
     domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
   },
+  approvedForWeb: true,
   capabilities: {
     'discovery.search': true,
     'discovery.latest': true,
