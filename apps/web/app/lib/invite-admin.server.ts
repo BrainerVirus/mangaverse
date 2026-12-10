@@ -1,0 +1,855 @@
+/**
+ * Owner-only invite administration (server and CLI only; never bundled for the browser).
+ *
+ * One implementation backs two surfaces:
+ *   - `scripts/sync/manage-invites.mjs`, the owner's CLI (it loads this file through
+ *     `scripts/sync/invite-admin-core.mjs` with Node's type stripping, so the file must
+ *     stay erasable TypeScript with no imports);
+ *   - `POST /api/invite-admin`, mounted by `server/plugins/invite-admin.ts`.
+ *
+ * The service-role key is only ever a request header to Supabase. It is never returned,
+ * logged, thrown or put in an error message: errors carry an operation name and an HTTP
+ * status. The contract (statuses, disable/remove semantics, re-invite) is in
+ * `docs/invite-admin.md`.
+ */
+
+export type InviteOperation = 'list' | 'invite' | 'resend' | 'disable' | 'enable' | 'remove';
+
+export type InviteeStatus = 'active' | 'invited' | 'disabled' | 'no_marker';
+
+export interface InviteeSummary {
+  readonly userId: string;
+  readonly email: string;
+  readonly status: InviteeStatus;
+  readonly emailConfirmed: boolean;
+  readonly hasSyncMarker: boolean;
+  /** Listed in the gateway's KV `disabled-users`; `null` when the list is not configured. */
+  readonly gatewayDisabled: boolean | null;
+  readonly createdAt: string | null;
+  readonly lastSignInAt: string | null;
+  readonly disabledAt: string | null;
+}
+
+export type CodeRequestOutcome = 'sent' | 'rate_limited' | 'skipped' | 'not_configured';
+
+export type GatewayListOutcome = 'listed' | 'unlisted' | 'not_configured';
+
+export type InviteAdminErrorCode =
+  | 'invalid_email'
+  | 'invalid_request'
+  | 'not_found'
+  | 'disabled'
+  | 'not_disabled'
+  | 'self'
+  | 'confirmation_required'
+  | 'rate_limited'
+  | 'not_configured'
+  | 'upstream';
+
+/** A refusal or failure with a stable code. The message never contains a credential. */
+export class InviteAdminError extends Error {
+  readonly code: InviteAdminErrorCode;
+  readonly status: number | undefined;
+
+  constructor(code: InviteAdminErrorCode, message: string, status?: number) {
+    super(message);
+    this.name = 'InviteAdminError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/** The gateway's KV `disabled-users` list. Optional: without it, revocation is marker-only. */
+export interface RevocationStore {
+  read(): Promise<readonly string[]>;
+  write(userIds: readonly string[]): Promise<void>;
+}
+
+/** One audit line per mutating or listing operation: ids and outcomes only, no email or secret. */
+export interface InviteAuditEvent {
+  readonly at: string;
+  readonly op: InviteOperation;
+  readonly actor: string;
+  readonly target: string | null;
+  readonly outcome: 'ok' | 'refused' | 'failed';
+  readonly code?: string;
+}
+
+export interface InviteAdminDeps {
+  /** Project origin, e.g. `https://<ref>.supabase.co` or `http://127.0.0.1:54321`. */
+  readonly apiUrl: string;
+  readonly serviceKey: string;
+  /** Public anon key: the code request uses the normal sign-in endpoint with it. */
+  readonly anonKey?: string | undefined;
+  readonly fetchImpl: typeof fetch;
+  readonly revocations?: RevocationStore | undefined;
+  /** The owner's own auth user id; the owner can never disable or remove themself. */
+  readonly ownerUserId?: string | undefined;
+  readonly actor: string;
+  readonly audit: (event: InviteAuditEvent) => void;
+  readonly now?: () => Date;
+  /** A random password the invitee never sees (OTP is the only sign-in). */
+  readonly randomSecret: () => string;
+}
+
+/** A user is named by its auth id or by its email. */
+export type InviteTarget = { readonly userId: string } | { readonly email: string };
+
+const MAX_EMAIL_LENGTH = 254;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** GoTrue's longest practical ban; `none` lifts it. */
+const BAN_FOREVER = '876000h';
+const DISABLED_METADATA_KEY = 'mangaverse_disabled';
+const PAGE_SIZE = 200;
+
+/** The address as GoTrue stores it, or an `invalid_email` refusal. */
+export function normalizeInviteEmail(raw: unknown): string {
+  if (typeof raw !== 'string') throw new InviteAdminError('invalid_email', 'email is required');
+  const email = raw.trim().toLowerCase();
+  if (email.length === 0 || email.length > MAX_EMAIL_LENGTH || !EMAIL_SHAPE.test(email)) {
+    throw new InviteAdminError('invalid_email', 'not a valid email address');
+  }
+  return email;
+}
+
+function normalizeUserId(raw: unknown): string {
+  if (typeof raw !== 'string' || !UUID_SHAPE.test(raw.trim())) {
+    throw new InviteAdminError('invalid_request', 'userId must be an auth user id');
+  }
+  return raw.trim().toLowerCase();
+}
+
+interface AdminUser {
+  readonly id: string;
+  readonly email?: string | null;
+  readonly email_confirmed_at?: string | null;
+  readonly created_at?: string | null;
+  readonly last_sign_in_at?: string | null;
+  readonly banned_until?: string | null;
+  readonly app_metadata?: Record<string, unknown> | null;
+}
+
+interface MarkerRow {
+  readonly user_id: string;
+  readonly generation: number;
+}
+
+interface DisabledMetadata {
+  readonly at: string;
+  readonly generation: number;
+}
+
+function readDisabledMetadata(user: AdminUser): DisabledMetadata | null {
+  const value = user.app_metadata?.[DISABLED_METADATA_KEY];
+  if (value === null || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const at = typeof record.at === 'string' ? record.at : null;
+  const generation =
+    typeof record.generation === 'number' && Number.isInteger(record.generation)
+      ? record.generation
+      : 0;
+  return at === null ? null : { at, generation: Math.max(0, generation) };
+}
+
+function isBanned(user: AdminUser, now: Date): boolean {
+  if (typeof user.banned_until !== 'string') return false;
+  const until = Date.parse(user.banned_until);
+  return Number.isFinite(until) && until > now.getTime();
+}
+
+function statusOf(user: AdminUser, hasMarker: boolean, now: Date): InviteeStatus {
+  if (isBanned(user, now) || readDisabledMetadata(user) !== null) return 'disabled';
+  if (!hasMarker) return 'no_marker';
+  return user.last_sign_in_at ? 'active' : 'invited';
+}
+
+/** The operations, bound to one Supabase project. */
+export function createInviteAdmin(deps: InviteAdminDeps) {
+  const apiUrl = deps.apiUrl.replace(/\/+$/, '');
+  const now = deps.now ?? (() => new Date());
+
+  function serviceHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      apikey: deps.serviceKey,
+      Authorization: `Bearer ${deps.serviceKey}`,
+      'Content-Type': 'application/json',
+      ...extra,
+    };
+  }
+
+  const syncProfile = { 'Accept-Profile': 'sync', 'Content-Profile': 'sync' };
+
+  async function call(
+    label: string,
+    path: string,
+    init: { method?: string; headers?: Record<string, string>; body?: unknown } = {},
+  ): Promise<Response> {
+    let response: Response;
+    try {
+      response = await deps.fetchImpl(`${apiUrl}${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? serviceHeaders(),
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      });
+    } catch {
+      throw new InviteAdminError('upstream', `${label} failed (network)`);
+    }
+    return response;
+  }
+
+  async function expectOk(label: string, response: Response): Promise<void> {
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new InviteAdminError(
+        'upstream',
+        `${label} failed (${response.status})`,
+        response.status,
+      );
+    }
+  }
+
+  async function listUsers(): Promise<AdminUser[]> {
+    const users: AdminUser[] = [];
+    for (let page = 1; page <= 1000; page += 1) {
+      const response = await call(
+        'admin list users',
+        `/auth/v1/admin/users?page=${page}&per_page=${PAGE_SIZE}`,
+      );
+      await expectOk('admin list users', response);
+      const body = (await response.json().catch(() => null)) as unknown;
+      const batch = Array.isArray(body)
+        ? body
+        : body !== null &&
+            typeof body === 'object' &&
+            Array.isArray((body as { users?: unknown }).users)
+          ? (body as { users: unknown[] }).users
+          : [];
+      for (const user of batch) {
+        if (
+          user !== null &&
+          typeof user === 'object' &&
+          typeof (user as AdminUser).id === 'string'
+        ) {
+          users.push(user as AdminUser);
+        }
+      }
+      if (batch.length < PAGE_SIZE) break;
+    }
+    return users;
+  }
+
+  async function getUser(userId: string): Promise<AdminUser | null> {
+    const response = await call('admin get user', `/auth/v1/admin/users/${userId}`);
+    if (response.status === 404) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    await expectOk('admin get user', response);
+    const body = (await response.json().catch(() => null)) as AdminUser | null;
+    return body !== null && typeof body.id === 'string' ? body : null;
+  }
+
+  async function findByEmail(email: string): Promise<AdminUser | null> {
+    const users = await listUsers();
+    return (
+      users.find(
+        (user) => typeof user.email === 'string' && user.email.trim().toLowerCase() === email,
+      ) ?? null
+    );
+  }
+
+  async function resolve(target: InviteTarget): Promise<AdminUser> {
+    const user =
+      'userId' in target
+        ? await getUser(normalizeUserId(target.userId))
+        : await findByEmail(normalizeInviteEmail(target.email));
+    if (user === null) throw new InviteAdminError('not_found', 'no invited account matches');
+    return user;
+  }
+
+  async function readMarkers(userId?: string): Promise<MarkerRow[]> {
+    const filter = userId === undefined ? '' : `&user_id=eq.${userId}`;
+    const response = await call(
+      'read sync markers',
+      `/rest/v1/accounts?select=user_id,generation${filter}`,
+      {
+        headers: serviceHeaders(syncProfile),
+      },
+    );
+    await expectOk('read sync markers', response);
+    const body = (await response.json().catch(() => null)) as unknown;
+    return Array.isArray(body)
+      ? (body as MarkerRow[]).filter((row) => typeof row?.user_id === 'string')
+      : [];
+  }
+
+  async function insertMarker(userId: string, generation?: number): Promise<void> {
+    const row = generation === undefined ? { user_id: userId } : { user_id: userId, generation };
+    const response = await call('marker insert', '/rest/v1/accounts', {
+      method: 'POST',
+      headers: serviceHeaders({
+        ...syncProfile,
+        Prefer: 'resolution=ignore-duplicates,return=minimal',
+      }),
+      body: [row],
+    });
+    await expectOk('marker insert', response);
+  }
+
+  async function deleteMarker(userId: string): Promise<void> {
+    const response = await call('marker delete', `/rest/v1/accounts?user_id=eq.${userId}`, {
+      method: 'DELETE',
+      headers: serviceHeaders({ ...syncProfile, Prefer: 'return=minimal' }),
+    });
+    await expectOk('marker delete', response);
+  }
+
+  async function updateUser(userId: string, body: Record<string, unknown>): Promise<void> {
+    const response = await call('admin update user', `/auth/v1/admin/users/${userId}`, {
+      method: 'PUT',
+      body,
+    });
+    await expectOk('admin update user', response);
+  }
+
+  async function createUser(email: string): Promise<string | null> {
+    const response = await call('admin create user', '/auth/v1/admin/users', {
+      method: 'POST',
+      body: { email, password: deps.randomSecret(), email_confirm: true },
+    });
+    if (response.status === 422) {
+      // Created concurrently (email_exists): the caller re-reads instead of failing.
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    await expectOk('admin create user', response);
+    const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
+    if (body === null || typeof body.id !== 'string') {
+      throw new InviteAdminError('upstream', 'admin create user returned no id');
+    }
+    return body.id;
+  }
+
+  /** The app's own sign-in request: `create_user: false`, the public anon key. */
+  async function requestCode(email: string): Promise<CodeRequestOutcome> {
+    if (deps.anonKey === undefined || deps.anonKey === '') return 'not_configured';
+    const response = await call('code request', '/auth/v1/otp', {
+      method: 'POST',
+      headers: { apikey: deps.anonKey, 'Content-Type': 'application/json' },
+      body: { email, create_user: false },
+    });
+    if (response.status === 429) {
+      await response.body?.cancel().catch(() => undefined);
+      return 'rate_limited';
+    }
+    await expectOk('code request', response);
+    await response.body?.cancel().catch(() => undefined);
+    return 'sent';
+  }
+
+  async function setGatewayListed(userId: string, listed: boolean): Promise<GatewayListOutcome> {
+    if (deps.revocations === undefined) return 'not_configured';
+    let current: readonly string[];
+    try {
+      current = await deps.revocations.read();
+    } catch {
+      throw new InviteAdminError('upstream', 'gateway disabled-users read failed');
+    }
+    const ids = new Set(current.map((id) => id.trim().toLowerCase()).filter((id) => id !== ''));
+    const had = ids.has(userId);
+    if (listed) ids.add(userId);
+    else ids.delete(userId);
+    if (had !== listed) {
+      try {
+        await deps.revocations.write([...ids].sort());
+      } catch {
+        throw new InviteAdminError('upstream', 'gateway disabled-users write failed');
+      }
+    }
+    return listed ? 'listed' : 'unlisted';
+  }
+
+  function refuseSelf(userId: string): void {
+    if (deps.ownerUserId !== undefined && deps.ownerUserId.toLowerCase() === userId.toLowerCase()) {
+      throw new InviteAdminError('self', 'the owner account cannot be disabled or removed');
+    }
+  }
+
+  function requireConfirmation(user: AdminUser, confirm: unknown): void {
+    const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+    if (typeof confirm !== 'string' || email === '' || confirm.trim().toLowerCase() !== email) {
+      throw new InviteAdminError(
+        'confirmation_required',
+        "confirm must repeat the account's email",
+      );
+    }
+  }
+
+  async function audited<T>(
+    op: InviteOperation,
+    target: () => string | null,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      const result = await run();
+      deps.audit({
+        at: now().toISOString(),
+        op,
+        actor: deps.actor,
+        target: target(),
+        outcome: 'ok',
+      });
+      return result;
+    } catch (error) {
+      const code = error instanceof InviteAdminError ? error.code : 'upstream';
+      const outcome =
+        error instanceof InviteAdminError && error.code !== 'upstream' ? 'refused' : 'failed';
+      deps.audit({
+        at: now().toISOString(),
+        op,
+        actor: deps.actor,
+        target: target(),
+        outcome,
+        code,
+      });
+      if (error instanceof InviteAdminError) throw error;
+      throw new InviteAdminError('upstream', `${op} failed`);
+    }
+  }
+
+  return {
+    async list(): Promise<InviteeSummary[]> {
+      return audited(
+        'list',
+        () => null,
+        async () => {
+          const [users, markers, disabled] = await Promise.all([
+            listUsers(),
+            readMarkers(),
+            deps.revocations === undefined
+              ? Promise.resolve(null)
+              : deps.revocations.read().catch(() => {
+                  throw new InviteAdminError('upstream', 'gateway disabled-users read failed');
+                }),
+          ]);
+          const markerIds = new Set(markers.map((row) => row.user_id.toLowerCase()));
+          const disabledIds =
+            disabled === null ? null : new Set(disabled.map((id) => id.trim().toLowerCase()));
+          const at = now();
+          return users
+            .map((user): InviteeSummary => {
+              const id = user.id.toLowerCase();
+              const hasSyncMarker = markerIds.has(id);
+              const disabledMeta = readDisabledMetadata(user);
+              return {
+                userId: user.id,
+                email: typeof user.email === 'string' ? user.email : '',
+                status: statusOf(user, hasSyncMarker, at),
+                emailConfirmed: typeof user.email_confirmed_at === 'string',
+                hasSyncMarker,
+                gatewayDisabled: disabledIds === null ? null : disabledIds.has(id),
+                createdAt: user.created_at ?? null,
+                lastSignInAt: user.last_sign_in_at ?? null,
+                disabledAt: disabledMeta?.at ?? null,
+              };
+            })
+            .sort((a, b) => a.email.localeCompare(b.email));
+        },
+      );
+    },
+
+    /**
+     * Provisions a confirmed auth user and its sync marker, then asks for a sign-in code.
+     * Idempotent: an existing account is reused (`created: false`), never duplicated. A
+     * disabled account is refused; `enable` is the explicit way back.
+     */
+    async invite(rawEmail: unknown, options: { readonly sendCode?: boolean } = {}) {
+      let targetId: string | null = null;
+      return audited(
+        'invite',
+        () => targetId,
+        async () => {
+          const email = normalizeInviteEmail(rawEmail);
+          let user = await findByEmail(email);
+          let created = false;
+          if (user === null) {
+            const id = await createUser(email);
+            if (id === null) {
+              user = await findByEmail(email);
+              if (user === null)
+                throw new InviteAdminError('upstream', 'admin create user failed (422)', 422);
+            } else {
+              created = true;
+              user = { id, email };
+            }
+          }
+          targetId = user.id;
+          if (!created && (isBanned(user, now()) || readDisabledMetadata(user) !== null)) {
+            throw new InviteAdminError('disabled', 'this account is disabled; enable it instead');
+          }
+          await insertMarker(user.id);
+          const codeRequest: CodeRequestOutcome =
+            options.sendCode === false ? 'skipped' : await requestCode(email);
+          return { userId: user.id, email, created, codeRequest };
+        },
+      );
+    },
+
+    /** Sends a fresh sign-in code to an existing, enabled invitee. */
+    async resend(target: InviteTarget) {
+      let targetId: string | null = null;
+      return audited(
+        'resend',
+        () => targetId,
+        async () => {
+          const user = await resolve(target);
+          targetId = user.id;
+          if (isBanned(user, now()) || readDisabledMetadata(user) !== null) {
+            throw new InviteAdminError('disabled', 'this account is disabled; enable it first');
+          }
+          if (typeof user.email !== 'string')
+            throw new InviteAdminError('not_found', 'no invited account matches');
+          const codeRequest = await requestCode(user.email.trim().toLowerCase());
+          if (codeRequest === 'not_configured') {
+            throw new InviteAdminError(
+              'not_configured',
+              'the anon key is needed to request a code',
+            );
+          }
+          if (codeRequest === 'rate_limited') {
+            throw new InviteAdminError(
+              'rate_limited',
+              'the email provider is rate limited; try later',
+              429,
+            );
+          }
+          return { userId: user.id, codeRequest };
+        },
+      );
+    },
+
+    /**
+     * Reversible cut: list in the gateway's disabled-users first (immediate gateway
+     * denial), ban the auth user (no sign-in or refresh), then remove the sync marker
+     * (sync RPCs refuse at once). Synced data is kept; the marker generation is saved in
+     * app_metadata so `enable` restores it.
+     */
+    async disable(target: InviteTarget, confirm: unknown) {
+      let targetId: string | null = null;
+      return audited(
+        'disable',
+        () => targetId,
+        async () => {
+          const user = await resolve(target);
+          targetId = user.id;
+          refuseSelf(user.id);
+          requireConfirmation(user, confirm);
+          const existing = readDisabledMetadata(user);
+          const [marker] = await readMarkers(user.id);
+          const generation = marker?.generation ?? existing?.generation ?? 0;
+          const gateway = await setGatewayListed(user.id.toLowerCase(), true);
+          const disabledAt = existing?.at ?? now().toISOString();
+          await updateUser(user.id, {
+            ban_duration: BAN_FOREVER,
+            app_metadata: { [DISABLED_METADATA_KEY]: { at: disabledAt, generation } },
+          });
+          await deleteMarker(user.id);
+          return {
+            userId: user.id,
+            gateway,
+            marker: 'removed' as const,
+            data: 'kept' as const,
+            disabledAt,
+          };
+        },
+      );
+    },
+
+    /** Undoes `disable`: lift the ban, restore the marker at its generation, unlist. */
+    async enable(target: InviteTarget) {
+      let targetId: string | null = null;
+      return audited(
+        'enable',
+        () => targetId,
+        async () => {
+          const user = await resolve(target);
+          targetId = user.id;
+          const meta = readDisabledMetadata(user);
+          if (meta === null && !isBanned(user, now())) {
+            throw new InviteAdminError('not_disabled', 'this account is not disabled');
+          }
+          await insertMarker(user.id, meta?.generation ?? 0);
+          await updateUser(user.id, {
+            ban_duration: 'none',
+            app_metadata: { [DISABLED_METADATA_KEY]: null },
+          });
+          const gateway = await setGatewayListed(user.id.toLowerCase(), false);
+          return { userId: user.id, gateway, marker: 'restored' as const };
+        },
+      );
+    },
+
+    /**
+     * Permanent: list in disabled-users (immediate gateway denial), then delete the auth
+     * user. The FU11 trigger deletes the marker, records, settings and devices in the same
+     * transaction. The id stays listed (ids are never reused). Re-inviting the address
+     * creates a new, empty account.
+     */
+    async remove(target: InviteTarget, confirm: unknown) {
+      let targetId: string | null = null;
+      return audited(
+        'remove',
+        () => targetId,
+        async () => {
+          const user = await resolve(target);
+          targetId = user.id;
+          refuseSelf(user.id);
+          requireConfirmation(user, confirm);
+          const gateway = await setGatewayListed(user.id.toLowerCase(), true);
+          const response = await call('admin delete user', `/auth/v1/admin/users/${user.id}`, {
+            method: 'DELETE',
+          });
+          await expectOk('admin delete user', response);
+          await response.body?.cancel().catch(() => undefined);
+          return { userId: user.id, gateway, data: 'deleted' as const };
+        },
+      );
+    },
+  };
+}
+
+export type InviteAdmin = ReturnType<typeof createInviteAdmin>;
+
+// ---------------------------------------------------------------------------------------
+// HTTP surface: POST /api/invite-admin
+// ---------------------------------------------------------------------------------------
+
+export const INVITE_ADMIN_PATH = '/api/invite-admin';
+
+/** Server-only configuration, read from the server's environment, never the build. */
+export interface InviteAdminServerEnv {
+  readonly SUPABASE_URL?: string | undefined;
+  readonly SUPABASE_ANON_KEY?: string | undefined;
+  readonly SUPABASE_SERVICE_ROLE_KEY?: string | undefined;
+  /** The only auth user id allowed to call the endpoint. Unset: the endpoint does not exist. */
+  readonly INVITE_ADMIN_OWNER_USER_ID?: string | undefined;
+  readonly CLOUDFLARE_ACCOUNT_ID?: string | undefined;
+  readonly CLOUDFLARE_API_TOKEN?: string | undefined;
+  readonly GATEWAY_KV_NAMESPACE_ID?: string | undefined;
+}
+
+export interface InviteAdminHandlerDeps {
+  readonly fetchImpl: typeof fetch;
+  readonly log: (line: string) => void;
+  readonly randomSecret: () => string;
+  readonly now?: () => Date;
+}
+
+const MAX_BODY_BYTES = 4096;
+
+function present(value: string | undefined): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+/** Every unauthenticated, non-owner or unconfigured request gets this exact reply. */
+function notFound(): Response {
+  return json(404, { error: 'not_found' });
+}
+
+const ERROR_STATUS: Record<InviteAdminErrorCode, number> = {
+  invalid_email: 400,
+  invalid_request: 400,
+  not_found: 404,
+  disabled: 409,
+  not_disabled: 409,
+  self: 409,
+  confirmation_required: 400,
+  rate_limited: 429,
+  not_configured: 503,
+  upstream: 502,
+};
+
+/** The gateway's `disabled-users` KV key through the Cloudflare API (token scoped to KV). */
+export function cloudflareRevocationStore(config: {
+  readonly accountId: string;
+  readonly apiToken: string;
+  readonly namespaceId: string;
+  readonly fetchImpl: typeof fetch;
+}): RevocationStore {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}/storage/kv/namespaces/${encodeURIComponent(config.namespaceId)}/values/disabled-users`;
+  const auth = { Authorization: `Bearer ${config.apiToken}` };
+  return {
+    async read() {
+      const response = await config.fetchImpl(url, { headers: auth });
+      if (response.status === 404) return [];
+      if (!response.ok) throw new Error(`kv read failed (${response.status})`);
+      return parseDisabledUsers(await response.text());
+    },
+    async write(userIds) {
+      const response = await config.fetchImpl(url, {
+        method: 'PUT',
+        headers: { ...auth, 'Content-Type': 'text/plain' },
+        body: JSON.stringify(userIds),
+      });
+      if (!response.ok) throw new Error(`kv write failed (${response.status})`);
+    },
+  };
+}
+
+/** Same parsing as the gateway (`gateway/src/kill-switch.ts`): a JSON array or a newline list. */
+export function parseDisabledUsers(raw: string): string[] {
+  const text = raw.trim();
+  if (text === '') return [];
+  if (text.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      return Array.isArray(parsed)
+        ? parsed
+            .filter((item): item is string => typeof item === 'string')
+            .map((id) => id.trim().toLowerCase())
+            .filter(Boolean)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  return text
+    .split('\n')
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Asks GoTrue who the bearer is; any failure is "not the owner". */
+async function verifiedUserId(
+  token: string,
+  env: { readonly apiUrl: string; readonly anonKey: string },
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
+  try {
+    const response = await fetchImpl(`${env.apiUrl}/auth/v1/user`, {
+      headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
+    return body !== null && typeof body.id === 'string' ? body.id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
+  const type = request.headers.get('content-type') ?? '';
+  if (!type.toLowerCase().startsWith('application/json')) return null;
+  const text = await request.text().catch(() => '');
+  if (text.length === 0 || text.length > MAX_BODY_BYTES) return null;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function targetFrom(body: Record<string, unknown>): InviteTarget {
+  if (typeof body.userId === 'string') return { userId: body.userId };
+  if (typeof body.email === 'string') return { email: body.email };
+  throw new InviteAdminError('invalid_request', 'userId or email is required');
+}
+
+/**
+ * `POST /api/invite-admin` with `Authorization: Bearer <owner access token>` and a JSON
+ * body `{ action, email?, userId?, confirm?, sendCode? }`. Anything else — no or bad
+ * token, another user, the endpoint not configured, a wrong method — gets the same
+ * `404 {"error":"not_found"}`, so a non-owner learns nothing.
+ */
+export async function handleInviteAdminRequest(
+  request: Request,
+  env: InviteAdminServerEnv,
+  deps: InviteAdminHandlerDeps,
+): Promise<Response> {
+  if (
+    !present(env.SUPABASE_URL) ||
+    !present(env.SUPABASE_ANON_KEY) ||
+    !present(env.SUPABASE_SERVICE_ROLE_KEY) ||
+    !present(env.INVITE_ADMIN_OWNER_USER_ID)
+  ) {
+    return notFound();
+  }
+  if (request.method !== 'POST') return notFound();
+  const authorization = request.headers.get('authorization') ?? '';
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (match === null || match[1] === undefined) return notFound();
+
+  const apiUrl = env.SUPABASE_URL.trim().replace(/\/+$/, '');
+  const anonKey = env.SUPABASE_ANON_KEY.trim();
+  const ownerUserId = env.INVITE_ADMIN_OWNER_USER_ID.trim().toLowerCase();
+  const callerId = await verifiedUserId(match[1], { apiUrl, anonKey }, deps.fetchImpl);
+  if (callerId === null || callerId.toLowerCase() !== ownerUserId) return notFound();
+
+  const body = await readJsonBody(request);
+  if (body === null) return json(400, { error: 'invalid_request' });
+
+  const revocations =
+    present(env.CLOUDFLARE_ACCOUNT_ID) &&
+    present(env.CLOUDFLARE_API_TOKEN) &&
+    present(env.GATEWAY_KV_NAMESPACE_ID)
+      ? cloudflareRevocationStore({
+          accountId: env.CLOUDFLARE_ACCOUNT_ID.trim(),
+          apiToken: env.CLOUDFLARE_API_TOKEN.trim(),
+          namespaceId: env.GATEWAY_KV_NAMESPACE_ID.trim(),
+          fetchImpl: deps.fetchImpl,
+        })
+      : undefined;
+
+  const admin = createInviteAdmin({
+    apiUrl,
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY.trim(),
+    anonKey,
+    fetchImpl: deps.fetchImpl,
+    revocations,
+    ownerUserId,
+    actor: `owner:${ownerUserId}`,
+    audit: (event) => deps.log(JSON.stringify({ event: 'invite_admin', ...event })),
+    randomSecret: deps.randomSecret,
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+  });
+
+  try {
+    switch (body.action) {
+      case 'list':
+        return json(200, { invitees: await admin.list() });
+      case 'invite':
+        return json(200, await admin.invite(body.email, { sendCode: body.sendCode !== false }));
+      case 'resend':
+        return json(200, await admin.resend(targetFrom(body)));
+      case 'disable':
+        return json(200, await admin.disable(targetFrom(body), body.confirm));
+      case 'enable':
+        return json(200, await admin.enable(targetFrom(body)));
+      case 'remove':
+        return json(200, await admin.remove(targetFrom(body), body.confirm));
+      default:
+        return json(400, { error: 'invalid_request' });
+    }
+  } catch (error) {
+    const code: InviteAdminErrorCode = error instanceof InviteAdminError ? error.code : 'upstream';
+    return json(ERROR_STATUS[code], { error: code });
+  }
+}
