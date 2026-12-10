@@ -246,6 +246,214 @@ for (const [how, dismiss] of [
 }
 
 /**
+ * The close-reopen flash (owner repro: More closes, shows again for a few ms, then
+ * closes). Each frame of the exit records the panel's painted top edge, the scrim's
+ * opacity and the popup's state attributes. One exit means: the panel only moves
+ * down and the scrim only fades while they are on screen, both leave once and never
+ * come back, and the popup never reads open again once it read closed.
+ */
+interface ExitFrame {
+  t: number;
+  present: boolean;
+  open: boolean;
+  closed: boolean;
+  top: number;
+  scrim: number;
+  path: string;
+  heading: string;
+}
+
+declare global {
+  interface Window {
+    sheetExitSampler?: { frames: ExitFrame[]; stop: () => void };
+  }
+}
+
+async function startExitFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const frames: ExitFrame[] = [];
+    const t0 = performance.now();
+    let running = true;
+    const read = () => {
+      // A part counts while it renders a box. The engine hides a finished part
+      // (`hidePopover`, so `display: none`) a beat before React unmounts it, and a
+      // hidden part reports its resting opacity without painting it.
+      const rendered = (element: HTMLElement | null) =>
+        element !== null && element.getClientRects().length > 0 ? element : null;
+      const popup = rendered(document.querySelector<HTMLElement>('[role="dialog"]'));
+      const scrim = rendered(document.querySelector<HTMLElement>('.glass-scrim'));
+      frames.push({
+        t: performance.now() - t0,
+        present: popup !== null || scrim !== null,
+        open: popup?.hasAttribute('data-open') ?? false,
+        closed: popup?.hasAttribute('data-closed') ?? false,
+        top: popup === null ? Number.NaN : popup.getBoundingClientRect().top,
+        scrim: scrim === null ? Number.NaN : Number(getComputedStyle(scrim).opacity),
+        path: location.pathname,
+        heading: document.querySelector('main h1')?.textContent.trim() ?? '',
+      });
+      if (running) requestAnimationFrame(read);
+    };
+    requestAnimationFrame(read);
+    window.sheetExitSampler = {
+      frames,
+      stop: () => {
+        running = false;
+      },
+    };
+  });
+}
+
+async function stopExitFrames(page: Page): Promise<ExitFrame[]> {
+  return page.evaluate(() => {
+    const sampler = window.sheetExitSampler;
+    if (sampler === undefined) throw new Error('exit sampling was not started');
+    sampler.stop();
+    return sampler.frames;
+  });
+}
+
+/** Exactly one exit: present, then gone for good, moving and fading one way only. */
+function expectSingleExit(frames: ExitFrame[]) {
+  expect(frames.length, 'sampled frames').toBeGreaterThan(5);
+  expect(frames[0]?.present, 'the sheet is open when sampling starts').toBe(true);
+  const gone = frames.findIndex((frame) => !frame.present);
+  expect(gone, 'the sheet leaves').toBeGreaterThan(0);
+  expect(
+    frames.slice(gone).filter((frame) => frame.present),
+    'frames where the sheet is back after it left',
+  ).toEqual([]);
+
+  const firstClosed = frames.findIndex((frame) => frame.closed);
+  if (firstClosed >= 0) {
+    expect(
+      frames.slice(firstClosed).filter((frame) => frame.open),
+      'frames that read open after the popup read closed',
+    ).toEqual([]);
+  }
+
+  const shown = frames.slice(0, gone);
+  const openTop = shown[0]?.top ?? Number.NaN;
+  const openScrim = shown[0]?.scrim ?? Number.NaN;
+  // Once the exit has started (moved or faded), no later frame may return toward open.
+  for (let index = 1; index < shown.length; index += 1) {
+    const previous = shown[index - 1]!;
+    const frame = shown[index]!;
+    if (Number.isFinite(previous.top) && Number.isFinite(frame.top)) {
+      expect(
+        frame.top,
+        `panel top at ${frame.t.toFixed(0)} ms (open at ${openTop}) moves back up`,
+      ).toBeGreaterThanOrEqual(previous.top - 1);
+    }
+    if (Number.isFinite(previous.scrim) && Number.isFinite(frame.scrim)) {
+      expect(
+        frame.scrim,
+        `scrim opacity at ${frame.t.toFixed(0)} ms (open at ${openScrim}) darkens again`,
+      ).toBeLessThanOrEqual(previous.scrim + 0.01);
+    }
+  }
+}
+
+test.describe('the More sheet exit', () => {
+  test.beforeEach(async ({ page, quickOnboarding }) => {
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  for (const [how, dismiss] of [
+    ['the Close button', (page: Page) => page.getByRole('button', { name: 'Close' }).click()],
+    ['Escape', (page: Page) => page.keyboard.press('Escape')],
+    ['an outside tap', (page: Page) => page.mouse.click(195, 60)],
+    [
+      'a link tap',
+      (page: Page) =>
+        page
+          .getByRole('dialog', { name: 'More' })
+          .getByRole('link', { name: 'Backup', exact: true })
+          .click(),
+    ],
+  ] as const) {
+    test(`Given the open More sheet, When it is closed by ${how}, Then it exits exactly once with no reopen frame`, async ({
+      page,
+    }, testInfo) => {
+      const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
+      const sheet = await openMore(page);
+      await startExitFrames(page);
+      await dismiss(page);
+      await expect(sheet).toHaveCount(0, { timeout: 10_000 });
+      // Past the routing fallback, so a late reopen or route would be sampled.
+      await page.waitForTimeout(600);
+      const frames = await stopExitFrames(page);
+      await testInfo.attach('exit-frames.json', {
+        body: JSON.stringify(frames, null, 1),
+        contentType: 'application/json',
+      });
+
+      expectSingleExit(frames);
+      // While any part of the sheet shows, the page under it is the one it opened over.
+      expect(
+        frames.filter(
+          (frame) => frame.present && (frame.path !== '/library' || frame.heading !== fromHeading),
+        ),
+        'frames with another page under the sheet',
+      ).toEqual([]);
+    });
+  }
+
+  test('Given reduced motion, When the More sheet is closed, Then it leaves at once with no reopen frame', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const sheet = await openMore(page);
+    await startExitFrames(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0, { timeout: 10_000 });
+    await page.waitForTimeout(300);
+    const frames = await stopExitFrames(page);
+
+    expectSingleExit(frames);
+    const gone = frames.findIndex((frame) => !frame.present);
+    expect(
+      frames[gone]?.t ?? Number.POSITIVE_INFINITY,
+      'gone without an exit animation',
+    ).toBeLessThan(150);
+  });
+
+  test('Given an exiting More sheet, When More is tapped during the exit, Then it reopens once and stays open with focus inside', async ({
+    page,
+  }) => {
+    const sheet = await openMore(page);
+    await startExitFrames(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Open navigation menu' }).click({ noWaitAfter: true });
+    // Past the exit and the routing fallback: the reopened sheet must still be open.
+    await page.waitForTimeout(600);
+    const frames = await stopExitFrames(page);
+    await expect(sheet).toBeVisible();
+    // Reopened, it is never torn down by the exit it interrupted.
+    const reopened = frames.findIndex(
+      (frame, index) => index > 0 && frame.open && frames[index - 1]!.closed,
+    );
+    if (reopened >= 0) {
+      expect(
+        frames.slice(reopened).filter((frame) => !frame.present),
+        'frames where the reopened sheet vanished',
+      ).toEqual([]);
+    }
+    await expect(page).toHaveURL(/\/library$/);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.querySelector('[role="dialog"]')?.contains(document.activeElement) ?? false,
+        ),
+      )
+      .toBe(true);
+  });
+});
+
+/**
  * A sheet link's pick is held until the sheet's exit ends; anything the user does
  * in that window must win over it. The tab bar and the More button stay hit-testable
  * during the exit (measured in WebKit and Chromium), so a real tap can land there.
