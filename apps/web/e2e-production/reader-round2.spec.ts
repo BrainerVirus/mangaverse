@@ -29,6 +29,8 @@ type Frame = {
     width: number;
   };
   readonly stageImages: number;
+  /** Page images whose source is set but whose load event has not landed yet. */
+  readonly stageDecoding: number;
   readonly leaks: number;
   readonly pageNumbers: readonly string[];
 };
@@ -67,6 +69,11 @@ async function startSampler(page: Page): Promise<void> {
       // What the stage paints: a decoded page image, or the page plate that
       // stands in for one still loading. Neither means a blank frame.
       let stageImages = 0;
+      // A page turn swaps the placeholder for the page's `<img>` in one commit;
+      // until that image's load event lands the frame paints neither, which is a
+      // paint in flight, not an empty stage. Count it so a loaded runner's slow
+      // load event (see `blankStage`) cannot be read as a blank frame.
+      let stageDecoding = 0;
       let leaks = 0;
       for (const box of surface?.querySelectorAll('[data-testid="reader-page-box"]') ?? []) {
         for (const element of box.querySelectorAll('*')) {
@@ -80,12 +87,13 @@ async function startSampler(page: Page): Promise<void> {
             rect.height > 0;
           if (!onScreen || !painted(element)) continue;
           const isImage = element instanceof HTMLImageElement;
-          if (
-            isImage
-              ? !element.complete
-              : getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)'
-          )
+          if (isImage && !element.complete) {
+            stageDecoding += 1;
             continue;
+          }
+          if (!isImage && getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') {
+            continue;
+          }
           stageImages += 1;
           // Page content may never paint outside the reading stage.
           if (
@@ -124,6 +132,7 @@ async function startSampler(page: Page): Promise<void> {
                 width: sheet.getBoundingClientRect().width,
               },
         stageImages,
+        stageDecoding,
         leaks,
         pageNumbers,
       });
@@ -154,9 +163,63 @@ async function stopSampler(page: Page): Promise<Frame[]> {
   });
 }
 
-/** Lets in-flight tweens finish: a few frames past the longest reader tween. */
+/**
+ * Lets in-flight tweens advance before the next interaction. Never proves a
+ * tween finished: on a loaded runner the timer can elapse while the frame clock
+ * lags, so a rest state uses `chromeAtRest`/`sheetAtRest` instead. This only
+ * spaces interactions so mid-tween frames exist for the clean-frame checks.
+ */
 async function settle(page: Page, ms = 450): Promise<void> {
   await page.waitForTimeout(ms);
+}
+
+type SamplerWindow = Window & { roundTwoFrames?: Frame[]; roundTwoSampling?: boolean };
+
+async function frameCount(page: Page): Promise<number> {
+  return page.evaluate(() => (window as SamplerWindow).roundTwoFrames?.length ?? 0);
+}
+
+/**
+ * Waits for the sampler to record `count` further frames, so the state the
+ * caller just waited for is actually in the sample instead of one frame behind.
+ */
+async function sampleFrames(page: Page, count: number): Promise<void> {
+  const start = await frameCount(page);
+  await expect
+    .poll(() => frameCount(page), { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(start + count);
+}
+
+const CHROME = '[role="toolbar"][aria-label="Reader controls"]';
+
+/**
+ * Waits until the chrome's own paint has reached the state it asserts, with the
+ * sampler still running, then takes the frames that show it.
+ *
+ * CI shard 7/8 (#553) failed "hidden chrome still paints" with `opacity: 0.0003`
+ * after a fixed 450 ms sleep: the sleep's timer had expired while the hide
+ * tween's last frame had not painted, and the sampler stopped on that frame.
+ * Polling the computed paint (not a duration) closes that race on any runner.
+ */
+async function chromeAtRest(page: Page, state: 'shown' | 'hidden'): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.locator(CHROME).evaluate((chrome, wanted) => {
+          const style = getComputedStyle(chrome);
+          const hidden = chrome.getAttribute('aria-hidden') === 'true';
+          if (wanted === 'hidden') return hidden && Number(style.opacity) === 0;
+          return (
+            !hidden &&
+            Number(style.opacity) === 1 &&
+            style.visibility === 'visible' &&
+            Math.abs(new DOMMatrix(style.transform).f) < 0.5
+          );
+        }, state),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  await sampleFrames(page, 3);
 }
 
 async function openReader(page: Page): Promise<void> {
@@ -188,6 +251,8 @@ async function sheetAtRest(page: Page): Promise<void> {
       { timeout: 5_000 },
     )
     .toBe(true);
+  // The poll sees the style change; the last sampled frame may still predate it.
+  await sampleFrames(page, 3);
 }
 
 async function surfacePoint(page: Page, fx: number, fy: number) {
@@ -209,7 +274,18 @@ const chromeHidden = (page: Page) =>
 const doubleExposed = (frames: readonly Frame[]) =>
   frames.filter((frame) => frame.exitPainted && frame.chromePillPainted);
 
-const blankStage = (frames: readonly Frame[]) => frames.filter((frame) => frame.stageImages === 0);
+/**
+ * Frames that paint nothing on the stage. A page's placeholder plate and a
+ * decoded page image both count as `stageImages`; an image that is swapped in
+ * ahead of its load event counts as `stageDecoding`. A frame with neither is a
+ * real blank: the stage lost its page box or its content (the placeholder and
+ * the image are the only things that paint a page). CI shard 7/8 (#553) called
+ * a single in-flight frame on "rapid page taps" blank; the frame-exact reading
+ * keeps that frame accounted for without a timing window, so a stage that stays
+ * empty, or empties outside a page change, still fails.
+ */
+const blankStage = (frames: readonly Frame[]) =>
+  frames.filter((frame) => frame.stageImages === 0 && frame.stageDecoding === 0);
 
 function expectCleanFrames(frames: readonly Frame[], label: string): void {
   expect(frames.length, `${label}: sampled frames`).toBeGreaterThan(5);
@@ -303,7 +379,7 @@ for (const { name: engineName, test: engineTest } of engines) {
         await settle(page);
         await tap(page, 0.5, 0.5);
         await chromeHidden(page);
-        await settle(page);
+        await chromeAtRest(page, 'hidden');
         const frames = await stopSampler(page);
         expectCleanFrames(frames, 'show then hide');
         expectChromeAtRest(frames, 'show then hide');
@@ -320,7 +396,7 @@ for (const { name: engineName, test: engineTest } of engines) {
         await tap(page, 0.5, 0.4);
         await tap(page, 0.5, 0.6);
         await chromeHidden(page);
-        await settle(page);
+        await chromeAtRest(page, 'hidden');
         const frames = await stopSampler(page);
         expectCleanFrames(frames, 'show interrupted by hide');
         expectChromeAtRest(frames, 'show interrupted by hide');
@@ -333,7 +409,7 @@ for (const { name: engineName, test: engineTest } of engines) {
         await tap(page, 0.5, 0.6);
         await tap(page, 0.5, 0.4);
         await chromeVisible(page);
-        await settle(page);
+        await chromeAtRest(page, 'shown');
         const reverse = await stopSampler(page);
         expectCleanFrames(reverse, 'hide interrupted by show');
         expectChromeAtRest(reverse, 'hide interrupted by show');
@@ -459,7 +535,7 @@ for (const { name: engineName, test: engineTest } of engines) {
         // Away from the last tap: two taps at one spot would be a double-tap zoom.
         await tap(page, 0.5, 0.6);
         await chromeVisible(page);
-        await settle(page);
+        await chromeAtRest(page, 'shown');
         const reshown = await stopSampler(page);
         expectChromeAtRest(reshown, 'show after reduced-motion hide');
         await expect(page.getByRole('toolbar', { name: 'Reader controls' })).toBeVisible();
