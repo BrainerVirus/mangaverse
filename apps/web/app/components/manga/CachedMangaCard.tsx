@@ -1,6 +1,5 @@
 import { MangaCard, type MangaCardProps } from './manga-card.js';
 import { cn } from '@app/design-system';
-import { getMangaCoverUrl } from '@app/shared';
 
 import { CachedMangaCardCover } from './CachedCoverImage.js';
 import { useCoverCacheContext } from '@app/cache';
@@ -21,9 +20,8 @@ export function CachedMangaCard(props: MangaCardProps) {
     >
       {context !== null ? (
         <CachedMangaCardCover manga={manga} className="h-full w-full object-cover" />
-      ) : getMangaCoverUrl(manga) !== undefined ? (
-        <div className="h-full w-full animate-pulse bg-muted" aria-hidden />
       ) : (
+        // Static, like the cached cover's own placeholder: the slot never pulses.
         <div className="h-full w-full bg-muted" aria-hidden />
       )}
     </div>

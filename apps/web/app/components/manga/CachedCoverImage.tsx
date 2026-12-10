@@ -26,21 +26,22 @@ export function CachedCoverImage({
     remoteUrl,
     userProvided,
   });
+  // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an
+  // opacity dip, and it would keep looping under reduced motion. The image paints the same muted
+  // ground until it decodes, so placeholder -> image never shows a bare frame.
   if (!cacheReady || failed || src === undefined) {
-    return (
-      <div
-        className={cn(
-          'bg-muted',
-          !cacheReady || failed ? 'animate-none' : 'animate-pulse',
-          className,
-        )}
-        aria-hidden
-      />
-    );
+    return <div className={cn('bg-muted', className)} aria-hidden />;
   }
 
   return (
-    <img src={src} alt={alt} className={className} loading="lazy" data-cover-url={remoteUrl} />
+    <img
+      src={src}
+      alt={alt}
+      className={cn('bg-muted', className)}
+      loading="lazy"
+      decoding="async"
+      data-cover-url={remoteUrl}
+    />
   );
 }
 
