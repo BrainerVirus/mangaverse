@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, openCommandPalette, test, waitForPingQuiet } from './helpers.js';
 
@@ -213,7 +213,7 @@ const SHELL_CHROME = {
  * column's own attributes) and tags each chrome node, so a later read can tell a remount
  * (a new node) or a repaint-driving attribute/child change from a quiet shell.
  */
-async function startShellProbe(page: import('@playwright/test').Page) {
+async function startShellProbe(page: Page) {
   await page.evaluate((selectors) => {
     const nodes = Object.fromEntries(
       Object.entries(selectors).map(([name, selector]) => [name, document.querySelector(selector)]),
@@ -274,7 +274,7 @@ async function startShellProbe(page: import('@playwright/test').Page) {
   }, SHELL_CHROME);
 }
 
-function readShellProbe(page: import('@playwright/test').Page) {
+function readShellProbe(page: Page) {
   return page.evaluate(() =>
     (
       globalThis as {
@@ -381,12 +381,14 @@ test.describe('on a touch tablet in landscape', () => {
     const scrollBefore = await main.evaluate((element) => element.scrollTop);
     await startShellProbe(page);
 
-    for (let round = 0; round < 2; round += 1) {
+    const openAndClose = async () => {
       const palette = await openCommandPalette(page);
       await expect(palette.getByRole('combobox', { name: 'Search commands' })).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(palette).toBeHidden();
-    }
+    };
+    await openAndClose();
+    await openAndClose();
 
     const probe = await readShellProbe(page);
     // The modal makes the page behind it inert while it is open; nothing else in the chrome

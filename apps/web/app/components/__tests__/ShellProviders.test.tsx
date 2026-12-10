@@ -154,7 +154,9 @@ describe('ShellProviders', () => {
     useLayoutStore.setState({ deviceLayout: 'desktop' });
 
     expect((await pressCmdK()).defaultPrevented).toBe(true);
-    act(() => useCommandPaletteStore.getState().setQuery('theme'));
+    act(() => {
+      useCommandPaletteStore.getState().setQuery('theme');
+    });
     expect((await pressCmdK()).defaultPrevented).toBe(true);
 
     expect(useCommandPaletteStore.getState()).toMatchObject({ isOpen: false, query: '' });
@@ -168,7 +170,9 @@ describe('ShellProviders', () => {
         </ShellProviders>,
       );
     });
-    act(() => useLayoutStore.setState({ deviceLayout: 'mobile' }));
+    act(() => {
+      useLayoutStore.setState({ deviceLayout: 'mobile' });
+    });
 
     const first = await pressCmdK();
     await pressCmdK();

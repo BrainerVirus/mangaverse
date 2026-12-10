@@ -203,14 +203,11 @@ describe('TitleBarView', () => {
     const observer = new MutationObserver((records) => {
       for (const record of records) {
         // A label ghost the pill appended and has since removed is still the pill's own layer.
-        if (
-          pill.contains(record.target) ||
-          (record.target as Element).closest?.('[data-pill-ghost]')
-        )
-          continue;
+        const target = record.target instanceof Element ? record.target : null;
+        if (pill.contains(record.target) || target?.closest('[data-pill-ghost]')) continue;
         const nodes = (list: NodeList) => [...list].map((node) => node.nodeName).join(',');
         outside.push(
-          `${record.type} ${record.attributeName ?? ''} +[${nodes(record.addedNodes)}] -[${nodes(record.removedNodes)}] on ${(record.target as Element).outerHTML?.slice(0, 60) ?? record.target.nodeName}`,
+          `${record.type} ${record.attributeName ?? ''} +[${nodes(record.addedNodes)}] -[${nodes(record.removedNodes)}] on ${target?.outerHTML.slice(0, 60) ?? record.target.nodeName}`,
         );
       }
     });
@@ -221,20 +218,19 @@ describe('TitleBarView', () => {
       characterData: true,
     });
 
-    for (const update of [
-      downloading(55),
-      downloading(100),
-      withPhase({ kind: 'ready', version: '1.1.0' }),
-      withPhase({ kind: 'installing', version: '1.1.0', queued: true }),
-      withPhase({ kind: 'installing', version: '1.1.0', queued: false }),
-    ]) {
+    // Each phase lands after the last one's motion has run its frames.
+    const land = async (update: PlatformUpdateState) => {
       rerender(view(update));
-      // Let any phase motion run its frames before the next phase lands.
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
       expect(screen.getByRole('button')).toBe(pill);
-    }
+    };
+    await land(downloading(55));
+    await land(downloading(100));
+    await land(withPhase({ kind: 'ready', version: '1.1.0' }));
+    await land(withPhase({ kind: 'installing', version: '1.1.0', queued: true }));
+    await land(withPhase({ kind: 'installing', version: '1.1.0', queued: false }));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
