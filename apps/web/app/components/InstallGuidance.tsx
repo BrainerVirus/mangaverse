@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -46,6 +46,7 @@ export function InstallGuidance() {
     (_state: boolean, event: 'open' | 'close') => event === 'open',
     false,
   );
+  const triggerRef = useRef<HTMLButtonElement>(null);
   if (dismissed || kind === 'none') return null;
 
   if (kind === 'ios') {
@@ -58,7 +59,7 @@ export function InstallGuidance() {
               So your library and progress aren&apos;t deleted after 7 days without a visit.
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => setSheetOpen('open')}>
+              <Button ref={triggerRef} size="sm" onClick={() => setSheetOpen('open')}>
                 Add to Home Screen
               </Button>
               <Button variant="ghost" size="sm" onClick={dismissInstallGuidance}>
@@ -68,7 +69,15 @@ export function InstallGuidance() {
           </AlertDescription>
         </Alert>
 
-        <Sheet open={sheetOpen} onOpenChange={(open) => setSheetOpen(open ? 'open' : 'close')}>
+        <Sheet
+          open={sheetOpen}
+          onOpenChange={(open) => setSheetOpen(open ? 'open' : 'close')}
+          onOpenChangeComplete={(open) => {
+            // A touch-open needn't focus the trigger, and a scrim tap can drop
+            // focus. Restore it after the sheet releases the background.
+            if (!open) triggerRef.current?.focus({ preventScroll: true });
+          }}
+        >
           <SheetContent side="bottom">
             <SheetHeader>
               <SheetTitle>Add to Home Screen</SheetTitle>
