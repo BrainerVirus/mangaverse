@@ -30,10 +30,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }),
   createLazyFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }),
-  useLocation: (options?: { select?: (location: { pathname: string }) => unknown }) => {
-    const location = { pathname: '/extensions' };
-    return options?.select === undefined ? location : options.select(location);
-  },
+  // The extensions list itself: no provider page is open below it.
+  useChildMatches: (options?: { select?: (matches: readonly unknown[]) => unknown }) =>
+    options?.select === undefined ? [] : options.select([]),
   useNavigate: () => mocks.navigate,
 }));
 
