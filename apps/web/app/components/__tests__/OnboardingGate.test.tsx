@@ -175,4 +175,47 @@ describe('OnboardingGate', () => {
 
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('does not bounce a finished user back when a stale refetch reads unfinished', () => {
+    // Regression (WebKit fallback under load): after Skip, the optimistic
+    // finished state lands on /library, then the post-mutation refetch can
+    // read the pre-skip row (flush not yet durable) and flip back to
+    // unfinished. The gate must remember it already observed finished this
+    // session; a later unfinished answer is necessarily stale and must not
+    // bounce the user into setup.
+    pathname = '/onboarding';
+    probeData = false;
+    onboardingState = {
+      status: 'completed',
+      currentStep: 'provider',
+      completedSteps: ['welcome', 'theme', 'reading', 'preferences', 'provider'],
+    };
+
+    act(() => {
+      root.render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+    });
+    expect(navigate).not.toHaveBeenCalled();
+
+    navigate.mockClear();
+    pathname = '/library';
+    onboardingState = {
+      status: 'not_started',
+      currentStep: 'welcome',
+      completedSteps: [],
+    };
+
+    act(() => {
+      root.render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

@@ -56,12 +56,20 @@ export function OnboardingGate({ children, fallback, initialCookie }: Onboarding
   // Settings) has no entry here and is never bounced out.
   const probeRedirectFromRef = useRef<string | null>(null);
 
+  // Once the database has answered finished this session, a later unfinished
+  // answer can only be a stale refetch racing the skip/finish flush (WebKit
+  // fallback under load): the row it read predates the durable write. The
+  // latch keeps the gate from bouncing a just-finished user back into setup;
+  // a reload re-reads the durable row either way.
+  const dbFinishedSeenRef = useRef(false);
+
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting and recording the routing hint are router/storage side effects that may only fire after the onboarding query resolves; navigating during render is not allowed.
   useEffect(() => {
     if (dbStatus === 'ready' && onboardingQuery.data !== undefined) {
       const finished = isOnboardingFinished(onboardingQuery.data);
-      writeOnboardingCookie(finished ? 'done' : 'setup');
+      writeOnboardingCookie(finished || dbFinishedSeenRef.current ? 'done' : 'setup');
       if (finished) {
+        dbFinishedSeenRef.current = true;
         const probeRedirectFrom = probeRedirectFromRef.current;
         probeRedirectFromRef.current = null;
         if (probeRedirectFrom !== null && isOnboardingRoute) {
@@ -69,13 +77,15 @@ export function OnboardingGate({ children, fallback, initialCookie }: Onboarding
         }
         return;
       }
+      if (dbFinishedSeenRef.current) return;
       if (isOnboardingRoute) return;
       void navigate({ to: '/onboarding', replace: true });
       return;
     }
 
     // No stored snapshot: setup cannot have been completed on this browser.
-    if (!isOnboardingRoute && localDataQuery.data === false) {
+    // Never once the database has answered finished this session.
+    if (!dbFinishedSeenRef.current && !isOnboardingRoute && localDataQuery.data === false) {
       probeRedirectFromRef.current = location.pathname;
       writeOnboardingCookie('setup');
       void navigate({ to: '/onboarding', replace: true });
