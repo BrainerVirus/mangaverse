@@ -29,7 +29,6 @@ test.describe.configure({ timeout: 240_000 });
 const SUPABASE_HOST = 'supabase.e2e.test';
 const GATEWAY_HOST = 'gateway.e2e.test';
 const EMAIL = 'reader@example.test';
-const PROVIDER_REQUEST = /api\.mangadex\.org/;
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, apikey, content-type',
@@ -75,15 +74,17 @@ async function phoneContext(
 
 /** Images never leave the machine; no scenario asserts on cover bytes. */
 async function serveImages(context: BrowserContext): Promise<void> {
-  for (const pattern of ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**']) {
-    await context.route(pattern, (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
-        body: TINY_JPEG,
-      }),
-    );
-  }
+  await Promise.all(
+    ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**'].map((pattern) =>
+      context.route(pattern, (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
+          body: TINY_JPEG,
+        }),
+      ),
+    ),
+  );
 }
 
 /** MangaDex refuses every API call, like its edge does for a signed-out browser origin. */
@@ -152,7 +153,10 @@ async function fakeGateway(context: BrowserContext): Promise<{ count: () => numb
 
 async function finishOnboarding(page: Page): Promise<void> {
   await page.goto('/onboarding');
-  for (let step = 0; step < 4; step += 1) await clickContinue(page);
+  await clickContinue(page);
+  await clickContinue(page);
+  await clickContinue(page);
+  await clickContinue(page);
   await page.getByRole('button', { name: 'Finish without provider' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
@@ -173,15 +177,16 @@ async function signIn(page: Page): Promise<void> {
 /**
  * Records one signature per animation frame whenever it changes, from document start.
  * A Discover signature is the state of every section; a Search signature is what a
- * reader sees: heading count, query, skeleton, failure, pending, empty states and the
- * first result.
+ * reader sees: heading count, query, skeleton, failure, pending, empty states and
+ * whether the result grid is up.
  */
 function sampleFrames(): void {
-  const frames: string[] = [];
-  Reflect.set(globalThis, '__frames', frames);
-  const text = (selector: string) => document.querySelector(selector)?.textContent?.trim() ?? '';
+  const seen: string[] = [];
+  Reflect.set(globalThis, '__frames', seen);
+  const text = (selector: string) => document.querySelector(selector)?.textContent.trim() ?? '';
   const has = (selector: string) => document.querySelector(selector) !== null;
-  const hasText = (needle: string) => (document.body?.textContent ?? '').includes(needle);
+  // The root element, not the body: the first frames can run before the body is parsed.
+  const hasText = (needle: string) => document.documentElement.textContent.includes(needle);
   const discover = () => {
     const sections = [
       ...document.querySelectorAll<HTMLElement>('section[aria-labelledby^="discover-section-"]'),
@@ -202,7 +207,6 @@ function sampleFrames(): void {
   const search = () => {
     const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
     const grid = document.querySelector('[data-testid="search-results-grid"]');
-    const first = grid?.querySelector('button')?.getAttribute('aria-label') ?? '';
     return [
       'search',
       `header=${text('[data-page-header]')}`,
@@ -214,7 +218,6 @@ function sampleFrames(): void {
       `prompt=${hasText('Search your manga')}`,
       `recent=${has('section[aria-label="Recent searches"]')}`,
       `results=${grid !== null}`,
-      `first=${first}`,
     ].join('|');
   };
   const sample = () => {
@@ -222,14 +225,15 @@ function sampleFrames(): void {
     let signature = path;
     if (path.startsWith('/discover')) signature = discover();
     else if (path.startsWith('/search')) signature = search();
-    if (frames[frames.length - 1] !== signature) frames.push(signature);
+    if (seen[seen.length - 1] !== signature) seen.push(signature);
     requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
 }
 
 async function frames(page: Page): Promise<string[]> {
-  return page.evaluate(() => [...(Reflect.get(globalThis, '__frames') as string[])]);
+  const seen: unknown = await page.evaluate(() => Reflect.get(globalThis, '__frames'));
+  return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
 }
 
 /** Parses Discover signatures into per-section state sequences (consecutive repeats collapsed). */
@@ -248,9 +252,9 @@ function sectionHistories(signatures: readonly string[]): Map<string, string[]> 
   return histories;
 }
 
-/** Prints the sampled frames, so a run carries its own frame-by-frame evidence. */
-function logFrames(label: string, signatures: readonly string[]): void {
-  console.log(`${label}: ${signatures.length} distinct frames\n${signatures.join('\n')}`);
+/** Attaches the sampled frames, so a run carries its own frame-by-frame evidence. */
+async function logFrames(label: string, signatures: readonly string[]): Promise<void> {
+  await test.info().attach(label, { body: signatures.join('\n'), contentType: 'text/plain' });
 }
 
 function field(signature: string, name: string): string {
@@ -300,7 +304,7 @@ for (const engine of ENGINES) {
         await page.waitForTimeout(2_000);
 
         const signatures = await frames(page);
-        logFrames(`signed-in ${engine}`, signatures);
+        await logFrames(`signed-in ${engine}`, signatures);
         // Zero error rails in any sampled frame.
         expect(signatures.filter((signature) => signature.includes('+error'))).toEqual([]);
         expect(signatures.filter((signature) => field(signature, 'failure') === 'true')).toEqual(
@@ -388,7 +392,7 @@ for (const engine of ENGINES) {
         expect(requests.count() - searchBefore).toBe(0);
         expect(navigations).toBe(0);
         expect((await frames(page)).length).toBe(searchFramesBefore);
-        logFrames(`signed-out ${engine}`, await frames(page));
+        await logFrames(`signed-out ${engine}`, await frames(page));
         const failures = (await frames(page))
           .filter((signature) => signature.startsWith('search|'))
           .map((signature) => field(signature, 'failure'));
@@ -436,7 +440,7 @@ for (const engine of ENGINES) {
         await page.waitForTimeout(1_500);
 
         const signatures = (await frames(page)).filter((s) => s.startsWith('search|'));
-        logFrames(`rapid filters ${engine}`, signatures);
+        await logFrames(`rapid filters ${engine}`, signatures);
         const stale = signatures.filter((signature) => {
           const query = field(signature, 'query');
           const header = field(signature, 'header');
