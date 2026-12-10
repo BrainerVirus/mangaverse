@@ -92,6 +92,23 @@ describe('gateway access wiring', () => {
     expect(await inFlight).toBeUndefined();
   });
 
+  it('keeps a load that was in flight when the same database re-registers its loader', async () => {
+    // The early registration (DB-ready) and the deferred scheduler connect
+    // loaders for the same handle; replacing one mid-lookup must not void
+    // the waiters — provider rails that raced the scheduler start settled
+    // direct-only when it did.
+    const pending = deferred<{ accessToken: string } | null>();
+    connectGatewayAccess(() => pending.promise);
+
+    const inFlight = currentGatewayAccessToken();
+    await Promise.resolve();
+    connectGatewayAccess(async () => ({ accessToken: 'access-2' }));
+    pending.resolve({ accessToken: 'access-1' });
+
+    expect(await inFlight).toBe('access-1');
+    expect(await currentGatewayAccessToken()).toBe('access-2');
+  });
+
   it('reads only this build environment', () => {
     // The test build has no GATEWAY_URL unless the harness sets one.
     expect(readGatewayConfig()).toBeNull();
