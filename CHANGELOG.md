@@ -77,6 +77,7 @@ All notable changes to this project are documented here. The format follows
 - dropdown lists no longer flash back open when closing.
 - reader controls no longer double-flash when hiding, showing, or opening settings.
 - confirming text with some keyboards no longer loses your place while typing.
+- search results no longer flicker away while typing.
 
 ### Security
 

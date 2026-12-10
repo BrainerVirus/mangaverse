@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useRef, useState } from 'react';
 import {
   mergeSearchPageData,
@@ -20,7 +20,7 @@ import {
   settingsQueryKeys,
 } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
-import type { DnsResolver } from '@app/shared';
+import type { DnsResolver, MangaIdentity } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
@@ -71,6 +71,99 @@ function resolveProviderSelection(
     providerId: undefined,
     viewState: { ...viewState, filters: { ...(viewState.filters ?? {}), providerId: undefined } },
   };
+}
+
+/**
+ * While one term is refined (`ku` → `kur`), a provider's nearest cached titles
+ * for that term stay up until the refined ones land, so the grid and its count
+ * never drop to zero per keystroke. `useQueries` gives each new term a fresh
+ * observer, so the previous result is read from the cache, not the observer. A
+ * blank or unrelated term, another provider or another content gate never
+ * inherits titles: that would show one search's results under another.
+ */
+function refinedProviderResults(
+  queryClient: QueryClient,
+  providerId: string,
+  term: string,
+  explicitContent: boolean,
+): readonly MangaIdentity[] | undefined {
+  if (term.length === 0) return undefined;
+  let nearest: { readonly distance: number; readonly data: readonly MangaIdentity[] } | undefined;
+  const cached = queryClient.getQueriesData<readonly MangaIdentity[]>({
+    queryKey: [...searchQueryKeys.all, 'provider', providerId],
+  });
+  for (const [key, data] of cached) {
+    const [, , , cachedTerm, cachedExplicit] = key;
+    if (data === undefined || cachedExplicit !== explicitContent) continue;
+    if (typeof cachedTerm !== 'string' || cachedTerm.length === 0) continue;
+    if (!term.startsWith(cachedTerm) && !cachedTerm.startsWith(term)) continue;
+    const distance = Math.abs(cachedTerm.length - term.length);
+    if (nearest === undefined || distance < nearest.distance) nearest = { distance, data };
+  }
+  return nearest?.data;
+}
+
+/**
+ * Runs the active providers' searches, keeps the previous term's cached titles
+ * up while a refinement settles, and derives the per-provider status rows the
+ * page renders. Kept out of the route component so its control flow stays flat.
+ */
+function useProviderSearch({
+  db,
+  providers,
+  queryClient,
+  deferredQuery,
+  typedTerm,
+  explicitContent,
+  providerReady,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly providers: readonly SearchProviderInfo[];
+  readonly queryClient: QueryClient;
+  readonly deferredQuery: string;
+  readonly typedTerm: string;
+  readonly explicitContent: boolean;
+  readonly providerReady: boolean;
+}) {
+  const queries = useQueries({
+    queries: providers.map((provider) => ({
+      ...searchProviderQueryOptions(
+        db!,
+        provider.providerId,
+        deferredQuery,
+        explicitContent,
+        providerReady,
+      ),
+      placeholderData: () =>
+        refinedProviderResults(
+          queryClient,
+          provider.providerId,
+          deferredQuery.trim(),
+          explicitContent,
+        ),
+    })),
+  });
+
+  const results: SearchProviderResult[] = providers.flatMap((provider, index) => {
+    const data = queries[index]?.data;
+    return data === undefined ? [] : [{ providerId: provider.providerId, results: data }];
+  });
+  // The deferred term trails the box by a render. Until it catches up the
+  // providers count as searching, so a typed term never flashes "No results"
+  // from the blank term's empty page.
+  const termSettling = typedTerm.length > 0 && typedTerm !== deferredQuery.trim();
+  const statuses = providers.map((provider, index) => {
+    const query = queries[index];
+    return {
+      providerId: provider.providerId,
+      label: provider.label,
+      pending: termSettling || (query?.isFetching ?? false),
+      ...(query?.isError === true
+        ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
+        : {}),
+    };
+  });
+  return { queries, results, statuses };
 }
 
 /** Surfaces the Cloudflare trial once a provider search failed for DNS reasons. */
@@ -162,16 +255,18 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     enabled: dbStatus === 'ready' && db !== null,
   });
 
-  const providerQueries = useQueries({
-    queries: activeProviders.map((provider) => ({
-      ...searchProviderQueryOptions(
-        db!,
-        provider.providerId,
-        deferredQuery,
-        explicitContent,
-        providerReady,
-      ),
-    })),
+  const {
+    queries: providerQueries,
+    results: providerResults,
+    statuses: providerStatuses,
+  } = useProviderSearch({
+    db,
+    providers: activeProviders,
+    queryClient,
+    deferredQuery,
+    typedTerm: viewState.query.trim(),
+    explicitContent,
+    providerReady,
   });
 
   const savedSearchesQuery = useQuery({
@@ -180,21 +275,6 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   });
   const savedSearches = savedSearchesQuery.data ?? [];
 
-  const providerResults: SearchProviderResult[] = activeProviders.flatMap((provider, index) => {
-    const data = providerQueries[index]?.data;
-    return data === undefined ? [] : [{ providerId: provider.providerId, results: data }];
-  });
-  const providerStatuses = activeProviders.map((provider, index) => {
-    const query = providerQueries[index];
-    return {
-      providerId: provider.providerId,
-      label: provider.label,
-      pending: query?.isFetching ?? false,
-      ...(query?.isError === true
-        ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
-        : {}),
-    };
-  });
   const data = mergeSearchPageData(localQuery.data, providerResults, {
     filters: deferredViewState.filters,
     explicitContent,
