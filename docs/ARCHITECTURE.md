@@ -40,6 +40,10 @@ docs/
 - Uses TanStack Query through route loaders and feature hooks.
 - Does not own business logic that should survive app shell replacement.
 
+The deployed client explicitly uses Vite's `baseline-widely-available` target. This controls syntax
+transforms, not runtime API availability. See the [web support policy](SPEC.md#web-browser-support) and
+[capability audit](browser-compat.md) before adding a platform dependency.
+
 ### `apps/desktop`
 
 - Electron shell.

@@ -42,6 +42,22 @@ The legacy Expo code was removed in the recovery (Phase 10.5); `apps/` and `pack
 - Browser and desktop capability differences hidden behind `@app/platform`.
 - Mobile web support is required; native mobile is legacy and not a primary rewrite target.
 
+### Web browser support
+
+Support evergreen browsers: the current stable release and roughly the preceding year of updates.
+
+| Browser                  | Engine   | Supported surfaces                                |
+| ------------------------ | -------- | ------------------------------------------------- |
+| Safari                   | WebKit   | macOS, iPhone and iPad, including Home Screen use |
+| Chrome and Chromium Edge | Chromium | Desktop and mobile where Chromium ships           |
+| Firefox                  | Gecko    | Desktop and Android                               |
+
+[Baseline Widely Available](https://web.dev/baseline) is the default bar for required web features.
+Adopt a platform feature only for a concrete performance or UX benefit. Anything below the bar must be
+a progressive enhancement with a working fallback; no core flow may depend on a single engine.
+Electron has its own bundled Chromium; the web support window does not change it, but shared web code
+must meet the web policy. See the [feature audit and production test coverage](browser-compat.md).
+
 ## Required Stack
 
 - React latest stable version available to the project.
