@@ -34,6 +34,7 @@ const ThemeLazyRouteImport = createFileRoute('/theme')()
 const AdvancedDiagnosticsLazyRouteImport = createFileRoute(
   '/advanced/diagnostics',
 )()
+const AdvancedInvitesLazyRouteImport = createFileRoute('/advanced/invites')()
 const AdvancedThemeLazyRouteImport = createFileRoute('/advanced/theme')()
 const ExtensionsProviderIdLazyRouteImport = createFileRoute(
   '/extensions/$providerId',
@@ -118,6 +119,13 @@ const AdvancedDiagnosticsLazyRoute = AdvancedDiagnosticsLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/advanced.diagnostics.lazy').then((d) => d.Route),
 )
+const AdvancedInvitesLazyRoute = AdvancedInvitesLazyRouteImport.update({
+  id: '/invites',
+  path: '/invites',
+  getParentRoute: () => AdvancedLazyRoute,
+} as any).lazy(() =>
+  import('./routes/advanced.invites.lazy').then((d) => d.Route),
+)
 const AdvancedMigrationRoute = AdvancedMigrationRouteImport.update({
   id: '/migration',
   path: '/migration',
@@ -198,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/settings/reader': typeof SettingsReaderRoute
   '/theme/editor': typeof ThemeEditorRoute
   '/advanced/diagnostics': typeof AdvancedDiagnosticsLazyRoute
+  '/advanced/invites': typeof AdvancedInvitesLazyRoute
   '/advanced/theme': typeof AdvancedThemeLazyRoute
   '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
   '/settings/app': typeof SettingsAppLazyRoute
@@ -224,6 +233,7 @@ export interface FileRoutesByTo {
   '/settings/reader': typeof SettingsReaderRoute
   '/theme/editor': typeof ThemeEditorRoute
   '/advanced/diagnostics': typeof AdvancedDiagnosticsLazyRoute
+  '/advanced/invites': typeof AdvancedInvitesLazyRoute
   '/advanced/theme': typeof AdvancedThemeLazyRoute
   '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
   '/settings/app': typeof SettingsAppLazyRoute
@@ -251,6 +261,7 @@ export interface FileRoutesById {
   '/settings/reader': typeof SettingsReaderRoute
   '/theme/editor': typeof ThemeEditorRoute
   '/advanced/diagnostics': typeof AdvancedDiagnosticsLazyRoute
+  '/advanced/invites': typeof AdvancedInvitesLazyRoute
   '/advanced/theme': typeof AdvancedThemeLazyRoute
   '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
   '/settings/app': typeof SettingsAppLazyRoute
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
     | '/settings/reader'
     | '/theme/editor'
     | '/advanced/diagnostics'
+    | '/advanced/invites'
     | '/advanced/theme'
     | '/extensions/$providerId'
     | '/settings/app'
@@ -305,6 +317,7 @@ export interface FileRouteTypes {
     | '/settings/reader'
     | '/theme/editor'
     | '/advanced/diagnostics'
+    | '/advanced/invites'
     | '/advanced/theme'
     | '/extensions/$providerId'
     | '/settings/app'
@@ -331,6 +344,7 @@ export interface FileRouteTypes {
     | '/settings/reader'
     | '/theme/editor'
     | '/advanced/diagnostics'
+    | '/advanced/invites'
     | '/advanced/theme'
     | '/extensions/$providerId'
     | '/settings/app'
@@ -463,6 +477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdvancedDiagnosticsLazyRouteImport
       parentRoute: typeof AdvancedLazyRoute
     }
+    '/advanced/invites': {
+      id: '/advanced/invites'
+      path: '/invites'
+      fullPath: '/advanced/invites'
+      preLoaderRoute: typeof AdvancedInvitesLazyRouteImport
+      parentRoute: typeof AdvancedLazyRoute
+    }
     '/advanced/migration': {
       id: '/advanced/migration'
       path: '/migration'
@@ -544,12 +565,14 @@ const ExtensionsRouteWithChildren = ExtensionsRoute._addFileChildren(
 interface AdvancedLazyRouteChildren {
   AdvancedMigrationRoute: typeof AdvancedMigrationRoute
   AdvancedDiagnosticsLazyRoute: typeof AdvancedDiagnosticsLazyRoute
+  AdvancedInvitesLazyRoute: typeof AdvancedInvitesLazyRoute
   AdvancedThemeLazyRoute: typeof AdvancedThemeLazyRoute
 }
 
 const AdvancedLazyRouteChildren: AdvancedLazyRouteChildren = {
   AdvancedMigrationRoute: AdvancedMigrationRoute,
   AdvancedDiagnosticsLazyRoute: AdvancedDiagnosticsLazyRoute,
+  AdvancedInvitesLazyRoute: AdvancedInvitesLazyRoute,
   AdvancedThemeLazyRoute: AdvancedThemeLazyRoute,
 }
 
