@@ -75,6 +75,7 @@ All notable changes to this project are documented here. The format follows
 - notices and detail sheets no longer flash when dismissed on phones.
 - a brief wrong screen no longer flashes between the start page and setup.
 - dropdown lists no longer flash back open when closing.
+- reader controls no longer double-flash when hiding, showing, or opening settings.
 
 ### Security
 
