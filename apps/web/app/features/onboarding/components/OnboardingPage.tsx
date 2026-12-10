@@ -450,7 +450,13 @@ function OnboardingFrame({
 
         {/* Replace the step in the same commit as its heading: the new step
             starts at the top and never fades in from blank or double-paints. */}
-        <div key={step} data-onboarding-step-content className="flex flex-col gap-6 pb-8">
+        <div
+          key={step}
+          data-onboarding-step-content
+          className="flex flex-col gap-6 pb-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Safari needs a tab stop to scroll the step by keyboard now that the step has no scrollport of its own.
+          tabIndex={0}
+        >
           {children}
         </div>
 
