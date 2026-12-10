@@ -5,11 +5,13 @@ import {
   advanceOnboardingStep,
   completeOnboarding,
   fetchOnboardingState,
+  isOnboardingFinished,
   onboardingQueryKeys,
   resolveOnboardingEntryState,
   retreatOnboardingStep,
   saveOnboardingState,
   skipOnboarding,
+  type OnboardingState,
 } from '@/features/onboarding/index.js';
 import {
   fetchAppSettings,
@@ -38,16 +40,17 @@ function OnboardingRoute() {
   const { settings: themeSettings, setThemeSettings, setThemeSaving } = useTheme();
 
   const onboardingQuery = useQuery({
-    queryKey: onboardingQueryKeys.state(),
+    queryKey: onboardingQueryKeys.entry(),
     queryFn: async () => {
       const state = await fetchOnboardingState(db!);
       return resolveOnboardingEntryState(state);
     },
     enabled: dbStatus === 'ready' && db !== null,
     // Replay must start from the persisted state, not the cache left by the run
-    // that just finished; a client-side visit within the 30s stale window used to
-    // reopen at the last step.
-    staleTime: 0,
+    // that just finished; a client-side visit used to reopen at the last step.
+    // Only a mount re-reads it: a replay's steps live in this cache alone (see
+    // updateOnboarding), so a focus refetch would restart the replay.
+    staleTime: Infinity,
     refetchOnMount: 'always',
   });
 
@@ -78,18 +81,23 @@ function OnboardingRoute() {
       return nextState;
     },
     onMutate: async (nextState) => {
-      await queryClient.cancelQueries({ queryKey: onboardingQueryKeys.state() });
-      const previous = queryClient.getQueryData(onboardingQueryKeys.state());
-      queryClient.setQueryData(onboardingQueryKeys.state(), nextState);
+      await queryClient.cancelQueries({ queryKey: onboardingQueryKeys.all });
+      const previous = queryClient.getQueryData(onboardingQueryKeys.entry());
+      queryClient.setQueryData(onboardingQueryKeys.entry(), nextState);
       return { previous };
+    },
+    onSuccess: (savedState) => {
+      // The row is durable (flushed above), so the gate's copy is set to it
+      // directly. A refetch here would race the navigation that follows and,
+      // on a shared key, re-run the entry resolver: a skipped replay read back
+      // as step 1 and painted the first-run welcome over /library.
+      queryClient.setQueryData(onboardingQueryKeys.state(), savedState);
     },
     onError: (_error, _state, context) => {
       if (context?.previous !== undefined) {
-        queryClient.setQueryData(onboardingQueryKeys.state(), context.previous);
+        queryClient.setQueryData(onboardingQueryKeys.entry(), context.previous);
       }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.state() });
+      void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.all });
     },
   });
 
@@ -183,6 +191,20 @@ function OnboardingRoute() {
     nextState: Parameters<typeof saveOnboardingState>[1],
     onSaved?: () => void,
   ) => {
+    // A replay (the persisted row is finished) only walks the steps: saving
+    // its in-progress step would demote an onboarded profile, so the next
+    // launch would bounce into setup. Its steps stay in the route's cache;
+    // skip, finish and install still persist below.
+    const persisted = queryClient.getQueryData<OnboardingState>(onboardingQueryKeys.state());
+    if (
+      persisted !== undefined &&
+      isOnboardingFinished(persisted) &&
+      !isOnboardingFinished(nextState)
+    ) {
+      queryClient.setQueryData(onboardingQueryKeys.entry(), nextState);
+      onSaved?.();
+      return;
+    }
     // The mutation flushes before settling (see persistOnboarding), so by
     // onSuccess the row is durable and navigation cannot be undone by a
     // stale refetch reading the pre-save snapshot.

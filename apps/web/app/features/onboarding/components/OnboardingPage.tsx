@@ -77,12 +77,53 @@ const STEP_LABELS: Record<OnboardingStepId, string> = {
   provider: 'Install a provider',
 };
 
-function parsePreferredLanguages(value: string, fallback: readonly string[]): readonly string[] {
-  const codes = value
+function parsePreferredLanguages(value: string): readonly string[] {
+  return value
     .split(',')
     .map((part) => part.trim())
     .filter((part) => /^[a-z]{2}(-[A-Z]{2})?$/.test(part));
-  return codes.length > 0 ? codes : fallback;
+}
+
+/**
+ * Uncontrolled on purpose, like the Settings field: the input is the draft.
+ * Parsing every keystroke snapped commas and partial codes back, and each
+ * keystroke's save disabled the field, which closed a phone keyboard. Commit on
+ * blur or Enter; an empty or wholly invalid list reverts to the saved one.
+ */
+function PreferredLanguagesField({
+  languages,
+  disabled,
+  onChange,
+}: {
+  languages: readonly string[];
+  disabled: boolean | undefined;
+  onChange: (next: readonly string[]) => void;
+}) {
+  const committed = languages.join(', ');
+
+  const commit = (input: HTMLInputElement) => {
+    const next = parsePreferredLanguages(input.value);
+    if (next.length === 0) {
+      input.value = committed;
+      return;
+    }
+    input.value = next.join(', ');
+    if (next.join(', ') !== committed) onChange(next);
+  };
+
+  return (
+    <Input
+      id="onboarding-preferred-languages"
+      key={committed}
+      defaultValue={committed}
+      disabled={disabled}
+      aria-describedby="onboarding-preferred-languages-help"
+      onBlur={(event) => commit(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+      }}
+    />
+  );
 }
 
 function StepPanel({ step, children }: { step: OnboardingStepId; children: ReactNode }) {
@@ -306,20 +347,10 @@ function PreferencesStep({
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="onboarding-preferred-languages">Preferred content languages</Label>
-          <Input
-            id="onboarding-preferred-languages"
-            value={settings.preferredLanguages.join(', ')}
+          <PreferredLanguagesField
+            languages={settings.preferredLanguages}
             disabled={disabled}
-            aria-describedby="onboarding-preferred-languages-help"
-            onChange={(event) =>
-              onChange({
-                ...settings,
-                preferredLanguages: parsePreferredLanguages(
-                  event.target.value,
-                  settings.preferredLanguages,
-                ),
-              })
-            }
+            onChange={(preferredLanguages) => onChange({ ...settings, preferredLanguages })}
           />
           <p id="onboarding-preferred-languages-help" className="type-body text-muted-foreground">
             Language codes separated by commas, for example en, ja, es.
@@ -341,9 +372,12 @@ function PreferencesStep({
           <Switch
             id="onboarding-explicit-content"
             checked={settings.explicitContent}
-            disabled={disabled}
+            // Ignore repeat activation during a save without dropping keyboard focus.
+            aria-disabled={disabled}
             aria-label="Allow explicit content"
-            onCheckedChange={(explicitContent) => onChange({ ...settings, explicitContent })}
+            onCheckedChange={(explicitContent) => {
+              if (!disabled) onChange({ ...settings, explicitContent });
+            }}
           />
         </div>
       </section>

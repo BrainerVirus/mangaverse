@@ -11,3 +11,4 @@ export {
 } from './onboarding-state.js';
 export { onboardingQueryKeys } from './query-keys.js';
 export { saveOnboardingState } from './save-onboarding-state.js';
+export type { OnboardingState } from './types.js';
