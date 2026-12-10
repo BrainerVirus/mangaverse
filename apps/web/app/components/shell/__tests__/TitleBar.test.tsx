@@ -178,6 +178,75 @@ describe('TitleBarView', () => {
     },
   );
 
+  it('Given the update moves through its phases, Then the same pill node carries them and nothing outside the pill changes', async () => {
+    const onOpenUpdates = vi.fn<() => void>();
+    const onInstall = vi.fn<() => void>();
+    const view = (update: PlatformUpdateState) => (
+      <TitleBarView
+        chrome={mac}
+        update={update}
+        onOpenUpdates={onOpenUpdates}
+        onInstall={onInstall}
+      />
+    );
+    const downloading = (percent: number) =>
+      withPhase({ kind: 'downloading', version: '1.1.0', percent, transferred: 4, total: 10 });
+    const { container, rerender } = render(view(downloading(10)));
+    const bar = strip(container)!;
+    const pill = screen.getByRole('button');
+    const slot = pill.parentElement!;
+    const outside: string[] = [];
+    // jsdom lays nothing out: with no offset parent and no width, GSAP's transform read
+    // re-parents the node to measure it, which a laid-out pill in a real window never does.
+    Object.defineProperty(pill, 'offsetParent', { configurable: true, get: () => bar });
+    pill.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 96, height: 22 });
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        // A label ghost the pill appended and has since removed is still the pill's own layer.
+        if (
+          pill.contains(record.target) ||
+          (record.target as Element).closest?.('[data-pill-ghost]')
+        )
+          continue;
+        const nodes = (list: NodeList) => [...list].map((node) => node.nodeName).join(',');
+        outside.push(
+          `${record.type} ${record.attributeName ?? ''} +[${nodes(record.addedNodes)}] -[${nodes(record.removedNodes)}] on ${(record.target as Element).outerHTML?.slice(0, 60) ?? record.target.nodeName}`,
+        );
+      }
+    });
+    observer.observe(container, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+
+    for (const update of [
+      downloading(55),
+      downloading(100),
+      withPhase({ kind: 'ready', version: '1.1.0' }),
+      withPhase({ kind: 'installing', version: '1.1.0', queued: true }),
+      withPhase({ kind: 'installing', version: '1.1.0', queued: false }),
+    ]) {
+      rerender(view(update));
+      // Let any phase motion run its frames before the next phase lands.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.getByRole('button')).toBe(pill);
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    observer.disconnect();
+
+    expect(strip(container)).toBe(bar);
+    expect(pill.parentElement).toBe(slot);
+    expect(outside).toEqual([]);
+    // The phases did reach the pill: the probe would see a change if one landed outside it.
+    expect(pill.dataset.kind).toBe('restarting');
+  });
+
   it('Given a restart in progress, Then the label ends in three dots and the spinner glyph shows', () => {
     renderView(mac, withPhase({ kind: 'installing', version: '1.1.0', queued: false }));
     const button = screen.getByRole('button');
