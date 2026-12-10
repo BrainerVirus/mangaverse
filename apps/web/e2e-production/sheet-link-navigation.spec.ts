@@ -123,13 +123,16 @@ test('Given the More sheet on an iPhone, When Diagnostics is tapped, Then the sh
   quickOnboarding,
 }, testInfo) => {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
-  const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
   const shellBefore = await page
     .locator('[data-app-shell]')
     .evaluate((shell) => shell.getBoundingClientRect().height);
 
   const sheet = await openMore(page);
   await startFrames(page);
+  // Origin heading is read inside the sampled window (after the sheet and any
+  // install-guidance banner settled), or a late banner reads as a page swap.
+  const fromHeading =
+    (await page.evaluate(() => document.querySelector('main h1')?.textContent.trim())) ?? '';
   await sheet.getByRole('link', { name: 'Diagnostics', exact: true }).click();
   await expect(page).toHaveURL(/\/advanced\/diagnostics$/, { timeout: 20_000 });
   await expect(sheet).toHaveCount(0);
@@ -385,9 +388,13 @@ test.describe('the More sheet exit', () => {
     test(`Given the open More sheet, When it is closed by ${how}, Then it exits exactly once with no reopen frame`, async ({
       page,
     }, testInfo) => {
-      const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
       const sheet = await openMore(page);
       await startExitFrames(page);
+      // Capture the origin heading inside the sampled window, not before the
+      // sheet settles — the install-guidance banner can change the first h1
+      // while the sheet opens, which otherwise reads as a page swap.
+      const fromHeading =
+        (await page.evaluate(() => document.querySelector('main h1')?.textContent.trim())) ?? '';
       await dismiss(page);
       await expect(sheet).toHaveCount(0, { timeout: 10_000 });
       // Past the routing fallback, so a late reopen or route would be sampled.
