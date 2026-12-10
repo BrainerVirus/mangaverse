@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { useMatches } from '@tanstack/react-router';
 import { Toaster, useStateReducer } from '@app/design-system';
 import type { PlatformCapabilities } from '@app/platform';
 import { QueryProvider } from '../providers/query-provider.js';
@@ -18,6 +19,8 @@ import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useLayoutStore } from '../stores/useLayoutStore.js';
+import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
+import { LandingPage } from '../features/landing/LandingPage.js';
 
 /**
  * The palette and the failure-details sheet are overlays nobody sees on first
@@ -106,6 +109,42 @@ function KeyboardShortcuts() {
   return null;
 }
 
+function ShellLayout({ children }: { readonly children: ReactNode }) {
+  return (
+    <>
+      <KeyboardShortcuts />
+      <DeferredOverlays />
+      <AppLayout>{children}</AppLayout>
+    </>
+  );
+}
+
+function ShellRoutes({
+  children,
+  initialOnboardingCookie,
+}: {
+  readonly children: ReactNode;
+  readonly initialOnboardingCookie: OnboardingCookie | null;
+}) {
+  const isIndex = useMatches({ select: (matches) => matches.at(-1)?.routeId === '/' });
+  const { runtime } = usePlatform();
+  const showWebEntry = isIndex && runtime !== 'electron' && !hasDesktopBridge();
+
+  return (
+    <OnboardingGate
+      landing={showWebEntry ? <LandingPage /> : undefined}
+      initialCookie={initialOnboardingCookie}
+      fallback={
+        <ShellLayout>
+          <OnboardingWelcomeSurface />
+        </ShellLayout>
+      }
+    >
+      <ShellLayout>{children}</ShellLayout>
+    </OnboardingGate>
+  );
+}
+
 export function ShellProviders({
   children,
   detectFn,
@@ -121,19 +160,10 @@ export function ShellProviders({
                 <ShellAppearanceBridge />
                 <ThemeSettingsBridge />
                 <LocalDataPrefetch />
-                <KeyboardShortcuts />
-                <DeferredOverlays />
                 <Toaster />
-                <OnboardingGate
-                  initialCookie={initialOnboardingCookie}
-                  fallback={
-                    <AppLayout>
-                      <OnboardingWelcomeSurface />
-                    </AppLayout>
-                  }
-                >
-                  <AppLayout>{children}</AppLayout>
-                </OnboardingGate>
+                <ShellRoutes initialOnboardingCookie={initialOnboardingCookie}>
+                  {children}
+                </ShellRoutes>
               </ThemeProvider>
             </PlatformProvider>
           </DownloadsProvider>
