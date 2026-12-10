@@ -119,6 +119,51 @@ test('Given an onboarded phone, When a replay advances a step and the app relaun
   expect(relaunch.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
 });
 
+async function openPreferencesStep(page: Page): Promise<void> {
+  await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+  for (let step = 0; step < 3; step += 1) await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'Language and content' })).toBeVisible();
+}
+
+test('Given the phone preferences step, When content languages are typed, Then the field keeps focus and every character', async ({
+  page,
+}) => {
+  await openPreferencesStep(page);
+  const field = page.getByLabel('Preferred content languages');
+  await field.click();
+  await field.press('ControlOrMeta+a');
+  await field.pressSequentially('en, ja, es', { delay: 60 });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('en, ja, es');
+
+  // Tapping Continue straight from the field commits the list (blur) and the
+  // same tap still advances; the list survives the next step and back.
+  await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Language and content' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByLabel('Preferred content languages')).toHaveValue('en, ja, es');
+});
+
+test('Given the phone preferences step, When the explicit-content switch is toggled, Then it keeps focus while the setting saves', async ({
+  page,
+}) => {
+  await openPreferencesStep(page);
+  const toggle = page.getByRole('switch', { name: 'Allow explicit content' });
+  const before = await toggle.getAttribute('aria-checked');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).not.toHaveAttribute('aria-checked', before ?? '');
+  await page.waitForTimeout(800);
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toBeEnabled();
+
+  // A second toggle right away lands too: no lost or reverted write.
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(800);
+  await expect(toggle).toHaveAttribute('aria-checked', before ?? '');
+  await expect(toggle).toBeFocused();
+});
+
 test('Given a fresh phone, When setup is finished, Then the library paints with no welcome frame or bounce back into setup', async ({
   page,
 }) => {
