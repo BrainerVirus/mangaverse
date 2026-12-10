@@ -360,15 +360,127 @@ function classRule({ check, files }) {
 
 const APPS_AND_NON_READER = (file) => !/(^|\/)packages\/reader\//.test(file);
 
+const TRANSITION_TIME = /^[+-]?(?:\d+|\d*\.\d+)(?:ms|s)$/;
+const TRANSITION_EASING = /^(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)$/;
+const TRANSITION_GLOBAL = /^(?:none|inherit|initial|unset|revert|revert-layer)$/;
+
+/** Splits a value on top-level commas, ignoring commas inside functions, brackets or strings. */
+function splitTopLevelValue(value) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < value.length; i += 1) {
+    const char = value[i];
+    if (quote !== null) {
+      if (char === quote && value[i - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === "(" || char === "[") depth += 1;
+    else if (char === ")" || char === "]") depth = Math.max(0, depth - 1);
+    else if (char === "," && depth === 0) {
+      parts.push(value.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
+/** Whitespace-separated words of one transition item, ignoring spaces inside functions. */
+function splitValueWords(item) {
+  const words = [];
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < item.length; i += 1) {
+    const char = item[i];
+    if (char === "(") depth += 1;
+    else if (char === ")") depth = Math.max(0, depth - 1);
+    const space = /\s/.test(char) && depth === 0;
+    if (space) {
+      if (start !== -1) {
+        words.push(item.slice(start, i));
+        start = -1;
+      }
+    } else if (start === -1) start = i;
+  }
+  if (start !== -1) words.push(item.slice(start));
+  return words.map((word) => word.toLowerCase());
+}
+
+/**
+ * A `transition` shorthand item with no property name and a duration runs as `property: all`
+ * (the browser default). Global keywords and functions the linter cannot resolve are skipped;
+ * only an explicit `all` or a bare time/easing item counts.
+ */
+function shorthandNamesAll(value) {
+  for (const part of splitTopLevelValue(value)) {
+    const item = part.trim();
+    if (item === "" || TRANSITION_GLOBAL.test(item.toLowerCase())) continue;
+    const words = splitValueWords(item);
+    if (words.includes("all")) return true;
+    const properties = words.filter(
+      (word) =>
+        !TRANSITION_TIME.test(word) &&
+        !TRANSITION_EASING.test(word) &&
+        !word.includes("(") &&
+        word !== "!important",
+    );
+    if (properties.length === 0 && words.some((word) => TRANSITION_TIME.test(word))) return true;
+  }
+  return false;
+}
+
+/**
+ * The arbitrary-property spelling `[transition-property:all]` (or `[transition:400ms]`) compiles
+ * to the banned declaration, with underscores for spaces and a case-insensitive property name.
+ */
+function arbitraryTransitionNamesAll(utility) {
+  const arbitrary = utility.match(/^\[\s*(?:-[a-z]+-)?([a-z-]+)\s*:\s*(.*)\]$/i);
+  if (arbitrary === null) return false;
+  const property = arbitrary[1].toLowerCase();
+  const value = arbitrary[2].replace(/_/g, " ");
+  if (property === "transition-property") {
+    return splitTopLevelValue(value).some(
+      (part) =>
+        part
+          .trim()
+          .replace(/\s*!important\s*$/i, "")
+          .toLowerCase() === "all",
+    );
+  }
+  if (property === "transition") return shorthandNamesAll(value);
+  return false;
+}
+
 // Feature code: the places a panel is composed from primitives, as opposed to the primitives.
 const CONSUMER_FILE = /(^|\/)(apps|packages\/extensions)\//;
 
 const rules = {
+  /**
+   * AGENTS.md "UI Pattern Rules": a transition names the properties it animates.
+   * `transition-all` and the bare `transition` utility both compile to
+   * `transition-property: all`, and the arbitrary `transition-[all]` spelling does the same.
+   * CSS declarations of `transition-property: all` are outside oxlint's reach and are caught
+   * by `lint/css-conventions.mjs` in the same `pnpm lint` run.
+   */
   "no-transition-all": classRule({
     check({ entries, report }) {
       for (const { node, tokens } of entries) {
         for (const { utility, raw } of tokens) {
-          if (utility === "transition-all" || utility === "transition") {
+          const arbitrary = utility.match(/^transition-\[(.*)\]$/);
+          // CSS property values are case-insensitive, so `transition-[ALL]` compiles to
+          // `transition-property: all` just like the lowercase spelling.
+          const namesAll =
+            arbitrary !== null &&
+            arbitrary[1].split(",").some((property) => property.trim().toLowerCase() === "all");
+          if (
+            utility === "transition-all" ||
+            utility === "transition" ||
+            namesAll ||
+            arbitraryTransitionNamesAll(utility)
+          ) {
             report(
               node,
               `"${raw}" transitions an unrestricted set of properties. Specify the intended properties instead.`,
