@@ -1,7 +1,7 @@
 // Registration and the ask-first update state for the web service worker (W9).
 // The worker never calls skipWaiting on its own; a waiting version stays parked until
 // the person accepts it from a non-reader screen, so a chapter is never swapped mid-read.
-type UpdateState = 'idle' | 'waiting';
+type UpdateState = 'idle' | 'waiting' | 'applying';
 
 const listeners = new Set<() => void>();
 let state: UpdateState = 'idle';
@@ -31,20 +31,46 @@ export function dismissUpdate(): void {
 
 /** Activates the parked worker, then reloads once it controls this page. */
 export function applyUpdate(): void {
-  if (waiting === null) return;
+  if (waiting === null || getUpdateState() !== 'waiting') return;
+  if (/^\/reader(?:\/|$)/.test(window.location.pathname)) return;
   const target = waiting;
-  navigator.serviceWorker.addEventListener(
-    'controllerchange',
-    () => {
-      window.location.reload();
-    },
-    { once: true },
-  );
-  target.postMessage({ type: 'SKIP_WAITING' });
+  const channel = new MessageChannel();
+  const worker = navigator.serviceWorker;
+  const finish = () => {
+    worker.removeEventListener('controllerchange', onControllerChange);
+    target.removeEventListener('statechange', onStateChange);
+    channel.port1.close();
+  };
+  const onControllerChange = () => {
+    if (worker.controller !== target) return;
+    finish();
+    window.location.reload();
+  };
+  const onStateChange = () => {
+    if (target.state !== 'redundant') return;
+    finish();
+    if (waiting === target) {
+      waiting = null;
+      state = 'idle';
+      emit();
+    }
+  };
+  channel.port1.onmessage = () => {
+    finish();
+    if (waiting === target) {
+      state = 'waiting';
+      emit();
+    }
+  };
+  state = 'applying';
+  emit();
+  worker.addEventListener('controllerchange', onControllerChange);
+  target.addEventListener('statechange', onStateChange);
+  target.postMessage({ type: 'SKIP_WAITING' }, [channel.port2]);
 }
 
 function noteWaiting(candidate: ServiceWorker | null): void {
-  if (candidate === null) return;
+  if (candidate === null || candidate === waiting) return;
   waiting = candidate;
   state = 'waiting';
   dismissed = false;
@@ -71,9 +97,16 @@ export function registerServiceWorker(): void {
   if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
   if ((window as { mangaversePlatform?: unknown }).mangaversePlatform !== undefined) return;
 
-  void navigator.serviceWorker
-    .register('/sw.js', { scope: '/' })
+  const worker = navigator.serviceWorker;
+  void worker
+    .getRegistration('/')
+    .then((existing) => {
+      const registered = existing?.waiting ?? existing?.installing ?? existing?.active;
+      if (registered && new URL(registered.scriptURL).pathname === '/sw.js') return existing;
+      return worker.register('/sw.js', { scope: '/' });
+    })
     .then((reg) => {
+      if (reg === undefined) return;
       // An update may already be parked from a previous visit.
       if (reg.waiting !== null && navigator.serviceWorker.controller !== null) {
         noteWaiting(reg.waiting);

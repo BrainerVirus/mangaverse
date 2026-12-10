@@ -5,9 +5,21 @@
 // sets only the `dark` class and `--background`/`--foreground` on the root; the real theme
 // apply follows and owns the rest. The key and format mirror
 // `app/features/theme/paint-snapshot.ts`; `paint-snapshot.test.ts` pins the two together.
-// A blocked localStorage throws inside the microtask and is absorbed by `.catch`.
-Promise.resolve()
-  .then(function () {
+// The executor runs synchronously; only handling a storage exception is deferred.
+new Promise(function (resolve) {
+  resolve(paint());
+
+  function isCanvasColor(value) {
+    // Reject contextual values: the snapshot has to stand on its own before hydration.
+    if (!value || /^(?:inherit|initial|unset|revert(?:-layer)?|currentcolor|transparent)$|\b(?:var|env|attr)\(/i.test(value.trim())) {
+      return false;
+    }
+    return typeof CSS === "undefined"
+      ? /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value)
+      : CSS.supports("color", value);
+  }
+
+  function paint() {
     var raw = localStorage.getItem("mangaverse.theme.paint");
     if (typeof raw !== "string") return;
     var parts = raw.split("|");
@@ -17,8 +29,8 @@ Promise.resolve()
     if (
       parts.length !== 3 ||
       (appearance !== "light" && appearance !== "dark") ||
-      !background ||
-      !foreground
+      !isCanvasColor(background) ||
+      !isCanvasColor(foreground)
     ) {
       return;
     }
@@ -26,5 +38,5 @@ Promise.resolve()
     root.classList.toggle("dark", appearance === "dark");
     root.style.setProperty("--background", background);
     root.style.setProperty("--foreground", foreground);
-  })
-  .catch(function () {});
+  }
+}).catch(function () {});

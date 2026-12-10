@@ -35,9 +35,18 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
+  if (event.data?.type !== "SKIP_WAITING") return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      // skipWaiting changes the controller of all open clients, not only the
+      // one that clicked. Keep the update parked while another tab is reading.
+      if (windows.some((client) => /^\/reader(?:\/|$)/.test(new URL(client.url).pathname))) {
+        event.ports[0]?.postMessage({ type: "UPDATE_DEFERRED" });
+        return undefined;
+      }
+      return self.skipWaiting();
+    }),
+  );
 });
 
 function isCacheableAsset(request) {
