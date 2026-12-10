@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, type Route } from '@playwright/test';
+import { devices, expect, type Page, type Route } from '@playwright/test';
 
-import { fixturesDir, TINY_JPEG, test } from './helpers.js';
+import { currentPing, fixturesDir, TINY_JPEG, test } from './helpers.js';
 
 /**
  * Web gateway routing (spec W4/W5): local data → direct → gateway. A recipe the
@@ -325,6 +325,76 @@ test('Given bundled MangaDex and a signed-in session, When Discover gets a direc
     .toMatchObject({ method: 'GET', authorization: 'Bearer e2e-access' });
   await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
     timeout: 20_000,
+  });
+});
+
+const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
+
+test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit)', () => {
+  test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+
+  /**
+   * The fallback replaces its sql.js handle when another tab commits, and closes the handle
+   * from two syncs ago. The gateway token loader kept the handle the database opened with,
+   * so after two cross-tab writes every token lookup read a closed database, resolved
+   * "signed out", and Discover settled MangaDex's direct 403 as error rails.
+   */
+  test('Given a signed-in phone and two writes from another tab, When Discover gets a direct 403, Then each rail is served through the gateway once', async ({
+    page,
+    context,
+    localQuickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await fakeSupabase(page);
+    const gateway = await stubGateway(page);
+    await signIn(page);
+
+    const tabB = await context.newPage();
+    await tabB.addInitScript(() => {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: undefined });
+    });
+    await tabB.setViewportSize({ width: 1280, height: 800 });
+    await tabB.goto('/settings/app');
+    const theme = tabB.getByRole('button', { name: 'Toggle theme' });
+    await expect(theme).toBeVisible({ timeout: 20_000 });
+    const writeFromTabB = async () => {
+      const before = await currentPing(page);
+      await theme.click();
+      // Tab A hears the commit and swaps its handle; the second swap closes the first one.
+      await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
+      await page.waitForTimeout(500);
+    };
+    await writeFromTabB();
+    await writeFromTabB();
+    await tabB.close();
+
+    const direct = new Set<string>();
+    await page.route('https://api.mangadex.org/manga?**', async (route) => {
+      direct.add(route.request().url());
+      await json(route, { result: 'error' }, 403);
+    });
+    // Stay in this document: a reload would open a fresh handle and hide the defect.
+    await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
+
+    const popular = page.getByTestId('discover-section-popular');
+    await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId('discover-section-popular-error')).toHaveCount(0);
+    const settled = gateway.length;
+    await page.waitForTimeout(3_000);
+    // Settled: no refetch loop, and no direct request reached the gateway twice.
+    expect(gateway.length).toBe(settled);
+    const perTarget = new Map<string, number>();
+    for (const call of gateway) {
+      if (call.target === null || !direct.has(call.target)) continue;
+      expect(call.authorization).toBe('Bearer e2e-access');
+      perTarget.set(call.target, (perTarget.get(call.target) ?? 0) + 1);
+    }
+    expect(perTarget.size).toBeGreaterThan(0);
+    expect([...perTarget.values()].every((count) => count === 1)).toBe(true);
   });
 });
 

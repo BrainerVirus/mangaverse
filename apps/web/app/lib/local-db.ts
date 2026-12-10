@@ -305,8 +305,30 @@ export async function getLocalDb(): Promise<AppDrizzleDb> {
   }
   const browserHost = await getBrowserDataHost();
   if (browserHost !== null) return browserHost.handle;
-  const session = await getLocalDbSession();
-  return session.db;
+  return stableSessionHandle(await getLocalDbSession());
+}
+
+const stableHandles = new WeakMap<PersistentDatabase, AppDrizzleDb>();
+
+/**
+ * The fallback session swaps its Drizzle handle when another tab commits, and closes the one
+ * from two syncs ago. Long-lived holders (the gateway token loader, the sync scheduler, the
+ * refresh queue) cannot all re-read it, and one that kept the first handle read a closed
+ * database: every gateway token lookup then answered "signed out". This handle stays the same
+ * for the session's lifetime and reads the session's current one on every access, like the
+ * Worker host's handle does.
+ */
+function stableSessionHandle(session: PersistentDatabase): AppDrizzleDb {
+  const existing = stableHandles.get(session);
+  if (existing !== undefined) return existing;
+  // The first handle is only the Proxy's typed target; every trap reads the current one.
+  const handle = new Proxy(session.db, {
+    get: (_target, key) => Reflect.get(session.db, key),
+    has: (_target, key) => Reflect.has(session.db, key),
+    getPrototypeOf: () => Reflect.getPrototypeOf(session.db),
+  });
+  stableHandles.set(session, handle);
+  return handle;
 }
 
 let browserHostPromise: Promise<BrowserDataHostClient | null> | undefined;
@@ -401,9 +423,8 @@ export async function flushLocalDb(): Promise<void> {
 
 /**
  * Re-syncs the in-memory database after another tab committed a snapshot.
- * Returns the fresh handle, or null when there is nothing to sync. Callers
- * must replace any handle they were holding; the previous one stays usable for
- * one further sync generation (see openPersistentDatabase).
+ * Returns the session's stable handle, which now reads the synced copy, or null
+ * when there is nothing to sync.
  */
 async function syncLocalDbFromOtherTab(): Promise<AppDrizzleDb | null> {
   if (dbPromise === undefined) return null;
@@ -424,7 +445,7 @@ async function syncLocalDbFromOtherTab(): Promise<AppDrizzleDb | null> {
   await session.syncFromStore();
   // Re-check: a reset can also land while syncFromStore was in flight.
   if (openedAt !== generation) return null;
-  return session.db;
+  return stableSessionHandle(session);
 }
 
 /** Invokes `onExternalChange` when another tab commits a snapshot. */
