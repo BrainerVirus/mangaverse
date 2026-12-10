@@ -235,9 +235,13 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await transition.getByRole('button', { name: 'Read next chapter' }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   // At 390px the back pill leads with the chapter number; the full title is for `sm` up.
-  await expect(page.getByText(/^Ch\. 2 · /)).toBeVisible();
-  // A chapter change is a route navigation: the controls hide again (R8).
+  // A chapter change is a route navigation, so the controls hide again (R8): the pill
+  // exists with the new chapter's label but is not painted until the chrome is shown.
+  const chapterPill = page.getByText(/^Ch\. 2 · /);
+  await expect(chapterPill).toHaveCount(1);
+  await expect(chapterPill).toBeHidden();
   await showReaderControls(page);
+  await expect(chapterPill).toBeVisible();
   await waitForPingQuiet(page);
 
   await blurControl(page);

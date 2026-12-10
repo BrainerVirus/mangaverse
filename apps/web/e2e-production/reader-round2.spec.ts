@@ -134,6 +134,19 @@ async function startSampler(page: Page): Promise<void> {
 }
 
 async function stopSampler(page: Page): Promise<Frame[]> {
+  // A loaded CI shard (WebKit especially) can paint only a handful of frames in
+  // the reader's short sampling windows; the floor assertions need at least six
+  // comparable frames, so keep sampling until the engine has produced them
+  // instead of failing the floor on a slow frame clock.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (window as Window & { roundTwoFrames?: Frame[] }).roundTwoFrames?.length ?? 0,
+        ),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThanOrEqual(6);
   return page.evaluate(() => {
     const w = window as Window & { roundTwoFrames?: Frame[]; roundTwoSampling?: boolean };
     w.roundTwoSampling = false;
