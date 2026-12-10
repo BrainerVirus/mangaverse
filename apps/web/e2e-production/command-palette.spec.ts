@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, openCommandPalette, test, waitForPingQuiet } from './helpers.js';
 
@@ -189,6 +189,221 @@ test('Given the palette opened from the sidebar, When it is driven by keyboard a
   await palette.getByRole('option', { name: 'Storage' }).click();
   await expect(page).toHaveURL(/\/storage/, { timeout: 20_000 });
   await expect(palette).toBeHidden();
+});
+
+interface ShellProbe {
+  /** Mutations whose target sits inside the shell chrome, as `<selector>: <type> <detail>`. */
+  mutations: string[];
+  /** Whether each chrome node is still the very node the probe tagged (no remount). */
+  same: Record<string, boolean>;
+  rects: Record<string, string>;
+  scrollTop: number;
+  focused: string | null;
+}
+
+const SHELL_CHROME = {
+  bottomNav: '[data-mobile-bottom-nav]',
+  sidebar: 'aside',
+  shell: '[data-app-shell]',
+  main: '#main-content',
+} as const;
+
+/**
+ * Records every DOM mutation inside the shell chrome (bottom nav, shell frame, the main
+ * column's own attributes) and tags each chrome node, so a later read can tell a remount
+ * (a new node) or a repaint-driving attribute/child change from a quiet shell.
+ */
+async function startShellProbe(page: Page) {
+  await page.evaluate((selectors) => {
+    const nodes = Object.fromEntries(
+      Object.entries(selectors).map(([name, selector]) => [name, document.querySelector(selector)]),
+    );
+    const rect = (element: Element | null) => {
+      if (element === null) return 'missing';
+      const box = element.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height].map((n) => Math.round(n)).join(',');
+    };
+    const mutations: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const target =
+          record.target instanceof Element ? record.target : record.target.parentElement;
+        if (target === null) continue;
+        for (const [name, selector] of Object.entries(selectors)) {
+          // The main column's subtree is the page, not chrome: only its own attributes count.
+          if (name === 'main' && record.target !== nodes.main) continue;
+          if (name === 'shell' && record.target !== nodes.shell) continue;
+          if (!target.closest(selector)) continue;
+          const detail =
+            record.type === 'attributes'
+              ? `${record.attributeName}`
+              : `+${record.addedNodes.length}/-${record.removedNodes.length}`;
+          mutations.push(`${name}: ${record.type} ${detail} on ${target.tagName.toLowerCase()}`);
+        }
+      }
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    const initialRects = Object.fromEntries(
+      Object.entries(nodes).map(([name, element]) => [name, rect(element)]),
+    );
+    (
+      globalThis as { shellProbe?: () => ShellProbe & { initialRects: Record<string, string> } }
+    ).shellProbe = () => ({
+      mutations: [...mutations],
+      same: Object.fromEntries(
+        Object.entries(selectors).map(([name, selector]) => [
+          name,
+          nodes[name] !== null && document.querySelector(selector) === nodes[name],
+        ]),
+      ),
+      rects: Object.fromEntries(
+        Object.entries(selectors).map(([name, selector]) => [
+          name,
+          rect(document.querySelector(selector)),
+        ]),
+      ),
+      initialRects,
+      scrollTop: document.querySelector('#main-content')?.scrollTop ?? -1,
+      focused: document.activeElement?.outerHTML.slice(0, 120) ?? null,
+    });
+  }, SHELL_CHROME);
+}
+
+function readShellProbe(page: Page) {
+  return page.evaluate(() =>
+    (
+      globalThis as {
+        shellProbe: () => ShellProbe & { initialRects: Record<string, string> };
+      }
+    ).shellProbe(),
+  );
+}
+
+test.describe('on a phone', () => {
+  test.use({
+    viewport: { width: 412, height: 915 },
+    deviceScaleFactor: 2.625,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('Given the mobile shell, When the page is tapped, scrolled and the palette shortcut is pressed in a form field, Then the shell chrome neither remounts, mutates, moves nor steals focus or scroll', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings/reader');
+    await expect(page.getByRole('heading', { name: 'Reader settings' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const main = page.locator('#main-content');
+    await expect(page.locator(SHELL_CHROME.bottomNav)).toBeVisible();
+    await expect
+      .poll(() => main.evaluate((element) => element.scrollHeight > element.clientHeight))
+      .toBe(true);
+    // Let the route's own entrance settle before recording.
+    await waitForPingQuiet(page);
+    await page.waitForTimeout(500);
+    await startShellProbe(page);
+
+    // Ordinary taps and scrolls that have nothing to do with the chrome.
+    await page.getByRole('heading', { name: 'Reader settings' }).tap();
+    await main.evaluate((element) => element.scrollBy(0, 300));
+    await main.evaluate((element) => element.scrollBy(0, -120));
+    await page.waitForTimeout(300);
+
+    // A hardware keyboard on a phone or tablet: the palette shortcut inside a form field.
+    const field = page
+      .locator('#main-content input, #main-content [role="slider"], #main-content button')
+      .first();
+    await field.focus();
+    const scrollBefore = await main.evaluate((element) => element.scrollTop);
+    const focusBefore = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120));
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.waitForTimeout(300);
+
+    const probe = await readShellProbe(page);
+    expect(probe.mutations).toEqual([]);
+    expect(probe.same).toEqual({ bottomNav: true, sidebar: true, shell: true, main: true });
+    expect(probe.rects).toEqual(probe.initialRects);
+    expect(probe.focused).toBe(focusBefore);
+    expect(probe.scrollTop).toBe(scrollBefore);
+
+    // The probe does see the chrome's own state: a tab press moves `aria-current` in the bar.
+    await page.locator(SHELL_CHROME.bottomNav).getByRole('link', { name: 'Library' }).tap();
+    await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+    await expect
+      .poll(async () => (await readShellProbe(page)).mutations.join('\n'))
+      .toContain('bottomNav: attributes aria-current');
+
+    // The shortcut pressed on a phone left nothing armed: widening to a desktop window
+    // must not pop a palette nobody opened.
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0);
+  });
+});
+
+test.describe('on a touch tablet in landscape', () => {
+  test.use({
+    viewport: { width: 1180, height: 820 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('Given the palette is opened and closed over a scrolled page, Then the sidebar and frame keep their nodes, boxes and scroll, and focus returns', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings/reader');
+    await expect(page.getByRole('heading', { name: 'Reader settings' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const main = page.locator('#main-content');
+    await expect
+      .poll(() => main.evaluate((element) => element.scrollHeight > element.clientHeight))
+      .toBe(true);
+    await main.evaluate((element) => element.scrollBy(0, 240));
+    await waitForPingQuiet(page);
+    await page.waitForTimeout(500);
+    const field = page.locator('#main-content button').first();
+    await field.focus();
+    const focusBefore = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120));
+    const scrollBefore = await main.evaluate((element) => element.scrollTop);
+    await startShellProbe(page);
+
+    const openAndClose = async () => {
+      const palette = await openCommandPalette(page);
+      await expect(palette.getByRole('combobox', { name: 'Search commands' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+    };
+    await openAndClose();
+    await openAndClose();
+
+    const probe = await readShellProbe(page);
+    // The modal makes the page behind it inert while it is open; nothing else in the chrome
+    // may change, and every inert it set is lifted again.
+    expect(
+      probe.mutations.filter((line) => !/ attributes (inert|aria-hidden) /.test(line)),
+    ).toEqual([]);
+    expect(probe.same).toEqual({ bottomNav: true, sidebar: true, shell: true, main: true });
+    expect(probe.rects).toEqual(probe.initialRects);
+    expect(await page.locator('[inert]').count()).toBe(0);
+    expect(probe.scrollTop).toBe(scrollBefore);
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)))
+      .toBe(focusBefore);
+  });
 });
 
 interface PaletteAgent {

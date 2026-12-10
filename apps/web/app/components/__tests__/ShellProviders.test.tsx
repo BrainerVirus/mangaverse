@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { ShellProviders } from '../ShellProviders.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
+import { useLayoutStore } from '@/stores/useLayoutStore';
 
 Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -127,5 +128,57 @@ describe('ShellProviders', () => {
     });
 
     expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+  });
+
+  const pressCmdK = async () => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'k',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      window.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  it('closes the open palette on a second Cmd+K and clears its query', async () => {
+    await act(async () => {
+      root.render(
+        <ShellProviders>
+          <div>Hello</div>
+        </ShellProviders>,
+      );
+    });
+    useLayoutStore.setState({ deviceLayout: 'desktop' });
+
+    expect((await pressCmdK()).defaultPrevented).toBe(true);
+    act(() => {
+      useCommandPaletteStore.getState().setQuery('theme');
+    });
+    expect((await pressCmdK()).defaultPrevented).toBe(true);
+
+    expect(useCommandPaletteStore.getState()).toMatchObject({ isOpen: false, query: '' });
+  });
+
+  it('leaves Cmd+K alone on a phone layout, where no palette is drawn, so nothing opens later on widening', async () => {
+    await act(async () => {
+      root.render(
+        <ShellProviders>
+          <div>Hello</div>
+        </ShellProviders>,
+      );
+    });
+    act(() => {
+      useLayoutStore.setState({ deviceLayout: 'mobile' });
+    });
+
+    const first = await pressCmdK();
+    await pressCmdK();
+    await pressCmdK();
+
+    expect(first.defaultPrevented).toBe(false);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false);
   });
 });
