@@ -162,6 +162,24 @@ describe('Select', () => {
     expect(popup!.className).toContain('motion-reduce:data-closed:animate-none');
   });
 
+  it('holds the closing popup on its last exit frame until it is hidden', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    const trigger = screen.getByLabelText('Source provider');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const popup = screen.getByRole('listbox').parentElement!;
+
+    // Without the forwards fill, the finished exit repaints the popup at rest for a
+    // frame before the engine hides it: the select reads as reopening (the frame
+    // sampler in e2e-production/select-close-frame.spec.ts measures it).
+    const classes = popup.className.split(/\s+/);
+    expect(classes).toContain('data-closed:animate-out');
+    expect(classes).toContain('data-closed:fill-mode-forwards');
+    expect(classes.filter((name) => name.startsWith('data-closed:duration-'))).toHaveLength(1);
+  });
+
   it('reaches and selects the last item of a long list with the keyboard', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn<(value: string) => void>();
