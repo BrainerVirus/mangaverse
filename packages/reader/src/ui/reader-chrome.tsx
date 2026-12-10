@@ -1,10 +1,12 @@
-import { useRef, useCallback, type ReactNode } from 'react';
+import { useRef, useCallback, type ReactNode, type RefObject } from 'react';
 import { useGSAP } from '@gsap/react';
 import { Maximize2, MoreHorizontal, Settings, SkipBack, SkipForward } from 'lucide-react';
 import { Badge, Button, cn, GlassSurface, ToggleGroup, ToggleGroupItem } from '@app/design-system';
 import {
   chromeShow,
   chromeHide,
+  DURATION,
+  EASING,
   readerModePill,
   useReducedMotion,
 } from '@app/design-system/motion';
@@ -73,34 +75,8 @@ export function ReaderChrome({
 
   const reducedMotion = useReducedMotion();
 
-  // The active-mode pill morphs between options instead of blinking: one
-  // highlight element is tweened to the active button's box (transform + width).
-  useGSAP(
-    () => {
-      const highlight = modeHighlightRef.current;
-      const active = modeButtonRefs.current[mode];
-      const bar = modeBarRef.current;
-      if (!highlight || !active || !bar) return;
-      const barRect = bar.getBoundingClientRect();
-      const rect = active.getBoundingClientRect();
-      const x = rect.left - barRect.left;
-      readerModePill(highlight, { x, width: rect.width, reducedMotion });
-    },
-    { scope: modeBarRef, dependencies: [mode, reducedMotion, visible] },
-  );
-
-  useGSAP(
-    () => {
-      if (!ref.current) return;
-
-      if (visible) {
-        chromeShow(ref.current, { reducedMotion });
-      } else {
-        chromeHide(ref.current, { reducedMotion });
-      }
-    },
-    { scope: ref, dependencies: [visible, reducedMotion] },
-  );
+  useModePillMotion({ modeBarRef, modeHighlightRef, modeButtonRefs, mode, reducedMotion, visible });
+  useChromeVisibilityMotion(ref, visible, reducedMotion);
 
   const handlePrevious = useCallback(() => {
     if (currentPage > 1 && onPageChange) {
@@ -168,11 +144,16 @@ export function ReaderChrome({
             */}
             <div className="flex min-w-0 flex-1 items-center gap-2 md:self-start">
               {onClose ? (
-                <ReaderBackPill
-                  label={readingLabel(seriesTitle, chapterTitle)}
-                  compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
-                  onClick={onClose}
-                />
+                // The round hidden-chrome exit takes this spot in the same commit that hides the
+                // chrome: the pill goes at once instead of fading with the bar, so the two never
+                // paint together.
+                <div className={cn('contents', !visible && 'invisible')}>
+                  <ReaderBackPill
+                    label={readingLabel(seriesTitle, chapterTitle)}
+                    compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
+                    onClick={onClose}
+                  />
+                </div>
               ) : chapterTitle ? (
                 <span className="min-w-0 truncate text-sm font-medium text-stage-foreground">
                   {chapterTitle}
@@ -332,5 +313,74 @@ export function ReaderChrome({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The active-mode pill morphs between options instead of blinking: one highlight element is
+ * tweened to the active button's box (transform + width).
+ */
+function useModePillMotion({
+  modeBarRef,
+  modeHighlightRef,
+  modeButtonRefs,
+  mode,
+  reducedMotion,
+  visible,
+}: {
+  readonly modeBarRef: RefObject<HTMLDivElement | null>;
+  readonly modeHighlightRef: RefObject<HTMLDivElement | null>;
+  readonly modeButtonRefs: RefObject<Record<string, HTMLButtonElement | null>>;
+  readonly mode: ReaderMode;
+  readonly reducedMotion: boolean;
+  readonly visible: boolean;
+}) {
+  useGSAP(
+    () => {
+      const highlight = modeHighlightRef.current;
+      const active = modeButtonRefs.current[mode];
+      const bar = modeBarRef.current;
+      if (!highlight || !active || !bar) return;
+      const barRect = bar.getBoundingClientRect();
+      const rect = active.getBoundingClientRect();
+      const x = rect.left - barRect.left;
+      readerModePill(highlight, { x, width: rect.width, reducedMotion });
+    },
+    { scope: modeBarRef, dependencies: [mode, reducedMotion, visible] },
+  );
+}
+
+/** Fades the chrome in and out with its `visible` state. */
+function useChromeVisibilityMotion(
+  ref: RefObject<HTMLDivElement | null>,
+  visible: boolean,
+  reducedMotion: boolean,
+) {
+  useGSAP(
+    () => {
+      const chrome = ref.current;
+      if (!chrome) return;
+      // A toggle can land mid-tween (two quick taps): the new tween takes over
+      // (`overwrite`), so a show still finishing never repaints a hidden bar.
+      // Reduced motion runs the same tweens at zero duration: the helpers'
+      // reduced path sets `visibility: hidden`, which no animated show clears.
+      const motion = { overwrite: true, ...(reducedMotion ? { duration: 0 } : {}) };
+      if (!visible) {
+        chromeHide(chrome, motion);
+      } else if (!reducedMotion && Number(getComputedStyle(chrome).opacity) > 0) {
+        // Reopened while the hide is still fading: carry on from where it is.
+        // `chromeShow` restarts from transparent, which blinks the bar out first.
+        chromeHide(chrome, {
+          ...motion,
+          opacity: 1,
+          y: 0,
+          duration: DURATION.quick / 1000,
+          ease: EASING.softEntrance,
+        });
+      } else {
+        chromeShow(chrome, motion);
+      }
+    },
+    { scope: ref, dependencies: [visible, reducedMotion] },
   );
 }

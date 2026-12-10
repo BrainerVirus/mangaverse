@@ -1,5 +1,25 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+
+/**
+ * The reader sheet's open tween starts off-screen (`x: 100%`) and settles at
+ * `x: 0`, so `toBeVisible` alone can sample a close button that is still
+ * outside the viewport. Wait past the nominal 360 ms tween, then poll the
+ * computed transform until the sheet is at rest.
+ */
+async function waitForSheetAtRest(page: Page, sheet: Locator): Promise<void> {
+  await page.waitForTimeout(450);
+  await expect
+    .poll(
+      () =>
+        sheet.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return Math.abs(new DOMMatrix(style.transform).e) < 0.5 && Number(style.opacity) > 0.99;
+        }),
+      { timeout: 5_000 },
+    )
+    .toBe(true);
+}
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -21,6 +41,7 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Reader settings' });
     await expect(sheet).toBeVisible();
+    await waitForSheetAtRest(page, sheet);
     if (viewport.width === 900) {
       await page.evaluate(() => {
         document.documentElement.dataset.transparency = 'solid';

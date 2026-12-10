@@ -61,8 +61,7 @@ describe('ReaderChrome', () => {
     // Phones show the chapter first; the full label from `sm` up (only one is displayed).
     expect(back).toContainElement(screen.getByText('Ch. 1 · Kuro no Shoukanshi'));
     // Top of the row, where the pending header and the hidden-chrome exit put the pill too.
-    const group = back.closest('[data-glass-tier]')?.parentElement;
-    expect(group?.className).toContain('self-start');
+    expect(back.closest('[class~="md:self-start"]')).not.toBeNull();
     expect(screen.getAllByText('Kuro no Shoukanshi · Ch. 1 - The Summoner')).toHaveLength(1);
     await userEvent.click(back);
     expect(onClose).toHaveBeenCalledTimes(1);
