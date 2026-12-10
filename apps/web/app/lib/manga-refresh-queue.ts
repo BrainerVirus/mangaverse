@@ -3,7 +3,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { toMangaId, type MangaId } from '@app/shared';
 import { z } from 'zod';
 
-import { libraryQueryKeys, type MangaDetailData } from '@/features/library';
+import { libraryQueryKeys } from '@/features/library/query-keys.js';
+import type { MangaDetailData } from '@/features/library/types.js';
 
 /**
  * Pending provider refreshes live in one app-settings row, not a table.

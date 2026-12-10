@@ -24,7 +24,7 @@ vi.mock('@/features/settings', async (original) => ({
   fetchAppSettings: mocks.fetch,
   saveAppSettings: mocks.save,
 }));
-import { Route } from '../../routes/settings.app.js';
+import { Route } from '../../routes/settings.app.lazy.js';
 
 afterEach(() => {
   cleanup();

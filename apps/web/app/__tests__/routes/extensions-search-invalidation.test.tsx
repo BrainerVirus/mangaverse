@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }),
+  createLazyFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }),
   useLocation: (options?: { select?: (location: { pathname: string }) => unknown }) => {
     const location = { pathname: '/extensions' };
     return options?.select === undefined ? location : options.select(location);
@@ -57,7 +58,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDbRetry: () => vi.fn<() => void>(),
 }));
 
-import { Route } from '../../routes/extensions.js';
+import { Route } from '../../routes/extensions.lazy.js';
 
 const ExtensionsRoute = Route.options.component;
 

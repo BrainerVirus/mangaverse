@@ -66,19 +66,20 @@ describe('AnimatedRouteOutlet', () => {
     expect(paint(outletOf(container)).opacity).toBeGreaterThanOrEqual(0.85);
   });
 
-  it('Given a navigation whose page is still loading, Then the enter waits for the page, once', () => {
+  it('Given the first page, Then it does not animate; a later navigation animates once', () => {
     const { rerender } = render(<AnimatedRouteOutlet>Detail</AnimatedRouteOutlet>);
-    expect(motion.enters).toBe(1);
+    // The first paint is already on screen; only a navigation enters.
+    expect(motion.enters).toBe(0);
 
     // The URL moved; the detail page is still on screen while the reader loads.
     router.pathname = '/reader/chapter-1';
     rerender(<AnimatedRouteOutlet>Detail</AnimatedRouteOutlet>);
-    expect(motion.enters).toBe(1);
+    expect(motion.enters).toBe(0);
 
     router.shown = '/reader/chapter-1';
     rerender(<AnimatedRouteOutlet>Reader</AnimatedRouteOutlet>);
-    expect(motion.enters).toBe(2);
+    expect(motion.enters).toBe(1);
     rerender(<AnimatedRouteOutlet>Reader</AnimatedRouteOutlet>);
-    expect(motion.enters).toBe(2);
+    expect(motion.enters).toBe(1);
   });
 });

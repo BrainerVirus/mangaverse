@@ -13,6 +13,8 @@ vi.mock('@app/db/browser', () => ({
   upsertMangaIdentity: vi.fn<(...args: unknown[]) => unknown>(),
 }));
 
+vi.mock('@app/db/browser/extensions', () => ({ listInstalledExtensions }));
+
 import { ensureProviderChapterPages } from '../provider-query-options.js';
 
 const db = {} as Parameters<typeof ensureProviderChapterPages>[0];

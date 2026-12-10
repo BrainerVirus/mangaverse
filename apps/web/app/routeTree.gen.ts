@@ -12,51 +12,55 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdvancedRouteImport } from './routes/advanced'
-import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as ExtensionsRouteImport } from './routes/extensions'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as MigrationRouteImport } from './routes/migration'
 import { Route as SearchRouteImport } from './routes/search'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as AdvancedDiagnosticsRouteImport } from './routes/advanced.diagnostics'
 import { Route as AdvancedMigrationRouteImport } from './routes/advanced.migration'
-import { Route as AdvancedThemeRouteImport } from './routes/advanced.theme'
-import { Route as ExtensionsProviderIdRouteImport } from './routes/extensions.$providerId'
 import { Route as MangaIdRouteImport } from './routes/manga.$id'
 import { Route as ReaderChapterIdRouteImport } from './routes/reader.$chapterId'
-import { Route as SettingsAppRouteImport } from './routes/settings.app'
 import { Route as SettingsReaderRouteImport } from './routes/settings.reader'
-import { Route as SettingsUpdatesRouteImport } from './routes/settings.updates'
 import { Route as ThemeEditorRouteImport } from './routes/theme.editor'
 
+const AdvancedLazyRouteImport = createFileRoute('/advanced')()
 const BackupLazyRouteImport = createFileRoute('/backup')()
+const DesignSystemLazyRouteImport = createFileRoute('/design-system')()
 const OnboardingLazyRouteImport = createFileRoute('/onboarding')()
+const SettingsLazyRouteImport = createFileRoute('/settings')()
 const StorageLazyRouteImport = createFileRoute('/storage')()
 const ThemeLazyRouteImport = createFileRoute('/theme')()
+const AdvancedDiagnosticsLazyRouteImport = createFileRoute(
+  '/advanced/diagnostics',
+)()
+const AdvancedThemeLazyRouteImport = createFileRoute('/advanced/theme')()
+const ExtensionsProviderIdLazyRouteImport = createFileRoute(
+  '/extensions/$providerId',
+)()
+const SettingsAppLazyRouteImport = createFileRoute('/settings/app')()
+const SettingsUpdatesLazyRouteImport = createFileRoute('/settings/updates')()
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdvancedRoute = AdvancedRouteImport.update({
+const AdvancedLazyRoute = AdvancedLazyRouteImport.update({
   id: '/advanced',
   path: '/advanced',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/advanced.lazy').then((d) => d.Route))
 const BackupLazyRoute = BackupLazyRouteImport.update({
   id: '/backup',
   path: '/backup',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/backup.lazy').then((d) => d.Route))
-const DesignSystemRoute = DesignSystemRouteImport.update({
+const DesignSystemLazyRoute = DesignSystemLazyRouteImport.update({
   id: '/design-system',
   path: '/design-system',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/design-system.lazy').then((d) => d.Route))
 const DiagnosticsRoute = DiagnosticsRouteImport.update({
   id: '/diagnostics',
   path: '/diagnostics',
@@ -66,17 +70,17 @@ const DiscoverRoute = DiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/discover.lazy').then((d) => d.Route))
 const ExtensionsRoute = ExtensionsRouteImport.update({
   id: '/extensions',
   path: '/extensions',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/extensions.lazy').then((d) => d.Route))
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/library.lazy').then((d) => d.Route))
 const MigrationRoute = MigrationRouteImport.update({
   id: '/migration',
   path: '/migration',
@@ -92,11 +96,11 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
+const SettingsLazyRoute = SettingsLazyRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/settings.lazy').then((d) => d.Route))
 const StorageLazyRoute = StorageLazyRouteImport.update({
   id: '/storage',
   path: '/storage',
@@ -107,51 +111,66 @@ const ThemeLazyRoute = ThemeLazyRouteImport.update({
   path: '/theme',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/theme.lazy').then((d) => d.Route))
-const AdvancedDiagnosticsRoute = AdvancedDiagnosticsRouteImport.update({
+const AdvancedDiagnosticsLazyRoute = AdvancedDiagnosticsLazyRouteImport.update({
   id: '/diagnostics',
   path: '/diagnostics',
-  getParentRoute: () => AdvancedRoute,
-} as any)
+  getParentRoute: () => AdvancedLazyRoute,
+} as any).lazy(() =>
+  import('./routes/advanced.diagnostics.lazy').then((d) => d.Route),
+)
 const AdvancedMigrationRoute = AdvancedMigrationRouteImport.update({
   id: '/migration',
   path: '/migration',
-  getParentRoute: () => AdvancedRoute,
-} as any)
-const AdvancedThemeRoute = AdvancedThemeRouteImport.update({
+  getParentRoute: () => AdvancedLazyRoute,
+} as any).lazy(() =>
+  import('./routes/advanced.migration.lazy').then((d) => d.Route),
+)
+const AdvancedThemeLazyRoute = AdvancedThemeLazyRouteImport.update({
   id: '/theme',
   path: '/theme',
-  getParentRoute: () => AdvancedRoute,
-} as any)
-const ExtensionsProviderIdRoute = ExtensionsProviderIdRouteImport.update({
-  id: '/$providerId',
-  path: '/$providerId',
-  getParentRoute: () => ExtensionsRoute,
-} as any)
+  getParentRoute: () => AdvancedLazyRoute,
+} as any).lazy(() =>
+  import('./routes/advanced.theme.lazy').then((d) => d.Route),
+)
+const ExtensionsProviderIdLazyRoute =
+  ExtensionsProviderIdLazyRouteImport.update({
+    id: '/$providerId',
+    path: '/$providerId',
+    getParentRoute: () => ExtensionsRoute,
+  } as any).lazy(() =>
+    import('./routes/extensions.$providerId.lazy').then((d) => d.Route),
+  )
 const MangaIdRoute = MangaIdRouteImport.update({
   id: '/manga/$id',
   path: '/manga/$id',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/manga.$id.lazy').then((d) => d.Route))
 const ReaderChapterIdRoute = ReaderChapterIdRouteImport.update({
   id: '/reader/$chapterId',
   path: '/reader/$chapterId',
   getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsAppRoute = SettingsAppRouteImport.update({
+} as any).lazy(() =>
+  import('./routes/reader.$chapterId.lazy').then((d) => d.Route),
+)
+const SettingsAppLazyRoute = SettingsAppLazyRouteImport.update({
   id: '/app',
   path: '/app',
-  getParentRoute: () => SettingsRoute,
-} as any)
+  getParentRoute: () => SettingsLazyRoute,
+} as any).lazy(() => import('./routes/settings.app.lazy').then((d) => d.Route))
 const SettingsReaderRoute = SettingsReaderRouteImport.update({
   id: '/reader',
   path: '/reader',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsUpdatesRoute = SettingsUpdatesRouteImport.update({
+  getParentRoute: () => SettingsLazyRoute,
+} as any).lazy(() =>
+  import('./routes/settings.reader.lazy').then((d) => d.Route),
+)
+const SettingsUpdatesLazyRoute = SettingsUpdatesLazyRouteImport.update({
   id: '/updates',
   path: '/updates',
-  getParentRoute: () => SettingsRoute,
-} as any)
+  getParentRoute: () => SettingsLazyRoute,
+} as any).lazy(() =>
+  import('./routes/settings.updates.lazy').then((d) => d.Route),
+)
 const ThemeEditorRoute = ThemeEditorRouteImport.update({
   id: '/editor',
   path: '/editor',
@@ -160,177 +179,177 @@ const ThemeEditorRoute = ThemeEditorRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/advanced': typeof AdvancedRouteWithChildren
-  '/design-system': typeof DesignSystemRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/discover': typeof DiscoverRoute
   '/extensions': typeof ExtensionsRouteWithChildren
   '/library': typeof LibraryRoute
   '/migration': typeof MigrationRoute
   '/search': typeof SearchRoute
-  '/settings': typeof SettingsRouteWithChildren
+  '/advanced': typeof AdvancedLazyRouteWithChildren
   '/backup': typeof BackupLazyRoute
+  '/design-system': typeof DesignSystemLazyRoute
   '/onboarding': typeof OnboardingLazyRoute
+  '/settings': typeof SettingsLazyRouteWithChildren
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
-  '/advanced/diagnostics': typeof AdvancedDiagnosticsRoute
   '/advanced/migration': typeof AdvancedMigrationRoute
-  '/advanced/theme': typeof AdvancedThemeRoute
-  '/extensions/$providerId': typeof ExtensionsProviderIdRoute
   '/manga/$id': typeof MangaIdRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
-  '/settings/app': typeof SettingsAppRoute
   '/settings/reader': typeof SettingsReaderRoute
-  '/settings/updates': typeof SettingsUpdatesRoute
   '/theme/editor': typeof ThemeEditorRoute
+  '/advanced/diagnostics': typeof AdvancedDiagnosticsLazyRoute
+  '/advanced/theme': typeof AdvancedThemeLazyRoute
+  '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
+  '/settings/app': typeof SettingsAppLazyRoute
+  '/settings/updates': typeof SettingsUpdatesLazyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/advanced': typeof AdvancedRouteWithChildren
-  '/design-system': typeof DesignSystemRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/discover': typeof DiscoverRoute
   '/extensions': typeof ExtensionsRouteWithChildren
   '/library': typeof LibraryRoute
   '/migration': typeof MigrationRoute
   '/search': typeof SearchRoute
-  '/settings': typeof SettingsRouteWithChildren
+  '/advanced': typeof AdvancedLazyRouteWithChildren
   '/backup': typeof BackupLazyRoute
+  '/design-system': typeof DesignSystemLazyRoute
   '/onboarding': typeof OnboardingLazyRoute
+  '/settings': typeof SettingsLazyRouteWithChildren
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
-  '/advanced/diagnostics': typeof AdvancedDiagnosticsRoute
   '/advanced/migration': typeof AdvancedMigrationRoute
-  '/advanced/theme': typeof AdvancedThemeRoute
-  '/extensions/$providerId': typeof ExtensionsProviderIdRoute
   '/manga/$id': typeof MangaIdRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
-  '/settings/app': typeof SettingsAppRoute
   '/settings/reader': typeof SettingsReaderRoute
-  '/settings/updates': typeof SettingsUpdatesRoute
   '/theme/editor': typeof ThemeEditorRoute
+  '/advanced/diagnostics': typeof AdvancedDiagnosticsLazyRoute
+  '/advanced/theme': typeof AdvancedThemeLazyRoute
+  '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
+  '/settings/app': typeof SettingsAppLazyRoute
+  '/settings/updates': typeof SettingsUpdatesLazyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/advanced': typeof AdvancedRouteWithChildren
-  '/design-system': typeof DesignSystemRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/discover': typeof DiscoverRoute
   '/extensions': typeof ExtensionsRouteWithChildren
   '/library': typeof LibraryRoute
   '/migration': typeof MigrationRoute
   '/search': typeof SearchRoute
-  '/settings': typeof SettingsRouteWithChildren
+  '/advanced': typeof AdvancedLazyRouteWithChildren
   '/backup': typeof BackupLazyRoute
+  '/design-system': typeof DesignSystemLazyRoute
   '/onboarding': typeof OnboardingLazyRoute
+  '/settings': typeof SettingsLazyRouteWithChildren
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
-  '/advanced/diagnostics': typeof AdvancedDiagnosticsRoute
   '/advanced/migration': typeof AdvancedMigrationRoute
-  '/advanced/theme': typeof AdvancedThemeRoute
-  '/extensions/$providerId': typeof ExtensionsProviderIdRoute
   '/manga/$id': typeof MangaIdRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
-  '/settings/app': typeof SettingsAppRoute
   '/settings/reader': typeof SettingsReaderRoute
-  '/settings/updates': typeof SettingsUpdatesRoute
   '/theme/editor': typeof ThemeEditorRoute
+  '/advanced/diagnostics': typeof AdvancedDiagnosticsLazyRoute
+  '/advanced/theme': typeof AdvancedThemeLazyRoute
+  '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
+  '/settings/app': typeof SettingsAppLazyRoute
+  '/settings/updates': typeof SettingsUpdatesLazyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/advanced'
-    | '/design-system'
     | '/diagnostics'
     | '/discover'
     | '/extensions'
     | '/library'
     | '/migration'
     | '/search'
-    | '/settings'
+    | '/advanced'
     | '/backup'
+    | '/design-system'
     | '/onboarding'
+    | '/settings'
     | '/storage'
     | '/theme'
-    | '/advanced/diagnostics'
     | '/advanced/migration'
-    | '/advanced/theme'
-    | '/extensions/$providerId'
     | '/manga/$id'
     | '/reader/$chapterId'
-    | '/settings/app'
     | '/settings/reader'
-    | '/settings/updates'
     | '/theme/editor'
+    | '/advanced/diagnostics'
+    | '/advanced/theme'
+    | '/extensions/$providerId'
+    | '/settings/app'
+    | '/settings/updates'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/advanced'
-    | '/design-system'
     | '/diagnostics'
     | '/discover'
     | '/extensions'
     | '/library'
     | '/migration'
     | '/search'
-    | '/settings'
+    | '/advanced'
     | '/backup'
+    | '/design-system'
     | '/onboarding'
+    | '/settings'
     | '/storage'
     | '/theme'
-    | '/advanced/diagnostics'
     | '/advanced/migration'
-    | '/advanced/theme'
-    | '/extensions/$providerId'
     | '/manga/$id'
     | '/reader/$chapterId'
-    | '/settings/app'
     | '/settings/reader'
-    | '/settings/updates'
     | '/theme/editor'
+    | '/advanced/diagnostics'
+    | '/advanced/theme'
+    | '/extensions/$providerId'
+    | '/settings/app'
+    | '/settings/updates'
   id:
     | '__root__'
     | '/'
-    | '/advanced'
-    | '/design-system'
     | '/diagnostics'
     | '/discover'
     | '/extensions'
     | '/library'
     | '/migration'
     | '/search'
-    | '/settings'
+    | '/advanced'
     | '/backup'
+    | '/design-system'
     | '/onboarding'
+    | '/settings'
     | '/storage'
     | '/theme'
-    | '/advanced/diagnostics'
     | '/advanced/migration'
-    | '/advanced/theme'
-    | '/extensions/$providerId'
     | '/manga/$id'
     | '/reader/$chapterId'
-    | '/settings/app'
     | '/settings/reader'
-    | '/settings/updates'
     | '/theme/editor'
+    | '/advanced/diagnostics'
+    | '/advanced/theme'
+    | '/extensions/$providerId'
+    | '/settings/app'
+    | '/settings/updates'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdvancedRoute: typeof AdvancedRouteWithChildren
-  DesignSystemRoute: typeof DesignSystemRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
   DiscoverRoute: typeof DiscoverRoute
   ExtensionsRoute: typeof ExtensionsRouteWithChildren
   LibraryRoute: typeof LibraryRoute
   MigrationRoute: typeof MigrationRoute
   SearchRoute: typeof SearchRoute
-  SettingsRoute: typeof SettingsRouteWithChildren
+  AdvancedLazyRoute: typeof AdvancedLazyRouteWithChildren
   BackupLazyRoute: typeof BackupLazyRoute
+  DesignSystemLazyRoute: typeof DesignSystemLazyRoute
   OnboardingLazyRoute: typeof OnboardingLazyRoute
+  SettingsLazyRoute: typeof SettingsLazyRouteWithChildren
   StorageLazyRoute: typeof StorageLazyRoute
   ThemeLazyRoute: typeof ThemeLazyRouteWithChildren
   MangaIdRoute: typeof MangaIdRoute
@@ -350,7 +369,7 @@ declare module '@tanstack/react-router' {
       id: '/advanced'
       path: '/advanced'
       fullPath: '/advanced'
-      preLoaderRoute: typeof AdvancedRouteImport
+      preLoaderRoute: typeof AdvancedLazyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/backup': {
@@ -364,7 +383,7 @@ declare module '@tanstack/react-router' {
       id: '/design-system'
       path: '/design-system'
       fullPath: '/design-system'
-      preLoaderRoute: typeof DesignSystemRouteImport
+      preLoaderRoute: typeof DesignSystemLazyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/diagnostics': {
@@ -420,7 +439,7 @@ declare module '@tanstack/react-router' {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+      preLoaderRoute: typeof SettingsLazyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/storage': {
@@ -441,28 +460,28 @@ declare module '@tanstack/react-router' {
       id: '/advanced/diagnostics'
       path: '/diagnostics'
       fullPath: '/advanced/diagnostics'
-      preLoaderRoute: typeof AdvancedDiagnosticsRouteImport
-      parentRoute: typeof AdvancedRoute
+      preLoaderRoute: typeof AdvancedDiagnosticsLazyRouteImport
+      parentRoute: typeof AdvancedLazyRoute
     }
     '/advanced/migration': {
       id: '/advanced/migration'
       path: '/migration'
       fullPath: '/advanced/migration'
       preLoaderRoute: typeof AdvancedMigrationRouteImport
-      parentRoute: typeof AdvancedRoute
+      parentRoute: typeof AdvancedLazyRoute
     }
     '/advanced/theme': {
       id: '/advanced/theme'
       path: '/theme'
       fullPath: '/advanced/theme'
-      preLoaderRoute: typeof AdvancedThemeRouteImport
-      parentRoute: typeof AdvancedRoute
+      preLoaderRoute: typeof AdvancedThemeLazyRouteImport
+      parentRoute: typeof AdvancedLazyRoute
     }
     '/extensions/$providerId': {
       id: '/extensions/$providerId'
       path: '/$providerId'
       fullPath: '/extensions/$providerId'
-      preLoaderRoute: typeof ExtensionsProviderIdRouteImport
+      preLoaderRoute: typeof ExtensionsProviderIdLazyRouteImport
       parentRoute: typeof ExtensionsRoute
     }
     '/manga/$id': {
@@ -483,22 +502,22 @@ declare module '@tanstack/react-router' {
       id: '/settings/app'
       path: '/app'
       fullPath: '/settings/app'
-      preLoaderRoute: typeof SettingsAppRouteImport
-      parentRoute: typeof SettingsRoute
+      preLoaderRoute: typeof SettingsAppLazyRouteImport
+      parentRoute: typeof SettingsLazyRoute
     }
     '/settings/reader': {
       id: '/settings/reader'
       path: '/reader'
       fullPath: '/settings/reader'
       preLoaderRoute: typeof SettingsReaderRouteImport
-      parentRoute: typeof SettingsRoute
+      parentRoute: typeof SettingsLazyRoute
     }
     '/settings/updates': {
       id: '/settings/updates'
       path: '/updates'
       fullPath: '/settings/updates'
-      preLoaderRoute: typeof SettingsUpdatesRouteImport
-      parentRoute: typeof SettingsRoute
+      preLoaderRoute: typeof SettingsUpdatesLazyRouteImport
+      parentRoute: typeof SettingsLazyRoute
     }
     '/theme/editor': {
       id: '/theme/editor'
@@ -510,48 +529,48 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AdvancedRouteChildren {
-  AdvancedDiagnosticsRoute: typeof AdvancedDiagnosticsRoute
-  AdvancedMigrationRoute: typeof AdvancedMigrationRoute
-  AdvancedThemeRoute: typeof AdvancedThemeRoute
-}
-
-const AdvancedRouteChildren: AdvancedRouteChildren = {
-  AdvancedDiagnosticsRoute: AdvancedDiagnosticsRoute,
-  AdvancedMigrationRoute: AdvancedMigrationRoute,
-  AdvancedThemeRoute: AdvancedThemeRoute,
-}
-
-const AdvancedRouteWithChildren = AdvancedRoute._addFileChildren(
-  AdvancedRouteChildren,
-)
-
 interface ExtensionsRouteChildren {
-  ExtensionsProviderIdRoute: typeof ExtensionsProviderIdRoute
+  ExtensionsProviderIdLazyRoute: typeof ExtensionsProviderIdLazyRoute
 }
 
 const ExtensionsRouteChildren: ExtensionsRouteChildren = {
-  ExtensionsProviderIdRoute: ExtensionsProviderIdRoute,
+  ExtensionsProviderIdLazyRoute: ExtensionsProviderIdLazyRoute,
 }
 
 const ExtensionsRouteWithChildren = ExtensionsRoute._addFileChildren(
   ExtensionsRouteChildren,
 )
 
-interface SettingsRouteChildren {
-  SettingsAppRoute: typeof SettingsAppRoute
+interface AdvancedLazyRouteChildren {
+  AdvancedMigrationRoute: typeof AdvancedMigrationRoute
+  AdvancedDiagnosticsLazyRoute: typeof AdvancedDiagnosticsLazyRoute
+  AdvancedThemeLazyRoute: typeof AdvancedThemeLazyRoute
+}
+
+const AdvancedLazyRouteChildren: AdvancedLazyRouteChildren = {
+  AdvancedMigrationRoute: AdvancedMigrationRoute,
+  AdvancedDiagnosticsLazyRoute: AdvancedDiagnosticsLazyRoute,
+  AdvancedThemeLazyRoute: AdvancedThemeLazyRoute,
+}
+
+const AdvancedLazyRouteWithChildren = AdvancedLazyRoute._addFileChildren(
+  AdvancedLazyRouteChildren,
+)
+
+interface SettingsLazyRouteChildren {
   SettingsReaderRoute: typeof SettingsReaderRoute
-  SettingsUpdatesRoute: typeof SettingsUpdatesRoute
+  SettingsAppLazyRoute: typeof SettingsAppLazyRoute
+  SettingsUpdatesLazyRoute: typeof SettingsUpdatesLazyRoute
 }
 
-const SettingsRouteChildren: SettingsRouteChildren = {
-  SettingsAppRoute: SettingsAppRoute,
+const SettingsLazyRouteChildren: SettingsLazyRouteChildren = {
   SettingsReaderRoute: SettingsReaderRoute,
-  SettingsUpdatesRoute: SettingsUpdatesRoute,
+  SettingsAppLazyRoute: SettingsAppLazyRoute,
+  SettingsUpdatesLazyRoute: SettingsUpdatesLazyRoute,
 }
 
-const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
-  SettingsRouteChildren,
+const SettingsLazyRouteWithChildren = SettingsLazyRoute._addFileChildren(
+  SettingsLazyRouteChildren,
 )
 
 interface ThemeLazyRouteChildren {
@@ -568,17 +587,17 @@ const ThemeLazyRouteWithChildren = ThemeLazyRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdvancedRoute: AdvancedRouteWithChildren,
-  DesignSystemRoute: DesignSystemRoute,
   DiagnosticsRoute: DiagnosticsRoute,
   DiscoverRoute: DiscoverRoute,
   ExtensionsRoute: ExtensionsRouteWithChildren,
   LibraryRoute: LibraryRoute,
   MigrationRoute: MigrationRoute,
   SearchRoute: SearchRoute,
-  SettingsRoute: SettingsRouteWithChildren,
+  AdvancedLazyRoute: AdvancedLazyRouteWithChildren,
   BackupLazyRoute: BackupLazyRoute,
+  DesignSystemLazyRoute: DesignSystemLazyRoute,
   OnboardingLazyRoute: OnboardingLazyRoute,
+  SettingsLazyRoute: SettingsLazyRouteWithChildren,
   StorageLazyRoute: StorageLazyRoute,
   ThemeLazyRoute: ThemeLazyRouteWithChildren,
   MangaIdRoute: MangaIdRoute,

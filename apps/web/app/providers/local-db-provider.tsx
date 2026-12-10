@@ -14,7 +14,6 @@ import { failureMessage } from '../lib/app-feedback.js';
 import { installFirstPartyProviders } from '../lib/first-party-providers.js';
 import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { startMangaRefreshQueue } from '../lib/manga-refresh-queue.js';
-import { startSyncScheduler } from '../lib/sync-scheduler.js';
 import { syncProviderNetworkAllowlistReported } from '../lib/provider-allowlist-sync.js';
 import {
   flushLocalDb,
@@ -24,9 +23,13 @@ import {
   watchLocalDbForExternalChanges,
 } from '../lib/local-db.js';
 import { shouldRefetchAfterLocalDbChange } from '../lib/local-db-invalidation.js';
+import { localDataProbe } from '../lib/local-data-probe.js';
 import { setRouteDataDb } from '../lib/route-data.js';
 
 export type LocalDbStatus = 'loading' | 'ready' | 'error';
+
+/** The sync graph loads after the ready commit; kept out of the component for React Compiler. */
+const loadSyncScheduler = () => import('../lib/sync-scheduler.js');
 
 interface LocalDbContextValue {
   readonly status: LocalDbStatus;
@@ -97,7 +100,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     let stopSyncScheduler: (() => void) | undefined;
     const stopDns = watchDesktopDns(queryClient);
 
-    void getLocalDb()
+    void localDataProbe()
+      .then(() => getLocalDb())
       .then(async (handle) => {
         if (cancelled) return;
         await loadDesktopDns(handle);
@@ -118,12 +122,20 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
           // Pending provider refreshes (O5) resume from the persisted queue here
           // and on every reconnect, without adding a React effect of their own.
           stopRefreshQueue = startMangaRefreshQueue(handle, queryClient);
-          // An already signed-in device syncs once the database is ready, and again when
-          // the network returns; a signed-out device makes no request (spec S1/S2).
-          stopSyncScheduler = startSyncScheduler(handle, queryClient);
           // Route loaders warm a page's queries only against a database that is ready.
           setRouteDataDb(handle);
           setValue((current) => ({ ...current, status: 'ready', db: handle, errorMessage: null }));
+          // An already signed-in device syncs once the database is ready, and again when
+          // the network returns; a signed-out device makes no request (spec S1/S2). The
+          // sync graph loads after the ready commit, so it never gates the first paint.
+          const startSync = async () => {
+            const syncModule = await loadSyncScheduler();
+            if (cancelled) return;
+            stopSyncScheduler = syncModule.startSyncScheduler(handle, queryClient);
+          };
+          void startSync().catch(() => {
+            // Sync stays off; the settings surface reports its own state.
+          });
         }
       })
       .catch((error: unknown) => {

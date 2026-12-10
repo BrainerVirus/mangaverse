@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db';
-import { listInstalledExtensions } from '@app/db/browser';
+import { listInstalledExtensions } from '@app/db/browser/extensions';
 import type { ProviderNetworkRegistration } from '@app/platform';
 
 import { createAppPlatformAdapter } from '../features/diagnostics/create-app-platform-adapter.js';

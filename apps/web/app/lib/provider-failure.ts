@@ -4,7 +4,7 @@ import {
   type AppErrorKind,
   type NetworkCause,
 } from '@app/shared';
-import { normalizeProviderError } from '@app/extensions-sdk';
+import { normalizeProviderError } from '@app/extensions-sdk/errors';
 
 /**
  * A provider failure as the UI may show it. The message is classified copy and

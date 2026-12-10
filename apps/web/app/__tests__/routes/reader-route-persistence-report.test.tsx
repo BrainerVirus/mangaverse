@@ -54,7 +54,8 @@ vi.mock('@/features/settings', () => ({
 }));
 vi.mock('@app/db', () => ({ setChapterCompleted, markPreviousChaptersCompleted }));
 
-import { Route } from '@/routes/reader.$chapterId.js';
+import { Route } from '@/routes/reader.$chapterId.lazy.js';
+import { Route as ReaderRouteConfig } from '@/routes/reader.$chapterId.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 
 const chapterId = toChapterId('dev-md-ch-1');
@@ -100,7 +101,7 @@ async function renderRoute() {
 }
 
 async function enterReader(preload: boolean): Promise<void> {
-  const beforeLoad: unknown = Route.options.beforeLoad;
+  const beforeLoad: unknown = ReaderRouteConfig.options.beforeLoad;
   if (typeof beforeLoad !== 'function') throw new Error('The reader route has no beforeLoad.');
   await (beforeLoad as (context: { preload: boolean }) => unknown)({ preload });
 }

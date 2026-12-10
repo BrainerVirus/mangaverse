@@ -28,6 +28,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- first-load is dramatically faster on phones (under a second to the welcome screen) and page layout no longer shifts while loading.
 - mobile notices are now compact full-width banners with plain language and an Add to Home Screen button.
 - signing in to sync now uses a one-time code emailed to you instead of an invite-code password. Accounts remain invite-only.
 - a provider that cannot be reached is marked Unreachable until it answers again, and background failures toast once per provider with a Details view.

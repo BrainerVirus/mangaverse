@@ -3,13 +3,11 @@ import type {
   ProviderContract,
   ProviderSearchInput,
   ProviderSearchResult,
-  RequestGate,
-} from '@app/extensions-sdk';
-import {
-  createProviderRequestClient,
-  defineProvider,
-  redactUrlForErrorDetails,
-} from '@app/extensions-sdk';
+} from '@app/extensions-sdk/contract-types';
+import type { RequestGate } from '@app/extensions-sdk/request-gate';
+import { defineProvider } from '@app/extensions-sdk/define-provider';
+import { redactUrlForErrorDetails } from '@app/extensions-sdk/errors';
+import { createProviderRequestClient } from '@app/extensions-sdk/request-client';
 import type { ContentRating, ProviderSettingsValues } from '@app/shared';
 import { createAppError } from '@app/shared';
 

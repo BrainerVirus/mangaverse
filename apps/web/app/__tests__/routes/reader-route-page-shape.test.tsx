@@ -53,7 +53,7 @@ vi.mock('@app/db', () => ({
 }));
 
 import { readerQueryKeys, toReaderEngineSettings } from '@app/reader/core';
-import { Route } from '@/routes/reader.$chapterId.js';
+import { Route } from '@/routes/reader.$chapterId.lazy.js';
 import { PAGE_DIMENSIONS_WRITE_DELAY_MS } from '@/lib/use-reader-page-shape.js';
 
 function readerData(

@@ -10,6 +10,42 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./capabilities": {
+      "types": "./dist/capabilities.d.ts",
+      "default": "./dist/capabilities.js"
+    },
+    "./contract-types": {
+      "types": "./dist/contract-types.d.ts",
+      "default": "./dist/contract-types.js"
+    },
+    "./define-provider": {
+      "types": "./dist/define-provider.d.ts",
+      "default": "./dist/define-provider.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./manifest-url": {
+      "types": "./dist/manifest-url.d.ts",
+      "default": "./dist/manifest-url.js"
+    },
+    "./parse-html": {
+      "types": "./dist/parse-html.d.ts",
+      "default": "./dist/parse-html.js"
+    },
+    "./request-client": {
+      "types": "./dist/request-client.d.ts",
+      "default": "./dist/request-client.js"
+    },
+    "./request-gate": {
+      "types": "./dist/request-gate.d.ts",
+      "default": "./dist/request-gate.js"
+    },
+    "./validate-contract": {
+      "types": "./dist/validate-contract.d.ts",
+      "default": "./dist/validate-contract.js"
     }
   },
   "scripts": {

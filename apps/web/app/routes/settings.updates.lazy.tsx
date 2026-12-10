@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createLazyFileRoute } from '@tanstack/react-router';
 import { UpdatesPage } from '@/features/updates';
 import {
   checkForUpdatesNow,
@@ -12,7 +12,7 @@ import {
   subscribeUpdateState,
 } from '../lib/update-state-store.js';
 
-export const Route = createFileRoute('/settings/updates')({
+export const Route = createLazyFileRoute('/settings/updates')({
   component: SettingsUpdatesRoute,
 });
 
