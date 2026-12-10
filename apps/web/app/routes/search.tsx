@@ -103,6 +103,69 @@ function refinedProviderResults(
   return nearest?.data;
 }
 
+/**
+ * Runs the active providers' searches, keeps the previous term's cached titles
+ * up while a refinement settles, and derives the per-provider status rows the
+ * page renders. Kept out of the route component so its control flow stays flat.
+ */
+function useProviderSearch({
+  db,
+  providers,
+  queryClient,
+  deferredQuery,
+  typedTerm,
+  explicitContent,
+  providerReady,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly providers: readonly SearchProviderInfo[];
+  readonly queryClient: QueryClient;
+  readonly deferredQuery: string;
+  readonly typedTerm: string;
+  readonly explicitContent: boolean;
+  readonly providerReady: boolean;
+}) {
+  const queries = useQueries({
+    queries: providers.map((provider) => ({
+      ...searchProviderQueryOptions(
+        db!,
+        provider.providerId,
+        deferredQuery,
+        explicitContent,
+        providerReady,
+      ),
+      placeholderData: () =>
+        refinedProviderResults(
+          queryClient,
+          provider.providerId,
+          deferredQuery.trim(),
+          explicitContent,
+        ),
+    })),
+  });
+
+  const results: SearchProviderResult[] = providers.flatMap((provider, index) => {
+    const data = queries[index]?.data;
+    return data === undefined ? [] : [{ providerId: provider.providerId, results: data }];
+  });
+  // The deferred term trails the box by a render. Until it catches up the
+  // providers count as searching, so a typed term never flashes "No results"
+  // from the blank term's empty page.
+  const termSettling = typedTerm.length > 0 && typedTerm !== deferredQuery.trim();
+  const statuses = providers.map((provider, index) => {
+    const query = queries[index];
+    return {
+      providerId: provider.providerId,
+      label: provider.label,
+      pending: termSettling || (query?.isFetching ?? false),
+      ...(query?.isError === true
+        ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
+        : {}),
+    };
+  });
+  return { queries, results, statuses };
+}
+
 /** Surfaces the Cloudflare trial once a provider search failed for DNS reasons. */
 function SearchDnsSuggestion({
   statuses,
@@ -192,23 +255,18 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     enabled: dbStatus === 'ready' && db !== null,
   });
 
-  const providerQueries = useQueries({
-    queries: activeProviders.map((provider) => ({
-      ...searchProviderQueryOptions(
-        db!,
-        provider.providerId,
-        deferredQuery,
-        explicitContent,
-        providerReady,
-      ),
-      placeholderData: () =>
-        refinedProviderResults(
-          queryClient,
-          provider.providerId,
-          deferredQuery.trim(),
-          explicitContent,
-        ),
-    })),
+  const {
+    queries: providerQueries,
+    results: providerResults,
+    statuses: providerStatuses,
+  } = useProviderSearch({
+    db,
+    providers: activeProviders,
+    queryClient,
+    deferredQuery,
+    typedTerm: viewState.query.trim(),
+    explicitContent,
+    providerReady,
   });
 
   const savedSearchesQuery = useQuery({
@@ -217,26 +275,6 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   });
   const savedSearches = savedSearchesQuery.data ?? [];
 
-  const providerResults: SearchProviderResult[] = activeProviders.flatMap((provider, index) => {
-    const data = providerQueries[index]?.data;
-    return data === undefined ? [] : [{ providerId: provider.providerId, results: data }];
-  });
-  // The deferred term trails the box by a render. Until it catches up the
-  // providers count as searching, so a typed term never flashes "No results"
-  // from the blank term's empty page.
-  const typedTerm = viewState.query.trim();
-  const termSettling = typedTerm.length > 0 && typedTerm !== deferredQuery.trim();
-  const providerStatuses = activeProviders.map((provider, index) => {
-    const query = providerQueries[index];
-    return {
-      providerId: provider.providerId,
-      label: provider.label,
-      pending: termSettling || (query?.isFetching ?? false),
-      ...(query?.isError === true
-        ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
-        : {}),
-    };
-  });
   const data = mergeSearchPageData(localQuery.data, providerResults, {
     filters: deferredViewState.filters,
     explicitContent,
