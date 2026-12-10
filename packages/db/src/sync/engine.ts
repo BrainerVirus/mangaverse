@@ -4,6 +4,7 @@ import {
   compareHlcOrder,
   keyParts,
   resetDecision,
+  resolveServerOffset,
   type ResetDecision,
   type SyncCollection,
   type SyncPerFieldCollection,
@@ -332,22 +333,57 @@ export class SyncEngine {
       }
     }
 
+    const localNow = this.now();
     const serverTimeMs = Date.parse(result.server_time);
+    const validServerTime = Number.isFinite(serverTimeMs);
     const state = readSyncState(this.db, this.session.accountId);
     const clock = adoptServerClock(
       state.clock,
-      Number.isFinite(serverTimeMs) ? serverTimeMs : now,
+      validServerTime ? serverTimeMs : localNow,
       result.accepted.map((item) => item.hlc),
     );
+    // Keep the raw server time for diagnostics and persist the bounded offset that
+    // `nextHlc` applies to later edits, so a behind device stops freezing its wall time at
+    // the sync moment (FU6).
     writeSyncState(
       this.db,
       this.session.accountId,
-      { clock: clock.hlc, serverTimeMs: Number.isFinite(serverTimeMs) ? serverTimeMs : now },
+      {
+        clock: clock.hlc,
+        ...(validServerTime
+          ? {
+              serverTimeMs,
+              serverOffsetMs: resolveServerOffset(localNow, serverTimeMs),
+            }
+          : {}),
+      },
       now,
     );
 
     const remaining = readOutbox(this.db, this.session.accountId, 1).length;
     return { pushed, progressed: pushed > 0 || staleKeys.size > 0 || remaining === 0, rejected };
+  }
+
+  /**
+   * Learns the server clock from a pull response, so a device that has nothing to push
+   * still calibrates before its next edit (FU6). The offset is bounded and monotonic use
+   * happens in `nextHlc`; this only records it.
+   */
+  private captureServerTime(serverTimeText: string | undefined, now: number): void {
+    if (serverTimeText === undefined) return;
+    const serverTimeMs = Date.parse(serverTimeText);
+    if (!Number.isFinite(serverTimeMs)) return;
+    const localNow = this.now();
+    writeSyncState(
+      this.db,
+      this.session.accountId,
+      {
+        serverTimeMs,
+        // A valid but ahead/absurd response is stored as 0, clearing a stale offset.
+        serverOffsetMs: resolveServerOffset(localNow, serverTimeMs),
+      },
+      now,
+    );
   }
 
   private async pullAll(now: number): Promise<{ pulled: number; held: number }> {
@@ -357,6 +393,7 @@ export class SyncEngine {
       const state = readSyncState(this.db, this.session.accountId);
       // oxlint-disable-next-line react-doctor/async-await-in-loop -- the cursor advances only between pages
       const page = await this.transport.pull({ cursor: state.cursor, limit: this.pullLimit });
+      this.captureServerTime(page.server_time, now);
       if (page.records.length === 0 && page.setting_fields.length === 0) {
         writeSyncState(this.db, this.session.accountId, { cursor: page.cursor }, now);
         break;

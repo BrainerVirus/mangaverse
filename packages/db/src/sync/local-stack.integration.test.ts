@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { encodeHlc } from '@app/shared';
+import { encodeHlc, HLC_MAX_SERVER_OFFSET_MS } from '@app/shared';
 import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.js';
 import { createMangaIdentityWithInitialMapping } from '../repositories/identities.js';
 import {
@@ -28,7 +28,7 @@ import {
   upsertAppSettings,
 } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
-import { enqueueRecordUpsert, setSyncSession } from './local-state.js';
+import { enqueueRecordUpsert, readSyncState, setSyncSession } from './local-state.js';
 import { createSupabaseSyncTransport } from './transport.js';
 import type { SyncTransport } from './types.js';
 import { chapters, libraryEntries, mangaIdentities } from '../schema.js';
@@ -164,6 +164,21 @@ describe.skipIf(!enabled)('sync client against the local stack', () => {
     expect(b.raw.exec('SELECT record_key FROM sync_outbox')[0]?.values).toEqual([['second']]);
     expect((await engineB.syncNow()).stopped).toBe('generation-mismatch');
     expect(attempts).toBe(2);
+  }, 30_000);
+
+  it('learns the server clock from a pull-only pass (FU6)', async () => {
+    // FU5's `readGeneration` requires a provisioned account row.
+    const accountId = await provisionAccount();
+    const b = await createSqlJsHarness();
+    // No outbox: only `sync.pull` can return the server clock.
+    const engine = device(b, accountId, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+    const result = await engine.syncNow();
+    expect(result.stopped).toBeUndefined();
+
+    const state = readSyncState(b.db, accountId);
+    expect(state.serverTimeMs ?? 0).toBeGreaterThan(0);
+    expect(state.serverOffsetMs ?? -1).toBeGreaterThanOrEqual(0);
+    expect(state.serverOffsetMs ?? Infinity).toBeLessThan(HLC_MAX_SERVER_OFFSET_MS);
   }, 30_000);
 
   it('converges a title with progress and no pages on a second device', async () => {
