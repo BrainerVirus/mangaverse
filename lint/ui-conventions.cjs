@@ -376,9 +376,11 @@ const rules = {
       for (const { node, tokens } of entries) {
         for (const { utility, raw } of tokens) {
           const arbitrary = utility.match(/^transition-\[(.*)\]$/);
+          // CSS property values are case-insensitive, so `transition-[ALL]` compiles to
+          // `transition-property: all` just like the lowercase spelling.
           const namesAll =
             arbitrary !== null &&
-            arbitrary[1].split(",").some((property) => property.trim() === "all");
+            arbitrary[1].split(",").some((property) => property.trim().toLowerCase() === "all");
           if (utility === "transition-all" || utility === "transition" || namesAll) {
             report(
               node,

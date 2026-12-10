@@ -21,8 +21,9 @@ const SKIP = new Set([
  * `transition-property: all` (and the shorthand that defaults to it) animates every
  * property a frame changes, so an element driven by GSAP or an inline style chases its own
  * writes. The token rule in `ui-conventions.cjs` catches the Tailwind spellings
- * (`transition-all`, `transition`, `transition-[all]`); oxlint does not parse CSS, so this
- * companion check covers stylesheets in the same `pnpm lint` run.
+ * (`transition-all`, `transition`, `transition-[all]`), but oxlint does not parse CSS, so this
+ * companion check covers stylesheets in the same `pnpm lint` run. That includes Tailwind's
+ * `@apply`, which applies the same class without writing a declaration oxlint could see.
  */
 
 function lineAt(content, index) {
@@ -79,10 +80,48 @@ function splitWords(item) {
   return words.map((word) => word.toLowerCase());
 }
 
+/** Splits an `@apply` value into class tokens on whitespace, ignoring spaces inside `[...]`. */
+function splitClassTokens(value) {
+  const tokens = [];
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < value.length; i += 1) {
+    const char = value[i];
+    if (char === "[") depth += 1;
+    else if (char === "]") depth = Math.max(0, depth - 1);
+    const space = /\s/.test(char) && depth === 0;
+    if (space) {
+      if (start !== -1) {
+        tokens.push(value.slice(start, i));
+        start = -1;
+      }
+    } else if (start === -1) start = i;
+  }
+  if (start !== -1) tokens.push(value.slice(start));
+  return tokens;
+}
+
+/** The utility of an `@apply` token: variant prefixes and the important marker removed. */
+function applyUtility(token) {
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < token.length; i += 1) {
+    const char = token[i];
+    if (char === "[") depth += 1;
+    else if (char === "]") depth = Math.max(0, depth - 1);
+    else if (char === ":" && depth === 0) start = i + 1;
+  }
+  return token
+    .slice(start)
+    .replace(/^[!-]+/, "")
+    .replace(/!$/, "");
+}
+
 const TIME = /^[+-]?(?:\d+|\d*\.\d+)(?:ms|s)$/;
 const EASING = /^(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)$/;
 const GLOBAL = /^(?:none|inherit|initial|unset|revert|revert-layer)$/;
 const DECLARATION = /(?:^|[;{])\s*((?:-[a-z]+-)?transition(?:-property)?)\s*:\s*([^;{}]*)/gim;
+const APPLY = /@apply\s+([^;{}]*)/gi;
 
 /**
  * A shorthand item with no property name and a duration runs as `property: all`: the
@@ -100,6 +139,26 @@ function shorthandNamesAll(value) {
         !TIME.test(word) && !EASING.test(word) && !word.includes("(") && word !== "!important",
     );
     if (properties.length === 0 && words.some((word) => TIME.test(word))) return true;
+  }
+  return false;
+}
+
+/**
+ * Tailwind's `@apply` is CSS, so the token rule never sees it. Applies the same test to the
+ * class tokens: `transition-all`, the bare `transition` utility, and `transition-[all]` with
+ * any case or extra properties (`transition-[opacity, ALL]`). Only the utility is compared, so
+ * variant prefixes such as `hover:transition-all` do not hide it.
+ */
+function applyNamesAll(value) {
+  for (const token of splitClassTokens(value)) {
+    const utility = applyUtility(token);
+    if (/^transition(-all)?$/i.test(utility)) return true;
+    const arbitrary = utility.match(/^transition-\[(.*)\]$/i);
+    if (
+      arbitrary !== null &&
+      splitTopLevel(arbitrary[1]).some((part) => part.trim().toLowerCase() === "all")
+    )
+      return true;
   }
   return false;
 }
@@ -155,6 +214,14 @@ export function findTransitionAllViolations(root = ROOT) {
               "this transition animates every property (explicit `all`, or no property name so the browser defaults to all). Name the properties that change.",
           });
         }
+      }
+      for (const match of content.matchAll(APPLY)) {
+        if (!applyNamesAll(match[1])) continue;
+        findings.push({
+          location: `${relativePath}:${lineAt(content, match.index)}`,
+          message:
+            "this @apply includes transition-all (or its shorthand), which transitions every property. Name the properties that change.",
+        });
       }
     }
   };

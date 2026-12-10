@@ -278,10 +278,15 @@ export function A() {
       `<div className={cn('hover:transition-all', 'focus:transition')} />`,
       `<div className="transition-[all]" />`,
       `<div className="transition-[opacity,all]" />`,
+      // CSS property values are case-insensitive, so `ALL` names every property too.
+      `<div className="transition-[ALL]" />`,
+      `<div className="transition-[opacity,All]" />`,
+      `<div className={cn(open && 'transition-[all]')} />`,
     ]),
     "apps/web/app/transition-green.tsx": elements([
       `<div className="transition-colors transition-transform transition-opacity transition-shadow transition-[width]" />`,
       `<div className="transition-none transition-[color,background-color,box-shadow]" />`,
+      `<div className="transition-[COLOR,background-color]" />`,
     ]),
     "apps/web/app/space-stacks.tsx": elements(SPACE_RED),
     "apps/web/app/space-gap.tsx": elements(SPACE_GREEN),
@@ -455,10 +460,10 @@ export const sizes = { sm: \`h-9 \${base} border-[var(--border)]\` } as const;
     );
   });
 
-  it("no-transition-all rejects catch-all utilities but permits explicit transitions", () => {
+  it("no-transition-all rejects catch-all utilities, including case variants, but permits explicit transitions", () => {
     assert.deepEqual(
       at("apps/web/app/transition-red.tsx", "no-transition-all"),
-      [4, 5, 6, 6, 7, 8],
+      [4, 5, 6, 6, 7, 8, 9, 10, 11],
     );
     assert.deepEqual(at("apps/web/app/transition-green.tsx", "no-transition-all"), []);
   });

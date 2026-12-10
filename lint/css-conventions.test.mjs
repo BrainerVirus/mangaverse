@@ -77,6 +77,46 @@ describe("transition-property: all", () => {
     assert.deepEqual(findTransitionAllViolations(root), []);
   });
 
+  it("fails @apply transition-all, its shorthand and transition-[all] in any case", () => {
+    const root = fixture({
+      "apps/web/app/apply-red.css": [
+        ".a { @apply transition-all; }",
+        ".b { @apply transition; }",
+        ".c { @apply hover:transition-all; }",
+        ".d { @apply TRANSITION-ALL; }",
+        ".e { @apply transition-[all]; }",
+        ".f { @apply transition-[opacity, ALL]; }",
+      ].join("\n"),
+    });
+
+    const findings = findTransitionAllViolations(root);
+    assert.deepEqual(
+      findings.map((finding) => finding.location),
+      [
+        "apps/web/app/apply-red.css:1",
+        "apps/web/app/apply-red.css:2",
+        "apps/web/app/apply-red.css:3",
+        "apps/web/app/apply-red.css:4",
+        "apps/web/app/apply-red.css:5",
+        "apps/web/app/apply-red.css:6",
+      ],
+    );
+    assert.match(findings[0].message, /@apply/);
+  });
+
+  it("passes @apply with named transitions, arbitrary non-all values and comments", () => {
+    const root = fixture({
+      "packages/design-system/src/styles/apply-ok.css": [
+        "@utility smooth { @apply transition-colors transition-opacity; }",
+        ".a { @apply transition-[color,background-color]; }",
+        ".b { @apply hover:transition-shadow; }",
+        "/* @apply transition-all; */",
+      ].join("\n"),
+    });
+
+    assert.deepEqual(findTransitionAllViolations(root), []);
+  });
+
   it("ignores files outside apps and packages and non-stylesheets", () => {
     const root = fixture({
       "docs/all.css": ".a { transition-property: all; }\n",
