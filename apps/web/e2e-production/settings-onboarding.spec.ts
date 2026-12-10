@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { clickContinue, reloadDurable, test } from './helpers.js';
+import { clickContinue, currentPing, reloadDurable, test, waitForNewPing } from './helpers.js';
 
 /**
  * Onboarding replay from Settings on a phone. A replay starts at step 1 for an
@@ -73,8 +73,15 @@ async function onboardingCookie(page: Page): Promise<string | undefined> {
 
 async function openReplayFromSettings(page: Page): Promise<void> {
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: /Onboarding/ }).click();
-  await expect(page).toHaveURL(/\/onboarding/);
+  const row = page.getByRole('button', { name: /Onboarding/ });
+  // The SSR row can be visible before React handles its click. Retry setup
+  // only while still in Settings, like the command-palette hydration helper.
+  await expect(async () => {
+    if (/^\/settings\/?$/.test(new URL(page.url()).pathname)) {
+      await row.click({ timeout: 2_000 });
+    }
+    await expect(page).toHaveURL(/\/onboarding$/, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(
     page.getByRole('navigation', { name: 'Onboarding steps' }).locator('[aria-current="step"]'),
   ).toHaveText('Welcome', { timeout: 15_000 });
@@ -159,17 +166,20 @@ test('Given the phone preferences step, When the explicit-content switch is togg
 }) => {
   await openPreferencesStep(page);
   const toggle = page.getByRole('switch', { name: 'Allow explicit content' });
+  await expect(toggle).toBeEnabled();
   const before = await toggle.getAttribute('aria-checked');
+  const firstPing = await currentPing(page);
   await toggle.focus();
   await page.keyboard.press('Space');
   await expect(toggle).not.toHaveAttribute('aria-checked', before ?? '');
-  await page.waitForTimeout(800);
+  await waitForNewPing(page, firstPing);
   await expect(toggle).toBeFocused();
   await expect(toggle).toBeEnabled();
 
-  // A second toggle right away lands too: no lost or reverted write.
+  // The focused control can be toggled again once the first save settles.
+  const secondPing = await currentPing(page);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(800);
+  await waitForNewPing(page, secondPing);
   await expect(toggle).toHaveAttribute('aria-checked', before ?? '');
   await expect(toggle).toBeFocused();
 });

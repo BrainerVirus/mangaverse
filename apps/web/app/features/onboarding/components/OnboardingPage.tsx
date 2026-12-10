@@ -372,9 +372,12 @@ function PreferencesStep({
           <Switch
             id="onboarding-explicit-content"
             checked={settings.explicitContent}
-            disabled={disabled}
+            // Ignore repeat activation during a save without dropping keyboard focus.
+            aria-disabled={disabled}
             aria-label="Allow explicit content"
-            onCheckedChange={(explicitContent) => onChange({ ...settings, explicitContent })}
+            onCheckedChange={(explicitContent) => {
+              if (!disabled) onChange({ ...settings, explicitContent });
+            }}
           />
         </div>
       </section>

@@ -171,6 +171,32 @@ describe('OnboardingPage', () => {
     expect(screen.getByLabelText('Page layout')).toBeInTheDocument();
   });
 
+  it('keeps the preferences switch focusable while a save blocks repeat activation', async () => {
+    const user = userEvent.setup();
+    const onAppSettingsChange = vi.fn<(next: AppSettings) => void>();
+    const props = {
+      ...baseProps,
+      state: {
+        ...getDefaultOnboardingState(),
+        currentStep: 'preferences' as const,
+      },
+      onAppSettingsChange,
+    };
+    const { rerender } = render(<OnboardingPage {...props} />);
+    const toggle = screen.getByRole('switch', { name: 'Allow explicit content' });
+
+    toggle.focus();
+    await user.keyboard(' ');
+    expect(onAppSettingsChange).toHaveBeenCalledOnce();
+
+    rerender(<OnboardingPage {...props} isSaving />);
+    expect(toggle).not.toHaveAttribute('disabled');
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onAppSettingsChange).toHaveBeenCalledOnce();
+  });
+
   it('renders provider install actions on the final step', async () => {
     const user = userEvent.setup();
     const onInstallProvider = vi.fn<() => void>();
