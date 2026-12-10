@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import {
   artifactPath,
@@ -14,6 +14,7 @@ import {
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
   showReaderControls,
+  TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
 
@@ -342,4 +343,359 @@ test('Given a fixture chapter, When read and turned on this engine, Then the rea
   } else {
     expect(host, 'WebKit reader host role').toBeNull();
   }
+});
+
+/**
+ * Mobile paint continuity (frame evidence). A requestAnimationFrame sampler records, every frame,
+ * each Discover/Search card's effective opacity (the product up its ancestor chain), its box,
+ * whether its cover paints anything (a decoded image or an opaque placeholder) and whether the
+ * cover pulses; in the reader, whether an opaque themed surface is under the page. The assertions
+ * name what a person sees as flicker: an invisible card where the skeleton just was (the page
+ * background shows through, black in dark themes), an opacity dip after a card settled, a resize,
+ * a cover frame that paints nothing, and a reader frame without its surface.
+ */
+interface CardFrame {
+  readonly key: string;
+  readonly opacity: number;
+  readonly width: number;
+  readonly height: number;
+  readonly coverPainted: boolean;
+  readonly coverPulsing: boolean;
+  /** The nearest ancestor that hides the card, when it is hidden: the flicker's source. */
+  readonly hiddenBy: string;
+}
+
+interface Frame {
+  readonly t: number;
+  readonly path: string;
+  readonly cards: readonly CardFrame[];
+  readonly skeletons: number;
+  readonly reader: { readonly surfaceOpaque: boolean; readonly loading: boolean } | null;
+  readonly mainEmpty: boolean;
+}
+
+function installFrameSampler(): void {
+  const w = window as unknown as { __frames: Frame[]; __framesOn: boolean };
+  w.__frames = [];
+  w.__framesOn = true;
+  const opaque = (color: string): boolean => {
+    if (color === 'transparent' || color === '') return false;
+    const match = /rgba?\(([^)]+)\)/.exec(color);
+    if (match === null) return true;
+    const parts = (match[1] ?? '').split(/[ ,/]+/).filter(Boolean);
+    return parts.length < 4 || Number(parts[3]) > 0.5;
+  };
+  const effectiveOpacity = (element: Element | null): number => {
+    let value = 1;
+    for (let node = element; node !== null && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.visibility === 'hidden') return 0;
+      value *= Number(style.opacity);
+    }
+    return value;
+  };
+  const hider = (element: Element): string => {
+    for (let node: Element | null = element; node !== null; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      // Visibility inherits: the source is the outermost hidden ancestor, not the first one.
+      const parentHidden =
+        node.parentElement !== null && getComputedStyle(node.parentElement).visibility === 'hidden';
+      if ((style.visibility === 'hidden' && !parentHidden) || Number(style.opacity) < 0.99) {
+        const id = node.getAttribute('data-testid') ?? node.getAttribute('class') ?? '';
+        const parent = node.parentElement?.getAttribute('data-testid') ?? '';
+        return `${node.tagName.toLowerCase()}[${id.slice(0, 60)}] in ${parent} style="${node.getAttribute('style') ?? ''}" opacity=${style.opacity} visibility=${style.visibility}`;
+      }
+    }
+    return '';
+  };
+  const coverPainted = (card: Element): boolean => {
+    const slot = card.firstElementChild;
+    if (slot === null) return false;
+    const img = slot.querySelector('img');
+    if (img !== null && img.complete && img.naturalWidth > 0) return true;
+    // A pending image paints its own background; the slot around it paints the placeholder.
+    return [slot, ...slot.querySelectorAll('*')].some(
+      (node) =>
+        opaque(getComputedStyle(node).backgroundColor) && node.getBoundingClientRect().height > 0,
+    );
+  };
+  const pulsing = (card: Element): boolean =>
+    [...card.querySelectorAll('*')].some((node) => getComputedStyle(node).animationName !== 'none');
+
+  const sample = () => {
+    if (w.__framesOn) {
+      const cards: CardFrame[] = [];
+      document
+        .querySelectorAll(
+          '[data-testid^="discover-section-"] button[class*="aspect-3/4"], [data-testid="search-results-grid"] button[class*="aspect-3/4"], [data-testid="discover-expanded-section"] button[class*="aspect-3/4"]',
+        )
+        .forEach((card, index) => {
+          const rect = card.getBoundingClientRect();
+          const grid = card.closest('[data-testid]')?.getAttribute('data-testid') ?? 'grid';
+          cards.push({
+            key: `${grid}#${index}:${card.textContent?.slice(0, 24) ?? ''}`,
+            opacity: Math.round(effectiveOpacity(card) * 100) / 100,
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+            coverPainted: coverPainted(card),
+            coverPulsing: pulsing(card),
+            hiddenBy: hider(card),
+          });
+        });
+      const surface = document.querySelector('[data-testid="reader-surface"]');
+      let surfaceOpaque = false;
+      for (let node = surface; node !== null; node = node.parentElement) {
+        if (opaque(getComputedStyle(node).backgroundColor)) {
+          surfaceOpaque = true;
+          break;
+        }
+      }
+      const main = document.querySelector('main');
+      w.__frames.push({
+        t: Math.round(performance.now()),
+        path: location.pathname,
+        cards,
+        skeletons: document.querySelectorAll('[data-slot="skeleton"], .animate-pulse').length,
+        reader: location.pathname.startsWith('/reader/')
+          ? { surfaceOpaque, loading: surface === null }
+          : null,
+        mainEmpty:
+          surface === null && (main === null || (main.textContent ?? '').trim().length === 0),
+      });
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+}
+
+async function takeFrames(page: Page): Promise<Frame[]> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __frames: Frame[] };
+    const frames = w.__frames;
+    w.__frames = [];
+    return frames;
+  });
+}
+
+interface Flicker {
+  readonly key: string;
+  readonly t: number;
+  readonly reason: string;
+}
+
+function cardFlickers(frames: readonly Frame[]): Flicker[] {
+  const settled = new Map<string, { width: number; height: number }>();
+  const found: Flicker[] = [];
+  for (const frame of frames) {
+    for (const card of frame.cards) {
+      const box = settled.get(card.key);
+      if (card.opacity < 0.05) {
+        found.push({
+          key: card.key,
+          t: frame.t,
+          reason: `invisible card (${card.opacity}) by ${card.hiddenBy}`,
+        });
+      }
+      if (box !== undefined && card.opacity < 0.99) {
+        found.push({
+          key: card.key,
+          t: frame.t,
+          reason: `opacity dip to ${card.opacity} by ${card.hiddenBy}`,
+        });
+      }
+      if (box !== undefined && (box.width !== card.width || box.height !== card.height)) {
+        found.push({
+          key: card.key,
+          t: frame.t,
+          reason: `resize ${box.width}x${box.height} -> ${card.width}x${card.height}`,
+        });
+      }
+      if (!card.coverPainted && card.height > 0) {
+        found.push({ key: card.key, t: frame.t, reason: 'cover paints nothing' });
+      }
+      if (card.opacity >= 0.99 && box === undefined) {
+        settled.set(card.key, { width: card.width, height: card.height });
+      }
+    }
+  }
+  return found;
+}
+
+function readerFlickers(frames: readonly Frame[]): Flicker[] {
+  const found: Flicker[] = [];
+  for (const frame of frames) {
+    if (frame.reader !== null && !frame.reader.loading && !frame.reader.surfaceOpaque) {
+      found.push({ key: frame.path, t: frame.t, reason: 'reader frame without an opaque surface' });
+    }
+    if (frame.mainEmpty && frame.reader === null) {
+      found.push({ key: frame.path, t: frame.t, reason: 'empty main region' });
+    }
+  }
+  return found;
+}
+
+function summarize(items: readonly Flicker[]): string[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const key = `${item.key}: ${item.reason}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].map(([reason, count]) => `${reason} (${count} frames)`);
+}
+
+/** Covers answer at staggered times, as a phone on a real network sees them. */
+async function staggerCovers(page: Page): Promise<void> {
+  let served = 0;
+  await page.route('**/uploads.mangadex.org/**', async (route) => {
+    served += 1;
+    await new Promise((resolve) => setTimeout(resolve, 150 + ((served * 370) % 1_100)));
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
+      body: TINY_JPEG,
+    });
+  });
+}
+
+async function expectNoFlicker(
+  testInfo: TestInfo,
+  name: string,
+  page: Page,
+  frames: readonly Frame[],
+  flickers: readonly Flicker[],
+): Promise<void> {
+  await testInfo.attach(`${name}-frames`, {
+    body: JSON.stringify({ count: frames.length, flickers: summarize(flickers) }, null, 2),
+    contentType: 'application/json',
+  });
+  if (flickers.length > 0) {
+    await page.screenshot({ path: artifactPath(testInfo, `${name}-flicker.png`) });
+  }
+  expect(frames.length, `${name}: the sampler recorded frames`).toBeGreaterThan(10);
+  expect(summarize(flickers), `${name}: flicker frames`).toEqual([]);
+}
+
+test.describe('mobile paint continuity', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(installFrameSampler);
+  });
+
+  test('Given covers arriving at varied times, When Discover and Search settle, scroll and open a title, Then every frame keeps cards visible, sized and painted', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await staggerCovers(page);
+    await page.goto('/discover');
+    await expect(page.getByTestId('discover-section-latest')).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator('[data-testid^="discover-section-"] img')
+            .evaluateAll((images) =>
+              images.every((img) => (img as HTMLImageElement).complete === true),
+            ),
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    await page.mouse.wheel(0, 900);
+    await page.waitForTimeout(400);
+    await page.mouse.wheel(0, -900);
+    await page.waitForTimeout(400);
+    const discover = await takeFrames(page);
+    expect(discover.some((frame) => frame.cards.length > 0)).toBe(true);
+    await expectNoFlicker(testInfo, 'discover', page, discover, cardFlickers(discover));
+
+    // Opening a card lands on the detail page without an empty main frame.
+    await page.getByTestId('discover-section-latest').getByRole('button').first().click();
+    await expect(page).toHaveURL(/\/manga\//, { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /Ch\. 1 - The Summoner/ })).toBeVisible({
+      timeout: 30_000,
+    });
+    // Keep sampling while the detail page settles (cover, glow, chapter list).
+    await page.waitForTimeout(800);
+    const detail = await takeFrames(page);
+    await expectNoFlicker(testInfo, 'discover-to-detail', page, detail, readerFlickers(detail));
+
+    // Search results: the same card, the same promise.
+    await page.goto('/search');
+    const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+    await expect(searchbox).toBeVisible({ timeout: 30_000 });
+    await takeFrames(page);
+    await expect(async () => {
+      await searchbox.fill('kuro');
+      await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
+    await page.waitForTimeout(2_000);
+    const search = await takeFrames(page);
+    await expectNoFlicker(testInfo, 'search', page, search, cardFlickers(search));
+  });
+
+  test('Given reduced motion, When Discover covers load, Then no cover pulses or fades', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await staggerCovers(page);
+    await page.goto('/discover');
+    await expect(page.getByTestId('discover-section-latest')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2_500);
+    const frames = await takeFrames(page);
+    const violations: Flicker[] = frames.flatMap((frame) =>
+      frame.cards.flatMap((card) => [
+        ...(card.coverPulsing ? [{ key: card.key, t: frame.t, reason: 'cover pulses' }] : []),
+        ...(card.opacity > 0.01 && card.opacity < 0.99
+          ? [{ key: card.key, t: frame.t, reason: `card fades (${card.opacity})` }]
+          : []),
+      ]),
+    );
+    await expectNoFlicker(testInfo, 'discover-reduced-motion', page, frames, [
+      ...violations,
+      ...cardFlickers(frames),
+    ]);
+  });
+
+  test('Given detail, reader, the other chapter and back, When pages and chrome transition, Then every frame shows a themed surface and stable tap zones', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    const first = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await takeFrames(page);
+    await first.click({ force: true });
+    await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+    const surface = page.getByTestId('reader-surface');
+    const before = await surface.boundingBox();
+    await showReaderControls(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText('2 / 37')).toBeVisible();
+    await page.keyboard.press('h');
+    await page.keyboard.press('h');
+    expect(await surface.boundingBox(), 'tap-zone surface keeps its box').toEqual(before);
+
+    // The last page, then past it: the end-of-chapter panel replaces the page on the same stage.
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(600);
+
+    // Back to the detail page (the recorded feed lists one readable chapter), open it again
+    // (a resume, not a cold start), then back again.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/manga\//, { timeout: 30_000 });
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await first.click({ force: true });
+    await expect(page).toHaveURL(/\/reader\//, { timeout: 30_000 });
+    await expect(surface).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/manga\//, { timeout: 30_000 });
+    await page.waitForTimeout(500);
+    const frames = await takeFrames(page);
+    expect(frames.some((frame) => frame.reader !== null)).toBe(true);
+    await expectNoFlicker(testInfo, 'reader-transitions', page, frames, readerFlickers(frames));
+  });
 });
