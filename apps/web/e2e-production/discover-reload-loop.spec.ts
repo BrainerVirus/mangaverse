@@ -119,10 +119,10 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
   expect(await currentPing(page)).toBe(pingAfterWrite);
 });
 
-const { defaultBrowserType: _pixelBrowser, ...pixel7 } = devices['Pixel 7'];
+const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
 
 test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit)', () => {
-  test.use(pixel7);
+  test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
 
   /**
    * The fallback swaps its database copy on every cross-tab commit (the Worker host never
@@ -164,11 +164,13 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     await tabB.goto('/settings/app');
     const theme = tabB.getByRole('button', { name: 'Toggle theme' });
     await expect(theme).toBeVisible({ timeout: 20_000 });
-    for (let write = 0; write < 2; write += 1) {
+    const writeFromTabB = async () => {
       const before = await currentPing(page);
       await theme.click();
       await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
-    }
+    };
+    await writeFromTabB();
+    await writeFromTabB();
     await tabB.close();
     await page.waitForTimeout(3_000);
 

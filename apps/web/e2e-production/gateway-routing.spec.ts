@@ -328,10 +328,10 @@ test('Given bundled MangaDex and a signed-in session, When Discover gets a direc
   });
 });
 
-const { defaultBrowserType: _pixelBrowser, ...pixel7 } = devices['Pixel 7'];
+const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
 
 test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit)', () => {
-  test.use(pixel7);
+  test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
 
   /**
    * The fallback replaces its sql.js handle when another tab commits, and closes the handle
@@ -359,13 +359,15 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     await tabB.goto('/settings/app');
     const theme = tabB.getByRole('button', { name: 'Toggle theme' });
     await expect(theme).toBeVisible({ timeout: 20_000 });
-    for (let write = 0; write < 2; write += 1) {
+    const writeFromTabB = async () => {
       const before = await currentPing(page);
       await theme.click();
       // Tab A hears the commit and swaps its handle; the second swap closes the first one.
       await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
       await page.waitForTimeout(500);
-    }
+    };
+    await writeFromTabB();
+    await writeFromTabB();
     await tabB.close();
 
     const direct = new Set<string>();

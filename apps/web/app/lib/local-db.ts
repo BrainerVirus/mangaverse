@@ -321,7 +321,8 @@ const stableHandles = new WeakMap<PersistentDatabase, AppDrizzleDb>();
 function stableSessionHandle(session: PersistentDatabase): AppDrizzleDb {
   const existing = stableHandles.get(session);
   if (existing !== undefined) return existing;
-  const handle = new Proxy(Object.create(null) as AppDrizzleDb, {
+  // The first handle is only the Proxy's typed target; every trap reads the current one.
+  const handle = new Proxy(session.db, {
     get: (_target, key) => Reflect.get(session.db, key),
     has: (_target, key) => Reflect.has(session.db, key),
     getPrototypeOf: () => Reflect.getPrototypeOf(session.db),
