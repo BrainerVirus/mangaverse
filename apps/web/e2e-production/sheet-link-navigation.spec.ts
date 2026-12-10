@@ -169,10 +169,11 @@ test('Given reduced motion, When a sheet link is tapped, Then it still closes be
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
-  const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
 
   const sheet = await openMore(page);
   await startFrames(page);
+  const fromHeading =
+    (await page.evaluate(() => document.querySelector('main h1')?.textContent.trim())) ?? '';
   await sheet.getByRole('link', { name: 'Backup', exact: true }).click();
   await expect(page).toHaveURL(/\/backup$/, { timeout: 20_000 });
   await page.waitForTimeout(300);
@@ -509,8 +510,9 @@ test.describe('a pending sheet pick', () => {
     page,
   }) => {
     await openMore(page);
-    const fromHeading = (await page.locator('main h1').first().textContent())?.trim() ?? '';
     await startFrames(page);
+    const fromHeading =
+      (await page.evaluate(() => document.querySelector('main h1')?.textContent.trim())) ?? '';
     // A second pointer tap cannot land on the closing panel (its links stop being
     // hit-testable as it slides out), so both picks are dispatched in one task: the
     // fastest a keyboard or assistive-technology user could repeat a pick.
