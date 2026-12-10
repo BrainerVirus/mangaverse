@@ -282,6 +282,10 @@ select is(
   1,
   'pull returns at most p_limit rows across records and fields'
 );
+select ok(
+  (select result ? 'server_time' from pull_page_one),
+  'pull reports the server wall clock for HLC calibration'
+);
 
 create temp table pull_page_two (result jsonb);
 insert into pull_page_two

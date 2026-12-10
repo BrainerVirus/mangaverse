@@ -73,6 +73,9 @@ export default defineConfig({
       // report them as bypassing the data host.
       'src/sync/account.test.ts',
       'src/sync/snapshot.test.ts',
+      // Reads and writes `sync_state` through the local-state helpers on a Drizzle handle and
+      // reopens the sql.js bytes; there is no routed procedure to cross the host with.
+      'src/sync/local-state.test.ts',
       // Likewise: it calls the operation itself on the local handle. The routed procedure
       // over a MessageChannel is covered by host-operations.integration.test.ts.
       'src/sync/gateway-access.test.ts',

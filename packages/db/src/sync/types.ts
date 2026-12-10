@@ -50,6 +50,11 @@ export interface SyncStateRow {
   readonly clock: SyncHlc | null;
   /** Last server time seen, used to clamp a badly wrong local clock. */
   readonly serverTimeMs: number | null;
+  /**
+   * `server − local` at the last sync, when the server was ahead (a behind device), else
+   * 0. `nextHlc` adds it so this device's later edits order near server time (FU6).
+   */
+  readonly serverOffsetMs: number | null;
   readonly lastSyncedAt: string | null;
 }
 

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   adoptServerClock,
   advanceHlc,
+  calibratedNowMs,
   clampHlc,
   compareHlc,
   compareHlcOrder,
   encodeHlc,
+  HLC_MAX_SERVER_OFFSET_MS,
   parseHlc,
+  resolveServerOffset,
 } from './hlc.js';
 
 describe('HLC', () => {
@@ -65,6 +68,35 @@ describe('HLC', () => {
     const adopted = adoptServerClock(encodeHlc(1000, 0), 2000, [encodeHlc(2500, 4)]);
     expect(parseHlc(adopted.hlc)?.wallMs).toBe(2500);
     expect(parseHlc(adopted.hlc)?.counter).toBeGreaterThan(4);
+  });
+
+  it('adopts a bounded offset only when the device clock is behind the server', () => {
+    const local = 1_000_000;
+    const hour = 60 * 60 * 1000;
+    expect(resolveServerOffset(local, local + hour)).toBe(hour);
+    // Ahead of or level with the server: no pull-back (the server clamps, D1).
+    expect(resolveServerOffset(local, local - hour)).toBe(0);
+    expect(resolveServerOffset(local, local)).toBe(0);
+    // An absurd response cannot poison the clock far into the future.
+    expect(resolveServerOffset(local, local + HLC_MAX_SERVER_OFFSET_MS + 1)).toBe(0);
+    expect(resolveServerOffset(local, Number.NaN)).toBe(0);
+    expect(resolveServerOffset(Number.NaN, local)).toBe(0);
+  });
+
+  it('calibrates a behind clock forward without ever moving it back', () => {
+    const local = 1_000_000;
+    const hour = 60 * 60 * 1000;
+    expect(calibratedNowMs(local, hour)).toBe(local + hour);
+    // No offset, an ahead offset, or a corrupt value leaves the local clock alone.
+    expect(calibratedNowMs(local, null)).toBe(local);
+    expect(calibratedNowMs(local, undefined)).toBe(local);
+    expect(calibratedNowMs(local, 0)).toBe(local);
+    expect(calibratedNowMs(local, -hour)).toBe(local);
+    expect(calibratedNowMs(local, Number.NaN)).toBe(local);
+    // A poisoned persisted offset is capped, never applied whole.
+    expect(calibratedNowMs(local, HLC_MAX_SERVER_OFFSET_MS * 100)).toBe(
+      local + HLC_MAX_SERVER_OFFSET_MS,
+    );
   });
 
   it('breaks an equal HLC by device id like the server (hlc, device) merge', () => {

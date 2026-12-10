@@ -18,7 +18,7 @@ import { upsertChapterReadState } from '../repositories/read-state.js';
 import { changeReaderSettings, upsertAppSettings } from '../repositories/settings.js';
 import { getAppSettings } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
-import { enqueueRecordUpsert, setSyncSession } from './local-state.js';
+import { enqueueRecordUpsert, readSyncState, setSyncSession } from './local-state.js';
 import type { SyncSession, SyncTransport } from './types.js';
 import { toChapterId, toProviderMappingId } from '@app/shared';
 
@@ -30,6 +30,16 @@ class FakeServer implements SyncTransport {
   private readonly fields = new Map<string, SyncSettingFieldRow>();
   private seq = 0;
   generation = 0;
+  /** The server's wall clock; a test can skew it relative to a device. */
+  nowMs = Date.now();
+
+  /** The stored payload for a whole record, or `undefined` when absent. */
+  recordPayload(collection: string, recordKey: string): Record<string, unknown> | null | undefined {
+    return this.records.get(`${collection}\u0000${recordKey}`)?.payload as
+      | Record<string, unknown>
+      | null
+      | undefined;
+  }
 
   private nextSeq(): number {
     this.seq += 1;
@@ -66,7 +76,7 @@ class FakeServer implements SyncTransport {
             hlc: value.hlc,
             device_id: value.device_id,
             value: value.value,
-            updated_at: new Date().toISOString(),
+            updated_at: new Date(this.nowMs).toISOString(),
             server_seq: this.nextSeq(),
           };
           this.fields.set(key, row);
@@ -99,9 +109,9 @@ class FakeServer implements SyncTransport {
         hlc: item.hlc,
         device_id: item.device_id,
         deleted: item.deleted === true,
-        deleted_at: item.deleted === true ? new Date().toISOString() : null,
+        deleted_at: item.deleted === true ? new Date(this.nowMs).toISOString() : null,
         payload: item.deleted === true ? null : (item.payload ?? null),
-        updated_at: new Date().toISOString(),
+        updated_at: new Date(this.nowMs).toISOString(),
         server_seq: this.nextSeq(),
       };
       this.records.set(key, row);
@@ -114,7 +124,7 @@ class FakeServer implements SyncTransport {
     }
     return {
       kind: 'merged' as const,
-      result: { accepted, rejected, server_time: new Date().toISOString() },
+      result: { accepted, rejected, server_time: new Date(this.nowMs).toISOString() },
     };
   }
 
@@ -141,6 +151,7 @@ class FakeServer implements SyncTransport {
       has_more: all.length > limit,
       records: recordRows,
       setting_fields: fieldRows,
+      server_time: new Date(this.nowMs).toISOString(),
     };
   }
 
@@ -162,12 +173,18 @@ function device(harness: SqlJsHarness, deviceId: string): SyncSession {
   return session;
 }
 
-function engineFor(harness: SqlJsHarness, server: FakeServer, deviceId: string) {
+function engineFor(
+  harness: SqlJsHarness,
+  server: FakeServer,
+  deviceId: string,
+  now?: () => number,
+) {
   return createSyncEngine({
     db: harness.db,
     transport: server,
     session: { accountId: ACCOUNT, deviceId, expectedGeneration: 0 },
     pullLimit: 100,
+    ...(now === undefined ? {} : { now }),
   });
 }
 
@@ -427,5 +444,85 @@ describe('sync engine', () => {
     expect(countOf('SELECT COUNT(*) FROM sync_pending')).toBe(1);
     expect(countOf('SELECT COUNT(*) FROM sync_acked')).toBe(0);
     expect(countOf('SELECT COUNT(*) FROM saved_searches')).toBe(0);
+  });
+
+  it('stores the server offset from a pull-only sync (FU6)', async () => {
+    const T = 1_700_000_000_000;
+    const HOUR = 3_600_000;
+    const server = new FakeServer();
+    server.nowMs = T;
+    const b = await createSqlJsHarness();
+    device(b, 'dev-b');
+
+    // Nothing to push: only `sync.pull` can teach this device the server clock.
+    const behind = () => T - HOUR;
+    await engineFor(b, server, 'dev-b', behind).syncNow();
+    const state = readSyncState(b.db, ACCOUNT);
+    expect(state.serverOffsetMs).toBe(HOUR);
+    expect(state.serverTimeMs).toBe(T);
+  });
+
+  it('calibrates a behind device so its later edit beats a correct device earlier edit (FU6)', async () => {
+    const T = 1_700_000_000_000;
+    const HOUR = 3_600_000;
+    const FIVE_MIN = 5 * 60_000;
+    const server = new FakeServer();
+    server.nowMs = T;
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    device(a, 'dev-a');
+    device(b, 'dev-b');
+
+    // B is one hour behind and syncs with an empty outbox.
+    const behind = () => T - HOUR;
+    await engineFor(b, server, 'dev-b', behind).syncNow();
+    expect(readSyncState(b.db, ACCOUNT).serverOffsetMs).toBe(HOUR);
+
+    // A edits the record earlier in real time (its clock is correct).
+    enqueueRecordUpsert(a.db, 'library_entries', 'manga-1', { marker: 'A' }, T + FIVE_MIN);
+    await engineFor(a, server, 'dev-a', () => T + FIVE_MIN).syncNow();
+    expect(server.recordPayload('library_entries', 'manga-1')).toEqual({ marker: 'A' });
+
+    // B edits the same record ten minutes after A in real time, but its raw clock reads
+    // T − 50 min. Without calibration this stamped below A and lost silently.
+    enqueueRecordUpsert(
+      b.db,
+      'library_entries',
+      'manga-1',
+      { marker: 'B' },
+      T - HOUR + 10 * 60_000,
+    );
+    await engineFor(b, server, 'dev-b', behind).syncNow();
+    expect(server.recordPayload('library_entries', 'manga-1')).toEqual({ marker: 'B' });
+  });
+
+  it('rejects an absurd server time instead of jumping the clock far ahead (FU6)', async () => {
+    const T = 1_700_000_000_000;
+    const server = new FakeServer();
+    // More than the 24 h bound: a broken response must not stamp this device in the future.
+    server.nowMs = T + 48 * 3_600_000;
+    const b = await createSqlJsHarness();
+    device(b, 'dev-b');
+    await engineFor(b, server, 'dev-b', () => T).syncNow();
+    expect(readSyncState(b.db, ACCOUNT).serverOffsetMs).toBe(0);
+
+    enqueueRecordUpsert(b.db, 'library_entries', 'manga-1', { marker: 'B' }, T + 1_000);
+    const hlc = String(
+      b.raw.exec("SELECT hlc FROM sync_outbox WHERE record_key = 'manga-1'")[0]?.values[0]?.[0],
+    );
+    expect(Number(hlc.slice(0, 16))).toBe(T + 1_000);
+  });
+
+  it('records the offset from a push response too (FU6)', async () => {
+    const T = 1_700_000_000_000;
+    const HOUR = 3_600_000;
+    const server = new FakeServer();
+    server.nowMs = T;
+    const b = await createSqlJsHarness();
+    device(b, 'dev-b');
+    enqueueRecordUpsert(b.db, 'library_entries', 'manga-1', { marker: 'B' }, T - HOUR);
+    const behind = () => T - HOUR;
+    await engineFor(b, server, 'dev-b', behind).syncNow();
+    expect(readSyncState(b.db, ACCOUNT).serverOffsetMs).toBe(HOUR);
   });
 });

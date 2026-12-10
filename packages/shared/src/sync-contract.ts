@@ -69,6 +69,11 @@ export interface SyncPullResult {
   readonly has_more: boolean;
   readonly records: readonly SyncRecordRow[];
   readonly setting_fields: readonly SyncSettingFieldRow[];
+  /**
+   * Server wall time for this response, so a client learns the offset on a pull-only
+   * sync too (FU6). Optional: an older server omits it and the client keeps its offset.
+   */
+  readonly server_time?: string;
 }
 
 export interface SyncRecordPush {

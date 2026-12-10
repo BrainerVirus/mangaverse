@@ -3,13 +3,23 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
 import { readGatewayAccess, readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
 import { connectGatewayAccess, readGatewayConfig } from './gateway-routing.js';
-
-let running = false;
+import { createSyncScheduler, type SyncLockManager } from './sync-scheduler-core.js';
+import { subscribeSyncSessionChanged } from './sync-session-signal.js';
 
 /**
- * Sync on app start (once the database is ready) and on network recovery. No timer: this
- * reuses the `online` event the shell already listens to elsewhere, and backoff stays
- * caller-owned. A signed-out device returns immediately, so local use never waits on it.
+ * One sync scheduler per tab, single-flighted per device (FU4/#506).
+ *
+ * Triggers: app start (once the database is ready), `online`, `visibilitychange` becoming
+ * visible, and a 5-minute periodic timer. A failed pass backs off exponentially (30 s
+ * doubling to 30 min) so a down server is not hammered; a success returns to 5 minutes.
+ * Every trigger is coalesced through one timer, and the per-scheduler running guard drops
+ * an overlapping pass.
+ *
+ * Across tabs, one pass at a time comes from the Web Locks API: a pass holds
+ * `mangaverse.sync-pass` exclusively and a tab that cannot take it immediately skips, so
+ * duplicate refreshes inside one device are suppressed (registry D5). A browser without
+ * Web Locks falls back to the per-tab running guard, and on Electron the data host still
+ * serializes the engine whatever the window does.
  *
  * The trigger stays in the renderer on both platforms, but on Electron `runSyncNow` calls
  * the data host's procedure, so the engine itself runs beside the database.
@@ -17,6 +27,10 @@ let running = false;
  * It also points the web gateway at this database for its token, whichever backend holds
  * it (#504): the gateway asks on demand and the session holder refreshes. On Electron the
  * desktop platform has no gateway, so nothing ever asks.
+ *
+ * Signing out (or removing the account) announces on `sync-session-signal` and the
+ * scheduler clears its timer; signing in resumes it, so switching accounts cannot leave a
+ * timer running against the previous session.
  */
 export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient): () => void {
   const config = readSyncConfig();
@@ -25,19 +39,39 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   const useGateway = !hasDesktopBridge() && readGatewayConfig() !== null;
   if (useGateway) connectGatewayAccess(() => readGatewayAccess(db, config));
 
-  const run = () => {
-    if (running) return;
-    running = true;
-    void runSyncNow(db, config).finally(() => {
-      running = false;
+  const locks = lockManager();
+  const scheduler = createSyncScheduler({
+    ...(locks === undefined ? {} : { locks }),
+    run: async () => {
+      const outcome = await runSyncNow(db, config);
       void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
-    });
-  };
+      return outcome.kind;
+    },
+  });
 
-  run();
-  window.addEventListener('online', run);
+  const onOnline = () => scheduler.notifyOnline();
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') scheduler.notifyVisible();
+  };
+  window.addEventListener('online', onOnline);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  const unsubscribeSession = subscribeSyncSessionChanged(({ signedIn, passCompleted }) =>
+    scheduler.setSignedIn(signedIn, { passCompleted }),
+  );
+
+  scheduler.start();
   return () => {
-    window.removeEventListener('online', run);
+    window.removeEventListener('online', onOnline);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    unsubscribeSession();
+    scheduler.dispose();
     if (useGateway) connectGatewayAccess(undefined);
   };
+}
+
+/** The Web Locks manager when the platform has one; `undefined` otherwise. */
+function lockManager(): SyncLockManager | undefined {
+  const locks = (globalThis.navigator as (Navigator & { locks?: SyncLockManager }) | undefined)
+    ?.locks;
+  return typeof locks?.request === 'function' ? locks : undefined;
 }
