@@ -37,7 +37,12 @@ const SheetOverlay = React.forwardRef<HTMLDivElement, Omit<BehaviorSheetBackdrop
       className={cn(
         'fixed inset-0 z-50 glass-scrim',
         'data-open:animate-in data-open:fade-in-0',
-        'data-closed:animate-out data-closed:fade-out-0',
+        // tw-animate's `animate-out` keeps `fill-mode: none`: an exit that ends before
+        // the engine unmounts the part repaints it at rest, the scrim at full dim and
+        // the panel at its open edge, which read as the sheet reopening for a frame
+        // before it vanished. Both exits hold their last keyframe, and the scrim
+        // fades exactly as long as the panel slides.
+        'data-closed:animate-out data-closed:fade-out-0 data-closed:duration-200 data-closed:fill-mode-forwards',
         'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
         className,
       )}
@@ -108,7 +113,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           className={cn(
             'fixed z-50 flex flex-col overflow-y-auto bg-transparent p-0 shadow-none',
             'data-open:animate-in data-closed:animate-out',
-            'data-open:duration-300 data-closed:duration-200',
+            'data-open:duration-300 data-closed:duration-200 data-closed:fill-mode-forwards',
             'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
             sideClasses[side],
             surface === 'glass' &&

@@ -43,6 +43,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- closing the mobile More menu no longer flashes back open for a moment.
 - finishing setup on Safari no longer bounces you back to the welcome screen.
 - a device could no longer resurrect data deleted from another device by sending an in-flight sync.
 - signed-in web users on modern browsers now reach providers through the gateway (token seeding worked only on the fallback path), and sign-in rate-limit guidance now says up to an hour.
