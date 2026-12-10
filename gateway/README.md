@@ -60,10 +60,20 @@ stop, not this client's rate. Per-user/per-host limits use 429.
 3. **Provisioned-account gate**: the same token must read its own `sync.accounts` row through
    PostgREST (`GET /rest/v1/accounts?select=user_id&limit=1`,
    `Accept-Profile: sync`, `apikey: SUPABASE_ANON_KEY`). RLS returns only the
-   caller's row; an empty result is `403 not_invited`. The result is cached 30 s.
-   PostgREST checks only the signature and expiry, and the marker has no foreign
-   key to `auth.users`, so deleting a user does not end a live token: list the
-   user in `disabled-users` first (item 4).
+   caller's row; an empty result is `403 not_invited`. The result is cached 30 s
+   per isolate.
+   **Deleted users**: PostgREST checks only a token's signature and expiry, but
+   deleting an auth user (dashboard or admin API) fires the
+   `sync_purge_deleted_user` trigger on `auth.users`
+   (`supabase/migrations/20261209220000_sync_offboarding_cascade.sql`), which
+   removes the user's marker, records, setting fields and devices in the same
+   transaction. The user's still-unexpired token then gets `403 not_invited` here
+   and `403` from `sync.pull`, `sync.push` and direct sync-table writes. An isolate
+   that admitted the user in the last 30 s keeps its cached marker read until the
+   cache expires, so a gateway route can stay open for up to 30 s after the
+   deletion; for an immediate cut, list the user in `disabled-users` (item 4)
+   before deleting it. Measured on the local stack by
+   `scripts/sync/offboarding.mjs` (part of `pnpm test:sync`).
 4. **Disabled users**: a banned account keeps a validly signed token until it
    expires; the anon key cannot read the admin API. The owner therefore revokes
    within about 90 s with the KV `disabled-users` list (below), and a token stops
@@ -268,6 +278,8 @@ a kill switch are the controls this code adds. They do not replace advice.
   built and tested locally in workerd.
 - Per-isolate limits and budget (see above).
 - Disabled-user revocation is KV-immediate or expiry-bounded (see Auth).
+- A deleted user is refused once its marker is gone, after at most the 30 s
+  per-isolate marker cache (see Auth).
 - DNS rebinding is not pinned (see Allowlist).
 - Metadata caching (`W6` allows it) is not implemented; every request goes
   upstream.
