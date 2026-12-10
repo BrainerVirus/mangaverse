@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useRef, useState } from 'react';
 import {
   mergeSearchPageData,
@@ -20,7 +20,7 @@ import {
   settingsQueryKeys,
 } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
-import type { DnsResolver } from '@app/shared';
+import type { DnsResolver, MangaIdentity } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
@@ -71,6 +71,36 @@ function resolveProviderSelection(
     providerId: undefined,
     viewState: { ...viewState, filters: { ...(viewState.filters ?? {}), providerId: undefined } },
   };
+}
+
+/**
+ * While one term is refined (`ku` → `kur`), a provider's nearest cached titles
+ * for that term stay up until the refined ones land, so the grid and its count
+ * never drop to zero per keystroke. `useQueries` gives each new term a fresh
+ * observer, so the previous result is read from the cache, not the observer. A
+ * blank or unrelated term, another provider or another content gate never
+ * inherits titles: that would show one search's results under another.
+ */
+function refinedProviderResults(
+  queryClient: QueryClient,
+  providerId: string,
+  term: string,
+  explicitContent: boolean,
+): readonly MangaIdentity[] | undefined {
+  if (term.length === 0) return undefined;
+  let nearest: { readonly distance: number; readonly data: readonly MangaIdentity[] } | undefined;
+  const cached = queryClient.getQueriesData<readonly MangaIdentity[]>({
+    queryKey: [...searchQueryKeys.all, 'provider', providerId],
+  });
+  for (const [key, data] of cached) {
+    const [, , , cachedTerm, cachedExplicit] = key;
+    if (data === undefined || cachedExplicit !== explicitContent) continue;
+    if (typeof cachedTerm !== 'string' || cachedTerm.length === 0) continue;
+    if (!term.startsWith(cachedTerm) && !cachedTerm.startsWith(term)) continue;
+    const distance = Math.abs(cachedTerm.length - term.length);
+    if (nearest === undefined || distance < nearest.distance) nearest = { distance, data };
+  }
+  return nearest?.data;
 }
 
 /** Surfaces the Cloudflare trial once a provider search failed for DNS reasons. */
@@ -171,6 +201,13 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
         explicitContent,
         providerReady,
       ),
+      placeholderData: () =>
+        refinedProviderResults(
+          queryClient,
+          provider.providerId,
+          deferredQuery.trim(),
+          explicitContent,
+        ),
     })),
   });
 
@@ -184,12 +221,17 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     const data = providerQueries[index]?.data;
     return data === undefined ? [] : [{ providerId: provider.providerId, results: data }];
   });
+  // The deferred term trails the box by a render. Until it catches up the
+  // providers count as searching, so a typed term never flashes "No results"
+  // from the blank term's empty page.
+  const typedTerm = viewState.query.trim();
+  const termSettling = typedTerm.length > 0 && typedTerm !== deferredQuery.trim();
   const providerStatuses = activeProviders.map((provider, index) => {
     const query = providerQueries[index];
     return {
       providerId: provider.providerId,
       label: provider.label,
-      pending: query?.isFetching ?? false,
+      pending: termSettling || (query?.isFetching ?? false),
       ...(query?.isError === true
         ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
         : {}),
