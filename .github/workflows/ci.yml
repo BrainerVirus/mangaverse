@@ -60,13 +60,14 @@ jobs:
         # The runner has two cores. Uncapped Turbo concurrency started ~10 package
         # suites (each with jsdom workers) at once and pushed 100ms tests past the
         # 5s Vitest timeout. Bound the task concurrency instead of raising timeouts.
-        run: pnpm exec turbo run test --concurrency=2 && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs
+        run: pnpm exec turbo run test --concurrency=2 && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/ui-sdk-boundary.test.mjs
 
       - name: Gateway and script tests
         # gateway/ is a standalone wrangler project outside the workspace, so turbo never
-        # runs its suite; without this step a broken gateway export (#501) or a sync
-        # provision script regression ships unnoticed.
-        run: pnpm test:gateway && node --test scripts/sync/provision-email.test.mjs
+        # runs its suite; without this step a broken gateway export (#501) or a script
+        # regression ships unnoticed. Together with the node --test files above, these are
+        # every suite the root `pnpm test` runs; add a new suite to both lists.
+        run: pnpm test:gateway && node --test scripts/sync/provision-email.test.mjs scripts/sync/supabase-config.test.mjs scripts/install/install.test.mjs
 
   build:
     name: Build, Doctor, Knip
