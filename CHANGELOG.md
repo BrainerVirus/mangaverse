@@ -71,6 +71,7 @@ All notable changes to this project are documented here. The format follows
 - browsing on phones no longer flashes empty cards or pulsing covers.
 - signed-in browsing on phones keeps working after other tabs change your library.
 - replaying setup no longer sends you back into setup, and the languages field keeps what you type.
+- signed-in users on Safari no longer see provider errors after their tabs are restored.
 
 ### Security
 
