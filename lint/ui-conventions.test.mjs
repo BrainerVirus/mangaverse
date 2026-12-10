@@ -282,12 +282,30 @@ export function A() {
       `<div className="transition-[ALL]" />`,
       `<div className="transition-[opacity,All]" />`,
       `<div className={cn(open && 'transition-[all]')} />`,
+      // The arbitrary-property spelling compiles to the same declaration.
+      `<div className="[transition-property:all]" />`,
+      `<div className="[transition-property:ALL]" />`,
+      `<div className="[Transition-Property:All]" />`,
+      `<div className="hover:[transition-property:all]" />`,
+      `<div className={cn(open && '[transition:all_1s]')} />`,
+      `<div className="[transition:400ms]" />`,
+      `<div className="[transition:all_1s]" />`,
+      `<div className={cn(open ? '[transition-property:all]' : 'transition-colors')} />`,
     ]),
     "apps/web/app/transition-green.tsx": elements([
       `<div className="transition-colors transition-transform transition-opacity transition-shadow transition-[width]" />`,
       `<div className="transition-none transition-[color,background-color,box-shadow]" />`,
       `<div className="transition-[COLOR,background-color]" />`,
+      `<div className="[transition-property:opacity] [transition-property:opacity,transform]" />`,
+      `<div className="[transition:opacity_200ms] [transition:none] transition-property" />`,
     ]),
+    "packages/design-system/src/components/ui/transition-variants.ts": `export const base = 'inline-flex transition-colors';
+export const red = '[transition-property:all]';
+export const shorthand = 'hover:[transition:400ms]';
+`,
+    "packages/design-system/src/components/ui/transition-ok-variants.ts": `export const base = 'transition-colors [transition-property:opacity]';
+export const shorthand = 'hover:[transition:opacity_200ms]';
+`,
     "apps/web/app/space-stacks.tsx": elements(SPACE_RED),
     "apps/web/app/space-gap.tsx": elements(SPACE_GREEN),
     // The Card/Dialog/Sheet header stacks are gap-based too: no primitive is exempt.
@@ -460,12 +478,20 @@ export const sizes = { sm: \`h-9 \${base} border-[var(--border)]\` } as const;
     );
   });
 
-  it("no-transition-all rejects catch-all utilities, including case variants, but permits explicit transitions", () => {
+  it("no-transition-all rejects catch-all utilities, including arbitrary-property spellings and case variants, but permits explicit transitions", () => {
     assert.deepEqual(
       at("apps/web/app/transition-red.tsx", "no-transition-all"),
-      [4, 5, 6, 6, 7, 8, 9, 10, 11],
+      [4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
     );
     assert.deepEqual(at("apps/web/app/transition-green.tsx", "no-transition-all"), []);
+    assert.deepEqual(
+      at("packages/design-system/src/components/ui/transition-variants.ts", "no-transition-all"),
+      [2, 3],
+    );
+    assert.deepEqual(
+      at("packages/design-system/src/components/ui/transition-ok-variants.ts", "no-transition-all"),
+      [],
+    );
   });
 
   it("no-space-utilities fails stacks, resets, variants, arrays, cva options and CardHeader", () => {

@@ -86,6 +86,12 @@ describe("transition-property: all", () => {
         ".d { @apply TRANSITION-ALL; }",
         ".e { @apply transition-[all]; }",
         ".f { @apply transition-[opacity, ALL]; }",
+        ".g { @apply [transition-property:all]; }",
+        ".h { @apply [transition-property:ALL]; }",
+        ".i { @apply [Transition-Property:All]; }",
+        ".j { @apply hover:[transition-property:all]; }",
+        ".k { @apply [transition:all_1s]; }",
+        ".l { @apply [transition:400ms]; }",
       ].join("\n"),
     });
 
@@ -99,6 +105,12 @@ describe("transition-property: all", () => {
         "apps/web/app/apply-red.css:4",
         "apps/web/app/apply-red.css:5",
         "apps/web/app/apply-red.css:6",
+        "apps/web/app/apply-red.css:7",
+        "apps/web/app/apply-red.css:8",
+        "apps/web/app/apply-red.css:9",
+        "apps/web/app/apply-red.css:10",
+        "apps/web/app/apply-red.css:11",
+        "apps/web/app/apply-red.css:12",
       ],
     );
     assert.match(findings[0].message, /@apply/);
@@ -110,7 +122,24 @@ describe("transition-property: all", () => {
         "@utility smooth { @apply transition-colors transition-opacity; }",
         ".a { @apply transition-[color,background-color]; }",
         ".b { @apply hover:transition-shadow; }",
+        ".c { @apply [transition-property:opacity]; }",
+        ".d { @apply [transition-property:opacity,transform]; }",
+        ".e { @apply [transition:opacity_200ms]; }",
+        ".f { @apply [transition:none]; }",
         "/* @apply transition-all; */",
+        "/* @apply [transition-property:all]; */",
+      ].join("\n"),
+    });
+
+    assert.deepEqual(findTransitionAllViolations(root), []);
+  });
+
+  it("does not read declarations or @apply out of quoted string values", () => {
+    const root = fixture({
+      "apps/web/app/strings.css": [
+        '@utility x { content: "@apply transition-all "; }',
+        '.a::before { content: "transition-property: all;"; }',
+        ".b::after { content: '@apply [transition-property:all]'; }",
       ].join("\n"),
     });
 

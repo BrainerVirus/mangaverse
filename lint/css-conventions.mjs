@@ -30,9 +30,44 @@ function lineAt(content, index) {
   return content.slice(0, index).split("\n").length;
 }
 
-/** Comments keep their newlines so a finding still reports its source line. */
-function stripComments(css) {
-  return css.replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, " "));
+/**
+ * Blanks comment and string contents while keeping their newlines, so a finding still reports
+ * its source line. A quoted `content: "@apply transition-all "` value is text, not a rule, and
+ * must not read as one.
+ */
+function stripCommentsAndStrings(css) {
+  let out = "";
+  let i = 0;
+  while (i < css.length) {
+    const char = css[i];
+    if (char === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      const stop = end === -1 ? css.length : end + 2;
+      out += css.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      let j = i + 1;
+      while (j < css.length) {
+        if (css[j] === "\\") {
+          j += 2;
+          continue;
+        }
+        if (css[j] === char) {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
+      out += css.slice(i, j).replace(/[^\n]/g, " ");
+      i = j;
+      continue;
+    }
+    out += char;
+    i += 1;
+  }
+  return out;
 }
 
 /** Splits a declaration value on top-level commas, ignoring commas inside functions. */
@@ -144,15 +179,41 @@ function shorthandNamesAll(value) {
 }
 
 /**
+ * Tailwind's arbitrary-property spelling (`[transition-property:all]`) compiles to the same
+ * declaration the rule bans, with underscores standing in for spaces and the property name
+ * case-insensitive like every CSS property. Returns true for `transition-property: all` and for
+ * a `transition` shorthand that names `all` or omits the property (defaulting to all).
+ */
+function arbitraryPropertyNamesAll(utility) {
+  const arbitrary = utility.match(/^\[\s*(?:-[a-z]+-)?([a-z-]+)\s*:\s*(.*)\]$/i);
+  if (arbitrary === null) return false;
+  const property = arbitrary[1].toLowerCase();
+  const value = arbitrary[2].replace(/_/g, " ");
+  if (property === "transition-property") {
+    return splitTopLevel(value).some(
+      (part) =>
+        part
+          .trim()
+          .replace(/\s*!important\s*$/i, "")
+          .toLowerCase() === "all",
+    );
+  }
+  if (property === "transition") return shorthandNamesAll(value);
+  return false;
+}
+
+/**
  * Tailwind's `@apply` is CSS, so the token rule never sees it. Applies the same test to the
- * class tokens: `transition-all`, the bare `transition` utility, and `transition-[all]` with
- * any case or extra properties (`transition-[opacity, ALL]`). Only the utility is compared, so
- * variant prefixes such as `hover:transition-all` do not hide it.
+ * class tokens: `transition-all`, the bare `transition` utility, `transition-[all]` and the
+ * arbitrary-property form `[transition-property:all]` with any case or extra properties
+ * (`transition-[opacity, ALL]`). Only the utility is compared, so variant prefixes such as
+ * `hover:transition-all` do not hide it.
  */
 function applyNamesAll(value) {
   for (const token of splitClassTokens(value)) {
     const utility = applyUtility(token);
     if (/^transition(-all)?$/i.test(utility)) return true;
+    if (arbitraryPropertyNamesAll(utility)) return true;
     const arbitrary = utility.match(/^transition-\[(.*)\]$/i);
     if (
       arbitrary !== null &&
@@ -185,7 +246,7 @@ export function findTransitionAllViolations(root = ROOT) {
       if (!entry.name.endsWith(".css")) continue;
 
       const relativePath = toPosixPath(relative(root, path));
-      const content = stripComments(readFileSync(path, "utf8"));
+      const content = stripCommentsAndStrings(readFileSync(path, "utf8"));
       for (const match of content.matchAll(DECLARATION)) {
         const property = match[1].toLowerCase().replace(/^-[a-z]+-/, "");
         const value = match[2];
