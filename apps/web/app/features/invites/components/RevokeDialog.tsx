@@ -44,7 +44,7 @@ const COPY: Record<
 };
 
 /** Whether the typed confirmation matches the account's email (trimmed, any case). */
-export function confirmationMatches(typed: string, email: string): boolean {
+function confirmationMatches(typed: string, email: string): boolean {
   return typed.trim().toLowerCase() === email.trim().toLowerCase();
 }
 
