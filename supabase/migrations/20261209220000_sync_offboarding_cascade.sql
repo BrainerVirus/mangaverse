@@ -57,7 +57,8 @@ where not exists (select 1 from auth.users u where u.id = s.user_id);
 delete from sync.devices d
 where not exists (select 1 from auth.users u where u.id = d.user_id);
 
--- Pull is marker-gated like push.
+-- Pull is marker-gated like push. Body otherwise identical to 20261209120000 (FU6),
+-- including `server_time`.
 create or replace function sync.pull(p_cursor bigint default 0, p_limit int default 500)
 returns jsonb
 language plpgsql
@@ -106,14 +107,15 @@ begin
       'setting_fields', coalesce(
         (select jsonb_agg(payload_row order by server_seq) from limited where kind = 'field'),
         '[]'::jsonb
-      )
+      ),
+      'server_time', now()
     )
   );
 end;
 $$;
 
 comment on function sync.pull(bigint, int) is
-  'Returns the caller''s rows with server_seq > p_cursor, ordered by server_seq, as JSON. Refuses a caller without a sync.accounts marker (42501).';
+  'Returns the caller''s rows with server_seq > p_cursor, ordered by server_seq, plus the server wall clock, as JSON. Refuses a caller without a sync.accounts marker (42501).';
 
 revoke all on function sync.pull(bigint, int) from public;
 grant execute on function sync.pull(bigint, int) to authenticated, service_role;
