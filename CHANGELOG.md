@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows
 - A portable Windows x64 ZIP target for the script installer.
 - In-app nightly updates without a signing account: a script-installed nightly checks GitHub
   Releases and hands the update to a staged copy of the bundled installer after the app quits.
+- invite sign-in management for the owner (list, invite, resend, disable, remove).
 
 ### Changed
 
