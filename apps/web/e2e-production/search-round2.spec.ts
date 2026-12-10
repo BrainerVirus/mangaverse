@@ -262,6 +262,27 @@ function field(signature: string, name: string): string {
   return entry?.slice(name.length + 1) ?? '';
 }
 
+/**
+ * Waits until the sampler has observed the cleared Search box, then lets the
+ * deferred term catch up. Without this a 15ms keystroke delay can land the next
+ * term inside the same 16.7ms frame as the clear, so the blank frame is never
+ * sampled and the first frames of the new term still read the old term's
+ * results while it settles.
+ */
+async function waitForClearedSearch(page: Page): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const seen = await frames(page);
+        const last = seen[seen.length - 1] ?? '';
+        return last.startsWith('search|') && field(last, 'query') === '';
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  await page.waitForTimeout(150);
+}
+
 /** Opens a tab through the bottom bar without a reload, so the sampled document stays the same. */
 async function openTab(page: Page, name: 'Search' | 'Discover'): Promise<void> {
   await page.getByRole('link', { name, exact: true }).first().click();
@@ -429,8 +450,10 @@ for (const engine of ENGINES) {
         await language.pressSequentially('en', { delay: 15 });
         await language.fill('');
         await searchbox.fill('');
+        await waitForClearedSearch(page);
         await searchbox.pressSequentially('solo', { delay: 15 });
         await searchbox.fill('');
+        await waitForClearedSearch(page);
         await searchbox.pressSequentially('kuro', { delay: 15 });
         await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
         await searchbox.fill('');
