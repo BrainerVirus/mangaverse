@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { devices, expect, type Page, type Route } from '@playwright/test';
+import {
+  devices,
+  expect,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type Route,
+} from '@playwright/test';
 
-import { currentPing, fixturesDir, TINY_JPEG, test } from './helpers.js';
+import { clickContinue, currentPing, fixturesDir, TINY_JPEG, test } from './helpers.js';
 
 /**
  * Web gateway routing (spec W4/W5): local data → direct → gateway. A recipe the
@@ -454,6 +460,244 @@ test('Given an approved recipe and a signed-out session, When the direct request
   await expect(page.getByText(/Provider search unavailable/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0);
   expect(gateway).toHaveLength(0);
+});
+
+/**
+ * Real WebKit on an iPhone profile, on the IndexedDB fallback host (#550 round 2).
+ *
+ * The webkit-mobile project only matches the challenge smoke spec, so these cases
+ * launch WebKit themselves and run under the chromium project. Web Locks are
+ * removed, as on the Safari builds that land on the sql.js fallback, and the
+ * service worker is blocked so `route` sees every provider request.
+ */
+test.describe('on real WebKit with the IndexedDB fallback host', () => {
+  async function webkitPhone(
+    playwright: PlaywrightWorkerArgs['playwright'],
+    baseURL: string | undefined,
+    keepLocks = false,
+  ) {
+    const browser = await playwright.webkit.launch();
+    const context = await browser.newContext({
+      ...devices['iPhone 14 Pro'],
+      serviceWorkers: 'block',
+      reducedMotion: 'reduce',
+      baseURL,
+    });
+    if (!keepLocks) {
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+      });
+    }
+    const page = await context.newPage();
+    return { browser, page };
+  }
+
+  /** Covers and images load; every MangaDex API request is refused direct (403). */
+  async function refuseMangaDexDirect(page: Page): Promise<Set<string>> {
+    const direct = new Set<string>();
+    await page.route('**/api.mangadex.org/**', async (route) => {
+      direct.add(route.request().url());
+      await json(route, { result: 'error' }, 403);
+    });
+    for (const host of ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**']) {
+      await page.route(host, (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { ...CORS, 'content-type': 'image/jpeg' },
+          body: TINY_JPEG,
+        }),
+      );
+    }
+    return direct;
+  }
+
+  async function onboardWithoutProvider(page: Page): Promise<void> {
+    await page.goto('/onboarding');
+    for (let step = 0; step < 4; step += 1) await clickContinue(page);
+    await page.getByRole('button', { name: 'Finish without provider' }).click();
+    await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+  }
+
+  async function expectFallbackHost(page: Page): Promise<void> {
+    expect(await page.evaluate(() => Reflect.get(globalThis, '__mangaverseDataHost'))).toBe(
+      undefined,
+    );
+  }
+
+  /** Discover in this document (a reload would re-open the database and refresh on boot). */
+  async function openDiscover(page: Page): Promise<void> {
+    await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/discover/, { timeout: 20_000 });
+  }
+
+  const errorRails = (page: Page) =>
+    page.locator('[data-testid^="discover-section-"][data-testid$="-error"]');
+
+  test('Given a signed-in iPhone, When Discover and Search are refused direct, Then the gateway serves them with the session token and no rail errors', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { browser, page } = await webkitPhone(playwright, baseURL);
+    try {
+      await fakeSupabase(page);
+      const gateway = await stubGateway(page);
+      const direct = await refuseMangaDexDirect(page);
+      await onboardWithoutProvider(page);
+      await signIn(page);
+      await expectFallbackHost(page);
+
+      await openDiscover(page);
+      await expect(
+        page
+          .getByTestId('discover-section-popular')
+          .getByRole('button', { name: 'Kuro no Shoukanshi' }),
+      ).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(2_000);
+      await expect(errorRails(page)).toHaveCount(0);
+
+      await page.getByRole('link', { name: 'Search', exact: true }).first().click();
+      await page.getByRole('searchbox', { name: 'Search manga' }).fill('kuro');
+      await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.getByText(/Provider search unavailable/)).toHaveCount(0);
+
+      const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
+      expect(refused.length).toBeGreaterThan(0);
+      expect(refused.every((call) => call.authorization === 'Bearer e2e-access')).toBe(true);
+      expect(gateway.some((call) => call.target?.includes('title=kuro'))).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Given a signed-in iPhone whose token is near expiry, When Discover needs the gateway, Then a refreshed token is used and the session stays', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { browser, page } = await webkitPhone(playwright, baseURL);
+    try {
+      const refreshes = await fakeSupabase(page, true);
+      const gateway = await stubGateway(page);
+      // A stale token is what the real gateway refuses: answer it with a 401.
+      await page.route(
+        (url) => url.hostname === GATEWAY_HOST,
+        async (route) => {
+          const authorization = route.request().headers().authorization ?? '';
+          if (
+            route.request().method() !== 'OPTIONS' &&
+            /^Bearer e2e-access(-1)?$/.test(authorization)
+          ) {
+            gateway.push({ method: route.request().method(), target: 'stale', authorization });
+            return json(route, { error: 'invalid_token' }, 401);
+          }
+          return route.fallback();
+        },
+      );
+      const direct = await refuseMangaDexDirect(page);
+      await onboardWithoutProvider(page);
+      await signIn(page);
+      await expectFallbackHost(page);
+
+      await openDiscover(page);
+      await expect(
+        page
+          .getByTestId('discover-section-popular')
+          .getByRole('button', { name: 'Kuro no Shoukanshi' }),
+      ).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(2_000);
+      await expect(errorRails(page)).toHaveCount(0);
+
+      expect(gateway.filter((call) => call.target === 'stale')).toHaveLength(0);
+      const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
+      expect(refused.length).toBeGreaterThan(0);
+      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-2')).toBe(true);
+      expect(refreshes).toEqual(['e2e-refresh', 'e2e-refresh-1']);
+
+      // Still signed in: the account form, not the sign-in form.
+      await page.goto('/settings/app');
+      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0, {
+        timeout: 20_000,
+      });
+      await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await browser.close();
+    }
+  });
+
+  /**
+   * Safari restores several tabs after the token has expired, and each one refreshes on
+   * boot. This tab's gateway refresh is held until another tab has rotated the session;
+   * the holder then refuses to overwrite the newer session and answered "signed out",
+   * so every rail settled its direct 403 as an error while the user was signed in.
+   */
+  test('Given a signed-in iPhone whose session another tab rotates mid-refresh, When Discover needs the gateway, Then the rotated token serves every rail', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { browser, page } = await webkitPhone(playwright, baseURL);
+    try {
+      const refreshes = await fakeSupabase(page, true);
+      const gateway = await stubGateway(page);
+      const direct = await refuseMangaDexDirect(page);
+      await onboardWithoutProvider(page);
+      await signIn(page);
+      await expectFallbackHost(page);
+      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(1);
+
+      let held = 0;
+      await page.route(
+        (url) => url.hostname === SUPABASE_HOST && url.pathname === '/auth/v1/token',
+        async (route) => {
+          held += 1;
+          await new Promise((resolve) => setTimeout(resolve, 6_000));
+          await route.fallback();
+        },
+      );
+      await openDiscover(page);
+      await expect.poll(() => held, { timeout: 10_000 }).toBeGreaterThan(0);
+      // The other tab's boot refresh is not held, so it rotates the session first.
+      const tabB = await page.context().newPage();
+      await tabB.goto('/library');
+      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(3);
+
+      await expect(
+        page
+          .getByTestId('discover-section-popular')
+          .getByRole('button', { name: 'Kuro no Shoukanshi' }),
+      ).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(2_000);
+      await expect(errorRails(page)).toHaveCount(0);
+      const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
+      expect(refused.length).toBeGreaterThan(0);
+      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-2')).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Given a signed-out iPhone, When Discover is refused direct, Then the gateway is never called and the rails settle on a plain error', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { browser, page } = await webkitPhone(playwright, baseURL);
+    try {
+      await fakeSupabase(page);
+      const gateway = await stubGateway(page);
+      await refuseMangaDexDirect(page);
+      await onboardWithoutProvider(page);
+      await expectFallbackHost(page);
+
+      await openDiscover(page);
+      await expect(page.getByTestId('discover-section-popular-error')).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(2_000);
+      expect(gateway).toHaveLength(0);
+    } finally {
+      await browser.close();
+    }
+  });
 });
 
 test('Given an unapproved recipe and a signed-in session, When the direct request is blocked, Then the gateway is never called', async ({

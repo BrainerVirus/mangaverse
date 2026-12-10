@@ -51,16 +51,46 @@ describe('gateway access wiring', () => {
   });
 
   it('picks up both sign-in and sign-out from the session holder without caching tokens', async () => {
-    const answers = [null, { accessToken: 'access-1' }, null];
+    let signedIn = false;
+    const load = vi.fn<() => Promise<{ accessToken: string } | null>>(async () =>
+      signedIn ? { accessToken: 'access-1' } : null,
+    );
+    connectGatewayAccess(load);
+
+    expect(await currentGatewayAccessToken()).toBeUndefined();
+    signedIn = true;
+    expect(await currentGatewayAccessToken()).toBe('access-1');
+    signedIn = false;
+    expect(await currentGatewayAccessToken()).toBeUndefined();
+    // A signed-out answer is read twice (see the rotation case below), a token once.
+    expect(load).toHaveBeenCalledTimes(5);
+  });
+
+  it('reads once more when a lookup lost a refresh race to another tab', async () => {
+    // The holder answers null when another tab rotated the session mid-refresh;
+    // the rotated session is stored by then, so the second read has its token.
+    const answers = [null, { accessToken: 'rotated' }];
     const load = vi.fn<() => Promise<{ accessToken: string } | null>>(
       async () => answers.shift() ?? null,
     );
     connectGatewayAccess(load);
 
-    expect(await currentGatewayAccessToken()).toBeUndefined();
-    expect(await currentGatewayAccessToken()).toBe('access-1');
-    expect(await currentGatewayAccessToken()).toBeUndefined();
-    expect(load).toHaveBeenCalledTimes(3);
+    expect(await currentGatewayAccessToken()).toBe('rotated');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not re-read after the account changed mid-lookup', async () => {
+    const pending = deferred<{ accessToken: string } | null>();
+    const load = vi.fn<() => Promise<{ accessToken: string } | null>>(() => pending.promise);
+    connectGatewayAccess(load);
+
+    const inFlight = currentGatewayAccessToken();
+    await Promise.resolve();
+    resetGatewayAccessToken();
+    pending.resolve(null);
+
+    expect(await inFlight).toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('answers undefined when the session holder fails', async () => {
