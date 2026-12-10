@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { devices, expect, type BrowserContext, type Page } from '@playwright/test';
 import { currentPing, test } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -117,4 +117,64 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
   // The write is durable, but the owner's failed provider previews must not rerun.
   expect(requests.count() - requestsBefore).toBe(0);
   expect(await currentPing(page)).toBe(pingAfterWrite);
+});
+
+const { defaultBrowserType: _pixelBrowser, ...pixel7 } = devices['Pixel 7'];
+
+test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit)', () => {
+  test.use(pixel7);
+
+  /**
+   * The fallback swaps its database copy on every cross-tab commit (the Worker host never
+   * does), so the phone path must converge the same way: local reads refetch, the failed
+   * previews stay settled as inline errors, and the page never drops back to a blank outlet.
+   */
+  test('Given a settled Discover phone and another tab that writes twice, When idle, Then the failed previews neither refetch nor repaint', async ({
+    page,
+    context,
+    localQuickOnboarding,
+  }) => {
+    const requests = countProviderRequests(context);
+    await refuseProvider(context);
+
+    await page.goto('/discover');
+    await expectSettledError(page);
+    await page.waitForTimeout(1_500);
+    // Any frame where the settled error leaves the page counts, however brief.
+    await page.evaluate(() => {
+      const state = { lostError: 0, lostHeading: 0 };
+      Reflect.set(globalThis, '__discoverFrames', state);
+      const sample = () => {
+        if (document.querySelector('[data-testid="discover-section-latest-error"]') === null) {
+          state.lostError += 1;
+        }
+        if (document.querySelector('h1') === null) state.lostHeading += 1;
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const requestsBefore = requests.count();
+
+    const tabB = await context.newPage();
+    await tabB.addInitScript(() => {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: undefined });
+    });
+    await tabB.setViewportSize({ width: 1280, height: 800 });
+    await tabB.goto('/settings/app');
+    const theme = tabB.getByRole('button', { name: 'Toggle theme' });
+    await expect(theme).toBeVisible({ timeout: 20_000 });
+    for (let write = 0; write < 2; write += 1) {
+      const before = await currentPing(page);
+      await theme.click();
+      await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
+    }
+    await tabB.close();
+    await page.waitForTimeout(3_000);
+
+    expect(requests.count() - requestsBefore).toBe(0);
+    await expectSettledError(page);
+    const frames = await page.evaluate(() => Reflect.get(globalThis, '__discoverFrames'));
+    expect(frames).toEqual({ lostError: 0, lostHeading: 0 });
+  });
 });
