@@ -63,6 +63,7 @@ All notable changes to this project are documented here. The format follows
 - when this device is out of storage, saving now says so clearly and offers Manage storage instead of a generic save error.
 - signed-in web browsing now loads through the gateway when a provider blocks direct requests.
 - navigating on phones no longer flashes a blank page.
+- the app no longer paints the wrong theme colors on the first frame.
 
 ### Security
 

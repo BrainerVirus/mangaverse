@@ -34,10 +34,39 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function isReading(client) {
+  // WindowClient.url is the document URL, not necessarily the current SPA route.
+  // Unknown clients (older bundles, suspended tabs) cannot confirm it is safe.
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => finish(true), 1000);
+    function finish(reading) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(reading);
+    }
+    channel.port1.onmessage = (event) => finish(event.data !== false);
+    client.postMessage({ type: "CHECK_READER" }, [channel.port2]);
+  }).catch(() => true);
+}
+
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
+  if (event.data?.type !== "SKIP_WAITING" || event.source?.type !== "window") return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      // skipWaiting changes all controllers. The requester has already checked
+      // its own route; ask the other top-level tabs about their live SPA route.
+      const otherTabs = windows.filter(
+        (client) => client.id !== event.source.id && client.frameType !== "nested",
+      );
+      const reading = await Promise.all(otherTabs.map(isReading));
+      if (reading.some(Boolean)) {
+        event.ports[0]?.postMessage({ type: "UPDATE_DEFERRED" });
+        return;
+      }
+      await self.skipWaiting();
+    }),
+  );
 });
 
 function isCacheableAsset(request) {

@@ -27,7 +27,7 @@ let deferred: BeforeInstallPromptEvent | null = null;
  */
 const SERVER_STATE: InstallGuidanceState = { kind: 'none', dismissed: false };
 let state: InstallGuidanceState = SERVER_STATE;
-let resolved = false;
+let resolution: Promise<void> | undefined;
 
 function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
@@ -43,24 +43,23 @@ function isIos(): boolean {
   return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 }
 
-function wasDismissed(): boolean {
-  return globalThis.localStorage?.getItem?.(DISMISS_KEY) === '1';
-}
-
 /** The browser-only facts, read after hydration has committed. */
 function resolveIfNeeded(): void {
-  if (resolved || typeof window === 'undefined') return;
-  resolved = true;
-
-  const dismissed = wasDismissed();
-  const kind: GuidanceKind = (() => {
-    if (isStandalone()) return 'none';
-    if (isIos()) return 'ios';
-    return deferred !== null ? 'prompt' : 'none';
-  })();
-
-  state = { kind, dismissed };
-  emit();
+  if (typeof window === 'undefined') return;
+  resolution ??= Promise.resolve()
+    .then(() => localStorage.getItem(DISMISS_KEY) === '1')
+    .catch(() => false)
+    .then((dismissed) => {
+      const kind = isStandalone()
+        ? 'none'
+        : isIos()
+          ? 'ios'
+          : deferred === null
+            ? 'none'
+            : 'prompt';
+      state = { kind, dismissed: state.dismissed || dismissed };
+      emit();
+    });
 }
 
 function emit(): void {
@@ -79,17 +78,19 @@ export function getServerInstallGuidance(): InstallGuidanceState {
 export function subscribeToInstallGuidance(listener: () => void): () => void {
   // React subscribes in an effect after hydration, so this is the first point
   // where the browser facts can safely change the rendered tree.
-  resolveIfNeeded();
   listeners.add(listener);
+  resolveIfNeeded();
   return () => {
     listeners.delete(listener);
   };
 }
 
 export function dismissInstallGuidance(): void {
-  globalThis.localStorage?.setItem?.(DISMISS_KEY, '1');
   state = { ...state, dismissed: true };
   emit();
+  void Promise.resolve()
+    .then(() => localStorage.setItem(DISMISS_KEY, '1'))
+    .catch(() => undefined);
 }
 
 /** Shows the browser's own install prompt when it handed us one. */
@@ -116,11 +117,11 @@ export function startInstallGuidance(): void {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferred = event as BeforeInstallPromptEvent;
-    // Before hydration the deferred event is enough; resolveIfNeeded applies it.
-    if (!resolved) return;
-    if (!state.dismissed && state.kind === 'none' && !isStandalone()) {
+    // While storage/hydration is pending, resolveIfNeeded reads the deferred event.
+    void resolution?.then(() => {
+      if (deferred === null || state.dismissed || state.kind !== 'none' || isStandalone()) return;
       state = { ...state, kind: 'prompt' };
       emit();
-    }
+    });
   });
 }
