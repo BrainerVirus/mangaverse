@@ -35,8 +35,11 @@ export function OnboardingGate({
   const navigate = useNavigate();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
-  const isOnboardingRoute = location.pathname.startsWith('/onboarding');
   const isLandingRoute = landing !== undefined;
+  // The URL can point at onboarding while its lazy route loads and the shell
+  // still presents the index match. Keep landing until that match leaves;
+  // opening the gate sooner paints the index's app content between the two.
+  const isOnboardingRoute = !isLandingRoute && location.pathname.startsWith('/onboarding');
 
   const onboardingQuery = useQuery({
     queryKey: onboardingQueryKeys.state(),
