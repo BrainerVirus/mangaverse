@@ -78,6 +78,7 @@ All notable changes to this project are documented here. The format follows
 - reader controls no longer double-flash when hiding, showing, or opening settings.
 - confirming text with some keyboards no longer loses your place while typing.
 - search results no longer flicker away while typing.
+- setup buttons no longer overlap the content while scrolling.
 
 ### Security
 
