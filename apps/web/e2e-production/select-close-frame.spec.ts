@@ -131,11 +131,62 @@ async function openSelect(page: Page, name: string) {
   return { trigger, list };
 }
 
-/** A tap on the page heading, away from the trigger and the popup. */
+/**
+ * A tap on plain page content, outside the popup and its trigger.
+ *
+ * The page heading is not a safe target. The filter bar sits below the fold on a
+ * phone (the install banner makes the page taller still), so opening the select
+ * scrolls the heading above the viewport; tapping its measured centre then sent
+ * the touch to a negative `y`, where nothing received it, and the popup never
+ * dismissed (the CI-only failure). Instead, scan the visible page for a point
+ * that hit-tests to a non-interactive element inside `main`, outside the popup
+ * and the trigger, preferring the area above the popup that a late layout shift
+ * cannot push under it.
+ */
 async function tapOutside(page: Page) {
-  const box = await page.locator('main h1').first().boundingBox();
-  if (box === null) throw new Error('no heading to tap outside the popup');
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  const point = await page.evaluate(() => {
+    const main = document.querySelector('main#main-content');
+    const popup = document.querySelector('[role="listbox"]')?.parentElement ?? null;
+    const trigger = document.querySelector('[role="combobox"][aria-expanded="true"]');
+    if (main === null || popup === null) throw new Error('the select popup is not open');
+    const popupRect = popup.getBoundingClientRect();
+    const triggerRect = trigger?.getBoundingClientRect() ?? null;
+    // Anything focusable or clickable would change state instead of dismissing,
+    // and the fixed title bar / bottom nav / notice stack sit outside `main`.
+    const blocked =
+      'a, button, input, textarea, select, label, header, nav, footer, [role="button"], [role="option"], [role="combobox"], [role="link"], [role="dialog"], [role="alert"], [data-app-notices]';
+    const hits = (rect: DOMRect, x: number, y: number): boolean =>
+      x >= rect.left - 8 && x <= rect.right + 8 && y >= rect.top - 8 && y <= rect.bottom + 8;
+    const clear = (x: number, y: number): boolean => {
+      const element = document.elementFromPoint(x, y);
+      if (element === null) return false;
+      if (popup.contains(element) || trigger?.contains(element) === true) return false;
+      if (element.closest(blocked) !== null) return false;
+      return element.closest('main#main-content') === main;
+    };
+    const inset = 8;
+    const step = 12;
+    const bands = [
+      { from: inset, to: popupRect.top - 8 },
+      { from: popupRect.bottom + 8, to: window.innerHeight - inset },
+    ];
+    for (const band of bands) {
+      for (let y = band.from; y <= band.to; y += step) {
+        for (let x = inset; x <= window.innerWidth - inset; x += step) {
+          if (hits(popupRect, x, y) || (triggerRect !== null && hits(triggerRect, x, y))) continue;
+          if (clear(x, y)) return { x, y };
+        }
+      }
+    }
+    throw new Error(
+      `no uncovered page point to tap outside the popup: ${JSON.stringify({
+        popup: popupRect.toJSON(),
+        trigger: triggerRect?.toJSON() ?? null,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      })}`,
+    );
+  });
+  await page.touchscreen.tap(point.x, point.y);
 }
 
 const DISMISSALS = [
@@ -193,6 +244,15 @@ async function openSearchFilters(page: Page) {
   await expect(page.getByRole('combobox', { name: 'Content rating' })).toBeVisible();
   // Let the results and the install banner settle so the sample holds only the close.
   await page.waitForTimeout(800);
+  // The iOS guidance is a client-only fact and mounts after hydration. Dismiss it
+  // before opening the select: its height is what pushes the last filter below the
+  // fold, and it must not insert (or leave) between measuring a tap point and
+  // sending the touch. Chromium has no iOS banner, so this is a no-op there.
+  const notNow = page.getByRole('button', { name: 'Not now' });
+  if (await notNow.isVisible().catch(() => false)) {
+    await notNow.tap();
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
+  }
 }
 
 async function openReadingStep(page: Page) {
