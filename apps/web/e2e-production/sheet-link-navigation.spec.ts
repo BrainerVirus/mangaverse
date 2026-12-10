@@ -54,13 +54,19 @@ async function startFrames(page: Page): Promise<void> {
     const read = () => {
       const main = document.querySelector('main');
       const outlet = main?.lastElementChild ?? null;
+      // A part counts only while it renders a box. The SDK hides a finished
+      // part (display:none) a beat before React unmounts it; a hidden part
+      // is still in the DOM but paints nothing, so counting DOM presence
+      // reported sheet frames long after the sheet was gone (CI false red).
+      const rendered = (selector: string) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        return element !== null && element.getClientRects().length > 0;
+      };
       frames.push({
         t: performance.now() - t0,
         path: location.pathname,
         // The panel and the scrim both count: either one over the next page is the flicker.
-        sheet:
-          document.querySelector('[role="dialog"]') !== null ||
-          document.querySelector('.glass-scrim') !== null,
+        sheet: rendered('[role="dialog"]') || rendered('.glass-scrim'),
         heading: document.querySelector('main h1')?.textContent.trim() ?? '',
         outletOpacity: outlet === null ? '' : getComputedStyle(outlet).opacity,
         mainScrollTop: main?.scrollTop ?? 0,
