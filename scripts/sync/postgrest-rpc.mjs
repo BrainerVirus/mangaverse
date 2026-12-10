@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Proves the client-facing path: PostgREST exposes sync.pull under the `sync` profile
-// and accepts a signed authenticated JWT. Read-only (p_cursor = 0), so it is safe to run
-// against local data. The SQL suite covers the merge and isolation behavior in depth.
+// Proves the client-facing path: PostgREST exposes sync.pull under the `sync` profile,
+// accepts a signed authenticated JWT and runs the function, which refuses a caller with
+// no `sync.accounts` marker (42501, HTTP 403). Read-only, so it is safe to run against
+// local data. The provisioned 200 path and offboarding are proven live by
+// offboarding.mjs; the SQL suite covers merge and isolation in depth.
 
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -85,20 +87,20 @@ try {
   body = null;
 }
 
-const shaped =
-  response.ok &&
+const refused =
+  response.status === 403 &&
   body !== null &&
-  typeof body.cursor === "number" &&
-  typeof body.has_more === "boolean" &&
-  Array.isArray(body.records) &&
-  Array.isArray(body.setting_fields);
+  body.code === "42501" &&
+  body.message === "sync account unavailable";
 
-if (!shaped) {
-  console.error(`FAIL: sync.pull through PostgREST (HTTP ${response.status}): ${text}`);
+if (!refused) {
+  console.error(
+    `FAIL: sync.pull through PostgREST for an unprovisioned JWT (HTTP ${response.status}): ${text}`,
+  );
   process.exit(1);
 }
 
 console.log(
-  `ok - PostgREST exposes sync.pull with a signed JWT (HTTP ${response.status}, ` +
-    `cursor ${body.cursor})`,
+  `ok - PostgREST runs sync.pull with a signed JWT and refuses an unprovisioned caller ` +
+    `(HTTP ${response.status}, ${body.code})`,
 );
