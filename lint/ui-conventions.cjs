@@ -364,11 +364,22 @@ const APPS_AND_NON_READER = (file) => !/(^|\/)packages\/reader\//.test(file);
 const CONSUMER_FILE = /(^|\/)(apps|packages\/extensions)\//;
 
 const rules = {
+  /**
+   * AGENTS.md "UI Pattern Rules": a transition names the properties it animates.
+   * `transition-all` and the bare `transition` utility both compile to
+   * `transition-property: all`, and the arbitrary `transition-[all]` spelling does the same.
+   * CSS declarations of `transition-property: all` are outside oxlint's reach and are caught
+   * by `lint/css-conventions.mjs` in the same `pnpm lint` run.
+   */
   "no-transition-all": classRule({
     check({ entries, report }) {
       for (const { node, tokens } of entries) {
         for (const { utility, raw } of tokens) {
-          if (utility === "transition-all" || utility === "transition") {
+          const arbitrary = utility.match(/^transition-\[(.*)\]$/);
+          const namesAll =
+            arbitrary !== null &&
+            arbitrary[1].split(",").some((property) => property.trim() === "all");
+          if (utility === "transition-all" || utility === "transition" || namesAll) {
             report(
               node,
               `"${raw}" transitions an unrestricted set of properties. Specify the intended properties instead.`,

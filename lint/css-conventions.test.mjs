@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, it } from "node:test";
+
+import { findTransitionAllViolations } from "./css-conventions.mjs";
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const roots = [];
+
+function fixture(files) {
+  const root = mkdtempSync(join(tmpdir(), "css-conventions-"));
+  roots.push(root);
+  for (const [path, content] of Object.entries(files)) {
+    const file = join(root, path);
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, content);
+  }
+  return root;
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe("transition-property: all", () => {
+  it("fails transition-property: all and every shorthand that defaults to all", () => {
+    const root = fixture({
+      "apps/web/app/red.css": [
+        ".a { transition-property: all; }",
+        ".b { transition: all 300ms ease-out; }",
+        ".c { transition: opacity 200ms, all 300ms; }",
+        ".d { transition: 300ms ease-out; }",
+        "/* .e { transition: all 300ms; } */",
+        ".f { transition-property: opacity, all; }",
+      ].join("\n"),
+    });
+
+    const findings = findTransitionAllViolations(root);
+    assert.deepEqual(
+      findings.map((finding) => finding.location),
+      [
+        "apps/web/app/red.css:1",
+        "apps/web/app/red.css:2",
+        "apps/web/app/red.css:3",
+        "apps/web/app/red.css:4",
+        "apps/web/app/red.css:6",
+      ],
+    );
+    assert.match(findings[0].message, /transition-property: all/);
+  });
+
+  it("passes named properties, none, variables and comments", () => {
+    const root = fixture({
+      "packages/design-system/src/styles/ok.css": [
+        "@utility width-transition {",
+        "  transition-property: width;",
+        "  transition-duration: 200ms;",
+        "}",
+        "@utility expandable-box {",
+        "  transition:",
+        "    height 300ms ease-out,",
+        "    --expandable-fade 300ms ease-out;",
+        "@media (prefers-reduced-motion: reduce) {",
+        "  transition: none;",
+        "}",
+        "}",
+        ".a { transition: var(--x); }",
+        ".b { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }",
+        ".c { transition-property: opacity, transform; }",
+        "/* transition: all 300ms; transition-property: all; */",
+      ].join("\n"),
+    });
+
+    assert.deepEqual(findTransitionAllViolations(root), []);
+  });
+
+  it("ignores files outside apps and packages and non-stylesheets", () => {
+    const root = fixture({
+      "docs/all.css": ".a { transition-property: all; }\n",
+      "apps/web/app/notes.ts": "const css = 'transition-property: all;';\n",
+    });
+
+    assert.deepEqual(findTransitionAllViolations(root), []);
+  });
+
+  it("passes the real tree", () => {
+    assert.deepEqual(findTransitionAllViolations(ROOT), []);
+  });
+});

@@ -276,6 +276,8 @@ export function A() {
       `<div className="transition-all" />`,
       `<div className="transition" />`,
       `<div className={cn('hover:transition-all', 'focus:transition')} />`,
+      `<div className="transition-[all]" />`,
+      `<div className="transition-[opacity,all]" />`,
     ]),
     "apps/web/app/transition-green.tsx": elements([
       `<div className="transition-colors transition-transform transition-opacity transition-shadow transition-[width]" />`,
@@ -454,7 +456,10 @@ export const sizes = { sm: \`h-9 \${base} border-[var(--border)]\` } as const;
   });
 
   it("no-transition-all rejects catch-all utilities but permits explicit transitions", () => {
-    assert.deepEqual(at("apps/web/app/transition-red.tsx", "no-transition-all"), [4, 5, 6, 6]);
+    assert.deepEqual(
+      at("apps/web/app/transition-red.tsx", "no-transition-all"),
+      [4, 5, 6, 6, 7, 8],
+    );
     assert.deepEqual(at("apps/web/app/transition-green.tsx", "no-transition-all"), []);
   });
 
@@ -542,6 +547,7 @@ export function Red() {
   return (
     <Card>
       <div className="space-y-2" />
+      <div className="transition-all" />
       <Card className="bg-white/10 backdrop-blur-md border ring-1" />
       <Button className="p-[13px] bg-red-500 bg-[#fff]" style={{ padding: 13, color: '#fff' }} />
       <SettingsSection title="t"><ListRow /></SettingsSection>
@@ -609,6 +615,7 @@ export function Green() {
       "no-border-ring-doubling",
       "no-space-utilities",
       "no-filled-row-in-settings",
+      "no-transition-all",
     ]) {
       assert.ok(rules.has(`ui-conventions(${rule})`), `${rule} missing from ${[...rules]}`);
     }
