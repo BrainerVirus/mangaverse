@@ -140,10 +140,29 @@ interface DisabledMetadata {
   readonly generation: number;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isAdminUser(value: unknown): value is AdminUser {
+  return isRecord(value) && typeof value.id === 'string';
+}
+
+function isMarkerRow(value: unknown): value is MarkerRow {
+  return isRecord(value) && typeof value.user_id === 'string';
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 function readDisabledMetadata(user: AdminUser): DisabledMetadata | null {
-  const value = user.app_metadata?.[DISABLED_METADATA_KEY];
-  if (value === null || typeof value !== 'object') return null;
-  const record = value as Record<string, unknown>;
+  const record = user.app_metadata?.[DISABLED_METADATA_KEY];
+  if (!isRecord(record)) return null;
   const at = typeof record.at === 'string' ? record.at : null;
   const generation =
     typeof record.generation === 'number' && Number.isInteger(record.generation)
@@ -209,34 +228,23 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     }
   }
 
-  async function listUsers(): Promise<AdminUser[]> {
-    const users: AdminUser[] = [];
-    for (let page = 1; page <= 1000; page += 1) {
-      const response = await call(
-        'admin list users',
-        `/auth/v1/admin/users?page=${page}&per_page=${PAGE_SIZE}`,
-      );
-      await expectOk('admin list users', response);
-      const body = (await response.json().catch(() => null)) as unknown;
-      const batch = Array.isArray(body)
-        ? body
-        : body !== null &&
-            typeof body === 'object' &&
-            Array.isArray((body as { users?: unknown }).users)
-          ? (body as { users: unknown[] }).users
-          : [];
-      for (const user of batch) {
-        if (
-          user !== null &&
-          typeof user === 'object' &&
-          typeof (user as AdminUser).id === 'string'
-        ) {
-          users.push(user as AdminUser);
-        }
-      }
-      if (batch.length < PAGE_SIZE) break;
-    }
-    return users;
+  async function listPage(page: number): Promise<unknown[]> {
+    const response = await call(
+      'admin list users',
+      `/auth/v1/admin/users?page=${page}&per_page=${PAGE_SIZE}`,
+    );
+    await expectOk('admin list users', response);
+    const body = await readJson(response);
+    if (Array.isArray(body)) return body;
+    return isRecord(body) && Array.isArray(body.users) ? (body.users as unknown[]) : [];
+  }
+
+  /** Pages are fetched one after another: the next page exists only if this one was full. */
+  async function listUsers(page = 1): Promise<AdminUser[]> {
+    const batch = await listPage(page);
+    const users = batch.filter(isAdminUser);
+    if (batch.length < PAGE_SIZE || page >= 1000) return users;
+    return [...users, ...(await listUsers(page + 1))];
   }
 
   async function getUser(userId: string): Promise<AdminUser | null> {
@@ -246,8 +254,8 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
       return null;
     }
     await expectOk('admin get user', response);
-    const body = (await response.json().catch(() => null)) as AdminUser | null;
-    return body !== null && typeof body.id === 'string' ? body : null;
+    const body = await readJson(response);
+    return isAdminUser(body) ? body : null;
   }
 
   async function findByEmail(email: string): Promise<AdminUser | null> {
@@ -278,10 +286,8 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
       },
     );
     await expectOk('read sync markers', response);
-    const body = (await response.json().catch(() => null)) as unknown;
-    return Array.isArray(body)
-      ? (body as MarkerRow[]).filter((row) => typeof row?.user_id === 'string')
-      : [];
+    const body = await readJson(response);
+    return Array.isArray(body) ? body.filter(isMarkerRow) : [];
   }
 
   async function insertMarker(userId: string, generation?: number): Promise<void> {
@@ -324,8 +330,8 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
       return null;
     }
     await expectOk('admin create user', response);
-    const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
-    if (body === null || typeof body.id !== 'string') {
+    const body = await readJson(response);
+    if (!isRecord(body) || typeof body.id !== 'string') {
       throw new InviteAdminError('upstream', 'admin create user returned no id');
     }
     return body.id;
@@ -745,8 +751,8 @@ async function verifiedUserId(
       await response.body?.cancel().catch(() => undefined);
       return null;
     }
-    const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
-    return body !== null && typeof body.id === 'string' ? body.id : null;
+    const body = await readJson(response);
+    return isRecord(body) && typeof body.id === 'string' ? body.id : null;
   } catch {
     return null;
   }
@@ -759,9 +765,7 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   if (text.length === 0 || text.length > MAX_BODY_BYTES) return null;
   try {
     const parsed = JSON.parse(text) as unknown;
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -794,13 +798,13 @@ export async function handleInviteAdminRequest(
   }
   if (request.method !== 'POST') return notFound();
   const authorization = request.headers.get('authorization') ?? '';
-  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
-  if (match === null || match[1] === undefined) return notFound();
+  const token = /^Bearer\s+(\S+)$/i.exec(authorization)?.[1];
+  if (token === undefined) return notFound();
 
   const apiUrl = env.SUPABASE_URL.trim().replace(/\/+$/, '');
   const anonKey = env.SUPABASE_ANON_KEY.trim();
   const ownerUserId = env.INVITE_ADMIN_OWNER_USER_ID.trim().toLowerCase();
-  const callerId = await verifiedUserId(match[1], { apiUrl, anonKey }, deps.fetchImpl);
+  const callerId = await verifiedUserId(token, { apiUrl, anonKey }, deps.fetchImpl);
   if (callerId === null || callerId.toLowerCase() !== ownerUserId) return notFound();
 
   const body = await readJsonBody(request);

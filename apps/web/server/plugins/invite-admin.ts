@@ -32,7 +32,7 @@ export default definePlugin((nitro) => {
       {
         fetchImpl: fetch,
         // Audit lines carry ids and outcomes only (see InviteAuditEvent).
-        log: (line) => console.info(line),
+        log: (line) => process.stdout.write(`${line}\n`),
         randomSecret: () => randomBytes(24).toString('hex'),
       },
     );
