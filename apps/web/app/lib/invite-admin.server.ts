@@ -66,7 +66,7 @@ export interface RevocationStore {
 }
 
 /** One audit line per mutating or listing operation: ids and outcomes only, no email or secret. */
-export interface InviteAuditEvent {
+interface InviteAuditEvent {
   readonly at: string;
   readonly op: InviteOperation;
   readonly actor: string;
@@ -630,8 +630,6 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     },
   };
 }
-
-export type InviteAdmin = ReturnType<typeof createInviteAdmin>;
 
 // ---------------------------------------------------------------------------------------
 // HTTP surface: POST /api/invite-admin
