@@ -13,6 +13,12 @@ test.describe.configure({ timeout: 90_000 });
  * (dismissed) both have to hydrate without a page error, and a desktop browser
  * must stay clean and never show the iOS guidance.
  */
+declare global {
+  interface Window {
+    mvBannerFrames?: number;
+  }
+}
+
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
@@ -113,11 +119,10 @@ test.describe('iPhone install guidance sheet', () => {
     await expect(banner).toHaveCount(0);
     // Count banner frames from here: a client-side route change must not repaint it.
     await page.evaluate(() => {
-      const w = window as unknown as { __bannerFrames: number };
-      w.__bannerFrames = 0;
+      window.mvBannerFrames = 0;
       const sample = () => {
-        if (document.body.textContent?.includes('Add MangaVerse to your Home Screen')) {
-          w.__bannerFrames += 1;
+        if (document.body.textContent.includes('Add MangaVerse to your Home Screen')) {
+          window.mvBannerFrames = (window.mvBannerFrames ?? 0) + 1;
         }
         requestAnimationFrame(sample);
       };
@@ -129,9 +134,7 @@ test.describe('iPhone install guidance sheet', () => {
     });
     await expect(page).toHaveURL(/\/settings/);
     await page.waitForTimeout(800);
-    expect(
-      await page.evaluate(() => (window as unknown as { __bannerFrames: number }).__bannerFrames),
-    ).toBe(0);
+    expect(await page.evaluate(() => window.mvBannerFrames)).toBe(0);
   });
 });
 

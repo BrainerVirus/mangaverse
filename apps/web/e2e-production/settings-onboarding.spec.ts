@@ -29,16 +29,22 @@ interface Frame {
   readonly welcomeOutsideSetup: boolean;
 }
 
+declare global {
+  interface Window {
+    mvFrames?: Frame[];
+  }
+}
+
 async function installFrameSampler(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __frames: Frame[] };
-    w.__frames = [];
+    const frames: Frame[] = [];
+    window.mvFrames = frames;
     const sample = () => {
       const path = location.pathname;
       // The gate's first-run fallback, not the onboarding route itself: that
       // one legitimately stays painted while the next lazy route loads.
       const welcome = document.querySelector('[data-onboarding-fallback]') !== null;
-      w.__frames.push({ path, welcomeOutsideSetup: welcome });
+      frames.push({ path, welcomeOutsideSetup: welcome });
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -46,14 +52,18 @@ async function installFrameSampler(page: Page): Promise<void> {
 }
 
 async function framesSince(page: Page, start: number): Promise<Frame[]> {
-  return page.evaluate(
-    (from) => (window as unknown as { __frames: Frame[] }).__frames.slice(from),
-    start,
-  );
+  return page.evaluate((from) => (window.mvFrames ?? []).slice(from), start);
 }
 
 async function frameCount(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as { __frames: Frame[] }).__frames.length);
+  return page.evaluate(() => window.mvFrames?.length ?? 0);
+}
+
+/** Presses Continue `times` times, one step after another. */
+async function continueSteps(page: Page, times: number): Promise<void> {
+  if (times === 0) return;
+  await clickContinue(page);
+  await continueSteps(page, times - 1);
 }
 
 async function onboardingCookie(page: Page): Promise<string | undefined> {
@@ -121,7 +131,7 @@ test('Given an onboarded phone, When a replay advances a step and the app relaun
 
 async function openPreferencesStep(page: Page): Promise<void> {
   await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-  for (let step = 0; step < 3; step += 1) await clickContinue(page);
+  await continueSteps(page, 3);
   await expect(page.getByRole('heading', { name: 'Language and content' })).toBeVisible();
 }
 
@@ -170,7 +180,7 @@ test('Given a fresh phone, When setup is finished, Then the library paints with 
   await installFrameSampler(page);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
-  for (let step = 0; step < 4; step += 1) await clickContinue(page);
+  await continueSteps(page, 4);
   const start = await frameCount(page);
 
   await page.getByRole('button', { name: 'Finish without provider' }).click();
