@@ -2,7 +2,7 @@
 // estimates from file growth (overwriting an existing slot does not grow it).
 import "../../apps/web/app/lib/browser-data-host/worker.ts";
 
-const access = FileSystemSyncAccessHandle.prototype;
+const access = globalThis.FileSystemSyncAccessHandle.prototype;
 const nativeWrite = access.write;
 const nativeFlush = access.flush;
 let payloadBytes = 0;

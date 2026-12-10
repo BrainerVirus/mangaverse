@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 import { availableParallelism, cpus, platform, release, totalmem } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+/* oxlint-disable eslint/no-await-in-loop -- The benchmark isolates requests and sizes; concurrent work would contaminate the samples. */
+
 // Resolve the existing web dependencies without adding root dependencies.
 const web = new URL("../../apps/web/", import.meta.url);
 const webRequire = createRequire(new URL("package.json", web));
