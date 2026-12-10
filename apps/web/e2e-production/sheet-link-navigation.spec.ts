@@ -294,7 +294,9 @@ async function startExitFrames(page: Page): Promise<void> {
       });
       if (running) requestAnimationFrame(read);
     };
-    requestAnimationFrame(read);
+    // The first sample is taken now, so an instant (reduced-motion) close cannot
+    // land before it; every later one is a frame.
+    read();
     window.sheetExitSampler = {
       frames,
       stop: () => {
