@@ -22,7 +22,7 @@ export type InviteAdminResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly code: InviteAdminErrorCode | 'unavailable' };
 
-export interface InviteResult {
+interface InviteResult {
   readonly userId: string;
   readonly created: boolean;
   readonly codeRequest: CodeRequestOutcome;

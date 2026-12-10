@@ -32,13 +32,9 @@ function readEpoch(): number {
   return sessionEpoch;
 }
 
-export const inviteQueryKeys = {
-  all: ['invite-admin'] as const,
-  list: (epoch: number) => ['invite-admin', 'list', epoch] as const,
-};
-
 export function useInviteListKey() {
-  return inviteQueryKeys.list(useSyncExternalStore(subscribeEpoch, readEpoch, readEpoch));
+  const epoch = useSyncExternalStore(subscribeEpoch, readEpoch, readEpoch);
+  return ['invite-admin', 'list', epoch] as const;
 }
 
 /**
