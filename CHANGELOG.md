@@ -64,6 +64,7 @@ All notable changes to this project are documented here. The format follows
 - signed-in web browsing now loads through the gateway when a provider blocks direct requests.
 - navigating on phones no longer flashes a blank page.
 - the app no longer paints the wrong theme colors on the first frame.
+- browsing on phones no longer flashes empty cards or pulsing covers.
 
 ### Security
 
