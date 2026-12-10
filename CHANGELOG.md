@@ -66,6 +66,7 @@ All notable changes to this project are documented here. The format follows
 - the app no longer paints the wrong theme colors on the first frame.
 - browsing on phones no longer flashes empty cards or pulsing covers.
 - signed-in browsing on phones keeps working after other tabs change your library.
+- replaying setup no longer sends you back into setup, and the languages field keeps what you type.
 
 ### Security
 
