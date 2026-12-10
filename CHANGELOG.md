@@ -44,6 +44,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- a theme change made while the app is still loading now saves reliably instead of being forgotten when loading finishes.
 - closing the mobile More menu no longer flashes back open for a moment.
 - finishing setup on Safari no longer bounces you back to the welcome screen.
 - a device could no longer resurrect data deleted from another device by sending an in-flight sync.

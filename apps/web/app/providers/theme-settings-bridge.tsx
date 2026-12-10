@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchThemeDefinitions,
@@ -15,6 +15,11 @@ export function ThemeSettingsBridge() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  // A settings change made while the database opens cannot be saved yet. Queue
+  // the latest one instead of dropping it: the in-memory choice is already
+  // applied and stored locally, so without this the first database snapshot
+  // (still holding the old settings) would silently overwrite the user's pick.
+  const pendingSettingsRef = useRef<ThemeSettings | null>(null);
   const {
     hydrateThemeSettings,
     hydrateThemeDefinitions,
@@ -45,7 +50,9 @@ export function ThemeSettingsBridge() {
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-cache-to-context-sync: the query result arrives asynchronously and must be pushed into ThemeProvider's context, which owns the state. Calling it during render would set a parent component's state from a child render.
   useEffect(() => {
-    if (data?.settings) {
+    // A queued change is newer than the snapshot the database still holds;
+    // hydrating from it would revert the user's pick before the save lands.
+    if (data?.settings && pendingSettingsRef.current === null) {
       hydrateThemeSettings(data.settings);
     }
   }, [data?.settings, hydrateThemeSettings]);
@@ -87,10 +94,18 @@ export function ThemeSettingsBridge() {
   useEffect(() => {
     registerThemeSettingsPersistence((nextSettings) => {
       if (db === null || dbStatus !== 'ready') {
+        pendingSettingsRef.current = nextSettings;
         return;
       }
+      pendingSettingsRef.current = null;
       saveMutation.mutate(nextSettings);
     });
+
+    if (db !== null && dbStatus === 'ready' && pendingSettingsRef.current !== null) {
+      const pending = pendingSettingsRef.current;
+      pendingSettingsRef.current = null;
+      saveMutation.mutate(pending);
+    }
 
     return () => registerThemeSettingsPersistence(null);
   }, [db, dbStatus, registerThemeSettingsPersistence, saveMutation]);

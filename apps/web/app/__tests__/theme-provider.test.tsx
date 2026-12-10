@@ -325,6 +325,73 @@ describe('ThemeProvider stored settings', () => {
     });
   });
 
+  it('Given a theme change while the database is still opening, When it becomes ready, Then the queued change is saved and wins over the stored snapshot', async () => {
+    let savedDark = false;
+    mocks.dbState.status = 'loading';
+    mocks.fetchThemeSettings.mockImplementation(async () => ({
+      settings: { themeId: 'default', dark: savedDark },
+    }));
+    mocks.saveThemeSettings.mockImplementation(async () => {
+      savedDark = true;
+      return { ok: true, value: undefined };
+    });
+    const queryClient = createTestQueryClient();
+
+    function ToggleProbe() {
+      const { settings, setThemeSettings } = useTheme();
+      return (
+        <>
+          <output data-testid="theme-probe">{String(settings.dark)}</output>
+          <button
+            type="button"
+            data-testid="toggle-dark"
+            onClick={() => setThemeSettings({ themeId: 'default', dark: true })}
+          >
+            Dark
+          </button>
+        </>
+      );
+    }
+    const renderTree = () =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <ThemeSettingsBridge />
+            <ToggleProbe />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+
+    await act(async () => {
+      renderTree();
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="toggle-dark"]')?.click();
+    });
+    // Nothing can be saved yet, but the choice is applied and held, not dropped.
+    expect(mocks.saveThemeSettings).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="theme-probe"]')?.textContent).toBe('true');
+
+    mocks.dbState.status = 'ready';
+    await act(async () => {
+      renderTree();
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.saveThemeSettings).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.saveThemeSettings).toHaveBeenCalledWith(mocks.fakeDb, {
+      themeId: 'default',
+      dark: true,
+    });
+    // Let the post-save invalidation settle: the saved value, not the older
+    // snapshot, is what the provider ends on.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(container.querySelector('[data-testid="theme-probe"]')?.textContent).toBe('true');
+  });
+
   it('Given an unknown stored id, Then the default settings apply and storage is normalised', async () => {
     localStorage.setItem('theme-preset-id', 'not-a-theme');
     localStorage.setItem('theme-dark', 'true');
