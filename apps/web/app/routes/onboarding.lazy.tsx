@@ -69,6 +69,12 @@ function OnboardingRoute() {
       if (!result.ok) {
         throw new Error(result.error.message);
       }
+      // Durability checkpoint before settle: onSettled invalidates the state
+      // query, and a refetch that reads before the snapshot lands sees the
+      // pre-skip row — the gate then bounces a just-finished user back into
+      // setup (observed on the WebKit fallback under load). Flushing inside
+      // the mutation, like persistTheme below, makes the refetch durable.
+      await flushLocalDb();
       return nextState;
     },
     onMutate: async (nextState) => {
@@ -177,15 +183,12 @@ function OnboardingRoute() {
     nextState: Parameters<typeof saveOnboardingState>[1],
     onSaved?: () => void,
   ) => {
+    // The mutation flushes before settling (see persistOnboarding), so by
+    // onSuccess the row is durable and navigation cannot be undone by a
+    // stale refetch reading the pre-save snapshot.
     persistOnboarding.mutate(nextState, {
       onSuccess: () => {
-        if (onSaved === undefined) return;
-        // Checkpoint before intentional navigation: the coalesced flush window
-        // would otherwise drop this save if the user reloads right after being
-        // sent to the next screen.
-        void flushLocalDb().then(() => {
-          onSaved();
-        });
+        onSaved?.();
       },
     });
   };
