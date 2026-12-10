@@ -313,9 +313,14 @@ test('Given bundled MangaDex and a signed-in session, When Discover gets a direc
   await page.goto('/discover');
 
   const popular = page.getByTestId('discover-section-popular');
+  // Discover boots the worker host and five rails before the first gateway
+  // retry can land; on a contended CI runner that chain exceeds 10s even
+  // though every step works (measured locally at ~2s end-to-end). The poll
+  // stays a hard fail if the gateway is never engaged: settled error rails
+  // produce no gateway call at any timeout.
   await expect
     .poll(() => gateway.find((call) => call.target !== null && direct.has(call.target)), {
-      timeout: 10_000,
+      timeout: 30_000,
     })
     .toMatchObject({ method: 'GET', authorization: 'Bearer e2e-access' });
   await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
