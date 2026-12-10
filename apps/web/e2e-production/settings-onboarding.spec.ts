@@ -411,6 +411,12 @@ for (const step of ['Welcome to MangaVerse', 'Choose your look']) {
     const bottom = frames.reduce((a, b) => (b.scrollTop > a.scrollTop ? b : a));
     expect(top).toBeDefined();
     expect(new Set(frames.map((frame) => frame.scrollTop)).size).toBeGreaterThanOrEqual(3);
+    // Guard the overlap assertion below: an unmeasured content box would let
+    // every frame pass trivially.
+    expect(
+      frames.filter((frame) => frame.contentBottom <= 0),
+      'frames where the step content could not be measured',
+    ).toEqual([]);
     // The footer is the last sibling in the flow, so its top always follows the
     // step content's bottom. A pinned (sticky) footer leaves content painted
     // behind it and is exactly the overlap this suite guards against.
