@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- a welcoming start page for new web visitors, with a clear path to start reading or sign in.
 - sync now also runs periodically and when you return to the app, from one scheduler per device. Fixed: edits from a device with a wrong clock no longer lose to earlier edits from other devices.
 - sync sign-in and syncing now work on desktop as well as web.
 - the web app now works fully offline with an installable shell, keeps its library in a worker-backed local database shared safely across tabs, and stores downloaded pages on this device to resume.
