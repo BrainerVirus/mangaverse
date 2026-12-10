@@ -51,6 +51,11 @@ export default defineConfig({
   server: {
     port: 5173,
   },
+  // Keep the deployed browser bundle on Vite's Baseline preset (see docs/browser-compat.md).
+  // This is a syntax target, not a runtime API polyfill or an Electron version policy.
+  ...(staticShell
+    ? {}
+    : { environments: { client: { build: { target: 'baseline-widely-available' } } } }),
   // Sync config is build-time and public by design: the anon key is public in Supabase,
   // and the RLS in `supabase/migrations` is the boundary. Prefixes are exact names, not
   // `SUPABASE_`, so a service-role key in the build environment can never be inlined.

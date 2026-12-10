@@ -1,5 +1,9 @@
 # Adversarial three-engine sweep (#492)
 
+For the supported browser window, build target and API fallbacks, see
+[Web browser compatibility](../../../docs/browser-compat.md). This page describes the
+test profiles, not a browser version floor.
+
 `apps/web/e2e-production/challenge-*.spec.ts` drives the production build
 (`pnpm build` + `pnpm start`, with the E2E Supabase/gateway stub env from
 `playwright.production.config.ts`) and attacks the flows the owner exercises by
