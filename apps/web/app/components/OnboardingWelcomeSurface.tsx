@@ -10,7 +10,11 @@ import { WelcomeStep } from '@/features/onboarding/components/WelcomeStep.js';
 export function OnboardingWelcomeSurface() {
   return (
     <PageContainer variant="read">
-      <section aria-label="Onboarding" className="flex w-full max-w-2xl flex-col">
+      <section
+        aria-label="Onboarding"
+        data-onboarding-fallback=""
+        className="flex w-full max-w-2xl flex-col"
+      >
         <div className="mb-8 flex items-center justify-between gap-3">
           <p className="type-body text-muted-foreground">Setup</p>
         </div>

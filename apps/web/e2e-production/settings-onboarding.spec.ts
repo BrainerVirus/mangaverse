@@ -1,0 +1,139 @@
+import { expect, type Page } from '@playwright/test';
+
+import { clickContinue, reloadDurable, test } from './helpers.js';
+
+/**
+ * Onboarding replay from Settings on a phone. A replay starts at step 1 for an
+ * already-onboarded profile; it must never demote that profile, so leaving the
+ * replay (back, or a later launch) shows the app and never the first-run
+ * welcome surface or a redirect into setup.
+ *
+ * The frame sampler records, on every animation frame, the path and whether
+ * the welcome surface (the gate's first-run fallback) is painted outside
+ * /onboarding. One such frame is the flash these tests guard against.
+ */
+const PIXEL_7 = {
+  viewport: { width: 412, height: 839 },
+  userAgent:
+    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+  deviceScaleFactor: 2.625,
+  isMobile: true,
+  hasTouch: true,
+} as const;
+
+test.describe.configure({ timeout: 90_000 });
+test.use(PIXEL_7);
+
+interface Frame {
+  readonly path: string;
+  readonly welcomeOutsideSetup: boolean;
+}
+
+async function installFrameSampler(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __frames: Frame[] };
+    w.__frames = [];
+    const sample = () => {
+      const path = location.pathname;
+      // The gate's first-run fallback, not the onboarding route itself: that
+      // one legitimately stays painted while the next lazy route loads.
+      const welcome = document.querySelector('[data-onboarding-fallback]') !== null;
+      w.__frames.push({ path, welcomeOutsideSetup: welcome });
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+
+async function framesSince(page: Page, start: number): Promise<Frame[]> {
+  return page.evaluate(
+    (from) => (window as unknown as { __frames: Frame[] }).__frames.slice(from),
+    start,
+  );
+}
+
+async function frameCount(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { __frames: Frame[] }).__frames.length);
+}
+
+async function onboardingCookie(page: Page): Promise<string | undefined> {
+  const cookies = await page.context().cookies();
+  return cookies.find((cookie) => cookie.name === 'mangaverse_onboarding')?.value;
+}
+
+async function openReplayFromSettings(page: Page): Promise<void> {
+  await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Onboarding/ }).click();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(
+    page.getByRole('navigation', { name: 'Onboarding steps' }).locator('[aria-current="step"]'),
+  ).toHaveText('Welcome', { timeout: 15_000 });
+}
+
+test('Given an onboarded phone, When a replay is opened and left with Back, Then Settings returns without a welcome frame and the hint stays done', async ({
+  page,
+  durableOnboarding,
+}) => {
+  await installFrameSampler(page);
+  await openReplayFromSettings(page);
+  const start = await frameCount(page);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('button', { name: /Onboarding/ })).toBeVisible();
+  // Let the gate's refetches and cookie write settle before reading frames.
+  await page.waitForTimeout(800);
+
+  const frames = await framesSince(page, start);
+  expect(frames.filter((frame) => frame.welcomeOutsideSetup)).toEqual([]);
+  expect(await onboardingCookie(page)).toBe('done');
+});
+
+test('Given an onboarded phone, When a replay advances a step and the app relaunches, Then it opens the library, not setup', async ({
+  page,
+  durableOnboarding,
+}) => {
+  await installFrameSampler(page);
+  await openReplayFromSettings(page);
+  await clickContinue(page);
+  await expect(
+    page.getByRole('navigation', { name: 'Onboarding steps' }).locator('[aria-current="step"]'),
+  ).not.toHaveText('Welcome');
+
+  // Leaving the replay mid-way in this session keeps the app on screen.
+  const start = await frameCount(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('button', { name: /Onboarding/ })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect((await framesSince(page, start)).filter((frame) => frame.welcomeOutsideSetup)).toEqual([]);
+
+  // A later launch: the profile is still onboarded.
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await reloadDurable(page);
+  await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/library/);
+  const relaunch = await framesSince(page, 0);
+  expect(relaunch.filter((frame) => frame.welcomeOutsideSetup)).toEqual([]);
+  expect(relaunch.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
+});
+
+test('Given an onboarded phone mid-replay, When Skip is pressed, Then the library paints once with no welcome frame or bounce back', async ({
+  page,
+  durableOnboarding,
+}) => {
+  await installFrameSampler(page);
+  await openReplayFromSettings(page);
+  const start = await frameCount(page);
+
+  await page.getByRole('button', { name: /Skip/ }).first().click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+  await page.waitForTimeout(1500);
+
+  const frames = await framesSince(page, start);
+  const afterLeave = frames.slice(frames.findIndex((frame) => frame.path === '/library'));
+  expect(afterLeave.filter((frame) => frame.welcomeOutsideSetup)).toEqual([]);
+  expect(afterLeave.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
+  expect(await onboardingCookie(page)).toBe('done');
+});
