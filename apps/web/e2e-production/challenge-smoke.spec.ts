@@ -599,9 +599,17 @@ test.describe('mobile paint continuity', () => {
         { timeout: 20_000 },
       )
       .toBe(true);
-    await page.mouse.wheel(0, 900);
+    // Scroll the page's scroller down and back (mobile WebKit has no mouse wheel).
+    const scrollMain = (dy: number) =>
+      page.evaluate((delta) => {
+        const main = document.querySelector('main');
+        const scroller =
+          main !== null && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
+        scroller?.scrollBy({ top: delta, behavior: 'instant' });
+      }, dy);
+    await scrollMain(900);
     await page.waitForTimeout(400);
-    await page.mouse.wheel(0, -900);
+    await scrollMain(-900);
     await page.waitForTimeout(400);
     const discover = await takeFrames(page);
     expect(discover.some((frame) => frame.cards.length > 0)).toBe(true);
