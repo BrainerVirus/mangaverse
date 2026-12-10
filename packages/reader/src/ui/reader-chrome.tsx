@@ -5,6 +5,8 @@ import { Badge, Button, cn, GlassSurface, ToggleGroup, ToggleGroupItem } from '@
 import {
   chromeShow,
   chromeHide,
+  DURATION,
+  EASING,
   readerModePill,
   useReducedMotion,
 } from '@app/design-system/motion';
@@ -91,12 +93,27 @@ export function ReaderChrome({
 
   useGSAP(
     () => {
-      if (!ref.current) return;
-
-      if (visible) {
-        chromeShow(ref.current, { reducedMotion });
+      const chrome = ref.current;
+      if (!chrome) return;
+      // A toggle can land mid-tween (two quick taps): the new tween takes over
+      // (`overwrite`), so a show still finishing never repaints a hidden bar.
+      // Reduced motion runs the same tweens at zero duration: the helpers'
+      // reduced path sets `visibility: hidden`, which no animated show clears.
+      const motion = { overwrite: true, ...(reducedMotion ? { duration: 0 } : {}) };
+      if (!visible) {
+        chromeHide(chrome, motion);
+      } else if (!reducedMotion && Number(getComputedStyle(chrome).opacity) > 0) {
+        // Reopened while the hide is still fading: carry on from where it is.
+        // `chromeShow` restarts from transparent, which blinks the bar out first.
+        chromeHide(chrome, {
+          ...motion,
+          opacity: 1,
+          y: 0,
+          duration: DURATION.quick / 1000,
+          ease: EASING.softEntrance,
+        });
       } else {
-        chromeHide(ref.current, { reducedMotion });
+        chromeShow(chrome, motion);
       }
     },
     { scope: ref, dependencies: [visible, reducedMotion] },
@@ -168,11 +185,16 @@ export function ReaderChrome({
             */}
             <div className="flex min-w-0 flex-1 items-center gap-2 md:self-start">
               {onClose ? (
-                <ReaderBackPill
-                  label={readingLabel(seriesTitle, chapterTitle)}
-                  compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
-                  onClick={onClose}
-                />
+                // The round hidden-chrome exit takes this spot in the same commit that hides the
+                // chrome: the pill goes at once instead of fading with the bar, so the two never
+                // paint together.
+                <div className={cn('contents', !visible && 'invisible')}>
+                  <ReaderBackPill
+                    label={readingLabel(seriesTitle, chapterTitle)}
+                    compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
+                    onClick={onClose}
+                  />
+                </div>
               ) : chapterTitle ? (
                 <span className="min-w-0 truncate text-sm font-medium text-stage-foreground">
                   {chapterTitle}
