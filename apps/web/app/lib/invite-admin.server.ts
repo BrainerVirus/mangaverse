@@ -619,6 +619,7 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
           refuseSelf(user.id);
           requireConfirmation(user, confirm);
           const gateway = await setGatewayListed(user.id.toLowerCase(), true);
+          // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- ruling: invite-admin-remove-order: the gateway denial must land before the delete call, or the user's token keeps gateway access until the delete propagates; the cancel is response cleanup, not an independent await.
           const response = await call('admin delete user', `/auth/v1/admin/users/${user.id}`, {
             method: 'DELETE',
           });
