@@ -225,11 +225,11 @@ test("an email is normalized the way GoTrue stores it, and junk is refused", () 
   }
 });
 
-test("the disabled-users list parses like the gateway's kill switch", () => {
-  assert.deepEqual(parseDisabledUsers('["A-1", " b-2 ", 3]'), ["a-1", "b-2"]);
-  assert.deepEqual(parseDisabledUsers("a-1\n\n B-2 \n"), ["a-1", "b-2"]);
-  assert.deepEqual(parseDisabledUsers("[not json"), []);
-  assert.deepEqual(parseDisabledUsers(""), []);
+test("the disabled-users list parses like the gateway's kill switch", async () => {
+  assert.deepEqual(await parseDisabledUsers('["A-1", " b-2 ", 3]'), ["a-1", "b-2"]);
+  assert.deepEqual(await parseDisabledUsers("a-1\n\n B-2 \n"), ["a-1", "b-2"]);
+  assert.deepEqual(await parseDisabledUsers("[not json"), []);
+  assert.deepEqual(await parseDisabledUsers(""), []);
 });
 
 test("invite provisions one confirmed user and marker, asks for a code, and is idempotent", async () => {

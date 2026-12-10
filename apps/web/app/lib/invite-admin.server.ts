@@ -152,12 +152,19 @@ function isMarkerRow(value: unknown): value is MarkerRow {
   return isRecord(value) && typeof value.user_id === 'string';
 }
 
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return (await response.json()) as unknown;
-  } catch {
-    return null;
-  }
+/** A JSON body, or `null` when it is not JSON. */
+function readJson(response: Response): Promise<unknown> {
+  return response.json().then(
+    (value: unknown) => value,
+    () => null,
+  );
+}
+
+/** Parsed JSON text, or `null` when it is not JSON. */
+function parseJsonText(text: string): Promise<unknown> {
+  return Promise.resolve(text)
+    .then((value): unknown => JSON.parse(value))
+    .catch(() => null);
 }
 
 function readDisabledMetadata(user: AdminUser): DisabledMetadata | null {
@@ -204,17 +211,16 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     path: string,
     init: { method?: string; headers?: Record<string, string>; body?: unknown } = {},
   ): Promise<Response> {
-    let response: Response;
-    try {
-      response = await deps.fetchImpl(`${apiUrl}${path}`, {
+    return deps
+      .fetchImpl(`${apiUrl}${path}`, {
         method: init.method ?? 'GET',
         headers: init.headers ?? serviceHeaders(),
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      })
+      .catch(() => {
+        // The network error may echo request details; report the operation only.
+        throw new InviteAdminError('upstream', `${label} failed (network)`);
       });
-    } catch {
-      throw new InviteAdminError('upstream', `${label} failed (network)`);
-    }
-    return response;
   }
 
   async function expectOk(label: string, response: Response): Promise<void> {
@@ -356,22 +362,18 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
 
   async function setGatewayListed(userId: string, listed: boolean): Promise<GatewayListOutcome> {
     if (deps.revocations === undefined) return 'not_configured';
-    let current: readonly string[];
-    try {
-      current = await deps.revocations.read();
-    } catch {
+    const store = deps.revocations;
+    const current = await store.read().catch(() => {
       throw new InviteAdminError('upstream', 'gateway disabled-users read failed');
-    }
+    });
     const ids = new Set(current.map((id) => id.trim().toLowerCase()).filter((id) => id !== ''));
     const had = ids.has(userId);
     if (listed) ids.add(userId);
     else ids.delete(userId);
     if (had !== listed) {
-      try {
-        await deps.revocations.write([...ids].sort());
-      } catch {
+      await store.write([...ids].sort()).catch(() => {
         throw new InviteAdminError('upstream', 'gateway disabled-users write failed');
-      }
+      });
     }
     return listed ? 'listed' : 'unlisted';
   }
@@ -397,31 +399,35 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     target: () => string | null,
     run: () => Promise<T>,
   ): Promise<T> {
-    try {
-      const result = await run();
-      deps.audit({
-        at: now().toISOString(),
-        op,
-        actor: deps.actor,
-        target: target(),
-        outcome: 'ok',
-      });
-      return result;
-    } catch (error) {
-      const code = error instanceof InviteAdminError ? error.code : 'upstream';
-      const outcome =
-        error instanceof InviteAdminError && error.code !== 'upstream' ? 'refused' : 'failed';
-      deps.audit({
-        at: now().toISOString(),
-        op,
-        actor: deps.actor,
-        target: target(),
-        outcome,
-        code,
-      });
-      if (error instanceof InviteAdminError) throw error;
-      throw new InviteAdminError('upstream', `${op} failed`);
-    }
+    return run().then(
+      (result) => {
+        deps.audit({
+          at: now().toISOString(),
+          op,
+          actor: deps.actor,
+          target: target(),
+          outcome: 'ok',
+        });
+        return result;
+      },
+      (error: unknown) => {
+        const code = error instanceof InviteAdminError ? error.code : 'upstream';
+        const outcome =
+          error instanceof InviteAdminError && error.code !== 'upstream' ? 'refused' : 'failed';
+        deps.audit({
+          at: now().toISOString(),
+          op,
+          actor: deps.actor,
+          target: target(),
+          outcome,
+          code,
+        });
+        // An unexpected error's message is not ours to repeat; only the operation is.
+        throw error instanceof InviteAdminError
+          ? error
+          : new InviteAdminError('upstream', `${op} failed`);
+      },
+    );
   }
 
   return {
@@ -715,21 +721,17 @@ export function cloudflareRevocationStore(config: {
 }
 
 /** Same parsing as the gateway (`gateway/src/kill-switch.ts`): a JSON array or a newline list. */
-export function parseDisabledUsers(raw: string): string[] {
+export async function parseDisabledUsers(raw: string): Promise<string[]> {
   const text = raw.trim();
   if (text === '') return [];
   if (text.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(text) as unknown;
-      return Array.isArray(parsed)
-        ? parsed
-            .filter((item): item is string => typeof item === 'string')
-            .map((id) => id.trim().toLowerCase())
-            .filter(Boolean)
-        : [];
-    } catch {
-      return [];
-    }
+    const parsed = await parseJsonText(text);
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((item): item is string => typeof item === 'string')
+          .map((id) => id.trim().toLowerCase())
+          .filter(Boolean)
+      : [];
   }
   return text
     .split('\n')
@@ -743,19 +745,16 @@ async function verifiedUserId(
   env: { readonly apiUrl: string; readonly anonKey: string },
   fetchImpl: typeof fetch,
 ): Promise<string | null> {
-  try {
-    const response = await fetchImpl(`${env.apiUrl}/auth/v1/user`, {
-      headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      return null;
-    }
-    const body = await readJson(response);
-    return isRecord(body) && typeof body.id === 'string' ? body.id : null;
-  } catch {
+  const response = await fetchImpl(`${env.apiUrl}/auth/v1/user`, {
+    headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  if (response === null) return null;
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
     return null;
   }
+  const body = await readJson(response);
+  return isRecord(body) && typeof body.id === 'string' ? body.id : null;
 }
 
 async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -763,12 +762,8 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   if (!type.toLowerCase().startsWith('application/json')) return null;
   const text = await request.text().catch(() => '');
   if (text.length === 0 || text.length > MAX_BODY_BYTES) return null;
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    return isRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = await parseJsonText(text);
+  return isRecord(parsed) ? parsed : null;
 }
 
 function targetFrom(body: Record<string, unknown>): InviteTarget {
@@ -835,25 +830,31 @@ export async function handleInviteAdminRequest(
     ...(deps.now === undefined ? {} : { now: deps.now }),
   });
 
-  try {
-    switch (body.action) {
+  async function dispatch(payload: Record<string, unknown>): Promise<Response> {
+    switch (payload.action) {
       case 'list':
         return json(200, { invitees: await admin.list() });
       case 'invite':
-        return json(200, await admin.invite(body.email, { sendCode: body.sendCode !== false }));
+        return json(
+          200,
+          await admin.invite(payload.email, { sendCode: payload.sendCode !== false }),
+        );
       case 'resend':
-        return json(200, await admin.resend(targetFrom(body)));
+        return json(200, await admin.resend(targetFrom(payload)));
       case 'disable':
-        return json(200, await admin.disable(targetFrom(body), body.confirm));
+        return json(200, await admin.disable(targetFrom(payload), payload.confirm));
       case 'enable':
-        return json(200, await admin.enable(targetFrom(body)));
+        return json(200, await admin.enable(targetFrom(payload)));
       case 'remove':
-        return json(200, await admin.remove(targetFrom(body), body.confirm));
+        return json(200, await admin.remove(targetFrom(payload), payload.confirm));
       default:
         return json(400, { error: 'invalid_request' });
     }
-  } catch (error) {
+  }
+
+  // Only the stable code leaves the server; messages and upstream details stay behind.
+  return dispatch(body).catch((error: unknown) => {
     const code: InviteAdminErrorCode = error instanceof InviteAdminError ? error.code : 'upstream';
     return json(ERROR_STATUS[code], { error: code });
-  }
+  });
 }
