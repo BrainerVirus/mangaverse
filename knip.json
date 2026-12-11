@@ -2,6 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // `gateway/` is a standalone wrangler project, not a workspace package: its entry is
   // named in gateway/wrangler.jsonc and its tests run through `pnpm test:gateway`.
+  // `storybook/storybook-static/` (the `pnpm storybook:build` output) is skipped through
+  // storybook/.gitignore, which knip honours, so it needs no entry here.
   "ignore": [".agents/**", "gateway/**"],
   "workspaces": {
     ".": {
@@ -23,7 +25,19 @@
       // documented `pnpm dlx shadcn@latest ...` invocations, never imported.
       "ignoreDependencies": ["shadcn"],
       // The Supabase CLI is a documented local prerequisite, not a package dependency.
-      "ignoreBinaries": ["supabase"]
+      "ignoreBinaries": ["supabase"],
+      // The Storybook workspace lives under storybook/, not the plugin's default .storybook/;
+      // its main config names the addons, and the vitest config runs the stories.
+      "storybook": {
+        "config": ["storybook/.storybook/main.ts"],
+        "entry": [
+          "storybook/.storybook/preview.tsx",
+          "packages/design-system/stories/**/*.stories.tsx"
+        ]
+      },
+      "vitest": {
+        "config": ["vitest.config.ts", "storybook/vitest.config.mts"]
+      }
     },
     "apps/web": {
       // `public/theme-boot.js` is loaded by URL from the root route's head, never imported.
