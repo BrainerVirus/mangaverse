@@ -1,0 +1,460 @@
+import { readFileSync } from 'node:fs';
+import {
+  devices,
+  expect,
+  webkit,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Route,
+} from '@playwright/test';
+import { clickContinue, fixturesDir, test, TINY_JPEG } from './helpers.js';
+
+/**
+ * Discover as a storefront, round 3 (mobile audit round 2).
+ *
+ * Owner screenshots: a weak provider pill row and giant pink error cards with
+ * Retry, Copy details and Check connection stacked. This spec proves the four
+ * acceptance states on a phone, on Chromium and on WebKit (the iPhone context the
+ * webkit-mobile project only gives the smoke spec, so it is launched here):
+ *
+ * - signed in: a segmented pill group with 44px targets, cover rails directly on
+ *   the page background and the tight spacing rhythm;
+ * - signed in, source broken: one slim inline error row per section, with Retry
+ *   and Copy details, settling without a refetch loop;
+ * - signed out: one compact sign-in prompt on Discover and on Search, no error
+ *   card and no "network is blocking" copy;
+ * - Search while a provider is in flight: the heading never claims 0 results.
+ */
+test.describe.configure({ timeout: 300_000 });
+
+const SUPABASE_HOST = 'supabase.e2e.test';
+const GATEWAY_HOST = 'gateway.e2e.test';
+const EMAIL = 'reader@example.test';
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, apikey, content-type',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+const SEARCH_FIXTURE = readFileSync(`${fixturesDir}/search.json`, 'utf8');
+
+type Engine = 'chromium' | 'webkit';
+const ENGINES: readonly Engine[] = ['chromium', 'webkit'];
+
+function json(route: Route, body: unknown, status = 200) {
+  return route.fulfill({
+    status,
+    headers: { ...CORS, 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+/** A phone context on the requested engine; the caller closes it. */
+async function phoneContext(
+  engine: Engine,
+  chromium: Browser,
+  baseURL: string | undefined,
+): Promise<{ context: BrowserContext; close: () => Promise<void> }> {
+  if (engine === 'chromium') {
+    const context = await chromium.newContext({ ...devices['Pixel 7'], baseURL });
+    return { context, close: () => context.close() };
+  }
+  const browser = await webkit.launch();
+  const context = await browser.newContext({
+    ...devices['iPhone 14 Pro'],
+    serviceWorkers: 'block',
+    baseURL,
+  });
+  return {
+    context,
+    close: async () => {
+      await context.close();
+      await browser.close();
+    },
+  };
+}
+
+/** Images never leave the machine; no scenario asserts on cover bytes. */
+async function serveImages(context: BrowserContext): Promise<void> {
+  await Promise.all(
+    ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**'].map((pattern) =>
+      context.route(pattern, (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
+          body: TINY_JPEG,
+        }),
+      ),
+    ),
+  );
+}
+
+async function refuseMangaDex(context: BrowserContext): Promise<{ count: () => number }> {
+  let count = 0;
+  await context.route('**/api.mangadex.org/**', (route) => {
+    count += 1;
+    return json(route, { result: 'error' }, 403);
+  });
+  return { count: () => count };
+}
+
+/** The minimal fake sync host for the app's own sign-in flow. */
+async function fakeSupabase(context: BrowserContext): Promise<void> {
+  await context.route(
+    (url) => url.hostname === SUPABASE_HOST,
+    (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      if (path === '/auth/v1/otp') return json(route, {});
+      if (path === '/auth/v1/verify' || path === '/auth/v1/token') {
+        return json(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
+        });
+      }
+      if (path === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
+      if (path === '/rest/v1/rpc/push') {
+        return json(route, { accepted: [], rejected: [], server_time: new Date().toISOString() });
+      }
+      if (path === '/rest/v1/rpc/pull') {
+        return json(route, { cursor: 0, has_more: false, records: [], setting_fields: [] });
+      }
+      return json(route, { message: 'unexpected' }, 404);
+    },
+  );
+}
+
+interface GatewayOptions {
+  /** Status the gateway answers for an approved MangaDex target. */
+  status?: number;
+  /** Hold the answer, so a search can be sampled while it is in flight. */
+  delayMs?: number;
+}
+
+/** The fake gateway serves (or refuses) the recorded MangaDex page for each call. */
+async function fakeGateway(
+  context: BrowserContext,
+  options: GatewayOptions = {},
+): Promise<{ count: () => number }> {
+  let count = 0;
+  await context.route(
+    (url) => url.hostname === GATEWAY_HOST,
+    async (route) => {
+      const request = route.request();
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      const url = new URL(request.url());
+      const target = url.searchParams.get('url') ?? '';
+      if (url.pathname !== '/fetch' || !target.startsWith('https://api.mangadex.org/')) {
+        return json(route, { error: 'not_available' }, 404);
+      }
+      count += 1;
+      if (options.delayMs !== undefined) {
+        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+      }
+      if (options.status !== undefined && options.status >= 400) {
+        return json(route, { error: 'gateway_failure' }, options.status);
+      }
+      return json(route, SEARCH_FIXTURE);
+    },
+  );
+  return { count: () => count };
+}
+
+async function finishOnboarding(page: Page): Promise<void> {
+  await page.goto('/onboarding');
+  await clickContinue(page);
+  await clickContinue(page);
+  await clickContinue(page);
+  await clickContinue(page);
+  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto('/settings/app');
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await preview.getByRole('button', { name: /^Upload to / }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
+}
+
+/** Records Search's heading and result state per animation frame, from document start. */
+function sampleSearchFrames(): void {
+  const seen: string[] = [];
+  Reflect.set(globalThis, '__searchFrames', seen);
+  const text = (selector: string) => document.querySelector(selector)?.textContent.trim() ?? '';
+  const sample = () => {
+    if (location.pathname.startsWith('/search')) {
+      const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
+      const signature = [
+        'search',
+        `header=${text('[data-page-header]')}`,
+        `query=${input?.value ?? ''}`,
+        `grid=${document.querySelector('[data-testid="search-results-grid"]') !== null}`,
+        `pending=${document.documentElement.textContent.includes('Searching providers…')}`,
+      ].join('|');
+      if (seen[seen.length - 1] !== signature) seen.push(signature);
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+}
+
+async function searchFrames(page: Page): Promise<string[]> {
+  const seen: unknown = await page.evaluate(() => Reflect.get(globalThis, '__searchFrames'));
+  return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
+}
+
+function field(signature: string, name: string): string {
+  const entry = signature.split('|').find((part) => part.startsWith(`${name}=`));
+  return entry?.slice(name.length + 1) ?? '';
+}
+
+async function dismissOnboarding(page: Page): Promise<void> {
+  await finishOnboarding(page);
+}
+
+/** The provider rows are section headings over a cover row, directly on the page. */
+async function expectCoverRails(page: Page): Promise<void> {
+  const sections = page.locator('section[aria-labelledby^="discover-section-"]');
+  await expect(sections.first()).toBeVisible({ timeout: 30_000 });
+  const count = await sections.count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const section = sections.nth(index);
+    // No error card or alert wrapper around a healthy rail.
+    await expect(section.locator('[data-alert]')).toHaveCount(0);
+    const cells = section.locator('[data-testid^="discover-section-"] > div');
+    await expect(cells.first()).toBeVisible();
+  }
+  // The rails sit on the page background: the stack is not inside a Card.
+  await expect(sections.first().locator('xpath=ancestor::*[@data-slot="card"]')).toHaveCount(0);
+  // Tight token rhythm: the section stack's gap stays at the small end of the scale.
+  const gap = await sections.first().evaluate((element) => {
+    const parent = element.parentElement;
+    if (parent === null) return Number.POSITIVE_INFINITY;
+    return Number.parseFloat(getComputedStyle(parent).rowGap);
+  });
+  expect(gap).toBeLessThanOrEqual(24);
+}
+
+for (const engine of ENGINES) {
+  test.describe(`Discover storefront on a phone (${engine})`, () => {
+    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are cover rails', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeSupabase(context);
+        await fakeGateway(context);
+        const page = await context.newPage();
+        await dismissOnboarding(page);
+        await signIn(page);
+        await refuseMangaDex(context);
+        await page.goto('/discover');
+
+        const group = page.getByRole('group', { name: 'Discover providers' });
+        await expect(group).toBeVisible({ timeout: 30_000 });
+        const options = group.getByRole('button');
+        const optionCount = await options.count();
+        expect(optionCount).toBeGreaterThan(0);
+        // A clear selected state, exposed to assistive tech.
+        await expect(options.first()).toHaveAttribute('aria-pressed', 'true');
+        // >= 44px touch targets on a coarse pointer.
+        const heights = await options.evaluateAll((elements) =>
+          elements.map((element) => element.getBoundingClientRect().height),
+        );
+        for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+
+        await expectCoverRails(page);
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a signed-in session and a broken source, When a section fails, Then one slim inline row with Retry and Copy details settles without a refetch loop', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeSupabase(context);
+        const gateway = await fakeGateway(context, { status: 502 });
+        const direct = await refuseMangaDex(context);
+        const page = await context.newPage();
+        await dismissOnboarding(page);
+        await signIn(page);
+        await page.goto('/discover');
+
+        const sections = page.locator('section[aria-labelledby^="discover-section-"]');
+        await expect(sections.first()).toBeVisible({ timeout: 30_000 });
+        const rows = page.locator('[data-testid$="-error"]');
+        await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+        await expect
+          .poll(async () => (await rows.count()) === (await sections.count()), { timeout: 30_000 })
+          .toBe(true);
+
+        // One compact row per section: no destructive alert card, no giant band.
+        for (let index = 0; index < (await rows.count()); index += 1) {
+          const row = rows.nth(index);
+          await expect(row).toHaveAttribute('role', 'alert');
+          await expect(row.locator('[data-alert]')).toHaveCount(0);
+          await expect(row.getByRole('button', { name: 'Retry' })).toBeVisible();
+          await expect(row.getByRole('button', { name: 'Copy details' })).toBeVisible();
+          const box = await row.boundingBox();
+          expect(box?.height ?? 0).toBeLessThan(160);
+        }
+
+        await page.waitForTimeout(1_000);
+        const gatewayBefore = gateway.count();
+        const directBefore = direct.count();
+        await page.waitForTimeout(3_000);
+        // Settled: no refetch loop, no repaint churn.
+        expect(gateway.count() - gatewayBefore).toBe(0);
+        expect(direct.count() - directBefore).toBe(0);
+        await expect(page.getByText(/network is blocking/i)).toHaveCount(0);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a signed-out profile and a refusing source, When Discover and Search refuse, Then one compact sign-in prompt replaces every error card', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeGateway(context);
+        await refuseMangaDex(context);
+        const page = await context.newPage();
+        await dismissOnboarding(page);
+        await page.goto('/discover');
+
+        const prompt = page.getByTestId('provider-sign-in-prompt');
+        await expect(prompt).toBeVisible({ timeout: 30_000 });
+        await expect(prompt).toContainText('Sign in to browse providers');
+        await expect(prompt.getByRole('button', { name: 'Sign in' })).toBeVisible();
+        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
+        await expect(page.getByRole('group', { name: 'Discover providers' })).toHaveCount(0);
+        await expect(
+          page.getByText(/network is blocking|network or DNS may be blocking/i),
+        ).toHaveCount(0);
+
+        await page.getByRole('link', { name: 'Search', exact: true }).first().click();
+        await expect(page).toHaveURL(/\/search/, { timeout: 20_000 });
+        await page.getByRole('searchbox', { name: 'Search manga' }).fill('kuro');
+        await expect(page.getByTestId('provider-sign-in-prompt')).toBeVisible({
+          timeout: 30_000,
+        });
+        await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+        await expect(page.getByText('0 results')).toHaveCount(0);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a signed-in session and a slow provider, When a search is in flight, Then the heading never claims 0 results', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeSupabase(context);
+        await fakeGateway(context, { delayMs: 700 });
+        await refuseMangaDex(context);
+        const page = await context.newPage();
+        await dismissOnboarding(page);
+        await signIn(page);
+        await page.addInitScript(sampleSearchFrames);
+        await page.goto('/search');
+        const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+        await expect(searchbox).toBeVisible({ timeout: 30_000 });
+        await searchbox.fill('kuro');
+        await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(500);
+
+        const frames = await searchFrames(page);
+        await test.info().attach(`search-count ${engine}`, {
+          body: frames.join('\n'),
+          contentType: 'text/plain',
+        });
+        const typed = frames.filter((frame) => field(frame, 'query') === 'kuro');
+        expect(typed.length).toBeGreaterThan(0);
+        // Never "0 results" while providers are still answering.
+        expect(typed.filter((frame) => /\b0 results?\b/.test(field(frame, 'header')))).toEqual([]);
+        // The in-flight frame really was sampled, and the settled heading owns the count.
+        expect(typed.some((frame) => field(frame, 'pending') === 'true')).toBe(true);
+        await expect(page.getByText('1 result')).toBeVisible();
+      } finally {
+        await close();
+      }
+    });
+  });
+}
+
+/** 390px light and dark captures for the REPORT, from the same signed-in storefront. */
+test('Given a signed-in session at 390px, Then Discover and Search are captured in both themes', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  const context = await browser.newContext({
+    ...devices['Pixel 7'],
+    viewport: { width: 390, height: 844 },
+    baseURL,
+  });
+  try {
+    await serveImages(context);
+    await fakeSupabase(context);
+    await fakeGateway(context);
+    await refuseMangaDex(context);
+    const page = await context.newPage();
+    await dismissOnboarding(page);
+    await signIn(page);
+
+    await page.goto('/discover');
+    await expect(page.getByTestId('discover-section-popular')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: testInfo.outputPath('discover-390-light.png') });
+
+    await page.goto('/search');
+    await page.getByRole('searchbox', { name: 'Search manga' }).fill('kuro');
+    await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: testInfo.outputPath('search-390-light.png') });
+
+    await page.goto('/theme');
+    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+
+    await page.goto('/discover');
+    await expect(page.getByTestId('discover-section-popular')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: testInfo.outputPath('discover-390-dark.png') });
+
+    await page.goto('/search');
+    await page.getByRole('searchbox', { name: 'Search manga' }).fill('kuro');
+    await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: testInfo.outputPath('search-390-dark.png') });
+  } finally {
+    await context.close();
+  }
+});

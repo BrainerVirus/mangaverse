@@ -1,4 +1,5 @@
 import { useRef, type ReactNode, type Ref } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
@@ -12,6 +13,7 @@ import {
   LoadingState,
   PageContainer,
   PageHeader,
+  SegmentedControl,
   Skeleton,
 } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -19,6 +21,8 @@ import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { AppErrorKind, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
+import type { ProviderSessionFailure } from '../session-state.js';
+import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
 export type DiscoverSectionStatus = 'ok' | 'empty' | 'error' | 'loading';
@@ -89,6 +93,14 @@ export interface DiscoverPageProps {
   /** Non-blocking: settings could not be read, so Discover runs with safe defaults. */
   readonly settingsFailure?: DiscoverPageFailure;
   readonly showProviderHint?: boolean;
+  /**
+   * The account cannot reach providers (typed session outcome): the compact sign-in
+   * prompt replaces the provider browser and every error card.
+   */
+  readonly sessionPrompt?: ProviderSessionFailure;
+  /** A provider refusal is settling while the local account state is read. */
+  readonly sessionPending?: boolean;
+  onSignIn?: () => void;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
@@ -134,7 +146,7 @@ function SectionFailureActions({
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {onRetry !== undefined ? (
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           Retry
@@ -158,6 +170,7 @@ function DiscoverSectionPreview({
   section,
   providerId,
   providerName,
+  sessionPending,
   onOpenManga,
   onSeeAll,
   onRetry,
@@ -167,6 +180,8 @@ function DiscoverSectionPreview({
   section: DiscoverSection;
   providerId: string;
   providerName: string;
+  /** While the account state is being read, an error waits as a skeleton, never a card. */
+  sessionPending: boolean;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
@@ -178,8 +193,8 @@ function DiscoverSectionPreview({
   // neither the skeleton nor the cards painted, and the page background flashed through on phones.
 
   return (
-    <section aria-labelledby={`discover-section-${section.id}`} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-labelledby={`discover-section-${section.id}`} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`discover-section-${section.id}`} className="type-heading text-foreground">
           {section.title}
         </h2>
@@ -196,27 +211,35 @@ function DiscoverSectionPreview({
         ) : null}
       </div>
 
-      {status === 'loading' ? <LoadingState type="grid" count={6} columns="row" /> : null}
+      {status === 'loading' || (status === 'error' && sessionPending) ? (
+        <LoadingState type="grid" count={6} columns="row" />
+      ) : null}
 
-      {status === 'error' ? (
-        <Alert
-          variant="destructive"
-          data-testid={`discover-section-${section.id}-error`}
+      {status === 'error' && !sessionPending ? (
+        <ListRow
+          tone="warning"
+          padding="row"
+          role="alert"
           aria-live="polite"
+          data-testid={`discover-section-${section.id}-error`}
+          className="flex flex-wrap items-center gap-x-3 gap-y-2"
         >
-          <AlertTitle>{section.title} couldn’t load</AlertTitle>
-          <AlertDescription>
-            <p>{section.error?.message ?? 'This section could not load. Try again in a moment.'}</p>
-            <SectionFailureActions
-              details={section.error?.details}
-              onRetry={onRetry}
-              onCopyDetails={onCopyDetails}
-              renderCheckConnection={renderCheckConnection}
-              providerId={providerId}
-              providerName={providerName}
-            />
-          </AlertDescription>
-        </Alert>
+          <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="type-label text-foreground">{section.title} couldn’t load</p>
+            <p className="type-meta text-muted-foreground">
+              {section.error?.message ?? 'This section could not load. Try again in a moment.'}
+            </p>
+          </div>
+          <SectionFailureActions
+            details={section.error?.details}
+            onRetry={onRetry}
+            onCopyDetails={onCopyDetails}
+            renderCheckConnection={renderCheckConnection}
+            providerId={providerId}
+            providerName={providerName}
+          />
+        </ListRow>
       ) : null}
 
       {status === 'empty' ? (
@@ -416,30 +439,38 @@ function LoadMoreFailure({
   renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   return (
-    <Alert variant="destructive" data-testid="discover-section-load-more-error" aria-live="polite">
-      <AlertTitle>Couldn’t load more</AlertTitle>
-      <AlertDescription>
-        <p>{message}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            Retry
-          </Button>
-          {renderCheckConnection !== undefined
-            ? renderCheckConnection(providerId, providerName)
-            : null}
-        </div>
-      </AlertDescription>
-    </Alert>
+    <ListRow
+      tone="warning"
+      padding="row"
+      role="alert"
+      aria-live="polite"
+      data-testid="discover-section-load-more-error"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2"
+    >
+      <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="type-label text-foreground">Couldn’t load more</p>
+        <p className="type-meta text-muted-foreground">{message}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+        {renderCheckConnection !== undefined
+          ? renderCheckConnection(providerId, providerName)
+          : null}
+      </div>
+    </ListRow>
   );
 }
 
 /** The provider tab strip and the first section: a heading row over one row of six covers. */
 function DiscoverLoading() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" data-discover-loading>
-      <Skeleton className="h-10 w-full" />
-      <div className="flex flex-col gap-4">
-        <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-5" aria-busy="true" data-discover-loading>
+      <Skeleton className="h-9 w-full" />
+      <div className="flex flex-col gap-3">
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
           <Skeleton className="h-6 w-40" />
         </div>
         <LoadingState type="grid" count={6} columns="row" />
@@ -457,6 +488,9 @@ export function DiscoverPage({
   failure,
   settingsFailure,
   showProviderHint = false,
+  sessionPrompt,
+  sessionPending = false,
+  onSignIn,
   onSelectProvider,
   onOpenManga,
   onSeeAllSection,
@@ -478,6 +512,7 @@ export function DiscoverPage({
     expandedSection !== null &&
     expandedSectionState !== undefined &&
     expandedSection.providerId === activeProviderId;
+  const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
   const totalTitles = providers.reduce(
     (count, provider) =>
@@ -486,60 +521,67 @@ export function DiscoverPage({
     0,
   );
 
-  const showCount = !isExpandedView && failure === undefined && totalTitles > 0;
+  const showCount = !sessionGated && !isExpandedView && failure === undefined && totalTitles > 0;
   // The tabs and the panel fade in where the page skeleton was; the header never moved.
   const browserRef = useSkeletonReveal(isLoading);
 
   return (
     <PageContainer>
-      <section aria-label="Discover" className="flex flex-col gap-6">
+      <section aria-label="Discover" className="flex flex-col gap-4">
         <PageHeader
           title="Discover"
           description="Browse trending, popular, latest and more from your enabled providers."
           {...(showCount ? { count: totalTitles, countLabel: 'titles' } : {})}
         />
-        <DiscoverLoadingSurface
-          isLoading={isLoading}
-          isExpandedView={isExpandedView}
-          failure={failure}
-        />
-        <DiscoverFailureSurface
-          failure={failure}
-          hasExpandedSection={expandedSection !== null}
-          onRetry={onRetry}
-          onBackFromSection={onBackFromSection}
-          onCopyDetails={onCopyDetails}
-          activeProviderId={activeProvider?.providerId}
-          activeProviderName={activeProvider?.providerName}
-          renderCheckConnection={renderCheckConnection}
-        />
-        <DiscoverSettingsSurface
-          settingsFailure={settingsFailure}
-          onRetrySettings={onRetrySettings}
-        />
-        {dnsSuggestion}
-        <DiscoverHintSurface
-          failure={failure}
-          showProviderHint={showProviderHint}
-          onBrowseProviders={onBrowseProviders}
-        />
-        <DiscoverBrowserSurface
-          browserRef={browserRef}
-          failure={failure}
-          providers={providers}
-          activeProvider={activeProvider}
-          isExpandedView={isExpandedView}
-          expandedSectionState={expandedSectionState}
-          onSelectProvider={onSelectProvider}
-          onOpenManga={onOpenManga}
-          onSeeAllSection={onSeeAllSection}
-          onBackFromSection={onBackFromSection}
-          onLoadMoreSection={onLoadMoreSection}
-          onRetrySection={onRetrySection}
-          onRetryExpandedSection={onRetryExpandedSection}
-          onCopyDetails={onCopyDetails}
-          renderCheckConnection={renderCheckConnection}
-        />
+        {sessionGated ? (
+          <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
+        ) : (
+          <>
+            <DiscoverLoadingSurface
+              isLoading={isLoading}
+              isExpandedView={isExpandedView}
+              failure={failure}
+            />
+            <DiscoverFailureSurface
+              failure={failure}
+              hasExpandedSection={expandedSection !== null}
+              onRetry={onRetry}
+              onBackFromSection={onBackFromSection}
+              onCopyDetails={onCopyDetails}
+              activeProviderId={activeProvider?.providerId}
+              activeProviderName={activeProvider?.providerName}
+              renderCheckConnection={renderCheckConnection}
+            />
+            <DiscoverSettingsSurface
+              settingsFailure={settingsFailure}
+              onRetrySettings={onRetrySettings}
+            />
+            {dnsSuggestion}
+            <DiscoverHintSurface
+              failure={failure}
+              showProviderHint={showProviderHint}
+              onBrowseProviders={onBrowseProviders}
+            />
+            <DiscoverBrowserSurface
+              browserRef={browserRef}
+              failure={failure}
+              providers={providers}
+              activeProvider={activeProvider}
+              isExpandedView={isExpandedView}
+              expandedSectionState={expandedSectionState}
+              sessionPending={sessionPending}
+              onSelectProvider={onSelectProvider}
+              onOpenManga={onOpenManga}
+              onSeeAllSection={onSeeAllSection}
+              onBackFromSection={onBackFromSection}
+              onLoadMoreSection={onLoadMoreSection}
+              onRetrySection={onRetrySection}
+              onRetryExpandedSection={onRetryExpandedSection}
+              onCopyDetails={onCopyDetails}
+              renderCheckConnection={renderCheckConnection}
+            />
+          </>
+        )}
       </section>
     </PageContainer>
   );
@@ -667,6 +709,7 @@ function DiscoverBrowserSurface({
   activeProvider,
   isExpandedView,
   expandedSectionState,
+  sessionPending,
   onSelectProvider,
   onOpenManga,
   onSeeAllSection,
@@ -683,6 +726,7 @@ function DiscoverBrowserSurface({
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
+  sessionPending: boolean;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
@@ -701,6 +745,7 @@ function DiscoverBrowserSurface({
       activeProvider={activeProvider}
       isExpandedView={isExpandedView}
       expandedSectionState={expandedSectionState}
+      sessionPending={sessionPending}
       onSelectProvider={onSelectProvider}
       onOpenManga={onOpenManga}
       onSeeAllSection={onSeeAllSection}
@@ -725,6 +770,7 @@ function DiscoverProviderBrowser({
   activeProvider,
   isExpandedView,
   expandedSectionState,
+  sessionPending,
   onSelectProvider,
   onOpenManga,
   onSeeAllSection,
@@ -740,6 +786,7 @@ function DiscoverProviderBrowser({
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
+  sessionPending: boolean;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
@@ -751,38 +798,23 @@ function DiscoverProviderBrowser({
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
+  const options = providers.map((provider) => ({
+    value: provider.providerId,
+    label: provider.providerName,
+  }));
 
   return (
-    <div ref={browserRef} className="flex flex-col gap-6">
-      <ListRow
-        role="tablist"
-        aria-label="Discover providers"
-        tone="muted"
-        padding="tight"
-        className="inline-flex h-10 w-full items-center justify-start gap-1 overflow-x-auto"
-      >
-        {providers.map((provider) => {
-          const isActive = provider.providerId === activeProvider.providerId;
-          return (
-            <button
-              key={provider.providerId}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => onSelectProvider(provider.providerId)}
-              className={
-                isActive
-                  ? 'inline-flex items-center justify-center whitespace-nowrap rounded-control bg-background px-3 py-1.5 text-sm font-medium text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-                  : 'inline-flex items-center justify-center whitespace-nowrap rounded-control px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-              }
-            >
-              {provider.providerName}
-            </button>
-          );
-        })}
-      </ListRow>
+    <div ref={browserRef} className="flex flex-col gap-5">
+      <div className="w-full overflow-x-auto">
+        <SegmentedControl
+          label="Discover providers"
+          value={activeProvider.providerId}
+          options={options}
+          onChange={onSelectProvider}
+        />
+      </div>
 
-      <div role="tabpanel" className="flex flex-col gap-8">
+      <div className="flex flex-col gap-5">
         {isExpandedView && expandedSectionState !== undefined ? (
           <DiscoverExpandedSectionView
             state={expandedSectionState}
@@ -802,6 +834,7 @@ function DiscoverProviderBrowser({
               section={section}
               providerId={activeProvider.providerId}
               providerName={activeProvider.providerName}
+              sessionPending={sessionPending}
               onOpenManga={onOpenManga}
               onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
               onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}

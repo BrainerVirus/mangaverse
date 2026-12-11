@@ -273,3 +273,54 @@ describe('DiscoverPage failure surfaces', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('DiscoverPage session surfaces', () => {
+  it('Given a signed-out session, Then one compact prompt replaces the provider browser', () => {
+    const onSignIn = vi.fn<() => void>();
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: { kind: 'offline', message: 'x' },
+        },
+      ]),
+      sessionPrompt: 'signed-out',
+      onSignIn,
+    });
+
+    const prompt = screen.getByTestId('provider-sign-in-prompt');
+    expect(prompt).toHaveTextContent('Sign in to browse providers');
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Discover providers' })).toBeNull();
+
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in' }));
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given an expired session, Then the prompt says so instead of a network error', () => {
+    renderPage({ sessionPrompt: 'expired', onSignIn: () => {} });
+
+    expect(screen.getByTestId('provider-sign-in-prompt')).toHaveTextContent('Your session ended');
+    expect(screen.queryByText(/network/i)).toBeNull();
+  });
+
+  it('Given a settling account read, Then a failed section waits as a skeleton, not an error card', () => {
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: { kind: 'provider-unavailable', message: 'Latest is unavailable.' },
+        },
+      ]),
+      sessionPending: true,
+    });
+
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

@@ -2,11 +2,14 @@ import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-ro
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useRef, useState } from 'react';
 import {
+  classifySessionFailure,
   mergeSearchPageData,
   parseSearchFilters,
   recordSearchQuery,
   SearchPage,
   searchQueryKeys,
+  useProviderSession,
+  type ProviderSessionFailure,
   type SearchProviderResult,
   type SearchViewState,
 } from '@/features/search';
@@ -269,6 +272,21 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     providerReady,
   });
 
+  // A settled provider failure is what turns a missing account into one sign-in
+  // prompt instead of the "Provider search unavailable" card.
+  const providerRefused =
+    viewState.query.trim().length > 0 &&
+    providerStatuses.some((status) => !status.pending && status.failure !== undefined);
+  const typedSessionFailure: ProviderSessionFailure | undefined = providerQueries
+    .map((query) => classifySessionFailure(query.error))
+    .find((session) => session !== undefined);
+  const session = useProviderSession(
+    db,
+    dbStatus === 'ready',
+    providerRefused,
+    typedSessionFailure,
+  );
+
   const savedSearchesQuery = useQuery({
     ...savedSearchesQueryOptions(db!),
     enabled: dbStatus === 'ready' && db !== null,
@@ -359,6 +377,9 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       savedSearches={savedSearches}
       showProviderErrors={showProviderErrors}
       explicitContent={explicitContent}
+      {...(session.prompt !== undefined ? { sessionPrompt: session.prompt } : {})}
+      sessionPending={session.pending}
+      onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       onRetryProvider={handleRetryProvider}
       onCopyDetails={copyText}
       renderCheckConnection={(providerId, providerName) => (

@@ -9,11 +9,14 @@ import { CloudflareDnsSuggestion, desktopDns } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
 import {
   DiscoverPage,
+  classifySessionFailure,
   discoverQueryKeys,
+  useProviderSession,
   type DiscoverExpandedSectionState,
   type DiscoverPageData,
   type DiscoverPageFailure,
   type DiscoverSectionFailure,
+  type ProviderSessionFailure,
 } from '@/features/search';
 import {
   useLocalDb,
@@ -224,7 +227,10 @@ function useExpandedSection(
           ...(nextPageError !== undefined ? { nextPageError } : {}),
         };
 
-  return { expandedSection, state, retry, loadMore };
+  const sessionFailure =
+    query.isError || query.isFetchNextPageError ? classifySessionFailure(query.error) : undefined;
+
+  return { expandedSection, state, retry, loadMore, sessionFailure };
 }
 
 /** Only a ready, settled, error-free feed with nothing to show offers "Browse providers". */
@@ -441,6 +447,7 @@ function DiscoverRoute() {
     state: expandedSectionState,
     retry: retryExpandedSection,
     loadMore: loadMoreSection,
+    sessionFailure: expandedSessionFailure,
   } = useExpandedSection(
     db,
     dbStatus,
@@ -457,6 +464,28 @@ function DiscoverRoute() {
     providersQuery.isError ? providersQuery.error : undefined,
   );
   const settingsFailure = resolveSettingsFailure(appSettingsQuery.isError);
+
+  // A provider call that settled on an error (not a pending read) is what turns a
+  // missing account into the sign-in prompt instead of an error card.
+  const sectionRefused = sectionQueries.some((query) => query.isError);
+  const providerRefused =
+    failure?.kind === 'provider' ||
+    sectionRefused ||
+    expandedSessionFailure !== undefined ||
+    expandedSectionState?.error !== undefined ||
+    expandedSectionState?.nextPageError !== undefined;
+  const typedSessionFailure: ProviderSessionFailure | undefined =
+    classifySessionFailure(providersQuery.error) ??
+    sectionQueries
+      .map((query) => classifySessionFailure(query.error))
+      .find((session) => session !== undefined) ??
+    expandedSessionFailure;
+  const session = useProviderSession(
+    db,
+    dbStatus === 'ready',
+    providerRefused,
+    typedSessionFailure,
+  );
 
   const showProviderHint = shouldShowProviderHint(
     dbStatus,
@@ -492,6 +521,9 @@ function DiscoverRoute() {
       isLoading={dbStatus === 'loading' || providersQuery.isLoading}
       {...(failure !== undefined ? { failure } : {})}
       {...(settingsFailure !== undefined ? { settingsFailure } : {})}
+      {...(session.prompt !== undefined ? { sessionPrompt: session.prompt } : {})}
+      sessionPending={session.pending}
+      onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       showProviderHint={showProviderHint}
       onSelectProvider={(providerId) => {
         void navigate({ search: { provider: providerId } });
