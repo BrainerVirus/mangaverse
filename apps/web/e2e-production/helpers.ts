@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page, type Route } from '@playwright/test';
 
 export const fixturesDir = fileURLToPath(
   new URL('../../../packages/extensions/src/mangadex/fixtures/', import.meta.url),
@@ -134,6 +134,7 @@ async function advanceOnboarding(page: Page) {
 }
 
 async function finishOnboardingQuick(page: Page) {
+  await signInOnLanding(page);
   await advanceOnboarding(page);
   await page.getByRole('button', { name: 'Finish without provider' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
@@ -259,6 +260,96 @@ function disableServiceWorker(): void {
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: undefined });
 }
 
+/**
+ * The account gate (owner decision 6d1280f9) keeps every web app route behind an
+ * invited sign-in, so the shared onboarding fixtures sign in first. The build
+ * compiles `SUPABASE_URL` at `http://supabase.e2e.test`
+ * (playwright.production.config.ts), so the app's real invite form runs offline
+ * against this fake host.
+ */
+export const E2E_ACCOUNT_EMAIL = 'reader@example.test';
+
+const SUPABASE_HOST = 'supabase.e2e.test';
+const SIGN_IN_CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers':
+    'authorization, apikey, content-type, accept-profile, content-profile',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+function signInJson(route: Route, body: unknown, status = 200) {
+  return route.fulfill({
+    status,
+    headers: { ...SIGN_IN_CORS, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Serves the app's own email-code sign-in plus the empty sync pass that follows it. */
+export async function mockSupabaseSignIn(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.hostname === SUPABASE_HOST,
+    (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: SIGN_IN_CORS });
+      }
+      if (path === '/auth/v1/otp') return signInJson(route, {});
+      if (path === '/auth/v1/verify' || path === '/auth/v1/token') {
+        return signInJson(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: E2E_ACCOUNT_EMAIL },
+        });
+      }
+      if (path === '/rest/v1/accounts') return signInJson(route, [{ generation: 0 }]);
+      if (path === '/rest/v1/rpc/push') {
+        return signInJson(route, {
+          accepted: [],
+          rejected: [],
+          server_time: new Date().toISOString(),
+        });
+      }
+      if (path === '/rest/v1/rpc/pull') {
+        return signInJson(route, {
+          cursor: 0,
+          has_more: false,
+          records: [],
+          setting_fields: [],
+        });
+      }
+      return signInJson(route, { message: 'unexpected' }, 404);
+    },
+  );
+}
+
+/**
+ * Signs in through the real landing form against the fake host and waits until the
+ * session is durable. `redirect` mirrors what the gate puts in the URL when it turns
+ * a signed-out deep link away, so a spec can return to that path after signing in.
+ */
+export async function signInOnLanding(page: Page, redirect?: string): Promise<void> {
+  await mockSupabaseSignIn(page);
+  const search =
+    redirect === undefined
+      ? '?signIn=true'
+      : `?signIn=true&redirect=${encodeURIComponent(redirect)}`;
+  await page.goto(`/${search}`);
+  await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await preview.getByRole('button', { name: 'Keep local only' }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
+  // The session row must be durable before the fixture walks to setup (and later
+  // reloads), exactly like any other local write in this suite.
+  await waitForPingQuiet(page);
+}
+
 export const test = base.extend<{
   /** Recorded MangaDex responses plus the count of API calls they served. */
   mockMangaDex: ApiCalls;
@@ -308,6 +399,7 @@ export const test = base.extend<{
     await use();
   },
   durableOnboarding: async ({ page }, use) => {
+    await signInOnLanding(page);
     await advanceOnboarding(page);
     const pingBefore = await currentPing(page);
     await page.getByRole('button', { name: 'Finish without provider' }).click();

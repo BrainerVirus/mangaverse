@@ -46,6 +46,9 @@ function InvitedSignIn() {
 
 export function LandingPage() {
   const signingIn = indexRoute.useSearch({ select: (search) => search.signIn === true });
+  // Kept across the sign-in toggle: the gate hands this back after verification,
+  // so a visitor sent here from a deep link returns to it.
+  const redirect = indexRoute.useSearch({ select: (search) => search.redirect });
 
   return (
     <main className="relative isolate flex min-h-dvh items-center justify-center">
@@ -64,7 +67,7 @@ export function LandingPage() {
             {signingIn ? (
               <Link
                 to="/"
-                search={{ signIn: undefined }}
+                search={{ signIn: undefined, redirect }}
                 className={cn(buttonVariants.outline, buttonSizes.lg)}
               >
                 Back to welcome
@@ -72,7 +75,7 @@ export function LandingPage() {
             ) : (
               <Link
                 to="/"
-                search={{ signIn: true }}
+                search={{ signIn: true, redirect }}
                 className={cn(buttonVariants.outline, buttonSizes.lg)}
               >
                 Sign in if invited

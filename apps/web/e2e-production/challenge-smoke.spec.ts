@@ -14,6 +14,7 @@ import {
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
   showReaderControls,
+  signInOnLanding,
   TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
@@ -115,12 +116,11 @@ async function failGateway(page: Page): Promise<void> {
 }
 
 /**
- * Signs in through the app's own form. The signed-out phase is a compact prompt
- * now (decision 78e75e0d), so the genuine failure row and its Retry are proven
- * after this real local session.
+ * Signs in through the landing form on whatever page is showing it. The signed-out
+ * phase is the account gate now (owner decision 6d1280f9), so this runs after the
+ * gate turned the deep link away and put the form on screen.
  */
 async function signIn(page: Page): Promise<void> {
-  await page.goto('/settings/app');
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
@@ -132,9 +132,21 @@ async function signIn(page: Page): Promise<void> {
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
+/** Signs out from Settings; the gate immediately replaces the app with the landing. */
+async function signOut(page: Page): Promise<void> {
+  await page.goto('/settings/app');
+  await page.getByRole('button', { name: /^App Content filters/ }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/[?&]signIn=true/, { timeout: 30_000 });
+}
+
+/**
+ * Signs in on the landing and finishes setup. The account gate (owner decision
+ * 6d1280f9) means a fresh web profile cannot reach setup before an invite is
+ * accepted, so the walk starts at the landing form.
+ */
 async function walkOnboarding(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Start reading locally' }).click();
+  await signInOnLanding(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -222,6 +234,7 @@ test.describe('iOS install guidance', () => {
     page,
     stability,
   }, testInfo) => {
+    await signInOnLanding(page);
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
       timeout: 30_000,
@@ -289,7 +302,7 @@ test.describe('iOS install guidance', () => {
   });
 });
 
-test('Given a signed-out session, When Discover meets provider 403s, Then one sign-in prompt settles; signed in, each Retry fires exactly once', async ({
+test('Given the account gate, When a signed-out deep link is opened, Then only the landing paints; signed in, a provider 403 is one genuine failure with one Retry', async ({
   page,
   stability,
   quickOnboarding,
@@ -300,34 +313,30 @@ test('Given a signed-out session, When Discover meets provider 403s, Then one si
   await fakeSupabase(page);
   await failGateway(page);
 
+  // Signed out (session ended in Settings): the gate keeps Discover unreachable and
+  // nothing reaches the provider. The landing opens its sign-in form, which is the
+  // only surface a signed-out visitor gets.
+  await signOut(page);
+  const callsAfterSignOut = calls.count;
   await page.goto('/discover');
-  const prompt = page.getByTestId('provider-sign-in-prompt');
-  await expect(prompt).toBeVisible({ timeout: 40_000 });
-  await expect(prompt).toContainText('Sign in to browse providers');
-  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible();
-
-  // A refusal without a session is one prompt, never a rail of section errors,
-  // and none of it becomes a toast.
-  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-  await page.screenshot({ path: artifactPath(testInfo, 'discover-403.png'), fullPage: true });
-
-  // Warm-up can legitimately issue the five section previews once.
-  const initialCalls = calls.count;
-  expect(initialCalls).toBeGreaterThan(0);
-  await stability.settle(1_500);
-  const idle = await stability.watch(15_000);
-  await testInfo.attach('discover-idle', {
-    body: JSON.stringify({ initialCalls, callsAfter: calls.count, idle }, null, 2),
-    contentType: 'application/json',
+  await expect(page).toHaveURL(/[?&]signIn=true/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/discover');
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole('heading', { name: 'Discover' })).toHaveCount(0);
+  await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
+  await expect(page.locator('[data-app-shell]')).toHaveCount(0);
+  expect(calls.count, 'no provider request while signed out').toBe(callsAfterSignOut);
+  await page.screenshot({
+    path: artifactPath(testInfo, 'discover-signed-out.png'),
+    fullPage: true,
   });
-  stability.expectClean('signed-out discover 403', idle);
-  expect(calls.count, 'no provider request during the idle watch').toBe(initialCalls);
 
-  // Signed in, the same refusal is a genuine section failure with a Retry that
-  // re-runs exactly one section (the prompt must not swallow a real outage).
+  // Signed in, the gate hands the visitor back to the path they asked for, and the
+  // same refusal is a genuine section failure with a Retry that re-runs exactly one
+  // section (no sign-in prompt swallows a real outage any more).
   await signIn(page);
-  await page.goto('/discover');
+  await expect(page).toHaveURL(/\/discover$/, { timeout: 40_000 });
+  expect(calls.count).toBeGreaterThan(callsAfterSignOut);
   const latestError = page.getByTestId('discover-section-latest-error');
   await expect(latestError).toBeVisible({ timeout: 40_000 });
   const errorCount = await page.locator('[data-testid$="-error"]').count();

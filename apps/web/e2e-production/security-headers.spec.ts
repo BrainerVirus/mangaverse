@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, showReaderControls, signInOnLanding, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -59,9 +59,9 @@ test.describe('SEC-WEB-1 web security headers', () => {
     });
 
     // Walk onboarding with the listener already installed so the first page load,
-    // the theme-boot script and hydration are measured too.
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Start reading locally' }).click();
+    // the theme-boot script and hydration are measured too. The account gate means
+    // the first page load is the landing and its invited sign-in.
+    await signInOnLanding(page);
     await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
       timeout: 30_000,
     });
