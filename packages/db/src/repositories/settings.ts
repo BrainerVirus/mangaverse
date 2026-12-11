@@ -200,7 +200,8 @@ export async function getThemeSettings(db: AppDrizzleDb): Promise<ThemeSettings>
     .from(themePreferences)
     .where(eq(themePreferences.id, GLOBAL_THEME_ID))
     .get();
-  if (row === undefined) return { themeId: 'default', dark: false };
+  // No row is a fresh install: boot into the default theme, Hanko Pop (DESIGN.md §2.6).
+  if (row === undefined) return { themeId: 'hanko-pop', dark: false };
   // Rows written before the themeId migration hold a built-in preset id; both are ids.
   return { themeId: row.presetId, dark: row.dark };
 }

@@ -5,7 +5,7 @@ describe('theme selection after delete', () => {
   it('Given the deleted custom theme is selected, Then it falls back to the default built-in', () => {
     expect(themeSettingsAfterDelete({ themeId: 'custom:gone', dark: true }, 'custom:gone')).toEqual(
       {
-        themeId: 'default',
+        themeId: 'hanko-pop',
         dark: true,
       },
     );

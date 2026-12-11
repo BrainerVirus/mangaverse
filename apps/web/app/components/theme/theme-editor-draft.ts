@@ -1,5 +1,10 @@
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
-import { createCustomThemeId, getBuiltInThemeDefinition, isBuiltInThemeId } from '@/features/theme';
+import {
+  createCustomThemeId,
+  DEFAULT_THEME_ID,
+  getBuiltInThemeDefinition,
+  isBuiltInThemeId,
+} from '@/features/theme';
 
 export interface ThemeEditorDraft {
   readonly definition: ThemeDefinition;
@@ -20,7 +25,7 @@ export function createThemeEditorDraft(
     return { definition: existing, isSaved: true };
   }
 
-  const basedOn = isBuiltInThemeId(settings.themeId) ? settings.themeId : 'default';
+  const basedOn = isBuiltInThemeId(settings.themeId) ? settings.themeId : DEFAULT_THEME_ID;
   const base = getBuiltInThemeDefinition(basedOn);
 
   return {

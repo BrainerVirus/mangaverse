@@ -179,9 +179,8 @@ describe('fetchThemeSettings', () => {
   it('returns defaults when nothing is stored', async () => {
     const { db } = await createSqlJsHarness();
     const page = await fetchThemeSettings(db);
-    // The settings repository in @app/db still reports the legacy `default` for a missing row;
-    // moving it to Hanko Pop is a follow-up outside this slice (ledger ruling mxjkhcgk).
-    expect(page.settings).toEqual({ themeId: 'default', dark: false });
+    // A fresh install has no settings row; the repository reports the default theme.
+    expect(page.settings).toEqual(getDefaultThemeSettings());
   });
 
   it('loads persisted settings', async () => {

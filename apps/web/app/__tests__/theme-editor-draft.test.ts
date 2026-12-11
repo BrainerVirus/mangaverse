@@ -32,7 +32,7 @@ describe('theme editor draft', () => {
     const draft = createThemeEditorDraft({ themeId: 'custom:gone', dark: false }, []);
 
     expect(draft.isSaved).toBe(false);
-    expect(draft.definition.basedOn).toBe('default');
-    expect(draft.definition.light).toEqual(getBuiltInThemeDefinition('default').light);
+    expect(draft.definition.basedOn).toBe('hanko-pop');
+    expect(draft.definition.light).toEqual(getBuiltInThemeDefinition('hanko-pop').light);
   });
 });

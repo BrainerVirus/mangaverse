@@ -928,6 +928,13 @@ const CUSTOM_THEME = {
 };
 
 describe('theme settings and custom theme storage', () => {
+  it('reports the default theme, Hanko Pop in light, when no settings row exists', async () => {
+    const { db, raw } = await createSqlJsHarness();
+
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'hanko-pop', dark: false });
+    expect(raw.exec('SELECT COUNT(*) FROM theme_preferences')[0]?.values[0]?.[0]).toBe(0);
+  });
+
   it('maps a legacy preset_id row to themeId without rewriting it', async () => {
     const { db, raw } = await createSqlJsHarness();
     await db.insert(themePreferences).values({ id: 'global', presetId: 'sakura', dark: true });
