@@ -143,6 +143,38 @@ function describePageFailure(error: unknown): DiscoverPageFailure {
   };
 }
 
+/** The drill-down query only runs for the active tab's own expanded section. */
+function canLoadExpandedSection(
+  providerEnabled: boolean,
+  dbStatus: LocalDbStatus,
+  db: LocalDataHandle | null,
+  meta: ExpandedSectionMeta | null,
+  expandedSection: ExpandedSection | null,
+  activeProviderId: string | null,
+): boolean {
+  return (
+    providerEnabled &&
+    dbStatus === 'ready' &&
+    db !== null &&
+    meta !== null &&
+    expandedSection !== null &&
+    expandedSection.providerId === activeProviderId
+  );
+}
+
+function expandedSectionQueryKey(
+  expandedSection: ExpandedSection | null,
+  explicitContent: boolean,
+) {
+  return expandedSection !== null
+    ? discoverQueryKeys.section(
+        expandedSection.providerId,
+        expandedSection.sectionId,
+        explicitContent,
+      )
+    : (['discover', 'section', 'idle', explicitContent] as const);
+}
+
 /** Owns the expanded-section drill-down: its header, its paged query and load-more. */
 function useExpandedSection(
   db: LocalDataHandle | null,
@@ -155,14 +187,7 @@ function useExpandedSection(
   explicitContent: boolean,
 ) {
   const query = useInfiniteQuery({
-    queryKey:
-      expandedSection !== null
-        ? discoverQueryKeys.section(
-            expandedSection.providerId,
-            expandedSection.sectionId,
-            explicitContent,
-          )
-        : (['discover', 'section', 'idle', explicitContent] as const),
+    queryKey: expandedSectionQueryKey(expandedSection, explicitContent),
     queryFn: ({ pageParam, signal }) =>
       fetchProviderSectionPage(
         db!,
@@ -179,13 +204,14 @@ function useExpandedSection(
     meta: { feedback: { surface: 'inline' }, providerNetwork: true },
     // Interactive: never queue a second request behind a parked gate or timeout.
     retry: false,
-    enabled:
-      providerEnabled &&
-      dbStatus === 'ready' &&
-      db !== null &&
-      meta !== null &&
-      expandedSection !== null &&
-      expandedSection.providerId === activeProviderId,
+    enabled: canLoadExpandedSection(
+      providerEnabled,
+      dbStatus,
+      db,
+      meta,
+      expandedSection,
+      activeProviderId,
+    ),
   });
 
   const results = useMemo(
@@ -422,22 +448,17 @@ function createDiscoverSectionRetry(
   };
 }
 
-function DiscoverRoute() {
-  const navigate = useNavigate({ from: '/discover' });
-  const router = useRouter();
-  const search = Route.useSearch();
-  const db = useLocalDb();
-  const dbStatus = useLocalDbStatus();
-  const dbError = useLocalDbError();
-  const retryDb = useLocalDbRetry();
+/**
+ * The account gate settles before any provider read starts, and cached descriptors
+ * are ignored while it is unresolved: `enabled` only stops the fetch, and the tab
+ * strip must not come from a previous visit's cache.
+ */
+function useDiscoverSources(
+  db: LocalDataHandle | null,
+  dbStatus: LocalDbStatus,
+  providerEnabled: boolean,
+) {
   const dbReady = dbStatus === 'ready' && db !== null;
-
-  // The account answers before any provider read starts: a gateway build with no
-  // session can only be refused, and a late refusal would first paint the provider
-  // tabs it is about to replace.
-  const account = useProviderAccount(db, dbStatus === 'ready');
-  const providerEnabled = account.providerEnabled;
-
   const appSettingsQuery = useQuery({
     ...discoverSettingsQueryOptions(db!),
     enabled: dbReady,
@@ -452,16 +473,29 @@ function DiscoverRoute() {
     enabled: dbReady && providerEnabled,
   });
 
-  // Cached descriptors are ignored while the session is unresolved: `enabled` only
-  // stops the fetch, and the tab strip must not come from a previous visit's cache.
   const providers = providerEnabled ? (providersQuery.data ?? []) : [];
+  const providersError = providersQuery.isError ? providersQuery.error : undefined;
 
+  return { dbReady, appSettingsQuery, explicitContent, providersQuery, providers, providersError };
+}
+
+/** Resolves the URL's provider, its section previews and the joined page data. */
+function useDiscoverActiveProvider(
+  db: LocalDataHandle | null,
+  dbReady: boolean,
+  providerEnabled: boolean,
+  providers: readonly DiscoverProviderDescriptor[],
+  providersData: readonly DiscoverProviderDescriptor[] | undefined,
+  searchProvider: string | undefined,
+  explicitContent: boolean,
+) {
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
   const activeProvider =
-    providers.find((provider) => provider.providerId === search.provider) ?? providers[0];
+    providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
   const activeSections = activeProvider?.sections ?? [];
+  const activeProviderName = activeProvider?.providerName ?? 'This provider';
 
   const sectionQueries = useQueries({
     queries: activeSections.map((section) => ({
@@ -471,91 +505,144 @@ function DiscoverRoute() {
   });
 
   const data = providerEnabled
-    ? buildDiscoverData(providersQuery.data, activeProviderId, sectionQueries)
+    ? buildDiscoverData(providersData, activeProviderId, sectionQueries)
     : undefined;
 
+  return { activeProviderId, activeSections, activeProviderName, sectionQueries, data };
+}
+
+/** Every source Discover reads, so the route only wires its surfaces. */
+function useDiscoverFeed(
+  db: LocalDataHandle | null,
+  dbStatus: LocalDbStatus,
+  searchProvider: string | undefined,
+  searchSection: string | undefined,
+) {
+  const account = useProviderAccount(db, dbStatus === 'ready');
+  const providerEnabled = account.providerEnabled;
+  const sources = useDiscoverSources(db, dbStatus, providerEnabled);
+  const { activeProviderId, activeSections, activeProviderName, sectionQueries, data } =
+    useDiscoverActiveProvider(
+      db,
+      sources.dbReady,
+      providerEnabled,
+      sources.providers,
+      sources.providersQuery.data,
+      searchProvider,
+      sources.explicitContent,
+    );
+
   const expandedSection = useMemo(
-    () => toExpandedSection(search.provider, search.section),
-    [search.provider, search.section],
+    () => toExpandedSection(searchProvider, searchSection),
+    [searchProvider, searchSection],
   );
   const expandedSectionMeta = useMemo(
     () => resolveExpandedSectionMeta(expandedSection),
     [expandedSection],
   );
 
-  const {
-    state: expandedSectionState,
-    retry: retryExpandedSection,
-    loadMore: loadMoreSection,
-    sessionFailure: expandedSessionFailure,
-  } = useExpandedSection(
+  const expanded = useExpandedSection(
     db,
     dbStatus,
     expandedSection,
     expandedSectionMeta,
     activeProviderId,
     providerEnabled,
-    activeProvider?.providerName ?? 'This provider',
-    explicitContent,
+    activeProviderName,
+    sources.explicitContent,
   );
 
-  const failure = resolveDiscoverFailure(
-    dbStatus,
-    dbError,
-    providersQuery.isError ? providersQuery.error : undefined,
-  );
-  const settingsFailure = resolveSettingsFailure(appSettingsQuery.isError);
-
-  const typedSessionFailure = deriveDiscoverSessionFailure(
-    providersQuery.error,
+  return {
+    ...sources,
+    account,
+    providerEnabled,
+    activeProviderId,
+    activeSections,
+    activeProviderName,
     sectionQueries,
-    expandedSessionFailure,
-  );
-  const providerFetching =
+    data,
+    expandedSection,
+    expanded,
+  };
+}
+
+/** Any provider surface still in flight, so the sign-in prompt waits for it. */
+function isDiscoverFetching(
+  providersQuery: { readonly isFetching: boolean },
+  sectionQueries: readonly { readonly isFetching: boolean }[],
+  expandedState: DiscoverExpandedSectionState | undefined,
+): boolean {
+  return (
     providersQuery.isFetching ||
     sectionQueries.some((query) => query.isFetching) ||
-    expandedSectionState?.isLoading === true ||
-    expandedSectionState?.isFetchingNextPage === true;
+    expandedState?.isLoading === true ||
+    expandedState?.isFetchingNextPage === true
+  );
+}
+
+function DiscoverRoute() {
+  const navigate = useNavigate({ from: '/discover' });
+  const router = useRouter();
+  const search = Route.useSearch();
+  const db = useLocalDb();
+  const dbStatus = useLocalDbStatus();
+  const dbError = useLocalDbError();
+  const retryDb = useLocalDbRetry();
+  const feed = useDiscoverFeed(db, dbStatus, search.provider, search.section);
+
+  const failure = resolveDiscoverFailure(dbStatus, dbError, feed.providersError);
+  const settingsFailure = resolveSettingsFailure(feed.appSettingsQuery.isError);
+
+  const typedSessionFailure = deriveDiscoverSessionFailure(
+    feed.providersQuery.error,
+    feed.sectionQueries,
+    feed.expanded.sessionFailure,
+  );
+  const providerFetching = isDiscoverFetching(
+    feed.providersQuery,
+    feed.sectionQueries,
+    feed.expanded.state,
+  );
   const sessionPrompt = useProviderSessionPrompt(
     'discover',
-    account,
+    feed.account,
     typedSessionFailure,
     providerFetching,
   );
 
   const showProviderHint = shouldShowProviderHint(
     dbStatus,
-    providersQuery.isLoading,
+    feed.providersQuery.isLoading,
     failure,
     settingsFailure,
-    providers.length,
+    feed.providers.length,
   );
 
-  const retrySection = createDiscoverSectionRetry(activeSections, sectionQueries);
+  const retrySection = createDiscoverSectionRetry(feed.activeSections, feed.sectionQueries);
 
   const dnsSuggestion = (
     <DiscoverDnsSuggestion
-      providers={data?.providers}
-      activeProviderId={activeProviderId}
-      expanded={expandedSectionState}
+      providers={feed.data?.providers}
+      activeProviderId={feed.activeProviderId}
+      expanded={feed.expanded.state}
       db={db}
-      resolver={appSettingsQuery.data?.settings.dnsResolver}
+      resolver={feed.appSettingsQuery.data?.settings.dnsResolver}
       onRetrySection={retrySection}
-      onRetryExpanded={retryExpandedSection}
+      onRetryExpanded={feed.expanded.retry}
     />
   );
 
   return (
     <DiscoverPage
-      data={data}
-      selectedProviderId={activeProviderId}
-      expandedSection={expandedSection}
-      {...(expandedSectionState !== undefined ? { expandedSectionState } : {})}
-      isLoading={dbStatus === 'loading' || providersQuery.isLoading || account.pending}
+      data={feed.data}
+      selectedProviderId={feed.activeProviderId}
+      expandedSection={feed.expandedSection}
+      {...(feed.expanded.state !== undefined ? { expandedSectionState: feed.expanded.state } : {})}
+      isLoading={dbStatus === 'loading' || feed.providersQuery.isLoading || feed.account.pending}
       {...(failure !== undefined ? { failure } : {})}
       {...(settingsFailure !== undefined ? { settingsFailure } : {})}
       {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
-      sessionPending={account.pending}
+      sessionPending={feed.account.pending}
       onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       showProviderHint={showProviderHint}
       onSelectProvider={(providerId) => {
@@ -578,10 +665,10 @@ function DiscoverRoute() {
         }
         void navigate({ search: {}, replace: true });
       }}
-      onLoadMoreSection={loadMoreSection}
-      onRetryExpandedSection={retryExpandedSection}
+      onLoadMoreSection={feed.expanded.loadMore}
+      onRetryExpandedSection={feed.expanded.retry}
       onRetrySection={retrySection}
-      onRetrySettings={() => void appSettingsQuery.refetch()}
+      onRetrySettings={() => void feed.appSettingsQuery.refetch()}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
       onCopyDetails={copyText}
       renderCheckConnection={(providerId, providerName) => (
@@ -598,7 +685,7 @@ function DiscoverRoute() {
           retryDb();
           return;
         }
-        void providersQuery.refetch();
+        void feed.providersQuery.refetch();
       }}
     />
   );

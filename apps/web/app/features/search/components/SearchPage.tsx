@@ -659,6 +659,25 @@ function deriveSearchStatuses({
 
 const MAX_RECENT_SEARCHES = 8;
 
+/** The count is a claim, so it only appears once the search has settled. */
+function SearchHeading({
+  showCount,
+  resultCount,
+}: {
+  readonly showCount: boolean;
+  readonly resultCount: number;
+}) {
+  return (
+    <PageHeader
+      title="Search"
+      description="Search your library and your enabled providers."
+      {...(showCount
+        ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
+        : {})}
+    />
+  );
+}
+
 export function SearchPage({
   data,
   isLoading,
@@ -712,13 +731,7 @@ export function SearchPage({
   return (
     <PageContainer>
       <section aria-label="Search" className="flex flex-col gap-6">
-        <PageHeader
-          title="Search"
-          description="Search your library and your enabled providers."
-          {...(showCount
-            ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
-            : {})}
-        />
+        <SearchHeading showCount={showCount} resultCount={resultCount} />
 
         <div className="relative">
           <Search
