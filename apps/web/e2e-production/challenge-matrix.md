@@ -45,7 +45,7 @@ five projects above run there; locally the three engines come from
 | Flow (spec)                                                                         | chromium | chromium-mobile | webkit-mobile | firefox | firefox-mobile |
 | ----------------------------------------------------------------------------------- | -------- | --------------- | ------------- | ------- | -------------- |
 | First run, guidance, shell 390/320 (`challenge-smoke`)                              | yes      | yes             | yes           | yes     | yes            |
-| Signed-out sign-in prompt; signed-in failure Retry once (`challenge-smoke`)        | yes      | yes             | yes           | yes     | yes            |
+| Signed-out sign-in prompt; signed-in failure Retry once (`challenge-smoke`)         | yes      | yes             | yes           | yes     | yes            |
 | Reader turn/resize/resume (`challenge-smoke`)                                       | yes      | yes             | yes           | yes     | yes            |
 | Discover fixture + detail save (`challenge-discover`)                               | yes      | yes             | —             | —       | —              |
 | More sheet, dark mode, diagnostics export, backup export (`challenge-shell`)        | yes      | yes             | —             | —       | —              |
