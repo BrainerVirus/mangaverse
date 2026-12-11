@@ -11,7 +11,13 @@ import {
   horizontalOverflow,
   test,
 } from './challenge-helpers.js';
-import { MANGADEX_APP_MANGA_ID, waitForPingQuiet } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  mockSupabaseSignIn,
+  openOnboarding,
+  signInOnLanding,
+  waitForPingQuiet,
+} from './helpers.js';
 
 /**
  * #492 data/host sweep: a full browser restart (same persistent profile), a
@@ -52,6 +58,9 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
   };
   const options = {
     headless: true,
+    // A persistent context does not inherit the project's `baseURL`; the shared
+    // sign-in helper navigates to `/?signIn=true`, so hand it over explicitly.
+    baseURL: String(testInfo.project.use.baseURL),
     ...(projectUse.userAgent === undefined ? {} : { userAgent: projectUse.userAgent }),
     ...(projectUse.viewport === null || projectUse.viewport === undefined
       ? {}
@@ -64,11 +73,14 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
   };
   const baseURL = String(testInfo.project.use.baseURL);
 
-  // First session: finish setup, apply dark mode, and prove the write is durable.
+  // First session: sign in past the account gate, finish setup, apply dark mode,
+  // and prove each write is durable -- the session row and the finished profile
+  // both live in the persistent profile, which is what the restart below reads.
   const first = await browser.browserType().launchPersistentContext(profile, options);
   try {
     const page = first.pages()[0] ?? (await first.newPage());
-    await page.goto(`${baseURL}/onboarding`, { waitUntil: 'domcontentloaded' });
+    await signInOnLanding(page);
+    await openOnboarding(page);
     for (let step = 0; step < 4; step += 1) {
       const next = page.getByRole('button', { name: 'Continue', exact: true });
       await expect(next).toBeEnabled({ timeout: 20_000 });
@@ -88,10 +100,14 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
     await first.close();
   }
 
-  // Second session: same profile on disk, a brand-new browser process.
+  // Second session: same profile on disk, a brand-new browser process. The
+  // session row survives in that profile, so the gate must serve the library
+  // without a fresh sign-in. The fake host still answers any sync traffic the
+  // restored session triggers, so the idle watch sees no real network.
   const second = await browser.browserType().launchPersistentContext(profile, options);
   try {
     const page = second.pages()[0] ?? (await second.newPage());
+    await mockSupabaseSignIn(page);
     const stability = createStabilityMonitor(page);
     await page.goto(`${baseURL}/library`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
