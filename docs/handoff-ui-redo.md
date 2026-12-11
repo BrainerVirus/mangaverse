@@ -14,16 +14,17 @@ The working session was stopped on purpose at owner's request. Exact state at st
 - **Merged since the table below was written**: nothing after #568/#569 (both already in
   the table). Main tip at stop: `c064674f`.
 - **Still open, in merge order**:
-  1. **PR #571** `fix/web-account-gate` @ `566de200` — gate stack tip. CI at stop:
-     12/13 green, E2E 8/8 red on `web-offline.spec.ts` signed-out flows (alignment
-     worker was dispatched). Delta verifier was told to stop+report; check
-     `workit pr status --pr 571` for its verdict before merging. Interim delta
-     finding (no verdict recorded): tree identity vs verified slices is met, but
-     exact-SHA CI E2E 8/8 is red — 10× `web-offline` (alignment in flight) plus
-     3× `challenge-smoke:305` (`calls.count > callsAfterSignOut` on signed-out
-     deep-link sign-in 403) — reproduce locally before calling either a flake.
-  2. **PR #568** `fix/discover-redesign` @ `c0755de1` — delta verifier told to
-     stop+report; check status/verdict, then merge (rebase over #571 if needed).
+  1. **PR #571** `fix/web-account-gate` @ `22bb94a4` — gate stack tip (web-offline
+     alignment committed and pushed after the stop instruction). Delta verdict on the
+     previous head `566de200` is **failed** (`mxjcw5nc`: deterministic `web-offline`
+     reds + `challenge-smoke:305` races) — superseded by this head. Next session:
+     confirm CI green on `22bb94a4` (rerun documented flakes once if needed — shard
+     8/8 timeouts and loading-shell paint timing), assign a delta verifier for
+     `22bb94a4` (tree identity vs the verified slices + web-offline/challenge-smoke
+     spot runs), then merge.
+  2. **PR #568** `fix/discover-redesign` @ `c0755de1` — already merged to main as
+     `c064674f`; its delta verifier was stopped mid-run with no verdict recorded
+     (interim: CI 13/13 on the merged head, blob identity met). Nothing to do.
   3. **PR #575** `fix/otp-email-template` @ `b6057145` — verified live
      (`mxjctisn`, accepted); CI was still running at stop — merge after it goes
      green. Hosted application is still the manual dashboard paste described in
