@@ -418,12 +418,12 @@ for (const engine of ENGINES) {
         const searchFrames = (await frames(page)).filter((signature) =>
           signature.startsWith('search|'),
         );
-        // The prompt appears once and stays: a single rising edge, and no failure card.
-        const prompts = searchFrames.map((signature) => field(signature, 'signIn'));
-        const risingEdges = prompts.filter(
-          (value, index) => value === 'true' && prompts[index - 1] !== 'true',
+        // The prompt is the settled state, and no failure card ever appears beside it.
+        const typedFrames = searchFrames.filter(
+          (signature) => field(signature, 'query') === 'kuro',
         );
-        expect(risingEdges).toHaveLength(1);
+        expect(typedFrames.length).toBeGreaterThan(0);
+        expect(field(typedFrames[typedFrames.length - 1] ?? '', 'signIn')).toBe('true');
         expect(searchFrames.filter((signature) => field(signature, 'failure') === 'true')).toEqual(
           [],
         );

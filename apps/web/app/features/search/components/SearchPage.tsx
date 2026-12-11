@@ -614,8 +614,10 @@ export function SearchPage({
     (status) => !status.pending && status.failure !== undefined,
   );
   // "0 results" during a search is a claim, not a state: the count waits for every
-  // provider (and a refinement's deferred term) to settle.
+  // provider (and a refinement's deferred term) to settle. With a session prompt no
+  // provider can answer, so the count would only contradict the sign-in ask.
   const searching = hasQuery && !isError && (isLoading || pendingStatuses.length > 0);
+  const showCount = hasQuery && !searching && sessionPrompt === undefined;
 
   return (
     <PageContainer>
@@ -623,7 +625,7 @@ export function SearchPage({
         <PageHeader
           title="Search"
           description="Search your library and your enabled providers."
-          {...(hasQuery && !searching
+          {...(showCount
             ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
             : {})}
         />

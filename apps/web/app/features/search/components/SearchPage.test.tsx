@@ -602,6 +602,7 @@ describe('SearchPage searching and session surfaces', () => {
     );
     expect(screen.queryByText('Provider search unavailable')).toBeNull();
     expect(screen.queryByText(/network is blocking/i)).toBeNull();
+    expect(screen.queryByText(/0 results/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });
