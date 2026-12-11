@@ -13,9 +13,11 @@ import { reloadDurable, waitForPingQuiet } from './helpers.js';
  * worker), then churn focus/visibility and bring a second tab forward.
  *
  * Before #491 landed this churn produced a refetch burst (125 provider requests
- * in the first sweep probe). With the scoped invalidation the
- * churn must issue zero provider requests, the inline error must survive, and
- * nothing may navigate or fire during the idle watch. Counts are attached.
+ * in the first sweep probe). With the scoped invalidation the churn must issue
+ * zero provider requests, the settled session outcome must survive, and nothing
+ * may navigate or fire during the idle watch. Signed out, that outcome is the
+ * compact sign-in prompt (decision 78e75e0d) rather than an inline error row.
+ * Counts are attached.
  */
 
 test.describe.configure({ timeout: 240_000 });
@@ -55,15 +57,17 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
 
   // First visit on the persisted (durableOnboarding) profile.
   await page.goto('/discover');
-  const latestError = page.getByTestId('discover-section-latest-error');
-  await expect(latestError).toBeVisible({ timeout: 40_000 });
+  const prompt = page.getByTestId('provider-sign-in-prompt');
+  await expect(prompt).toBeVisible({ timeout: 40_000 });
+  await expect(prompt).toContainText('Sign in to browse providers');
+  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
   const firstVisitCalls = calls.count;
   expect(firstVisitCalls).toBeGreaterThan(0);
   await waitForPingQuiet(page);
 
   // Returning profile: a reload with the persisted database and the service worker.
   await reloadDurable(page);
-  await expect(latestError).toBeVisible({ timeout: 40_000 });
+  await expect(prompt).toBeVisible({ timeout: 40_000 });
   await waitForPingQuiet(page);
   expect(await dataHostMode(page), 'returning profile host role').toBe('owner');
   await stability.settle(1_500);
@@ -89,8 +93,8 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
   await stability.settle(2_000);
   const settledCalls = calls.count;
   const idle = await stability.watch(20_000);
-  const errorSurvived = await latestError.isVisible();
-  const sections = await page.locator('[data-testid$="-error"]').count();
+  const promptSurvived = await prompt.isVisible();
+  const errorRows = await page.locator('[data-testid$="-error"]').count();
   await page.screenshot({
     path: artifactPath(testInfo, 'discover-after-churn.png'),
     fullPage: true,
@@ -102,8 +106,8 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
         firstVisitCalls,
         beforeChurn,
         afterChurn: settledCalls,
-        errorSurvived,
-        sections,
+        promptSurvived,
+        errorRows,
         url: page.url(),
       },
       null,
@@ -116,7 +120,8 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
         firstVisitCalls,
         beforeChurn,
         afterChurn: settledCalls,
-        errorSurvived,
+        promptSurvived,
+        errorRows,
         url: page.url(),
         idle,
       },
@@ -129,7 +134,8 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
   expect(settledCalls, 'focus/visibility churn must not refetch provider reads (#491)').toBe(
     beforeChurn,
   );
-  expect(errorSurvived, 'the inline error must survive the churn (#491)').toBe(true);
+  expect(promptSurvived, 'the settled sign-in prompt must survive the churn (#491)').toBe(true);
+  expect(errorRows, 'signed out is a prompt, never section error rows').toBe(0);
   expect(calls.count, 'no provider request during the idle watch').toBe(settledCalls);
   expect(page.url(), 'focus churn must not navigate').toMatch(/\/discover/);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);

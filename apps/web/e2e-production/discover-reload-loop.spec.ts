@@ -5,15 +5,16 @@ test.describe.configure({ timeout: 180_000 });
 
 /**
  * The Discover reload loop (#491): two tabs on Discover, the provider refusing every
- * call. Each failed preview appends a provider-failure row, which is a local database
- * change; the cross-tab change notification used to invalidate every query, so each
+ * call. Each failed preview used to append a provider-failure row, which is a local
+ * database change; the cross-tab change notification invalidated every query, so each
  * tab refetched its failed previews, appended another failure row, and fed the other
  * tab again — provider requests and durable writes never settled, and the page kept
  * flashing skeletons between errors.
  *
  * The source answers 403 like MangaDex's edge does for a signed-out browser origin.
- * The app must stay settled: no extra provider request, navigation or durable write
- * while idle after the inline errors appear.
+ * A signed-out profile now shows the compact sign-in prompt (decision 78e75e0d)
+ * instead of error rows, so the settled state is stronger: the prompt is visible and
+ * the idle window carries no provider request, navigation or durable write at all.
  */
 
 const PROVIDER_REQUEST = /api\.mangadex\.org/;
@@ -45,11 +46,15 @@ async function expectWorkerHost(owner: Page, relay: Page): Promise<void> {
   await expect.poll(() => hostMode(relay), { timeout: 20_000 }).toBe('relay');
 }
 
-/** Waits until each tab's fed section shows its inline error instead of a skeleton. */
-async function expectSettledError(page: Page): Promise<void> {
-  await expect(page.getByTestId('discover-section-latest-error')).toBeVisible({
-    timeout: 20_000,
+/**
+ * Waits until the tab has settled on the signed-out prompt instead of a skeleton
+ * loop, and proves the failure is not rendered as section error rows.
+ */
+async function expectSignInPrompt(page: Page): Promise<void> {
+  await expect(page.getByTestId('provider-sign-in-prompt')).toBeVisible({
+    timeout: 25_000,
   });
+  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
 }
 
 test('Given two Discover tabs and a refusing source, When idle, Then provider requests and durable writes stop', async ({
@@ -80,12 +85,12 @@ test('Given two Discover tabs and a refusing source, When idle, Then provider re
   expect(navigations).toBe(0);
   // A durable write would move the commit ping; idle means none at all.
   expect(await currentPing(page)).toBe(pingBefore);
-  // And the failed feed settles as one inline error, not a skeleton loop.
-  await expectSettledError(page);
-  await expectSettledError(tabB);
+  // And the refused feed settles as one sign-in prompt, not a skeleton loop.
+  await expectSignInPrompt(page);
+  await expectSignInPrompt(tabB);
 });
 
-test('Given a settled Discover tab and a second tab that writes, When idle, Then the failed previews do not refetch', async ({
+test('Given a settled Discover tab and a second tab that writes, When idle, Then the refused previews do not refetch', async ({
   page,
   context,
   quickOnboarding,
@@ -95,7 +100,7 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
 
   await page.goto('/discover');
   await expect.poll(() => hostMode(page), { timeout: 20_000 }).toBe('owner');
-  await expectSettledError(page);
+  await expectSignInPrompt(page);
   await page.waitForTimeout(1_500);
 
   const requestsBefore = requests.count();
@@ -126,10 +131,11 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
 
   /**
    * The fallback swaps its database copy on every cross-tab commit (the Worker host never
-   * does), so the phone path must converge the same way: local reads refetch, the failed
-   * previews stay settled as inline errors, and the page never drops back to a blank outlet.
+   * does), so the phone path must converge the same way: local reads refetch, the settled
+   * sign-in prompt neither refetches nor flickers, and the page never drops back to a
+   * blank outlet.
    */
-  test('Given a settled Discover phone and another tab that writes twice, When idle, Then the failed previews neither refetch nor repaint', async ({
+  test('Given a settled Discover phone and another tab that writes twice, When idle, Then the sign-in prompt neither refetches nor repaints', async ({
     page,
     context,
     localQuickOnboarding,
@@ -138,15 +144,15 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     await refuseProvider(context);
 
     await page.goto('/discover');
-    await expectSettledError(page);
+    await expectSignInPrompt(page);
     await page.waitForTimeout(1_500);
-    // Any frame where the settled error leaves the page counts, however brief.
+    // Any frame where the settled prompt leaves the page counts, however brief.
     await page.evaluate(() => {
-      const state = { lostError: 0, lostHeading: 0 };
+      const state = { lostPrompt: 0, lostHeading: 0 };
       Reflect.set(globalThis, '__discoverFrames', state);
       const sample = () => {
-        if (document.querySelector('[data-testid="discover-section-latest-error"]') === null) {
-          state.lostError += 1;
+        if (document.querySelector('[data-testid="provider-sign-in-prompt"]') === null) {
+          state.lostPrompt += 1;
         }
         if (document.querySelector('h1') === null) state.lostHeading += 1;
         requestAnimationFrame(sample);
@@ -175,8 +181,8 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     await page.waitForTimeout(3_000);
 
     expect(requests.count() - requestsBefore).toBe(0);
-    await expectSettledError(page);
+    await expectSignInPrompt(page);
     const frames = await page.evaluate(() => Reflect.get(globalThis, '__discoverFrames'));
-    expect(frames).toEqual({ lostError: 0, lostHeading: 0 });
+    expect(frames).toEqual({ lostPrompt: 0, lostHeading: 0 });
   });
 });
