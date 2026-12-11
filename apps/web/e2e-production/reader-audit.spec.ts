@@ -158,8 +158,10 @@ test('failed mounted pages have Retry/Skip/Back and recover without a remount', 
     else await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
 
-  await openReader(page);
-  const error = page.getByRole('alert').filter({ hasText: 'Could not load page 1' });
+  await openReader(page, false);
+  const error = page
+    .getByRole('alert')
+    .filter({ has: page.getByText('Could not load page 1', { exact: true }) });
   await expect(error).toBeVisible();
   await expect(error.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
   await expect(error.getByRole('button', { name: 'Skip page' })).toBeVisible();
@@ -172,21 +174,18 @@ test('failed mounted pages have Retry/Skip/Back and recover without a remount', 
 
   await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  // Wait for the alert before revealing chrome so the helper uses the keyboard:
+  // a center tap can hit Skip page if the alert mounts after its count check.
+  await expect(error).toBeVisible();
   await showReaderControls(page);
-  const failedPageOne = page.getByRole('alert').filter({ hasText: 'Could not load page 1' });
-  await expect(failedPageOne).toBeVisible();
-  await failedPageOne.getByRole('button', { name: 'Skip page' }).click();
+  await error.getByRole('button', { name: 'Skip page' }).click();
   await expect(page.getByText('2 / 37')).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'Could not load page 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Previous page', exact: true }).click();
   await expect(page.getByText('1 / 37')).toBeVisible();
 
   failed = false;
-  await page
-    .getByRole('alert')
-    .filter({ hasText: 'Could not load page 1' })
-    .getByRole('button', { name: 'Retry', exact: true })
-    .click();
+  await error.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByTestId('reader-surface').locator('img')).toBeVisible();
   await expect
     .poll(() =>
