@@ -6,10 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { readAuthSession, writeAuthSession } from './account.js';
 import type { SyncAuthSession } from './auth.js';
+import { readGatewaySession, type GatewayAccessOutcome } from './gateway-access.js';
 import { setSyncSession } from './local-state.js';
-import { readGatewayAccess, signOutSync } from './operations.js';
+import { readGatewayAccess, runSyncPass, signOutSync } from './operations.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
+const OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
 const NOW = 1_700_000_000_000;
 
 const SESSION: SyncAuthSession = {
@@ -26,7 +28,7 @@ interface StubAuth {
   readonly refreshBodies: unknown[];
 }
 
-function stubAuth(status = 200): StubAuth {
+function stubAuth(status = 200, onRefresh?: () => void): StubAuth {
   const refreshBodies: unknown[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -34,6 +36,8 @@ function stubAuth(status = 200): StubAuth {
       return new Response(JSON.stringify({ message: 'unexpected' }), { status: 404 });
     }
     refreshBodies.push(JSON.parse(String(init?.body)));
+    // Stands in for another tab (or a sync pass) writing between our request and reply.
+    onRefresh?.();
     // Let concurrent callers pile up behind one in-flight refresh.
     await new Promise((resolve) => setTimeout(resolve, 10));
     if (status !== 200) return new Response('{}', { status });
@@ -48,6 +52,13 @@ function stubAuth(status = 200): StubAuth {
     );
   }) as typeof fetch;
   return { fetchImpl, refreshBodies };
+}
+
+function unreachableAuth(): StubAuth {
+  const fetchImpl = (async () => {
+    throw new TypeError('Failed to fetch');
+  }) as typeof fetch;
+  return { fetchImpl, refreshBodies: [] };
 }
 
 async function signedIn(session: SyncAuthSession = SESSION) {
@@ -144,5 +155,124 @@ describe('readGatewayAccess', () => {
 
     expect(await readGatewayAccess(db, null, NOW)).toBeNull();
     expect(auth.refreshBodies).toEqual([]);
+  });
+});
+
+/** The session another tab persists while this tab's refresh is still in flight. */
+function rotated(overrides: Partial<SyncAuthSession> = {}): SyncAuthSession {
+  return {
+    ...SESSION,
+    accessToken: 'access-2',
+    refreshToken: 'refresh-2',
+    expiresAt: NOW + 3_600_000,
+    ...overrides,
+  };
+}
+
+describe('readGatewaySession (typed outcomes)', () => {
+  it('returns the rotated session of the same account when another tab won the refresh', async () => {
+    let rotate: (() => void) | undefined;
+    const auth = stubAuth(400, () => rotate?.());
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+    rotate = () => writeAuthSession(db, rotated(), NOW);
+
+    // Our refresh spent refresh-1 after the other tab already had; the server refuses
+    // it. The stored session is the rotated one, so its token is the answer.
+    expect(await readGatewaySession(db, service(auth), NOW)).toEqual({
+      kind: 'token',
+      accessToken: 'access-2',
+    });
+    expect(readAuthSession(db)).toMatchObject({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+    });
+  });
+
+  it('never substitutes a different account that signed in mid-refresh', async () => {
+    let rotate: (() => void) | undefined;
+    const auth = stubAuth(400, () => rotate?.());
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+    rotate = () =>
+      writeAuthSession(db, rotated({ userId: OTHER_ACCOUNT, email: 'b@example.test' }), NOW);
+
+    const outcome = await readGatewaySession(db, service(auth), NOW);
+
+    expect(outcome).toMatchObject({ kind: 'unavailable' });
+    expect(JSON.stringify(outcome)).not.toContain('access-2');
+    // The other account's session is intact for its own later reads, untouched here.
+    expect(readAuthSession(db)).toMatchObject({ userId: OTHER_ACCOUNT, refreshToken: 'refresh-2' });
+  });
+
+  it('reports a refused refresh as session-expired, not signed-out', async () => {
+    const auth = stubAuth(400);
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+
+    expect(await readGatewaySession(db, service(auth), NOW)).toEqual({
+      kind: 'session-expired',
+      message: 'Your sync session expired. Sign in again.',
+    });
+  });
+
+  it('reports an unreachable refresh as retryable, never as signed-out', async () => {
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+
+    expect(await readGatewaySession(db, service(unreachableAuth()), NOW)).toEqual({
+      kind: 'unavailable',
+      message: 'Could not reach the sync service. Check your connection.',
+    });
+  });
+
+  it('reports a device with no session as signed-out', async () => {
+    const { db } = await createSqlJsHarness();
+
+    expect(await readGatewaySession(db, service(stubAuth()), NOW)).toEqual({
+      kind: 'signed-out',
+    });
+  });
+
+  it.each<[string, GatewayAccessOutcome]>([
+    ['signed out', { kind: 'signed-out' }],
+    ['expired', { kind: 'session-expired', message: 'Your sync session expired. Sign in again.' }],
+    [
+      'unavailable',
+      { kind: 'unavailable', message: 'Could not reach the sync service. Check your connection.' },
+    ],
+  ])('never puts a token, code or email in the %s outcome', async (_name, expected) => {
+    expect(JSON.stringify(expected)).not.toContain('refresh-');
+    expect(JSON.stringify(expected)).not.toContain('access-');
+    expect(JSON.stringify(expected)).not.toContain('@example.test');
+  });
+});
+
+describe('runSyncPass session end', () => {
+  it('reports a refused refresh as a typed session-expired end and signs out', async () => {
+    const auth = stubAuth(400);
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+
+    const outcome = await runSyncPass(db, service(auth), NOW);
+
+    expect(outcome).toMatchObject({ kind: 'signed-out', reason: 'session-expired' });
+    expect(readAuthSession(db)).toBeUndefined();
+    expect(JSON.stringify(outcome)).not.toContain('refresh-1');
+    expect(JSON.stringify(outcome)).not.toContain('@example.test');
+  });
+
+  it('keeps an unreachable refresh retryable and signed in', async () => {
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+
+    const outcome = await runSyncPass(db, service(unreachableAuth()), NOW);
+
+    expect(outcome.kind).toBe('failed');
+    // A network failure is not a dead session: the next pass retries it.
+    expect(readAuthSession(db)).toMatchObject({ refreshToken: 'refresh-1' });
+  });
+
+  it('reports a device that was never signed in as signed-out, not expired', async () => {
+    const { db } = await createSqlJsHarness();
+
+    expect(await runSyncPass(db, service(stubAuth()), NOW)).toMatchObject({
+      kind: 'signed-out',
+      reason: 'signed-out',
+    });
   });
 });

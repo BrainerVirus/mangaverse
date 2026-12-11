@@ -16,15 +16,15 @@ import {
   writeAuthSession,
   writeKnownAccount,
 } from './account.js';
-import {
-  ensureFreshAuthSession,
-  refreshAuthSession,
-  requestSignInCode,
-  verifySignInCode,
-  type AuthResult,
-  type SyncAuthSession,
-} from './auth.js';
+import { requestSignInCode, verifySignInCode, type SyncAuthSession } from './auth.js';
 import { createSyncEngine } from './engine.js';
+import {
+  authConfig,
+  effectiveConfig,
+  freshAuthSession,
+  readGatewaySession,
+  type SyncServiceConfig,
+} from './gateway-access.js';
 import {
   clearSyncSession,
   getSyncSession,
@@ -36,53 +36,16 @@ import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } fr
 import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
 import type { SyncSession, SyncStopReason } from './types.js';
 
-/** Public Supabase values plus test seams. Never contains a token. */
-export interface SyncServiceConfig {
-  readonly url: string;
-  readonly anonKey: string;
-  /** Injectable for tests; defaults to the global `fetch` in whichever process runs. */
-  readonly fetchImpl?: typeof fetch;
-  /** Injectable clock for tests. */
-  readonly now?: () => number;
-}
-
-export interface SyncServiceEnv {
-  readonly SUPABASE_URL?: string | undefined;
-  readonly SUPABASE_ANON_KEY?: string | undefined;
-}
-
-const HTTP_URL = /^https?:\/\/[^\s/]+(\/[^\s]*)?$/i;
-
-/** Builds the service config from an env map, or `null` when it is not configured. */
-export function resolveSyncServiceConfig(env: SyncServiceEnv): SyncServiceConfig | null {
-  const url = env.SUPABASE_URL?.trim() ?? '';
-  const anonKey = env.SUPABASE_ANON_KEY?.trim() ?? '';
-  if (url.length === 0 || anonKey.length === 0) return null;
-  if (!HTTP_URL.test(url)) return null;
-  return { url: url.replace(/\/+$/, ''), anonKey };
-}
-
-/**
- * The host's own config, set once when the data host starts. A renderer call may pass
- * `null` instead of a config; the operation then uses this. The host owns the URL so the
- * renderer cannot point the host's network at an arbitrary target.
- */
-let hostService: SyncServiceConfig | null = null;
-
-export function configureSyncService(config: SyncServiceConfig | null): void {
-  hostService = config;
-}
-
-export function getSyncServiceConfig(): SyncServiceConfig | null {
-  return hostService;
-}
-
-function effectiveConfig(config: SyncServiceConfig | null): SyncServiceConfig | null {
-  // The host's own URL wins so a renderer cannot point the host's network at an arbitrary
-  // target. On web (sql.js or the browser Worker host) no host config is set, so the
-  // renderer's public build-time config is used.
-  return hostService ?? config;
-}
+// The gateway/session seam and the service config live in `gateway-access.ts`; they are
+// re-exported here because `@app/db`'s sync index publishes them from this module.
+export {
+  configureSyncService,
+  getSyncServiceConfig,
+  resolveSyncServiceConfig,
+  type SyncServiceConfig,
+  type SyncServiceEnv,
+  type GatewayAccessOutcome,
+} from './gateway-access.js';
 
 /** The signed-in state a Settings page renders. */
 export interface SyncOverview {
@@ -108,6 +71,13 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   uploadLocalData: true,
 };
 
+/**
+ * Why a session ended, so a UI can branch on the typed reason instead of the message
+ * (`session-expired` should offer sign-in; `signed-out` was never signed in on this
+ * device). Kept beside `kind: 'signed-out'` so existing `kind` switches stay valid.
+ */
+export type SyncSessionEnd = 'signed-out' | 'session-expired';
+
 export type SyncRunOutcome =
   | {
       readonly kind: 'synced';
@@ -116,7 +86,11 @@ export type SyncRunOutcome =
       readonly pending: number;
     }
   | { readonly kind: 'stopped'; readonly reason: SyncStopReason; readonly pending: number }
-  | { readonly kind: 'signed-out'; readonly message: string }
+  | {
+      readonly kind: 'signed-out';
+      readonly reason: SyncSessionEnd;
+      readonly message: string;
+    }
   | { readonly kind: 'failed'; readonly message: string };
 
 export type SyncSignInMode = 'first' | 'second-account' | 'same-account';
@@ -168,15 +142,6 @@ interface PendingSignInState {
  */
 let pendingSignIn: PendingSignInState | null = null;
 
-function authConfig(config: SyncServiceConfig) {
-  return {
-    url: config.url,
-    anonKey: config.anonKey,
-    ...(config.fetchImpl === undefined ? {} : { fetchImpl: config.fetchImpl }),
-    ...(config.now === undefined ? {} : { now: config.now }),
-  };
-}
-
 function restCredentials(config: SyncServiceConfig, auth: SyncAuthSession, session: SyncSession) {
   return {
     restUrl: `${config.url.replace(/\/+$/, '')}/rest/v1`,
@@ -190,71 +155,19 @@ function restCredentials(config: SyncServiceConfig, auth: SyncAuthSession, sessi
 }
 
 /**
- * Refreshes in flight, scoped to the database that persists each rotated session.
- * A sync pass and gateway lookup spending the same token must share one refresh.
- */
-const refreshes = new WeakMap<
-  AppDrizzleDb,
-  { readonly token: string; readonly result: Promise<AuthResult<SyncAuthSession>> }
->();
-
-/**
- * The stored session, refreshed first when it is near expiry. A rotated session is
- * persisted before any waiter resumes, so a later reader never sees the spent token.
- */
-function freshAuthSession(
-  db: AppDrizzleDb,
-  service: SyncServiceConfig,
-  auth: SyncAuthSession,
-  now: number,
-  force = false,
-): Promise<AuthResult<SyncAuthSession>> {
-  const inFlight = refreshes.get(db);
-  if (inFlight?.token === auth.refreshToken) return inFlight.result;
-  const attempt = force
-    ? refreshAuthSession(authConfig(service), auth)
-    : ensureFreshAuthSession(authConfig(service), auth);
-  const refresh = attempt
-    .then((fresh): AuthResult<SyncAuthSession> => {
-      const current = readAuthSession(db);
-      // Local sql.js operations can interleave. Never reinstate a signed-out
-      // session, overwrite another sign-in, or expire its credentials.
-      if (current?.refreshToken !== auth.refreshToken || current.userId !== auth.userId) {
-        return { ok: false, code: 'unreachable', message: 'The sync session changed. Try again.' };
-      }
-      if (!fresh.ok) return fresh;
-      if (fresh.value === auth) return { ok: true, value: current };
-      const rotated = { ...fresh.value, uploadLocalData: current.uploadLocalData };
-      writeAuthSession(db, rotated, now);
-      return { ok: true, value: rotated };
-    })
-    .finally(() => {
-      if (refreshes.get(db)?.result === refresh) refreshes.delete(db);
-    });
-  refreshes.set(db, { token: auth.refreshToken, result: refresh });
-  return refresh;
-}
-
-/**
- * The one token-bearing answer a caller may receive (#504): the current access token for
- * the web gateway, refreshed first when near expiry, the rotated session persisted here.
- * Signed out, unconfigured or a refused refresh answer `null`, and the caller stays on
- * the direct path. A refused refresh never signs the user out here: the next sync pass
- * owns that decision and the message the user sees. The native host denies delivery at
- * the procedure boundary.
+ * The one token-bearing answer a caller may receive (#504), in the legacy shape: the
+ * current access token for the web gateway, refreshed first when near expiry, the
+ * rotated session persisted here. Every reason it is absent — signed out, unconfigured,
+ * a refused refresh — answers `null` and the caller stays on the direct path.
+ * `readGatewaySession` is the typed form for a caller that must tell those apart.
  */
 export async function readGatewayAccess(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
   now = Date.now(),
 ): Promise<{ readonly accessToken: string } | null> {
-  const service = effectiveConfig(config);
-  if (service === null) return null;
-  const auth = readAuthSession(db);
-  if (auth === undefined || getSyncSession(db) === undefined) return null;
-  const fresh = await freshAuthSession(db, service, auth, now);
-  if (!fresh.ok || fresh.value.expiresAt <= (service.now ?? Date.now)()) return null;
-  return { accessToken: fresh.value.accessToken };
+  const outcome = await readGatewaySession(db, config, now);
+  return outcome.kind === 'token' ? { accessToken: outcome.accessToken } : null;
 }
 
 function isUnauthorized(result: unknown): boolean {
@@ -301,7 +214,11 @@ function toError(error: unknown): Error {
 function expireSession(db: AppDrizzleDb): SyncRunOutcome {
   clearAuthSession(db);
   clearSyncSession(db);
-  return { kind: 'signed-out', message: 'Your sync session expired. Sign in again.' };
+  return {
+    kind: 'signed-out',
+    reason: 'session-expired',
+    message: 'Your sync session expired. Sign in again.',
+  };
 }
 
 export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOverview {
@@ -445,7 +362,7 @@ export async function runSyncPass(
   const auth = readAuthSession(db);
   const session = getSyncSession(db);
   if (auth === undefined || session === undefined) {
-    return { kind: 'signed-out', message: 'Not signed in.' };
+    return { kind: 'signed-out', reason: 'signed-out', message: 'Not signed in.' };
   }
 
   const fresh = await freshAuthSession(db, service, auth, now);
@@ -556,7 +473,7 @@ export async function restoreSyncAfterGenerationStop(
   const auth = readAuthSession(db);
   const session = getSyncSession(db);
   if (auth === undefined || session === undefined) {
-    return { kind: 'signed-out', message: 'Not signed in.' };
+    return { kind: 'signed-out', reason: 'signed-out', message: 'Not signed in.' };
   }
   const state = readSyncState(db, session.accountId);
   const accepted = { ...session, expectedGeneration: state.generation };
