@@ -24,7 +24,7 @@ the edge.
 
 | Route             | Auth         | Purpose                                                                              |
 | ----------------- | ------------ | ------------------------------------------------------------------------------------ |
-| `GET /health`     | none         | Deploy/uptime check: `{ status, authConfigured, allowlistedHosts, budgetRemaining }` |
+| `GET /health`     | `x-health-token` secret | Deploy/uptime check: `{ status, authConfigured, allowlistedHosts, budgetRemaining }` (404 when no secret is configured) |
 | `GET /fetch?url=` | Supabase JWT | Fetch one allowlisted HTTPS URL and stream the response back                         |
 | `OPTIONS *`       | none         | CORS preflight (the browser sends `Authorization`)                                   |
 
@@ -234,12 +234,17 @@ in the spec is the owner's decision. The steps, for then:
 3. Set the public project values:
    `npx wrangler secret put SUPABASE_URL` and
    `npx wrangler secret put SUPABASE_ANON_KEY`.
+   Also set the health secret: `npx wrangler secret put HEALTH_TOKEN`
+   (a long random value; `/health` 404s until it exists and 401s without a
+   matching `x-health-token` header).
 4. Set `GATEWAY_ORIGIN` to the website origin (not `*`) in `wrangler.jsonc`.
 5. `npx wrangler deploy`.
 6. Add the resulting Worker URL as `GATEWAY_URL` to the web build environment
    (Vite inlines `VITE_`/`SUPABASE_*`/`GATEWAY_URL`; see
    `apps/web/vite.config.ts`).
-7. Check `GET /health`, then one allowed URL with a real session token.
+7. Check `GET /health` with the token
+   (`curl -H "x-health-token: <value>" https://<worker>/health`), then one
+   allowed URL with a real session token.
 
 A takedown is a KV write, no deploy:
 `npx wrangler kv key put --binding GATEWAY_KV disabled-hosts '["api.example"]'`.

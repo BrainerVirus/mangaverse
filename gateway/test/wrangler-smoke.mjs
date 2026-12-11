@@ -22,6 +22,7 @@ const gatewayDir = new URL("..", import.meta.url).pathname;
 const port = 8791;
 const origin = `http://127.0.0.1:${port}`;
 const WRANGLER = ["--yes", "wrangler@4.172.1"];
+const HEALTH_TOKEN = "smoke-health-token";
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -35,7 +36,9 @@ async function waitForHealth(deadlineMs = 90_000) {
   const started = Date.now();
   while (Date.now() - started < deadlineMs) {
     try {
-      const response = await fetch(`${origin}/health`);
+      const response = await fetch(`${origin}/health`, {
+        headers: { "x-health-token": HEALTH_TOKEN },
+      });
       if (response.ok) return response;
     } catch {
       // not listening yet
@@ -88,6 +91,8 @@ async function main() {
       "--var",
       "SUPABASE_ANON_KEY:smoke-anon",
       "--var",
+      `HEALTH_TOKEN:${HEALTH_TOKEN}`,
+      "--var",
       "USER_RPM:1000",
       "--var",
       "HOST_RPM:1000",
@@ -127,10 +132,14 @@ async function main() {
       iss: `http://127.0.0.1:${stubPort}/auth/v1`,
     });
 
-    const health = await fetch(`${origin}/health`);
+    const health = await fetch(`${origin}/health`, {
+      headers: { "x-health-token": HEALTH_TOKEN },
+    });
     const healthBody = await health.json();
-    check("health is 200 without auth", health.status === 200);
+    check("health is 200 with the token", health.status === 200);
     check("health reports auth configured", healthBody.authConfigured === true);
+    const unauthHealth = await fetch(`${origin}/health`);
+    check("health without the token is 401", unauthHealth.status === 401);
 
     const noToken = await fetchThrough(undefined, "https://api.mangadex.org/manga");
     check("no token is 401", noToken.status === 401);

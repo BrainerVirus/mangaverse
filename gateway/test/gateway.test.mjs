@@ -26,9 +26,23 @@ function textOf(response) {
   return response.text();
 }
 
-test("GET /health needs no auth and reports configuration", async () => {
+test("GET /health fails closed without a configured token", async () => {
   const { gateway } = await createHarness({});
-  const response = await gateway.handle(healthRequest());
+  const response = await gateway.handle(healthRequest("anything"));
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "not_found" });
+});
+
+test("GET /health requires the configured token and reports configuration", async () => {
+  const { gateway } = await createHarness({ env: { HEALTH_TOKEN: "test-health-token" } });
+  const missing = await gateway.handle(healthRequest());
+  assert.equal(missing.status, 401);
+  assert.deepEqual(await missing.json(), { error: "unauthorized" });
+
+  const wrong = await gateway.handle(healthRequest("wrong-token"));
+  assert.equal(wrong.status, 401);
+
+  const response = await gateway.handle(healthRequest("test-health-token"));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   const body = await response.json();

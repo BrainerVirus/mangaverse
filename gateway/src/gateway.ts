@@ -43,6 +43,8 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv {
   readonly DAILY_BUDGET?: string;
   readonly GATEWAY_TIMEOUT_MS?: string;
   readonly GATEWAY_MAX_BYTES?: string;
+  /** Secret required on GET /health (`x-health-token` header). Unset fails closed (404). */
+  readonly HEALTH_TOKEN?: string;
 }
 
 export interface GatewayDeps {
@@ -76,7 +78,7 @@ function corsHeaders(env: GatewayEnv): Record<string, string> {
   return {
     'access-control-allow-origin': origin !== undefined && origin.length > 0 ? origin : '*',
     'access-control-allow-methods': 'GET, OPTIONS',
-    'access-control-allow-headers': 'authorization',
+    'access-control-allow-headers': 'authorization, x-health-token',
     'access-control-expose-headers': 'retry-after',
     // Browsers cap this (Chromium at 2 h); it saves a preflight only for a repeated URL.
     'access-control-max-age': '7200',
@@ -404,6 +406,16 @@ function passThrough(ctx: RequestContext, upstream: UpstreamResult): Response {
   });
 }
 
+/** Constant-time-ish equality for the health secret (length still leaks, as usual). */
+function tokenMatches(presented: string, expected: string): boolean {
+  if (presented.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < presented.length; i += 1) {
+    diff |= presented.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   const now = deps.now ?? (() => Date.now());
   // Bind the global: workerd's `fetch` rejects a call whose `this` is not the
@@ -525,13 +537,16 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   }
 
   async function handle(request: Request): Promise<Response> {
-    // Every invocation, preflights included, spends the Workers daily allowance.
-    limits.countRequest();
     const path = new URL(request.url).pathname;
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: cors });
-    }
     if (path === '/health') {
+      // Monitoring-only: requires the HEALTH_TOKEN secret so anonymous pings
+      // neither learn configuration nor spend the fetch budget. An unset
+      // secret fails closed as not_found; health never counts as a fetch.
+      const expected = env.HEALTH_TOKEN?.trim() ?? '';
+      if (expected.length === 0) return json({ error: 'not_found' }, 404, cors);
+      if (!tokenMatches(request.headers.get('x-health-token') ?? '', expected)) {
+        return json({ error: 'unauthorized' }, 401, cors);
+      }
       return json(
         {
           status: 'ok',
@@ -542,6 +557,11 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
         200,
         cors,
       );
+    }
+    // Every fetch invocation, preflights included, spends the Workers daily allowance.
+    limits.countRequest();
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors });
     }
     if (path === '/fetch') return handleFetch(request);
     return json({ error: 'not_found' }, 404, cors);

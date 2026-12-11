@@ -325,7 +325,7 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 | GW-079 | Authorization-header parsing is strict                                                | ok       | —    | `GW-JWT-21..24`                                        |
 | GW-080 | The not-invited cache expires after 30 s                                              | ok       | —    | `GW-JWT-26`                                            |
 | GW-081 | A removed signing key stops verifying after the JWKS TTL                              | fixed    | —    | `SEC-GW-1`; `GW-JWT-27`; commit #522                   |
-| GW-082 | `/health` is unauthenticated but exposes only budget/auth flag/count                  | ok       | —    | `GW-HTTP-01`                                           |
+| GW-082 | `/health` requires the `x-health-token` secret (404 unconfigured, 401 wrong/missing) and spends no fetch budget                                                           | ok       | —    | `GW-HTTP-01`                                           |
 | GW-083 | `/health` never echoes `SUPABASE_URL`                                                 | ok       | —    | `GW-HTTP-01`                                           |
 | GW-084 | CORS is not reflected from the request origin                                         | ok       | —    | `GW-HTTP-02`                                           |
 | GW-085 | CORS `*` carries no `allow-credentials`                                               | ok       | —    | `GW-HTTP-02`                                           |
@@ -340,7 +340,7 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 | GW-094 | A redirect carrying credentials is refused                                            | ok       | —    | `GW-HTTP-11`                                           |
 | GW-095 | A 3xx without Location is a 502, not a passthrough                                    | ok       | —    | `GW-HTTP-12`                                           |
 | GW-096 | The per-user limit keys on the verified `sub`, not a header                           | ok       | —    | `GW-HTTP-13`                                           |
-| GW-097 | Every request spends one shared daily unit; anonymous ones never a user's rate budget | ok       | —    | `GW-HTTP-14`                                           |
+| GW-097 | Every fetch request spends one shared daily unit; anonymous ones never a user's rate budget; gated `/health` spends none | ok       | —    | `GW-HTTP-14`                                           |
 | GW-098 | `Retry-After` is clamped to one hour                                                  | ok       | —    | `GW-HTTP-15`                                           |
 | GW-099 | Limit env values cannot be zero/negative/non-numeric                                  | ok       | —    | `GW-HTTP-16`                                           |
 | GW-100 | A malformed kill-switch JSON disables nothing and does not throw                      | ok       | —    | `GW-KV-01`                                             |
