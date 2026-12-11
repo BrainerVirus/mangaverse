@@ -603,9 +603,10 @@ describe('SearchPage searching and session surfaces', () => {
     expect(screen.queryByText('Provider search unavailable')).toBeNull();
     expect(screen.queryByText(/network is blocking/i)).toBeNull();
     expect(screen.queryByText(/0 results/)).toBeNull();
-    // Nothing provider-facing paints beside the prompt: no filter row, no grid.
+    // Provider surfaces are replaced; the library search that needs no account stays.
     expect(screen.queryByRole('region', { name: 'Providers' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Search results' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });

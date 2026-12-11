@@ -440,6 +440,8 @@ function SavedSearches({
 }
 
 interface SettledSearchNoticesProps {
+  readonly sessionPrompt: ProviderSessionFailure | undefined;
+  readonly onSignIn: (() => void) | undefined;
   readonly hasQuery: boolean;
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
@@ -453,11 +455,13 @@ interface SettledSearchNoticesProps {
 }
 
 /**
- * The one surface above the filters that a failed provider earns: the inline
- * notice (results still visible) or the unavailable card (nothing found), and the
- * DNS suggestion rides along.
+ * The one surface above the filters that a failed provider earns: the sign-in
+ * prompt takes precedence, then the inline notice (results still visible) or the
+ * unavailable card (nothing found), and the DNS suggestion rides along.
  */
 function SettledSearchNotices({
+  sessionPrompt,
+  onSignIn,
   hasQuery,
   pendingStatuses,
   failedStatuses,
@@ -467,6 +471,11 @@ function SettledSearchNotices({
   onCopyDetails,
   renderCheckConnection,
 }: SettledSearchNoticesProps) {
+  // Local results stay: the prompt replaces what no session can reach, not the
+  // library search that needs no account.
+  if (sessionPrompt !== undefined && onSignIn !== undefined) {
+    return <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />;
+  }
   const providerFailed = hasQuery && failedStatuses.length > 0 && pendingStatuses.length === 0;
   if (!providerFailed) return null;
 
@@ -491,6 +500,8 @@ interface SettledSearchProps {
   readonly hasQuery: boolean;
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly sessionPrompt: ProviderSessionFailure | undefined;
+  readonly onSignIn: (() => void) | undefined;
   readonly onViewStateChange: (next: SearchViewState) => void;
   readonly onOpenManga: (mangaId: MangaId) => void;
   readonly onBrowseProviders: (() => void) | undefined;
@@ -511,6 +522,8 @@ function SettledSearch({
   hasQuery,
   pendingStatuses,
   failedStatuses,
+  sessionPrompt,
+  onSignIn,
   onViewStateChange,
   onOpenManga,
   onBrowseProviders,
@@ -533,6 +546,8 @@ function SettledSearch({
   return (
     <>
       <SettledSearchNotices
+        sessionPrompt={sessionPrompt}
+        onSignIn={onSignIn}
         hasQuery={hasQuery}
         pendingStatuses={pendingStatuses}
         failedStatuses={failedStatuses}
@@ -675,8 +690,13 @@ export function SearchPage({
   const filters = viewState.filters ?? {};
   const hasQuery = viewState.query.trim().length > 0;
   const resultCount = results.length;
+  const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
-  const { pendingStatuses, failedStatuses, showCount } = deriveSearchStatuses({
+  const {
+    pendingStatuses,
+    failedStatuses,
+    showCount: providerShowCount,
+  } = deriveSearchStatuses({
     providerStatuses,
     isProviderPending,
     isProviderError,
@@ -685,7 +705,9 @@ export function SearchPage({
     isError,
     isLoading,
   });
-  const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
+  // With a prompt no provider can answer, so a count would only contradict the
+  // sign-in ask.
+  const showCount = providerShowCount && !sessionGated;
 
   return (
     <PageContainer>
@@ -716,50 +738,46 @@ export function SearchPage({
           />
         </div>
 
-        {sessionGated ? (
-          <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
-        ) : (
-          <>
-            <SavedSearches
-              savedSearches={savedSearches}
-              canSave={hasQuery}
-              onSave={onSaveSearch}
-              onApply={onApplySavedSearch}
-              onDelete={onDeleteSavedSearch}
-            />
+        <SavedSearches
+          savedSearches={savedSearches}
+          canSave={hasQuery}
+          onSave={onSaveSearch}
+          onApply={onApplySavedSearch}
+          onDelete={onDeleteSavedSearch}
+        />
 
-            {/* Only a query has results to wait for; an empty one shows nothing to replace. */}
-            {isLoading && hasQuery ? <LoadingState type="grid" /> : null}
+        {/* Only a query has results to wait for; an empty one shows nothing to replace. */}
+        {isLoading && hasQuery ? <LoadingState type="grid" /> : null}
 
-            {isError ? (
-              <ErrorState
-                title="Could not load search"
-                message="Local data failed to load. Try again in a moment."
-                {...(onRetry !== undefined ? { onRetry } : {})}
-              />
-            ) : null}
+        {isError ? (
+          <ErrorState
+            title="Could not load search"
+            message="Local data failed to load. Try again in a moment."
+            {...(onRetry !== undefined ? { onRetry } : {})}
+          />
+        ) : null}
 
-            {!isLoading && !isError ? (
-              <SettledSearch
-                providers={providers}
-                filters={filters}
-                explicitContent={explicitContent}
-                hasQuery={hasQuery}
-                pendingStatuses={pendingStatuses}
-                failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
-                onViewStateChange={onViewStateChange}
-                onOpenManga={onOpenManga}
-                onBrowseProviders={onBrowseProviders}
-                onRetryProvider={onRetryProvider}
-                onCopyDetails={onCopyDetails}
-                renderCheckConnection={renderCheckConnection}
-                dnsSuggestion={dnsSuggestion}
-                viewState={viewState}
-                data={data}
-              />
-            ) : null}
-          </>
-        )}
+        {!isLoading && !isError ? (
+          <SettledSearch
+            providers={providers}
+            filters={filters}
+            explicitContent={explicitContent}
+            hasQuery={hasQuery}
+            pendingStatuses={pendingStatuses}
+            failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
+            sessionPrompt={sessionPrompt}
+            onSignIn={onSignIn}
+            onViewStateChange={onViewStateChange}
+            onOpenManga={onOpenManga}
+            onBrowseProviders={onBrowseProviders}
+            onRetryProvider={onRetryProvider}
+            onCopyDetails={onCopyDetails}
+            renderCheckConnection={renderCheckConnection}
+            dnsSuggestion={dnsSuggestion}
+            viewState={viewState}
+            data={data}
+          />
+        ) : null}
       </section>
     </PageContainer>
   );
