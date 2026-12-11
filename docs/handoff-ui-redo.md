@@ -15,14 +15,19 @@ The working session was stopped on purpose at owner's request. Exact state at st
   the table). Main tip at stop: `c064674f`.
 - **Still open, in merge order**:
   1. **PR #571** `fix/web-account-gate` @ `566de200` — gate stack tip. CI at stop:
-     12/13 green, E2E 8/8 red only on `web-offline.spec.ts` signed-out flows (alignment
+     12/13 green, E2E 8/8 red on `web-offline.spec.ts` signed-out flows (alignment
      worker was dispatched). Delta verifier was told to stop+report; check
-     `workit pr status --pr 571` for its verdict before merging.
+     `workit pr status --pr 571` for its verdict before merging. Interim delta
+     finding (no verdict recorded): tree identity vs verified slices is met, but
+     exact-SHA CI E2E 8/8 is red — 10× `web-offline` (alignment in flight) plus
+     3× `challenge-smoke:305` (`calls.count > callsAfterSignOut` on signed-out
+     deep-link sign-in 403) — reproduce locally before calling either a flake.
   2. **PR #568** `fix/discover-redesign` @ `c0755de1` — delta verifier told to
      stop+report; check status/verdict, then merge (rebase over #571 if needed).
-  3. **PR #575** `fix/otp-email-template` @ `b6057145` — verifier told to stop+report;
-     merge after verdict + CI. Hosted application is still the manual dashboard paste
-     described in §5 (not done yet).
+  3. **PR #575** `fix/otp-email-template` @ `b6057145` — verified live
+     (`mxjctisn`, accepted); CI was still running at stop — merge after it goes
+     green. Hosted application is still the manual dashboard paste described in
+     §5 (not done yet).
   4. **PR #574** (this document) — merge when its CI is green.
   5. **PR #573** dependabot esbuild — unrelated, handle normally.
 - **First commands in the new session**: `workit pr status --pr 571`,
