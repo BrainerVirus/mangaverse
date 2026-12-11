@@ -22,11 +22,11 @@ the edge.
 
 ## Routes
 
-| Route             | Auth         | Purpose                                                                              |
-| ----------------- | ------------ | ------------------------------------------------------------------------------------ |
+| Route             | Auth                    | Purpose                                                                                                                 |
+| ----------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `GET /health`     | `x-health-token` secret | Deploy/uptime check: `{ status, authConfigured, allowlistedHosts, budgetRemaining }` (404 when no secret is configured) |
-| `GET /fetch?url=` | Supabase JWT | Fetch one allowlisted HTTPS URL and stream the response back                         |
-| `OPTIONS *`       | none         | CORS preflight (the browser sends `Authorization`)                                   |
+| `GET /fetch?url=` | Supabase JWT            | Fetch one allowlisted HTTPS URL and stream the response back                                                            |
+| `OPTIONS *`       | none                    | CORS preflight (the browser sends `Authorization`)                                                                      |
 
 `/fetch` responses pass the upstream status (2xx–4xx) and the safe headers
 (`content-type`, `content-length`, `cache-control`, `etag`, `last-modified`).
