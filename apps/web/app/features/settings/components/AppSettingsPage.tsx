@@ -1,5 +1,7 @@
 import { type ReactNode } from 'react';
 import {
+  DividedList,
+  DividedRow,
   ErrorState,
   Input,
   Label,
@@ -65,8 +67,8 @@ function SettingToggleRow({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex flex-col gap-1">
+    <DividedRow className="items-start">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Label htmlFor={id} className="text-sm font-medium">
           {label}
         </Label>
@@ -82,7 +84,7 @@ function SettingToggleRow({
         aria-describedby={`${id}-description`}
         onCheckedChange={onCheckedChange}
       />
-    </div>
+    </DividedRow>
   );
 }
 
@@ -226,7 +228,7 @@ export function AppSettingsPage({
   if (isLoading) {
     return (
       <PageContainer variant="read">
-        <section aria-label="App settings" className="flex flex-col gap-6">
+        <section aria-label="App settings" className="flex flex-col gap-4">
           <PageHeader {...APP_SETTINGS_HEADER} />
           <LoadingState type="sections" count={4} />
         </section>
@@ -257,14 +259,14 @@ export function AppSettingsPage({
 
   return (
     <PageContainer variant="read">
-      <section aria-label="App settings" className="flex flex-col gap-6">
+      <section aria-label="App settings" className="flex flex-col gap-4">
         <PageHeader {...APP_SETTINGS_HEADER} />
 
         <SettingsSection
           title="Appearance"
           description="Adjust motion and transparency across the app."
         >
-          <div className="flex flex-col gap-4">
+          <DividedList>
             <SettingToggleRow
               id="reduce-motion"
               label="Motion"
@@ -281,14 +283,14 @@ export function AppSettingsPage({
               checked={settings.reduceTransparency}
               onCheckedChange={(reduceTransparency) => commit({ reduceTransparency })}
             />
-          </div>
+          </DividedList>
         </SettingsSection>
 
         <SettingsSection
           title="Content"
           description="Control what the app shows in search, browse, and recommendations."
         >
-          <div className="flex flex-col gap-4">
+          <DividedList>
             <SettingToggleRow
               id="explicit-content"
               label="Explicit content"
@@ -303,7 +305,7 @@ export function AppSettingsPage({
               checked={settings.showProviderErrors}
               onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}
             />
-          </div>
+          </DividedList>
         </SettingsSection>
 
         {syncSection ?? null}
@@ -347,8 +349,8 @@ export function AppSettingsPage({
           title="Localization"
           description="Preferred languages and locale for content discovery."
         >
-          <div className="grid gap-4">
-            <div className="grid gap-2">
+          <DividedList>
+            <DividedRow layout="form">
               <Label htmlFor="preferred-languages">Preferred languages</Label>
               <PreferredLanguagesField
                 languages={settings.preferredLanguages}
@@ -358,9 +360,9 @@ export function AppSettingsPage({
               <p className="text-sm text-muted-foreground">
                 Comma-separated ISO language codes used when ranking search and browse results.
               </p>
-            </div>
+            </DividedRow>
 
-            <div className="grid gap-2">
+            <DividedRow layout="form">
               <Label htmlFor="locale">Locale</Label>
               <Select value={settings.locale} onValueChange={(value) => commit({ locale: value })}>
                 <SelectTrigger id="locale" aria-label="Locale">
@@ -376,8 +378,8 @@ export function AppSettingsPage({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
-          </div>
+            </DividedRow>
+          </DividedList>
         </SettingsSection>
       </section>
     </PageContainer>

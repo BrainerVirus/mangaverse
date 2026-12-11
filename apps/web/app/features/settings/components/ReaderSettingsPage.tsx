@@ -1,5 +1,7 @@
 import {
   Button,
+  DividedList,
+  DividedRow,
   ErrorState,
   Input,
   Label,
@@ -488,7 +490,7 @@ export function ReaderSettingsPage({
   if (isLoading) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Reader settings" className="flex flex-col gap-6">
+        <section aria-label="Reader settings" className="flex flex-col gap-4">
           {header}
           <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
           <LoadingState type="sections" count={4} />
@@ -525,7 +527,7 @@ export function ReaderSettingsPage({
       : undefined;
   return (
     <PageContainer variant="read">
-      <section aria-label="Reader settings" className="flex flex-col gap-6">
+      <section aria-label="Reader settings" className="flex flex-col gap-4">
         {header}
         <ReaderSettingsNote titleScoped={titleScoped} chapterContext={chapterContext} />
         {SECTIONS.map(([section, description]) => (
@@ -535,12 +537,12 @@ export function ReaderSettingsPage({
             description={description}
             collapsed={section === 'Advanced'}
           >
-            <div className="grid gap-5">
+            <DividedList>
               {SETTING_KEYS.filter((key) => {
                 const meta = READER_SETTING_PRESENTATION[key];
                 return meta.section === section && (meta.scope === 'both' || titleScoped);
               }).map((key) => (
-                <div key={key} className="grid gap-2">
+                <DividedRow key={key} layout="form">
                   <SettingControl
                     setting={key}
                     settings={settings}
@@ -562,9 +564,9 @@ export function ReaderSettingsPage({
                       effective={effectiveDisplay(key, settings, presentation, reducedMotion)}
                     />
                   ) : null}
-                </div>
+                </DividedRow>
               ))}
-            </div>
+            </DividedList>
           </SettingsSection>
         ))}
       </section>
