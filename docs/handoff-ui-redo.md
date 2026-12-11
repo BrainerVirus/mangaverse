@@ -1,5 +1,38 @@
 # Handoff — full UI/UX redo (2026-12-11)
 
+## Session stop — 2026-12-11 (read this first)
+
+The working session was stopped on purpose at owner's request. Exact state at stop:
+
+- **All local processes stopped**: production server (port 5319 free) and both cloudflared
+  tunnels terminated. No tunnel URL is live. `.output` on disk is the round-3 build
+  (pre-gate); rebuild before serving again (§4).
+- **Test account deleted**: `manga-owner-test-mxjc7ll4d906d8e6@yopmail.com` removed and
+  verified (hosted invitees back to exactly 1: the owner account, status `invited`,
+  marker present, never signed in via UI). The owner tested with it successfully on
+  2026-12-11 (sign-in, Discover, reader all loaded) before deletion.
+- **Merged since the table below was written**: nothing after #568/#569 (both already in
+  the table). Main tip at stop: `c064674f`.
+- **Still open, in merge order**:
+  1. **PR #571** `fix/web-account-gate` @ `566de200` — gate stack tip. CI at stop:
+     12/13 green, E2E 8/8 red only on `web-offline.spec.ts` signed-out flows (alignment
+     worker was dispatched). Delta verifier was told to stop+report; check
+     `workit pr status --pr 571` for its verdict before merging.
+  2. **PR #568** `fix/discover-redesign` @ `c0755de1` — delta verifier told to
+     stop+report; check status/verdict, then merge (rebase over #571 if needed).
+  3. **PR #575** `fix/otp-email-template` @ `b6057145` — verifier told to stop+report;
+     merge after verdict + CI. Hosted application is still the manual dashboard paste
+     described in §5 (not done yet).
+  4. **PR #574** (this document) — merge when its CI is green.
+  5. **PR #573** dependabot esbuild — unrelated, handle normally.
+- **First commands in the new session**: `workit pr status --pr 571`,
+  `workit pr status --pr 568`, `workit pr status --pr 575`, then
+  `workit fanout status --name mobile-web-gate` and `--name mobile-ux-round3`.
+  Verdicts recorded after the stop may exist in the ledger even if their reports
+  never reached the old session.
+
+---
+
 Owner verdict after the round-3 retest tunnel: **function works, UI/UX is not acceptable.**
 Verbatim complaints: "the components, surfaces, spacing, card sizes — almost all is trash."
 Direction: **a full redo of the UI**, built on our glass system, with the character of
