@@ -139,6 +139,9 @@ interface AccountGateRouting {
  */
 function routeAccountGate(state: AccountGateRouting): void {
   if (state.blocked) {
+    // A sign-out (or an expired session) ends the previous hand-off: the next
+    // sign-in at `/` must reach its preserved destination again.
+    state.leftLandingRef.current = false;
     // The landing is already on screen; sending the visitor to `/` from `/` would
     // only loop, and a stale match must not overwrite the preserved path with `/`
     // while the index route of a just-issued redirect is still loading.

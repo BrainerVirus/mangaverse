@@ -178,6 +178,28 @@ describe('OnboardingGate', () => {
       expect(navigate).toHaveBeenCalledWith({ to: '/search', replace: true });
     });
 
+    it('honours the preserved destination again after a sign-out and a second sign-in', () => {
+      pathname = '/';
+      signedIn = true;
+      onboardingState = finishedState;
+      const renderEntry = () =>
+        render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      renderEntry();
+      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+
+      navigate.mockClear();
+      signedIn = false;
+      search = { signIn: true, redirect: '/settings/app' };
+      renderEntry();
+      expect(navigate).not.toHaveBeenCalled();
+
+      navigate.mockClear();
+      signedIn = true;
+      renderEntry();
+      expect(navigate).toHaveBeenCalledWith({ to: '/settings/app', replace: true });
+    });
+
     it('ignores an unsafe preserved destination', () => {
       pathname = '/';
       signedIn = true;
