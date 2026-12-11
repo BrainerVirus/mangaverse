@@ -149,7 +149,7 @@ async function signIn(page: Page): Promise<void> {
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
-test('Given a signed-out device, When the invite is accepted and uploaded, Then Settings shows the synced account and sign-out keeps the library', async ({
+test('Given a signed-out device, When the invite is accepted from the landing and uploaded, Then Settings shows the synced account and a later sign-in keeps the library', async ({
   page,
   localQuickOnboarding,
   mockMangaDex,
@@ -157,13 +157,24 @@ test('Given a signed-out device, When the invite is accepted and uploaded, Then 
   const supabase = await fakeSupabase(page);
   await addOneTitle(page);
 
+  // The gate keeps every app route behind a signed-in session, so signing out is the
+  // signed-out entry: it hands /settings/app to the landing with the path preserved.
   await page.goto('/settings/app');
   await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      url.searchParams.get('signIn') === 'true' &&
+      url.searchParams.get('redirect') === '/settings/app',
+    { timeout: 30_000 },
+  );
   await expect(page.getByText(/Sync is invite-only/)).toBeVisible();
   await signIn(page);
 
+  // The preserved redirect returned to the settings page after the upload.
   const section = page.getByRole('region', { name: 'App settings' });
-  await expect(section.getByText(EMAIL)).toBeVisible();
+  await expect(section.getByText(EMAIL)).toBeVisible({ timeout: 30_000 });
   await expect(section.getByText('Last synced')).toBeVisible();
   await expect(section.getByText('Just now')).toBeVisible();
   await expect(section.getByText('Nothing waiting')).toBeVisible();
@@ -176,6 +187,8 @@ test('Given a signed-out device, When the invite is accepted and uploaded, Then 
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByText(/Sync is invite-only/)).toBeVisible();
 
+  // Signing back in proves the local library survived the sign-out.
+  await signIn(page);
   await waitForPingQuiet(page);
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
@@ -191,8 +204,14 @@ test('Given a synced account, When Delete my sync data is confirmed, Then the se
   await addOneTitle(page);
 
   await page.goto('/settings/app');
+  // The fixture's session must end first so the sync flow signs in through the gate.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/' && url.searchParams.get('redirect') === '/settings/app',
+    { timeout: 30_000 },
+  );
   await signIn(page);
-  await expect(page.getByText(EMAIL)).toBeVisible();
+  await expect(page.getByText(EMAIL)).toBeVisible({ timeout: 30_000 });
 
   await page.getByRole('button', { name: 'Delete my sync data…' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Delete my sync data?' });

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { signInOnLanding, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -65,10 +65,24 @@ async function shellGeometry(page: Page): Promise<ShellGeometry> {
   });
 }
 
-test('Given a fresh iPhone at /onboarding, Then the bar is flush, the offset matches, the notice is readable and scrolls away, and the footer clears the bar', async ({
+test('Given a fresh iPhone, When a signed-out visitor opens /library, Then the gate lands on the landing sign-in and, signed in, the onboarding bar, notice and footer keep their invariants', async ({
   page,
 }, testInfo) => {
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  // The gate paints no app content for a signed-out deep link: the visitor gets the
+  // landing, with the path kept for after sign-in.
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      url.searchParams.get('signIn') === 'true' &&
+      url.searchParams.get('redirect') === '/library',
+    { timeout: 30_000 },
+  );
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
+
+  // Signed in through the real form, the gate lands an unfinished profile on setup.
+  await signInOnLanding(page);
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
 
   const alert = page.locator('[data-alert]').filter({ hasText: 'Add MangaVerse' });
@@ -162,7 +176,7 @@ test('Given a fresh iPhone at /onboarding, Then the bar is flush, the offset mat
 test('Given an iPhone install banner, Then it is a flush compact strip and its Home Screen sheet has three plain steps', async ({
   page,
 }, testInfo) => {
-  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await signInOnLanding(page);
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
 
   const banner = page.locator('[data-alert]').filter({ hasText: 'Add MangaVerse' });
@@ -298,7 +312,7 @@ test.describe('desktop notice control', () => {
   test('Given a wide viewport, Then the install notice stays a rounded sticky card', async ({
     page,
   }) => {
-    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await signInOnLanding(page);
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
 
     const banner = page.locator('[data-alert]').filter({ hasText: 'Add MangaVerse' });
