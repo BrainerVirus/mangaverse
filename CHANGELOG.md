@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- signing in on several devices or tabs no longer breaks provider loading on the others.
 - the quick search palette no longer reappears after the window changes size.
 - a theme change made while the app is still loading now saves reliably instead of being forgotten when loading finishes.
 - closing the mobile More menu no longer flashes back open for a moment.

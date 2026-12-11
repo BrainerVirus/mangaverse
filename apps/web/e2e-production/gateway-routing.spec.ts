@@ -626,6 +626,66 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
   });
 
   /**
+   * A token the page still believes valid can be refused: another tab rotated the
+   * session, or the server expired it. The recovery is one forced lookup and one
+   * retry. This pins the failure side — when the lookup cannot produce a different
+   * token, the rail ends typed-expired instead of spending refresh after refresh.
+   */
+  test('Given a signed-in iPhone whose gateway keeps refusing the token, When Discover needs it, Then each rail is refused once with no refresh loop and the session stays', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { browser, page } = await webkitPhone(playwright, baseURL);
+    try {
+      const refreshes = await fakeSupabase(page);
+      const gateway = await stubGateway(page);
+      await page.route(
+        (url) => url.hostname === GATEWAY_HOST,
+        async (route) => {
+          if (route.request().method() === 'OPTIONS') {
+            return route.fulfill({ status: 204, headers: CORS });
+          }
+          const url = new URL(route.request().url());
+          gateway.push({
+            method: route.request().method(),
+            target: url.searchParams.get('url'),
+            authorization: route.request().headers().authorization ?? null,
+          });
+          return json(route, { error: 'invalid_token' }, 401);
+        },
+      );
+      const direct = await refuseMangaDexDirect(page);
+      await onboardWithoutProvider(page);
+      await signIn(page);
+      await expectFallbackHost(page);
+
+      await openDiscover(page);
+      await expect(errorRails(page).first()).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(3_000);
+
+      const settled = gateway.length;
+      const perTarget = new Map<string, number>();
+      for (const call of gateway) {
+        if (call.target === null || !direct.has(call.target)) continue;
+        perTarget.set(call.target, (perTarget.get(call.target) ?? 0) + 1);
+      }
+      expect(perTarget.size).toBeGreaterThan(0);
+      // One gateway attempt per refused target: no retry loop after the typed outcome.
+      expect([...perTarget.values()].every((count) => count === 1)).toBe(true);
+      expect(gateway.length).toBe(settled);
+      // The refused token was re-read, not refreshed in a loop.
+      expect(refreshes).toEqual([]);
+
+      // The session is kept: the outcome is surfaced, never a silent sign-out.
+      await page.goto('/settings/app');
+      await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  /**
    * Safari restores several tabs after the token has expired, and each one refreshes on
    * boot. This tab's gateway refresh is held until another tab has rotated the session;
    * the holder then refuses to overwrite the newer session and answered "signed out",

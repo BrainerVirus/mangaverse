@@ -3,6 +3,8 @@ import {
   isProviderDomainPattern,
   ok,
   providerDomainsAllowHost,
+  createAppError,
+  type AppError,
   type AppResult,
   type ConnectionProbeResult,
 } from '@app/shared';
@@ -58,6 +60,67 @@ const approvedForWebProviders = new Set<string>();
 interface GatewayAccess {
   readonly config: WebGatewayConfig;
   readonly accessToken: string;
+}
+
+/**
+ * The token source may take a hint that the token it last answered was refused. The
+ * session holder then looks again (and forces a refresh where it can) instead of
+ * handing back the same value; a source declared `()` ignores the argument harmlessly.
+ */
+type GatewayTokenSource = (options?: {
+  readonly refusedToken?: string;
+}) => string | undefined | Promise<string | undefined>;
+
+/**
+ * The gateway refused the session token. It is a typed code the UI can branch on to
+ * offer sign-in, distinct from a provider network failure, and it is never retried:
+ * the request here already spent its one refresh.
+ */
+function gatewaySessionExpired(): AppError {
+  return createAppError({
+    code: 'platform.session-expired',
+    message: 'Your sync session expired. Sign in again.',
+    retryable: false,
+  });
+}
+
+/**
+ * One gateway request, with the 401 recovery (#504 round 2). A token the page still
+ * believes valid can be refused because the session expired server-side or another tab
+ * rotated it. Ask the token source once for a replacement of exactly that token and
+ * retry once: success serves content, and a second 401 (or the same/no token) ends as
+ * the typed session-expired failure, never another round.
+ */
+type GatewayAttempt =
+  | { readonly kind: 'response'; readonly response: Response }
+  | { readonly kind: 'expired' };
+
+async function gatewayAttempt(
+  config: WebGatewayConfig,
+  input: { readonly targetUrl: string; readonly accessToken: string; readonly init?: RequestInit },
+  fetchImpl: typeof fetch,
+): Promise<GatewayAttempt> {
+  const send = (accessToken: string) =>
+    fetchThroughGateway(config, {
+      targetUrl: input.targetUrl,
+      accessToken,
+      fetchImpl,
+      ...(input.init === undefined ? {} : { init: input.init }),
+    });
+  const first = await send(input.accessToken);
+  if (first.status !== 401) return { kind: 'response', response: first };
+  if (first.body !== null) await first.body.cancel().catch(() => undefined);
+  const source = config.getAccessToken as GatewayTokenSource;
+  const replacement = await Promise.resolve()
+    .then(() => source({ refusedToken: input.accessToken }))
+    .catch(() => undefined);
+  if (replacement === undefined || replacement.length === 0 || replacement === input.accessToken) {
+    return { kind: 'expired' };
+  }
+  const second = await send(replacement);
+  if (second.status !== 401) return { kind: 'response', response: second };
+  if (second.body !== null) await second.body.cancel().catch(() => undefined);
+  return { kind: 'expired' };
 }
 
 function normalizeProviderId(providerId: string): string {
@@ -258,13 +321,18 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   ): Promise<AppResult<PlatformProviderResponse>> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
-    return fetchThroughGateway(access.config, {
-      targetUrl: input.url,
-      accessToken: access.accessToken,
-      fetchImpl: sharedFetch,
-      init: { signal: controller.signal },
-    })
-      .then(async (response): Promise<AppResult<PlatformProviderResponse>> => {
+    return gatewayAttempt(
+      access.config,
+      {
+        targetUrl: input.url,
+        accessToken: access.accessToken,
+        init: { signal: controller.signal },
+      },
+      sharedFetch,
+    )
+      .then(async (attempt): Promise<AppResult<PlatformProviderResponse>> => {
+        if (attempt.kind === 'expired') return err(gatewaySessionExpired());
+        const response = attempt.response;
         const bodyText = await response.text();
         const headers: Record<string, string> = {};
         response.headers.forEach((value, name) => {
@@ -290,13 +358,16 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   ): Promise<PlatformNetworkFetchResult | undefined> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
-    return fetchThroughGateway(access.config, {
-      targetUrl: url,
-      accessToken: access.accessToken,
-      fetchImpl: sharedFetch,
-      init: { signal: controller.signal },
-    })
-      .then(async (response): Promise<PlatformNetworkFetchResult | undefined> => {
+    return gatewayAttempt(
+      access.config,
+      { targetUrl: url, accessToken: access.accessToken, init: { signal: controller.signal } },
+      sharedFetch,
+    )
+      .then(async (attempt): Promise<PlatformNetworkFetchResult | undefined> => {
+        // An image request has no error surface: an expired session means "no bytes",
+        // and the cover stays on whatever the direct path produced.
+        if (attempt.kind === 'expired') return undefined;
+        const response = attempt.response;
         if (!response.ok) return undefined;
         const data = await response.arrayBuffer();
         if (data.byteLength === 0) return undefined;
