@@ -8,12 +8,17 @@
       // `scripts/sync/*.mjs` are invoked by `run-tests.mjs` through child processes, which
       // knip cannot see; they are the sync test entry points. `scripts/perf/*.mjs` are
       // manual benchmark runners (the worker module is loaded by URL from the harness).
+      // `scripts/email/*` render the Supabase OTP email: the build script is run by hand and
+      // by package.json's `test`, and the TSX is imported only through esbuild.
       "entry": [
         "doctor.config.ts",
         "lint/team-conventions.cjs",
         "lint/*.test.mjs",
         "scripts/sync/*.mjs",
-        "scripts/perf/*.mjs"
+        "scripts/perf/*.mjs",
+        "scripts/email/build-otp-template.mjs",
+        "scripts/email/OtpEmail.tsx",
+        "scripts/email/template.test.mjs"
       ],
       // The shadcn CLI is driven by opencode.json (the MCP server command) and the
       // documented `pnpm dlx shadcn@latest ...` invocations, never imported.
