@@ -174,7 +174,10 @@ describe('theme routes', () => {
     await renderAt('/theme');
 
     await act(async () => {
-      buttonByText(container, 'Duplicate').click();
+      // Built-in order is not the subject: the manga themes now come first.
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Duplicate Minimal theme"]')!
+        .click();
     });
 
     await vi.waitFor(() => {

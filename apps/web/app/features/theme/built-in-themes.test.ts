@@ -94,7 +94,7 @@ describe('documented theme geometry matches the shipped presets', () => {
   const rows = new Map(
     [
       ...design.matchAll(
-        /^\| [^|]*\(`([a-z-]+)`[^|]*\) \| ([^|]+) \| ([^|]+) \| `([a-z]+)` \| ([^|]+) \|/gm,
+        /^\|[^|]*\(`([a-z-]+)`[^|]*\)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*`([a-z]+)`\s*\|\s*([^|]+?)\s*\|/gm,
       ),
     ].map((match) => [
       match[1]!,

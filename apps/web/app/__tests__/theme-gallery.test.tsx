@@ -96,7 +96,10 @@ describe('theme gallery', () => {
     const gallery = renderGallery();
 
     act(() => {
-      buttonByText(gallery.container, 'Duplicate').click();
+      // Built-in order is not the subject: the manga themes now come first.
+      gallery.container
+        .querySelector<HTMLButtonElement>('button[aria-label="Duplicate Minimal theme"]')!
+        .click();
     });
 
     expect(gallery.onDuplicatePreset).toHaveBeenCalledWith('default');
