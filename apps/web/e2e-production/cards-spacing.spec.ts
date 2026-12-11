@@ -35,10 +35,9 @@ const SURFACES = [
 
 /** The Advanced hub is rows, not headings: three tool links is its loaded signal. */
 async function waitForAdvancedHub(page: Page): Promise<void> {
-  await expect(page.getByRole('region', { name: 'Advanced', exact: true }).getByRole('link')).toHaveCount(
-    3,
-    { timeout: 30_000 },
-  );
+  await expect(
+    page.getByRole('region', { name: 'Advanced', exact: true }).getByRole('link'),
+  ).toHaveCount(3, { timeout: 30_000 });
 }
 
 /** The app theme is a stored preference, not the media query alone: flip the switch. */
@@ -226,7 +225,9 @@ test('Given App settings on a phone, Then the toggle groups are divided rows, no
   for (const title of ['Appearance', 'Content']) {
     const card = pageRegion
       .getByRole('heading', { name: title, exact: true })
-      .locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " bg-card ")][1]');
+      .locator(
+        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " bg-card ")][1]',
+      );
     await expect(card, `${title} is not in one section surface`).toHaveCount(1);
     const list = card.locator('ul');
     await expect(list, `${title} is not a divided list`).toHaveCount(1);
