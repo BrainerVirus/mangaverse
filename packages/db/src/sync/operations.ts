@@ -44,7 +44,6 @@ export {
   resolveSyncServiceConfig,
   type SyncServiceConfig,
   type SyncServiceEnv,
-  type GatewayAccessOutcome,
 } from './gateway-access.js';
 
 /** The signed-in state a Settings page renders. */
@@ -76,7 +75,7 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
  * (`session-expired` should offer sign-in; `signed-out` was never signed in on this
  * device). Kept beside `kind: 'signed-out'` so existing `kind` switches stay valid.
  */
-export type SyncSessionEnd = 'signed-out' | 'session-expired';
+type SyncSessionEnd = 'signed-out' | 'session-expired';
 
 export type SyncRunOutcome =
   | {
