@@ -336,7 +336,15 @@ test('Given the account gate, When a signed-out deep link is opened, Then only t
   // section (no sign-in prompt swallows a real outage any more).
   await signIn(page);
   await expect(page).toHaveURL(/\/discover$/, { timeout: 40_000 });
-  expect(calls.count).toBeGreaterThan(callsAfterSignOut);
+  // The URL flips before Discover mounts its queries; on slower profiles the
+  // first provider request lands after this line, so poll for it instead of
+  // sampling once. The invariant is unchanged: no request ever arrives = red.
+  await expect
+    .poll(() => calls.count, {
+      timeout: 40_000,
+      message: 'signed-in Discover must reach the provider at least once',
+    })
+    .toBeGreaterThan(callsAfterSignOut);
   const latestError = page.getByTestId('discover-section-latest-error');
   await expect(latestError).toBeVisible({ timeout: 40_000 });
   const errorCount = await page.locator('[data-testid$="-error"]').count();
