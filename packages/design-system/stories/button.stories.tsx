@@ -3,7 +3,6 @@ import { BookOpen, Download, Plus } from 'lucide-react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Button, buttonSizes, buttonVariants } from '../src/index.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';
-import { darkDestructiveContrastGap } from './a11y-known-gaps.js';
 import { keysOf } from './keys-of.js';
 
 const variants = keysOf(buttonVariants);
@@ -110,7 +109,6 @@ export const KeyboardFocus: Story = {
 export const Dark: Story = {
   ...Variants,
   globals: { theme: 'dark' },
-  parameters: darkDestructiveContrastGap,
 };
 
 /** The low-end glass profile: buttons carry no glass, so they must read the same. */
@@ -123,7 +121,6 @@ export const CheapGlass: Story = {
 export const SolidDark: Story = {
   ...Variants,
   globals: { theme: 'dark', glass: 'solid' },
-  parameters: darkDestructiveContrastGap,
 };
 
 /** With reduced motion on, the colour transition is the only motion and the end state is static. */

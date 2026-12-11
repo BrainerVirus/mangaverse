@@ -3,7 +3,6 @@ import { useId } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button, DividedList, DividedRow, SettingsSection, Switch } from '../src/index.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';
-import { darkDestructiveContrastGap } from './a11y-known-gaps.js';
 
 function ReadingRows() {
   // Several sections render these rows at once, so the label ids must stay unique per instance.
@@ -112,7 +111,6 @@ export const KeyboardToggle: Story = {
 export const Dark: Story = {
   ...Variants,
   globals: { theme: 'dark' },
-  parameters: darkDestructiveContrastGap,
 };
 
 /** Cheap glass profile: the card is opaque already, so nothing should change. */
@@ -125,7 +123,6 @@ export const CheapGlass: Story = {
 export const SolidDark: Story = {
   ...Variants,
   globals: { theme: 'dark', glass: 'solid' },
-  parameters: darkDestructiveContrastGap,
 };
 
 /** With reduced motion, a fold snaps to its end state: open after one activation. */
