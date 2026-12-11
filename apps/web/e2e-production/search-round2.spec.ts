@@ -8,7 +8,7 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import { clickContinue, fixturesDir, test, TINY_JPEG } from './helpers.js';
+import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './helpers.js';
 
 /**
  * Search and Discover on a phone, signed in and signed out (mobile audit round 2).
@@ -21,8 +21,8 @@ import { clickContinue, fixturesDir, test, TINY_JPEG } from './helpers.js';
  *
  * Signed in: the build points sync at a fake host, the sign-in runs through the app
  * with a substituted verify response, MangaDex refuses the direct request and the
- * fake gateway serves the recorded titles. Signed out: MangaDex refuses like its edge
- * does for a browser origin, and each failed section settles as one plain error.
+ * fake gateway serves the recorded titles. Signed out: the account gate keeps the
+ * landing and never renders Discover or Search, so no provider request can fire.
  */
 test.describe.configure({ timeout: 240_000 });
 
@@ -97,11 +97,6 @@ async function refuseMangaDex(context: BrowserContext): Promise<{ count: () => n
   return { count: () => count };
 }
 
-/** MangaDex answers every API call with the recorded search page. */
-async function serveMangaDex(context: BrowserContext): Promise<void> {
-  await context.route('**/api.mangadex.org/**', (route) => json(route, SEARCH_FIXTURE));
-}
-
 /** The minimal fake sync host for the app's own sign-in flow. */
 async function fakeSupabase(context: BrowserContext): Promise<void> {
   await context.route(
@@ -151,7 +146,9 @@ async function fakeGateway(context: BrowserContext): Promise<{ count: () => numb
   return { count: () => count };
 }
 
+/** The account gate signs in from the landing, then setup finishes without a provider. */
 async function finishOnboarding(page: Page): Promise<void> {
+  await signInOnLanding(page);
   await page.goto('/onboarding');
   await clickContinue(page);
   await clickContinue(page);
@@ -159,19 +156,6 @@ async function finishOnboarding(page: Page): Promise<void> {
   await clickContinue(page);
   await page.getByRole('button', { name: 'Finish without provider' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
-}
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/settings/app');
-  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
-  await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
-  await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: /^Upload to / }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
 /**
@@ -303,7 +287,6 @@ for (const engine of ENGINES) {
         const gateway = await fakeGateway(context);
         const page = await context.newPage();
         await finishOnboarding(page);
-        await signIn(page);
         const direct = await refuseMangaDex(context);
         await page.addInitScript(sampleFrames);
         await page.goto('/library');
@@ -355,7 +338,7 @@ for (const engine of ENGINES) {
       }
     });
 
-    test(`Given a signed-out profile and a refusing source, When Discover and Search idle, Then one sign-in prompt settles with no error card, refetch or navigation`, async ({
+    test(`Given a signed-out profile, When Discover and Search deep links load, Then the gate keeps the landing with no provider request, error card or navigation loop`, async ({
       browser,
       baseURL,
     }) => {
@@ -365,18 +348,21 @@ for (const engine of ENGINES) {
         const gateway = await fakeGateway(context);
         const requests = await refuseMangaDex(context);
         const page = await context.newPage();
-        await finishOnboarding(page);
         await page.addInitScript(sampleFrames);
         await page.goto('/discover');
-        const prompt = page.getByTestId('provider-sign-in-prompt');
-        await expect(prompt).toBeVisible({ timeout: 30_000 });
-        await expect(prompt).toContainText('Sign in to browse providers');
-        // The signed-out state is one prompt, never a rail of network error cards.
-        const errors = page.locator(
-          'section[aria-labelledby^="discover-section-"] [data-testid$="-error"]',
-        );
-        await expect(errors).toHaveCount(0);
+
+        // The gate turns the signed-out deep link away, preserving the destination.
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+          .toBe('/discover');
+        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+          timeout: 20_000,
+        });
+        await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+        // The gated page never renders: no provider browser, prompt or error row.
         await expect(page.getByRole('group', { name: 'Discover providers' })).toHaveCount(0);
+        await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
+        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
         await expect(
           page.getByText(/network is blocking|network or DNS may be blocking/i),
         ).toHaveCount(0);
@@ -391,22 +377,22 @@ for (const engine of ENGINES) {
         await page.waitForTimeout(4_000);
         expect(requests.count() - before).toBe(0);
         expect(navigations).toBe(0);
-        // Idle means not one repainted frame.
+        // Idle means not one repainted frame on the landing.
         expect((await frames(page)).length).toBe(framesBefore);
-        // No sampled frame ever carried a section error rail.
         expect((await frames(page)).filter((signature) => signature.includes('+error'))).toEqual(
           [],
         );
 
-        await openTab(page, 'Search');
-        const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
-        await searchbox.fill('kuro');
-        await expect(page.getByTestId('provider-sign-in-prompt')).toBeVisible({
-          timeout: 30_000,
-        });
+        // The same gate holds a signed-out Search deep link, with no search surface.
+        await page.goto('/search');
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+          .toBe('/search');
+        await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
+        await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
         await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
         await page.waitForTimeout(1_000);
-        // The tab change and the typed query's URL replace are this flow's own navigations.
+        await logFrames(`signed-out ${engine}`, await frames(page));
         navigations = 0;
         const searchBefore = requests.count();
         const searchFramesBefore = (await frames(page)).length;
@@ -414,20 +400,7 @@ for (const engine of ENGINES) {
         expect(requests.count() - searchBefore).toBe(0);
         expect(navigations).toBe(0);
         expect((await frames(page)).length).toBe(searchFramesBefore);
-        await logFrames(`signed-out ${engine}`, await frames(page));
-        const searchFrames = (await frames(page)).filter((signature) =>
-          signature.startsWith('search|'),
-        );
-        // The prompt is the settled state, and no failure card ever appears beside it.
-        const typedFrames = searchFrames.filter(
-          (signature) => field(signature, 'query') === 'kuro',
-        );
-        expect(typedFrames.length).toBeGreaterThan(0);
-        expect(field(typedFrames[typedFrames.length - 1] ?? '', 'signIn')).toBe('true');
-        expect(searchFrames.filter((signature) => field(signature, 'failure') === 'true')).toEqual(
-          [],
-        );
-        // Signed out never reaches the gateway.
+        // Signed out never reaches the gateway or a provider.
         expect(gateway.count()).toBe(0);
       } finally {
         await close();
@@ -441,9 +414,14 @@ for (const engine of ENGINES) {
       const { context, close } = await phoneContext(engine, browser, baseURL);
       try {
         await serveImages(context);
-        await serveMangaDex(context);
+        await fakeSupabase(context);
+        await fakeGateway(context);
         const page = await context.newPage();
+        // Provider titles need the account: the pages hold every provider read
+        // until the session resolves (discover-pending-gate), so the rapid-filter
+        // flow runs signed in and reaches sources through the gateway.
         await finishOnboarding(page);
+        await refuseMangaDex(context);
         await page.addInitScript(sampleFrames);
         await page.goto('/search');
         const searchbox = page.getByRole('searchbox', { name: 'Search manga' });

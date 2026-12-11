@@ -77,21 +77,23 @@ export function isSessionExpiredError(error: unknown): boolean {
 export interface SessionPromptInput {
   /** The stored account state; `undefined` until the local overview has read. */
   readonly signedIn: boolean | undefined;
-  /** A provider call actually refused (or a section settled on an error). */
-  readonly refused: boolean;
   /** The typed outcome found on a failure, when there was one. */
   readonly failure: ProviderSessionFailure | undefined;
 }
 
 /**
- * The prompt a surface shows: a typed failure always wins, and a web account
- * that refused every provider call while signed out is the signed-out prompt.
- * A signed-in account with a healthy session keeps the ordinary error row.
+ * The prompt a surface shows. A typed failure wins: the gateway answered for
+ * this account, so its copy is the true state (decision 78e75e0d). A resolved
+ * signed-out account is the prompt on its own: a web build that reaches
+ * providers only through the gateway cannot proxy a call without a session, so
+ * the pages hold every provider read until this answer and never let a refusal
+ * be the first signal (discover-pending-gate). A signed-in account with a
+ * healthy session keeps the ordinary error row.
  */
 export function resolveSessionPrompt(
   input: SessionPromptInput,
 ): ProviderSessionFailure | undefined {
   if (input.failure !== undefined) return input.failure;
-  if (input.refused && input.signedIn === false) return 'signed-out';
+  if (input.signedIn === false) return 'signed-out';
   return undefined;
 }

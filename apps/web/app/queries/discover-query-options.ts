@@ -1,7 +1,11 @@
 import type { AppDrizzleDb } from '@app/db';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { discoverQueryKeys } from '@/features/search';
+import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
+import { readSyncConfig } from '@/features/sync/config';
+import { loadSyncOverview } from '@/features/sync/status';
+import { readGatewayConfig } from '../lib/gateway-routing';
 import { warmRouteQuery } from '../lib/route-data.js';
 import { fetchDiscoverProviders, fetchProviderSectionPreview } from './provider-discover.js';
 
@@ -52,11 +56,22 @@ export function discoverPreviewQueryOptions(
   });
 }
 
+/** True on a web build whose providers are only reachable through the gateway session. */
+function requiresGatewaySession(): boolean {
+  return readSyncConfig() !== null && !hasDesktopBridge() && readGatewayConfig() !== null;
+}
+
 /**
  * The route loader's half of Discover: the settings and provider reads, then the previews of the
  * provider the page will open on, into the same cache entries the page reads. An expanded section
  * reads its own paged query, so only the feed is warmed. An abandoned loader (`signal`) starts no
  * preview and stops the ones no page shows yet.
+ *
+ * On a build that reaches providers only through the gateway, the loader reads the same local
+ * overview the pending slice gates the page on and warms nothing until it resolves signed in. A
+ * client-side navigation to Discover can match the route before the account gate moves a signed-out
+ * reader to the landing, so without this check the loader would read providers for a session that
+ * can never show them. A build without a gateway session (desktop, sync-less web) warms as before.
  */
 export async function warmDiscover(
   queryClient: QueryClient,
@@ -64,6 +79,13 @@ export async function warmDiscover(
   search: { readonly provider?: string | undefined; readonly section?: string | undefined },
   signal?: AbortSignal,
 ): Promise<void> {
+  if (requiresGatewaySession()) {
+    // Fail closed: an overview that cannot be read proves no session, never permission to warm.
+    const signedIn = await loadSyncOverview(db, true)
+      .then((overview) => overview.signedIn === true)
+      .catch(() => false);
+    if (!signedIn || signal?.aborted === true) return;
+  }
   const [explicitContent, providers] = await Promise.all([
     // The page runs with safe content when settings fail; the warm-up does the same.
     warmRouteQuery(queryClient, discoverSettingsQueryOptions(db), signal).then(

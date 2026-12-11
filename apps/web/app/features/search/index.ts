@@ -27,7 +27,11 @@ export {
   type ProviderSessionFailure,
   type SessionPromptInput,
 } from './session-state.js';
-export { useProviderSession, type ProviderSessionState } from './use-provider-session.js';
+export {
+  useProviderAccount,
+  useProviderSessionPrompt,
+  type ProviderAccountState,
+} from './use-provider-session.js';
 export {
   applySearchFilters,
   matchesSearchFilters,

@@ -30,23 +30,15 @@ describe('classifySessionFailure', () => {
 
 describe('resolveSessionPrompt', () => {
   it('lets a typed outcome win over the stored account state', () => {
-    expect(resolveSessionPrompt({ signedIn: true, refused: true, failure: 'expired' })).toBe(
-      'expired',
-    );
+    expect(resolveSessionPrompt({ signedIn: true, failure: 'expired' })).toBe('expired');
+    expect(resolveSessionPrompt({ signedIn: false, failure: 'expired' })).toBe('expired');
   });
 
-  it('shows signed-out only when the web account is known signed out and a call refused', () => {
-    expect(resolveSessionPrompt({ signedIn: false, refused: true, failure: undefined })).toBe(
-      'signed-out',
-    );
-    expect(resolveSessionPrompt({ signedIn: false, refused: false, failure: undefined })).toBe(
-      undefined,
-    );
-    expect(resolveSessionPrompt({ signedIn: true, refused: true, failure: undefined })).toBe(
-      undefined,
-    );
-    expect(resolveSessionPrompt({ signedIn: undefined, refused: true, failure: undefined })).toBe(
-      undefined,
-    );
+  it('shows the signed-out prompt as soon as the web account is known signed out', () => {
+    // The pages gate every provider read on this answer, so a refusal is never
+    // the first signal; the stored state alone is enough (discover-pending-gate).
+    expect(resolveSessionPrompt({ signedIn: false, failure: undefined })).toBe('signed-out');
+    expect(resolveSessionPrompt({ signedIn: true, failure: undefined })).toBeUndefined();
+    expect(resolveSessionPrompt({ signedIn: undefined, failure: undefined })).toBeUndefined();
   });
 });

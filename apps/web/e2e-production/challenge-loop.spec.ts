@@ -6,18 +6,19 @@ import { artifactPath, dataHostMode, test } from './challenge-helpers.js';
 import { reloadDurable, waitForPingQuiet } from './helpers.js';
 
 /**
- * #491 probe (#492 sweep): the owner's iPhone loop was a *returning* signed-out
- * profile on the Worker host, with focus/visibility churn and often a second tab.
- * Fresh-profile probes were clean, so this spec reproduces that state shape:
- * finish setup, visit the failing Discover, reload (persisted DB + service
- * worker), then churn focus/visibility and bring a second tab forward.
+ * #491 probe (#492 sweep): the owner's iPhone loop was a *returning* profile on
+ * the Worker host, with focus/visibility churn and often a second tab. Fresh-profile
+ * probes were clean, so this spec reproduces that state shape: finish setup while
+ * signed in, visit the failing Discover, reload (persisted DB + service worker),
+ * then churn focus/visibility and bring a second tab forward.
  *
  * Before #491 landed this churn produced a refetch burst (125 provider requests
  * in the first sweep probe). With the scoped invalidation the churn must issue
  * zero provider requests, the settled session outcome must survive, and nothing
- * may navigate or fire during the idle watch. Signed out, that outcome is the
- * compact sign-in prompt (decision 78e75e0d) rather than an inline error row.
- * Counts are attached.
+ * may navigate or fire during the idle watch. The fixture signs in through the
+ * account gate and the provider refuses its calls, so the settled state is one
+ * inline error row per section (or the typed prompt, if the refusal classifies
+ * as a session outcome), held once rather than refetched. Counts are attached.
  */
 
 test.describe.configure({ timeout: 240_000 });
@@ -44,7 +45,7 @@ async function failProvider(page: Page, calls: { count: number }) {
   );
 }
 
-test('Given a returning signed-out profile, When focus/visibility churn and a second tab run, Then Discover settles with no navigation and no request loop', async ({
+test('Given a returning signed-in profile whose session is refused, When focus/visibility churn and a second tab run, Then Discover settles with no navigation and no request loop', async ({
   page,
   context,
   stability,
@@ -52,22 +53,29 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
 }, testInfo) => {
   const calls = { count: 0 };
   await failProvider(page, calls);
-  await page.route('**supabase.e2e.test/**', (route) => route.fulfill({ status: 401, body: '{}' }));
-  await page.route('**gateway.e2e.test/**', (route) => route.fulfill({ status: 401, body: '{}' }));
 
   // First visit on the persisted (durableOnboarding) profile.
   await page.goto('/discover');
   const prompt = page.getByTestId('provider-sign-in-prompt');
-  await expect(prompt).toBeVisible({ timeout: 40_000 });
-  await expect(prompt).toContainText('Sign in to browse providers');
-  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
+  const errorRows = page.locator('[data-testid$="-error"]');
+  // A refused token surfaces as the typed session prompt, or as the signed-in
+  // inline rows when the refusal is not classified as a session outcome. Either
+  // is a settled account boundary; neither may loop.
+  await expect
+    .poll(async () => (await prompt.count()) + (await errorRows.count()), { timeout: 40_000 })
+    .toBeGreaterThan(0);
+  if (await prompt.isVisible()) {
+    await expect(prompt).toContainText(/Sign in to browse providers|Your session ended/);
+  }
   const firstVisitCalls = calls.count;
   expect(firstVisitCalls).toBeGreaterThan(0);
   await waitForPingQuiet(page);
 
   // Returning profile: a reload with the persisted database and the service worker.
   await reloadDurable(page);
-  await expect(prompt).toBeVisible({ timeout: 40_000 });
+  await expect
+    .poll(async () => (await prompt.count()) + (await errorRows.count()), { timeout: 40_000 })
+    .toBeGreaterThan(0);
   await waitForPingQuiet(page);
   expect(await dataHostMode(page), 'returning profile host role').toBe('owner');
   await stability.settle(1_500);
@@ -94,7 +102,7 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
   const settledCalls = calls.count;
   const idle = await stability.watch(20_000);
   const promptSurvived = await prompt.isVisible();
-  const errorRows = await page.locator('[data-testid$="-error"]').count();
+  const errorRowsSurvived = await errorRows.count();
   await page.screenshot({
     path: artifactPath(testInfo, 'discover-after-churn.png'),
     fullPage: true,
@@ -107,7 +115,7 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
         beforeChurn,
         afterChurn: settledCalls,
         promptSurvived,
-        errorRows,
+        errorRowsSurvived,
         url: page.url(),
       },
       null,
@@ -121,7 +129,7 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
         beforeChurn,
         afterChurn: settledCalls,
         promptSurvived,
-        errorRows,
+        errorRowsSurvived,
         url: page.url(),
         idle,
       },
@@ -130,12 +138,14 @@ test('Given a returning signed-out profile, When focus/visibility churn and a se
     ),
     contentType: 'application/json',
   });
-  stability.expectClean('returning signed-out Discover after churn', idle);
+  stability.expectClean('returning refused-session Discover after churn', idle);
   expect(settledCalls, 'focus/visibility churn must not refetch provider reads (#491)').toBe(
     beforeChurn,
   );
-  expect(promptSurvived, 'the settled sign-in prompt must survive the churn (#491)').toBe(true);
-  expect(errorRows, 'signed out is a prompt, never section error rows').toBe(0);
+  expect(
+    promptSurvived || errorRowsSurvived > 0,
+    'the settled refusal surface must survive the churn (#491)',
+  ).toBe(true);
   expect(calls.count, 'no provider request during the idle watch').toBe(settledCalls);
   expect(page.url(), 'focus churn must not navigate').toMatch(/\/discover/);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
