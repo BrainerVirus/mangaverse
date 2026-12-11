@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { test, reloadDurable, stubCapableHardware } from './helpers.js';
+import { test, reloadDurable, stubCapableHardware, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -21,6 +21,10 @@ test('Given Reduced transparency, When enabled, Then shell glass resolves solid 
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await stubCapableHardware(page);
+  // §2.3 — the ambient wash ships with Minimal only; the default (Hanko Pop) paints none.
+  await page.goto('/theme');
+  await page.getByRole('button', { name: 'Select Minimal theme' }).click();
+  await waitForPingQuiet(page);
   await page.goto('/settings/app');
 
   const transparency = page.getByRole('switch', { name: 'Transparency' });
@@ -94,6 +98,10 @@ test('Given the OS requests reduced motion, When the preference changes, Then sh
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await stubCapableHardware(page);
+  // §2.3 — the ambient wash ships with Minimal only; the default (Hanko Pop) paints none.
+  await page.goto('/theme');
+  await page.getByRole('button', { name: 'Select Minimal theme' }).click();
+  await waitForPingQuiet(page);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
   await expect(page.locator('[data-ambient-backdrop]')).toHaveCSS('display', 'block');

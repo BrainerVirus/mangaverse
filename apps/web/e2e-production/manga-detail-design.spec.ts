@@ -9,16 +9,16 @@ const TITLE = 'Kuro no Shoukanshi';
 
 const tokens = {
   light: {
-    coral: 'rgb(255, 90, 60)',
-    onCoral: 'rgb(26, 13, 9)',
-    background: 'rgb(247, 245, 242)',
+    coral: 'rgb(200, 38, 27)',
+    onCoral: 'rgb(255, 250, 240)',
+    background: 'rgb(255, 246, 229)',
     card: 'rgb(255, 255, 255)',
   },
   dark: {
-    coral: 'rgb(255, 122, 92)',
-    onCoral: 'rgb(26, 13, 9)',
-    background: 'rgb(12, 11, 10)',
-    card: 'rgb(20, 18, 16)',
+    coral: 'rgb(255, 90, 71)',
+    onCoral: 'rgb(22, 17, 14)',
+    background: 'rgb(22, 17, 14)',
+    card: 'rgb(33, 26, 22)',
   },
 } as const;
 
@@ -51,7 +51,7 @@ async function setDarkMode(page: Page): Promise<void> {
 }
 
 for (const themeName of ['light', 'dark'] as const) {
-  test(`Given the ${themeName} detail page, Then the cover glow, elevated cover, coral action and solid panels render`, async ({
+  test(`Given the ${themeName} detail page, Then the cover glow, elevated cover, primary action and solid panels render`, async ({
     page,
     quickOnboarding,
     mockMangaDex,
@@ -89,19 +89,19 @@ for (const themeName of ['light', 'dark'] as const) {
 
     // §2.2/§2.4 — the cover reads as a lifted object with the specular inset ring.
     const cover = page.locator('[data-detail-cover]');
-    await expect(cover).toHaveCSS('border-radius', '18px');
+    await expect(cover).toHaveCSS('border-radius', '20px');
     const coverShadow = await cover.evaluate((element) => getComputedStyle(element).boxShadow);
     expect(coverShadow).not.toBe('none');
     expect(coverShadow).toContain('inset');
 
-    // The primary reading action is the coral pill with a play icon.
+    // The primary reading action carries the theme's stamp ink and button radius.
     const primary = page.getByRole('button', { name: /^(Continue reading|Start reading)$/ });
     await expect(primary).toHaveCSS('background-color', theme.coral);
     await expect(primary).toHaveCSS('color', theme.onCoral);
-    await expect(primary).toHaveCSS('border-radius', '9999px');
+    await expect(primary).toHaveCSS('border-radius', '14px');
     await expect(primary.locator('svg')).toHaveCount(1);
 
-    // Secondary actions stay outline pills, never coral.
+    // Secondary actions stay outline controls, never the primary fill.
     const secondary = page.getByRole('button', { name: 'Add to library' });
     await expect(secondary).toHaveCSS('background-color', theme.background);
     await expect(secondary).not.toHaveCSS('background-color', theme.coral);

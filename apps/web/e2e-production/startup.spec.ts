@@ -215,7 +215,7 @@ test('Given a fresh production app, when local reading is chosen, then sign-in o
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
   const frames = await startupFrames(page, testInfo, 'landing-to-onboarding');
   expect(surfaceChanges(frames)).toEqual(['landing', 'onboarding']);
-  expectTheme(frames, false, 'rgb(247, 245, 242)');
+  expectTheme(frames, false, 'rgb(255, 246, 229)');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -230,11 +230,11 @@ test('Given completed setup with a saved dark theme, when the root opens, then t
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('switch', { name: 'Dark appearance' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(12, 11, 10)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 17, 14)');
   await page.getByRole('button', { name: 'Skip setup' }).click();
   await expect(page).toHaveURL(/\/library$/);
   await sampleStartup(page);
-  await expectReturningStartup(page, testInfo, true, 'rgb(12, 11, 10)');
+  await expectReturningStartup(page, testInfo, true, 'rgb(22, 17, 14)');
 });
 
 test('Given an invited reader on a fresh phone, when the emailed code is verified, then they enter the app with their session', async ({
@@ -301,7 +301,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   expect(paths).toContain('/auth/v1/verify');
   expect(paths).not.toContain('/auth/v1/signup');
   await sampleStartup(page);
-  await expectReturningStartup(page, testInfo, false, 'rgb(247, 245, 242)');
+  await expectReturningStartup(page, testInfo, false, 'rgb(255, 246, 229)');
 });
 
 function surfaceChanges(frames: StartupFrame[]) {
