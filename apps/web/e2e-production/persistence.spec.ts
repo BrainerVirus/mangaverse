@@ -1,6 +1,20 @@
 import { expect } from '@playwright/test';
 
-import { clickContinue, currentPing, reloadDurable, test, waitForPingQuiet } from './helpers.js';
+import {
+  clickContinue,
+  currentPing,
+  openOnboarding,
+  reloadDurable,
+  signInOnLanding,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
+
+// The account gate (owner decision 6d1280f9) hands a signed-out deep link to the
+// landing, so a persistence spec that walks setup signs in first; the gate's own
+// redirect is asserted in mobile-hydration.spec.ts. Signing in before setup also
+// keeps the reload under test a reload of the same signed-in session.
+test.describe.configure({ timeout: 90_000 });
 
 test('Given finished onboarding, When the page reloads, Then setup is not repeated', async ({
   page,
@@ -13,7 +27,8 @@ test('Given finished onboarding, When the page reloads, Then setup is not repeat
 test('Given the onboarding theme step, When Dark is toggled and the page reloads at once, Then the theme survives', async ({
   page,
 }) => {
-  await page.goto('/onboarding');
+  await signInOnLanding(page);
+  await openOnboarding(page);
   await clickContinue(page);
 
   const darkToggle = page.getByRole('switch', { name: 'Dark appearance' });
@@ -37,7 +52,8 @@ test('Given the onboarding theme step, When Dark is toggled and the page reloads
 test('Given a quiescent session, When onboarding finishes, Then the write is durable before navigation', async ({
   page,
 }) => {
-  await page.goto('/onboarding');
+  await signInOnLanding(page);
+  await openOnboarding(page);
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);

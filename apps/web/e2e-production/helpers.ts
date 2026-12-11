@@ -125,8 +125,23 @@ export async function clickContinue(page: Page) {
   await button.click();
 }
 
+/**
+ * Opens the setup route on an already-signed-in session and waits until the
+ * account gate has resolved to it. A direct load of a gated route paints the
+ * loading surface (or, when signed out, the landing) until the session query
+ * answers; polling for the step itself is the proof the gate is done, instead
+ * of assuming a fixed number of ticks after `goto`.
+ */
+export async function openOnboarding(page: Page): Promise<void> {
+  await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('section[aria-label="Onboarding"]')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled({
+    timeout: 20_000,
+  });
+}
+
 async function advanceOnboarding(page: Page) {
-  await page.goto('/onboarding');
+  await openOnboarding(page);
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
@@ -232,6 +247,11 @@ export async function waitForPingQuiet(page: Page, quietMs = 1500) {
 /**
  * Reloads only once the snapshot write is durable: with `previousPing`, waits
  * for that write's commit ping; otherwise for the coalesced flush to go quiet.
+ * Either way the session must then go quiet too: a write still in flight (for
+ * example an earlier edit whose 300 ms debounce had not fired when `previousPing`
+ * was read) would have its ping observed instead, and reloading on it would
+ * discard the edit this call was meant to wait for. Quiescence after the ping
+ * proves no write is pending at the moment the document is discarded.
  * The navigation waits for `domcontentloaded` (nothing asserts on subresources)
  * with a 15 s bound -- ~500x the idle reload, still far below the test budget,
  * so a stalled load under load fails fast instead of looking like a hang.
@@ -244,6 +264,7 @@ export async function reloadDurable(page: Page, previousPing?: string | null): P
     await waitForPingQuiet(page);
   } else {
     await waitForNewPing(page, previousPing);
+    await waitForPingQuiet(page);
   }
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15_000 });
 }
@@ -326,6 +347,17 @@ export async function mockSupabaseSignIn(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until the account gate has handed a resolved session on to an app route.
+ * `/` is the only signed-out destination, so a signed-in visit that still shows
+ * the landing is mid hand-off (session query, then the destination). Poll rather
+ * than sample once: the hand-off is a client navigation under whatever load the
+ * runner has.
+ */
+async function waitForGateHandOff(page: Page): Promise<void> {
+  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+}
+
+/**
  * Signs in through the real landing form against the fake host and waits until the
  * session is durable. `redirect` mirrors what the gate puts in the URL when it turns
  * a signed-out deep link away, so a spec can return to that path after signing in.
@@ -346,7 +378,11 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
   await preview.getByRole('button', { name: 'Keep local only' }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
   // The session row must be durable before the fixture walks to setup (and later
-  // reloads), exactly like any other local write in this suite.
+  // reloads), exactly like any other local write in this suite. The hand-off wait
+  // is the observable proof the gate accepted that session: without it a caller
+  // that navigates immediately can outrun the gate's own navigation and land on
+  // the loading surface.
+  await waitForGateHandOff(page);
   await waitForPingQuiet(page);
 }
 
