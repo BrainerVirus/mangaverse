@@ -315,10 +315,18 @@ test("GW-JWT-27 a signing key removed from the JWKS stops verifying after the TT
 
 // --- Gateway behaviour --------------------------------------------------------
 
-test("GW-HTTP-01 /health is unauthenticated and exposes the remaining daily budget", async () => {
-  const harness = await createHarness({});
+test("GW-HTTP-01 /health requires the health token and reports only to its holder", async () => {
+  const harness = await createHarness({ env: { HEALTH_TOKEN: "hunt-health-token" } });
+  const anonymous = await harness.gateway.handle(new Request("https://gateway.test/health"));
+  assert.equal(anonymous.status, 401);
+  const anonymousBody = await anonymous.json();
+  assert.equal(anonymousBody.budgetRemaining, undefined);
   const body = await (
-    await harness.gateway.handle(new Request("https://gateway.test/health"))
+    await harness.gateway.handle(
+      new Request("https://gateway.test/health", {
+        headers: { "x-health-token": "hunt-health-token" },
+      }),
+    )
   ).json();
   assert.equal(typeof body.budgetRemaining, "number");
   assert.equal(body.authConfigured, true);
@@ -480,19 +488,29 @@ test("GW-HTTP-13 the per-user limit is keyed by the verified sub, not a client h
 });
 
 test("GW-HTTP-14 an anonymous flood spends one shared daily unit per request, never a user's rate budget", async () => {
-  const harness = await createHarness({ env: { USER_RPM: "1" } });
+  const harness = await createHarness({
+    env: { USER_RPM: "1", HEALTH_TOKEN: "hunt-health-token" },
+  });
   const budgetRemaining = async () =>
-    (await (await harness.gateway.handle(new Request("https://gateway.test/health"))).json())
-      .budgetRemaining;
+    (
+      await (
+        await harness.gateway.handle(
+          new Request("https://gateway.test/health", {
+            headers: { "x-health-token": "hunt-health-token" },
+          }),
+        )
+      ).json()
+    ).budgetRemaining;
   const before = await budgetRemaining();
   for (let i = 0; i < 5; i += 1) {
     assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, "x.y.z"))).status, 401);
   }
   // The anonymous flood never touched the verified caller's per-`sub` minute bucket.
   assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
-  // #500 counts every invocation, refusals and /health included, against the shared
-  // Workers allowance: 5 anonymous 401s + 1 authenticated 200 + the second /health.
-  assert.equal(before - (await budgetRemaining()), 7);
+  // #500 counts every fetch invocation, refusals included, against the shared
+  // Workers allowance: 5 anonymous 401s + 1 authenticated 200. Gated /health
+  // reads spend none of it.
+  assert.equal(before - (await budgetRemaining()), 6);
   // Only the authenticated request reached the provider.
   assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
 });

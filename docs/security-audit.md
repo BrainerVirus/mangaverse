@@ -242,144 +242,144 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 
 ### Surface 2 — Gateway Worker (136 checks)
 
-| #      | Check                                                                                 | Verdict  | Sev  | Evidence                                               |
-| ------ | ------------------------------------------------------------------------------------- | -------- | ---- | ------------------------------------------------------ |
-| GW-001 | Trailing-dot host matches the allowlist                                               | ok       | —    | `GW-URL-01`                                            |
-| GW-002 | Double trailing dot cannot resolve elsewhere                                          | ok       | —    | `GW-URL-02`, `GW-URL-72`                               |
-| GW-003 | Host case is folded                                                                   | ok       | —    | `GW-URL-03`                                            |
-| GW-004 | `%2e` in the host is parsed, not smuggled                                             | ok       | —    | `GW-URL-04`                                            |
-| GW-005 | A punycode look-alike is refused                                                      | ok       | —    | `GW-URL-05`                                            |
-| GW-006 | A Cyrillic look-alike is refused                                                      | ok       | —    | `GW-URL-06`                                            |
-| GW-007 | An ideographic full stop normalizes to `.` and matches                                | ok       | —    | `GW-URL-07`                                            |
-| GW-008 | Fullwidth dots normalize and match                                                    | ok       | —    | `GW-URL-08`                                            |
-| GW-009 | Userinfo (`user@`) is refused                                                         | ok       | —    | `GW-URL-09`                                            |
-| GW-010 | Empty userinfo (`:@`) is not a credential bypass                                      | ok       | —    | `GW-URL-10`                                            |
-| GW-011 | `host@evil` is refused as credentials                                                 | ok       | —    | `GW-URL-11`                                            |
-| GW-012 | Fragment `#@allowlisted` does not change the host                                     | ok       | —    | `GW-URL-12`                                            |
-| GW-013 | Backslash before `@` is not a pivot                                                   | ok       | —    | `GW-URL-13`                                            |
-| GW-014 | Query `?.allowlisted` does not change the host                                        | ok       | —    | `GW-URL-14`                                            |
-| GW-015 | A fragment on an allowlisted URL is allowed                                           | ok       | —    | `GW-URL-15`                                            |
-| GW-016 | Octal IPv4 loopback is blocked                                                        | ok       | —    | `GW-URL-16`                                            |
-| GW-017 | Hex IPv4 loopback is blocked                                                          | ok       | —    | `GW-URL-17`                                            |
-| GW-018 | Short-form `127.1` is blocked                                                         | ok       | —    | `GW-URL-18`                                            |
-| GW-019 | Decimal integer IPv4 is blocked                                                       | ok       | —    | `GW-URL-19`                                            |
-| GW-020 | `127.0.0.1.` is blocked                                                               | ok       | —    | `GW-URL-20`                                            |
-| GW-021 | IPv4-mapped loopback is blocked                                                       | ok       | —    | `GW-URL-21`                                            |
-| GW-022 | IPv4-mapped 169.254.169.254 is blocked                                                | ok       | —    | `GW-URL-22`                                            |
-| GW-023 | Well-known NAT64 metadata is blocked                                                  | ok       | —    | `GW-URL-23`                                            |
-| GW-024 | `::127.0.0.1` is blocked                                                              | ok       | —    | `GW-URL-24`                                            |
-| GW-025 | Fully expanded IPv4-mapped loopback is blocked                                        | ok       | —    | `GW-URL-25`                                            |
-| GW-026 | `::` is blocked                                                                       | ok       | —    | `GW-URL-26`                                            |
-| GW-027 | `fd00::1` is blocked                                                                  | ok       | —    | `GW-URL-27`                                            |
-| GW-028 | Six-embedded `::ffff:0:7f00:1` cannot match the allowlist                             | ok       | —    | `GW-URL-28`                                            |
-| GW-029 | 6to4 `2002:7f00:1::` cannot match the allowlist                                       | ok       | —    | `GW-URL-29`                                            |
-| GW-030 | SIIT `64:ff9b:1::` cannot match the allowlist                                         | ok       | —    | `GW-URL-30`                                            |
-| GW-031 | `fec0::1` cannot match the allowlist                                                  | ok       | —    | `GW-URL-31`                                            |
-| GW-032 | Documentation `2001:db8::1` cannot match                                              | ok       | —    | `GW-URL-32`                                            |
-| GW-033 | A zone-qualified IPv6 literal is malformed                                            | ok       | —    | `GW-URL-33`                                            |
-| GW-034 | `localhost.localdomain` is refused                                                    | ok       | —    | `GW-URL-34`                                            |
-| GW-035 | `LOCALHOST` is blocked case-insensitively                                             | ok       | —    | `GW-URL-35`                                            |
-| GW-036 | `127.0.0.1.nip.io` is refused by the allowlist                                        | ok       | —    | `GW-URL-36`                                            |
-| GW-037 | `metadata.google.internal.` is blocked                                                | ok       | —    | `GW-URL-37`                                            |
-| GW-038 | Bare `metadata` is refused                                                            | ok       | —    | `GW-URL-38`                                            |
-| GW-039 | TEST-NET is refused                                                                   | ok       | —    | `GW-URL-39`                                            |
-| GW-040 | Reserved `240.0.0.1` is blocked                                                       | ok       | —    | `GW-URL-40`                                            |
-| GW-041 | Broadcast is blocked                                                                  | ok       | —    | `GW-URL-41`                                            |
-| GW-042 | Alibaba metadata `100.100.100.200` is blocked                                         | ok       | —    | `GW-URL-42`                                            |
-| GW-043 | CGNAT-mapped address is blocked                                                       | ok       | —    | `GW-URL-43`                                            |
-| GW-044 | `*.mangadex.network` matches a subdomain                                              | ok       | —    | `GW-URL-44`                                            |
-| GW-045 | A wildcard never matches its apex                                                     | ok       | —    | `GW-URL-45`                                            |
-| GW-046 | A leading-dot host is inert DNS                                                       | ok       | —    | `GW-URL-46`, `GW-URL-72`                               |
-| GW-047 | A nested subdomain matches the wildcard                                               | ok       | —    | `GW-URL-47`                                            |
-| GW-048 | `evilmangadex.network` does not match                                                 | ok       | —    | `GW-URL-48`                                            |
-| GW-049 | A suffix look-alike does not match                                                    | ok       | —    | `GW-URL-49`                                            |
-| GW-050 | A port on an allowlisted host is allowed (TLS only)                                   | accepted | Info | `GW-URL-50`; `SEC-GW-3`                                |
-| GW-051 | Port 65536 is malformed                                                               | ok       | —    | `GW-URL-51`                                            |
-| GW-052 | Uppercase scheme is accepted                                                          | ok       | —    | `GW-URL-52`                                            |
-| GW-053 | `https:` without `//` is normalized                                                   | ok       | —    | `GW-URL-53`                                            |
-| GW-054 | Backslash `https:\\` is normalized                                                    | ok       | —    | `GW-URL-54`                                            |
-| GW-055 | Leading space is trimmed by the parser                                                | ok       | —    | `GW-URL-55`                                            |
-| GW-056 | A newline in the host is normalized away                                              | ok       | —    | `GW-URL-56`                                            |
-| GW-057 | CRLF injected after the host does not become a header                                 | ok       | —    | `GW-URL-57`, `GW-URL-71`                               |
-| GW-058 | `ws:` is refused                                                                      | ok       | —    | `GW-URL-58`                                            |
-| GW-059 | `data:` is refused                                                                    | ok       | —    | `GW-URL-59`                                            |
-| GW-060 | `javascript:` is refused                                                              | ok       | —    | `GW-URL-60`                                            |
-| GW-061 | `blob:` is refused                                                                    | ok       | —    | `GW-URL-61`                                            |
-| GW-062 | `ftp:` is refused                                                                     | ok       | —    | `GW-URL-62`                                            |
-| GW-063 | Cleartext `http:` is refused                                                          | ok       | —    | `GW-URL-63`                                            |
-| GW-064 | A non-allowlisted provider is refused                                                 | ok       | —    | `GW-URL-64`                                            |
-| GW-065 | A suffix pivot on a non-allowlisted host is refused                                   | ok       | —    | `GW-URL-65`                                            |
-| GW-066 | A second approved host is allowed                                                     | ok       | —    | `GW-URL-66`                                            |
-| GW-067 | Uploads host is allowed                                                               | ok       | —    | `GW-URL-67`                                            |
-| GW-068 | Non-URL input is malformed                                                            | ok       | —    | `GW-URL-68`                                            |
-| GW-069 | Scheme-only input is malformed                                                        | ok       | —    | `GW-URL-69`                                            |
-| GW-070 | IPv4-mapped private RFC1918 is blocked                                                | ok       | —    | `GW-URL-70`                                            |
-| GW-071 | CRLF in a path is percent-encoded, never a header line                                | ok       | —    | `GW-URL-71`                                            |
-| GW-072 | Extra-dot/leading-dot hosts cannot resolve elsewhere                                  | ok       | —    | `GW-URL-72`                                            |
-| GW-073 | IP blocklist misses only embeddings the allowlist already refuses                     | ok       | —    | `GW-IP-01`                                             |
-| GW-074 | `blockedHostname` is wired to a real import                                           | fixed    | —    | `GW-FIX-01`; commit `0add59fe`                         |
-| GW-075 | `alg: none` is refused before any key lookup                                          | ok       | —    | `GW-JWT-01/02`                                         |
-| GW-076 | Header tampering never triggers an attacker JWKS URL                                  | ok       | —    | `GW-JWT-01..08` (all calls stay on `SUPABASE`)         |
-| GW-077 | A valid token from another key pair with the same kid is refused                      | ok       | —    | `GW-JWT-25`                                            |
-| GW-078 | Claim edges with a valid signature are enforced                                       | ok       | —    | `GW-JWT-09..20`                                        |
-| GW-079 | Authorization-header parsing is strict                                                | ok       | —    | `GW-JWT-21..24`                                        |
-| GW-080 | The not-invited cache expires after 30 s                                              | ok       | —    | `GW-JWT-26`                                            |
-| GW-081 | A removed signing key stops verifying after the JWKS TTL                              | fixed    | —    | `SEC-GW-1`; `GW-JWT-27`; commit #522                   |
-| GW-082 | `/health` is unauthenticated but exposes only budget/auth flag/count                  | ok       | —    | `GW-HTTP-01`                                           |
-| GW-083 | `/health` never echoes `SUPABASE_URL`                                                 | ok       | —    | `GW-HTTP-01`                                           |
-| GW-084 | CORS is not reflected from the request origin                                         | ok       | —    | `GW-HTTP-02`                                           |
-| GW-085 | CORS `*` carries no `allow-credentials`                                               | ok       | —    | `GW-HTTP-02`                                           |
-| GW-086 | `GATEWAY_ORIGIN` pins CORS to one origin                                              | ok       | —    | `GW-HTTP-03`                                           |
-| GW-087 | Upstream `Set-Cookie` and arbitrary headers are stripped                              | ok       | —    | `GW-HTTP-04`                                           |
-| GW-088 | Client `cookie`/`authorization`/`x-forwarded-for` never reach upstream                | ok       | —    | `GW-HTTP-05`                                           |
-| GW-089 | Only GET reaches upstream; HEAD/PUT/DELETE/PATCH are 405                              | ok       | —    | `GW-HTTP-06`                                           |
-| GW-090 | Duplicate `url` params use the first only                                             | ok       | —    | `GW-HTTP-07`                                           |
-| GW-091 | Refusal bodies differ by reason (low-value oracle)                                    | accepted | Low  | `SEC-GW-2`; `GW-HTTP-08`                               |
-| GW-092 | A redirect to a private literal is refused, not followed                              | ok       | —    | `GW-HTTP-09`                                           |
-| GW-093 | A protocol-relative redirect off-list is refused                                      | ok       | —    | `GW-HTTP-10`                                           |
-| GW-094 | A redirect carrying credentials is refused                                            | ok       | —    | `GW-HTTP-11`                                           |
-| GW-095 | A 3xx without Location is a 502, not a passthrough                                    | ok       | —    | `GW-HTTP-12`                                           |
-| GW-096 | The per-user limit keys on the verified `sub`, not a header                           | ok       | —    | `GW-HTTP-13`                                           |
-| GW-097 | Every request spends one shared daily unit; anonymous ones never a user's rate budget | ok       | —    | `GW-HTTP-14`                                           |
-| GW-098 | `Retry-After` is clamped to one hour                                                  | ok       | —    | `GW-HTTP-15`                                           |
-| GW-099 | Limit env values cannot be zero/negative/non-numeric                                  | ok       | —    | `GW-HTTP-16`                                           |
-| GW-100 | A malformed kill-switch JSON disables nothing and does not throw                      | ok       | —    | `GW-KV-01`                                             |
-| GW-101 | Kill-switch user ids match case-insensitively                                         | ok       | —    | `GW-KV-02`                                             |
-| GW-102 | A disabled user is refused before any upstream call                                   | ok       | —    | `GW-KV-03`                                             |
-| GW-103 | A proxied HTML body cannot run on the gateway origin                                  | fixed    | —    | `GW-HDR-01`; commit `0add59fe`                         |
-| GW-104 | Proxied responses carry `nosniff`                                                     | ok       | —    | `gateway/src/gateway.ts` `passThrough`                 |
-| GW-105 | Proxied responses carry `sandbox; default-src 'none'`                                 | ok       | —    | `gateway/src/gateway.ts` `passThrough`                 |
-| GW-106 | The body cap is enforced while streaming, not only from `content-length`              | ok       | —    | `gateway.ts` `cappedBody`                              |
-| GW-107 | Redirects are manual and bounded to 5 hops                                            | ok       | —    | `gateway.ts` `MAX_REDIRECTS`, `redirect: 'manual'`     |
-| GW-108 | Every redirect hop re-runs the URL policy and allowlist                               | ok       | —    | `gateway.ts:286`                                       |
-| GW-109 | A redirect may not drop TLS                                                           | ok       | —    | `gateway.ts` redirect branch                           |
-| GW-110 | A redirect body is cancelled before the next hop                                      | ok       | —    | `gateway.ts` redirect branch                           |
-| GW-111 | An upstream 429 parks the host for the stated `Retry-After`                           | ok       | —    | `gateway.ts` 429 branch                                |
-| GW-112 | An upstream 5xx becomes a 502, not a passthrough                                      | ok       | —    | `gateway.ts` 5xx branch                                |
-| GW-113 | A declared over-cap body is refused before reading                                    | ok       | —    | `gateway.ts` content-length check                      |
-| GW-114 | A real User-Agent is sent and `Via` is not                                            | ok       | —    | `gateway/src/gateway.ts:28`                            |
-| GW-115 | The gateway sends `accept-encoding: identity` (no decompression bomb)                 | ok       | —    | `gateway.ts` upstream headers                          |
-| GW-116 | A per-host token bucket limits each provider                                          | ok       | —    | `gateway/src/limits.ts`                                |
-| GW-117 | A daily UTC budget stops fetching with a 503                                          | ok       | —    | `gateway.ts` `countRequest`/`budgetSpent`; `limits.ts` |
-| GW-118 | The budget resets at UTC midnight                                                     | ok       | —    | `limits.ts` `ensureDay`                                |
-| GW-119 | Host buckets are pruned at 5,000 entries                                              | ok       | —    | `limits.ts` `prune`                                    |
-| GW-120 | Redirects consume host rate but not extra budget                                      | ok       | —    | `gateway.ts` hop loop                                  |
-| GW-121 | The kill-switch read is single-flight per isolate                                     | ok       | —    | `gateway/src/kill-switch.ts` `readInflight`            |
-| GW-122 | A KV read failure keeps the last good takedown                                        | ok       | —    | `kill-switch.ts` `load`                                |
-| GW-123 | A cold isolate with a failed KV read fails open                                       | accepted | Info | `SEC-GW-4`                                             |
-| GW-124 | Disabled hosts use the same wildcard matcher as the allowlist                         | ok       | —    | `kill-switch.ts` `isHostDisabled`                      |
-| GW-125 | `/fetch` requires an `url` param                                                      | ok       | —    | `gateway.ts` `bad_url`                                 |
-| GW-126 | An unknown route returns 404 JSON                                                     | ok       | —    | `gateway.ts` `handle`                                  |
-| GW-127 | `OPTIONS` is 204 with the CORS set                                                    | ok       | —    | `gateway.ts` `handle`                                  |
-| GW-128 | A misconfigured deploy fails closed (`isConfigured`)                                  | ok       | —    | `gateway.ts` `isConfigured`                            |
-| GW-129 | The Worker caches one instance per `env` only                                         | ok       | —    | `gateway/src/worker.ts`                                |
-| GW-130 | Logs carry host/status/hop, never URL/query/token                                     | ok       | —    | `worker.ts` log fields; `gateway.ts` log calls         |
-| GW-131 | The allowlist is frozen at module load                                                | ok       | —    | `gateway/src/allowlist.ts` `Object.freeze`             |
-| GW-132 | The allowlist is small and recipe-derived                                             | ok       | —    | `allowlist.ts` `APPROVED_RECIPES`                      |
-| GW-133 | A wildcard matches subdomains only                                                    | ok       | —    | `policy.ts` `hostMatches`                              |
-| GW-134 | `hostMatches` rejects `/`, `:`, `@`, whitespace                                       | ok       | —    | `policy.ts:135`                                        |
-| GW-135 | HTTP-date `Retry-After` is clamped, not trusted indefinitely                          | ok       | —    | `limits.ts` `parseRetryAfter`                          |
-| GW-136 | An unauthenticated caller cannot spend another user's budget                          | ok       | —    | `GW-HTTP-14`; per-`sub` keys                           |
+| #      | Check                                                                                                                    | Verdict  | Sev  | Evidence                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------ | -------- | ---- | ------------------------------------------------------ |
+| GW-001 | Trailing-dot host matches the allowlist                                                                                  | ok       | —    | `GW-URL-01`                                            |
+| GW-002 | Double trailing dot cannot resolve elsewhere                                                                             | ok       | —    | `GW-URL-02`, `GW-URL-72`                               |
+| GW-003 | Host case is folded                                                                                                      | ok       | —    | `GW-URL-03`                                            |
+| GW-004 | `%2e` in the host is parsed, not smuggled                                                                                | ok       | —    | `GW-URL-04`                                            |
+| GW-005 | A punycode look-alike is refused                                                                                         | ok       | —    | `GW-URL-05`                                            |
+| GW-006 | A Cyrillic look-alike is refused                                                                                         | ok       | —    | `GW-URL-06`                                            |
+| GW-007 | An ideographic full stop normalizes to `.` and matches                                                                   | ok       | —    | `GW-URL-07`                                            |
+| GW-008 | Fullwidth dots normalize and match                                                                                       | ok       | —    | `GW-URL-08`                                            |
+| GW-009 | Userinfo (`user@`) is refused                                                                                            | ok       | —    | `GW-URL-09`                                            |
+| GW-010 | Empty userinfo (`:@`) is not a credential bypass                                                                         | ok       | —    | `GW-URL-10`                                            |
+| GW-011 | `host@evil` is refused as credentials                                                                                    | ok       | —    | `GW-URL-11`                                            |
+| GW-012 | Fragment `#@allowlisted` does not change the host                                                                        | ok       | —    | `GW-URL-12`                                            |
+| GW-013 | Backslash before `@` is not a pivot                                                                                      | ok       | —    | `GW-URL-13`                                            |
+| GW-014 | Query `?.allowlisted` does not change the host                                                                           | ok       | —    | `GW-URL-14`                                            |
+| GW-015 | A fragment on an allowlisted URL is allowed                                                                              | ok       | —    | `GW-URL-15`                                            |
+| GW-016 | Octal IPv4 loopback is blocked                                                                                           | ok       | —    | `GW-URL-16`                                            |
+| GW-017 | Hex IPv4 loopback is blocked                                                                                             | ok       | —    | `GW-URL-17`                                            |
+| GW-018 | Short-form `127.1` is blocked                                                                                            | ok       | —    | `GW-URL-18`                                            |
+| GW-019 | Decimal integer IPv4 is blocked                                                                                          | ok       | —    | `GW-URL-19`                                            |
+| GW-020 | `127.0.0.1.` is blocked                                                                                                  | ok       | —    | `GW-URL-20`                                            |
+| GW-021 | IPv4-mapped loopback is blocked                                                                                          | ok       | —    | `GW-URL-21`                                            |
+| GW-022 | IPv4-mapped 169.254.169.254 is blocked                                                                                   | ok       | —    | `GW-URL-22`                                            |
+| GW-023 | Well-known NAT64 metadata is blocked                                                                                     | ok       | —    | `GW-URL-23`                                            |
+| GW-024 | `::127.0.0.1` is blocked                                                                                                 | ok       | —    | `GW-URL-24`                                            |
+| GW-025 | Fully expanded IPv4-mapped loopback is blocked                                                                           | ok       | —    | `GW-URL-25`                                            |
+| GW-026 | `::` is blocked                                                                                                          | ok       | —    | `GW-URL-26`                                            |
+| GW-027 | `fd00::1` is blocked                                                                                                     | ok       | —    | `GW-URL-27`                                            |
+| GW-028 | Six-embedded `::ffff:0:7f00:1` cannot match the allowlist                                                                | ok       | —    | `GW-URL-28`                                            |
+| GW-029 | 6to4 `2002:7f00:1::` cannot match the allowlist                                                                          | ok       | —    | `GW-URL-29`                                            |
+| GW-030 | SIIT `64:ff9b:1::` cannot match the allowlist                                                                            | ok       | —    | `GW-URL-30`                                            |
+| GW-031 | `fec0::1` cannot match the allowlist                                                                                     | ok       | —    | `GW-URL-31`                                            |
+| GW-032 | Documentation `2001:db8::1` cannot match                                                                                 | ok       | —    | `GW-URL-32`                                            |
+| GW-033 | A zone-qualified IPv6 literal is malformed                                                                               | ok       | —    | `GW-URL-33`                                            |
+| GW-034 | `localhost.localdomain` is refused                                                                                       | ok       | —    | `GW-URL-34`                                            |
+| GW-035 | `LOCALHOST` is blocked case-insensitively                                                                                | ok       | —    | `GW-URL-35`                                            |
+| GW-036 | `127.0.0.1.nip.io` is refused by the allowlist                                                                           | ok       | —    | `GW-URL-36`                                            |
+| GW-037 | `metadata.google.internal.` is blocked                                                                                   | ok       | —    | `GW-URL-37`                                            |
+| GW-038 | Bare `metadata` is refused                                                                                               | ok       | —    | `GW-URL-38`                                            |
+| GW-039 | TEST-NET is refused                                                                                                      | ok       | —    | `GW-URL-39`                                            |
+| GW-040 | Reserved `240.0.0.1` is blocked                                                                                          | ok       | —    | `GW-URL-40`                                            |
+| GW-041 | Broadcast is blocked                                                                                                     | ok       | —    | `GW-URL-41`                                            |
+| GW-042 | Alibaba metadata `100.100.100.200` is blocked                                                                            | ok       | —    | `GW-URL-42`                                            |
+| GW-043 | CGNAT-mapped address is blocked                                                                                          | ok       | —    | `GW-URL-43`                                            |
+| GW-044 | `*.mangadex.network` matches a subdomain                                                                                 | ok       | —    | `GW-URL-44`                                            |
+| GW-045 | A wildcard never matches its apex                                                                                        | ok       | —    | `GW-URL-45`                                            |
+| GW-046 | A leading-dot host is inert DNS                                                                                          | ok       | —    | `GW-URL-46`, `GW-URL-72`                               |
+| GW-047 | A nested subdomain matches the wildcard                                                                                  | ok       | —    | `GW-URL-47`                                            |
+| GW-048 | `evilmangadex.network` does not match                                                                                    | ok       | —    | `GW-URL-48`                                            |
+| GW-049 | A suffix look-alike does not match                                                                                       | ok       | —    | `GW-URL-49`                                            |
+| GW-050 | A port on an allowlisted host is allowed (TLS only)                                                                      | accepted | Info | `GW-URL-50`; `SEC-GW-3`                                |
+| GW-051 | Port 65536 is malformed                                                                                                  | ok       | —    | `GW-URL-51`                                            |
+| GW-052 | Uppercase scheme is accepted                                                                                             | ok       | —    | `GW-URL-52`                                            |
+| GW-053 | `https:` without `//` is normalized                                                                                      | ok       | —    | `GW-URL-53`                                            |
+| GW-054 | Backslash `https:\\` is normalized                                                                                       | ok       | —    | `GW-URL-54`                                            |
+| GW-055 | Leading space is trimmed by the parser                                                                                   | ok       | —    | `GW-URL-55`                                            |
+| GW-056 | A newline in the host is normalized away                                                                                 | ok       | —    | `GW-URL-56`                                            |
+| GW-057 | CRLF injected after the host does not become a header                                                                    | ok       | —    | `GW-URL-57`, `GW-URL-71`                               |
+| GW-058 | `ws:` is refused                                                                                                         | ok       | —    | `GW-URL-58`                                            |
+| GW-059 | `data:` is refused                                                                                                       | ok       | —    | `GW-URL-59`                                            |
+| GW-060 | `javascript:` is refused                                                                                                 | ok       | —    | `GW-URL-60`                                            |
+| GW-061 | `blob:` is refused                                                                                                       | ok       | —    | `GW-URL-61`                                            |
+| GW-062 | `ftp:` is refused                                                                                                        | ok       | —    | `GW-URL-62`                                            |
+| GW-063 | Cleartext `http:` is refused                                                                                             | ok       | —    | `GW-URL-63`                                            |
+| GW-064 | A non-allowlisted provider is refused                                                                                    | ok       | —    | `GW-URL-64`                                            |
+| GW-065 | A suffix pivot on a non-allowlisted host is refused                                                                      | ok       | —    | `GW-URL-65`                                            |
+| GW-066 | A second approved host is allowed                                                                                        | ok       | —    | `GW-URL-66`                                            |
+| GW-067 | Uploads host is allowed                                                                                                  | ok       | —    | `GW-URL-67`                                            |
+| GW-068 | Non-URL input is malformed                                                                                               | ok       | —    | `GW-URL-68`                                            |
+| GW-069 | Scheme-only input is malformed                                                                                           | ok       | —    | `GW-URL-69`                                            |
+| GW-070 | IPv4-mapped private RFC1918 is blocked                                                                                   | ok       | —    | `GW-URL-70`                                            |
+| GW-071 | CRLF in a path is percent-encoded, never a header line                                                                   | ok       | —    | `GW-URL-71`                                            |
+| GW-072 | Extra-dot/leading-dot hosts cannot resolve elsewhere                                                                     | ok       | —    | `GW-URL-72`                                            |
+| GW-073 | IP blocklist misses only embeddings the allowlist already refuses                                                        | ok       | —    | `GW-IP-01`                                             |
+| GW-074 | `blockedHostname` is wired to a real import                                                                              | fixed    | —    | `GW-FIX-01`; commit `0add59fe`                         |
+| GW-075 | `alg: none` is refused before any key lookup                                                                             | ok       | —    | `GW-JWT-01/02`                                         |
+| GW-076 | Header tampering never triggers an attacker JWKS URL                                                                     | ok       | —    | `GW-JWT-01..08` (all calls stay on `SUPABASE`)         |
+| GW-077 | A valid token from another key pair with the same kid is refused                                                         | ok       | —    | `GW-JWT-25`                                            |
+| GW-078 | Claim edges with a valid signature are enforced                                                                          | ok       | —    | `GW-JWT-09..20`                                        |
+| GW-079 | Authorization-header parsing is strict                                                                                   | ok       | —    | `GW-JWT-21..24`                                        |
+| GW-080 | The not-invited cache expires after 30 s                                                                                 | ok       | —    | `GW-JWT-26`                                            |
+| GW-081 | A removed signing key stops verifying after the JWKS TTL                                                                 | fixed    | —    | `SEC-GW-1`; `GW-JWT-27`; commit #522                   |
+| GW-082 | `/health` requires the `x-health-token` secret (404 unconfigured, 401 wrong/missing) and spends no fetch budget          | ok       | —    | `GW-HTTP-01`                                           |
+| GW-083 | `/health` never echoes `SUPABASE_URL`                                                                                    | ok       | —    | `GW-HTTP-01`                                           |
+| GW-084 | CORS is not reflected from the request origin                                                                            | ok       | —    | `GW-HTTP-02`                                           |
+| GW-085 | CORS `*` carries no `allow-credentials`                                                                                  | ok       | —    | `GW-HTTP-02`                                           |
+| GW-086 | `GATEWAY_ORIGIN` pins CORS to one origin                                                                                 | ok       | —    | `GW-HTTP-03`                                           |
+| GW-087 | Upstream `Set-Cookie` and arbitrary headers are stripped                                                                 | ok       | —    | `GW-HTTP-04`                                           |
+| GW-088 | Client `cookie`/`authorization`/`x-forwarded-for` never reach upstream                                                   | ok       | —    | `GW-HTTP-05`                                           |
+| GW-089 | Only GET reaches upstream; HEAD/PUT/DELETE/PATCH are 405                                                                 | ok       | —    | `GW-HTTP-06`                                           |
+| GW-090 | Duplicate `url` params use the first only                                                                                | ok       | —    | `GW-HTTP-07`                                           |
+| GW-091 | Refusal bodies differ by reason (low-value oracle)                                                                       | accepted | Low  | `SEC-GW-2`; `GW-HTTP-08`                               |
+| GW-092 | A redirect to a private literal is refused, not followed                                                                 | ok       | —    | `GW-HTTP-09`                                           |
+| GW-093 | A protocol-relative redirect off-list is refused                                                                         | ok       | —    | `GW-HTTP-10`                                           |
+| GW-094 | A redirect carrying credentials is refused                                                                               | ok       | —    | `GW-HTTP-11`                                           |
+| GW-095 | A 3xx without Location is a 502, not a passthrough                                                                       | ok       | —    | `GW-HTTP-12`                                           |
+| GW-096 | The per-user limit keys on the verified `sub`, not a header                                                              | ok       | —    | `GW-HTTP-13`                                           |
+| GW-097 | Every fetch request spends one shared daily unit; anonymous ones never a user's rate budget; gated `/health` spends none | ok       | —    | `GW-HTTP-14`                                           |
+| GW-098 | `Retry-After` is clamped to one hour                                                                                     | ok       | —    | `GW-HTTP-15`                                           |
+| GW-099 | Limit env values cannot be zero/negative/non-numeric                                                                     | ok       | —    | `GW-HTTP-16`                                           |
+| GW-100 | A malformed kill-switch JSON disables nothing and does not throw                                                         | ok       | —    | `GW-KV-01`                                             |
+| GW-101 | Kill-switch user ids match case-insensitively                                                                            | ok       | —    | `GW-KV-02`                                             |
+| GW-102 | A disabled user is refused before any upstream call                                                                      | ok       | —    | `GW-KV-03`                                             |
+| GW-103 | A proxied HTML body cannot run on the gateway origin                                                                     | fixed    | —    | `GW-HDR-01`; commit `0add59fe`                         |
+| GW-104 | Proxied responses carry `nosniff`                                                                                        | ok       | —    | `gateway/src/gateway.ts` `passThrough`                 |
+| GW-105 | Proxied responses carry `sandbox; default-src 'none'`                                                                    | ok       | —    | `gateway/src/gateway.ts` `passThrough`                 |
+| GW-106 | The body cap is enforced while streaming, not only from `content-length`                                                 | ok       | —    | `gateway.ts` `cappedBody`                              |
+| GW-107 | Redirects are manual and bounded to 5 hops                                                                               | ok       | —    | `gateway.ts` `MAX_REDIRECTS`, `redirect: 'manual'`     |
+| GW-108 | Every redirect hop re-runs the URL policy and allowlist                                                                  | ok       | —    | `gateway.ts:286`                                       |
+| GW-109 | A redirect may not drop TLS                                                                                              | ok       | —    | `gateway.ts` redirect branch                           |
+| GW-110 | A redirect body is cancelled before the next hop                                                                         | ok       | —    | `gateway.ts` redirect branch                           |
+| GW-111 | An upstream 429 parks the host for the stated `Retry-After`                                                              | ok       | —    | `gateway.ts` 429 branch                                |
+| GW-112 | An upstream 5xx becomes a 502, not a passthrough                                                                         | ok       | —    | `gateway.ts` 5xx branch                                |
+| GW-113 | A declared over-cap body is refused before reading                                                                       | ok       | —    | `gateway.ts` content-length check                      |
+| GW-114 | A real User-Agent is sent and `Via` is not                                                                               | ok       | —    | `gateway/src/gateway.ts:28`                            |
+| GW-115 | The gateway sends `accept-encoding: identity` (no decompression bomb)                                                    | ok       | —    | `gateway.ts` upstream headers                          |
+| GW-116 | A per-host token bucket limits each provider                                                                             | ok       | —    | `gateway/src/limits.ts`                                |
+| GW-117 | A daily UTC budget stops fetching with a 503                                                                             | ok       | —    | `gateway.ts` `countRequest`/`budgetSpent`; `limits.ts` |
+| GW-118 | The budget resets at UTC midnight                                                                                        | ok       | —    | `limits.ts` `ensureDay`                                |
+| GW-119 | Host buckets are pruned at 5,000 entries                                                                                 | ok       | —    | `limits.ts` `prune`                                    |
+| GW-120 | Redirects consume host rate but not extra budget                                                                         | ok       | —    | `gateway.ts` hop loop                                  |
+| GW-121 | The kill-switch read is single-flight per isolate                                                                        | ok       | —    | `gateway/src/kill-switch.ts` `readInflight`            |
+| GW-122 | A KV read failure keeps the last good takedown                                                                           | ok       | —    | `kill-switch.ts` `load`                                |
+| GW-123 | A cold isolate with a failed KV read fails open                                                                          | accepted | Info | `SEC-GW-4`                                             |
+| GW-124 | Disabled hosts use the same wildcard matcher as the allowlist                                                            | ok       | —    | `kill-switch.ts` `isHostDisabled`                      |
+| GW-125 | `/fetch` requires an `url` param                                                                                         | ok       | —    | `gateway.ts` `bad_url`                                 |
+| GW-126 | An unknown route returns 404 JSON                                                                                        | ok       | —    | `gateway.ts` `handle`                                  |
+| GW-127 | `OPTIONS` is 204 with the CORS set                                                                                       | ok       | —    | `gateway.ts` `handle`                                  |
+| GW-128 | A misconfigured deploy fails closed (`isConfigured`)                                                                     | ok       | —    | `gateway.ts` `isConfigured`                            |
+| GW-129 | The Worker caches one instance per `env` only                                                                            | ok       | —    | `gateway/src/worker.ts`                                |
+| GW-130 | Logs carry host/status/hop, never URL/query/token                                                                        | ok       | —    | `worker.ts` log fields; `gateway.ts` log calls         |
+| GW-131 | The allowlist is frozen at module load                                                                                   | ok       | —    | `gateway/src/allowlist.ts` `Object.freeze`             |
+| GW-132 | The allowlist is small and recipe-derived                                                                                | ok       | —    | `allowlist.ts` `APPROVED_RECIPES`                      |
+| GW-133 | A wildcard matches subdomains only                                                                                       | ok       | —    | `policy.ts` `hostMatches`                              |
+| GW-134 | `hostMatches` rejects `/`, `:`, `@`, whitespace                                                                          | ok       | —    | `policy.ts:135`                                        |
+| GW-135 | HTTP-date `Retry-After` is clamped, not trusted indefinitely                                                             | ok       | —    | `limits.ts` `parseRetryAfter`                          |
+| GW-136 | An unauthenticated caller cannot spend another user's budget                                                             | ok       | —    | `GW-HTTP-14`; per-`sub` keys                           |
 
 ### Surface 3 — Sync and Supabase schema (64 checks)
 

@@ -136,8 +136,10 @@ export function targetRequest(target, token, init = {}) {
   return new Request(url, { ...init, headers });
 }
 
-export function healthRequest() {
-  return new Request("https://gateway.test/health");
+export function healthRequest(token) {
+  return new Request("https://gateway.test/health", {
+    headers: token === undefined ? {} : { "x-health-token": token },
+  });
 }
 
 export function kvStub(values) {
