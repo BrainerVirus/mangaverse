@@ -189,7 +189,10 @@ export function MobileBottomNav() {
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
                     'flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro transition-colors',
-                    isActive ? 'text-foreground' : 'text-muted-foreground',
+                    // DESIGN.md §3.5: labels sit on thick glass, so their muted tone is the
+                    // glass token, not `--muted-foreground` (which falls under 4.5:1 over
+                    // white imagery in dark mode).
+                    isActive ? 'text-foreground' : 'text-glass-muted-foreground',
                   )}
                 >
                   <Icon className="size-5" />
@@ -201,7 +204,7 @@ export function MobileBottomNav() {
             <button
               type="button"
               aria-label="Open navigation menu"
-              className="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro text-glass-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => changeOpen(true)}
             >
               <Menu className="size-5" />

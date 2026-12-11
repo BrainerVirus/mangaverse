@@ -67,6 +67,54 @@ function blurAmount(filter: string): number {
   return match === null ? Number.NaN : Number(match[1]);
 }
 
+type Rgb = readonly [number, number, number];
+
+/** The channels of a computed `rgb()`/`rgba()` or a token's hex colour. */
+function channels(colour: string): Rgb {
+  const value = colour.trim();
+  if (value.startsWith('#')) {
+    const hex = value.slice(1);
+    const full = hex.length === 3 ? hex.replace(/./g, '$&$&') : hex;
+    return [
+      Number.parseInt(full.slice(0, 2), 16),
+      Number.parseInt(full.slice(2, 4), 16),
+      Number.parseInt(full.slice(4, 6), 16),
+    ];
+  }
+  const match = /^rgba?\(([^)]+)\)$/.exec(value);
+  if (match === null) throw new Error(`not a computed colour: ${colour}`);
+  const parts = match[1].split(',').map((part) => Number(part.trim()));
+  return [parts[0], parts[1], parts[2]];
+}
+
+/** The source-over composite of `layer` (a computed rgba colour) over `backdrop`. */
+function over(layer: string, backdrop: Rgb): Rgb {
+  const match = /^rgba?\(([^)]+)\)$/.exec(layer.trim());
+  if (match === null) throw new Error(`not a computed colour: ${layer}`);
+  const parts = match[1].split(',').map((part) => Number(part.trim()));
+  const opacity = parts.length === 4 ? parts[3] : 1;
+  return [
+    parts[0] * opacity + backdrop[0] * (1 - opacity),
+    parts[1] * opacity + backdrop[1] * (1 - opacity),
+    parts[2] * opacity + backdrop[2] * (1 - opacity),
+  ];
+}
+
+/** WCAG 2.x relative luminance, the method DESIGN.md §3.5 measures with. */
+function relativeLuminance(rgb: Rgb): number {
+  const [r, g, b] = rgb.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: Rgb, b: Rgb): number {
+  const first = relativeLuminance(a);
+  const second = relativeLuminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 /**
  * Toggles the app's own appearance control (the desktop sidebar's theme button at a
  * desktop width, so the change reaches the theme provider and its persistence instead
@@ -268,6 +316,66 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   expect(alpha(sheetDark.tint)).toBeGreaterThan(0);
   expect(sheetDark.fill, 'dark sheet fill').toBe('rgba(20, 18, 16, 0.78)');
   await page.screenshot({ path: testInfo.outputPath('glass-more-sheet-dark.png') });
+});
+
+/**
+ * DESIGN.md §3.5: the tab bar is thick glass over page imagery, so its muted labels
+ * must use `--glass-muted-foreground`, not `--muted-foreground`, and clear 4.5:1 over
+ * both white and black imagery in either theme.
+ *
+ * The bar's fill and its inner tint come from the live cascade. The bevel and caustic
+ * radials fade out by the labels' centred band (their ellipses end at 55% of the bar's
+ * height from the top edge and at 60% of it from the bottom edge), so the surface under
+ * the text is fill + tint only. Reverting a label to `text-muted-foreground` changes its
+ * computed colour and reds this check twice: it is no longer the glass token, and the
+ * dark-mode ratio over white drops to ~3.97:1.
+ */
+async function expectNavLabelContrast(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  const bar = page.locator('[data-mobile-bottom-nav][data-glass-tier="thick"]');
+  await expect(bar).toBeVisible();
+  const styles = await glassStyles(bar);
+  const token = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--glass-muted-foreground').trim(),
+  );
+  const tokenRgb = channels(token);
+
+  // The inactive tabs and the More button; the active tab carries `--foreground`.
+  const labels = bar.locator('nav a:not([aria-current="page"]), nav button');
+  await expect(labels, `${theme} muted labels`).toHaveCount(4);
+  for (let index = 0; index < (await labels.count()); index += 1) {
+    const label = labels.nth(index);
+    const name = (await label.getAttribute('aria-label')) ?? `label ${index}`;
+    const colour = await label.evaluate((element) => getComputedStyle(element).color);
+    const labelRgb = channels(colour);
+    expect(labelRgb, `${theme} ${name} uses the glass token`).toEqual(tokenRgb);
+
+    for (const [imagery, backdrop] of [
+      ['white', [255, 255, 255]],
+      ['black', [0, 0, 0]],
+    ] as const) {
+      const surface = over(styles.tint, over(styles.fill, backdrop));
+      expect(
+        contrastRatio(labelRgb, surface),
+        `${theme} ${name} (${colour}) over ${imagery} imagery`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+}
+
+test('Given the phone tab bar, When its muted labels render in either theme, Then they use the glass token and clear 4.5:1 over white and black imagery', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.setViewportSize(PHONE);
+  await stubCapableHardware(page);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+
+  await expectNavLabelContrast(page, 'light');
+
+  await useDarkTheme(page);
+  await expectNavLabelContrast(page, 'dark');
 });
 
 test('Given reduced transparency, When glass renders, Then every tier keeps its opaque fill and drops the layered decoration', async ({
