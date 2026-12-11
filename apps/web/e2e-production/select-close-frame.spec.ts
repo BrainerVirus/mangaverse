@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from '@playwright/test';
 
-import { clickContinue, test } from './helpers.js';
+import { clickContinue, openOnboarding, signInOnLanding, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -256,7 +256,11 @@ async function openSearchFilters(page: Page) {
 }
 
 async function openReadingStep(page: Page) {
-  await page.goto('/onboarding');
+  // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
+  // into the landing, so the select matrix signs in first and then walks the
+  // signed-in setup; each case still pins one engine and one phone.
+  await signInOnLanding(page);
+  await openOnboarding(page);
   const direction = page.getByRole('combobox', { name: 'Reading direction' });
   // Welcome, then theme, then the reading defaults.
   await clickContinue(page);
