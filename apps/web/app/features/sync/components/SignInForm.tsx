@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Button, Input, Label, useStateReducer } from '@app/design-system';
 
 export interface SignInFormProps {
@@ -29,8 +28,11 @@ type FormEvent =
  * busy falls, via render-adjust state.
  */
 function useSingleFlight(busy: boolean) {
-  const [inFlight, setInFlight] = useState(false);
-  const [wasBusy, setWasBusy] = useState(busy);
+  const [inFlight, setInFlight] = useStateReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
+  );
+  const [wasBusy, setWasBusy] = useStateReducer((_previous: boolean, next: boolean) => next, busy);
   if (busy !== wasBusy) {
     setWasBusy(busy);
     if (!busy) setInFlight(false);
