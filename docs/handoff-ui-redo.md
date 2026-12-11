@@ -20,37 +20,37 @@ validate the app, and the redo brief with evidence from the owner's real phone.
 Mobile audit rounds 1–3 + usage hardening, each slice independently verified on real
 Chromium/WebKit engines with frame-sampled specs:
 
-| PR  | Slice |
-|---|---|
-| #541 | Stable fallback DB handle (gateway tokens survive cross-tab syncs) |
-| #542 | Sheet exit frames held (no close-reopen flash) |
-| #543 | Invite administration backend (owner CLI + endpoint) |
-| #544 | Onboarding replay/focus fixes |
-| #545 | Hub routes follow presented matches (no blank outlets) |
-| #546 | Synchronous theme boot; hardened service-worker updates |
-| #547 | Cmd+K palette press-time gate (no hidden palette on phones) |
-| #548 | Discover/reader paint: no skeleton→cards hidden frame |
-| #549 | Landing entry at `/` for signed-out web visitors |
-| #550 | Invite administration UI (Advanced → Invites, owner-only) |
-| #551 | Theme saves queued while DB opens (reload-loop root cause) |
-| #552 | Settings frame audit (test-only) |
-| #553 | Search flicker fixes (placeholder refinement, deferred-term) |
-| #554 | Wizard footer in-flow (no overlap/leak) |
-| #555 | IME composing Enter no longer loses focus |
-| #556 | Select popup exit-frame hold (no reopen flash) |
-| #557 | Landing→onboarding interposed-frame fix |
-| #558 | Signed-in Safari gateway race (two-tab rotation re-read) |
-| #559 | Palette resurrect-after-resize fix |
-| #560 | Notice sheet dismissal content held through exit + focus return |
-| #561 | Reader chrome ghost/double/reduced-motion fixes + glass sheet transition root fix |
-| #562 | `transition-property: all` banned in lint (token rule + CSS companion) |
-| #563 | Reader spec rest-state sampling stability |
-| #564 | Gateway `/health` requires `HEALTH_TOKEN` secret (**deployed live**, see §4) |
-| #565 | Sign-in single-flight guard (no double OTP sends) |
-| #566 | Session pipeline: rotation root fix, gateway 401 recovery, typed session-expired |
-| #567 | Settings/Advanced divided lists, 16px cadence (density pass) |
+| PR   | Slice                                                                              |
+| ---- | ---------------------------------------------------------------------------------- |
+| #541 | Stable fallback DB handle (gateway tokens survive cross-tab syncs)                 |
+| #542 | Sheet exit frames held (no close-reopen flash)                                     |
+| #543 | Invite administration backend (owner CLI + endpoint)                               |
+| #544 | Onboarding replay/focus fixes                                                      |
+| #545 | Hub routes follow presented matches (no blank outlets)                             |
+| #546 | Synchronous theme boot; hardened service-worker updates                            |
+| #547 | Cmd+K palette press-time gate (no hidden palette on phones)                        |
+| #548 | Discover/reader paint: no skeleton→cards hidden frame                              |
+| #549 | Landing entry at `/` for signed-out web visitors                                   |
+| #550 | Invite administration UI (Advanced → Invites, owner-only)                          |
+| #551 | Theme saves queued while DB opens (reload-loop root cause)                         |
+| #552 | Settings frame audit (test-only)                                                   |
+| #553 | Search flicker fixes (placeholder refinement, deferred-term)                       |
+| #554 | Wizard footer in-flow (no overlap/leak)                                            |
+| #555 | IME composing Enter no longer loses focus                                          |
+| #556 | Select popup exit-frame hold (no reopen flash)                                     |
+| #557 | Landing→onboarding interposed-frame fix                                            |
+| #558 | Signed-in Safari gateway race (two-tab rotation re-read)                           |
+| #559 | Palette resurrect-after-resize fix                                                 |
+| #560 | Notice sheet dismissal content held through exit + focus return                    |
+| #561 | Reader chrome ghost/double/reduced-motion fixes + glass sheet transition root fix  |
+| #562 | `transition-property: all` banned in lint (token rule + CSS companion)             |
+| #563 | Reader spec rest-state sampling stability                                          |
+| #564 | Gateway `/health` requires `HEALTH_TOKEN` secret (**deployed live**, see §4)       |
+| #565 | Sign-in single-flight guard (no double OTP sends)                                  |
+| #566 | Session pipeline: rotation root fix, gateway 401 recovery, typed session-expired   |
+| #567 | Settings/Advanced divided lists, 16px cadence (density pass)                       |
 | #568 | Discover/Search storefront: segmented tabs, cardless rails, compact sign-in prompt |
-| #569 | Glass depth ladder tokens + dark nav contrast fix (4.90:1) |
+| #569 | Glass depth ladder tokens + dark nav contrast fix (4.90:1)                         |
 
 ### In flight at handoff time (do not lose these)
 
