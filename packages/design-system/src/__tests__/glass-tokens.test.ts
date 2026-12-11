@@ -70,13 +70,15 @@ function composite(fill: string, backdrop: string): string {
 }
 
 describe('glass tokens', () => {
-  it('defines the four tiers with the §2.1 fills', () => {
-    expect(token(light, '--glass-thin')).toBe('rgb(255 255 255 / 0.55)');
-    expect(token(light, '--glass-regular')).toBe('rgb(255 255 255 / 0.68)');
-    expect(token(light, '--glass-thick')).toBe('rgb(255 255 255 / 0.82)');
-    expect(token(dark, '--glass-thin')).toBe('rgb(20 18 16 / 0.55)');
-    expect(token(dark, '--glass-regular')).toBe('rgb(20 18 16 / 0.66)');
-    expect(token(dark, '--glass-thick')).toBe('rgb(20 18 16 / 0.78)');
+  // DESIGN.md §2.6: the stylesheet paints the default theme (Hanko Pop), a flat theme whose
+  // app glass tiers are opaque; each theme repaints them on the root.
+  it('defines the four tiers with the default theme fills', () => {
+    expect(token(light, '--glass-thin')).toBe('rgb(255 255 255 / 1)');
+    expect(token(light, '--glass-regular')).toBe('rgb(255 255 255 / 1)');
+    expect(token(light, '--glass-thick')).toBe('rgb(255 255 255 / 1)');
+    expect(token(dark, '--glass-thin')).toBe('rgb(33 26 22 / 1)');
+    expect(token(dark, '--glass-regular')).toBe('rgb(33 26 22 / 1)');
+    expect(token(dark, '--glass-thick')).toBe('rgb(33 26 22 / 1)');
     // §2.1 — the stage is theme-independent.
     expect(token(block(':root {'), '--glass-stage')).toBe('rgb(0 0 0 / 0.78)');
     expect(dark).not.toContain('--glass-stage');
@@ -90,8 +92,8 @@ describe('glass tokens', () => {
     expect(token(light, '--glass-plate')).toBe('rgb(255 255 255 / 0.35)');
     expect(token(dark, '--glass-edge')).toBe('rgb(255 255 255 / 0.08)');
     expect(token(dark, '--glass-plate')).toBe('rgb(20 18 16 / 0.35)');
-    expect(token(light, '--glass-muted-foreground')).toBe('#57534e');
-    expect(token(dark, '--glass-muted-foreground')).toBe('#d6d1ca');
+    expect(token(light, '--glass-muted-foreground')).toBe('#4d463f');
+    expect(token(dark, '--glass-muted-foreground')).toBe('#c9bca8');
   });
 
   it('keeps displacement inactive in low-transparency and reduced-motion profiles', () => {
@@ -181,9 +183,9 @@ describe('glass tokens', () => {
     expect(token(light, '--destructive-glass')).toBe('#b91c1c');
     expect(token(light, '--success-glass')).toBe('#15803d');
     expect(token(light, '--warning-glass')).toBe('#b45309');
-    expect(token(dark, '--destructive-glass')).toBe('#ef4444');
-    expect(token(dark, '--success-glass')).toBe('#22c55e');
-    expect(token(dark, '--warning-glass')).toBe('#f59e0b');
+    expect(token(dark, '--destructive-glass')).toBe('#f87171');
+    expect(token(dark, '--success-glass')).toBe('#4ade80');
+    expect(token(dark, '--warning-glass')).toBe('#fbbf24');
     expect(css).toContain('--color-destructive-glass: var(--destructive-glass)');
     expect(css).toContain('--color-success-glass: var(--success-glass)');
     expect(css).toContain('--color-warning-glass: var(--warning-glass)');
@@ -256,17 +258,22 @@ describe('glass tokens', () => {
     expect(token(dark, '--wash-opacity')).toBe('0.95');
   });
 
-  it('uses the approved shape scale for buttons, fields, boxes and glass', () => {
-    const theme = block('@theme inline {');
-    expect(token(theme, '--radius-btn')).toBe('9999px');
-    expect(token(theme, '--radius-control')).toBe('0.75rem');
-    expect(token(theme, '--radius-box')).toBe('1.125rem');
+  // DESIGN.md §2.6: the scale lives in `@theme` (not inline) so each theme repaints it; the
+  // stylesheet holds the default theme's (Hanko Pop) values.
+  it('uses the default theme shape scale, re-resolvable per theme', () => {
+    const theme = block('@theme {');
+    expect(token(theme, '--radius-btn')).toBe('0.875rem');
+    expect(token(theme, '--radius-badge')).toBe('9999px');
+    expect(token(theme, '--radius-control')).toBe('0.875rem');
+    expect(token(theme, '--radius-box')).toBe('1.25rem');
     expect(token(theme, '--radius-glass')).toBe('1.5rem');
+    expect(block('@theme inline {')).not.toContain('--radius-');
   });
 
   it('wires the §2.4 elevation scale onto the shadow tokens', () => {
-    expect(token(light, '--elevation-1')).toBe('0 1px 2px rgb(0 0 0 / 0.04)');
-    expect(token(dark, '--elevation-1')).toContain('inset 0 1px 0 rgb(255 255 255 / 0.03)');
+    // Hanko Pop's steps are hard ink offsets (DESIGN.md §2.4, §2.6).
+    expect(token(light, '--elevation-1')).toBe('2px 2px 0 #121010');
+    expect(token(dark, '--elevation-4')).toBe('6px 6px 0 #000000');
     expect(css).toContain('--shadow-sm: var(--elevation-1)');
     expect(css).toContain('--shadow-md: var(--elevation-2)');
     expect(css).toContain('--shadow-lg: var(--elevation-3)');
@@ -306,9 +313,9 @@ describe('glass tokens', () => {
 
 describe('primary accent', () => {
   it.each([
-    ['light', light, '#ff5a3c'],
-    ['dark', dark, '#ff7a5c'],
-  ])('keeps normal text on the %s coral fill at or above 4.5:1', (_, theme, coral) => {
+    ['light', light, '#c8261b'],
+    ['dark', dark, '#ff5a47'],
+  ])('keeps normal text on the %s stamp-red fill at or above 4.5:1', (_, theme, coral) => {
     const fill = token(theme, '--primary');
     const ink = token(theme, '--primary-foreground');
 
@@ -317,8 +324,8 @@ describe('primary accent', () => {
   });
 
   it('defines the soft accent without altering the opaque primary pair', () => {
-    expect(token(light, '--primary-soft')).toBe('rgb(255 90 60 / 0.14)');
-    expect(token(dark, '--primary-soft')).toBe('rgb(255 122 92 / 0.18)');
+    expect(token(light, '--primary-soft')).toBe('rgb(200 38 27 / 0.12)');
+    expect(token(dark, '--primary-soft')).toBe('rgb(255 90 71 / 0.18)');
   });
 
   it('does not use primary as standalone text in runtime app or package source', () => {
@@ -437,9 +444,9 @@ describe('glass contrast floors (DESIGN.md §3.5)', () => {
     expect(contrast(ringDark, canvasDark)).toBeGreaterThanOrEqual(3);
     expect(contrast(ringLight, token(light, '--surface'))).toBeGreaterThanOrEqual(3);
     expect(contrast(ringDark, token(dark, '--surface'))).toBeGreaterThanOrEqual(3);
-    // The measured values §3.3 documents.
-    expect(contrast(ringLight, canvasLight)).toBeCloseTo(4.41, 1);
-    expect(contrast(ringDark, canvasDark)).toBeCloseTo(7.8, 1);
+    // The default theme's (Hanko Pop) measured values: an ink ring in light, a warm grey in dark.
+    expect(contrast(ringLight, canvasLight)).toBeCloseTo(17.67, 1);
+    expect(contrast(ringDark, canvasDark)).toBeCloseTo(6.6, 1);
   });
 
   it('keeps white stage labels above 4.5:1 over a white page at the 0.78 alpha floor', () => {

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   applyThemeToRoot,
+  DEFAULT_THEME_ID,
   getDefaultThemeSettings,
   isCustomThemeId,
   resolveThemeAppearance,
@@ -143,7 +144,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const appliedTheme = useMemo(
     () =>
       definitionsUnavailable
-        ? { settings: { ...settings, themeId: 'default' }, definition: undefined }
+        ? { settings: { ...settings, themeId: DEFAULT_THEME_ID }, definition: undefined }
         : { settings, definition: selectedDefinition },
     [definitionsUnavailable, selectedDefinition, settings],
   );
@@ -213,7 +214,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setTheme: (nextTheme) => {
         updateSettings({
           ...settings,
-          themeId: settings.themeId === 'system' ? 'default' : settings.themeId,
+          themeId: settings.themeId === 'system' ? DEFAULT_THEME_ID : settings.themeId,
           dark: nextTheme === 'dark',
         });
       },

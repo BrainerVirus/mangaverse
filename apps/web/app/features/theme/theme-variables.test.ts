@@ -186,9 +186,9 @@ describe('shell fills per preset', () => {
     }
   });
 
-  // DESIGN.md §3 / §2.4: a preset may tint the glass fills, but it never re-tiers them and
-  // never touches the elevation scale.
-  it('never repaints a glass tier, the wash or the elevation scale', () => {
+  // DESIGN.md §2.6: glass tiers and the elevation scale are material (material.ts), painted
+  // apart from the colour roles; the wash is never themed.
+  it('keeps glass tiers, the wash and the elevation scale out of the colour roles', () => {
     const variables = buildThemeCssVariables({ themeId: 'sakura', dark: true });
     const material = Object.keys(variables).filter(
       (key) =>

@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- seven manga themes, each with light and dark: Hanko Pop (the new default), Sumi & Tone, Sumi Glass, Gekiga, Shōjo Bloom, Neon Yatai and Mecha Draft. Each theme sets its own corner radius, edge width, shadows, glass and texture, and passes WCAG AA contrast in both modes. Existing themes and custom themes keep their look; the reader stage is unchanged.
 - a welcoming start page for new web visitors, with a clear path to start reading or sign in.
 - sync now also runs periodically and when you return to the app, from one scheduler per device. Fixed: edits from a device with a wrong clock no longer lose to earlier edits from other devices.
 - sync sign-in and syncing now work on desktop as well as web.

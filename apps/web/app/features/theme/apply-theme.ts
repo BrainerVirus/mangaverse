@@ -4,6 +4,11 @@ import { setTitleBarColors } from '../../lib/window-chrome-store.js';
 import { toHexColor } from './color.js';
 import { buildThemeCssVariablesForDefinition } from './derive.js';
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
+import {
+  buildThemeMaterialVariables,
+  resolveThemeTexture,
+  THEME_MATERIAL_VARIABLES,
+} from './material.js';
 import { writeThemePaintSnapshot } from './paint-snapshot.js';
 import { resolveThemeAppearance } from './resolve-theme.js';
 import { THEME_CSS_VARIABLES, type ThemeCssVariables } from './tokens.js';
@@ -30,16 +35,25 @@ export function applyThemeToRoot(
   definition?: ThemeDefinition,
 ): void {
   const appearance = resolveThemeAppearance(settings);
-  const cssVariables = buildThemeCssVariables(settings, definition);
+  const resolved = resolveThemeDefinitionForSettings(settings, definition);
+  const cssVariables = buildThemeCssVariablesForDefinition(resolved, appearance);
+  const materialVariables = buildThemeMaterialVariables(resolved, appearance);
 
   root.classList.remove('light', 'dark');
   root.classList.add(appearance);
-  // The approved wash belongs to the default palette; a built-in or custom theme paints its own
+  // The approved wash belongs to the Minimal palette (`default`); a built-in or custom theme paints its own
   // canvas and keeps its contrast until it defines a wash of its own (DESIGN.md §2.3).
   root.dataset.wash = settings.themeId === 'default' ? 'on' : 'off';
 
+  // DESIGN.md §2.6: the texture slot is a stylesheet pattern keyed by id, so no image or
+  // gradient string travels through a theme definition.
+  root.dataset.texture = resolveThemeTexture(resolved);
+
   for (const key of THEME_CSS_VARIABLES) {
     root.style.setProperty(key, cssVariables[key]);
+  }
+  for (const key of THEME_MATERIAL_VARIABLES) {
+    root.style.setProperty(key, materialVariables[key]);
   }
 
   void writeThemePaintSnapshot({
@@ -55,8 +69,9 @@ export function applyThemeToRoot(
 }
 
 export function clearAppliedTheme(root: HTMLElement): void {
-  for (const key of THEME_CSS_VARIABLES) {
+  for (const key of [...THEME_CSS_VARIABLES, ...THEME_MATERIAL_VARIABLES]) {
     root.style.removeProperty(key);
   }
   delete root.dataset.wash;
+  delete root.dataset.texture;
 }

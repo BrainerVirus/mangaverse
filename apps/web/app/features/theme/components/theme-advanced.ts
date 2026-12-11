@@ -339,10 +339,21 @@ const THEME_DEFINITION_KEYS: ReadonlySet<string> = new Set([
   'id',
   'name',
   'basedOn',
+  'geometry',
   'light',
   'dark',
 ]);
-const APPEARANCE_KEYS: ReadonlySet<string> = new Set(['seeds', 'overrides']);
+const APPEARANCE_KEYS: ReadonlySet<string> = new Set(['seeds', 'overrides', 'material']);
+const GEOMETRY_KEYS: ReadonlySet<string> = new Set(['radius', 'edgeWidth', 'texture']);
+const MATERIAL_KEYS: ReadonlySet<string> = new Set([
+  'surface',
+  'surfaceRaised',
+  'primarySoft',
+  'edge',
+  'glassMutedForeground',
+  'glass',
+  'elevation',
+]);
 const SEED_KEYS: ReadonlySet<string> = new Set(THEME_SEED_TOKEN_NAMES);
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -369,6 +380,15 @@ function collectUnknownKeyIssues(input: unknown): ThemeDefinitionIssue[] {
     }
   }
 
+  const geometry = input['geometry'];
+  if (isPlainRecord(geometry)) {
+    for (const key of Object.keys(geometry)) {
+      if (!GEOMETRY_KEYS.has(key)) {
+        report(`geometry.${key}`, key);
+      }
+    }
+  }
+
   for (const appearance of ['light', 'dark'] as const) {
     const value = input[appearance];
     if (!isPlainRecord(value)) {
@@ -377,6 +397,14 @@ function collectUnknownKeyIssues(input: unknown): ThemeDefinitionIssue[] {
     for (const key of Object.keys(value)) {
       if (!APPEARANCE_KEYS.has(key)) {
         report(`${appearance}.${key}`, key);
+      }
+    }
+    const material = value['material'];
+    if (isPlainRecord(material)) {
+      for (const key of Object.keys(material)) {
+        if (!MATERIAL_KEYS.has(key)) {
+          report(`${appearance}.material.${key}`, key);
+        }
       }
     }
     const seeds = value['seeds'];
@@ -435,15 +463,21 @@ function acceptedHint(issue: ThemeDefinitionIssue): string {
     if (issue.path.includes('.seeds.')) {
       return `Accepted: the ten seed names (${THEME_SEED_TOKEN_NAMES.join(', ')}).`;
     }
+    if (issue.path.startsWith('geometry.')) {
+      return 'Accepted keys: radius, edgeWidth, texture.';
+    }
+    if (issue.path.includes('.material.')) {
+      return 'Accepted keys: surface, surfaceRaised, primarySoft, edge, glassMutedForeground, glass, elevation.';
+    }
     if (
       issue.path === 'light' ||
       issue.path === 'dark' ||
       issue.path.startsWith('light.') ||
       issue.path.startsWith('dark.')
     ) {
-      return 'Accepted keys: seeds, overrides.';
+      return 'Accepted keys: seeds, overrides, material.';
     }
-    return 'Accepted keys: schemaVersion, id, name, basedOn, light, dark.';
+    return 'Accepted keys: schemaVersion, id, name, basedOn, geometry, light, dark.';
   }
   if (issue.path === 'schemaVersion') {
     return 'Accepted: 1.';

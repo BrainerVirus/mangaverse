@@ -9,6 +9,7 @@ import {
 } from '@app/shared';
 
 import { isBuiltInThemeId } from './built-in-themes.js';
+import { DEFAULT_THEME_ID } from './presets.js';
 
 export { CUSTOM_THEME_ID_PREFIX, isCustomThemeId };
 
@@ -17,7 +18,7 @@ export function createCustomThemeId(suffix: string): string {
 }
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
-  themeId: 'default',
+  themeId: DEFAULT_THEME_ID,
   dark: false,
 };
 
