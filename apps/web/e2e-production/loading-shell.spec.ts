@@ -200,17 +200,21 @@ for (const route of SHELL_ROUTES) {
 test('Given a route chunk is slow, When the router shows its pending component, Then the shell stays and no card grid is painted for the page that has not loaded', async ({
   page,
   localQuickOnboarding,
+  browserName,
 }) => {
+  // WebKit serves this code-split route chunk from its module cache, so page.route cannot hold
+  // it and the router never enters its pending state: the frame is Chromium-verified.
+  test.skip(browserName === 'webkit', 'WebKit caches the route module; the chunk hold is inert');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/discover');
   await expect(page.getByRole('heading', { level: 1, name: 'Discover' })).toBeVisible();
 
-  // Hold the library's code, not its data: the router can only show its pending component.
+  // Hold the library's code (route and lazy chunks), not its data: no Library content can paint.
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/assets/library-*.js', async (route) => {
+  await page.route('**/assets/library*.js', async (route) => {
     await held;
     await route.continue();
   });
@@ -221,6 +225,10 @@ test('Given a route chunk is slow, When the router shows its pending component, 
   await shot(page, 'route-pending');
 
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  // The unloaded destination never paints its content.
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toHaveCount(0);
+  await expect(page.locator('[data-library-card]')).toHaveCount(0);
+  await expect(page.locator('[data-library-loading]')).toHaveCount(0);
   // The pending region has no box of its own (it is empty on purpose), so it is attached, not visible.
   await expect(page.getByRole('status', { name: 'Loading page' })).toBeAttached();
   // A library-shaped card grid here would be wrong for every route that is not the library.
