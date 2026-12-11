@@ -22,6 +22,19 @@ interface GatewayAccess {
 type GatewayAccessLoader = () => Promise<GatewayAccess | null>;
 
 /**
+ * Asks the holder to replace `refusedToken`, which the gateway just answered 401 for.
+ * A holder that cannot force a server refresh answers a plain read; `null` means the
+ * session is gone.
+ */
+type GatewayAccessRefresh = (refusedToken: string) => Promise<GatewayAccess | null>;
+
+/** A hint from the transport that a token it still believed valid was refused. */
+export interface GatewayAccessOptions {
+  /** The token the gateway refused; the answer must differ to be worth retrying. */
+  readonly refusedToken?: string;
+}
+
+/**
  * Coalesce overlapping lookups, but do not retain the answer after the lookup,
  * whether signed in or out. SQLite remains the only source of truth.
  *
@@ -33,8 +46,15 @@ type GatewayAccessLoader = () => Promise<GatewayAccess | null>;
  *   rails settle direct-only.
  * - Account change (`resetGatewayAccessToken` on sign-out/sign-in) must void
  *   the in-flight lookup, so no waiter receives the previous account's token.
+ *
+ * A refused lookup (`refusedToken`) does not join the coalesced read: it must
+ * reach the holder so a rotation or an expiry can be seen, and it is bounded to
+ * one attempt by the caller's single retry.
  */
-function createGatewayTokenProvider(load: GatewayAccessLoader) {
+function createGatewayTokenProvider(
+  load: GatewayAccessLoader,
+  refresh: GatewayAccessRefresh | undefined,
+) {
   let loading: Promise<string | undefined> | undefined;
   let generation = 0;
 
@@ -57,8 +77,18 @@ function createGatewayTokenProvider(load: GatewayAccessLoader) {
     return pending;
   };
 
+  /** One forced read after a 401; the transport retries only a different token. */
+  const refreshRefused = (refusedToken: string): Promise<string | undefined> => {
+    const atGeneration = generation;
+    return Promise.resolve()
+      .then(() => refresh?.(refusedToken) ?? load())
+      .then((access) => (generation === atGeneration ? access?.accessToken : undefined))
+      .catch(() => undefined);
+  };
+
   return {
     get,
+    refreshRefused,
     /** Detach without voiding waiters already holding the pending lookup. */
     detach: () => {
       loading = undefined;
@@ -73,10 +103,16 @@ function createGatewayTokenProvider(load: GatewayAccessLoader) {
 
 let provider: ReturnType<typeof createGatewayTokenProvider> | undefined;
 
-/** Points the gateway at the session holder; the scheduler calls this once the database opens. */
-export function connectGatewayAccess(load: GatewayAccessLoader | undefined): void {
+/**
+ * Points the gateway at the session holder; the scheduler calls this once the database
+ * opens. `refresh` is the optional forced lookup the transport uses after a 401.
+ */
+export function connectGatewayAccess(
+  load: GatewayAccessLoader | undefined,
+  refresh?: GatewayAccessRefresh,
+): void {
   provider?.detach();
-  provider = load === undefined ? undefined : createGatewayTokenProvider(load);
+  provider = load === undefined ? undefined : createGatewayTokenProvider(load, refresh);
 }
 
 /** Discards a pending token lookup when the local account changes. */
@@ -84,8 +120,14 @@ export function resetGatewayAccessToken(): void {
   provider?.invalidate();
 }
 
-export function currentGatewayAccessToken(): Promise<string | undefined> {
-  return provider?.get() ?? Promise.resolve(undefined);
+export function currentGatewayAccessToken(
+  options?: GatewayAccessOptions,
+): Promise<string | undefined> {
+  const current = provider;
+  if (current === undefined) return Promise.resolve(undefined);
+  return options?.refusedToken === undefined
+    ? current.get()
+    : current.refreshRefused(options.refusedToken);
 }
 
 export interface GatewayEnv {

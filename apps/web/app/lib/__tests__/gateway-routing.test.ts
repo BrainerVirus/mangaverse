@@ -122,6 +122,66 @@ describe('gateway access wiring', () => {
     expect(await inFlight).toBeUndefined();
   });
 
+  it('answers the forced replacement for a refused token, exactly once', async () => {
+    // The transport refused `access-1`; the holder replaces it without a normal read.
+    const load = vi.fn<() => Promise<{ accessToken: string }>>(async () => ({
+      accessToken: 'access-1',
+    }));
+    const refresh = vi.fn<(refused: string) => Promise<{ accessToken: string }>>(
+      async (refused) => ({ accessToken: `after-${refused}` }),
+    );
+    connectGatewayAccess(load, refresh);
+
+    expect(await currentGatewayAccessToken({ refusedToken: 'access-1' })).toBe('after-access-1');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledWith('access-1');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('answers the same token when the holder cannot force one, so the transport does not retry', async () => {
+    const load = vi.fn<() => Promise<{ accessToken: string }>>(async () => ({
+      accessToken: 'access-1',
+    }));
+    connectGatewayAccess(load);
+
+    // No forced loader: one plain read, and the answer equals the refused token.
+    expect(await currentGatewayAccessToken({ refusedToken: 'access-1' })).toBe('access-1');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a forced answer when the account changed mid-refresh', async () => {
+    const pending = deferred<{ accessToken: string } | null>();
+    const refresh = vi.fn<(refused: string) => Promise<{ accessToken: string } | null>>(
+      () => pending.promise,
+    );
+    connectGatewayAccess(async () => ({ accessToken: 'access-1' }), refresh);
+
+    const forced = currentGatewayAccessToken({ refusedToken: 'access-1' });
+    await Promise.resolve();
+    resetGatewayAccessToken();
+    pending.resolve({ accessToken: 'another-account' });
+
+    expect(await forced).toBeUndefined();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('never joins a forced read to a normal in-flight lookup', async () => {
+    const normal = deferred<{ accessToken: string } | null>();
+    const load = vi.fn<() => Promise<{ accessToken: string } | null>>(() => normal.promise);
+    const refresh = vi.fn<() => Promise<{ accessToken: string }>>(async () => ({
+      accessToken: 'access-2',
+    }));
+    connectGatewayAccess(load, refresh);
+
+    const plain = currentGatewayAccessToken();
+    await Promise.resolve();
+    expect(await currentGatewayAccessToken({ refusedToken: 'access-1' })).toBe('access-2');
+    normal.resolve({ accessToken: 'access-1' });
+
+    expect(await plain).toBe('access-1');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a load that was in flight when the same database re-registers its loader', async () => {
     // The early registration (DB-ready) and the deferred scheduler connect
     // loaders for the same handle; replacing one mid-lookup must not void
