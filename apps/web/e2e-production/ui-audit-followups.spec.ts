@@ -180,7 +180,7 @@ test('Given /search, Then an empty query prompts neutrally and ?q= fills the que
   expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
 });
 
-test('Given a provider search failure at 390px, Then the notice shows above the filters', async ({
+test('Given a signed-out provider search failure at 390px, Then the sign-in prompt shows above the filters and claims no results', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -190,8 +190,22 @@ test('Given a provider search failure at 390px, Then the notice shows above the 
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
   );
   await page.goto('/search?q=kuro');
-  const unavailable = page.getByText('Provider search unavailable').first();
-  await expect(unavailable).toBeVisible({ timeout: 30_000 });
-  await expect(unavailable).toBeInViewport();
+  // Signed out the refused provider is the compact prompt, never an error card.
+  const prompt = page.getByTestId('provider-sign-in-prompt');
+  await expect(prompt).toBeVisible({ timeout: 30_000 });
+  await expect(prompt).toContainText('Sign in to browse providers');
+  await expect(prompt).toBeInViewport();
+  await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+
+  // The notice sits above the filters it would otherwise sit inside.
+  const filters = page.getByRole('region', { name: 'Search filters' });
+  const promptBox = await prompt.boundingBox();
+  const filtersBox = await filters.boundingBox();
+  expect(promptBox).not.toBeNull();
+  expect(filtersBox).not.toBeNull();
+  expect(promptBox?.y ?? Infinity).toBeLessThan(filtersBox?.y ?? -1);
+
+  // Nothing can answer, so the heading must not claim a result count.
+  await expect(page.getByText(/^\d+ results?$/)).toHaveCount(0);
   expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
 });
