@@ -148,6 +148,27 @@
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 45%);
   /* §3.5 — the local fill under text that sits over imagery. */
   --glass-plate: rgb(255 255 255 / 0.35);
+  /* §2.2 — the layered character of glass. Each tier picks one step of this ladder, so
+     depth reads as stacked light (a soft inner tint, a top-left bevel highlight, a
+     bottom-right caustic counter-light and a 1px rim) rather than one flat translucent
+     fill. The base §2.1 fills above stay untouched: these are light, not material. */
+  --glass-depth-tint-thin: rgb(255 255 255 / 0.1);
+  --glass-depth-tint-regular: rgb(255 255 255 / 0.16);
+  --glass-depth-tint-thick: rgb(255 255 255 / 0.22);
+  --glass-depth-bevel-thin: rgb(255 255 255 / 0.4);
+  --glass-depth-bevel-regular: rgb(255 255 255 / 0.5);
+  --glass-depth-bevel-thick: rgb(255 255 255 / 0.6);
+  /* Light glass needs an ink rim, not a white one: a white hairline on a white-ish fill
+     disappears, while a warm 1px inner line gives the pane its edge. */
+  --glass-depth-rim-thin: rgb(41 33 26 / 0.05);
+  --glass-depth-rim-regular: rgb(41 33 26 / 0.07);
+  --glass-depth-rim-thick: rgb(41 33 26 / 0.09);
+  --glass-depth-shade-thin: rgb(41 33 26 / 0.05);
+  --glass-depth-shade-regular: rgb(41 33 26 / 0.08);
+  --glass-depth-shade-thick: rgb(41 33 26 / 0.12);
+  --glass-depth-caustic-thin: rgb(255 214 194 / 0.14);
+  --glass-depth-caustic-regular: rgb(255 214 194 / 0.2);
+  --glass-depth-caustic-thick: rgb(255 214 194 / 0.26);
   /* §3.2 — the only secondary text colour allowed on glass. */
   --glass-muted-foreground: #57534e;
   /* §2.3 — the colour wash the shell's glass refracts. */
@@ -168,6 +189,13 @@
    follows §2.6: white, white at 0.7 for meta labels, and black on the white selected segment. */
 :root {
   --glass-stage: rgb(0 0 0 / 0.78);
+  /* §2.2 — the stage carries the richest edges but the quietest interior: chrome over art
+     must read as a dark plate, never as a lit pane. */
+  --glass-depth-tint-stage: rgb(255 255 255 / 0.03);
+  --glass-depth-bevel-stage: rgb(255 255 255 / 0.14);
+  --glass-depth-rim-stage: rgb(255 255 255 / 0.08);
+  --glass-depth-shade-stage: rgb(0 0 0 / 0.5);
+  --glass-depth-caustic-stage: rgb(126 146 255 / 0.05);
   --stage-foreground: #ffffff;
   --stage-muted-foreground: rgb(255 255 255 / 0.7);
   --stage-selected: #ffffff;
@@ -225,6 +253,23 @@
   --glass-inner: inset 0 -1px 0 rgb(0 0 0 / 0.45);
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 45%);
   --glass-plate: rgb(20 18 16 / 0.35);
+  /* §2.2 — the dark ladder: the same four layers at the alphas a dark surface can carry
+     without washing the fill toward grey. The caustic echoes the cool wash instead of coral. */
+  --glass-depth-tint-thin: rgb(255 255 255 / 0.03);
+  --glass-depth-tint-regular: rgb(255 255 255 / 0.05);
+  --glass-depth-tint-thick: rgb(255 255 255 / 0.08);
+  --glass-depth-bevel-thin: rgb(255 255 255 / 0.05);
+  --glass-depth-bevel-regular: rgb(255 255 255 / 0.075);
+  --glass-depth-bevel-thick: rgb(255 255 255 / 0.1);
+  --glass-depth-rim-thin: rgb(255 255 255 / 0.04);
+  --glass-depth-rim-regular: rgb(255 255 255 / 0.06);
+  --glass-depth-rim-thick: rgb(255 255 255 / 0.08);
+  --glass-depth-shade-thin: rgb(0 0 0 / 0.32);
+  --glass-depth-shade-regular: rgb(0 0 0 / 0.4);
+  --glass-depth-shade-thick: rgb(0 0 0 / 0.48);
+  --glass-depth-caustic-thin: rgb(126 146 255 / 0.06);
+  --glass-depth-caustic-regular: rgb(126 146 255 / 0.09);
+  --glass-depth-caustic-thick: rgb(126 146 255 / 0.12);
   --glass-muted-foreground: #d6d1ca;
   --wash-a: #5a2b3f;
   --wash-b: #2a2f7a;
@@ -714,6 +759,11 @@
 @utility glass-thin {
   --glass-opaque: var(--surface);
   --glass-tier-filter: blur(12px) saturate(140%);
+  --glass-tier-tint: var(--glass-depth-tint-thin);
+  --glass-tier-bevel: var(--glass-depth-bevel-thin);
+  --glass-tier-rim: var(--glass-depth-rim-thin);
+  --glass-tier-shade: var(--glass-depth-shade-thin);
+  --glass-tier-caustic: var(--glass-depth-caustic-thin);
   background-color: var(--glass-thin);
   -webkit-backdrop-filter: var(--glass-tier-filter);
   backdrop-filter: var(--glass-tier-filter);
@@ -722,6 +772,11 @@
 @utility glass-regular {
   --glass-opaque: var(--surface);
   --glass-tier-filter: blur(20px) saturate(160%);
+  --glass-tier-tint: var(--glass-depth-tint-regular);
+  --glass-tier-bevel: var(--glass-depth-bevel-regular);
+  --glass-tier-rim: var(--glass-depth-rim-regular);
+  --glass-tier-shade: var(--glass-depth-shade-regular);
+  --glass-tier-caustic: var(--glass-depth-caustic-regular);
   background-color: var(--glass-regular);
   -webkit-backdrop-filter: var(--glass-tier-filter);
   backdrop-filter: var(--glass-tier-filter);
@@ -730,6 +785,11 @@
 @utility glass-thick {
   --glass-opaque: var(--surface-raised);
   --glass-tier-filter: blur(32px) saturate(180%);
+  --glass-tier-tint: var(--glass-depth-tint-thick);
+  --glass-tier-bevel: var(--glass-depth-bevel-thick);
+  --glass-tier-rim: var(--glass-depth-rim-thick);
+  --glass-tier-shade: var(--glass-depth-shade-thick);
+  --glass-tier-caustic: var(--glass-depth-caustic-thick);
   background-color: var(--glass-thick);
   -webkit-backdrop-filter: var(--glass-tier-filter);
   backdrop-filter: var(--glass-tier-filter);
@@ -742,6 +802,11 @@
   --glass-plate: rgb(0 0 0 / 0.35);
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 60%);
   --glass-tier-filter: blur(24px) saturate(120%);
+  --glass-tier-tint: var(--glass-depth-tint-stage);
+  --glass-tier-bevel: var(--glass-depth-bevel-stage);
+  --glass-tier-rim: var(--glass-depth-rim-stage);
+  --glass-tier-shade: var(--glass-depth-shade-stage);
+  --glass-tier-caustic: var(--glass-depth-caustic-stage);
   background-color: var(--glass-stage);
   -webkit-backdrop-filter: var(--glass-tier-filter);
   backdrop-filter: var(--glass-tier-filter);
@@ -754,17 +819,34 @@
   backdrop-filter: blur(8px);
 }
 
-/* DESIGN.md §2.2 — the layered-light recipe: sheen, 1px specular edge, inner bottom shadow.
-   `-z-10` under the surface's `isolate`, so the light never sits over the content. */
+/* DESIGN.md §2.2 — the layered-light recipe. Each tier's ladder step (`--glass-tier-*`)
+   is composed into stacked depth: a soft inner tint, a top-left bevel highlight, a
+   bottom-right caustic counter-light, the sheen, a 1px inner rim, the specular top line
+   and the inner bottom shadow. `-z-10` under the surface's `isolate`, so the light never
+   sits over the content. Standalone layers without a tier keep only the sheen and edge. */
 @utility glass-refraction {
   pointer-events: none;
   position: absolute;
   inset: 0;
   z-index: -10;
   border-radius: inherit;
-  background-image: var(--glass-sheen);
+  background-color: var(--glass-tier-tint, transparent);
+  background-image:
+    radial-gradient(
+      90% 55% at 18% 0%,
+      var(--glass-tier-bevel, var(--glass-specular)) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      70% 45% at 88% 108%,
+      var(--glass-tier-caustic, transparent) 0%,
+      transparent 60%
+    ),
+    var(--glass-sheen);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
+    inset 0 0 0 1px var(--glass-tier-rim, transparent),
+    inset 0 -1px 0 var(--glass-tier-shade, transparent),
     var(--glass-inner);
 }
 
@@ -834,6 +916,15 @@
   backdrop-filter: none;
 }
 
+/* §2.5 — solid mode drops the backdrop-dependent decoration with the blur: the opaque
+   tier fill carries the hierarchy, and no tint or light layer paints over it. The glass
+   hairline stays as the one visible boundary. */
+:is([data-glass="cheap"], [data-transparency="solid"]) .glass-refraction {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
 :root:not([data-glass="full"]) [data-ambient-backdrop] {
   display: none;
 }
@@ -888,6 +979,12 @@
   .glass-scrim {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .glass-refraction {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
   }
 
   [data-refraction-surface="displacement"] {
