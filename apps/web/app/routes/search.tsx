@@ -8,7 +8,8 @@ import {
   recordSearchQuery,
   SearchPage,
   searchQueryKeys,
-  useProviderSession,
+  useProviderAccount,
+  useProviderSessionPrompt,
   type ProviderSessionFailure,
   type SearchFilters,
   type SearchProviderResult,
@@ -171,17 +172,6 @@ function useProviderSearch({
   return { queries, results, statuses };
 }
 
-/** A settled provider refusal on a typed term, not a pending read. */
-function isSearchProviderRefused(
-  query: string,
-  statuses: readonly { readonly pending: boolean; readonly failure?: ProviderFailure }[],
-): boolean {
-  return (
-    query.trim().length > 0 &&
-    statuses.some((status) => !status.pending && status.failure !== undefined)
-  );
-}
-
 /** The first typed session outcome across the active providers' searches. */
 function firstProviderSessionFailure(
   queries: readonly { readonly error: unknown }[],
@@ -327,6 +317,12 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   const pendingSearchWrite = useRef<Promise<void> | null>(null);
   const dbReady = dbStatus === 'ready' && db !== null;
 
+  // The account answers before any provider read starts: a gateway build with no
+  // session can only be refused, and a late refusal would first paint the provider
+  // filter and its rows before it is replaced by the sign-in prompt.
+  const account = useProviderAccount(db, dbStatus === 'ready');
+  const providerEnabled = account.providerEnabled;
+
   const appSettingsQuery = useQuery({
     queryKey: settingsQueryKeys.app(),
     queryFn: () => fetchAppSettings(db!),
@@ -340,13 +336,15 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   // deferred value, so a fast typist issues one query per pause instead of one
   // per keystroke.
   const deferredQuery = useDeferredValue(viewState.query);
-  const providerReady = dbReady && appSettingsQuery.isSuccess;
+  const providerReady = dbReady && appSettingsQuery.isSuccess && providerEnabled;
 
   const providersQuery = useQuery({
     ...searchProvidersQueryOptions(db!),
-    enabled: dbReady,
+    enabled: dbReady && providerEnabled,
   });
-  const providers = providersQuery.data ?? [];
+  // `enabled` stops the fetch; a cached descriptor list from before the session
+  // resolved must not paint the provider filter either.
+  const providers = providerEnabled ? (providersQuery.data ?? []) : [];
   const { providerId: activeProviderId, viewState: effectiveViewState } = resolveProviderSelection(
     viewState,
     providers,
@@ -374,15 +372,15 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     providerReady,
   });
 
-  // A settled provider failure is what turns a missing account into one sign-in
-  // prompt instead of the "Provider search unavailable" card.
-  const providerRefused = isSearchProviderRefused(viewState.query, providerStatuses);
+  // A typed session outcome turns the refusal into one sign-in prompt; a read in
+  // flight holds the prompt instead of dropping back to content for a frame.
   const typedSessionFailure = firstProviderSessionFailure(providerQueries);
-  const session = useProviderSession(
-    db,
-    dbStatus === 'ready',
-    providerRefused,
+  const providerFetching = providerQueries.some((query) => query.isFetching);
+  const sessionPrompt = useProviderSessionPrompt(
+    'search',
+    account,
     typedSessionFailure,
+    providerFetching,
   );
 
   const savedSearchesQuery = useQuery({
@@ -456,15 +454,15 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   return (
     <SearchPage
       data={data}
-      isLoading={dbStatus === 'loading' || localQuery.isLoading}
+      isLoading={dbStatus === 'loading' || localQuery.isLoading || account.pending}
       isError={dbStatus === 'error' || localQuery.isError}
       providers={providers}
       providerStatuses={providerStatuses}
       savedSearches={savedSearches}
       showProviderErrors={showProviderErrors}
       explicitContent={explicitContent}
-      {...(session.prompt !== undefined ? { sessionPrompt: session.prompt } : {})}
-      sessionPending={session.pending}
+      {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
+      sessionPending={account.pending}
       onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       onRetryProvider={handleRetryProvider}
       onCopyDetails={copyText}

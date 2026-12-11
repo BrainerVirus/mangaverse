@@ -276,16 +276,25 @@ async function expectUnavailable(page: Page) {
   ).toHaveCount(0);
 }
 
-test('Given a signed-out visitor, when Invites is opened directly, then there is only the unavailable note and no admin request', async ({
+test('Given a signed-out visitor, when Invites is opened directly, then the gate lands on the landing sign-in and no admin request is made', async ({
   page,
-  durableOnboarding,
 }) => {
   let requests = 0;
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/invite-admin') requests += 1;
   });
   await page.goto('/advanced/invites');
-  await expectUnavailable(page);
+  // No app route, Invites included, paints for a signed-out visitor: the gate keeps
+  // the path for the sign-in and shows only the landing.
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      url.searchParams.get('signIn') === 'true' &&
+      url.searchParams.get('redirect') === '/advanced/invites',
+    { timeout: 30_000 },
+  );
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Invites', exact: true })).toHaveCount(0);
   expect(requests).toBe(0);
 });
 
@@ -330,6 +339,16 @@ test('Given a signed-in non-owner, when Invites is opened directly, then the ser
     return route.fulfill({ headers, json: {} });
   });
   await openAppSettings(page);
+  // The shared fixture already holds the owner device's session; end it so the
+  // non-owner can sign in through the gate's landing form.
+  await page.getByRole('button', { name: 'Sign out', exact: true }).tap();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      url.searchParams.get('signIn') === 'true' &&
+      url.searchParams.get('redirect') === '/settings/app',
+    { timeout: 20_000 },
+  );
   await page.getByLabel('Email', { exact: true }).fill(fakeAddress);
   await page.getByRole('button', { name: 'Send code', exact: true }).tap();
   await page.getByLabel('One-time code').fill('123456');

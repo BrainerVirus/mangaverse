@@ -133,7 +133,10 @@ jobs:
     name: E2E ${{ matrix.shard }}/${{ matrix.total }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Every fixture signs in through the account gate before it walks setup, which
+    # adds real work to each test; 15 minutes killed fully green shards during
+    # teardown after the suite itself had finished (run 48828009663).
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

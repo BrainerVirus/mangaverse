@@ -12,6 +12,12 @@ test.describe.configure({ timeout: 90_000 });
  * until after hydration, then resolve and appear. The first and second loads
  * (dismissed) both have to hydrate without a page error, and a desktop browser
  * must stay clean and never show the iOS guidance.
+ *
+ * Since the account gate (owner decision 6d1280f9) every web app route belongs
+ * to a signed-in session: a signed-out deep link is handed to the landing, which
+ * has no shell and therefore no install notices. The banner invariants are
+ * asserted on the library document a signed-in profile loads, and the gate
+ * itself is asserted on the genuinely signed-out visit below.
  */
 declare global {
   interface Window {
@@ -44,11 +50,47 @@ test.describe('iPhone Safari hydration', () => {
     hasTouch: true,
   });
 
-  test('Given a fresh iPhone profile, When /library loads, Then hydration is clean and the guidance appears after mount', async ({
+  test('Given a signed-out iPhone profile, When /library loads, Then the gate hands the deep link to the landing and hydration is clean', async ({
     page,
   }, testInfo) => {
     const errors = collectPageErrors(page);
 
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+
+    // The gate preserves the deep link on the landing, so signing in can return to it.
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/' &&
+        url.searchParams.get('signIn') === 'true' &&
+        url.searchParams.get('redirect') === '/library',
+      { timeout: 30_000 },
+    );
+    await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+      timeout: 30_000,
+    });
+    // Signed out means no app surface at all: no shell, and no install notice
+    // that would imply one (the landing has none).
+    expect(await page.locator('[data-app-shell]').count()).toBe(0);
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
+
+    await page.waitForTimeout(500);
+    await testInfo.attach('iphone-signed-out-landing-errors', {
+      body: errors.join('\n'),
+      contentType: 'text/plain',
+    });
+    await page.screenshot({ path: testInfo.outputPath('iphone-signed-out-landing.png') });
+    expect(errors).toEqual([]);
+  });
+
+  test('Given a fresh iPhone profile, When /library loads, Then hydration is clean and the guidance appears after mount', async ({
+    page,
+    quickOnboarding,
+  }, testInfo) => {
+    const errors = collectPageErrors(page);
+
+    // `quickOnboarding` signs in and finishes setup, so the library document is
+    // served to a session the gate will accept (the landing first paint resolves
+    // to the shell without a hydration error).
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
     await waitForShell(page);
 
@@ -68,6 +110,7 @@ test.describe('iPhone Safari hydration', () => {
 
   test('Given a returning iPhone profile, When the dismissed page reloads, Then hydration is clean and no guidance renders', async ({
     page,
+    quickOnboarding,
   }) => {
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
     await waitForShell(page);
@@ -143,6 +186,7 @@ test.describe('Chromium install prompt', () => {
 
   test('Given the browser offers an install prompt, When it is dismissed and offered again, Then the banner stays dismissed for the launch', async ({
     page,
+    quickOnboarding,
   }) => {
     const errors = collectPageErrors(page);
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
@@ -180,6 +224,7 @@ test.describe('desktop hydration', () => {
 
   test('Given a fresh desktop profile, When /library loads, Then hydration is clean and no iOS guidance renders', async ({
     page,
+    quickOnboarding,
   }) => {
     const errors = collectPageErrors(page);
 

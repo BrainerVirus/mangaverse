@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
-import { clickContinue, currentPing, reloadDurable, test, waitForNewPing } from './helpers.js';
+import {
+  clickContinue,
+  currentPing,
+  openOnboarding,
+  reloadDurable,
+  signInOnLanding,
+  test,
+  waitForNewPing,
+} from './helpers.js';
 
 /**
  * Onboarding replay from Settings on a phone. A replay starts at step 1 for an
@@ -130,7 +138,11 @@ test('Given an onboarded phone, When a replay advances a step and the app relaun
 });
 
 async function openPreferencesStep(page: Page): Promise<void> {
-  await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+  // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
+  // into the landing. Signing in serves the same signed-in setup; the field and
+  // save semantics below are unchanged.
+  await signInOnLanding(page);
+  await openOnboarding(page);
   await continueSteps(page, 3);
   await expect(page.getByRole('heading', { name: 'Language and content' })).toBeVisible();
 }
@@ -181,7 +193,11 @@ test('Given a fresh phone, When setup is finished, Then the library paints with 
   page,
 }) => {
   await installFrameSampler(page);
-  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  // A signed-out deep link to /library is handed to the landing; signing in
+  // returns the preserved /library destination to the gate, which sees an
+  // unfinished profile and sends it into setup instead (the same fresh-profile
+  // redirect the pre-gate test loaded directly).
+  await signInOnLanding(page, '/library');
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
   await continueSteps(page, 4);
   const start = await frameCount(page);
@@ -374,7 +390,10 @@ async function scrollWizard(page: Page, target: 'top' | 'middle' | 'bottom') {
 }
 
 async function openWizard(page: Page) {
-  await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+  // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
+  // into the landing; the wizard invariants below run on the signed-in setup.
+  await signInOnLanding(page);
+  await openOnboarding(page);
   await expect(wizardSection(page).getByRole('button', { name: 'Continue' })).toBeEnabled({
     timeout: 20_000,
   });

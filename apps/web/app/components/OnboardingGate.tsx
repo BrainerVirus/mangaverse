@@ -7,13 +7,221 @@ import {
   isOnboardingFinished,
   onboardingQueryKeys,
 } from '@/features/onboarding/index.js';
+import { safeInternalPath } from '@/features/landing/paths.js';
 import { readSyncConfig } from '@/features/sync/config.js';
 import { syncQueryKeys } from '@/features/sync/query-keys.js';
-import { loadSyncOverview } from '@/features/sync/status.js';
+import { loadSyncOverview, type SyncOverview } from '@/features/sync/status.js';
 
+import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { localDataProbe } from '../lib/local-data-probe.js';
 import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+
+/**
+ * The static shell is prerendered once at build time for the Electron app, with the
+ * `done` routing hint baked in. `MANGAVERSE_STATIC_SHELL` is only set for that build,
+ * so this is false on the web server and in the browser; the preload bridge identifies
+ * the Electron renderer once it runs.
+ */
+const STATIC_SHELL_PRERENDER =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.MANGAVERSE_STATIC_SHELL === '1';
+
+/** The document-level bridge the Electron preload installs before the app boots. */
+function isDesktopShell(): boolean {
+  return STATIC_SHELL_PRERENDER || hasDesktopBridge();
+}
+
+/**
+ * The account gate is a web rule: Electron keeps its account-free app. A build
+ * without sync configured has no sign-in path at all, so gating it would only
+ * brick the app; such builds keep the previous local-only onboarding routing.
+ */
+function accountGateRequired(): boolean {
+  return !isDesktopShell() && readSyncConfig() !== null;
+}
+
+/**
+ * The router's own pending markup (`defaultPendingComponent` in router.tsx), standalone:
+ * while the session is unknown a web app route paints this and never the route content,
+ * so a signed-out visitor cannot see a heading, provider UI or tab bar with content.
+ */
+function LoadingSurface() {
+  return (
+    <output aria-label="Loading page" className="block min-h-full">
+      <span className="sr-only">Loading…</span>
+    </output>
+  );
+}
+
+/** The `redirect` search param kept by the landing across a sign-in round trip. */
+function redirectTargetOf(search: unknown): string | null {
+  if (search === null || typeof search !== 'object') return null;
+  return safeInternalPath((search as { redirect?: unknown }).redirect);
+}
+
+type GateNavigate = ReturnType<typeof useNavigate>;
+
+interface GateDecision {
+  readonly accountGate: boolean;
+  /** A signed-out visitor (or a database that cannot prove a session). */
+  readonly blocked: boolean;
+  readonly dbAnswered: boolean;
+  readonly dbFinished: boolean;
+  readonly isLandingRoute: boolean;
+  readonly isOnboardingRoute: boolean;
+  readonly offerLanding: boolean;
+  readonly pathname: string;
+  readonly probeFresh: boolean;
+  readonly redirectTarget: string | null;
+  readonly showWelcome: boolean;
+  readonly signedIn: boolean;
+}
+
+interface GateInputs {
+  readonly accountGate: boolean;
+  readonly dbAnswered: boolean;
+  readonly dbError: boolean;
+  readonly dbFinished: boolean;
+  readonly initialCookie: OnboardingCookie | null;
+  readonly isLandingRoute: boolean;
+  readonly isOnboardingRoute: boolean;
+  readonly pathname: string;
+  readonly probeFresh: boolean;
+  readonly redirectTarget: string | null;
+  readonly session: SyncOverview | undefined;
+}
+
+/**
+ * Everything the gate routes and paints on, derived once from the query results so
+ * the component itself only calls helpers.
+ */
+function decideGate(input: GateInputs): GateDecision {
+  const signedIn = input.session?.signedIn === true;
+  const blocked = input.dbError || (input.session === undefined ? input.probeFresh : !signedIn);
+  // Before the database answers, the cookie decides the first paint. After it
+  // answers, the database is authoritative and a mismatch is corrected in place.
+  const firstPaint = input.dbAnswered ? !input.dbFinished : input.initialCookie !== 'done';
+  return {
+    accountGate: input.accountGate,
+    blocked,
+    dbAnswered: input.dbAnswered,
+    dbFinished: input.dbFinished,
+    isLandingRoute: input.isLandingRoute,
+    isOnboardingRoute: input.isOnboardingRoute,
+    offerLanding: input.isLandingRoute && !signedIn,
+    pathname: input.pathname,
+    probeFresh: input.probeFresh,
+    redirectTarget: input.redirectTarget,
+    showWelcome: !input.isOnboardingRoute && firstPaint,
+    signedIn,
+  };
+}
+
+interface AccountGateRouting {
+  readonly blocked: boolean;
+  readonly dbAnswered: boolean;
+  readonly dbFinished: boolean;
+  readonly isLandingRoute: boolean;
+  readonly isOnboardingRoute: boolean;
+  readonly navigate: GateNavigate;
+  readonly pathname: string;
+  readonly redirectTarget: string | null;
+  readonly signedIn: boolean;
+  readonly leftLandingRef: { current: boolean };
+  readonly dbFinishedSeenRef: { current: boolean };
+}
+
+/**
+ * The web account gate's routing, kept out of the component so the hook's effect
+ * stays a call: a signed-out visitor hands their path to the landing, and a signed-in
+ * one is handed on to the preserved destination, setup or the library.
+ */
+function routeAccountGate(state: AccountGateRouting): void {
+  if (state.blocked) {
+    // A sign-out (or an expired session) ends the previous hand-off: the next
+    // sign-in at `/` must reach its preserved destination again.
+    state.leftLandingRef.current = false;
+    // The landing is already on screen; sending the visitor to `/` from `/` would
+    // only loop, and a stale match must not overwrite the preserved path with `/`
+    // while the index route of a just-issued redirect is still loading.
+    if (!state.isLandingRoute && state.pathname !== '/') {
+      void state.navigate({
+        to: '/',
+        search: { signIn: true, redirect: state.pathname },
+        replace: true,
+      });
+    }
+    return;
+  }
+  if (!state.signedIn) return;
+
+  if (state.isLandingRoute) {
+    if (!state.dbAnswered || state.leftLandingRef.current) return;
+    const destination = state.redirectTarget ?? (state.dbFinished ? '/library' : '/onboarding');
+    if (destination === state.pathname) return;
+    state.leftLandingRef.current = true;
+    void state.navigate({ to: destination, replace: true });
+    return;
+  }
+
+  if (!state.dbAnswered) return;
+  writeOnboardingCookie(state.dbFinished || state.dbFinishedSeenRef.current ? 'done' : 'setup');
+  if (state.dbFinished) {
+    state.dbFinishedSeenRef.current = true;
+    return;
+  }
+  if (state.dbFinishedSeenRef.current) return;
+  if (state.isOnboardingRoute) return;
+  void state.navigate({ to: '/onboarding', replace: true });
+}
+
+interface DesktopGateRouting {
+  readonly dbAnswered: boolean;
+  readonly dbFinished: boolean;
+  readonly isLandingRoute: boolean;
+  readonly isOnboardingRoute: boolean;
+  readonly navigate: GateNavigate;
+  readonly offerLanding: boolean;
+  readonly pathname: string;
+  readonly probeFresh: boolean;
+  readonly probeRedirectFromRef: { current: string | null };
+  readonly dbFinishedSeenRef: { current: boolean };
+}
+
+/** Electron and sync-less builds: the onboarding routing that predates the account gate. */
+function routeDesktopGate(state: DesktopGateRouting): void {
+  if (state.dbAnswered) {
+    writeOnboardingCookie(state.dbFinished || state.dbFinishedSeenRef.current ? 'done' : 'setup');
+    if (state.dbFinished) {
+      state.dbFinishedSeenRef.current = true;
+      const probeRedirectFrom = state.probeRedirectFromRef.current;
+      state.probeRedirectFromRef.current = null;
+      if (probeRedirectFrom !== null && state.isOnboardingRoute) {
+        void state.navigate({ to: probeRedirectFrom, replace: true });
+      }
+      return;
+    }
+    if (state.dbFinishedSeenRef.current) return;
+    if (state.isOnboardingRoute) return;
+    if (state.offerLanding) return;
+    void state.navigate({ to: '/onboarding', replace: true });
+    return;
+  }
+
+  // No stored snapshot: setup cannot have been completed on this browser.
+  // Never once the database has answered finished this session.
+  if (
+    !state.isLandingRoute &&
+    !state.dbFinishedSeenRef.current &&
+    !state.isOnboardingRoute &&
+    state.probeFresh
+  ) {
+    state.probeRedirectFromRef.current = state.pathname;
+    writeOnboardingCookie('setup');
+    void state.navigate({ to: '/onboarding', replace: true });
+  }
+}
 
 interface OnboardingGateProps {
   readonly children: ReactNode;
@@ -25,30 +233,24 @@ interface OnboardingGateProps {
   readonly landing?: ReactNode;
 }
 
-export function OnboardingGate({
-  children,
-  fallback,
-  initialCookie,
-  landing,
-}: OnboardingGateProps) {
+/** Reads the onboarding and account queries the gate decides on. */
+function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | null): GateDecision {
   const location = useLocation();
-  const navigate = useNavigate();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const isLandingRoute = landing !== undefined;
-  // The URL can point at onboarding while its lazy route loads and the shell
-  // still presents the index match. Keep landing until that match leaves;
-  // opening the gate sooner paints the index's app content between the two.
   const isOnboardingRoute = !isLandingRoute && location.pathname.startsWith('/onboarding');
+  const dbReady = dbStatus === 'ready' && db !== null;
 
   const onboardingQuery = useQuery({
     queryKey: onboardingQueryKeys.state(),
     queryFn: () => fetchOnboardingState(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
 
-  // A browser that has never stored a snapshot is certainly a fresh profile; it
-  // can open setup without waiting for the SQLite worker and its WASM binary.
+  // A browser that has never stored a snapshot is certainly signed out: it can be
+  // sent to the landing before the SQLite worker and its WASM binary answer. Once
+  // anything is stored, only the database can say whether a session exists.
   const localDataQuery = useQuery({
     queryKey: ['local-data-probe'],
     queryFn: localDataProbe,
@@ -57,16 +259,30 @@ export function OnboardingGate({
   });
 
   const dbAnswered = dbStatus === 'ready' && onboardingQuery.data !== undefined;
-  const dbFinished = dbAnswered && isOnboardingFinished(onboardingQuery.data);
   const sessionQuery = useQuery({
     queryKey: syncQueryKeys.overview(),
     queryFn: () => loadSyncOverview(db, readSyncConfig() !== null),
-    enabled: isLandingRoute && dbStatus === 'ready' && db !== null && !dbFinished,
+    enabled: dbReady,
   });
-  const offerLanding = isLandingRoute && sessionQuery.data?.signedIn !== true;
-  // Before the database answers, the cookie decides the first paint. After it
-  // answers, the database is authoritative and a mismatch is corrected in place.
-  const showWelcome = !isOnboardingRoute && (dbAnswered ? !dbFinished : initialCookie !== 'done');
+
+  return decideGate({
+    accountGate: accountGateRequired(),
+    dbAnswered,
+    dbError: dbStatus === 'error',
+    dbFinished: dbAnswered && isOnboardingFinished(onboardingQuery.data),
+    initialCookie,
+    isLandingRoute,
+    isOnboardingRoute,
+    pathname: location.pathname,
+    probeFresh: localDataQuery.data === false,
+    redirectTarget: redirectTargetOf(location.search),
+    session: sessionQuery.data,
+  });
+}
+
+/** Runs the gate's one routing effect for both modes. */
+function useGateRouting(decision: GateDecision): void {
+  const navigate = useNavigate();
 
   // Where the probe redirect below sent us away from, if anywhere. The probe
   // can read "fresh" while the database turns out finished (Electron's native
@@ -83,49 +299,71 @@ export function OnboardingGate({
   // a reload re-reads the durable row either way.
   const dbFinishedSeenRef = useRef(false);
 
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting and recording the routing hint are router/storage side effects that may only fire after the onboarding query resolves; navigating during render is not allowed.
+  // Leaving `/` for the app once the session resolves is a one-time departure;
+  // a later return to `/` is a normal app visit, not another sign-in hand-off.
+  const leftLandingRef = useRef(false);
+
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting and recording the routing hint are router/storage side effects that may only fire after the onboarding/session queries resolve; navigating during render is not allowed.
   useEffect(() => {
-    if (dbStatus === 'ready' && onboardingQuery.data !== undefined) {
-      const finished = isOnboardingFinished(onboardingQuery.data);
-      writeOnboardingCookie(finished || dbFinishedSeenRef.current ? 'done' : 'setup');
-      if (finished) {
-        dbFinishedSeenRef.current = true;
-        const probeRedirectFrom = probeRedirectFromRef.current;
-        probeRedirectFromRef.current = null;
-        if (probeRedirectFrom !== null && isOnboardingRoute) {
-          void navigate({ to: probeRedirectFrom, replace: true });
-        }
-        return;
-      }
-      if (dbFinishedSeenRef.current) return;
-      if (isOnboardingRoute) return;
-      if (offerLanding) return;
-      void navigate({ to: '/onboarding', replace: true });
+    if (decision.accountGate) {
+      routeAccountGate({
+        blocked: decision.blocked,
+        dbAnswered: decision.dbAnswered,
+        dbFinished: decision.dbFinished,
+        isLandingRoute: decision.isLandingRoute,
+        isOnboardingRoute: decision.isOnboardingRoute,
+        navigate,
+        pathname: decision.pathname,
+        redirectTarget: decision.redirectTarget,
+        signedIn: decision.signedIn,
+        leftLandingRef,
+        dbFinishedSeenRef,
+      });
       return;
     }
-
-    // No stored snapshot: setup cannot have been completed on this browser.
-    // Never once the database has answered finished this session.
-    if (
-      !isLandingRoute &&
-      !dbFinishedSeenRef.current &&
-      !isOnboardingRoute &&
-      localDataQuery.data === false
-    ) {
-      probeRedirectFromRef.current = location.pathname;
-      writeOnboardingCookie('setup');
-      void navigate({ to: '/onboarding', replace: true });
-    }
+    routeDesktopGate({
+      dbAnswered: decision.dbAnswered,
+      dbFinished: decision.dbFinished,
+      isLandingRoute: decision.isLandingRoute,
+      isOnboardingRoute: decision.isOnboardingRoute,
+      navigate,
+      offerLanding: decision.offerLanding,
+      pathname: decision.pathname,
+      probeFresh: decision.probeFresh,
+      probeRedirectFromRef,
+      dbFinishedSeenRef,
+    });
+    // `decision` is a fresh object every render; its fields are the real deps.
   }, [
-    dbStatus,
-    isLandingRoute,
-    isOnboardingRoute,
-    localDataQuery.data,
-    location.pathname,
+    decision.accountGate,
+    decision.blocked,
+    decision.dbAnswered,
+    decision.dbFinished,
+    decision.isLandingRoute,
+    decision.isOnboardingRoute,
+    decision.offerLanding,
+    decision.pathname,
+    decision.probeFresh,
+    decision.redirectTarget,
+    decision.signedIn,
     navigate,
-    onboardingQuery.data,
-    offerLanding,
   ]);
+}
 
-  return showWelcome ? (offerLanding ? landing : fallback) : children;
+export function OnboardingGate({
+  children,
+  fallback,
+  initialCookie,
+  landing,
+}: OnboardingGateProps) {
+  const decision = useGateDecision(landing, initialCookie);
+  useGateRouting(decision);
+
+  if (decision.accountGate) {
+    // Signed-in visitors get the app; everyone else gets the landing (the entry) or
+    // the bare loading surface (a deep link, until the redirect to the landing runs).
+    return decision.signedIn ? <>{children}</> : (landing ?? <LoadingSurface />);
+  }
+
+  return decision.showWelcome ? (decision.offerLanding ? landing : fallback) : children;
 }

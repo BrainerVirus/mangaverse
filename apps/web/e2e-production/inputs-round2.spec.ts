@@ -1,5 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { clickContinue, test, waitForPingQuiet } from './helpers.js';
+import {
+  clickContinue,
+  openOnboarding,
+  signInOnLanding,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
@@ -157,7 +163,11 @@ for (const { label, text } of [
 test('Given onboarding language preferences, When edited and cleared, Then the draft stays stable and blur keeps the last valid list', async ({
   page,
 }) => {
-  await page.goto('/onboarding');
+  // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
+  // into the landing, so sign in first; the field and commit semantics below are
+  // unchanged and now run on the signed-in setup the gate serves.
+  await signInOnLanding(page);
+  await openOnboarding(page);
   for (let step = 0; step < 3; step += 1) await clickContinue(page);
   const field = page.getByLabel('Preferred content languages');
   await expect(field).toBeEnabled();

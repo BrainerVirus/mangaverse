@@ -1,7 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { artifactPath, dataHostMode, test } from './challenge-helpers.js';
-import { MANGADEX_APP_MANGA_ID, waitForPingQuiet } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, signInOnLanding, waitForPingQuiet } from './helpers.js';
 
 /**
  * #492 sync sweep: the invite-only OTP flow on the production build. The app is
@@ -142,6 +142,17 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible({ timeout: 20_000 });
   expect(await dataHostMode(page), 'sync spec runs on the forced sql.js fallback').toBeNull();
 
+  // The fixture is signed in; the gate's signed-out entry is the landing sign-in, so
+  // end the session and let the preserved path bring us back after the upload.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      url.searchParams.get('signIn') === 'true' &&
+      url.searchParams.get('redirect') === '/settings/app',
+    { timeout: 30_000 },
+  );
+
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
   await expect(page.getByLabel('One-time code')).toBeVisible({ timeout: 20_000 });
@@ -165,7 +176,7 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   await expect(preview).toBeHidden({ timeout: 20_000 });
 
   const section = page.getByRole('region', { name: 'App settings' });
-  await expect(section.getByText(EMAIL)).toBeVisible();
+  await expect(section.getByText(EMAIL)).toBeVisible({ timeout: 30_000 });
   expect(supabase.requests.filter((r) => r === 'POST /auth/v1/verify')).toHaveLength(2);
   expect(supabase.requests).toContain('POST /rest/v1/rpc/push');
 
@@ -175,9 +186,11 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   stability.expectClean('sync after upload', idle);
   expect(supabase.requests.filter((r) => r === 'POST /auth/v1/verify')).toHaveLength(2);
 
-  // Signing out keeps the local library.
+  // Signing out returns the visitor to the landing; signing back in proves the local
+  // library survived it.
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByLabel('Email')).toBeVisible();
+  await signInOnLanding(page);
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
 });

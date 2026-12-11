@@ -307,7 +307,7 @@ describe('DiscoverPage session surfaces', () => {
     expect(screen.queryByText(/network/i)).toBeNull();
   });
 
-  it('Given a settling account read, Then a failed section waits as a skeleton, not an error card', () => {
+  it('Given a settling account read, Then only the skeleton paints, never provider content', () => {
     renderPage({
       data: pageData([
         {
@@ -322,5 +322,9 @@ describe('DiscoverPage session surfaces', () => {
 
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    // The provider strip and its sections are held back until the account answers.
+    expect(screen.queryByRole('tablist', { name: 'Discover providers' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
+    expect(document.querySelector('[data-discover-loading]')).not.toBeNull();
   });
 });

@@ -8,7 +8,7 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import { clickContinue, fixturesDir, test, TINY_JPEG } from './helpers.js';
+import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './helpers.js';
 
 /**
  * Discover as a storefront, round 3 (mobile audit round 2).
@@ -22,8 +22,8 @@ import { clickContinue, fixturesDir, test, TINY_JPEG } from './helpers.js';
  *   the page background and the tight spacing rhythm;
  * - signed in, source broken: one slim inline error row per section, with Retry
  *   and Copy details, settling without a refetch loop;
- * - signed out: one compact sign-in prompt on Discover and on Search, no error
- *   card and no "network is blocking" copy;
+ * - signed out: the account gate keeps the landing for Discover and Search, so
+ *   no provider surface paints and no provider request fires;
  * - Search while a provider is in flight: the heading never claims 0 results.
  */
 test.describe.configure({ timeout: 300_000 });
@@ -163,7 +163,12 @@ async function fakeGateway(
   return { count: () => count };
 }
 
+/**
+ * The account gate signs a web visitor in from the landing, then setup finishes
+ * without a provider. Every signed-in scenario starts here.
+ */
 async function finishOnboarding(page: Page): Promise<void> {
+  await signInOnLanding(page);
   await page.goto('/onboarding');
   await clickContinue(page);
   await clickContinue(page);
@@ -171,19 +176,6 @@ async function finishOnboarding(page: Page): Promise<void> {
   await clickContinue(page);
   await page.getByRole('button', { name: 'Finish without provider' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
-}
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/settings/app');
-  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
-  await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
-  await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
-  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: /^Upload to / }).click();
-  await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
 /** Records Search's heading and result state per animation frame, from document start. */
@@ -218,8 +210,36 @@ function field(signature: string, name: string): string {
   return entry?.slice(name.length + 1) ?? '';
 }
 
-async function dismissOnboarding(page: Page): Promise<void> {
-  await finishOnboarding(page);
+/**
+ * Records one Discover signature per animation frame, from the moment it is
+ * installed (it runs in the page, so a client-side navigation keeps sampling the
+ * same document). The prompt, the provider tab strip and any section are the
+ * three surfaces the account gate must order: no provider content before the
+ * session resolves, and no prompt after a sign-in.
+ */
+function sampleDiscoverGateFrames(): void {
+  const seen: string[] = [];
+  Reflect.set(globalThis, '__discoverGateFrames', seen);
+  const has = (selector: string) => document.querySelector(selector) !== null;
+  const sample = () => {
+    if (location.pathname.startsWith('/discover')) {
+      const signature = [
+        'discover',
+        `prompt=${has('[data-testid="provider-sign-in-prompt"]')}`,
+        `tabs=${has('[role="tablist"][aria-label="Discover providers"]')}`,
+        `sections=${document.querySelectorAll('section[aria-labelledby^="discover-section-"]').length}`,
+        `loading=${has('[data-discover-loading]')}`,
+      ].join('|');
+      if (seen[seen.length - 1] !== signature) seen.push(signature);
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+}
+
+async function discoverGateFrames(page: Page): Promise<string[]> {
+  const seen: unknown = await page.evaluate(() => Reflect.get(globalThis, '__discoverGateFrames'));
+  return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
 }
 
 /** The provider rows are section headings over a cover row, directly on the page. */
@@ -258,8 +278,7 @@ for (const engine of ENGINES) {
         await fakeSupabase(context);
         await fakeGateway(context);
         const page = await context.newPage();
-        await dismissOnboarding(page);
-        await signIn(page);
+        await finishOnboarding(page);
         await refuseMangaDex(context);
         await page.goto('/discover');
 
@@ -298,8 +317,7 @@ for (const engine of ENGINES) {
         const gateway = await fakeGateway(context, { status: 502 });
         const direct = await refuseMangaDex(context);
         const page = await context.newPage();
-        await dismissOnboarding(page);
-        await signIn(page);
+        await finishOnboarding(page);
         await page.goto('/discover');
 
         const sections = page.locator('section[aria-labelledby^="discover-section-"]');
@@ -334,37 +352,148 @@ for (const engine of ENGINES) {
       }
     });
 
-    test('Given a signed-out profile and a refusing source, When Discover and Search refuse, Then one compact sign-in prompt replaces every error card', async ({
+    test('Given a signed-out profile, When Discover and Search deep links load, Then the account gate keeps the landing and no provider surface or request appears', async ({
       browser,
       baseURL,
     }) => {
       const { context, close } = await phoneContext(engine, browser, baseURL);
       try {
         await serveImages(context);
-        await fakeGateway(context);
-        await refuseMangaDex(context);
+        const gateway = await fakeGateway(context);
+        const direct = await refuseMangaDex(context);
         const page = await context.newPage();
-        await dismissOnboarding(page);
+        await page.addInitScript(sampleDiscoverGateFrames);
         await page.goto('/discover');
 
-        const prompt = page.getByTestId('provider-sign-in-prompt');
-        await expect(prompt).toBeVisible({ timeout: 30_000 });
-        await expect(prompt).toContainText('Sign in to browse providers');
-        await expect(prompt.getByRole('button', { name: 'Sign in' })).toBeVisible();
-        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
+        // The gate turns the signed-out deep link away, preserving the destination.
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+          .toBe('/discover');
+        await expect(page).toHaveURL(/\/\?signIn=true/);
+        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+          timeout: 20_000,
+        });
+        await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+        // No gated Discover surface paints: no tab strip, prompt or error row.
         await expect(page.getByRole('tablist', { name: 'Discover providers' })).toHaveCount(0);
+        await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
+        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
         await expect(
           page.getByText(/network is blocking|network or DNS may be blocking/i),
         ).toHaveCount(0);
 
-        await page.getByRole('link', { name: 'Search', exact: true }).first().click();
-        await expect(page).toHaveURL(/\/search/, { timeout: 20_000 });
-        await page.getByRole('searchbox', { name: 'Search manga' }).fill('kuro');
-        await expect(page.getByTestId('provider-sign-in-prompt')).toBeVisible({
-          timeout: 30_000,
+        // Even the frames sampled under the requested path show no provider surface.
+        await page.waitForTimeout(500);
+        const gateFrames = await discoverGateFrames(page);
+        await test.info().attach(`discover gate ${engine}`, {
+          body: gateFrames.join('\n'),
+          contentType: 'text/plain',
         });
+        expect(gateFrames.filter((frame) => field(frame, 'tabs') === 'true')).toEqual([]);
+        expect(gateFrames.filter((frame) => field(frame, 'sections') !== '0')).toEqual([]);
+        expect(gateFrames.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
+        expect(direct.count()).toBe(0);
+        expect(gateway.count()).toBe(0);
+
+        // The same gate holds a signed-out Search deep link; it never renders a search surface.
+        await page.goto('/search');
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+          .toBe('/search');
+        await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
+        await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
         await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
         await expect(page.getByText('0 results')).toHaveCount(0);
+        await page.waitForTimeout(1_000);
+        expect(direct.count()).toBe(0);
+        expect(gateway.count()).toBe(0);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a sign-in that just completed, When Discover opens, Then the prompt never paints and the storefront resolves', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeSupabase(context);
+        const gateway = await fakeGateway(context);
+        await refuseMangaDex(context);
+        const page = await context.newPage();
+        // Same tab, same document: setup signed in through the landing, so the
+        // session signal has already announced the account before this navigation.
+        await finishOnboarding(page);
+        await page.evaluate(sampleDiscoverGateFrames);
+        await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
+        await expect(page).toHaveURL(/\/discover/, { timeout: 20_000 });
+
+        const list = page.getByRole('tablist', { name: 'Discover providers' });
+        await expect(list).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId('discover-section-popular')).toBeVisible({
+          timeout: 30_000,
+        });
+        await page.waitForTimeout(500);
+
+        const frames = await discoverGateFrames(page);
+        await test.info().attach(`sign-in then discover ${engine}`, {
+          body: frames.join('\n'),
+          contentType: 'text/plain',
+        });
+        expect(frames.length).toBeGreaterThan(0);
+        // The cached signed-out answer was never read again: the prompt is absent.
+        expect(frames.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
+        expect(frames.some((frame) => field(frame, 'tabs') === 'true')).toBe(true);
+        // Until the session resolved, the frame held a skeleton and nothing else.
+        const firstTabs = frames.findIndex((frame) => field(frame, 'tabs') === 'true');
+        const pending = frames.slice(0, firstTabs);
+        expect(pending.filter((frame) => field(frame, 'sections') !== '0')).toEqual([]);
+        expect(pending.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
+        expect(gateway.count()).toBeGreaterThan(0);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a sign-out, When an in-app navigation reaches Discover, Then the loader fires no provider request and the gate returns to the landing', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeSupabase(context);
+        const gateway = await fakeGateway(context);
+        const direct = await refuseMangaDex(context);
+        const page = await context.newPage();
+        // Sign in and finish setup without ever opening Discover, so no provider
+        // read is cached when the signed-out navigation below runs.
+        await finishOnboarding(page);
+        await page.goto('/settings/app');
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe('/');
+        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+          timeout: 20_000,
+        });
+        await page.waitForTimeout(1_000);
+        const directBefore = direct.count();
+        const gatewayBefore = gateway.count();
+
+        // The app's router is still mounted: push a client-side Discover entry
+        // exactly as an in-app tab switch would. Only the route loader can read
+        // providers for it, and the gate must turn it away to the landing.
+        await page.evaluate(() => {
+          window.history.pushState({}, '', '/discover');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+          .toBe('/discover');
+        await page.waitForTimeout(1_500);
+        expect(direct.count()).toBe(directBefore);
+        expect(gateway.count()).toBe(gatewayBefore);
       } finally {
         await close();
       }
@@ -381,8 +510,7 @@ for (const engine of ENGINES) {
         await fakeGateway(context, { delayMs: 700 });
         await refuseMangaDex(context);
         const page = await context.newPage();
-        await dismissOnboarding(page);
-        await signIn(page);
+        await finishOnboarding(page);
         await page.addInitScript(sampleSearchFrames);
         await page.goto('/search');
         const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
@@ -426,8 +554,7 @@ test('Given a signed-in session at 390px, Then Discover and Search are captured 
     await fakeGateway(context);
     await refuseMangaDex(context);
     const page = await context.newPage();
-    await dismissOnboarding(page);
-    await signIn(page);
+    await finishOnboarding(page);
 
     await page.goto('/discover');
     await expect(page.getByTestId('discover-section-popular')).toBeVisible({ timeout: 30_000 });

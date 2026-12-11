@@ -1,5 +1,7 @@
 import { devices, expect, test, type Page, type TestInfo } from '@playwright/test';
 
+import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn } from './helpers.js';
+
 test.use({
   viewport: async ({ viewport }, use, info) => {
     await use(info.project.name === 'chromium' ? devices['Pixel 7'].viewport : viewport);
@@ -33,6 +35,12 @@ declare global {
 
 const ROUTING_COOKIE = 'mangaverse_onboarding';
 
+/**
+ * Records, every frame, which surface is on screen. The account gate must never let
+ * app content paint before the local session is confirmed, so "app" means the shell
+ * is painted AND the router is not still showing its pending marker (a shell with
+ * only the pending marker is the existing loading shell, not app content).
+ */
 async function sampleStartup(page: Page) {
   await page.addInitScript(() => {
     const frames: StartupFrame[] = [];
@@ -48,20 +56,21 @@ async function sampleStartup(page: Page) {
     };
     const sample = (time: number) => {
       const body = document.querySelector('body');
-      const main = body?.querySelector('main');
       // Skip partially parsed markup, not empty frames after the document is ready.
-      if (body && (main?.querySelector('h1') || document.readyState !== 'loading')) {
+      if (body && (body.querySelector('h1') || document.readyState !== 'loading')) {
         const hasLink = (label: string) =>
-          [...(main?.querySelectorAll('a') ?? [])].some(
+          [...(body.querySelectorAll('a') ?? [])].some(
             (link) => link.textContent.trim() === label && painted(link),
           );
-        const heading = main?.querySelector('h1');
+        const shell = body.querySelector('[data-app-shell]');
+        const pending = body.querySelector('output[aria-label="Loading page"]');
+        const heading = body.querySelector('h1');
         const surface = hasLink('Start reading locally')
           ? 'landing'
-          : hasLink('Open your library')
-            ? 'app'
-            : heading && painted(heading) && location.pathname === '/onboarding'
-              ? 'onboarding'
+          : heading && painted(heading) && location.pathname.startsWith('/onboarding')
+            ? 'onboarding'
+            : shell !== null && painted(shell) && pending === null
+              ? 'app'
               : 'empty';
         frames.push({
           time: Math.round(time),
@@ -97,6 +106,25 @@ function expectTheme(frames: StartupFrame[], dark: boolean, canvas: string) {
   expect(frames.filter((frame) => frame.dark !== dark || frame.canvas !== canvas)).toEqual([]);
 }
 
+/** No frame may ever show the app or setup to a signed-out visitor. */
+function expectNoAppContent(frames: StartupFrame[]) {
+  expect(
+    frames.filter((frame) => frame.surface === 'app' || frame.surface === 'onboarding'),
+  ).toEqual([]);
+}
+
+async function signIn(page: Page): Promise<void> {
+  await mockSupabaseSignIn(page);
+  await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await preview.getByRole('button', { name: 'Keep local only' }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
+}
+
 async function expectReturningStartup(page: Page, info: TestInfo, dark: boolean, canvas: string) {
   const context = page.context();
   const routingCookie = async () =>
@@ -118,13 +146,18 @@ async function expectReturningStartup(page: Page, info: TestInfo, dark: boolean,
   });
   const response = await page.goto('/');
   expect(response?.request().redirectedFrom()).toBeNull();
-  await expect(page.getByRole('link', { name: 'Open your library' })).toBeVisible();
+  // `/` is the landing until the local session is confirmed; a signed-in visitor is
+  // then handed to their library. Signed-out visitors would stay on the landing.
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.locator('[data-app-shell]')).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/library$/);
   await expect.poll(async () => (await routingCookie())?.expires ?? 0).toBeGreaterThan(expiry);
   const frames = await startupFrames(page, info, 'returning');
-  expect(paths).toEqual(['/']);
-  expect(frames.filter((frame) => frame.surface !== 'app' || frame.path !== '/')).toEqual([]);
+  expect(paths.every((path) => path === '/' || path === '/library')).toBe(true);
+  expect(frames.filter((frame) => frame.surface === 'onboarding')).toEqual([]);
+  expect(frames.some((frame) => frame.surface === 'app')).toBe(true);
   expectTheme(frames, dark, canvas);
 }
 
@@ -156,7 +189,7 @@ test('Given a fresh phone, when the server document paints before hydration, the
   expectTheme(frames, true, 'rgb(38, 52, 73)');
 });
 
-test('Given a fresh production app, when local reading is chosen, then onboarding hydrates and is interactive', async ({
+test('Given a fresh production app, when local reading is chosen, then sign-in opens and onboarding hydrates and is interactive', async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
@@ -166,11 +199,19 @@ test('Given a fresh production app, when local reading is chosen, then onboardin
     await new Promise((resolve) => setTimeout(resolve, 500));
     await route.continue();
   });
+  await mockSupabaseSignIn(page);
 
   await sampleStartup(page);
   await page.goto('/');
+  // The gate turns the local-reading link away until an invited account is confirmed.
   await page.getByRole('link', { name: 'Start reading locally' }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveURL(/signIn=true/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/onboarding');
+  await expect(page.getByRole('heading', { name: 'MangaVerse', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+
+  await signIn(page);
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
   const frames = await startupFrames(page, testInfo, 'landing-to-onboarding');
   expect(surfaceChanges(frames)).toEqual(['landing', 'onboarding']);
@@ -180,10 +221,13 @@ test('Given a fresh production app, when local reading is chosen, then onboardin
   expect(errors).toEqual([]);
 });
 
-test('Given completed setup with a saved dark theme, when the root opens, then only the dark app shell paints', async ({
+test('Given completed setup with a saved dark theme, when the root opens, then the signed-in visitor reaches the dark app shell', async ({
   page,
 }, testInfo) => {
-  await page.goto('/onboarding');
+  await mockSupabaseSignIn(page);
+  await page.goto('/?signIn=true');
+  await signIn(page);
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('switch', { name: 'Dark appearance' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(12, 11, 10)');
@@ -196,7 +240,7 @@ test('Given completed setup with a saved dark theme, when the root opens, then o
 test('Given an invited reader on a fresh phone, when the emailed code is verified, then they enter the app with their session', async ({
   page,
 }, testInfo) => {
-  const email = 'reader@example.test';
+  const email = E2E_ACCOUNT_EMAIL;
   const paths: string[] = [];
   await page.route('**://supabase.e2e.test/**', async (route) => {
     const request = route.request();
@@ -269,7 +313,10 @@ test('Given completed local setup with a missing routing cookie, when the root o
   page,
   context,
 }, testInfo) => {
-  await page.goto('/onboarding');
+  await mockSupabaseSignIn(page);
+  await page.goto('/?signIn=true');
+  await signIn(page);
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Skip setup' }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect
@@ -279,30 +326,65 @@ test('Given completed local setup with a missing routing cookie, when the root o
   await sampleStartup(page);
   const response = await page.goto('/');
   expect(response?.request().redirectedFrom()).toBeNull();
-  await expect(page.getByRole('link', { name: 'Open your library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   const frames = await startupFrames(page, testInfo, 'missing-cookie');
-  expect(surfaceChanges(frames)).toEqual(['landing', 'app']);
-  expect(frames.filter((frame) => frame.path !== '/')).toEqual([]);
-  await expect(page).toHaveURL(/\/$/);
+  expect(surfaceChanges(frames.filter((frame) => frame.surface !== 'empty'))).toEqual([
+    'landing',
+    'app',
+  ]);
+  expect(frames.every((frame) => frame.path === '/' || frame.path === '/library')).toBe(true);
+  await expect(page).toHaveURL(/\/library$/);
 });
+
+for (const path of [
+  '/library',
+  '/discover',
+  '/search',
+  '/settings/app',
+  '/onboarding',
+  '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031',
+  '/reader/dev-md-ch-1',
+] as const) {
+  test(`Given a signed-out ${path} deep link, when it opens, then only the landing paints and no app content or provider request appears`, async ({
+    page,
+  }, testInfo) => {
+    const providerRequests: string[] = [];
+    await page.route('**/api.mangadex.org/**', (route) => {
+      providerRequests.push(route.request().url());
+      return route.fulfill({ status: 403, body: '{}' });
+    });
+    await sampleStartup(page);
+    const response = await page.goto(path);
+    expect(response?.request().redirectedFrom()).toBeNull();
+    await expect(page).toHaveURL(/[?&]signIn=true/);
+    const redirect = new URL(page.url()).searchParams.get('redirect');
+    expect(redirect).toBe(path);
+    await expect(page.getByRole('heading', { name: 'MangaVerse', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+    const frames = await startupFrames(page, testInfo, 'signed-out-deep-link');
+    expectNoAppContent(frames);
+    expect(providerRequests).toEqual([]);
+  });
+}
 
 for (const [path, title] of [
   ['/library', 'Library'],
   ['/discover', 'Discover'],
 ] as const) {
-  test(`Given a ${title} deep link, when the server reads the onboarding hint, then the right surface paints`, async ({
+  test(`Given a ${title} deep link, when the server renders it, then no app content is baked into the document for either cookie`, async ({
     request,
   }) => {
-    const fresh = await request.get(path, { maxRedirects: 0 });
-    expect(fresh.status()).toBe(200);
-    expect(await fresh.text()).toContain('Welcome to MangaVerse');
-    const done = await request.get(path, {
-      headers: { cookie: 'mangaverse_onboarding=done' },
-      maxRedirects: 0,
-    });
-    expect(done.status()).toBe(200);
-    const html = await done.text();
-    expect(html).not.toContain('Welcome to MangaVerse');
-    expect(html).toContain(`>${title}</h1>`);
+    for (const cookie of [undefined, 'mangaverse_onboarding=done']) {
+      const response = await request.get(path, {
+        ...(cookie === undefined ? {} : { headers: { cookie } }),
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(200);
+      const html = await response.text();
+      expect(html).not.toContain('Welcome to MangaVerse');
+      expect(html).not.toContain(`>${title}</h1>`);
+    }
   });
 }

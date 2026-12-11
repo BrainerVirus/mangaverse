@@ -1,6 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { clickContinue, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import {
+  clickContinue,
+  MANGADEX_APP_MANGA_ID,
+  openOnboarding,
+  signInOnLanding,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -282,7 +289,11 @@ test('Given storage, update and install notices stack, When requests repeat and 
   page,
 }) => {
   await stubWaitingWorker(page);
-  await page.goto('/onboarding');
+  // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
+  // into the landing. Sign in first; the notice/stack/dismissal invariants below
+  // are unchanged and run on the signed-in setup the gate serves.
+  await signInOnLanding(page);
+  await openOnboarding(page);
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);

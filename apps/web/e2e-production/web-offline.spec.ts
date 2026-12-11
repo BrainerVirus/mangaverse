@@ -1,5 +1,12 @@
 import { devices, expect, type Page, type TestInfo } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, clickContinue, waitForPingQuiet, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  clickContinue,
+  openOnboarding,
+  signInOnLanding,
+  waitForPingQuiet,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ ...devices['Pixel 7'], reducedMotion: 'reduce' });
@@ -14,7 +21,12 @@ interface StartupFrame {
   background: string;
   foreground: string;
   bodyBackground: string;
-  surface: 'shell' | 'welcome' | null;
+  /**
+   * The app surface on screen when the frame was sampled. `loading` is the account
+   * gate's server paint for a signed-out deep link; the shell and welcome surfaces
+   * only exist once the gate has a signed-in session.
+   */
+  surface: 'shell' | 'welcome' | 'loading' | null;
   width: number;
   x: number;
 }
@@ -36,7 +48,8 @@ async function watchStartup(page: Page): Promise<void> {
       const body = document.querySelector('body');
       const shell = document.querySelector('[data-app-shell]');
       const welcome = document.querySelector('#onboarding-step-welcome');
-      const rect = (welcome ?? shell)?.getBoundingClientRect();
+      const loading = document.querySelector('output[aria-label="Loading page"]');
+      const rect = (welcome ?? shell ?? loading)?.getBoundingClientRect();
       if (root) {
         const style = getComputedStyle(root);
         window.startupFrames.push({
@@ -45,7 +58,7 @@ async function watchStartup(page: Page): Promise<void> {
           background: style.getPropertyValue('--background').trim(),
           foreground: style.getPropertyValue('--foreground').trim(),
           bodyBackground: body ? getComputedStyle(body).backgroundColor : '',
-          surface: welcome ? 'welcome' : shell ? 'shell' : null,
+          surface: welcome ? 'welcome' : shell ? 'shell' : loading ? 'loading' : null,
           width: rect?.width ?? 0,
           x: rect?.x ?? 0,
         });
@@ -81,9 +94,11 @@ async function expectPaintedCanvas(
 }
 
 async function captureStartup(page: Page) {
-  await page.waitForFunction(
-    () => performance.getEntriesByName('first-contentful-paint', 'paint').length > 0,
-  );
+  // `first-contentful-paint` never fires on the account gate's signed-out loading
+  // surface: the server paint is a bare, contentless output. Gate the capture on
+  // `first-paint` instead, so the saved canvas is still proven from the document's
+  // very first paint.
+  await page.waitForFunction(() => performance.getEntriesByName('first-paint', 'paint').length > 0);
   return page.evaluate(() => {
     window.stopStartupFrames = true;
     const firstPaint = performance.getEntriesByName('first-paint', 'paint')[0]!.startTime;
@@ -131,14 +146,18 @@ for (const { label, raw, ...canvas } of SAVED_CANVASES) {
     // Remove the hydration boundary: only the real document head can
     // read this seeded snapshot, not a later React/SQLite theme effect.
     await page.route('**/assets/*.js', (route) => route.abort());
+    // The account gate (owner decision 6d1280f9) hands a signed-out deep link to
+    // the landing, so with hydration blocked the document paints the gate's
+    // loading surface instead of the welcome. The saved snapshot must still be
+    // the canvas on that very first paint.
     await page.goto('/library', { waitUntil: 'commit' });
     const frames = await expectPaintedCanvas(page, canvas, testInfo);
-    expect(frames[0]?.surface).toBe('welcome');
+    expect(frames[0]?.surface).toBe('loading');
   });
 }
 
 for (const storage of ['empty', 'corrupt', 'blocked'] as const) {
-  test(`Given ${storage} paint storage, When the shell hydrates, Then it keeps the default canvas`, async ({
+  test(`Given ${storage} paint storage, When the gate hydrates, Then it keeps the default canvas`, async ({
     page,
   }, testInfo) => {
     await page.addInitScript(
@@ -161,9 +180,19 @@ for (const storage of ['empty', 'corrupt', 'blocked'] as const) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/library');
-    // A real router transition proves the client mounted, without a timing sleep.
-    await expect(page).toHaveURL(/\/onboarding/);
-    await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
+    // Under the account gate (owner decision 6d1280f9) a signed-out deep link is
+    // handed to the landing, the only signed-out destination. The redirect's URL
+    // is a real router transition, so it proves the client mounted without a sleep.
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/' &&
+        url.searchParams.get('signIn') === 'true' &&
+        url.searchParams.get('redirect') === '/library',
+      { timeout: 30_000 },
+    );
+    await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+      timeout: 30_000,
+    });
     await expectPaintedCanvas(page, DEFAULT_CANVAS, testInfo);
     expect(errors).toEqual([]);
   });
@@ -230,7 +259,11 @@ test('Given the app loaded once, When it reloads offline, Then the shell and lib
     )
     .toBe('owner');
   const frames = await expectPaintedCanvas(page, DEFAULT_CANVAS, testInfo);
-  expect(frames[0]).toMatchObject({ surface: 'shell', width: onlineBox?.width, x: onlineBox?.x });
+  // The gate paints its loading surface until the session query answers from the
+  // offline database, so the shell frame may follow the first paint. It must still
+  // be the shell the online load laid out, with the default canvas throughout.
+  const shellFrame = frames.find((frame) => frame.surface === 'shell');
+  expect(shellFrame).toMatchObject({ width: onlineBox?.width, x: onlineBox?.x });
 
   await context.setOffline(false);
 });
@@ -423,15 +456,20 @@ test('Given a new shell version, When dismissed or accepted from the shell, Then
   await expect.poll(() => navigations).toBe(1);
   await expect(shell.getByRole('navigation', { name: 'Primary' })).toBeVisible();
   expect((await workerState()).current).toBe(expectedWorker);
+  // The reload under the new worker starts from the gate's loading surface while
+  // the restored session answers, then paints the shell; one navigation means the
+  // update reloaded exactly once, with the default canvas across both surfaces.
   const frames = await expectPaintedCanvas(shell, DEFAULT_CANVAS, testInfo);
-  expect(frames[0]?.surface).toBe('shell');
+  expect(frames.some((frame) => frame.surface === 'shell')).toBe(true);
   expect(navigations).toBe(1);
 });
 
-test('Given an iPhone that is not installed, When the app opens, Then it explains the storage limit', async ({
+test('Given an iPhone that is not installed, When the app opens signed in, Then it explains the storage limit', async ({
   browser,
-}) => {
+}, testInfo) => {
   const iphone = await browser.newContext({
+    // A context made from the browser fixture does not inherit the project baseURL.
+    baseURL: String(testInfo.project.use.baseURL),
     userAgent:
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
     viewport: { width: 390, height: 844 },
@@ -440,7 +478,14 @@ test('Given an iPhone that is not installed, When the app opens, Then it explain
     hasTouch: true,
   });
   const page = await iphone.newPage();
-  await page.goto('/library');
+  // The account gate (owner decision 6d1280f9) serves the app shell only to a
+  // signed-in session, and the storage guidance lives in that shell: sign in and
+  // finish setup on this iPhone profile, then assert the limit it explains.
+  await signInOnLanding(page);
+  await openOnboarding(page);
+  for (let step = 0; step < 4; step += 1) await clickContinue(page);
+  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 
   await expect(page.getByText('Add MangaVerse to your Home Screen')).toBeVisible({
     timeout: 30_000,
@@ -453,8 +498,9 @@ test('Given an iPhone that is not installed, When the app opens, Then it explain
 
 test('Given a browser without OPFS, When two tabs open, Then both use the IndexedDB fallback', async ({
   browser,
-}) => {
-  const context = await browser.newContext();
+}, testInfo) => {
+  // A context made from the browser fixture does not inherit the project baseURL.
+  const context = await browser.newContext({ baseURL: String(testInfo.project.use.baseURL) });
   // `navigator.storage.getDirectory` is what the pre-lock probe writes through. Removing
   // it makes every tab take the fallback without taking the Web Lock.
   await context.addInitScript(() => {
@@ -468,7 +514,11 @@ test('Given a browser without OPFS, When two tabs open, Then both use the Indexe
     });
   });
   const tabA = await context.newPage();
-  await tabA.goto('/onboarding');
+  // Missing OPFS is a storage fact, not an account: the gate still needs a
+  // signed-in session, so this profile signs in first and walks the same four
+  // setup steps on the IndexedDB fallback.
+  await signInOnLanding(tabA);
+  await openOnboarding(tabA);
   for (let step = 0; step < 4; step += 1) await clickContinue(tabA);
   await tabA.getByRole('button', { name: 'Finish without provider' }).click();
   await expect(tabA).toHaveURL(/\/library/, { timeout: 20_000 });

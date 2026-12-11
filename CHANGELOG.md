@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- the website now starts with sign-in; create an account invite to use the app on the web. Desktop is unchanged.
 - settings pages are tighter and cleaner, with simpler divided lists instead of stacked boxes.
 - first-load is dramatically faster on phones (under a second to the welcome screen) and page layout no longer shifts while loading.
 - mobile notices are now compact full-width banners with plain language and an Add to Home Screen button.
@@ -48,6 +49,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- provider tabs no longer flash before the sign-in prompt on Discover and Search.
 - signing in on several devices or tabs no longer breaks provider loading on the others.
 - the quick search palette no longer reappears after the window changes size.
 - a theme change made while the app is still loading now saves reliably instead of being forgotten when loading finishes.

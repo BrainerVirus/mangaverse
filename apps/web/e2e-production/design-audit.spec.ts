@@ -1,6 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, openCommandPalette, stubCapableHardware, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  openCommandPalette,
+  openOnboarding,
+  signInOnLanding,
+  stubCapableHardware,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -201,7 +208,11 @@ for (const viewport of VIEWPORTS) {
     await stubCapableHardware(page);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
-    await page.goto('/onboarding');
+    // The account gate (owner decision 6d1280f9) hands a signed-out /onboarding
+    // to the landing, so this fresh-profile walk signs in first and then audits
+    // the same setup steps on the signed-in session the gate serves.
+    await signInOnLanding(page);
+    await openOnboarding(page);
     await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
       timeout: 30_000,
     });

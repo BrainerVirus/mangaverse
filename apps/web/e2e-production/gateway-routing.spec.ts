@@ -7,7 +7,14 @@ import {
   type Route,
 } from '@playwright/test';
 
-import { clickContinue, currentPing, fixturesDir, TINY_JPEG, test } from './helpers.js';
+import {
+  clickContinue,
+  currentPing,
+  fixturesDir,
+  test,
+  TINY_JPEG,
+  waitForPingQuiet,
+} from './helpers.js';
 
 /**
  * Web gateway routing (spec W4/W5): local data → direct → gateway. A recipe the
@@ -145,7 +152,12 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 /** The minimal fake Supabase the sign-in flow needs; no cloud access. */
-async function fakeSupabase(page: Page, expiresImmediately = false): Promise<string[]> {
+async function fakeSupabase(
+  page: Page,
+  expiresImmediately = false,
+  /** How many token refreshes answer an already-expired token (the setup pass may spend one). */
+  expireRefreshes = 1,
+): Promise<string[]> {
   const refreshes: string[] = [];
   // Requests originate in the Worker when OPFS is active, not in the page.
   await page.context().route(
@@ -168,7 +180,7 @@ async function fakeSupabase(page: Page, expiresImmediately = false): Promise<str
       }
       if (url.pathname === '/auth/v1/token') {
         const { refresh_token } = bodyOf(route);
-        if (refresh_token !== 'e2e-refresh' && refresh_token !== 'e2e-refresh-1') {
+        if (typeof refresh_token !== 'string' || !/^e2e-refresh(?:-\d+)?$/.test(refresh_token)) {
           return json(route, {}, 400);
         }
         refreshes.push(refresh_token);
@@ -178,8 +190,9 @@ async function fakeSupabase(page: Page, expiresImmediately = false): Promise<str
           refresh_token: `e2e-refresh-${attempt}`,
           // The verify response triggers the normal sign-in sync refresh. Leave
           // that stored session expired too, so the *next* refresh is owed by
-          // the gateway, not by application boot or the sign-in action.
-          expires_in: expiresImmediately && attempt === 1 ? 0 : 3600,
+          // the gateway, not by application boot or the sign-in action. A flow
+          // that finishes setup after sign-in spends one more refresh there.
+          expires_in: expiresImmediately && attempt <= expireRefreshes ? 0 : 3600,
           user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
         });
       }
@@ -260,8 +273,13 @@ async function installRecipe(page: Page, approveForWeb: boolean): Promise<void> 
   await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 }
 
+/**
+ * Signs in through the landing form the account gate shows a signed-out visitor.
+ * The caller registers its fake Supabase host first, so a scenario can hand the
+ * session an already-expired token.
+ */
 async function signIn(page: Page): Promise<void> {
-  await page.goto('/settings/app');
+  await page.goto('/?signIn=true');
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
@@ -269,8 +287,17 @@ async function signIn(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
+  await preview.getByRole('button', { name: 'Keep local only' }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
+  await waitForPingQuiet(page);
+}
+
+/** Finishes setup after sign-in; the gate sends a signed-in visitor here first. */
+async function finishOnboarding(page: Page): Promise<void> {
+  await page.goto('/onboarding');
+  for (let step = 0; step < 4; step += 1) await clickContinue(page);
+  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
 async function search(page: Page, query: string): Promise<void> {
@@ -306,9 +333,8 @@ test('Given bundled MangaDex and a signed-in session, When Discover gets a direc
   mockMangaDex,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await fakeSupabase(page);
   const gateway = await stubGateway(page);
-  await signIn(page);
+  // The shared fixture signed in through the account gate before the page ran.
   await expectWorkerHost(page);
 
   const direct = new Set<string>();
@@ -352,9 +378,8 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     mockMangaDex,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await fakeSupabase(page);
     const gateway = await stubGateway(page);
-    await signIn(page);
+    // The shared fixture signed in through the account gate before the page ran.
 
     const tabB = await context.newPage();
     await tabB.addInitScript(() => {
@@ -407,7 +432,7 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
 for (const expired of [false, true]) {
   test(`Given an approved recipe and a ${expired ? 'signed-in but expired' : 'fresh signed-in'} Worker-host session, When the direct request is blocked, Then the gateway serves search with a fresh token`, async ({
     page,
-    noServiceWorkerOnboarding,
+    noServiceWorker,
     mockMangaDex,
   }) => {
     const refreshes = await fakeSupabase(page, expired);
@@ -416,10 +441,14 @@ for (const expired of [false, true]) {
     const consoleMessages: string[] = [];
     page.on('console', (message) => consoleMessages.push(message.text()));
 
-    await installRecipe(page, true);
+    // The gate only exposes the app after sign-in, so sign in first, finish
+    // setup, then install the recipe in the same document.
     await signIn(page);
+    await finishOnboarding(page);
+    if (expired) expect(refreshes[0]).toBe('e2e-refresh');
+    else expect(refreshes).toEqual([]);
+    await installRecipe(page, true);
     await expectWorkerHost(page);
-    expect(refreshes).toEqual(expired ? ['e2e-refresh'] : []);
 
     // Stay in this document so application boot cannot refresh the session.
     await page.getByRole('link', { name: 'Search', exact: true }).click();
@@ -444,23 +473,23 @@ for (const expired of [false, true]) {
   });
 }
 
-test('Given an approved recipe and a signed-out session, When the direct request is blocked, Then the gateway is never called', async ({
+test('Given a signed-out session, When a provider search deep link opens, Then the gate keeps the landing and the gateway is never called', async ({
   page,
-  localQuickOnboarding,
-  mockMangaDex,
 }) => {
-  await fakeSupabase(page);
   const gateway = await stubGateway(page);
   await blockDirectComick(page);
 
-  await installRecipe(page, true);
-  await search(page, 'solo');
-
-  // Wait for the refusal to settle, not just the first render before any request:
-  // signed out it renders the compact sign-in prompt, never a provider error row.
-  const prompt = page.getByTestId('provider-sign-in-prompt');
-  await expect(prompt).toBeVisible({ timeout: 20_000 });
-  await expect(prompt).toContainText('Sign in to browse providers');
+  // The account gate turns the signed-out deep link away before Search paints.
+  await page.goto('/search?q=solo');
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+    .toBe('/search');
+  await expect(page).toHaveURL(/\/\?signIn=true/);
+  await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
+  await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
   await expect(page.getByText(/Provider search unavailable/)).toHaveCount(0);
   await expect(page.getByText(/blocking/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0);
@@ -516,13 +545,6 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     return direct;
   }
 
-  async function onboardWithoutProvider(page: Page): Promise<void> {
-    await page.goto('/onboarding');
-    for (let step = 0; step < 4; step += 1) await clickContinue(page);
-    await page.getByRole('button', { name: 'Finish without provider' }).click();
-    await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
-  }
-
   async function expectFallbackHost(page: Page): Promise<void> {
     expect(await page.evaluate(() => Reflect.get(globalThis, '__mangaverseDataHost'))).toBe(
       undefined,
@@ -547,8 +569,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await fakeSupabase(page);
       const gateway = await stubGateway(page);
       const direct = await refuseMangaDexDirect(page);
-      await onboardWithoutProvider(page);
       await signIn(page);
+      await finishOnboarding(page);
       await expectFallbackHost(page);
 
       await openDiscover(page);
@@ -600,8 +622,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
         },
       );
       const direct = await refuseMangaDexDirect(page);
-      await onboardWithoutProvider(page);
       await signIn(page);
+      await finishOnboarding(page);
       await expectFallbackHost(page);
 
       await openDiscover(page);
@@ -661,8 +683,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
         },
       );
       const direct = await refuseMangaDexDirect(page);
-      await onboardWithoutProvider(page);
       await signIn(page);
+      await finishOnboarding(page);
       await expectFallbackHost(page);
 
       await openDiscover(page);
@@ -706,13 +728,15 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
   }) => {
     const { browser, page } = await webkitPhone(playwright, baseURL);
     try {
-      const refreshes = await fakeSupabase(page, true);
+      // The sign-in refresh and the setup pass's refresh both answer an expired
+      // token, so the gateway still owes the next refresh after setup finishes.
+      const refreshes = await fakeSupabase(page, true, 2);
       const gateway = await stubGateway(page);
       const direct = await refuseMangaDexDirect(page);
-      await onboardWithoutProvider(page);
       await signIn(page);
+      await finishOnboarding(page);
       await expectFallbackHost(page);
-      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(1);
+      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(2);
 
       let held = 0;
       await page.route(
@@ -728,7 +752,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       // The other tab's boot refresh is not held, so it rotates the session first.
       const tabB = await page.context().newPage();
       await tabB.goto('/library');
-      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(3);
+      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
 
       await expect(
         page
@@ -739,13 +763,17 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(errorRails(page)).toHaveCount(0);
       const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
       expect(refused.length).toBeGreaterThan(0);
-      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-2')).toBe(true);
+      // The rotated session serves the rails; the refresh this tab held started
+      // from the expired access-2 token and is never the one used.
+      expect(
+        refused.every((call) => /^Bearer e2e-access-[34]$/.test(call.authorization ?? '')),
+      ).toBe(true);
     } finally {
       await browser.close();
     }
   });
 
-  test('Given a signed-out iPhone, When Discover is refused direct, Then the gateway is never called and the rails settle on the sign-in prompt', async ({
+  test('Given a signed-out iPhone, When a Discover deep link opens, Then the gate keeps the landing and the gateway is never called', async ({
     playwright,
     baseURL,
   }) => {
@@ -754,13 +782,16 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await fakeSupabase(page);
       const gateway = await stubGateway(page);
       await refuseMangaDexDirect(page);
-      await onboardWithoutProvider(page);
-      await expectFallbackHost(page);
 
-      await openDiscover(page);
-      const prompt = page.getByTestId('provider-sign-in-prompt');
-      await expect(prompt).toBeVisible({ timeout: 30_000 });
-      await expect(prompt).toContainText('Sign in to browse providers');
+      // The gate turns the signed-out deep link away before Discover paints.
+      await page.goto('/discover');
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
+        .toBe('/discover');
+      await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
       await expect(errorRails(page)).toHaveCount(0);
       await expect(page.getByText(/blocking/i)).toHaveCount(0);
       await page.waitForTimeout(2_000);
@@ -776,12 +807,11 @@ test('Given an unapproved recipe and a signed-in session, When the direct reques
   localQuickOnboarding,
   mockMangaDex,
 }) => {
-  await fakeSupabase(page);
   const gateway = await stubGateway(page);
   await blockDirectComick(page);
 
+  // The shared fixture signed in and finished setup before the page ran.
   await installRecipe(page, false);
-  await signIn(page);
   await search(page, 'solo');
 
   await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0, {

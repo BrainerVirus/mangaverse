@@ -585,7 +585,7 @@ describe('SearchPage searching and session surfaces', () => {
     const onSignIn = vi.fn<() => void>();
     render(
       <SearchPage
-        data={makeData('berserk')}
+        data={makeData('berserk', ['Local Berserk'])}
         isLoading={false}
         isError={false}
         isProviderError
@@ -603,6 +603,10 @@ describe('SearchPage searching and session surfaces', () => {
     expect(screen.queryByText('Provider search unavailable')).toBeNull();
     expect(screen.queryByText(/network is blocking/i)).toBeNull();
     expect(screen.queryByText(/0 results/)).toBeNull();
+    // Provider surfaces are replaced; the library search that needs no account stays.
+    expect(screen.queryByRole('region', { name: 'Providers' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });

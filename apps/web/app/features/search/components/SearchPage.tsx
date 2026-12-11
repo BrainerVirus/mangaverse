@@ -471,6 +471,8 @@ function SettledSearchNotices({
   onCopyDetails,
   renderCheckConnection,
 }: SettledSearchNoticesProps) {
+  // Local results stay: the prompt replaces what no session can reach, not the
+  // library search that needs no account.
   if (sessionPrompt !== undefined && onSignIn !== undefined) {
     return <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />;
   }
@@ -616,7 +618,6 @@ interface SearchStatusInput {
   readonly hasQuery: boolean;
   readonly isError: boolean;
   readonly isLoading: boolean;
-  readonly hasSessionPrompt: boolean;
 }
 
 /**
@@ -624,8 +625,7 @@ interface SearchStatusInput {
  * count. While the account state is still being read, a refusal is not final:
  * keep it pending so no error surface (or zero count) flashes before the prompt.
  * "0 results" during a search is a claim, not a state: the count waits for every
- * provider (and a refinement's deferred term) to settle. With a session prompt no
- * provider can answer, so the count would only contradict the sign-in ask.
+ * provider (and a refinement's deferred term) to settle.
  */
 function deriveSearchStatuses({
   providerStatuses,
@@ -635,7 +635,6 @@ function deriveSearchStatuses({
   hasQuery,
   isError,
   isLoading,
-  hasSessionPrompt,
 }: SearchStatusInput): {
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
@@ -654,11 +653,30 @@ function deriveSearchStatuses({
     (status) => !status.pending && status.failure !== undefined,
   );
   const searching = hasQuery && !isError && (isLoading || pendingStatuses.length > 0);
-  const showCount = hasQuery && !searching && !hasSessionPrompt;
+  const showCount = hasQuery && !searching;
   return { pendingStatuses, failedStatuses, showCount };
 }
 
 const MAX_RECENT_SEARCHES = 8;
+
+/** The count is a claim, so it only appears once the search has settled. */
+function SearchHeading({
+  showCount,
+  resultCount,
+}: {
+  readonly showCount: boolean;
+  readonly resultCount: number;
+}) {
+  return (
+    <PageHeader
+      title="Search"
+      description="Search your library and your enabled providers."
+      {...(showCount
+        ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
+        : {})}
+    />
+  );
+}
 
 export function SearchPage({
   data,
@@ -691,8 +709,13 @@ export function SearchPage({
   const filters = viewState.filters ?? {};
   const hasQuery = viewState.query.trim().length > 0;
   const resultCount = results.length;
+  const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
-  const { pendingStatuses, failedStatuses, showCount } = deriveSearchStatuses({
+  const {
+    pendingStatuses,
+    failedStatuses,
+    showCount: providerShowCount,
+  } = deriveSearchStatuses({
     providerStatuses,
     isProviderPending,
     isProviderError,
@@ -700,19 +723,15 @@ export function SearchPage({
     hasQuery,
     isError,
     isLoading,
-    hasSessionPrompt: sessionPrompt !== undefined,
   });
+  // With a prompt no provider can answer, so a count would only contradict the
+  // sign-in ask.
+  const showCount = providerShowCount && !sessionGated;
 
   return (
     <PageContainer>
       <section aria-label="Search" className="flex flex-col gap-6">
-        <PageHeader
-          title="Search"
-          description="Search your library and your enabled providers."
-          {...(showCount
-            ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
-            : {})}
-        />
+        <SearchHeading showCount={showCount} resultCount={resultCount} />
 
         <div className="relative">
           <Search

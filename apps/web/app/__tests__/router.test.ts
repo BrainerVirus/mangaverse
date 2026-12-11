@@ -70,6 +70,21 @@ describe('router', () => {
     expect(() => IndexRoute.options.beforeLoad?.({ context: {} } as never)).not.toThrow();
   });
 
+  it('keeps only a safe internal redirect on the web entry', () => {
+    const validate = (search: Record<string, unknown>) =>
+      IndexRoute.options.validateSearch?.(search);
+
+    expect(validate({ signIn: true, redirect: '/library' })).toEqual({
+      signIn: true,
+      redirect: '/library',
+    });
+    expect(validate({ redirect: 'https://evil.test/steal' })).toEqual({});
+    expect(validate({ redirect: '//evil.test/steal' })).toEqual({});
+    expect(validate({ redirect: '/\\evil.test' })).toEqual({});
+    expect(validate({ redirect: '/' })).toEqual({});
+    expect(validate({ redirect: 42 })).toEqual({});
+  });
+
   it('redirects the Electron renderer from / to /discover before the page renders', () => {
     let thrown: unknown;
     try {
