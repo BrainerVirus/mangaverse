@@ -19,19 +19,15 @@ export interface SettingsIndexPageProps {
 export function SettingsIndexPage({ sections, onNavigate }: SettingsIndexPageProps) {
   return (
     <PageContainer variant="read">
-      <section aria-label="Settings" className="flex flex-col">
+      <section aria-label="Settings" className="flex flex-col gap-4">
         <PageHeader
           title="Settings"
           description="Manage app behavior, reading defaults, and data."
         />
 
-        {sections.map((section, index) => (
-          <section
-            key={section.title}
-            aria-label={section.title}
-            className={index === 0 ? 'mt-6' : 'mt-8'}
-          >
-            <h2 className="type-heading mb-3 text-foreground">{section.title}</h2>
+        {sections.map((section) => (
+          <section key={section.title} aria-label={section.title} className="flex flex-col gap-2">
+            <h2 className="type-heading text-foreground">{section.title}</h2>
             <ul className="divide-y divide-border overflow-hidden rounded-box border border-border bg-surface">
               {section.items.map((item) => {
                 const Icon = item.icon;

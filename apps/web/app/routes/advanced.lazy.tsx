@@ -1,14 +1,7 @@
 import { useMemo } from 'react';
 import { createLazyFileRoute, Link, Outlet, useChildMatches } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  PageContainer,
-  PageHeader,
-} from '@app/design-system';
+import { PageContainer, PageHeader } from '@app/design-system';
 import { createAppInviteAdminTransport, useInviteList } from '@/features/invites';
 import { SETTINGS_NAV_SECTIONS } from '@/features/settings';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -56,31 +49,31 @@ function AdvancedIndex() {
 
   return (
     <PageContainer variant="read">
-      <section aria-label="Advanced" className="flex flex-col gap-6">
+      <section aria-label="Advanced" className="flex flex-col gap-4">
         <PageHeader
           title="Advanced"
           description="Tools for customizing themes, troubleshooting, and moving titles between providers."
         />
-        <div className="grid gap-3">
+        {/* One surface with a hairline per row: a card per tool stacked the same box three times. */}
+        <ul className="divide-y divide-border overflow-hidden rounded-box border border-border bg-surface">
           {tools.map((item) => (
-            <Card key={item.to} className="transition-colors hover:bg-muted/40">
-              <Link to={item.to} className="block w-full text-left">
-                <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
-                  <div>
-                    <CardTitle level={2} className="text-base">
-                      {item.label}
-                    </CardTitle>
-                    <CardDescription>{item.description}</CardDescription>
-                  </div>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </CardHeader>
+            <li key={item.to}>
+              <Link
+                to={item.to}
+                className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="type-label text-foreground">{item.label}</span>
+                  <span className="type-body text-muted-foreground">{item.description}</span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Link>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
     </PageContainer>
   );

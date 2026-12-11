@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- settings pages are tighter and cleaner, with simpler divided lists instead of stacked boxes.
 - first-load is dramatically faster on phones (under a second to the welcome screen) and page layout no longer shifts while loading.
 - mobile notices are now compact full-width banners with plain language and an Add to Home Screen button.
 - signing in to sync now uses a one-time code emailed to you instead of an invite-code password. Accounts remain invite-only.
