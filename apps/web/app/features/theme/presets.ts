@@ -14,7 +14,7 @@ export const MANGA_THEME_IDS = [
   'mecha-draft',
 ] as const;
 
-export type MangaThemeId = (typeof MANGA_THEME_IDS)[number];
+type MangaThemeId = (typeof MANGA_THEME_IDS)[number];
 
 export const THEME_PRESET_IDS = [
   ...MANGA_THEME_IDS,

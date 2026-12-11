@@ -31,7 +31,7 @@ export const THEME_MATERIAL_VARIABLES = [
   '--elevation-4',
 ] as const;
 
-export type ThemeMaterialVariable = (typeof THEME_MATERIAL_VARIABLES)[number];
+type ThemeMaterialVariable = (typeof THEME_MATERIAL_VARIABLES)[number];
 export type ThemeMaterialVariables = Readonly<Record<ThemeMaterialVariable, string>>;
 
 /** A theme stored before geometry inherits its built-in origin's shape, else the legacy one. */
