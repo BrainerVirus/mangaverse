@@ -21,6 +21,32 @@ type FormEvent =
   | { readonly type: 'email'; readonly value: string }
   | { readonly type: 'code'; readonly value: string };
 
+/**
+ * Single-flight guard for code requests/submits: `busy` flips only after the parent
+ * re-renders, so a fast double tap could otherwise fire two OTP requests (each counts
+ * toward the server's hourly send cap). Blocks while busy or in flight; resets when
+ * busy falls, via render-adjust state.
+ */
+function useSingleFlight(busy: boolean) {
+  const [inFlight, setInFlight] = useStateReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
+  );
+  const [wasBusy, setWasBusy] = useStateReducer((_previous: boolean, next: boolean) => next, busy);
+  if (busy !== wasBusy) {
+    setWasBusy(busy);
+    if (!busy) setInFlight(false);
+  }
+  return {
+    blocked: busy || inFlight,
+    run: (action: () => void) => {
+      if (busy || inFlight) return;
+      setInFlight(true);
+      action();
+    },
+  };
+}
+
 function formReducer(state: FormState, event: FormEvent): FormState {
   if (event.type === 'email') return { ...state, email: event.value };
   return { ...state, code: event.value };
@@ -44,8 +70,17 @@ export function SignInForm({
 }: SignInFormProps) {
   const [form, dispatch] = useStateReducer(formReducer, { email: '', code: '' });
   const busy = isRequesting || isSubmitting;
-  const canSend = form.email.trim().length > 0 && !busy;
-  const canVerify = form.code.trim().length > 0 && !busy;
+  const { blocked, run } = useSingleFlight(busy);
+  const tryRequestCode = () =>
+    run(() => {
+      onRequestCode(form.email.trim());
+    });
+  const trySubmitCode = () =>
+    run(() => {
+      onSubmit({ email: form.email.trim(), code: form.code.trim() });
+    });
+  const canSend = form.email.trim().length > 0 && !blocked;
+  const canVerify = form.code.trim().length > 0 && !blocked;
 
   return (
     <form
@@ -54,10 +89,10 @@ export function SignInForm({
         event.preventDefault();
         if (busy) return;
         if (!codeSent) {
-          if (canSend) onRequestCode(form.email.trim());
+          if (canSend) tryRequestCode();
           return;
         }
-        if (canVerify) onSubmit({ email: form.email.trim(), code: form.code.trim() });
+        if (canVerify) trySubmitCode();
       }}
     >
       <p className="type-body text-muted-foreground">
@@ -114,12 +149,7 @@ export function SignInForm({
             <Button type="submit" disabled={!canVerify}>
               {isSubmitting ? 'Verifying…' : 'Verify code'}
             </Button>
-            <Button
-              type="button"
-              variant="link"
-              disabled={!canSend}
-              onClick={() => onRequestCode(form.email.trim())}
-            >
+            <Button type="button" variant="link" disabled={!canSend} onClick={tryRequestCode}>
               {isRequesting ? 'Sending…' : 'Resend code'}
             </Button>
             <Button type="button" variant="ghost" disabled={busy} onClick={onEditEmail}>

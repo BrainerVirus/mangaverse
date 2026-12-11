@@ -78,6 +78,55 @@ describe('SignInForm', () => {
     expect(onRequestCode).toHaveBeenCalledWith('reader@test');
   });
 
+  it('sends only one code request for a fast double tap before the parent goes busy', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
+    const props = {
+      isSubmitting: false,
+      codeSent: false,
+      error: null,
+      onRequestCode,
+      onSubmit: () => {},
+      onEditEmail: () => {},
+    };
+    const { rerender } = render(<SignInForm {...props} isRequesting={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@test' } });
+    const send = screen.getByRole('button', { name: 'Send code' });
+
+    fireEvent.click(send);
+    fireEvent.click(send);
+    expect(onRequestCode).toHaveBeenCalledTimes(1);
+
+    // Once the parent reports busy and settles again, a fresh request is allowed.
+    rerender(<SignInForm {...props} isRequesting />);
+    rerender(<SignInForm {...props} isRequesting={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(onRequestCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('submits the code only once for a fast double tap', () => {
+    const onSubmit = vi.fn<(input: { email: string; code: string }) => void>();
+    const props = {
+      isRequesting: false,
+      isSubmitting: false,
+      error: null,
+      onRequestCode: () => {},
+      onSubmit,
+      onEditEmail: () => {},
+    };
+    const { rerender } = render(<SignInForm {...props} codeSent />);
+    fireEvent.change(screen.getByLabelText('One-time code'), { target: { value: '123456' } });
+    const verify = screen.getByRole('button', { name: 'Verify code' });
+
+    fireEvent.click(verify);
+    fireEvent.click(verify);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    rerender(<SignInForm {...props} codeSent isSubmitting />);
+    rerender(<SignInForm {...props} codeSent isSubmitting={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
   it('asks for the code with neutral copy once a code was requested', () => {
     const onSubmit = vi.fn<(input: { email: string; code: string }) => void>();
     const props = {
