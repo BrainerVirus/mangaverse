@@ -13,8 +13,10 @@ import {
   LoadingState,
   PageContainer,
   PageHeader,
-  SegmentedControl,
   Skeleton,
+  Tabs,
+  TabsList,
+  TabsTrigger,
 } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
@@ -798,23 +800,26 @@ function DiscoverProviderBrowser({
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
-  const options = providers.map((provider) => ({
-    value: provider.providerId,
-    label: provider.providerName,
-  }));
 
   return (
     <div ref={browserRef} className="flex flex-col gap-5">
       <div className="w-full overflow-x-auto">
-        <SegmentedControl
-          label="Discover providers"
-          value={activeProvider.providerId}
-          options={options}
-          onChange={onSelectProvider}
-        />
+        <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
+          <TabsList aria-label="Discover providers" className="h-11">
+            {providers.map((provider) => (
+              <TabsTrigger
+                key={provider.providerId}
+                value={provider.providerId}
+                className="pointer-coarse:min-h-11"
+              >
+                {provider.providerName}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
-      <div className="flex flex-col gap-5">
+      <div role="tabpanel" className="flex flex-col gap-5">
         {isExpandedView && expandedSectionState !== undefined ? (
           <DiscoverExpandedSectionView
             state={expandedSectionState}

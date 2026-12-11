@@ -263,13 +263,13 @@ for (const engine of ENGINES) {
         await refuseMangaDex(context);
         await page.goto('/discover');
 
-        const group = page.getByRole('group', { name: 'Discover providers' });
-        await expect(group).toBeVisible({ timeout: 30_000 });
-        const options = group.getByRole('button');
+        const list = page.getByRole('tablist', { name: 'Discover providers' });
+        await expect(list).toBeVisible({ timeout: 30_000 });
+        const options = list.getByRole('tab');
         const optionCount = await options.count();
         expect(optionCount).toBeGreaterThan(0);
         // A clear selected state, exposed to assistive tech.
-        await expect(options.first()).toHaveAttribute('aria-pressed', 'true');
+        await expect(options.first()).toHaveAttribute('aria-selected', 'true');
         // >= 44px touch targets on a coarse pointer.
         const heights = await options.evaluateAll((elements) =>
           elements.map((element) => element.getBoundingClientRect().height),
@@ -352,7 +352,7 @@ for (const engine of ENGINES) {
         await expect(prompt).toContainText('Sign in to browse providers');
         await expect(prompt.getByRole('button', { name: 'Sign in' })).toBeVisible();
         await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
-        await expect(page.getByRole('group', { name: 'Discover providers' })).toHaveCount(0);
+        await expect(page.getByRole('tablist', { name: 'Discover providers' })).toHaveCount(0);
         await expect(
           page.getByText(/network is blocking|network or DNS may be blocking/i),
         ).toHaveCount(0);

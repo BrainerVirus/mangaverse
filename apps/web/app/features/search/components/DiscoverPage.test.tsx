@@ -294,7 +294,7 @@ describe('DiscoverPage session surfaces', () => {
     expect(prompt).toHaveTextContent('Sign in to browse providers');
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Discover providers' })).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Discover providers' })).toBeNull();
 
     fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
