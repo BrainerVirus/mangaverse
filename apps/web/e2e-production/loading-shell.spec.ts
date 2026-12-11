@@ -57,7 +57,7 @@ async function seedLibrary(page: Page): Promise<void> {
   await waitForPingQuiet(page);
 }
 
-test('Given the local database is slow, When /library loads, Then the page chrome shows at once and only the rows wait, without moving', async ({
+test('Given the local database is slow, When /library loads, Then only the neutral gate surface paints until the session resolves and the library lands without moving', async ({
   page,
   localQuickOnboarding,
   mockMangaDex,
@@ -70,87 +70,63 @@ test('Given the local database is slow, When /library loads, Then the page chrom
   const gate = await holdLocalDatabase(page);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
 
-  // --- Loading frame: the database has not opened, so nothing has been read yet.
+  // --- Pending frame: the web account gate cannot read the session before the local
+  // database answers, so the whole app surface is the neutral loading document; no
+  // heading, navigation, card grid or placeholder may paint (gate decision 6d1280f9).
+  await expect(page.getByRole('status', { name: 'Loading page' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
+  await expect(page.locator('[data-app-shell]')).toHaveCount(0);
+  await expect(page.locator('main')).toHaveCount(0);
+  await expect(page.locator('[data-library-card]')).toHaveCount(0);
+  await expect(page.locator('[data-library-loading]')).toHaveCount(0);
+  await expect(page.getByText('0 titles')).toHaveCount(0);
+  await expect(page.getByText('Browse providers')).toHaveCount(0);
+  await shot(page, 'library.gate-pending');
+  const pendingShifts = sumShifts(await readShifts(page));
+
+  // --- Landed frame: releasing the database resolves the session, the gate hands the
+  // library over and it renders its loaded state.
+  gate.release();
   const title = page.getByRole('heading', { level: 1, name: 'Library' });
+  await expect(title).toBeVisible({ timeout: 30_000 });
   const filters = page.getByRole('button', { name: /^Filters/ });
   const updates = page.getByRole('region', { name: 'Library updates' });
   const continueHeading = page.getByRole('heading', { level: 2, name: 'Continue reading' });
   const selectTitles = page.getByRole('button', { name: 'Select titles' });
-  await expect(title).toBeVisible();
   await expect(filters).toBeVisible();
   await expect(updates).toBeVisible();
   await expect(continueHeading).toBeVisible();
-  await expect(selectTitles).toBeDisabled();
-  await expect(page.locator('[data-library-card]')).toHaveCount(0);
-  await expect(page.getByText('0 titles')).toHaveCount(0);
-  await expect(page.getByText('Browse providers')).toHaveCount(0);
 
-  const shell = {
-    title: await boxOf(title),
-    filters: await boxOf(filters),
-    updates: await boxOf(updates),
-    continueHeading: await boxOf(continueHeading),
-  };
-  // Two full rows are rendered; the cells beyond the columns at this width are display:none.
-  const placeholderCovers = page.locator('[data-library-loading] .aspect-3\\/4:visible');
-  const placeholderFirst = await boxOf(placeholderCovers.first());
-  const placeholderSecond = await boxOf(placeholderCovers.nth(1));
-  const placeholderCount = await placeholderCovers.count();
-  await shot(page, 'library.loading');
-
-  // --- Loaded frame.
-  gate.release();
   const card = page.locator('[data-library-card]').first();
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('1 title')).toBeVisible();
   await expect(page.locator('[data-library-loading]')).toHaveCount(0);
   await page.waitForTimeout(1_000);
   await shot(page, 'library.loaded');
-
   await expect(selectTitles).toBeEnabled();
 
-  // The chrome stayed where it was drawn.
-  const after = {
-    title: await boxOf(title),
-    filters: await boxOf(filters),
-    updates: await boxOf(updates),
-    continueHeading: await boxOf(continueHeading),
-  };
-  // Everything down to the first shelf heading is static chrome. What sits under the shelves
-  // moves with the shelves' own length, which only the data knows (see the report).
-  for (const key of ['title', 'filters', 'updates', 'continueHeading'] as const) {
-    expect(Math.abs(after[key].y - shell[key].y), `${key} top`).toBeLessThanOrEqual(
-      SHELL_TOLERANCE_PX,
-    );
-    expect(Math.abs(after[key].x - shell[key].x), `${key} left`).toBeLessThanOrEqual(
-      SHELL_TOLERANCE_PX,
-    );
-    expect(Math.abs(after[key].height - shell[key].height), `${key} height`).toBeLessThanOrEqual(
-      SHELL_TOLERANCE_PX,
-    );
-  }
-
-  // The placeholder row sits in the columns the cards use, at the same 3:4 ratio.
+  // The rows sit in the 3:4 cover grid the page always renders them in.
   const loadedCard = await boxOf(card.locator('button').first());
-  expect(placeholderCount).toBe(8);
-  expect(Math.abs(loadedCard.x - placeholderFirst.x)).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
-  expect(Math.abs(loadedCard.width - placeholderFirst.width)).toBeLessThanOrEqual(
-    SHELL_TOLERANCE_PX,
+  expect(Math.abs(loadedCard.height - (loadedCard.width * 4) / 3)).toBeLessThanOrEqual(
+    SHELL_TOLERANCE_PX + 1,
   );
-  expect(Math.abs(loadedCard.height - placeholderFirst.height)).toBeLessThanOrEqual(
-    SHELL_TOLERANCE_PX,
-  );
-  // Column pitch is card width plus the 16px gap, so every placeholder column lines up too.
-  expect(
-    Math.abs(placeholderSecond.x - placeholderFirst.x - (loadedCard.width + 16)),
-  ).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
 
-  // Whole-page shift between the first paint and settle. The shelves under the toolbar are
-  // data-dependent (this fixture has an empty "Continue reading", a one-row "Recently updated"),
-  // so the rows below them can move; "good" CLS is the budget there, 0.02 for the static pages.
+  // Once the library is painted, resolving its rows must not move anything that is already
+  // drawn. The gate's own hand-over is a surface swap; "good" CLS bounds the data settle.
+  // The shelves under the toolbar are data-dependent (this fixture has an empty "Continue
+  // reading", a one-row "Recently updated"), so the rows below them can move.
+  const afterLanding = sumShifts(await readShifts(page));
+  await page.waitForTimeout(1_000);
   const shifts = await readShifts(page);
-  test.info().annotations.push({ type: 'library-cls', description: String(sumShifts(shifts)) });
-  expect(sumShifts(shifts), JSON.stringify(shifts)).toBeLessThanOrEqual(LIBRARY_CLS_BUDGET);
+  test.info().annotations.push({
+    type: 'library-cls',
+    description: JSON.stringify({ pendingShifts, settle: sumShifts(shifts) - afterLanding }),
+  });
+  expect(pendingShifts, JSON.stringify(shifts)).toBeLessThanOrEqual(CLS_BUDGET);
+  expect(sumShifts(shifts) - afterLanding, JSON.stringify(shifts)).toBeLessThanOrEqual(
+    LIBRARY_CLS_BUDGET,
+  );
 
   await gate.dispose();
 });
@@ -171,7 +147,7 @@ const SHELL_ROUTES: readonly ShellRoute[] = [
 ];
 
 for (const route of SHELL_ROUTES) {
-  test(`Given the local database is slow, When ${route.path} loads, Then its header shows at once and neither the header nor the first section moves`, async ({
+  test(`Given the local database is slow, When ${route.path} loads, Then the neutral gate surface paints until the session resolves and the header and first section stay put`, async ({
     page,
     localQuickOnboarding,
   }) => {
@@ -181,30 +157,40 @@ for (const route of SHELL_ROUTES) {
     const gate = await holdLocalDatabase(page);
     await page.goto(route.path, { waitUntil: 'domcontentloaded' });
 
-    const heading = page.getByRole('heading', { level: 1, name: route.heading });
-    await expect(heading).toBeVisible();
-    // The first card under the header: a placeholder now, the real section after.
-    const firstCard = page.locator(`section[aria-label="${route.section}"] .rounded-box`).first();
-    await expect(page.locator('main .animate-pulse').first()).toBeVisible();
-    const header = await boxOf(heading);
-    const first = await boxOf(firstCard);
-    await shot(page, `${route.path.replaceAll('/', '_')}.loading`);
+    // Pending: the session is unknown, so the gate owns the surface and no route
+    // chrome (heading or section) may paint.
+    await expect(page.getByRole('status', { name: 'Loading page' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+    await expect(page.locator('main')).toHaveCount(0);
+    const pendingShifts = sumShifts(await readShifts(page));
 
     gate.release();
-    await expect(page.locator('main .animate-pulse')).toHaveCount(0, { timeout: 30_000 });
-    await page.waitForTimeout(500);
+    const heading = page.getByRole('heading', { level: 1, name: route.heading });
+    await expect(heading).toBeVisible({ timeout: 30_000 });
+    // The first card under the header: the real section now that the gate handed over.
+    const firstCard = page.locator(`section[aria-label="${route.section}"] .rounded-box`).first();
+    await expect(firstCard).toBeVisible({ timeout: 30_000 });
+    const header = await boxOf(heading);
+    const first = await boxOf(firstCard);
     await shot(page, `${route.path.replaceAll('/', '_')}.loaded`);
+    const afterLanding = sumShifts(await readShifts(page));
 
+    // The header and its first section settle where they were painted; a late
+    // placeholder or a swapped section must not move them.
+    await page.waitForTimeout(500);
     const headerAfter = await boxOf(heading);
     const firstAfter = await boxOf(firstCard);
     expect(Math.abs(headerAfter.y - header.y)).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
     expect(Math.abs(headerAfter.x - header.x)).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
-    // The first section starts where its placeholder started, and is as wide.
     expect(Math.abs(firstAfter.y - first.y)).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
     expect(Math.abs(firstAfter.x - first.x)).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
     expect(Math.abs(firstAfter.width - first.width)).toBeLessThanOrEqual(SHELL_TOLERANCE_PX);
 
-    expect(sumShifts(await readShifts(page))).toBeLessThanOrEqual(CLS_BUDGET);
+    const shifts = await readShifts(page);
+    expect(pendingShifts, JSON.stringify(shifts)).toBeLessThanOrEqual(CLS_BUDGET);
+    expect(sumShifts(shifts) - afterLanding, JSON.stringify(shifts)).toBeLessThanOrEqual(
+      CLS_BUDGET,
+    );
     await gate.dispose();
   });
 }
