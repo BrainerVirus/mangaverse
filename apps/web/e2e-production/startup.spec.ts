@@ -225,7 +225,7 @@ test('Given completed setup with a saved dark theme, when the root opens, then t
   page,
 }, testInfo) => {
   await mockSupabaseSignIn(page);
-  await page.goto('/');
+  await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -314,7 +314,7 @@ test('Given completed local setup with a missing routing cookie, when the root o
   context,
 }, testInfo) => {
   await mockSupabaseSignIn(page);
-  await page.goto('/');
+  await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Skip setup' }).click();

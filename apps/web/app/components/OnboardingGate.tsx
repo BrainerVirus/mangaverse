@@ -142,9 +142,10 @@ export function OnboardingGate({
         dbStatus === 'error' || (sessionAnswered ? !signedIn : localDataQuery.data === false);
       if (blocked) {
         // The landing is already on screen; sending the visitor to `/` from `/`
-        // would only loop. Any other route hands its path over so sign-in can
-        // return them to it.
-        if (!isLandingRoute) {
+        // would only loop, and a stale match must not overwrite the preserved path
+        // with `/` while the index route of a just-issued redirect is still loading.
+        // Any other route hands its path over so sign-in can return them to it.
+        if (!isLandingRoute && location.pathname !== '/') {
           void navigate({
             to: '/',
             search: { signIn: true, redirect: location.pathname },

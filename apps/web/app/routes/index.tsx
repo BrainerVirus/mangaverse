@@ -4,7 +4,7 @@ import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-ad
 import { AppEntryPage } from '../features/landing/AppEntryPage.js';
 import { safeInternalPath } from '../features/landing/paths.js';
 
-export interface IndexSearch {
+interface IndexSearch {
   readonly signIn?: true | undefined;
   /** Where the gate sent this visitor from, kept across the sign-in round trip. */
   readonly redirect?: string | undefined;

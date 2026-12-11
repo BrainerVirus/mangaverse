@@ -134,7 +134,7 @@ async function signIn(page: Page): Promise<void> {
 
 /** Signs out from Settings; the gate immediately replaces the app with the landing. */
 async function signOut(page: Page): Promise<void> {
-  await page.goto('/settings/app');
+  await page.goto('/settings');
   await page.getByRole('button', { name: /^App Content filters/ }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/[?&]signIn=true/, { timeout: 30_000 });
