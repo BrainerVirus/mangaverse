@@ -17,8 +17,7 @@
         "scripts/sync/*.mjs",
         "scripts/perf/*.mjs",
         "scripts/email/build-otp-template.mjs",
-        "scripts/email/OtpEmail.tsx",
-        "scripts/email/template.test.mjs"
+        "scripts/email/OtpEmail.tsx"
       ],
       // The shadcn CLI is driven by opencode.json (the MCP server command) and the
       // documented `pnpm dlx shadcn@latest ...` invocations, never imported.
