@@ -393,6 +393,53 @@ function DiscoverDnsSuggestion({
   );
 }
 
+/** Any settled provider refusal, on the feed, a preview or the drill-down. */
+function isDiscoverProviderRefused({
+  failure,
+  sectionRefused,
+  expandedSessionFailure,
+  expandedSectionState,
+}: {
+  readonly failure: DiscoverPageFailure | undefined;
+  readonly sectionRefused: boolean;
+  readonly expandedSessionFailure: ProviderSessionFailure | undefined;
+  readonly expandedSectionState: DiscoverExpandedSectionState | undefined;
+}): boolean {
+  return (
+    failure?.kind === 'provider' ||
+    sectionRefused ||
+    expandedSessionFailure !== undefined ||
+    expandedSectionState?.error !== undefined ||
+    expandedSectionState?.nextPageError !== undefined
+  );
+}
+
+/** The first typed session outcome across the feed, its previews and the drill-down. */
+function deriveDiscoverSessionFailure(
+  providersError: unknown,
+  sectionQueries: readonly DiscoverSectionQuery[],
+  expandedSessionFailure: ProviderSessionFailure | undefined,
+): ProviderSessionFailure | undefined {
+  return (
+    classifySessionFailure(providersError) ??
+    sectionQueries
+      .map((query) => classifySessionFailure(query.error))
+      .find((session) => session !== undefined) ??
+    expandedSessionFailure
+  );
+}
+
+/** Retries one preview by its section id, so a failed section never refetches the rest. */
+function createDiscoverSectionRetry(
+  activeSections: DiscoverProviderDescriptor['sections'],
+  sectionQueries: readonly { readonly refetch: () => unknown }[],
+): (sectionId: string) => void {
+  return (sectionId) => {
+    const index = activeSections.findIndex((section) => section.id === sectionId);
+    if (index >= 0) void sectionQueries[index]?.refetch();
+  };
+}
+
 function DiscoverRoute() {
   const navigate = useNavigate({ from: '/discover' });
   const router = useRouter();
@@ -467,19 +514,17 @@ function DiscoverRoute() {
 
   // A provider call that settled on an error (not a pending read) is what turns a
   // missing account into the sign-in prompt instead of an error card.
-  const sectionRefused = sectionQueries.some((query) => query.isError);
-  const providerRefused =
-    failure?.kind === 'provider' ||
-    sectionRefused ||
-    expandedSessionFailure !== undefined ||
-    expandedSectionState?.error !== undefined ||
-    expandedSectionState?.nextPageError !== undefined;
-  const typedSessionFailure: ProviderSessionFailure | undefined =
-    classifySessionFailure(providersQuery.error) ??
-    sectionQueries
-      .map((query) => classifySessionFailure(query.error))
-      .find((session) => session !== undefined) ??
-    expandedSessionFailure;
+  const providerRefused = isDiscoverProviderRefused({
+    failure,
+    sectionRefused: sectionQueries.some((query) => query.isError),
+    expandedSessionFailure,
+    expandedSectionState,
+  });
+  const typedSessionFailure = deriveDiscoverSessionFailure(
+    providersQuery.error,
+    sectionQueries,
+    expandedSessionFailure,
+  );
   const session = useProviderSession(
     db,
     dbStatus === 'ready',
@@ -495,10 +540,7 @@ function DiscoverRoute() {
     providers.length,
   );
 
-  const retrySection = (sectionId: string) => {
-    const index = activeSections.findIndex((section) => section.id === sectionId);
-    if (index >= 0) void sectionQueries[index]?.refetch();
-  };
+  const retrySection = createDiscoverSectionRetry(activeSections, sectionQueries);
 
   const dnsSuggestion = (
     <DiscoverDnsSuggestion

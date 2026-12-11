@@ -439,6 +439,58 @@ function SavedSearches({
   );
 }
 
+interface SettledSearchNoticesProps {
+  readonly sessionPrompt: ProviderSessionFailure | undefined;
+  readonly onSignIn: (() => void) | undefined;
+  readonly hasQuery: boolean;
+  readonly pendingStatuses: readonly SearchProviderStatus[];
+  readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly hasResults: boolean;
+  readonly dnsSuggestion: ReactNode;
+  readonly onRetryProvider: ((providerId: string) => void) | undefined;
+  readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  readonly renderCheckConnection:
+    | ((providerId: string, providerName: string) => ReactNode)
+    | undefined;
+}
+
+/**
+ * The one surface above the filters that a failed provider earns: the sign-in
+ * prompt takes precedence, then the inline notice (results still visible) or the
+ * unavailable card (nothing found), and the DNS suggestion rides along.
+ */
+function SettledSearchNotices({
+  sessionPrompt,
+  onSignIn,
+  hasQuery,
+  pendingStatuses,
+  failedStatuses,
+  hasResults,
+  dnsSuggestion,
+  onRetryProvider,
+  onCopyDetails,
+  renderCheckConnection,
+}: SettledSearchNoticesProps) {
+  if (sessionPrompt !== undefined && onSignIn !== undefined) {
+    return <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />;
+  }
+  const providerFailed = hasQuery && failedStatuses.length > 0 && pendingStatuses.length === 0;
+  if (!providerFailed) return null;
+
+  const retryProps = { failedStatuses, onRetryProvider, onCopyDetails, renderCheckConnection };
+  return (
+    <>
+      {/* Above the filters, so a phone sees the failure without scrolling past them. */}
+      {hasResults ? (
+        <ProviderErrorNotice {...retryProps} />
+      ) : (
+        <ProviderUnavailable {...retryProps} />
+      )}
+      {dnsSuggestion}
+    </>
+  );
+}
+
 interface SettledSearchProps {
   readonly providers: readonly SearchProviderOption[];
   readonly filters: SearchFilters;
@@ -487,31 +539,22 @@ function SettledSearch({
     return labels;
   }, [providers]);
 
-  const providerFailed = hasQuery && failedStatuses.length > 0 && pendingStatuses.length === 0;
   const hasResults = (data?.results.length ?? 0) > 0;
-  const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
   return (
     <>
-      {sessionGated ? <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} /> : null}
-      {/* Above the filters, so a phone sees the failure without scrolling past them. */}
-      {!sessionGated && providerFailed && hasResults ? (
-        <ProviderErrorNotice
-          failedStatuses={failedStatuses}
-          onRetryProvider={onRetryProvider}
-          onCopyDetails={onCopyDetails}
-          renderCheckConnection={renderCheckConnection}
-        />
-      ) : null}
-      {!sessionGated && providerFailed && !hasResults ? (
-        <ProviderUnavailable
-          failedStatuses={failedStatuses}
-          onRetryProvider={onRetryProvider}
-          onCopyDetails={onCopyDetails}
-          renderCheckConnection={renderCheckConnection}
-        />
-      ) : null}
-      {!sessionGated && providerFailed ? dnsSuggestion : null}
+      <SettledSearchNotices
+        sessionPrompt={sessionPrompt}
+        onSignIn={onSignIn}
+        hasQuery={hasQuery}
+        pendingStatuses={pendingStatuses}
+        failedStatuses={failedStatuses}
+        hasResults={hasResults}
+        dnsSuggestion={dnsSuggestion}
+        onRetryProvider={onRetryProvider}
+        onCopyDetails={onCopyDetails}
+        renderCheckConnection={renderCheckConnection}
+      />
 
       {providers.length > 0 ? (
         <ProviderFilter
@@ -565,6 +608,56 @@ function statusesFor(
   return isPending ? [{ providerId: 'provider', label: 'Provider', pending: true }] : [];
 }
 
+interface SearchStatusInput {
+  readonly providerStatuses: readonly SearchProviderStatus[] | undefined;
+  readonly isProviderPending: boolean;
+  readonly isProviderError: boolean;
+  readonly sessionPending: boolean;
+  readonly hasQuery: boolean;
+  readonly isError: boolean;
+  readonly isLoading: boolean;
+  readonly hasSessionPrompt: boolean;
+}
+
+/**
+ * The per-provider rows the page renders, plus whether the heading may claim a
+ * count. While the account state is still being read, a refusal is not final:
+ * keep it pending so no error surface (or zero count) flashes before the prompt.
+ * "0 results" during a search is a claim, not a state: the count waits for every
+ * provider (and a refinement's deferred term) to settle. With a session prompt no
+ * provider can answer, so the count would only contradict the sign-in ask.
+ */
+function deriveSearchStatuses({
+  providerStatuses,
+  isProviderPending,
+  isProviderError,
+  sessionPending,
+  hasQuery,
+  isError,
+  isLoading,
+  hasSessionPrompt,
+}: SearchStatusInput): {
+  readonly pendingStatuses: readonly SearchProviderStatus[];
+  readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly showCount: boolean;
+} {
+  const knownStatuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
+  const statuses = sessionPending
+    ? knownStatuses.map((status) =>
+        !status.pending && status.failure !== undefined
+          ? { providerId: status.providerId, label: status.label, pending: true }
+          : status,
+      )
+    : knownStatuses;
+  const pendingStatuses = statuses.filter((status) => status.pending);
+  const failedStatuses = statuses.filter(
+    (status) => !status.pending && status.failure !== undefined,
+  );
+  const searching = hasQuery && !isError && (isLoading || pendingStatuses.length > 0);
+  const showCount = hasQuery && !searching && !hasSessionPrompt;
+  return { pendingStatuses, failedStatuses, showCount };
+}
+
 const MAX_RECENT_SEARCHES = 8;
 
 export function SearchPage({
@@ -599,25 +692,16 @@ export function SearchPage({
   const hasQuery = viewState.query.trim().length > 0;
   const resultCount = results.length;
 
-  const knownStatuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
-  // While the account state is still being read, a refusal is not final: keep it in
-  // the pending state so no error surface (or zero count) can flash before the prompt.
-  const statuses = sessionPending
-    ? knownStatuses.map((status) =>
-        !status.pending && status.failure !== undefined
-          ? { providerId: status.providerId, label: status.label, pending: true }
-          : status,
-      )
-    : knownStatuses;
-  const pendingStatuses = statuses.filter((status) => status.pending);
-  const failedStatuses = statuses.filter(
-    (status) => !status.pending && status.failure !== undefined,
-  );
-  // "0 results" during a search is a claim, not a state: the count waits for every
-  // provider (and a refinement's deferred term) to settle. With a session prompt no
-  // provider can answer, so the count would only contradict the sign-in ask.
-  const searching = hasQuery && !isError && (isLoading || pendingStatuses.length > 0);
-  const showCount = hasQuery && !searching && sessionPrompt === undefined;
+  const { pendingStatuses, failedStatuses, showCount } = deriveSearchStatuses({
+    providerStatuses,
+    isProviderPending,
+    isProviderError,
+    sessionPending,
+    hasQuery,
+    isError,
+    isLoading,
+    hasSessionPrompt: sessionPrompt !== undefined,
+  });
 
   return (
     <PageContainer>
