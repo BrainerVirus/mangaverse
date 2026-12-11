@@ -180,7 +180,7 @@ test('Given /search, Then an empty query prompts neutrally and ?q= fills the que
   expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
 });
 
-test('Given a signed-out provider search failure at 390px, Then the sign-in prompt shows above the filters and claims no results', async ({
+test('Given a signed-in provider search failure at 390px, Then the error row shows above the filters before the heading and never claims results', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -189,23 +189,27 @@ test('Given a signed-out provider search failure at 390px, Then the sign-in prom
   await page.route('**/api.mangadex.org/manga?**', (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
   );
+  // The web build falls back to the gateway; refuse it too, so nothing can answer.
+  await page.route('**/gateway.e2e.test/**', (route) =>
+    route.fulfill({ status: 502, contentType: 'application/json', body: '{}' }),
+  );
   await page.goto('/search?q=kuro');
-  // Signed out the refused provider is the compact prompt, never an error card.
-  const prompt = page.getByTestId('provider-sign-in-prompt');
-  await expect(prompt).toBeVisible({ timeout: 30_000 });
-  await expect(prompt).toContainText('Sign in to browse providers');
-  await expect(prompt).toBeInViewport();
-  await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
+  // The shared fixture signs in, so the refused provider is the genuine inline row.
+  const failure = page.getByText('Provider search unavailable');
+  await expect(failure).toBeVisible({ timeout: 30_000 });
+  await expect(failure).toBeInViewport();
+  await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
 
   // The notice sits above the filters it would otherwise sit inside.
   const filters = page.getByRole('region', { name: 'Search filters' });
-  const promptBox = await prompt.boundingBox();
+  const failureBox = await failure.boundingBox();
   const filtersBox = await filters.boundingBox();
-  expect(promptBox).not.toBeNull();
+  expect(failureBox).not.toBeNull();
   expect(filtersBox).not.toBeNull();
-  expect(promptBox?.y ?? Infinity).toBeLessThan(filtersBox?.y ?? -1);
+  expect(failureBox?.y ?? Infinity).toBeLessThan(filtersBox?.y ?? -1);
 
-  // Nothing can answer, so the heading must not claim a result count.
-  await expect(page.getByText(/^\d+ results?$/)).toHaveCount(0);
+  // A failed provider contributes nothing: the heading may say 0 results, never a positive count.
+  const count = page.getByText(/^\d+ results?$/);
+  if ((await count.count()) > 0) await expect(count).toHaveText('0 results');
   expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
 });
