@@ -222,6 +222,38 @@ async function dismissOnboarding(page: Page): Promise<void> {
   await finishOnboarding(page);
 }
 
+/**
+ * Records one Discover signature per animation frame, from the moment it is
+ * installed (it runs in the page, so a client-side navigation keeps sampling the
+ * same document). The prompt, the provider tab strip and any section are the
+ * three surfaces the account gate must order: no provider content before the
+ * session resolves, and no prompt after a sign-in.
+ */
+function sampleDiscoverGateFrames(): void {
+  const seen: string[] = [];
+  Reflect.set(globalThis, '__discoverGateFrames', seen);
+  const has = (selector: string) => document.querySelector(selector) !== null;
+  const sample = () => {
+    if (location.pathname.startsWith('/discover')) {
+      const signature = [
+        'discover',
+        `prompt=${has('[data-testid="provider-sign-in-prompt"]')}`,
+        `tabs=${has('[role="tablist"][aria-label="Discover providers"]')}`,
+        `sections=${document.querySelectorAll('section[aria-labelledby^="discover-section-"]').length}`,
+        `loading=${has('[data-discover-loading]')}`,
+      ].join('|');
+      if (seen[seen.length - 1] !== signature) seen.push(signature);
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+}
+
+async function discoverGateFrames(page: Page): Promise<string[]> {
+  const seen: unknown = await page.evaluate(() => Reflect.get(globalThis, '__discoverGateFrames'));
+  return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
+}
+
 /** The provider rows are section headings over a cover row, directly on the page. */
 async function expectCoverRails(page: Page): Promise<void> {
   const sections = page.locator('section[aria-labelledby^="discover-section-"]');
@@ -341,10 +373,11 @@ for (const engine of ENGINES) {
       const { context, close } = await phoneContext(engine, browser, baseURL);
       try {
         await serveImages(context);
-        await fakeGateway(context);
-        await refuseMangaDex(context);
+        const gateway = await fakeGateway(context);
+        const direct = await refuseMangaDex(context);
         const page = await context.newPage();
         await dismissOnboarding(page);
+        await page.addInitScript(sampleDiscoverGateFrames);
         await page.goto('/discover');
 
         const prompt = page.getByTestId('provider-sign-in-prompt');
@@ -357,6 +390,20 @@ for (const engine of ENGINES) {
           page.getByText(/network is blocking|network or DNS may be blocking/i),
         ).toHaveCount(0);
 
+        // The gate answered before any provider read: no tab strip and no section
+        // ever painted, and no provider or gateway call left the page at all.
+        await page.waitForTimeout(500);
+        const gateFrames = await discoverGateFrames(page);
+        await test.info().attach(`discover gate ${engine}`, {
+          body: gateFrames.join('\n'),
+          contentType: 'text/plain',
+        });
+        expect(gateFrames.length).toBeGreaterThan(0);
+        expect(gateFrames.filter((frame) => field(frame, 'tabs') === 'true')).toEqual([]);
+        expect(gateFrames.filter((frame) => field(frame, 'sections') !== '0')).toEqual([]);
+        expect(direct.count()).toBe(0);
+        expect(gateway.count()).toBe(0);
+
         await page.getByRole('link', { name: 'Search', exact: true }).first().click();
         await expect(page).toHaveURL(/\/search/, { timeout: 20_000 });
         await page.getByRole('searchbox', { name: 'Search manga' }).fill('kuro');
@@ -365,6 +412,54 @@ for (const engine of ENGINES) {
         });
         await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
         await expect(page.getByText('0 results')).toHaveCount(0);
+        // Typing a term signed out never reaches a provider either.
+        expect(direct.count()).toBe(0);
+        expect(gateway.count()).toBe(0);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a sign-in that just completed, When Discover opens, Then the prompt never paints and the storefront resolves', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, close } = await phoneContext(engine, browser, baseURL);
+      try {
+        await serveImages(context);
+        await fakeSupabase(context);
+        const gateway = await fakeGateway(context);
+        await refuseMangaDex(context);
+        const page = await context.newPage();
+        await dismissOnboarding(page);
+        // Same tab, same document: the sign-in signal has already announced the session.
+        await signIn(page);
+        await page.evaluate(sampleDiscoverGateFrames);
+        await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
+        await expect(page).toHaveURL(/\/discover/, { timeout: 20_000 });
+
+        const list = page.getByRole('tablist', { name: 'Discover providers' });
+        await expect(list).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId('discover-section-popular')).toBeVisible({
+          timeout: 30_000,
+        });
+        await page.waitForTimeout(500);
+
+        const frames = await discoverGateFrames(page);
+        await test.info().attach(`sign-in then discover ${engine}`, {
+          body: frames.join('\n'),
+          contentType: 'text/plain',
+        });
+        expect(frames.length).toBeGreaterThan(0);
+        // The cached signed-out answer was never read again: the prompt is absent.
+        expect(frames.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
+        expect(frames.some((frame) => field(frame, 'tabs') === 'true')).toBe(true);
+        // Until the session resolved, the frame held a skeleton and nothing else.
+        const firstTabs = frames.findIndex((frame) => field(frame, 'tabs') === 'true');
+        const pending = frames.slice(0, firstTabs);
+        expect(pending.filter((frame) => field(frame, 'sections') !== '0')).toEqual([]);
+        expect(pending.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
+        expect(gateway.count()).toBeGreaterThan(0);
       } finally {
         await close();
       }

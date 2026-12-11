@@ -97,11 +97,6 @@ async function refuseMangaDex(context: BrowserContext): Promise<{ count: () => n
   return { count: () => count };
 }
 
-/** MangaDex answers every API call with the recorded search page. */
-async function serveMangaDex(context: BrowserContext): Promise<void> {
-  await context.route('**/api.mangadex.org/**', (route) => json(route, SEARCH_FIXTURE));
-}
-
 /** The minimal fake sync host for the app's own sign-in flow. */
 async function fakeSupabase(context: BrowserContext): Promise<void> {
   await context.route(
@@ -441,9 +436,15 @@ for (const engine of ENGINES) {
       const { context, close } = await phoneContext(engine, browser, baseURL);
       try {
         await serveImages(context);
-        await serveMangaDex(context);
+        await fakeSupabase(context);
+        await fakeGateway(context);
         const page = await context.newPage();
         await finishOnboarding(page);
+        // Provider titles need the account: the pages hold every provider read
+        // until the session resolves (discover-pending-gate), so the rapid-filter
+        // flow runs signed in and reaches sources through the gateway.
+        await signIn(page);
+        await refuseMangaDex(context);
         await page.addInitScript(sampleFrames);
         await page.goto('/search');
         const searchbox = page.getByRole('searchbox', { name: 'Search manga' });

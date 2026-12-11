@@ -11,7 +11,8 @@ import {
   DiscoverPage,
   classifySessionFailure,
   discoverQueryKeys,
-  useProviderSession,
+  useProviderAccount,
+  useProviderSessionPrompt,
   type DiscoverExpandedSectionState,
   type DiscoverPageData,
   type DiscoverPageFailure,
@@ -149,6 +150,7 @@ function useExpandedSection(
   expandedSection: ExpandedSection | null,
   meta: ExpandedSectionMeta | null,
   activeProviderId: string | null,
+  providerEnabled: boolean,
   providerName: string,
   explicitContent: boolean,
 ) {
@@ -178,6 +180,7 @@ function useExpandedSection(
     // Interactive: never queue a second request behind a parked gate or timeout.
     retry: false,
     enabled:
+      providerEnabled &&
       dbStatus === 'ready' &&
       db !== null &&
       meta !== null &&
@@ -393,27 +396,6 @@ function DiscoverDnsSuggestion({
   );
 }
 
-/** Any settled provider refusal, on the feed, a preview or the drill-down. */
-function isDiscoverProviderRefused({
-  failure,
-  sectionRefused,
-  expandedSessionFailure,
-  expandedSectionState,
-}: {
-  readonly failure: DiscoverPageFailure | undefined;
-  readonly sectionRefused: boolean;
-  readonly expandedSessionFailure: ProviderSessionFailure | undefined;
-  readonly expandedSectionState: DiscoverExpandedSectionState | undefined;
-}): boolean {
-  return (
-    failure?.kind === 'provider' ||
-    sectionRefused ||
-    expandedSessionFailure !== undefined ||
-    expandedSectionState?.error !== undefined ||
-    expandedSectionState?.nextPageError !== undefined
-  );
-}
-
 /** The first typed session outcome across the feed, its previews and the drill-down. */
 function deriveDiscoverSessionFailure(
   providersError: unknown,
@@ -448,10 +430,17 @@ function DiscoverRoute() {
   const dbStatus = useLocalDbStatus();
   const dbError = useLocalDbError();
   const retryDb = useLocalDbRetry();
+  const dbReady = dbStatus === 'ready' && db !== null;
+
+  // The account answers before any provider read starts: a gateway build with no
+  // session can only be refused, and a late refusal would first paint the provider
+  // tabs it is about to replace.
+  const account = useProviderAccount(db, dbStatus === 'ready');
+  const providerEnabled = account.providerEnabled;
 
   const appSettingsQuery = useQuery({
     ...discoverSettingsQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
 
   // A failed settings read must not disable Discover: show safe content and an
@@ -460,10 +449,12 @@ function DiscoverRoute() {
 
   const providersQuery = useQuery({
     ...discoverProvidersQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady && providerEnabled,
   });
 
-  const providers = providersQuery.data ?? [];
+  // Cached descriptors are ignored while the session is unresolved: `enabled` only
+  // stops the fetch, and the tab strip must not come from a previous visit's cache.
+  const providers = providerEnabled ? (providersQuery.data ?? []) : [];
 
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
@@ -475,11 +466,13 @@ function DiscoverRoute() {
   const sectionQueries = useQueries({
     queries: activeSections.map((section) => ({
       ...discoverPreviewQueryOptions(db!, activeProviderId ?? '', section.id, explicitContent),
-      enabled: dbStatus === 'ready' && db !== null && activeProviderId !== null,
+      enabled: dbReady && activeProviderId !== null && providerEnabled,
     })),
   });
 
-  const data = buildDiscoverData(providersQuery.data, activeProviderId, sectionQueries);
+  const data = providerEnabled
+    ? buildDiscoverData(providersQuery.data, activeProviderId, sectionQueries)
+    : undefined;
 
   const expandedSection = useMemo(
     () => toExpandedSection(search.provider, search.section),
@@ -501,6 +494,7 @@ function DiscoverRoute() {
     expandedSection,
     expandedSectionMeta,
     activeProviderId,
+    providerEnabled,
     activeProvider?.providerName ?? 'This provider',
     explicitContent,
   );
@@ -512,24 +506,21 @@ function DiscoverRoute() {
   );
   const settingsFailure = resolveSettingsFailure(appSettingsQuery.isError);
 
-  // A provider call that settled on an error (not a pending read) is what turns a
-  // missing account into the sign-in prompt instead of an error card.
-  const providerRefused = isDiscoverProviderRefused({
-    failure,
-    sectionRefused: sectionQueries.some((query) => query.isError),
-    expandedSessionFailure,
-    expandedSectionState,
-  });
   const typedSessionFailure = deriveDiscoverSessionFailure(
     providersQuery.error,
     sectionQueries,
     expandedSessionFailure,
   );
-  const session = useProviderSession(
-    db,
-    dbStatus === 'ready',
-    providerRefused,
+  const providerFetching =
+    providersQuery.isFetching ||
+    sectionQueries.some((query) => query.isFetching) ||
+    expandedSectionState?.isLoading === true ||
+    expandedSectionState?.isFetchingNextPage === true;
+  const sessionPrompt = useProviderSessionPrompt(
+    'discover',
+    account,
     typedSessionFailure,
+    providerFetching,
   );
 
   const showProviderHint = shouldShowProviderHint(
@@ -560,11 +551,11 @@ function DiscoverRoute() {
       selectedProviderId={activeProviderId}
       expandedSection={expandedSection}
       {...(expandedSectionState !== undefined ? { expandedSectionState } : {})}
-      isLoading={dbStatus === 'loading' || providersQuery.isLoading}
+      isLoading={dbStatus === 'loading' || providersQuery.isLoading || account.pending}
       {...(failure !== undefined ? { failure } : {})}
       {...(settingsFailure !== undefined ? { settingsFailure } : {})}
-      {...(session.prompt !== undefined ? { sessionPrompt: session.prompt } : {})}
-      sessionPending={session.pending}
+      {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
+      sessionPending={account.pending}
       onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       showProviderHint={showProviderHint}
       onSelectProvider={(providerId) => {

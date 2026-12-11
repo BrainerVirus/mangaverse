@@ -585,7 +585,7 @@ describe('SearchPage searching and session surfaces', () => {
     const onSignIn = vi.fn<() => void>();
     render(
       <SearchPage
-        data={makeData('berserk')}
+        data={makeData('berserk', ['Local Berserk'])}
         isLoading={false}
         isError={false}
         isProviderError
@@ -603,6 +603,9 @@ describe('SearchPage searching and session surfaces', () => {
     expect(screen.queryByText('Provider search unavailable')).toBeNull();
     expect(screen.queryByText(/network is blocking/i)).toBeNull();
     expect(screen.queryByText(/0 results/)).toBeNull();
+    // Nothing provider-facing paints beside the prompt: no filter row, no grid.
+    expect(screen.queryByRole('region', { name: 'Providers' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Search results' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });

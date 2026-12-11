@@ -172,7 +172,6 @@ function DiscoverSectionPreview({
   section,
   providerId,
   providerName,
-  sessionPending,
   onOpenManga,
   onSeeAll,
   onRetry,
@@ -182,8 +181,6 @@ function DiscoverSectionPreview({
   section: DiscoverSection;
   providerId: string;
   providerName: string;
-  /** While the account state is being read, an error waits as a skeleton, never a card. */
-  sessionPending: boolean;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
@@ -213,11 +210,9 @@ function DiscoverSectionPreview({
         ) : null}
       </div>
 
-      {status === 'loading' || (status === 'error' && sessionPending) ? (
-        <LoadingState type="grid" count={6} columns="row" />
-      ) : null}
+      {status === 'loading' ? <LoadingState type="grid" count={6} columns="row" /> : null}
 
-      {status === 'error' && !sessionPending ? (
+      {status === 'error' ? (
         <ListRow
           tone="warning"
           padding="row"
@@ -537,6 +532,8 @@ export function DiscoverPage({
         />
         {sessionGated ? (
           <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
+        ) : sessionPending ? (
+          <DiscoverLoading />
         ) : (
           <>
             <DiscoverLoadingSurface
@@ -571,7 +568,6 @@ export function DiscoverPage({
               activeProvider={activeProvider}
               isExpandedView={isExpandedView}
               expandedSectionState={expandedSectionState}
-              sessionPending={sessionPending}
               onSelectProvider={onSelectProvider}
               onOpenManga={onOpenManga}
               onSeeAllSection={onSeeAllSection}
@@ -711,7 +707,6 @@ function DiscoverBrowserSurface({
   activeProvider,
   isExpandedView,
   expandedSectionState,
-  sessionPending,
   onSelectProvider,
   onOpenManga,
   onSeeAllSection,
@@ -728,7 +723,6 @@ function DiscoverBrowserSurface({
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
-  sessionPending: boolean;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
@@ -747,7 +741,6 @@ function DiscoverBrowserSurface({
       activeProvider={activeProvider}
       isExpandedView={isExpandedView}
       expandedSectionState={expandedSectionState}
-      sessionPending={sessionPending}
       onSelectProvider={onSelectProvider}
       onOpenManga={onOpenManga}
       onSeeAllSection={onSeeAllSection}
@@ -772,7 +765,6 @@ function DiscoverProviderBrowser({
   activeProvider,
   isExpandedView,
   expandedSectionState,
-  sessionPending,
   onSelectProvider,
   onOpenManga,
   onSeeAllSection,
@@ -788,7 +780,6 @@ function DiscoverProviderBrowser({
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
-  sessionPending: boolean;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
@@ -839,7 +830,6 @@ function DiscoverProviderBrowser({
               section={section}
               providerId={activeProvider.providerId}
               providerName={activeProvider.providerName}
-              sessionPending={sessionPending}
               onOpenManga={onOpenManga}
               onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
               onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
