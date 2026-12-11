@@ -525,3 +525,104 @@ describe('SearchPage', () => {
     });
   });
 });
+
+describe('SearchPage searching and session surfaces', () => {
+  it('Given results are still in flight, Then the heading never claims zero results', () => {
+    // The previous describe unstubs globals per test; the grid measures itself.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const { rerender } = render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading
+        isError={false}
+        providerStatuses={[{ providerId: 'prov-a', label: 'Provider A', pending: true }]}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Search$/);
+    expect(screen.queryByText(/0 results/)).toBeNull();
+
+    rerender(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[{ providerId: 'prov-a', label: 'Provider A', pending: true }]}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText(/0 results/)).toBeNull();
+
+    rerender(
+      <SearchPage
+        data={makeData('berserk', ['Berserk'])}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[{ providerId: 'prov-a', label: 'Provider A', pending: false }]}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('1 result')).toBeInTheDocument();
+  });
+
+  it('Given a signed-out session, Then one prompt replaces the provider error card', () => {
+    const onSignIn = vi.fn<() => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        isProviderError
+        sessionPrompt="signed-out"
+        onSignIn={onSignIn}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId('provider-sign-in-prompt')).toHaveTextContent(
+      'Sign in to browse providers',
+    );
+    expect(screen.queryByText('Provider search unavailable')).toBeNull();
+    expect(screen.queryByText(/network is blocking/i)).toBeNull();
+    expect(screen.queryByText(/0 results/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the account read is settling, Then a refusal waits as pending with no zero count', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        isProviderError
+        sessionPending
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('Searching providers…')).toBeInTheDocument();
+    expect(screen.queryByText('Provider search unavailable')).toBeNull();
+    expect(screen.queryByText(/0 results/)).toBeNull();
+  });
+});

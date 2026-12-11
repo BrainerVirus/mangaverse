@@ -5,9 +5,11 @@ import { MANGADEX_APP_MANGA_ID } from './helpers.js';
 
 /**
  * #492 Discover/search sweep: the provider fixture path must render cards and
- * a detail page without a request burst after settle, and the signed-out 403
- * path must stay an inline, retryable failure with no toast and no loop.
- * The cross-engine 403 stability flow lives in challenge-smoke.spec.ts.
+ * a detail page without a request burst after settle. A signed-out 403 is the
+ * compact sign-in prompt (decision 78e75e0d), not a rail of network error rows:
+ * one action, no toast, no leak of the provider body. The cross-engine 403
+ * stability flow lives in challenge-smoke.spec.ts, and the signed-in failure row
+ * (Retry + Copy details redaction) is proven in error-surfaces.spec.ts.
  */
 
 test.describe.configure({ timeout: 180_000 });
@@ -106,7 +108,7 @@ test('Given the fixture provider, When a search result opens the detail page and
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
 });
 
-test('Given provider 403s with a secret-bearing body, When Discover fails signed-out, Then each inline error is retryable and never leaks provider text', async ({
+test('Given provider 403s with a secret-bearing body, When Discover fails signed-out, Then one sign-in prompt replaces the error rows and never leaks provider text', async ({
   page,
   quickOnboarding,
 }, testInfo) => {
@@ -125,12 +127,18 @@ test('Given provider 403s with a secret-bearing body, When Discover fails signed
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/discover');
-  const errors = page.locator('[data-testid$="-error"]');
-  await expect(errors.first()).toBeVisible({ timeout: 40_000 });
-  await expect(errors).toHaveCount(5, { timeout: 40_000 });
+  // A refused provider read while signed out is the account boundary, not a
+  // network error the reader can retry: one compact prompt, no section rows.
+  const prompt = page.getByTestId('provider-sign-in-prompt');
+  await expect(prompt).toBeVisible({ timeout: 40_000 });
+  await expect(prompt).toContainText('Sign in to browse providers');
+  await expect(prompt.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  expect(calls.count, 'the refusal must have been attempted').toBeGreaterThan(0);
+  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+  await expect(page.getByText(/network is blocking/i)).toHaveCount(0);
 
-  // The provider body never reaches the DOM; only the app's cause copy does.
+  // The provider body never reaches the DOM; only the prompt copy does.
   const body = await page.locator('body').innerText();
   expect(body).not.toContain('SECRET_TOKEN');
   expect(body).not.toContain('403');
@@ -138,16 +146,4 @@ test('Given provider 403s with a secret-bearing body, When Discover fails signed
     path: artifactPath(testInfo, 'discover-403-deep-390.png'),
     fullPage: true,
   });
-
-  // A failed section's Copy details writes only cause/code/status, never the URL or body.
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page
-    .getByTestId('discover-section-latest-error')
-    .getByRole('button', { name: 'Copy details' })
-    .click();
-  await expect(page.getByText('Copied')).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('Code: provider-unavailable');
-  expect(copied).not.toContain('SECRET_TOKEN');
-  expect(copied).not.toContain('api.mangadex.org');
 });

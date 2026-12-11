@@ -2,11 +2,15 @@ import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-ro
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useRef, useState } from 'react';
 import {
+  classifySessionFailure,
   mergeSearchPageData,
   parseSearchFilters,
   recordSearchQuery,
   SearchPage,
   searchQueryKeys,
+  useProviderSession,
+  type ProviderSessionFailure,
+  type SearchFilters,
   type SearchProviderResult,
   type SearchViewState,
 } from '@/features/search';
@@ -42,6 +46,7 @@ import {
 } from '../queries/search-recents.js';
 import type { SearchProviderInfo } from '../queries/provider-query-options.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
+import type { LocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createFileRoute('/search')({
   validateSearch: (search: Record<string, unknown>): SearchRouteSearch =>
@@ -166,6 +171,108 @@ function useProviderSearch({
   return { queries, results, statuses };
 }
 
+/** A settled provider refusal on a typed term, not a pending read. */
+function isSearchProviderRefused(
+  query: string,
+  statuses: readonly { readonly pending: boolean; readonly failure?: ProviderFailure }[],
+): boolean {
+  return (
+    query.trim().length > 0 &&
+    statuses.some((status) => !status.pending && status.failure !== undefined)
+  );
+}
+
+/** The first typed session outcome across the active providers' searches. */
+function firstProviderSessionFailure(
+  queries: readonly { readonly error: unknown }[],
+): ProviderSessionFailure | undefined {
+  return queries
+    .map((query) => classifySessionFailure(query.error))
+    .find((session) => session !== undefined);
+}
+
+/** The searched providers, narrowed to the selected one once that selection settles. */
+function selectActiveProviders(
+  providers: readonly SearchProviderInfo[],
+  activeProviderId: string | undefined,
+): readonly SearchProviderInfo[] {
+  if (activeProviderId === undefined) return providers;
+  return providers.filter((provider) => provider.providerId === activeProviderId);
+}
+
+/** Records a typed term once per change, skipping a broken DB and unchanged terms. */
+function recordSearchTerm({
+  db,
+  dbStatus,
+  trimmed,
+  queryClient,
+  lastRecordedQuery,
+  pendingSearchWrite,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly dbStatus: LocalDbStatus;
+  readonly trimmed: string;
+  readonly queryClient: QueryClient;
+  readonly lastRecordedQuery: { current: string };
+  readonly pendingSearchWrite: { current: Promise<void> | null };
+}): void {
+  if (dbStatus === 'error' || trimmed === lastRecordedQuery.current) return;
+
+  lastRecordedQuery.current = trimmed;
+  // The first query can be typed before the DB finishes opening; record
+  // against the session promise so that search still reaches history.
+  const write = recordSearchQuery(db ?? getLocalDb(), trimmed).catch(() => undefined);
+  pendingSearchWrite.current = write;
+  void write.then(() => refreshRecentSearches(queryClient));
+}
+
+/** Stores a named replay of the current query and filters, replacing a same-name entry. */
+async function saveSearchEntry({
+  db,
+  query,
+  effectiveFilters,
+  savedSearches,
+  name,
+  refresh,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly query: string;
+  readonly effectiveFilters: SearchFilters | undefined;
+  readonly savedSearches: readonly SavedSearchEntry[];
+  readonly name: string;
+  readonly refresh: () => Promise<unknown>;
+}): Promise<void> {
+  const trimmedName = name.trim();
+  const trimmedQuery = query.trim();
+  if (db === null || trimmedName.length === 0 || trimmedQuery.length === 0) return;
+
+  const duplicate = savedSearches.find(
+    (entry) => entry.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+  );
+  await upsertSavedSearch(db, {
+    ...(duplicate !== undefined ? { id: duplicate.id } : {}),
+    name: trimmedName,
+    query: trimmedQuery,
+    filter: { ...(effectiveFilters ?? {}) },
+  });
+  await refresh();
+}
+
+/** Deletes one stored replay and refreshes the saved-search list. */
+async function deleteSearchEntry({
+  db,
+  id,
+  refresh,
+}: {
+  readonly db: LocalDataHandle | null;
+  readonly id: string;
+  readonly refresh: () => Promise<unknown>;
+}): Promise<void> {
+  if (db === null) return;
+  await removeSavedSearch(db, id);
+  await refresh();
+}
+
 /** Surfaces the Cloudflare trial once a provider search failed for DNS reasons. */
 function SearchDnsSuggestion({
   statuses,
@@ -218,11 +325,12 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   const [viewState, setViewState] = useState<SearchViewState>(initialViewState);
   const lastRecordedQuery = useRef('');
   const pendingSearchWrite = useRef<Promise<void> | null>(null);
+  const dbReady = dbStatus === 'ready' && db !== null;
 
   const appSettingsQuery = useQuery({
     queryKey: settingsQueryKeys.app(),
     queryFn: () => fetchAppSettings(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
 
   const explicitContent = appSettingsQuery.data?.settings.explicitContent ?? false;
@@ -232,11 +340,11 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   // deferred value, so a fast typist issues one query per pause instead of one
   // per keystroke.
   const deferredQuery = useDeferredValue(viewState.query);
-  const providerReady = dbStatus === 'ready' && db !== null && appSettingsQuery.isSuccess;
+  const providerReady = dbReady && appSettingsQuery.isSuccess;
 
   const providersQuery = useQuery({
     ...searchProvidersQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
   const providers = providersQuery.data ?? [];
   const { providerId: activeProviderId, viewState: effectiveViewState } = resolveProviderSelection(
@@ -245,14 +353,11 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     providersQuery.isSuccess,
   );
   const deferredViewState = { ...effectiveViewState, query: deferredQuery };
-  const activeProviders =
-    activeProviderId === undefined
-      ? providers
-      : providers.filter((provider) => provider.providerId === activeProviderId);
+  const activeProviders = selectActiveProviders(providers, activeProviderId);
 
   const localQuery = useQuery({
     ...searchPageQueryOptions(db!, deferredViewState, explicitContent),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
 
   const {
@@ -269,9 +374,20 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     providerReady,
   });
 
+  // A settled provider failure is what turns a missing account into one sign-in
+  // prompt instead of the "Provider search unavailable" card.
+  const providerRefused = isSearchProviderRefused(viewState.query, providerStatuses);
+  const typedSessionFailure = firstProviderSessionFailure(providerQueries);
+  const session = useProviderSession(
+    db,
+    dbStatus === 'ready',
+    providerRefused,
+    typedSessionFailure,
+  );
+
   const savedSearchesQuery = useQuery({
     ...savedSearchesQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
   const savedSearches = savedSearchesQuery.data ?? [];
 
@@ -299,16 +415,14 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       void refreshRecentSearchesAfterWrite(queryClient, pending);
       return;
     }
-    if (dbStatus === 'error' || trimmed === lastRecordedQuery.current) {
-      return;
-    }
-
-    lastRecordedQuery.current = trimmed;
-    // The first query can be typed before the DB finishes opening; record
-    // against the session promise so that search still reaches history.
-    const write = recordSearchQuery(db ?? getLocalDb(), trimmed).catch(() => undefined);
-    pendingSearchWrite.current = write;
-    void write.then(() => refreshRecentSearches(queryClient));
+    recordSearchTerm({
+      db,
+      dbStatus,
+      trimmed,
+      queryClient,
+      lastRecordedQuery,
+      pendingSearchWrite,
+    });
   };
 
   const handleRetryProvider = (providerId: string) => {
@@ -319,28 +433,18 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   const refreshSavedSearches = () =>
     queryClient.invalidateQueries({ queryKey: searchQueryKeys.savedSearches() });
 
-  const handleSaveSearch = async (name: string) => {
-    const trimmedName = name.trim();
-    const query = viewState.query.trim();
-    if (db === null || trimmedName.length === 0 || query.length === 0) return;
-
-    const duplicate = savedSearches.find(
-      (entry) => entry.name.trim().toLowerCase() === trimmedName.toLowerCase(),
-    );
-    await upsertSavedSearch(db, {
-      ...(duplicate !== undefined ? { id: duplicate.id } : {}),
-      name: trimmedName,
-      query,
-      filter: { ...(effectiveViewState.filters ?? {}) },
+  const handleSaveSearch = (name: string) =>
+    saveSearchEntry({
+      db,
+      query: viewState.query,
+      effectiveFilters: effectiveViewState.filters,
+      savedSearches,
+      name,
+      refresh: refreshSavedSearches,
     });
-    await refreshSavedSearches();
-  };
 
-  const handleDeleteSavedSearch = async (id: string) => {
-    if (db === null) return;
-    await removeSavedSearch(db, id);
-    await refreshSavedSearches();
-  };
+  const handleDeleteSavedSearch = (id: string) =>
+    deleteSearchEntry({ db, id, refresh: refreshSavedSearches });
 
   const handleApplySavedSearch = (entry: SavedSearchEntry) => {
     handleViewStateChange({
@@ -359,6 +463,9 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       savedSearches={savedSearches}
       showProviderErrors={showProviderErrors}
       explicitContent={explicitContent}
+      {...(session.prompt !== undefined ? { sessionPrompt: session.prompt } : {})}
+      sessionPending={session.pending}
+      onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       onRetryProvider={handleRetryProvider}
       onCopyDetails={copyText}
       renderCheckConnection={(providerId, providerName) => (

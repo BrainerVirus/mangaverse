@@ -456,8 +456,13 @@ test('Given an approved recipe and a signed-out session, When the direct request
   await installRecipe(page, true);
   await search(page, 'solo');
 
-  // Wait for the direct error, not just the first render before any request.
-  await expect(page.getByText(/Provider search unavailable/)).toBeVisible({ timeout: 20_000 });
+  // Wait for the refusal to settle, not just the first render before any request:
+  // signed out it renders the compact sign-in prompt, never a provider error row.
+  const prompt = page.getByTestId('provider-sign-in-prompt');
+  await expect(prompt).toBeVisible({ timeout: 20_000 });
+  await expect(prompt).toContainText('Sign in to browse providers');
+  await expect(page.getByText(/Provider search unavailable/)).toHaveCount(0);
+  await expect(page.getByText(/blocking/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0);
   expect(gateway).toHaveLength(0);
 });
@@ -629,7 +634,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
    * A token the page still believes valid can be refused: another tab rotated the
    * session, or the server expired it. The recovery is one forced lookup and one
    * retry. This pins the failure side — when the lookup cannot produce a different
-   * token, the rail ends typed-expired instead of spending refresh after refresh.
+   * token, the typed-expired outcome replaces the rails with the sign-in prompt
+   * instead of spending refresh after refresh.
    */
   test('Given a signed-in iPhone whose gateway keeps refusing the token, When Discover needs it, Then each rail is refused once with no refresh loop and the session stays', async ({
     playwright,
@@ -660,7 +666,10 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expectFallbackHost(page);
 
       await openDiscover(page);
-      await expect(errorRails(page).first()).toBeVisible({ timeout: 30_000 });
+      const prompt = page.getByTestId('provider-sign-in-prompt');
+      await expect(prompt).toBeVisible({ timeout: 30_000 });
+      await expect(prompt).toContainText('Your session ended');
+      await expect(errorRails(page)).toHaveCount(0);
       await page.waitForTimeout(3_000);
 
       const settled = gateway.length;
@@ -736,7 +745,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     }
   });
 
-  test('Given a signed-out iPhone, When Discover is refused direct, Then the gateway is never called and the rails settle on a plain error', async ({
+  test('Given a signed-out iPhone, When Discover is refused direct, Then the gateway is never called and the rails settle on the sign-in prompt', async ({
     playwright,
     baseURL,
   }) => {
@@ -749,9 +758,11 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expectFallbackHost(page);
 
       await openDiscover(page);
-      await expect(page.getByTestId('discover-section-popular-error')).toBeVisible({
-        timeout: 30_000,
-      });
+      const prompt = page.getByTestId('provider-sign-in-prompt');
+      await expect(prompt).toBeVisible({ timeout: 30_000 });
+      await expect(prompt).toContainText('Sign in to browse providers');
+      await expect(errorRails(page)).toHaveCount(0);
+      await expect(page.getByText(/blocking/i)).toHaveCount(0);
       await page.waitForTimeout(2_000);
       expect(gateway).toHaveLength(0);
     } finally {

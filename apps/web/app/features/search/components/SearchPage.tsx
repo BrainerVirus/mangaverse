@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
+  ListRow,
   Select,
   SelectContent,
   SelectItem,
@@ -24,10 +25,12 @@ import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ContentRating, MangaId } from '@app/shared';
-import { Search } from 'lucide-react';
+import { AlertTriangle, Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { parseTagList } from '../search-filters.js';
+import type { ProviderSessionFailure } from '../session-state.js';
 import type { SearchFilters, SearchPageData, SearchSort, SearchViewState } from '../types.js';
+import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
 interface SearchProviderOption {
@@ -55,6 +58,11 @@ export interface SearchPageProps {
   /** When false, provider failures stay quiet; results are unaffected. */
   showProviderErrors?: boolean;
   explicitContent?: boolean;
+  /** The account cannot reach providers (typed session outcome): one sign-in prompt. */
+  sessionPrompt?: ProviderSessionFailure;
+  /** A provider refusal is settling while the local account state is read. */
+  sessionPending?: boolean;
+  onSignIn?: () => void;
   /** Refetches only the named provider, so one failure never re-runs the rest. */
   onRetryProvider?: (providerId: string) => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
@@ -431,6 +439,58 @@ function SavedSearches({
   );
 }
 
+interface SettledSearchNoticesProps {
+  readonly sessionPrompt: ProviderSessionFailure | undefined;
+  readonly onSignIn: (() => void) | undefined;
+  readonly hasQuery: boolean;
+  readonly pendingStatuses: readonly SearchProviderStatus[];
+  readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly hasResults: boolean;
+  readonly dnsSuggestion: ReactNode;
+  readonly onRetryProvider: ((providerId: string) => void) | undefined;
+  readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  readonly renderCheckConnection:
+    | ((providerId: string, providerName: string) => ReactNode)
+    | undefined;
+}
+
+/**
+ * The one surface above the filters that a failed provider earns: the sign-in
+ * prompt takes precedence, then the inline notice (results still visible) or the
+ * unavailable card (nothing found), and the DNS suggestion rides along.
+ */
+function SettledSearchNotices({
+  sessionPrompt,
+  onSignIn,
+  hasQuery,
+  pendingStatuses,
+  failedStatuses,
+  hasResults,
+  dnsSuggestion,
+  onRetryProvider,
+  onCopyDetails,
+  renderCheckConnection,
+}: SettledSearchNoticesProps) {
+  if (sessionPrompt !== undefined && onSignIn !== undefined) {
+    return <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />;
+  }
+  const providerFailed = hasQuery && failedStatuses.length > 0 && pendingStatuses.length === 0;
+  if (!providerFailed) return null;
+
+  const retryProps = { failedStatuses, onRetryProvider, onCopyDetails, renderCheckConnection };
+  return (
+    <>
+      {/* Above the filters, so a phone sees the failure without scrolling past them. */}
+      {hasResults ? (
+        <ProviderErrorNotice {...retryProps} />
+      ) : (
+        <ProviderUnavailable {...retryProps} />
+      )}
+      {dnsSuggestion}
+    </>
+  );
+}
+
 interface SettledSearchProps {
   readonly providers: readonly SearchProviderOption[];
   readonly filters: SearchFilters;
@@ -438,6 +498,8 @@ interface SettledSearchProps {
   readonly hasQuery: boolean;
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly sessionPrompt: ProviderSessionFailure | undefined;
+  readonly onSignIn: (() => void) | undefined;
   readonly onViewStateChange: (next: SearchViewState) => void;
   readonly onOpenManga: (mangaId: MangaId) => void;
   readonly onBrowseProviders: (() => void) | undefined;
@@ -458,6 +520,8 @@ function SettledSearch({
   hasQuery,
   pendingStatuses,
   failedStatuses,
+  sessionPrompt,
+  onSignIn,
   onViewStateChange,
   onOpenManga,
   onBrowseProviders,
@@ -475,29 +539,22 @@ function SettledSearch({
     return labels;
   }, [providers]);
 
-  const providerFailed = hasQuery && failedStatuses.length > 0 && pendingStatuses.length === 0;
   const hasResults = (data?.results.length ?? 0) > 0;
 
   return (
     <>
-      {/* Above the filters, so a phone sees the failure without scrolling past them. */}
-      {providerFailed && hasResults ? (
-        <ProviderErrorNotice
-          failedStatuses={failedStatuses}
-          onRetryProvider={onRetryProvider}
-          onCopyDetails={onCopyDetails}
-          renderCheckConnection={renderCheckConnection}
-        />
-      ) : null}
-      {providerFailed && !hasResults ? (
-        <ProviderUnavailable
-          failedStatuses={failedStatuses}
-          onRetryProvider={onRetryProvider}
-          onCopyDetails={onCopyDetails}
-          renderCheckConnection={renderCheckConnection}
-        />
-      ) : null}
-      {providerFailed ? dnsSuggestion : null}
+      <SettledSearchNotices
+        sessionPrompt={sessionPrompt}
+        onSignIn={onSignIn}
+        hasQuery={hasQuery}
+        pendingStatuses={pendingStatuses}
+        failedStatuses={failedStatuses}
+        hasResults={hasResults}
+        dnsSuggestion={dnsSuggestion}
+        onRetryProvider={onRetryProvider}
+        onCopyDetails={onCopyDetails}
+        renderCheckConnection={renderCheckConnection}
+      />
 
       {providers.length > 0 ? (
         <ProviderFilter
@@ -551,6 +608,56 @@ function statusesFor(
   return isPending ? [{ providerId: 'provider', label: 'Provider', pending: true }] : [];
 }
 
+interface SearchStatusInput {
+  readonly providerStatuses: readonly SearchProviderStatus[] | undefined;
+  readonly isProviderPending: boolean;
+  readonly isProviderError: boolean;
+  readonly sessionPending: boolean;
+  readonly hasQuery: boolean;
+  readonly isError: boolean;
+  readonly isLoading: boolean;
+  readonly hasSessionPrompt: boolean;
+}
+
+/**
+ * The per-provider rows the page renders, plus whether the heading may claim a
+ * count. While the account state is still being read, a refusal is not final:
+ * keep it pending so no error surface (or zero count) flashes before the prompt.
+ * "0 results" during a search is a claim, not a state: the count waits for every
+ * provider (and a refinement's deferred term) to settle. With a session prompt no
+ * provider can answer, so the count would only contradict the sign-in ask.
+ */
+function deriveSearchStatuses({
+  providerStatuses,
+  isProviderPending,
+  isProviderError,
+  sessionPending,
+  hasQuery,
+  isError,
+  isLoading,
+  hasSessionPrompt,
+}: SearchStatusInput): {
+  readonly pendingStatuses: readonly SearchProviderStatus[];
+  readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly showCount: boolean;
+} {
+  const knownStatuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
+  const statuses = sessionPending
+    ? knownStatuses.map((status) =>
+        !status.pending && status.failure !== undefined
+          ? { providerId: status.providerId, label: status.label, pending: true }
+          : status,
+      )
+    : knownStatuses;
+  const pendingStatuses = statuses.filter((status) => status.pending);
+  const failedStatuses = statuses.filter(
+    (status) => !status.pending && status.failure !== undefined,
+  );
+  const searching = hasQuery && !isError && (isLoading || pendingStatuses.length > 0);
+  const showCount = hasQuery && !searching && !hasSessionPrompt;
+  return { pendingStatuses, failedStatuses, showCount };
+}
+
 const MAX_RECENT_SEARCHES = 8;
 
 export function SearchPage({
@@ -564,6 +671,9 @@ export function SearchPage({
   savedSearches = NO_SAVED_SEARCHES,
   showProviderErrors = true,
   explicitContent = false,
+  sessionPrompt,
+  sessionPending = false,
+  onSignIn,
   onRetryProvider,
   onSaveSearch,
   onApplySavedSearch,
@@ -582,11 +692,16 @@ export function SearchPage({
   const hasQuery = viewState.query.trim().length > 0;
   const resultCount = results.length;
 
-  const statuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
-  const pendingStatuses = statuses.filter((status) => status.pending);
-  const failedStatuses = statuses.filter(
-    (status) => !status.pending && status.failure !== undefined,
-  );
+  const { pendingStatuses, failedStatuses, showCount } = deriveSearchStatuses({
+    providerStatuses,
+    isProviderPending,
+    isProviderError,
+    sessionPending,
+    hasQuery,
+    isError,
+    isLoading,
+    hasSessionPrompt: sessionPrompt !== undefined,
+  });
 
   return (
     <PageContainer>
@@ -594,7 +709,7 @@ export function SearchPage({
         <PageHeader
           title="Search"
           description="Search your library and your enabled providers."
-          {...(hasQuery
+          {...(showCount
             ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
             : {})}
         />
@@ -644,6 +759,8 @@ export function SearchPage({
             hasQuery={hasQuery}
             pendingStatuses={pendingStatuses}
             failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
+            sessionPrompt={sessionPrompt}
+            onSignIn={onSignIn}
             onViewStateChange={onViewStateChange}
             onOpenManga={onOpenManga}
             onBrowseProviders={onBrowseProviders}
@@ -750,47 +867,56 @@ function ProviderUnavailable({
 
   return (
     <div role="alert">
-      <ErrorState
-        title={PROVIDER_ERROR_TITLE}
-        message={
-          soleFailure !== undefined
-            ? failureMessageOf(soleFailure)
-            : `Local results found no match and ${failedStatuses.length} providers failed.`
-        }
-        {...(onRetryProvider !== undefined && soleFailure !== undefined
-          ? { onRetry: retry(soleFailure.providerId) }
-          : {})}
-        {...(onCopyDetails !== undefined
-          ? {
-              detailsAction: {
-                label: 'Copy details',
-                onClick: () => copy(details),
-                status,
-                fallbackText: details,
-              },
-            }
-          : {})}
-      />
-      {failedStatuses.length > 1 && onRetryProvider !== undefined ? (
-        <div className="flex flex-wrap justify-center gap-2">
-          {failedStatuses.map((status) => (
+      <ListRow tone="warning" padding="row" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="type-label text-foreground">{PROVIDER_ERROR_TITLE}</p>
+          <p className="type-meta text-muted-foreground">
+            {soleFailure !== undefined
+              ? failureMessageOf(soleFailure)
+              : `Local results found no match and ${failedStatuses.length} providers failed.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onRetryProvider !== undefined && soleFailure !== undefined ? (
             <Button
-              key={status.providerId}
               type="button"
               variant="outline"
               size="sm"
-              onClick={retry(status.providerId)}
+              onClick={retry(soleFailure.providerId)}
             >
-              Retry {status.label}
+              Retry
+            </Button>
+          ) : null}
+          {onCopyDetails !== undefined && details.length > 0 ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => copy(details)}>
+              Copy details
+            </Button>
+          ) : null}
+          {status === 'copied' ? <output>Copied</output> : null}
+          {status === 'failed' ? <output>Couldn’t copy</output> : null}
+        </div>
+      </ListRow>
+      {failedStatuses.length > 1 && onRetryProvider !== undefined ? (
+        <div className="mt-2 flex flex-wrap justify-start gap-2">
+          {failedStatuses.map((status_) => (
+            <Button
+              key={status_.providerId}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={retry(status_.providerId)}
+            >
+              Retry {status_.label}
             </Button>
           ))}
         </div>
       ) : null}
       {renderCheckConnection !== undefined ? (
-        <div className="mt-3 flex flex-wrap justify-center gap-3">
-          {failedStatuses.map((status) => (
-            <div key={status.providerId}>
-              {renderCheckConnection(status.providerId, status.label)}
+        <div className="mt-2 flex flex-wrap justify-start gap-2">
+          {failedStatuses.map((status_) => (
+            <div key={status_.providerId}>
+              {renderCheckConnection(status_.providerId, status_.label)}
             </div>
           ))}
         </div>

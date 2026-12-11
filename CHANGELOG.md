@@ -44,6 +44,7 @@ All notable changes to this project are documented here. The format follows
 - Reader settings now show global, title and effective values, with a scoped quick panel,
   compact mobile chrome and host-owned writes.
 - glass surfaces now have richer depth and edge light, especially the bottom bar and sheets.
+- Discover and Search are cleaner and faster to scan, with a simple sign-in prompt when you are signed out.
 
 ### Fixed
 

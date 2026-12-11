@@ -21,6 +21,14 @@ export { mergeSearchPageData, type MergeSearchPageOptions } from './merge-search
 export { recordSearchQuery } from './record-search-query.js';
 export { searchQueryKeys, discoverQueryKeys } from './query-keys.js';
 export {
+  classifySessionFailure,
+  isSessionExpiredError,
+  resolveSessionPrompt,
+  type ProviderSessionFailure,
+  type SessionPromptInput,
+} from './session-state.js';
+export { useProviderSession, type ProviderSessionState } from './use-provider-session.js';
+export {
   applySearchFilters,
   matchesSearchFilters,
   parseSearchFilters,

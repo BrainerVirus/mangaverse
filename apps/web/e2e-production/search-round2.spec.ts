@@ -213,6 +213,7 @@ function sampleFrames(): void {
       `query=${input?.value ?? ''}`,
       `skeleton=${has('main .animate-pulse')}`,
       `failure=${hasText('Provider search unavailable')}`,
+      `signIn=${hasText('Sign in to browse providers') || hasText('Your session ended')}`,
       `pending=${hasText('Searching providers…')}`,
       `noResults=${hasText('No results found')}`,
       `prompt=${hasText('Search your manga')}`,
@@ -354,7 +355,7 @@ for (const engine of ENGINES) {
       }
     });
 
-    test(`Given a signed-out profile and a refusing source, When Discover and Search idle, Then each failure settles once with no refetch, repaint or navigation`, async ({
+    test(`Given a signed-out profile and a refusing source, When Discover and Search idle, Then one sign-in prompt settles with no error card, refetch or navigation`, async ({
       browser,
       baseURL,
     }) => {
@@ -367,15 +368,18 @@ for (const engine of ENGINES) {
         await finishOnboarding(page);
         await page.addInitScript(sampleFrames);
         await page.goto('/discover');
-        const sections = page.locator('section[aria-labelledby^="discover-section-"]');
-        const errors = sections.locator('[data-testid$="-error"]');
-        await expect(errors.first()).toBeVisible({ timeout: 30_000 });
-        // Every section of the refusing source ends on its own error.
-        await expect
-          .poll(async () => (await errors.count()) === (await sections.count()), {
-            timeout: 30_000,
-          })
-          .toBe(true);
+        const prompt = page.getByTestId('provider-sign-in-prompt');
+        await expect(prompt).toBeVisible({ timeout: 30_000 });
+        await expect(prompt).toContainText('Sign in to browse providers');
+        // The signed-out state is one prompt, never a rail of network error cards.
+        const errors = page.locator(
+          'section[aria-labelledby^="discover-section-"] [data-testid$="-error"]',
+        );
+        await expect(errors).toHaveCount(0);
+        await expect(page.getByRole('group', { name: 'Discover providers' })).toHaveCount(0);
+        await expect(
+          page.getByText(/network is blocking|network or DNS may be blocking/i),
+        ).toHaveCount(0);
         await page.waitForTimeout(1_000);
 
         let navigations = 0;
@@ -389,21 +393,18 @@ for (const engine of ENGINES) {
         expect(navigations).toBe(0);
         // Idle means not one repainted frame.
         expect((await frames(page)).length).toBe(framesBefore);
-        for (const [id, history] of sectionHistories(await frames(page))) {
-          expect(
-            history.filter((state) => state !== 'skeleton'),
-            id,
-          ).toEqual(['error']);
-          // One skeleton phase, then the error: never error → skeleton → error.
-          expect(history.indexOf('error'), id).toBe(history.length - 1);
-        }
+        // No sampled frame ever carried a section error rail.
+        expect((await frames(page)).filter((signature) => signature.includes('+error'))).toEqual(
+          [],
+        );
 
         await openTab(page, 'Search');
         const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
         await searchbox.fill('kuro');
-        await expect(page.getByText('Provider search unavailable')).toBeVisible({
+        await expect(page.getByTestId('provider-sign-in-prompt')).toBeVisible({
           timeout: 30_000,
         });
+        await expect(page.getByText('Provider search unavailable')).toHaveCount(0);
         await page.waitForTimeout(1_000);
         // The tab change and the typed query's URL replace are this flow's own navigations.
         navigations = 0;
@@ -414,14 +415,18 @@ for (const engine of ENGINES) {
         expect(navigations).toBe(0);
         expect((await frames(page)).length).toBe(searchFramesBefore);
         await logFrames(`signed-out ${engine}`, await frames(page));
-        const failures = (await frames(page))
-          .filter((signature) => signature.startsWith('search|'))
-          .map((signature) => field(signature, 'failure'));
-        // The failure appears once and stays: a single rising edge.
-        const risingEdges = failures.filter(
-          (value, index) => value === 'true' && failures[index - 1] !== 'true',
+        const searchFrames = (await frames(page)).filter((signature) =>
+          signature.startsWith('search|'),
         );
-        expect(risingEdges).toHaveLength(1);
+        // The prompt is the settled state, and no failure card ever appears beside it.
+        const typedFrames = searchFrames.filter(
+          (signature) => field(signature, 'query') === 'kuro',
+        );
+        expect(typedFrames.length).toBeGreaterThan(0);
+        expect(field(typedFrames[typedFrames.length - 1] ?? '', 'signIn')).toBe('true');
+        expect(searchFrames.filter((signature) => field(signature, 'failure') === 'true')).toEqual(
+          [],
+        );
         // Signed out never reaches the gateway.
         expect(gateway.count()).toBe(0);
       } finally {

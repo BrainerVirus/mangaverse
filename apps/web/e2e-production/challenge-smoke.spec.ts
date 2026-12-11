@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import {
   artifactPath,
@@ -53,6 +53,83 @@ async function failProviderSignedOut(page: Page, calls: { count: number }) {
   await page.route('**/*.mangadex.network/**', (route) =>
     route.fulfill({ status: 403, headers: PROVIDER_403, body: '{}' }),
   );
+}
+
+const SUPABASE_HOST = 'supabase.e2e.test';
+const GATEWAY_HOST = 'gateway.e2e.test';
+const EMAIL = 'reader@example.test';
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, apikey, content-type',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+function json(route: Route, body: unknown, status = 200) {
+  return route.fulfill({
+    status,
+    headers: { ...CORS, 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+/** The minimal fake sync host for the app's own sign-in flow. */
+async function fakeSupabase(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.hostname === SUPABASE_HOST,
+    (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      if (path === '/auth/v1/otp') return json(route, {});
+      if (path === '/auth/v1/verify' || path === '/auth/v1/token') {
+        return json(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
+        });
+      }
+      if (path === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
+      if (path === '/rest/v1/rpc/push') {
+        return json(route, { accepted: [], rejected: [], server_time: new Date().toISOString() });
+      }
+      if (path === '/rest/v1/rpc/pull') {
+        return json(route, { cursor: 0, has_more: false, records: [], setting_fields: [] });
+      }
+      return json(route, { message: 'unexpected' }, 404);
+    },
+  );
+}
+
+/** Every gateway fetch answers a server error, so the signed-in row stays broken. */
+async function failGateway(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.hostname === GATEWAY_HOST,
+    (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS });
+      }
+      return json(route, { error: 'gateway_failure' }, 503);
+    },
+  );
+}
+
+/**
+ * Signs in through the app's own form. The signed-out phase is a compact prompt
+ * now (decision 78e75e0d), so the genuine failure row and its Retry are proven
+ * after this real local session.
+ */
+async function signIn(page: Page): Promise<void> {
+  await page.goto('/settings/app');
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await preview.getByRole('button', { name: /^Upload to / }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
 async function walkOnboarding(page: Page): Promise<void> {
@@ -212,7 +289,7 @@ test.describe('iOS install guidance', () => {
   });
 });
 
-test('Given a signed-out session, When Discover meets provider 403s, Then it settles to inline errors and each Retry fires exactly once', async ({
+test('Given a signed-out session, When Discover meets provider 403s, Then one sign-in prompt settles; signed in, each Retry fires exactly once', async ({
   page,
   stability,
   quickOnboarding,
@@ -220,18 +297,18 @@ test('Given a signed-out session, When Discover meets provider 403s, Then it set
   const calls = { count: 0 };
   await failProviderSignedOut(page, calls);
   // The app is compiled with these fake hosts; answering them keeps the sweep offline.
-  await page.route('**supabase.e2e.test/**', (route) => route.fulfill({ status: 401, body: '{}' }));
-  await page.route('**gateway.e2e.test/**', (route) => route.fulfill({ status: 401, body: '{}' }));
+  await fakeSupabase(page);
+  await failGateway(page);
 
   await page.goto('/discover');
-  const latestError = page.getByTestId('discover-section-latest-error');
-  await expect(latestError).toBeVisible({ timeout: 40_000 });
+  const prompt = page.getByTestId('provider-sign-in-prompt');
+  await expect(prompt).toBeVisible({ timeout: 40_000 });
+  await expect(prompt).toContainText('Sign in to browse providers');
   await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible();
 
-  // Every failed section keeps its own inline error; none of it becomes a toast.
-  const sectionErrors = page.locator('[data-testid$="-error"]');
-  const errorCount = await sectionErrors.count();
-  expect(errorCount, 'failed discover sections').toBeGreaterThan(0);
+  // A refusal without a session is one prompt, never a rail of section errors,
+  // and none of it becomes a toast.
+  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await page.screenshot({ path: artifactPath(testInfo, 'discover-403.png'), fullPage: true });
 
@@ -247,7 +324,16 @@ test('Given a signed-out session, When Discover meets provider 403s, Then it set
   stability.expectClean('signed-out discover 403', idle);
   expect(calls.count, 'no provider request during the idle watch').toBe(initialCalls);
 
-  // One Retry re-runs one section once: no cascade into the other sections.
+  // Signed in, the same refusal is a genuine section failure with a Retry that
+  // re-runs exactly one section (the prompt must not swallow a real outage).
+  await signIn(page);
+  await page.goto('/discover');
+  const latestError = page.getByTestId('discover-section-latest-error');
+  await expect(latestError).toBeVisible({ timeout: 40_000 });
+  const errorCount = await page.locator('[data-testid$="-error"]').count();
+  expect(errorCount, 'failed discover sections while signed in').toBeGreaterThan(0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+
   const beforeRetry = calls.count;
   const latestRetry = latestError.getByRole('button', { name: 'Retry' });
   await latestRetry.click();
@@ -255,17 +341,19 @@ test('Given a signed-out session, When Discover meets provider 403s, Then it set
   await expect
     .poll(() => calls.count, { timeout: 10_000, message: 'Retry must issue exactly one request' })
     .toBe(beforeRetry + 1);
-  // And the failure loop, if any, is absent after the retry settles.
   await stability.settle(1_500);
-  const afterRetry = await stability.watch(10_000);
-  stability.expectClean('signed-out discover after Retry', afterRetry);
-  expect(calls.count, 'no request burst after Retry settles').toBe(beforeRetry + 1);
 
   // A second click is still exactly one request, not a queued burst.
   await latestRetry.click();
   await expect
     .poll(() => calls.count, { timeout: 10_000, message: 'second Retry must issue one request' })
     .toBe(beforeRetry + 2);
+
+  // And no failure loop keeps firing after the retries settle.
+  await stability.settle(1_500);
+  const afterRetry = await stability.watch(10_000);
+  stability.expectClean('signed-in discover after Retry', afterRetry);
+  expect(calls.count, 'no request burst after Retry settles').toBe(beforeRetry + 2);
 });
 
 test('Given a fixture chapter, When read and turned on this engine, Then the reader stays stable and resumes its page', async ({

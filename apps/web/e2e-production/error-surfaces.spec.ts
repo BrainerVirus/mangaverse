@@ -1,10 +1,73 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
 const EVENT_LOG_KEY = 'mangaverse.diagnostics.event-log.v1';
+const SUPABASE_HOST = 'supabase.e2e.test';
+const EMAIL = 'reader@example.test';
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, apikey, content-type',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+function json(route: Route, body: unknown, status = 200) {
+  return route.fulfill({
+    status,
+    headers: { ...CORS, 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+/** The minimal fake sync host for the app's own sign-in flow. */
+async function fakeSupabase(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.hostname === SUPABASE_HOST,
+    (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      if (path === '/auth/v1/otp') return json(route, {});
+      if (path === '/auth/v1/verify' || path === '/auth/v1/token') {
+        return json(route, {
+          access_token: 'e2e-access',
+          refresh_token: 'e2e-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
+        });
+      }
+      if (path === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
+      if (path === '/rest/v1/rpc/push') {
+        return json(route, { accepted: [], rejected: [], server_time: new Date().toISOString() });
+      }
+      if (path === '/rest/v1/rpc/pull') {
+        return json(route, { cursor: 0, has_more: false, records: [], setting_fields: [] });
+      }
+      return json(route, { message: 'unexpected' }, 404);
+    },
+  );
+}
+
+/**
+ * Signs in through the app's own form. A signed-out profile now renders the
+ * compact sign-in prompt instead of provider error rows (decision 78e75e0d), so
+ * the genuine broken-source surface below must run with a real local session.
+ */
+async function signIn(page: Page): Promise<void> {
+  await page.goto('/settings/app');
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await preview.getByRole('button', { name: /^Upload to / }).click();
+  await expect(preview).toBeHidden({ timeout: 20_000 });
+}
+
 const INTERNAL_TEXT = 'INTERNAL_SECRET at db.handle.run';
 const toasts = (page: Page) => page.locator('[data-sonner-toast]');
 
@@ -85,17 +148,21 @@ test('Given a route throws internal text, When it renders, Then a status page re
   await expect(page).toHaveURL(/\/library/);
 });
 
-test('Given provider failure, When Discover loads, Then an inline retry recovers it without a toast', async ({
+test('Given a signed-in session and provider failure, When Discover loads, Then an inline retry recovers it without a toast', async ({
   page,
   quickOnboarding,
   mockMangaDex,
 }) => {
+  await fakeSupabase(page);
   let failing = true;
+  let providerCalls = 0;
   await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    providerCalls += 1;
     if (failing) await route.fulfill({ status: 503, body: 'upstream token=abc123 exploded' });
     else await route.fallback();
   });
 
+  await signIn(page);
   await page.goto('/discover');
   // Discover keeps the page and fails the section, with its own Retry.
   const latestError = page.getByTestId('discover-section-latest-error');
@@ -107,16 +174,34 @@ test('Given provider failure, When Discover loads, Then an inline retry recovers
   await expect(toasts(page)).toHaveCount(0);
 
   // Copy details writes only the cause, code and status: never the URL or token.
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Clipboard permissions differ per engine (WebKit rejects clipboard-write), so
+  // capture exactly what the app hands `navigator.clipboard.writeText` instead.
+  await page.evaluate(() => {
+    const writes: string[] = [];
+    Reflect.set(globalThis, '__clipboardWrites', writes);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          writes.push(text);
+        },
+        readText: async () => writes[writes.length - 1] ?? '',
+      },
+    });
+  });
   await latestError.getByRole('button', { name: 'Copy details' }).click();
   await expect(latestError.getByText('Copied')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
 
   failing = false;
+  const beforeRetry = providerCalls;
   await latestError.getByRole('button', { name: 'Retry' }).click();
   await expect(latestError).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible();
+  // One Retry re-runs one section once: no cascade into the other sections.
+  expect(providerCalls - beforeRetry, 'Retry must issue exactly one request').toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
 test('Given a title with no chapters, When its page loads, Then it says so with no error or undefined-query log', async ({
