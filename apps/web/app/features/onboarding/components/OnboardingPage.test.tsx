@@ -11,24 +11,6 @@ import { getDefaultThemeSettings } from '@/features/theme';
 import { OnboardingPage } from './OnboardingPage.js';
 import { getDefaultOnboardingState } from '../onboarding-state.js';
 
-const motionPreference = vi.hoisted(() => ({ reduced: true }));
-
-vi.mock('@app/design-system/motion', async () => {
-  const actual = await vi.importActual('@app/design-system/motion');
-  return {
-    ...actual,
-    useReducedMotion: () => motionPreference.reduced,
-    fadeIn: vi.fn<(target: unknown, vars?: unknown) => unknown>(),
-  };
-});
-
-vi.mock('@gsap/react', () => ({
-  useGSAP: vi.fn<(callback: () => void) => () => void>((callback) => {
-    callback();
-    return () => {};
-  }),
-}));
-
 const baseProps = {
   state: getDefaultOnboardingState(),
   themeSettings: getDefaultThemeSettings(),
@@ -50,7 +32,6 @@ describe('OnboardingPage', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    motionPreference.reduced = true;
     delete document.documentElement.dataset.glass;
     delete document.documentElement.dataset.transparency;
   });
@@ -76,7 +57,6 @@ describe('OnboardingPage', () => {
   });
 
   it('lists the welcome facts flat, without a glass hero or bordered cards', () => {
-    motionPreference.reduced = false;
     document.documentElement.dataset.glass = 'full';
 
     render(<OnboardingPage {...baseProps} />);
@@ -98,6 +78,24 @@ describe('OnboardingPage', () => {
     render(<OnboardingPage {...baseProps} />);
 
     expect(screen.getByRole('region', { name: 'Onboarding' })).toHaveClass('max-w-2xl');
+  });
+
+  it('keeps the same action bar while setup loads and the step changes', () => {
+    const { rerender } = render(<OnboardingPage {...baseProps} isLoading />);
+    const footer = screen.getByRole('button', { name: 'Continue' }).closest('footer');
+    expect(footer).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+
+    rerender(<OnboardingPage {...baseProps} />);
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continue' }).closest('footer')).toBe(footer);
+
+    rerender(
+      <OnboardingPage {...baseProps} state={{ ...baseProps.state, currentStep: 'theme' }} />,
+    );
+    expect(screen.getByRole('button', { name: 'Back' }).closest('footer')).toBe(footer);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Choose your look');
   });
 
   it('hides Back on the first step and shows it afterwards', async () => {
