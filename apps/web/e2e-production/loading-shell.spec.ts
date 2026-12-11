@@ -73,7 +73,9 @@ test('Given the local database is slow, When /library loads, Then only the neutr
   // --- Pending frame: the web account gate cannot read the session before the local
   // database answers, so the whole app surface is the neutral loading document; no
   // heading, navigation, card grid or placeholder may paint (gate decision 6d1280f9).
-  await expect(page.getByRole('status', { name: 'Loading page' })).toBeVisible();
+  // The surface is a bare marker (the sr-only text gives it no box), so it is attached,
+  // not visible.
+  await expect(page.locator('output[aria-label="Loading page"]')).toBeAttached();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
   await expect(page.locator('[data-app-shell]')).toHaveCount(0);
@@ -159,7 +161,7 @@ for (const route of SHELL_ROUTES) {
 
     // Pending: the session is unknown, so the gate owns the surface and no route
     // chrome (heading or section) may paint.
-    await expect(page.getByRole('status', { name: 'Loading page' })).toBeVisible();
+    await expect(page.locator('output[aria-label="Loading page"]')).toBeAttached();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
     await expect(page.locator('main')).toHaveCount(0);
     const pendingShifts = sumShifts(await readShifts(page));
