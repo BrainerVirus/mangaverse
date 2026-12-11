@@ -110,3 +110,26 @@ describe('apply does not re-enqueue', () => {
     expect(loserTombstone).toBe(true);
   });
 });
+
+describe('apply theme preferences', () => {
+  it('gives a pulled theme row without a preset the default theme', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+
+    const applied = await applyPulledRecord(
+      harness.db,
+      session,
+      record({
+        collection: 'theme_preferences',
+        record_key: 'global',
+        payload: { id: 'global', dark: true },
+      }),
+      Date.now(),
+    );
+
+    expect(applied).toBe(true);
+    expect(harness.raw.exec('SELECT preset_id, dark FROM theme_preferences')[0]?.values).toEqual([
+      ['hanko-pop', 1],
+    ]);
+  });
+});

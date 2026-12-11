@@ -32,6 +32,11 @@ for (const theme of themes) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await stubCapableHardware(page);
     await page.setViewportSize({ width: 1440, height: 900 });
+    // §2.3 — the approved wash ships with the Minimal palette (`default`) only. Hanko Pop
+    // is the shipped default now, so this wash-and-scale test selects Minimal explicitly.
+    await page.goto('/theme');
+    await page.getByRole('button', { name: 'Select Minimal theme' }).click();
+    await waitForPingQuiet(page);
     await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
     await page.getByRole('button', { name: 'Add to library' }).click();
     await waitForPingQuiet(page);

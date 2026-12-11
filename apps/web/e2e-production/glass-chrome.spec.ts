@@ -275,7 +275,7 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   expect(blurAmount(barLight.backdrop)).toBe(32);
   expect(alpha(barLight.tint)).toBeGreaterThan(0);
   expect(barLight.image).toContain('radial-gradient');
-  expect(barLight.fill, 'light thick fill').toBe('rgba(255, 255, 255, 0.82)');
+  expect(barLight.fill, 'light thick fill').toBe('rgb(255, 255, 255)');
 
   await page.screenshot({ path: testInfo.outputPath('glass-shell-light.png') });
 
@@ -290,7 +290,7 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   const sheetLight = await glassStyles(sheetSurface);
   expect(blurAmount(sheetLight.backdrop)).toBe(32);
   expect(alpha(sheetLight.tint)).toBeGreaterThan(0);
-  expect(sheetLight.fill, 'light sheet fill').toBe('rgba(255, 255, 255, 0.82)');
+  expect(sheetLight.fill, 'light sheet fill').toBe('rgb(255, 255, 255)');
   await page.screenshot({ path: testInfo.outputPath('glass-more-sheet-light.png') });
   await more.getByRole('button', { name: 'Close' }).click();
   await expect(more).toHaveCount(0);
@@ -304,7 +304,7 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   expect(blurAmount(barDark.backdrop)).toBe(32);
   expect(alpha(barDark.tint)).toBeGreaterThan(0);
   expect(alpha(barDark.tint)).toBeLessThan(alpha(barLight.tint));
-  expect(barDark.fill, 'dark thick fill').toBe('rgba(20, 18, 16, 0.78)');
+  expect(barDark.fill, 'dark thick fill').toBe('rgb(33, 26, 22)');
   await page.screenshot({ path: testInfo.outputPath('glass-shell-dark.png') });
 
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
@@ -314,7 +314,7 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   const sheetDark = await glassStyles(moreDark.locator('[data-glass-tier="thick"]'));
   expect(blurAmount(sheetDark.backdrop)).toBe(32);
   expect(alpha(sheetDark.tint)).toBeGreaterThan(0);
-  expect(sheetDark.fill, 'dark sheet fill').toBe('rgba(20, 18, 16, 0.78)');
+  expect(sheetDark.fill, 'dark sheet fill').toBe('rgb(33, 26, 22)');
   await page.screenshot({ path: testInfo.outputPath('glass-more-sheet-dark.png') });
 });
 

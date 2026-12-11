@@ -2,10 +2,17 @@ import type { AppResult, ThemeDefinition, ThemeDefinitionIssue, ThemeSeeds } fro
 import {
   createAppError,
   err,
+  isThemeShadow,
+  normalizeThemeGeometry,
   ok,
   THEME_DEFINITION_SCHEMA_VERSION,
+  THEME_EDGE_WIDTH_PATTERN,
   THEME_OVERRIDE_TOKENS,
+  THEME_RADIUS_PATTERN,
+  THEME_RADIUS_ROLES,
   THEME_SEED_TOKEN_NAMES,
+  THEME_TEXTURES,
+  type ThemeMaterial,
 } from '@app/shared';
 import { z } from 'zod';
 
@@ -24,9 +31,43 @@ const seedSchema = z.object(
 
 const overrideKeySchema = z.enum(THEME_OVERRIDE_TOKENS);
 
+const alphaSchema = z.number().min(0).max(1);
+const shadowSchema = z
+  .string()
+  .refine((value) => isThemeShadow(value), 'Must be a box-shadow of lengths and colors.');
+
+const materialSchema = z.object({
+  surface: cssColorSchema,
+  surfaceRaised: cssColorSchema,
+  primarySoft: cssColorSchema,
+  edge: cssColorSchema,
+  glassMutedForeground: cssColorSchema,
+  glass: z.object({
+    tint: cssColorSchema,
+    thin: alphaSchema,
+    regular: alphaSchema,
+    thick: alphaSchema,
+  }),
+  elevation: z.tuple([shadowSchema, shadowSchema, shadowSchema, shadowSchema]),
+});
+
+const radiusSchema = z.string().regex(THEME_RADIUS_PATTERN, 'Must be a px or rem length.');
+
+const geometrySchema = z.object({
+  radius: z.object(
+    Object.fromEntries(THEME_RADIUS_ROLES.map((role) => [role, radiusSchema])) as Record<
+      (typeof THEME_RADIUS_ROLES)[number],
+      typeof radiusSchema
+    >,
+  ),
+  edgeWidth: z.string().regex(THEME_EDGE_WIDTH_PATTERN, 'Must be 0.5px to 4px.'),
+  texture: z.enum(THEME_TEXTURES),
+});
+
 const appearanceSchema = z.object({
   seeds: seedSchema,
   overrides: z.partialRecord(overrideKeySchema, cssColorSchema).exactOptional(),
+  material: materialSchema.exactOptional(),
 });
 
 export const themeDefinitionSchema = z.object({
@@ -34,6 +75,7 @@ export const themeDefinitionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   basedOn: z.string().min(1).exactOptional(),
+  geometry: geometrySchema.exactOptional(),
   light: appearanceSchema,
   dark: appearanceSchema,
 });
@@ -91,6 +133,24 @@ function normalizeSeeds(seeds: ThemeSeeds): ThemeSeeds {
   ) as unknown as ThemeSeeds;
 }
 
+function normalizeMaterial(material: ThemeMaterial): ThemeMaterial {
+  const color = (value: string) => normalizeCssColor(value) ?? value;
+  return {
+    surface: color(material.surface),
+    surfaceRaised: color(material.surfaceRaised),
+    primarySoft: material.primarySoft,
+    edge: color(material.edge),
+    glassMutedForeground: color(material.glassMutedForeground),
+    glass: { ...material.glass, tint: color(material.glass.tint) },
+    elevation: [
+      material.elevation[0],
+      material.elevation[1],
+      material.elevation[2],
+      material.elevation[3],
+    ],
+  };
+}
+
 /**
  * Stores every color in its normalized OKLCH form. Built-in definitions are pinned
  * literals instead, so their historical notation stays byte-identical.
@@ -108,6 +168,7 @@ export function normalizeThemeDefinition(definition: ThemeDefinition): ThemeDefi
           ),
         }
       : {}),
+    ...(value.material !== undefined ? { material: normalizeMaterial(value.material) } : {}),
   });
 
   return {
@@ -115,6 +176,9 @@ export function normalizeThemeDefinition(definition: ThemeDefinition): ThemeDefi
     id: definition.id,
     name: definition.name,
     ...(definition.basedOn !== undefined ? { basedOn: definition.basedOn } : {}),
+    ...(definition.geometry !== undefined
+      ? { geometry: normalizeThemeGeometry(definition.geometry) }
+      : {}),
     light: appearance(definition.light),
     dark: appearance(definition.dark),
   };

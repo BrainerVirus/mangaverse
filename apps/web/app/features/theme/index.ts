@@ -45,6 +45,7 @@ export {
 export { fetchThemeSettings, fetchThemeSettingsWithDefaults } from './fetch-theme-settings.js';
 export { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from './preview.js';
 export {
+  DEFAULT_THEME_ID,
   getThemePreset,
   isThemePresetId,
   THEME_PRESET_IDS,

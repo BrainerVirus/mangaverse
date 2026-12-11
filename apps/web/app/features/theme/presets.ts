@@ -1,6 +1,23 @@
-import type { ThemeOverrides } from '@app/shared';
+import type { ThemeGeometry, ThemeMaterial, ThemeOverrides } from '@app/shared';
+
+/** The fresh-install theme (ledger decision f987c686). */
+export const DEFAULT_THEME_ID = 'hanko-pop';
+
+/** The manga themes come first; the legacy presets stay so stored selections still resolve. */
+export const MANGA_THEME_IDS = [
+  'hanko-pop',
+  'sumi-tone',
+  'sumi-glass',
+  'gekiga',
+  'shojo-bloom',
+  'neon-yatai',
+  'mecha-draft',
+] as const;
+
+type MangaThemeId = (typeof MANGA_THEME_IDS)[number];
 
 export const THEME_PRESET_IDS = [
+  ...MANGA_THEME_IDS,
   'default',
   'minimal-light',
   'minimal-dark',
@@ -42,7 +59,520 @@ export interface ThemePresetDefinition {
     readonly light?: ThemeOverrides;
     readonly dark?: ThemeOverrides;
   };
+  /**
+   * Manga themes carry their own geometry and material (DESIGN.md §2.6) and derive every
+   * colour role they do not pin. Legacy presets omit both: they keep the legacy shape and
+   * their frozen hand-tuned tokens.
+   */
+  readonly geometry?: ThemeGeometry;
+  readonly material?: { readonly light: ThemeMaterial; readonly dark: ThemeMaterial };
 }
+
+/**
+ * One appearance of a manga theme, in the vocabulary of the approved boards
+ * (`.git/workit/notes/design-options/README.md`): token values only, no board code.
+ */
+interface BoardTokens {
+  /** The outer frame: the rail and title bar. */
+  readonly canvas: string;
+  readonly bg: string;
+  readonly surface: string;
+  readonly surfaceRaised: string;
+  readonly ink: string;
+  readonly muted: string;
+  /** Control boundary, at least 3:1 on `bg` and `surface`; also the focus ring. */
+  readonly edge: string;
+  /** Hairline dividers (`--border`). */
+  readonly rule: string;
+  /** The quiet fill (`--muted`, `--accent`). */
+  readonly track: string;
+  readonly accent: string;
+  readonly onAccent: string;
+  readonly primarySoft: string;
+  readonly glass: ThemeMaterial['glass'];
+  readonly elevation: ThemeMaterial['elevation'];
+  readonly status: Pick<
+    ThemeColorTokens,
+    'destructive' | 'destructiveGlass' | 'success' | 'successGlass' | 'warning' | 'warningGlass'
+  >;
+}
+
+/** The reader stage keeps the shell's calm canvas in every manga theme (DESIGN.md §7.6). */
+const STAGE_LIGHT = '#faf8f5';
+const STAGE_DARK = '#0c0b0a';
+
+/** Status shades measured for warm and cool light canvases (4.5:1 as text on regular glass). */
+const STATUS_LIGHT: BoardTokens['status'] = {
+  destructive: '#c81e1e',
+  destructiveGlass: '#b91c1c',
+  success: '#15803d',
+  successGlass: '#15803d',
+  warning: '#b45309',
+  warningGlass: '#b45309',
+};
+
+const STATUS_DARK: BoardTokens['status'] = {
+  destructive: '#f87171',
+  destructiveGlass: '#f87171',
+  success: '#4ade80',
+  successGlass: '#4ade80',
+  warning: '#fbbf24',
+  warningGlass: '#fbbf24',
+};
+
+function boardColors(tokens: BoardTokens, readerBackground: string): ThemeColorTokens {
+  return {
+    background: tokens.bg,
+    foreground: tokens.ink,
+    surface: tokens.surface,
+    accent: tokens.track,
+    border: tokens.rule,
+    readerBackground,
+    primary: tokens.accent,
+    ...tokens.status,
+  };
+}
+
+function boardOverrides(tokens: BoardTokens, dark: boolean): ThemeOverrides {
+  return {
+    '--muted-foreground': tokens.muted,
+    '--primary-foreground': tokens.onAccent,
+    '--ring': tokens.edge,
+    '--sidebar': tokens.canvas,
+    // Status text on glass is measured against the theme's own glass (theme-contrast.test.ts),
+    // not walked against the legacy tier the derivation assumes.
+    '--destructive-glass': tokens.status.destructiveGlass,
+    '--success-glass': tokens.status.successGlass,
+    '--warning-glass': tokens.status.warningGlass,
+    '--destructive-foreground': dark ? tokens.bg : '#ffffff',
+  };
+}
+
+function boardMaterial(tokens: BoardTokens): ThemeMaterial {
+  return {
+    surface: tokens.surface,
+    surfaceRaised: tokens.surfaceRaised,
+    primarySoft: tokens.primarySoft,
+    edge: tokens.edge,
+    glassMutedForeground: tokens.muted,
+    glass: tokens.glass,
+    elevation: tokens.elevation,
+  };
+}
+
+function mangaTheme(input: {
+  readonly id: MangaThemeId;
+  readonly name: string;
+  readonly description: string;
+  readonly geometry: ThemeGeometry;
+  readonly light: BoardTokens;
+  readonly dark: BoardTokens;
+}): ThemePresetDefinition {
+  return {
+    id: input.id,
+    name: input.name,
+    description: input.description,
+    light: boardColors(input.light, STAGE_LIGHT),
+    dark: boardColors(input.dark, STAGE_DARK),
+    overrides: {
+      light: boardOverrides(input.light, false),
+      dark: boardOverrides(input.dark, true),
+    },
+    geometry: input.geometry,
+    material: { light: boardMaterial(input.light), dark: boardMaterial(input.dark) },
+  };
+}
+
+/** Flat themes paint their glass as an opaque surface (no translucency to fall back from). */
+const OPAQUE = { thin: 1, regular: 1, thick: 1 } as const;
+/** Translucent themes hold at least .86 on the regular tier (round-2 measurement). */
+const FROSTED = { thin: 0.72, regular: 0.86, thick: 0.92 } as const;
+
+/** Round 2's shared geometry: cover 10 / control 12 / card 18 / bar 22 / pill. */
+function sharedGeometry(edgeWidth: string, texture: ThemeGeometry['texture']): ThemeGeometry {
+  return {
+    radius: {
+      box: '1.125rem',
+      control: '0.75rem',
+      btn: '9999px',
+      badge: '9999px',
+      glass: '1.375rem',
+    },
+    edgeWidth,
+    texture,
+  };
+}
+
+function hardOffset(color: string): ThemeMaterial['elevation'] {
+  return [`2px 2px 0 ${color}`, `3px 3px 0 ${color}`, `4px 4px 0 ${color}`, `6px 6px 0 ${color}`];
+}
+
+const SOFT_LIGHT: ThemeMaterial['elevation'] = [
+  '0 1px 2px rgb(28 25 22 / 0.05)',
+  '0 1px 2px rgb(28 25 22 / 0.05), 0 10px 28px rgb(28 25 22 / 0.1)',
+  '0 2px 4px rgb(28 25 22 / 0.06), 0 18px 44px rgb(28 25 22 / 0.14)',
+  '0 28px 72px rgb(28 25 22 / 0.22)',
+];
+
+const SOFT_DARK: ThemeMaterial['elevation'] = [
+  '0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03)',
+  '0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45)',
+  '0 2px 4px rgb(0 0 0 / 0.45), 0 16px 40px rgb(0 0 0 / 0.55)',
+  '0 24px 64px rgb(0 0 0 / 0.6)',
+];
+
+const HANKO_POP = mangaTheme({
+  id: 'hanko-pop',
+  name: 'Hanko Pop',
+  description: 'Stamp red, heavy ink edges and hard offset shadows.',
+  geometry: {
+    radius: {
+      box: '1.25rem',
+      control: '0.875rem',
+      btn: '0.875rem',
+      badge: '9999px',
+      glass: '1.5rem',
+    },
+    edgeWidth: '3px',
+    texture: 'burst',
+  },
+  light: {
+    canvas: '#ffe7c2',
+    bg: '#fff6e5',
+    surface: '#ffffff',
+    surfaceRaised: '#ffffff',
+    ink: '#121010',
+    muted: '#4d463f',
+    edge: '#121010',
+    rule: '#ecdcbc',
+    track: '#f1e2c6',
+    accent: '#c8261b',
+    onAccent: '#fffaf0',
+    primarySoft: 'rgb(200 38 27 / 0.12)',
+    glass: { tint: '#ffffff', ...OPAQUE },
+    elevation: hardOffset('#121010'),
+    status: STATUS_LIGHT,
+  },
+  // Designed for this slice: warm night paper, the stamp lifted to #ff5a47 so ink-dark
+  // text sits on it, and a warm grey edge instead of a 3px bright outline.
+  dark: {
+    canvas: '#0d0a08',
+    bg: '#16110e',
+    surface: '#211a16',
+    surfaceRaised: '#2a221d',
+    ink: '#fff3e0',
+    muted: '#c9bca8',
+    // Lifted from #94897a so focus also clears 3:1 over the stylesheet's dark wash stops.
+    edge: '#a39886',
+    rule: '#3b322b',
+    track: '#2d251f',
+    accent: '#ff5a47',
+    onAccent: '#16110e',
+    primarySoft: 'rgb(255 90 71 / 0.18)',
+    glass: { tint: '#211a16', ...OPAQUE },
+    elevation: hardOffset('#000000'),
+    status: STATUS_DARK,
+  },
+});
+
+const SUMI_TONE = mangaTheme({
+  id: 'sumi-tone',
+  name: 'Sumi & Tone',
+  description: 'Quiet ink on paper with screentone and a coral seal.',
+  geometry: {
+    radius: {
+      box: '0.375rem',
+      control: '0.25rem',
+      btn: '0.25rem',
+      badge: '0.1875rem',
+      glass: '0.5rem',
+    },
+    edgeWidth: '1.5px',
+    texture: 'tone',
+  },
+  light: {
+    canvas: '#ece4d5',
+    bg: '#f7f1e6',
+    surface: '#fffaf1',
+    surfaceRaised: '#fffaf1',
+    ink: '#1d1a17',
+    muted: '#5f574e',
+    edge: '#1d1a17',
+    rule: '#e2d8c8',
+    track: '#e2d8c8',
+    accent: '#ff5a3c',
+    onAccent: '#1a0d09',
+    primarySoft: 'rgb(255 90 60 / 0.14)',
+    glass: { tint: '#fffaf1', ...OPAQUE },
+    elevation: SOFT_LIGHT,
+    status: STATUS_LIGHT,
+  },
+  // Designed for this slice: the negative plate (paper and ink swap), warm not neutral.
+  dark: {
+    canvas: '#0f0d0b',
+    bg: '#171411',
+    surface: '#201c18',
+    surfaceRaised: '#29241f',
+    ink: '#f2eadb',
+    muted: '#b5ab9b',
+    edge: '#8a8072',
+    rule: '#3a342d',
+    track: '#3a342d',
+    accent: '#ff7a5c',
+    onAccent: '#1a0d09',
+    primarySoft: 'rgb(255 122 92 / 0.18)',
+    glass: { tint: '#201c18', ...OPAQUE },
+    elevation: SOFT_DARK,
+    status: STATUS_DARK,
+  },
+});
+
+const SUMI_GLASS = mangaTheme({
+  id: 'sumi-glass',
+  name: 'Sumi Glass',
+  description: 'Frosted glass over screentone paper, with pill controls.',
+  geometry: {
+    radius: {
+      box: '1.5rem',
+      control: '0.875rem',
+      btn: '9999px',
+      badge: '9999px',
+      glass: '1.75rem',
+    },
+    edgeWidth: '1px',
+    texture: 'tone',
+  },
+  light: {
+    canvas: '#e9e2d5',
+    bg: '#f4eee4',
+    surface: '#fffaf3',
+    surfaceRaised: '#fffaf3',
+    ink: '#1c1916',
+    muted: '#58514a',
+    edge: '#8a8075',
+    rule: '#e3dbcd',
+    track: '#e3dbcd',
+    accent: '#ff5a3c',
+    onAccent: '#1a0d09',
+    primarySoft: 'rgb(255 90 60 / 0.14)',
+    glass: { tint: '#fffbf5', ...FROSTED },
+    elevation: SOFT_LIGHT,
+    status: STATUS_LIGHT,
+  },
+  // Designed for this slice and re-measured at .86 glass (round-2 lesson).
+  dark: {
+    canvas: '#0e0d0c',
+    bg: '#151310',
+    surface: '#1d1a17',
+    surfaceRaised: '#262220',
+    ink: '#f4eee4',
+    muted: '#bfb6a9',
+    edge: '#7f776c',
+    rule: '#36312b',
+    track: '#36312b',
+    accent: '#ff7a5c',
+    onAccent: '#1a0d09',
+    primarySoft: 'rgb(255 122 92 / 0.18)',
+    glass: { tint: '#1d1a17', ...FROSTED },
+    elevation: SOFT_DARK,
+    status: STATUS_DARK,
+  },
+});
+
+const GEKIGA = mangaTheme({
+  id: 'gekiga',
+  name: 'Gekiga',
+  description: 'Newsprint greys, heavy blacks and a single blood red.',
+  geometry: sharedGeometry('2px', 'hatch'),
+  light: {
+    canvas: '#d6d3cd',
+    bg: '#ecebe7',
+    surface: '#f8f7f4',
+    surfaceRaised: '#f8f7f4',
+    ink: '#111111',
+    muted: '#4f4c48',
+    edge: '#111111',
+    rule: '#b9b5ae',
+    track: '#cfccc6',
+    accent: '#b0141c',
+    onAccent: '#ffffff',
+    primarySoft: 'rgb(176 20 28 / 0.12)',
+    glass: { tint: '#f8f7f4', ...OPAQUE },
+    elevation: hardOffset('#111111'),
+    status: STATUS_LIGHT,
+  },
+  dark: {
+    canvas: '#050505',
+    bg: '#0e0e0e',
+    surface: '#1a1a1a',
+    surfaceRaised: '#222222',
+    ink: '#efede8',
+    muted: '#a8a39b',
+    edge: '#77736c',
+    rule: '#33312e',
+    track: '#33312e',
+    accent: '#ff4040',
+    onAccent: '#0e0e0e',
+    primarySoft: 'rgb(255 64 64 / 0.18)',
+    glass: { tint: '#1a1a1a', ...OPAQUE },
+    elevation: hardOffset('#000000'),
+    status: STATUS_DARK,
+  },
+});
+
+const SHOJO_BLOOM = mangaTheme({
+  id: 'shojo-bloom',
+  name: 'Shōjo Bloom',
+  description: 'Rose and lavender tones with sparkle screentone.',
+  geometry: sharedGeometry('1.5px', 'sparkle'),
+  light: {
+    canvas: '#f6e4ec',
+    bg: '#fff6f9',
+    surface: '#ffffff',
+    surfaceRaised: '#ffffff',
+    ink: '#3b1d33',
+    muted: '#74506a',
+    edge: '#b07a98',
+    rule: '#f0d3e0',
+    track: '#f4d6e3',
+    accent: '#ff8fb8',
+    onAccent: '#3b1d33',
+    primarySoft: 'rgb(255 143 184 / 0.2)',
+    glass: { tint: '#ffffff', ...FROSTED },
+    elevation: [
+      '0 1px 2px rgb(194 24 91 / 0.08)',
+      '0 6px 16px -8px rgb(194 24 91 / 0.35)',
+      '0 12px 28px -10px rgb(194 24 91 / 0.38)',
+      '0 24px 56px -16px rgb(59 29 51 / 0.35)',
+    ],
+    status: STATUS_LIGHT,
+  },
+  dark: {
+    canvas: '#130a12',
+    bg: '#1d121c',
+    surface: '#2a1a28',
+    surfaceRaised: '#33212f',
+    ink: '#fbe9f2',
+    muted: '#c9a6bb',
+    edge: '#9b6c8a',
+    rule: '#3e2a3b',
+    track: '#3e2a3b',
+    accent: '#ff8fb8',
+    onAccent: '#2a0f20',
+    primarySoft: 'rgb(255 143 184 / 0.18)',
+    glass: { tint: '#2a1a28', ...FROSTED },
+    elevation: [
+      '0 1px 2px rgb(0 0 0 / 0.4)',
+      '0 8px 20px -10px rgb(0 0 0 / 0.6)',
+      '0 14px 32px -12px rgb(0 0 0 / 0.65)',
+      '0 24px 64px rgb(0 0 0 / 0.6)',
+    ],
+    status: STATUS_DARK,
+  },
+});
+
+const NEON_YATAI = mangaTheme({
+  id: 'neon-yatai',
+  name: 'Neon Yatai',
+  description: 'Night-market signage: violet black with magenta and cyan light.',
+  geometry: sharedGeometry('1.5px', 'scanline'),
+  light: {
+    canvas: '#e4e1ef',
+    bg: '#f4f2fa',
+    surface: '#ffffff',
+    surfaceRaised: '#ffffff',
+    ink: '#15122b',
+    muted: '#514c70',
+    edge: '#7a74a3',
+    rule: '#dedaf0',
+    track: '#dcd8ec',
+    accent: '#ff3ea5',
+    onAccent: '#15122b',
+    primarySoft: 'rgb(255 62 165 / 0.14)',
+    glass: { tint: '#ffffff', ...FROSTED },
+    elevation: [
+      '0 1px 2px rgb(21 18 43 / 0.06)',
+      '0 8px 18px -10px rgb(255 62 165 / 0.55)',
+      '0 14px 30px -12px rgb(255 62 165 / 0.5)',
+      '0 24px 64px rgb(21 18 43 / 0.25)',
+    ],
+    status: STATUS_LIGHT,
+  },
+  dark: {
+    canvas: '#07060d',
+    bg: '#0d0b18',
+    surface: '#16132a',
+    surfaceRaised: '#1d1935',
+    ink: '#f3f0ff',
+    muted: '#a9a3c9',
+    edge: '#6a62a8',
+    rule: '#2a2550',
+    track: '#2a2550',
+    accent: '#ff3ea5',
+    onAccent: '#0d0b18',
+    primarySoft: 'rgb(255 62 165 / 0.18)',
+    glass: { tint: '#16132a', ...FROSTED },
+    elevation: [
+      '0 0 0 1px rgb(255 62 165 / 0.12)',
+      '0 0 0 1px rgb(255 62 165 / 0.25), 0 10px 24px -12px rgb(255 62 165 / 0.55)',
+      '0 0 0 1px rgb(255 62 165 / 0.3), 0 16px 36px -12px rgb(255 62 165 / 0.5)',
+      '0 24px 64px rgb(0 0 0 / 0.7)',
+    ],
+    status: STATUS_DARK,
+  },
+});
+
+const MECHA_DRAFT = mangaTheme({
+  id: 'mecha-draft',
+  name: 'Mecha Draft',
+  description: 'Blueprint greys and blues with a hazard-amber primary.',
+  geometry: sharedGeometry('1.5px', 'grid'),
+  light: {
+    canvas: '#dbe2e8',
+    bg: '#eef2f5',
+    surface: '#fbfcfd',
+    surfaceRaised: '#fbfcfd',
+    ink: '#0f1a24',
+    muted: '#47566a',
+    edge: '#5b6b7e',
+    rule: '#d4dce4',
+    // One step below the board's track: #d4dce4 sat 10 sRGB from the #dbe2e8 rail.
+    track: '#cdd6df',
+    accent: '#ffb21a',
+    onAccent: '#0f1a24',
+    primarySoft: 'rgb(255 178 26 / 0.18)',
+    glass: { tint: '#fbfcfd', ...FROSTED },
+    elevation: [
+      '0 1px 0 rgb(15 26 36 / 0.08)',
+      '0 1px 0 rgb(15 26 36 / 0.08), 0 6px 16px rgb(15 26 36 / 0.08)',
+      '0 1px 0 rgb(15 26 36 / 0.1), 0 12px 32px rgb(15 26 36 / 0.12)',
+      '0 24px 64px rgb(15 26 36 / 0.22)',
+    ],
+    status: STATUS_LIGHT,
+  },
+  dark: {
+    canvas: '#071019',
+    bg: '#0b1622',
+    surface: '#122131',
+    surfaceRaised: '#182a3d',
+    ink: '#e6eef5',
+    muted: '#93a6b9',
+    edge: '#5a7896',
+    rule: '#213449',
+    track: '#213449',
+    accent: '#ffb21a',
+    onAccent: '#0b1622',
+    primarySoft: 'rgb(255 178 26 / 0.16)',
+    glass: { tint: '#122131', ...FROSTED },
+    elevation: [
+      '0 1px 0 rgb(0 0 0 / 0.4)',
+      '0 1px 0 rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.4)',
+      '0 2px 0 rgb(0 0 0 / 0.45), 0 16px 40px rgb(0 0 0 / 0.5)',
+      '0 24px 64px rgb(0 0 0 / 0.6)',
+    ],
+    status: STATUS_DARK,
+  },
+});
 
 const MINIMAL_LIGHT: ThemeColorTokens = {
   background: '#fafafa',
@@ -131,6 +661,13 @@ const DEFAULT_DARK_OVERRIDES: ThemeOverrides = {
 };
 
 export const THEME_PRESETS: readonly ThemePresetDefinition[] = [
+  HANKO_POP,
+  SUMI_TONE,
+  SUMI_GLASS,
+  GEKIGA,
+  SHOJO_BLOOM,
+  NEON_YATAI,
+  MECHA_DRAFT,
   {
     id: 'default',
     name: 'Minimal',
@@ -369,7 +906,7 @@ export const THEME_PRESETS: readonly ThemePresetDefinition[] = [
 const PRESET_BY_ID = new Map(THEME_PRESETS.map((preset) => [preset.id, preset]));
 
 export function getThemePreset(presetId: string): ThemePresetDefinition {
-  return PRESET_BY_ID.get(presetId as ThemePresetId) ?? PRESET_BY_ID.get('default')!;
+  return PRESET_BY_ID.get(presetId as ThemePresetId) ?? PRESET_BY_ID.get(DEFAULT_THEME_ID)!;
 }
 
 export function isThemePresetId(value: string): value is ThemePresetId {

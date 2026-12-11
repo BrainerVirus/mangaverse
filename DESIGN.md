@@ -19,7 +19,9 @@ box and glass corners, and pill buttons. The Library slice applies coral to unre
 reading progress and pills the search and segmented controls; the Manga detail slice adds the
 cover-derived glow behind its header. Reader chrome and settings remain restyle targets. Use the
 shipped tokens for functional repairs and the approved concepts before redesigning a screen.
-Use light and dark for this restyle; do not add themes or new displacement-filter effects.
+The app ships seven built-in manga themes (§2.6), each with a light and a dark set; Hanko Pop is
+the default. The earlier presets (Minimal and the rest) remain selectable. Do not add
+displacement-filter effects.
 
 ## 2. Material and depth
 
@@ -29,12 +31,15 @@ The shared [stylesheet](packages/design-system/src/styles/globals.css) owns the 
 effects. Use `GlassSurface`, or `GlassPanel` when it needs panel padding. Never recreate glass with
 `backdrop-*` or translucent white/black fills in a feature.
 
-| Level / fill token | Light / dark alpha | Blur / saturation | Use |
-| --- | --- | --- | --- |
-| `thin` / `--glass-thin` | .55 / .55 | 12px / 140% | Local tint, such as a segment trough over a known surface. No text over imagery. |
-| `regular` / `--glass-regular` | .68 / .66 | 20px / 160% | Floating controls such as a toolbar over scrolling content. |
-| `thick` / `--glass-thick` | .82 / .78 | 32px / 180% | Foreground controls such as a sheet, dialog, palette or floating navigation. |
-| `stage` / `--glass-stage` | .78 in either theme | 24px / 120% | Dark reader chrome over artwork, with plates under the control rows. |
+Alphas below are the legacy (Minimal) values. Each theme sets its own glass tint and the alpha of
+the three app tiers (§2.6); the stage tier is never themed.
+
+| Level / fill token            | Light / dark alpha  | Blur / saturation | Use                                                                              |
+| ----------------------------- | ------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| `thin` / `--glass-thin`       | .55 / .55           | 12px / 140%       | Local tint, such as a segment trough over a known surface. No text over imagery. |
+| `regular` / `--glass-regular` | .68 / .66           | 20px / 160%       | Floating controls such as a toolbar over scrolling content.                      |
+| `thick` / `--glass-thick`     | .82 / .78           | 32px / 180%       | Foreground controls such as a sheet, dialog, palette or floating navigation.     |
+| `stage` / `--glass-stage`     | .78 in either theme | 24px / 120%       | Dark reader chrome over artwork, with plates under the control rows.             |
 
 The shared 55% black / 8px `glass-scrim` is the only non-tier blur and is for modal backdrops.
 An overlay without meaningful content behind it should use a solid raised surface.
@@ -59,22 +64,24 @@ inside the reader. The four radial washes sit over `--background` (dark wash opa
 | `--wash-d` | `#ffe9b8` | `#5b3a1a` |
 
 The wash is hidden when the glass profile is not full or transparency is reduced, and it ships
-with the default Minimal palette only: a built-in or custom theme paints its own canvas and keeps
+with the Minimal palette (`default`) only: a built-in or custom theme paints its own canvas and keeps
 its own text and focus contrast until it defines a wash of its own. It gives floating controls
 context, not a reason to make content translucent. Neither wash nor cover lighting should tint the
 page being read.
 
 ### 2.4. Shadows
 
-| Utility | Token | Role |
-| --- | --- | --- |
-| `shadow-sm` | `--elevation-1` | Quiet solid cards and panels |
-| `shadow-md` | `--elevation-2` | Floating controls and sticky toolbars |
+| Utility     | Token           | Role                                     |
+| ----------- | --------------- | ---------------------------------------- |
+| `shadow-sm` | `--elevation-1` | Quiet solid cards and panels             |
+| `shadow-md` | `--elevation-2` | Floating controls and sticky toolbars    |
 | `shadow-lg` | `--elevation-3` | Popovers and lifted interactive surfaces |
-| `shadow-xl` | `--elevation-4` | Modal sheets and foreground overlays |
+| `shadow-xl` | `--elevation-4` | Modal sheets and foreground overlays     |
 
 Use whitespace before a hairline or elevation. Do not add an off-scale shadow or use shadow as a
-substitute for a visible control boundary.
+substitute for a visible control boundary. The four steps are the only scale; each theme paints its
+own values for them (§2.6), so a hard ink offset (Hanko Pop, Gekiga) or a tinted glow (Shōjo Bloom,
+Neon Yatai) is a scale value, never a one-off shadow.
 
 ### 2.5. Blur budget and fallbacks
 
@@ -91,26 +98,65 @@ substitute for a visible control boundary.
 - Animate opacity or transform on the whole layer, not its blur, fill alpha or shadow. No blanket
   `will-change`.
 
+### 2.6. Themes: geometry, material and texture
+
+A built-in theme is a `ThemeDefinition` (`apps/web/app/features/theme/presets.ts`) with light and
+dark colour seeds and pins, one **geometry** (radius scale, edge width, texture id) and a
+**material** per appearance (surfaces, primary tint, edge colour, glass tint and tier alphas, the
+four elevation steps). The theme layer paints them on the root; `globals.css` holds the default
+theme's values for the first paint. A custom or restored theme without geometry or material
+inherits its `basedOn` built-in's, else the legacy shape below, so its look does not change.
+
+| Theme (`id`)                                   | box / control / btn / badge / glass               | Edge  | Texture    | Glass (thin / regular / thick)         | Elevation        |
+| ---------------------------------------------- | ------------------------------------------------- | ----- | ---------- | -------------------------------------- | ---------------- |
+| Hanko Pop (`hanko-pop`, default)               | 1.25rem / 0.875rem / 0.875rem / 9999px / 1.5rem   | 3px   | `burst`    | opaque                                 | hard ink offset  |
+| Sumi & Tone (`sumi-tone`)                      | 0.375rem / 0.25rem / 0.25rem / 0.1875rem / 0.5rem | 1.5px | `tone`     | opaque                                 | soft             |
+| Sumi Glass (`sumi-glass`)                      | 1.5rem / 0.875rem / 9999px / 9999px / 1.75rem     | 1px   | `tone`     | .72 / .86 / .92                        | soft             |
+| Gekiga (`gekiga`)                              | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 2px   | `hatch`    | opaque                                 | hard ink offset  |
+| Shōjo Bloom (`shojo-bloom`)                    | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 1.5px | `sparkle`  | .72 / .86 / .92                        | rose-tinted soft |
+| Neon Yatai (`neon-yatai`)                      | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 1.5px | `scanline` | .72 / .86 / .92                        | magenta glow     |
+| Mecha Draft (`mecha-draft`)                    | 1.125rem / 0.75rem / 9999px / 9999px / 1.375rem   | 1.5px | `grid`     | .72 / .86 / .92                        | flat rule        |
+| Legacy presets, stored themes without geometry | 1.125rem / 0.75rem / 9999px / 9999px / 1.5rem     | 1px   | `none`     | .55 / .68 / .82 (dark .55 / .66 / .78) | soft             |
+
+A test pins this table to the shipped presets. Rules every theme keeps:
+
+- **Contrast.** Every theme, light and dark, clears §3.5 on its own tokens: 4.5:1 for text pairs
+  (including status text on its regular glass, and primary and secondary ink on its glass over
+  black and white imagery) and 3:1 for `--ring` and `--edge`. `theme-contrast.test.ts` enforces it.
+- **Pale accents** (pink, magenta, amber, coral) are fills with dark ink, never text on paper; the
+  `--edge` carries the boundary where the fill alone is under 3:1.
+- **Glass.** A frosted theme holds at least .86 on the regular tier; a flat theme paints its tiers
+  opaque. Solid fallbacks (§2.5) still resolve to `--surface` / `--surface-raised`.
+- **Edge.** `--edge` / `--edge-width` (the `edge` utility, `border-edge`) mark control boundaries;
+  `--border` stays the quiet hairline.
+- **Texture.** `data-texture` on the root selects one stylesheet pattern that fills the `hero`,
+  `canvas` and `cover` slots (`texture-hero`, `texture-canvas`, `texture-cover`) from the theme's
+  ink. Textures are decorative, never under text, never on the reader stage, and drop out under
+  `prefers-contrast: more` and forced colours. Themes carry an id, never an image or gradient.
+- **Reader stage.** Themes never paint `--glass-stage`, `--stage-*` or the stage depth ladder, and
+  every manga theme keeps the calm `--reader-background` (`#faf8f5` / `#0c0b0a`).
+
 ## 3. Semantic colour and contrast
 
-| Role | Tokens |
-| --- | --- |
-| Canvas / primary text | `--background`, `--foreground` |
-| Content / raised overlays | `--surface` / `--card`, `--surface-raised` / `--popover`, with their foregrounds |
-| Quiet fills / supporting text | `--muted`, `--secondary`, `--muted-foreground` |
-| Main action / on-action / tint | `--primary`, `--primary-foreground`, `--primary-soft` |
-| Subtle hover / selection | `--accent`, `--accent-foreground` |
-| Solid lines / focus | `--border`, `--input`, `--ring` |
-| Status | `--success`, `--warning`, `--destructive` and the corresponding `-glass` text roles |
-| Glass ink and edges | `--foreground`, `--glass-muted-foreground`, `--glass-edge`, `--glass-plate` |
-| Shell and stage | `--sidebar-*`, `--wash-a` through `--wash-d`, `--reader-background`, `--stage-*` |
+| Role                           | Tokens                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| Canvas / primary text          | `--background`, `--foreground`                                                      |
+| Content / raised overlays      | `--surface` / `--card`, `--surface-raised` / `--popover`, with their foregrounds    |
+| Quiet fills / supporting text  | `--muted`, `--secondary`, `--muted-foreground`                                      |
+| Main action / on-action / tint | `--primary`, `--primary-foreground`, `--primary-soft`                               |
+| Subtle hover / selection       | `--accent`, `--accent-foreground`                                                   |
+| Solid lines / focus            | `--border`, `--input`, `--ring`                                                     |
+| Status                         | `--success`, `--warning`, `--destructive` and the corresponding `-glass` text roles |
+| Glass ink and edges            | `--foreground`, `--glass-muted-foreground`, `--glass-edge`, `--glass-plate`         |
+| Shell and stage                | `--sidebar-*`, `--wash-a` through `--wash-d`, `--reader-background`, `--stage-*`    |
 
-The default `--primary` is `#ff5a3c` in light and `#ff7a5c` in dark. Pair it with
-`--primary-foreground` (`#1a0d09` in both); the pair clears 4.5:1 for normal text. `--primary-soft`
-sets the corresponding coral at `.14` / `.18` opacity. Do not use coral as standalone text or
+The default theme's `--primary` is stamp red `#c8261b` with `#fffaf0` ink in light and `#ff5a47`
+with `#16110e` ink in dark; Minimal's coral is `#ff5a3c` / `#ff7a5c` with `#1a0d09`. Every theme's
+primary pair clears 4.5:1 for normal text. `--primary-soft` is the theme's primary at `.12`–`.2`
+opacity. Do not use coral as standalone text or
 as a substitute for `--ring`. Do not make every subtle `--accent` hover fill coral or confuse
-the brand with destructive state. Themes may change colours, not geometry, motion safety or
-control semantics. Use the stylesheet's `:root` / `.light` and `.dark` tokens and expose new roles
+the brand with destructive state. Themes may change colours and the geometry and material tokens of
+§2.6, not motion safety or control semantics. Use the stylesheet's `:root` / `.light` and `.dark` tokens and expose new roles
 through Tailwind's theme mapping, not raw colours, arbitrary values, inline styles or private
 feature scales.
 
@@ -119,7 +165,7 @@ feature scales.
 - Meet **WCAG 2.2 AA** in both themes: **4.5:1** for normal text, **3:1** for large text (24px regular
   or about 19px bold), and **3:1** for meaningful graphics, control boundaries and focus indicators
   against adjacent colours. Status always includes text or a named icon, not just colour.
-- Measure the *composited* surface over both white and black imagery and over the actual wash.
+- Measure the _composited_ surface over both white and black imagery and over the actual wash.
   Measure intended coral foreground/background pairs, including their active and focus states;
   the concept's swatch does not certify white text on coral.
 - Thin glass cannot carry text over imagery. Start with regular glass and a plate for primary ink,
@@ -131,22 +177,23 @@ feature scales.
 
 ## 4. Shape, typography and spacing
 
-The shipped radius scale is `rounded-box` 18px, `rounded-control` 12px, `rounded-glass` 24px,
-and pill-shaped `rounded-btn` and `rounded-badge`. Apply shape changes at the shared token or
-variant level, not by overriding radius at individual call sites.
+The radius scale is `rounded-box`, `rounded-control`, `rounded-btn`, `rounded-badge` and
+`rounded-glass`; each theme sets its values (§2.6), and the legacy scale is 18px, 12px, pill, pill
+and 24px. Apply shape changes at the shared token or variant level, not by overriding radius at
+individual call sites.
 
 Use Inter for UI and display, JetBrains Mono for diagnostics; the shared stylesheet bundles the
 Latin variable faces with system fallbacks. Use `tabular-nums` for progress, page/chapter counts and
 storage. Use headings with semantic levels and the shared `type-*` utility for their visual role.
 
-| Role | Shipped utility / size |
-| --- | --- |
-| Display heroes | `type-display-xl` 34–48px, `type-display-lg` 28–36px |
-| Titles / section headings | `type-title` 24px, `type-heading` 18px |
-| Reading and UI body | `type-body-lg` 16px, `type-body` or component `text-sm` 14px |
-| Labels | `type-label` 14px, medium |
-| Supporting text | `type-meta` 12px; `type-micro` 11px for compact hints, not essential text on imagery |
-| Code and diagnostics | `type-code` 13px, mono |
+| Role                      | Shipped utility / size                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| Display heroes            | `type-display-xl` 34–48px, `type-display-lg` 28–36px                                 |
+| Titles / section headings | `type-title` 24px, `type-heading` 18px                                               |
+| Reading and UI body       | `type-body-lg` 16px, `type-body` or component `text-sm` 14px                         |
+| Labels                    | `type-label` 14px, medium                                                            |
+| Supporting text           | `type-meta` 12px; `type-micro` 11px for compact hints, not essential text on imagery |
+| Code and diagnostics      | `type-code` 13px, mono                                                               |
 
 The root inherits browser font size; body line-height is 1.55. Keep glass text at least 12px for
 supporting copy and never lighter than regular weight. Avoid microscopic labels as a density fix.

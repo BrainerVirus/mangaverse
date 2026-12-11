@@ -80,11 +80,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --radius-box: 1.125rem;
-  --radius-control: 0.75rem;
-  --radius-btn: 9999px;
-  --radius-badge: 9999px;
-  --radius-glass: 1.5rem;
+  --color-edge: var(--edge);
   --font-family-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-family-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-family-display: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -94,6 +90,14 @@
    `@theme`, not `@theme inline`: the utilities keep the `var(--elevation-n)` reference, so
    `.dark` re-resolves the same class. `--shadow-lg` is elevation 3; a sheet needs `shadow-xl`. */
 @theme {
+  /* DESIGN.md §4 / §2.6 — the radius scale. `@theme`, not `@theme inline`, so `rounded-box` and
+     the rest keep `var(--radius-*)` and each theme repaints the scale on the root. These are the
+     default theme's (Hanko Pop) values for the first paint. */
+  --radius-box: 1.25rem;
+  --radius-control: 0.875rem;
+  --radius-btn: 0.875rem;
+  --radius-badge: 9999px;
+  --radius-glass: 1.5rem;
   --shadow-sm: var(--elevation-1);
   --shadow-md: var(--elevation-2);
   --shadow-lg: var(--elevation-3);
@@ -102,45 +106,50 @@
 
 :root,
 .light {
-  --background: #f7f5f2;
-  --foreground: #141210;
-  --muted: #ece8e3;
-  --muted-foreground: #5c5651;
+  /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme
+     layer repaints every role below and the geometry/material set on the root after hydration. */
+  --background: #fff6e5;
+  --foreground: #121010;
+  --muted: #f1e2c6;
+  --muted-foreground: #4d463f;
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #141210;
+  --popover-foreground: #121010;
   --card: #ffffff;
-  --card-foreground: #141210;
-  --border: #e3ddd4;
-  --input: #e3ddd4;
-  --primary: #ff5a3c;
-  --primary-foreground: #1a0d09;
-  --primary-soft: rgb(255 90 60 / 0.14);
-  --secondary: #ece8e3;
-  --secondary-foreground: #1c1917;
-  --accent: #e8e2d9;
-  --accent-foreground: #1c1917;
-  --destructive: #dc2626;
+  --card-foreground: #121010;
+  --border: #ecdcbc;
+  --input: #ecdcbc;
+  --primary: #c8261b;
+  --primary-foreground: #fffaf0;
+  --primary-soft: rgb(200 38 27 / 0.12);
+  --secondary: #d6c9b0;
+  --secondary-foreground: #121010;
+  --accent: #f1e2c6;
+  --accent-foreground: #121010;
+  --destructive: #c81e1e;
   --destructive-glass: #b91c1c;
-  --destructive-foreground: #fafafa;
-  --success: #16a34a;
+  --destructive-foreground: #ffffff;
+  --success: #15803d;
   --success-glass: #15803d;
-  --warning: #d97706;
+  --warning: #b45309;
   --warning-glass: #b45309;
-  /* DESIGN.md §3.3 fix: 4.41:1 on the light canvas, 4.80:1 on --surface (WCAG 2.2 needs 3:1). */
-  --ring: #78716c;
+  --ring: #121010;
   --reader-background: #faf8f5;
-  --sidebar: #f0ece6;
-  --sidebar-foreground: #141210;
-  --sidebar-border: #e3ddd4;
-  --sidebar-accent: #b5b0a9;
-  --sidebar-accent-foreground: #141210;
+  --sidebar: #ffe7c2;
+  --sidebar-foreground: #121010;
+  --sidebar-border: #ecdcbc;
+  --sidebar-accent: #bbb09a;
+  --sidebar-accent-foreground: #121010;
+  /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
+  --edge: #121010;
+  --edge-width: 3px;
 
-  /* DESIGN.md §2.1 — the four glass tiers. */
-  --glass-thin: rgb(255 255 255 / 0.55);
-  --glass-regular: rgb(255 255 255 / 0.68);
-  --glass-thick: rgb(255 255 255 / 0.82);
+  /* DESIGN.md §2.1 — the app glass tiers (the stage tier is below and never themed). Hanko Pop
+     is a flat theme, so its glass is an opaque surface; a frosted theme paints its own tint. */
+  --glass-thin: rgb(255 255 255 / 1);
+  --glass-regular: rgb(255 255 255 / 1);
+  --glass-thick: rgb(255 255 255 / 1);
   /* §2.2 — the layered-light recipe. */
   --glass-edge: rgb(255 255 255 / 0.5);
   --glass-specular: rgb(255 255 255 / 0.7);
@@ -170,7 +179,7 @@
   --glass-depth-caustic-regular: rgb(255 214 194 / 0.2);
   --glass-depth-caustic-thick: rgb(255 214 194 / 0.26);
   /* §3.2 — the only secondary text colour allowed on glass. */
-  --glass-muted-foreground: #57534e;
+  --glass-muted-foreground: #4d463f;
   /* §2.3 — the colour wash the shell's glass refracts. */
   --wash-a: #ffd6c2;
   --wash-b: #d9cffd;
@@ -178,11 +187,11 @@
   --wash-d: #ffe9b8;
   --wash-opacity: 1;
 
-  /* §2.4 — the elevation scale. */
-  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.04);
-  --elevation-2: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.08);
-  --elevation-3: 0 2px 4px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.12);
-  --elevation-4: 0 24px 64px rgb(0 0 0 / 0.22);
+  /* §2.4 — the elevation scale. Hanko Pop's steps are hard ink offsets (§2.6). */
+  --elevation-1: 2px 2px 0 #121010;
+  --elevation-2: 3px 3px 0 #121010;
+  --elevation-3: 4px 4px 0 #121010;
+  --elevation-4: 6px 6px 0 #121010;
 }
 
 /* §2.1 — the stage tier is theme-independent: the reading stage is always black. Its type
@@ -209,45 +218,168 @@
   --stage-ink: #141210;
 }
 
-.dark {
-  --background: #0c0b0a;
-  --foreground: #f5f2eb;
-  --muted: #1a1816;
-  --muted-foreground: #c1bbb7;
-  --surface: #141210;
-  --surface-raised: #1c1917;
-  --popover: #1c1917;
-  --popover-foreground: #f5f2eb;
-  --card: #141210;
-  --card-foreground: #f5f2eb;
-  --border: #2a2724;
-  --input: #2a2724;
-  --primary: #ff7a5c;
-  --primary-foreground: #1a0d09;
-  --primary-soft: rgb(255 122 92 / 0.18);
-  --secondary: #1a1816;
-  --secondary-foreground: #f5f2eb;
-  --accent: #262320;
-  --accent-foreground: #f5f2eb;
-  --destructive: #ef4444;
-  --destructive-glass: #ef4444;
-  --destructive-foreground: #fafafa;
-  --success: #22c55e;
-  --success-glass: #22c55e;
-  --warning: #f59e0b;
-  --warning-glass: #f59e0b;
-  /* DESIGN.md §3.3 fix: 7.80:1 on the dark canvas, 7.41:1 on --surface. */
-  --ring: #a8a29e;
-  --reader-background: #0c0b0a;
-  --sidebar: #161412;
-  --sidebar-foreground: #f5f2eb;
-  --sidebar-border: #2a2724;
-  --sidebar-accent: #585551;
-  --sidebar-accent-foreground: #f5f2eb;
+/* DESIGN.md §2.6 — the texture slot. The theme layer sets `data-texture` on the root to one id;
+   each id fills three decorative slots (`hero`, `canvas`, `cover`) from the theme's own ink, so
+   no image string travels through a theme definition. Textures are never under text, never on
+   the reader stage, and drop out under `prefers-contrast: more` and forced colours. Before the
+   theme layer runs, the root carries no id and paints the default theme's (Hanko Pop) burst. */
+:root {
+  --texture-hero: none;
+  --texture-hero-size: auto;
+  --texture-canvas: none;
+  --texture-canvas-size: auto;
+  --texture-cover: none;
+  --texture-cover-size: auto;
+}
 
-  --glass-thin: rgb(20 18 16 / 0.55);
-  --glass-regular: rgb(20 18 16 / 0.66);
-  --glass-thick: rgb(20 18 16 / 0.78);
+:root:not([data-texture]),
+[data-texture="burst"] {
+  --texture-hero: repeating-conic-gradient(
+    from 0deg at 50% 110%,
+    color-mix(in srgb, var(--primary) 9%, transparent) 0deg 3deg,
+    transparent 3deg 9deg
+  );
+  --texture-cover: radial-gradient(
+    color-mix(in srgb, var(--primary) 22%, transparent) 1.5px,
+    transparent 1.75px
+  );
+  --texture-cover-size: 7px 7px;
+}
+
+[data-texture="tone"] {
+  --texture-hero: radial-gradient(
+    color-mix(in srgb, var(--foreground) 18%, transparent) 1px,
+    transparent 1.25px
+  );
+  --texture-hero-size: 5px 5px;
+  --texture-canvas: radial-gradient(
+    color-mix(in srgb, var(--foreground) 8%, transparent) 1px,
+    transparent 1.25px
+  );
+  --texture-canvas-size: 6px 6px;
+  --texture-cover: radial-gradient(
+    color-mix(in srgb, var(--foreground) 28%, transparent) 1px,
+    transparent 1.25px
+  );
+  --texture-cover-size: 5px 5px;
+}
+
+[data-texture="hatch"] {
+  --texture-hero: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--foreground) 12%, transparent) 0 1px,
+    transparent 1px 6px
+  );
+  --texture-canvas: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--foreground) 5%, transparent) 0 1px,
+    transparent 1px 8px
+  );
+  --texture-cover: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--foreground) 20%, transparent) 0 1px,
+    transparent 1px 4px
+  );
+}
+
+[data-texture="sparkle"] {
+  --texture-hero: radial-gradient(
+    color-mix(in srgb, var(--primary) 35%, transparent) 1px,
+    transparent 1.5px
+  );
+  --texture-hero-size: 9px 9px;
+  --texture-cover: radial-gradient(
+    color-mix(in srgb, var(--primary) 30%, transparent) 2px,
+    transparent 2.5px
+  );
+  --texture-cover-size: 14px 14px;
+}
+
+[data-texture="scanline"] {
+  --texture-hero: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--foreground) 7%, transparent) 0 1px,
+    transparent 1px 4px
+  );
+  --texture-canvas:
+    linear-gradient(color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--foreground) 4%, transparent) 1px,
+      transparent 1px
+    );
+  --texture-canvas-size: 28px 28px;
+}
+
+[data-texture="grid"] {
+  --texture-hero:
+    linear-gradient(color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--foreground) 8%, transparent) 1px,
+      transparent 1px
+    );
+  --texture-hero-size: 24px 24px;
+  --texture-canvas:
+    linear-gradient(color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--foreground) 4%, transparent) 1px,
+      transparent 1px
+    );
+  --texture-canvas-size: 6px 6px;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root,
+  :root[data-texture] {
+    --texture-hero: none;
+    --texture-canvas: none;
+    --texture-cover: none;
+  }
+}
+
+.dark {
+  --background: #16110e;
+  --foreground: #fff3e0;
+  --muted: #2d251f;
+  --muted-foreground: #c9bca8;
+  --surface: #211a16;
+  --surface-raised: #2a221d;
+  --popover: #211a16;
+  --popover-foreground: #fff3e0;
+  --card: #211a16;
+  --card-foreground: #fff3e0;
+  --border: #3b322b;
+  --input: #3b322b;
+  --primary: #ff5a47;
+  --primary-foreground: #16110e;
+  --primary-soft: rgb(255 90 71 / 0.18);
+  --secondary: #463e36;
+  --secondary-foreground: #fff3e0;
+  --accent: #2d251f;
+  --accent-foreground: #fff3e0;
+  --destructive: #f87171;
+  --destructive-glass: #f87171;
+  --destructive-foreground: #16110e;
+  --success: #4ade80;
+  --success-glass: #4ade80;
+  --warning: #fbbf24;
+  --warning-glass: #fbbf24;
+  --ring: #a39886;
+  --reader-background: #0c0b0a;
+  --sidebar: #0d0a08;
+  --sidebar-foreground: #fff3e0;
+  --sidebar-border: #3b322b;
+  --sidebar-accent: #5f564d;
+  --sidebar-accent-foreground: #fff3e0;
+  /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
+  --edge: #a39886;
+  --edge-width: 3px;
+
+  --glass-thin: rgb(33 26 22 / 1);
+  --glass-regular: rgb(33 26 22 / 1);
+  --glass-thick: rgb(33 26 22 / 1);
   --glass-edge: rgb(255 255 255 / 0.08);
   --glass-specular: rgb(255 255 255 / 0.1);
   --glass-inner: inset 0 -1px 0 rgb(0 0 0 / 0.45);
@@ -270,17 +402,17 @@
   --glass-depth-caustic-thin: rgb(126 146 255 / 0.06);
   --glass-depth-caustic-regular: rgb(126 146 255 / 0.09);
   --glass-depth-caustic-thick: rgb(126 146 255 / 0.12);
-  --glass-muted-foreground: #d6d1ca;
+  --glass-muted-foreground: #c9bca8;
   --wash-a: #5a2b3f;
   --wash-b: #2a2f7a;
   --wash-c: #1d4a52;
   --wash-d: #5b3a1a;
   --wash-opacity: 0.95;
 
-  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03);
-  --elevation-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
-  --elevation-3: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 40px rgb(0 0 0 / 0.55);
-  --elevation-4: 0 24px 64px rgb(0 0 0 / 0.6);
+  --elevation-1: 2px 2px 0 #000000;
+  --elevation-2: 3px 3px 0 #000000;
+  --elevation-3: 4px 4px 0 #000000;
+  --elevation-4: 6px 6px 0 #000000;
 }
 
 @layer base {
@@ -578,6 +710,29 @@
 }
 
 /* Reader image smoothing off: keep scaled page art crisp instead of blurring. */
+/* DESIGN.md §2.6 — the theme's texture slots and control edge, for decorative layers and
+   boundaries only (never under text). */
+@utility texture-hero {
+  background-image: var(--texture-hero);
+  background-size: var(--texture-hero-size);
+}
+
+@utility texture-canvas {
+  background-image: var(--texture-canvas);
+  background-size: var(--texture-canvas-size);
+}
+
+@utility texture-cover {
+  background-image: var(--texture-cover);
+  background-size: var(--texture-cover-size);
+}
+
+@utility edge {
+  border-style: solid;
+  border-width: var(--edge-width);
+  border-color: var(--edge);
+}
+
 @utility image-pixelated {
   image-rendering: pixelated;
 }

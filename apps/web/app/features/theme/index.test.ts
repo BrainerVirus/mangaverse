@@ -45,7 +45,7 @@ describe('theme exports', () => {
     expect(saveThemeSettings).toBeTypeOf('function');
     expect(ThemeCustomizationPage).toBeTypeOf('function');
     expect(THEME_PRESETS.length).toBeGreaterThan(0);
-    expect(getDefaultThemeSettings()).toEqual({ themeId: 'default', dark: false });
+    expect(getDefaultThemeSettings()).toEqual({ themeId: 'hanko-pop', dark: false });
     expect(validateThemeSettings({ themeId: 'default', dark: false }).ok).toBe(true);
   });
 });
@@ -53,6 +53,13 @@ describe('theme exports', () => {
 describe('theme presets', () => {
   it('includes the required design presets', () => {
     expect(THEME_PRESET_IDS).toEqual([
+      'hanko-pop',
+      'sumi-tone',
+      'sumi-glass',
+      'gekiga',
+      'shojo-bloom',
+      'neon-yatai',
+      'mecha-draft',
       'default',
       'minimal-light',
       'minimal-dark',
@@ -66,8 +73,8 @@ describe('theme presets', () => {
     ]);
   });
 
-  it('falls back to default for unknown ids', () => {
-    expect(getThemePreset('unknown').id).toBe('default');
+  it('falls back to the default theme (Hanko Pop) for unknown ids', () => {
+    expect(getThemePreset('unknown').id).toBe('hanko-pop');
   });
 });
 
@@ -172,6 +179,7 @@ describe('fetchThemeSettings', () => {
   it('returns defaults when nothing is stored', async () => {
     const { db } = await createSqlJsHarness();
     const page = await fetchThemeSettings(db);
+    // A fresh install has no settings row; the repository reports the default theme.
     expect(page.settings).toEqual(getDefaultThemeSettings());
   });
 

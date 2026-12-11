@@ -128,11 +128,11 @@ test('Given the search field, Then it is the approved 44px pill rather than a fo
   await expect(input).toHaveCSS('border-radius', '9999px');
   await expect(input).toHaveCSS('height', '44px');
   // Autofocus is focus-visible on a text field: the ring is the neutral --ring
-  // token, never the coral accent (DESIGN.md §3/§6).
+  // token, never the primary accent (DESIGN.md §3/§6).
   const ring = await input.evaluate((element) => getComputedStyle(element).boxShadow);
-  // The default light theme paints the neutral --ring (#78716c), never coral.
-  expect(ring).toContain('rgb(120, 113, 108)');
-  expect(ring).not.toContain('rgb(255, 90, 60)');
+  // The default light theme paints the neutral --ring (#121010), never the stamp red.
+  expect(ring).toContain('rgb(18, 16, 16)');
+  expect(ring).not.toContain('rgb(200, 38, 27)');
 });
 
 test('Given the command palette and a dialog, Then both sit on 24px thick glass', async ({
@@ -157,8 +157,8 @@ test('Given the command palette and a dialog, Then both sit on 24px thick glass'
   await expect(dialog).toBeVisible();
   const surface = dialog.locator('[data-glass-tier="thick"]');
   await expect(surface).toHaveCSS('border-radius', '24px');
-  // A dialog is a foreground surface: 82% light glass, not a content card.
-  await expect(surface).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.82)');
+  // A dialog is a foreground surface: the theme's opaque thick glass, not a content card.
+  await expect(surface).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
 });
 
@@ -224,7 +224,7 @@ for (const viewport of VIEWPORTS) {
     }
 
     const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
-    await expect(continueButton).toHaveCSS('border-radius', '9999px');
+    await expect(continueButton).toHaveCSS('border-radius', '14px');
     await continueButton.click();
     await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
     await expectNoHorizontalOverflow(page, `onboarding theme at ${viewport.width}`);

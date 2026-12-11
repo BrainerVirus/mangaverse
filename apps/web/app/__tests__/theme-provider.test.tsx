@@ -140,7 +140,7 @@ describe('ThemeProvider custom definitions', () => {
       );
     });
 
-    const fallback = getBuiltInThemeDefinition('default');
+    const fallback = getBuiltInThemeDefinition('hanko-pop');
     await vi.waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--background')).toBe(
         fallback.light.seeds.background,
@@ -166,7 +166,7 @@ describe('ThemeProvider custom definitions', () => {
       );
     });
 
-    const fallback = getBuiltInThemeDefinition('default');
+    const fallback = getBuiltInThemeDefinition('hanko-pop');
     await vi.waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--background')).toBe(
         fallback.light.seeds.background,
@@ -194,7 +194,7 @@ describe('ThemeProvider custom definitions', () => {
       );
     });
 
-    const fallback = getBuiltInThemeDefinition('default');
+    const fallback = getBuiltInThemeDefinition('hanko-pop');
     await vi.waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--background')).toBe(
         fallback.light.seeds.background,
@@ -398,12 +398,12 @@ describe('ThemeProvider stored settings', () => {
 
     renderStoredProvider();
 
-    const fallback = buildThemeCssVariables({ themeId: 'default', dark: false });
+    const fallback = buildThemeCssVariables({ themeId: 'hanko-pop', dark: false });
     await vi.waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--background')).toBe(
         fallback['--background'],
       );
-      expect(localStorage.getItem('themeId')).toBe('default');
+      expect(localStorage.getItem('themeId')).toBe('hanko-pop');
     });
     expect(localStorage.getItem('dark')).toBe('false');
   });
@@ -549,10 +549,10 @@ describe('ThemeProvider stored settings', () => {
       });
       expect(mocks.applyThemeToRoot).toHaveBeenCalledWith(
         document.documentElement,
-        { themeId: 'default', dark: false },
+        { themeId: 'hanko-pop', dark: false },
         undefined,
       );
-      const fallback = buildThemeCssVariables({ themeId: 'default', dark: false });
+      const fallback = buildThemeCssVariables({ themeId: 'hanko-pop', dark: false });
       await vi.waitFor(() => {
         expect(localStorage.getItem(THEME_PAINT_SNAPSHOT_KEY)).toBe(
           serializeThemePaintSnapshot({
@@ -591,13 +591,13 @@ describe('ThemeProvider stored settings', () => {
       });
       expect(mocks.applyThemeToRoot).toHaveBeenCalledWith(
         document.documentElement,
-        { themeId: 'default', dark: false },
+        { themeId: 'hanko-pop', dark: false },
         undefined,
       );
       expect(document.querySelector('[data-theme-notice]')?.textContent).toContain(
         'Custom themes could not be loaded',
       );
-      const fallback = buildThemeCssVariables({ themeId: 'default', dark: false });
+      const fallback = buildThemeCssVariables({ themeId: 'hanko-pop', dark: false });
       await vi.waitFor(() => {
         expect(localStorage.getItem(THEME_PAINT_SNAPSHOT_KEY)).toBe(
           serializeThemePaintSnapshot({
@@ -636,7 +636,7 @@ describe('ThemeProvider stored settings', () => {
       expect(mocks.applyThemeToRoot).toHaveBeenCalledTimes(2);
     });
 
-    it('Given no saved theme, When the definitions are still loading, Then the default applies exactly once', async () => {
+    it('Given no saved theme (a fresh install), When the definitions are still loading, Then Hanko Pop in light applies exactly once with the calm reader stage', async () => {
       const resolveDefinitions = renderWithPendingDefinitions();
 
       await vi.waitFor(() => {
@@ -644,9 +644,16 @@ describe('ThemeProvider stored settings', () => {
       });
       expect(mocks.applyThemeToRoot).toHaveBeenCalledWith(
         document.documentElement,
-        { themeId: 'default', dark: false },
+        { themeId: 'hanko-pop', dark: false },
         undefined,
       );
+      const html = document.documentElement;
+      expect(html.classList.contains('light')).toBe(true);
+      expect(html.dataset.texture).toBe('burst');
+      expect(html.style.getPropertyValue('--background')).toBe('#fff6e5');
+      // DESIGN.md §7.6: the stage keeps the shell's calm canvas and no stage token is themed.
+      expect(html.style.getPropertyValue('--reader-background')).toBe('#faf8f5');
+      expect(html.style.getPropertyValue('--glass-stage')).toBe('');
 
       await act(async () => {
         resolveDefinitions([]);

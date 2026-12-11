@@ -166,7 +166,7 @@ test('Given a populated library, When the content column is narrow, Then the too
     'none',
   );
 
-  // A non-default sort activates the Filters count; the badge carries the vivid coral.
+  // A non-default sort activates the Filters count; the badge carries the theme's primary.
   await openLibraryFilters(page);
   await page.getByLabel('Sort library').click();
   await page.getByRole('option', { name: 'Title · A–Z' }).click();
@@ -174,8 +174,8 @@ test('Given a populated library, When the content column is narrow, Then the too
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
   const filterCount = page.getByLabel('1 active');
   await expect(filterCount).toBeVisible();
-  await expect(filterCount).toHaveCSS('background-color', 'rgb(255, 90, 60)');
-  await expect(filterCount).toHaveCSS('color', 'rgb(26, 13, 9)');
+  await expect(filterCount).toHaveCSS('background-color', 'rgb(200, 38, 27)');
+  await expect(filterCount).toHaveCSS('color', 'rgb(255, 250, 240)');
 
   // The heading is its own flex item: without `min-w-0`/`break-words` a 58-char
   // unbreakable title keeps its min-content width and widens the document.
@@ -306,24 +306,24 @@ test('Given full glass and reading progress, When the library renders, Then the 
   const toolbar = page.getByTestId('library-toolbar');
   await expect(toolbar).toBeVisible();
   await expect(toolbar).toHaveCSS('backdrop-filter', /blur\(20px\)/);
-  await expect(toolbar).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.68)');
+  await expect(toolbar).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 
   const unreadBadge = page
     .locator('[data-library-card]')
     .getByText(/^\d+ unread$/)
     .first();
   await expect(unreadBadge).toBeVisible();
-  await expect(unreadBadge).toHaveCSS('background-color', 'rgb(255, 90, 60)');
-  await expect(unreadBadge).toHaveCSS('color', 'rgb(26, 13, 9)');
+  await expect(unreadBadge).toHaveCSS('background-color', 'rgb(200, 38, 27)');
+  await expect(unreadBadge).toHaveCSS('color', 'rgb(255, 250, 240)');
 
   const progress = page.getByRole('progressbar', { name: /reading progress/ }).first();
   await expect(progress).toBeVisible();
-  await expect(progress).toHaveCSS('accent-color', 'rgb(255, 90, 60)');
+  await expect(progress).toHaveCSS('accent-color', 'rgb(200, 38, 27)');
   await expect(progress).toHaveCSS('height', '6px');
   const resume = page.getByRole('button', { name: /^Resume / }).first();
   await expect(resume).toBeVisible();
-  await expect(resume).toHaveCSS('border-radius', '9999px');
-  await expect(resume).toHaveCSS('background-color', 'rgb(255, 90, 60)');
+  await expect(resume).toHaveCSS('border-radius', '14px');
+  await expect(resume).toHaveCSS('background-color', 'rgb(200, 38, 27)');
 
   const main = await page.locator('main').evaluate((element) => ({
     scrollRestorationId: element.getAttribute('data-scroll-restoration-id'),

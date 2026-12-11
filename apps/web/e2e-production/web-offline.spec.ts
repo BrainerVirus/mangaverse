@@ -13,7 +13,7 @@ test.use({ ...devices['Pixel 7'], reducedMotion: 'reduce' });
 
 const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
 const PAINT_KEY = 'mangaverse.theme.paint';
-const DEFAULT_CANVAS = { dark: false, background: '#f7f5f2', foreground: '#141210' };
+const DEFAULT_CANVAS = { dark: false, background: '#fff6e5', foreground: '#121010' };
 
 interface StartupFrame {
   at: number;

@@ -1,7 +1,9 @@
 import type { ThemeDefinition, ThemeOverrides, ThemeSeeds } from '@app/shared';
 import { THEME_DEFINITION_SCHEMA_VERSION } from '@app/shared';
 
+import { LEGACY_THEME_GEOMETRY, LEGACY_THEME_MATERIAL } from './geometry.js';
 import {
+  DEFAULT_THEME_ID,
   THEME_PRESETS,
   type ThemeColorTokens,
   type ThemePresetDefinition,
@@ -45,18 +47,32 @@ function legacyOverrides(tokens: ThemeColorTokens, dark: boolean): ThemeOverride
   };
 }
 
+/**
+ * Manga themes carry their own geometry and material and derive every colour role they
+ * do not pin. Legacy presets keep their frozen overrides and paint the legacy shape.
+ */
 export function presetToThemeDefinition(preset: ThemePresetDefinition): ThemeDefinition {
+  const legacy = preset.material === undefined;
   return {
     schemaVersion: THEME_DEFINITION_SCHEMA_VERSION,
     id: preset.id,
     name: preset.name,
+    geometry: preset.geometry ?? LEGACY_THEME_GEOMETRY,
     light: {
       seeds: seedsFromTokens(preset.light),
-      overrides: { ...legacyOverrides(preset.light, false), ...preset.overrides?.light },
+      overrides: {
+        ...(legacy ? legacyOverrides(preset.light, false) : {}),
+        ...preset.overrides?.light,
+      },
+      material: preset.material?.light ?? LEGACY_THEME_MATERIAL.light,
     },
     dark: {
       seeds: seedsFromTokens(preset.dark),
-      overrides: { ...legacyOverrides(preset.dark, true), ...preset.overrides?.dark },
+      overrides: {
+        ...(legacy ? legacyOverrides(preset.dark, true) : {}),
+        ...preset.overrides?.dark,
+      },
+      material: preset.material?.dark ?? LEGACY_THEME_MATERIAL.dark,
     },
   };
 }
@@ -71,7 +87,7 @@ export function isBuiltInThemeId(value: string): value is ThemePresetId {
   return BUILT_IN_BY_ID.has(value as ThemePresetId);
 }
 
-/** Built-ins resolve from code; unknown ids fall back to the default theme. */
+/** Built-ins resolve from code; unknown ids fall back to the default theme (Hanko Pop). */
 export function getBuiltInThemeDefinition(themeId: string): ThemeDefinition {
-  return BUILT_IN_BY_ID.get(themeId as ThemePresetId) ?? BUILT_IN_BY_ID.get('default')!;
+  return BUILT_IN_BY_ID.get(themeId as ThemePresetId) ?? BUILT_IN_BY_ID.get(DEFAULT_THEME_ID)!;
 }

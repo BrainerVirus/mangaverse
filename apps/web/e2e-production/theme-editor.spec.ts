@@ -144,7 +144,9 @@ test('Given the theme gallery, When descriptions differ in length, Then the prev
   quickOnboarding,
 }) => {
   await page.goto('/theme');
-  const names = ['Minimal', 'Minimal Light', 'Minimal Dark'] as const;
+  // The first gallery row (xl: three columns) starts with the manga themes; their
+  // descriptions differ in length, which is what this alignment check needs.
+  const names = ['Hanko Pop', 'Sumi & Tone', 'Sumi Glass'] as const;
   const previews = page.locator('[data-theme-preview]');
   await expect(previews.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Select Minimal theme' })).toBeVisible();

@@ -174,7 +174,10 @@ describe('theme routes', () => {
     await renderAt('/theme');
 
     await act(async () => {
-      buttonByText(container, 'Duplicate').click();
+      // Built-in order is not the subject: the manga themes now come first.
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Duplicate Minimal theme"]')!
+        .click();
     });
 
     await vi.waitFor(() => {
@@ -231,7 +234,7 @@ describe('theme routes', () => {
     });
   });
 
-  it('Given the selected theme is open in the editor, When Delete is confirmed, Then the selection falls back to default and the gallery returns', async () => {
+  it('Given the selected theme is open in the editor, When Delete is confirmed, Then the selection falls back to the default theme and the gallery returns', async () => {
     mocks.theme.settings = { themeId: customTheme.id, dark: true };
     mocks.theme.customThemes = [customTheme];
     await renderAt('/theme/editor');
@@ -252,7 +255,10 @@ describe('theme routes', () => {
       expect(mocks.deleteThemeDefinition).toHaveBeenCalledWith({ id: 'fake-db' }, customTheme.id);
     });
     await vi.waitFor(() => {
-      expect(mocks.theme.setThemeSettings).toHaveBeenCalledWith({ themeId: 'default', dark: true });
+      expect(mocks.theme.setThemeSettings).toHaveBeenCalledWith({
+        themeId: 'hanko-pop',
+        dark: true,
+      });
     });
     await vi.waitFor(() => {
       expect(container.textContent).toContain('Built-in themes');
@@ -330,7 +336,10 @@ describe('theme routes', () => {
     });
 
     await vi.waitFor(() => {
-      expect(mocks.theme.setThemeSettings).toHaveBeenCalledWith({ themeId: 'default', dark: true });
+      expect(mocks.theme.setThemeSettings).toHaveBeenCalledWith({
+        themeId: 'hanko-pop',
+        dark: true,
+      });
     });
     await vi.waitFor(() => {
       expect(container.textContent).toContain('Built-in themes');
@@ -338,7 +347,7 @@ describe('theme routes', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('Given the selected custom theme, When Delete is confirmed, Then the selection falls back to default', async () => {
+  it('Given the selected custom theme, When Delete is confirmed, Then the selection falls back to the default theme', async () => {
     mocks.theme.settings = { themeId: customTheme.id, dark: true };
     mocks.theme.customThemes = [customTheme];
     await renderAt('/theme');
@@ -359,7 +368,10 @@ describe('theme routes', () => {
       expect(mocks.deleteThemeDefinition).toHaveBeenCalledWith({ id: 'fake-db' }, customTheme.id);
     });
     await vi.waitFor(() => {
-      expect(mocks.theme.setThemeSettings).toHaveBeenCalledWith({ themeId: 'default', dark: true });
+      expect(mocks.theme.setThemeSettings).toHaveBeenCalledWith({
+        themeId: 'hanko-pop',
+        dark: true,
+      });
     });
   });
 });

@@ -547,7 +547,8 @@ function upsertReaderPreference(db: AppDrizzleDb, payload: Payload): void {
 function upsertThemePreference(db: AppDrizzleDb, payload: Payload): void {
   const id = str(payload, 'id');
   if (id === undefined) return;
-  const presetId = str(payload, 'presetId') ?? 'default';
+  // A pulled row without a preset carries no choice, so it takes the default theme.
+  const presetId = str(payload, 'presetId') ?? 'hanko-pop';
   const dark = bool(payload, 'dark');
   const updatedAt = nullableStr(payload, 'updatedAt');
   db.insert(themePreferences)
