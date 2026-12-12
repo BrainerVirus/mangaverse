@@ -263,4 +263,41 @@ describe('MangaCard', () => {
     // would only duplicate what the platform already does.
     expect(element?.getAttribute('tabIndex')).toBeNull();
   });
+
+  it.each(['list', 'compact'] as const)(
+    'Given the %s variant, Then the unread and rating stamps sit in the text column instead of over the title',
+    (variant) => {
+      render(
+        <MangaCard
+          manga={createMockManga({ contentRating: 'suggestive' })}
+          variant={variant}
+          unreadCount={4}
+        />,
+      );
+
+      const card = screen.getByRole('button');
+      expect(card).toHaveClass('flex', 'text-start');
+      for (const stamp of [screen.getByText('4 unread'), screen.getByText('Suggestive')]) {
+        expect(stamp.className).not.toMatch(/(^| )absolute( |$)/);
+        expect(stamp.parentElement?.className).not.toMatch(/(^| )absolute( |$)/);
+      }
+    },
+  );
+
+  it('Given the grid variant, Then the unread and rating stamps share one wrapping row on the cover', () => {
+    render(
+      <MangaCard
+        manga={createMockManga({ contentRating: 'suggestive' })}
+        variant="grid"
+        unreadCount={4}
+      />,
+    );
+
+    const unread = screen.getByText('4 unread');
+    const rating = screen.getByText('Suggestive');
+    expect(unread.parentElement).toBe(rating.parentElement);
+    expect(unread.parentElement).toHaveClass('absolute', 'flex-wrap');
+    // The library lays its selection checkbox over the same corner; the row must not take the tap.
+    expect(unread.parentElement).toHaveClass('pointer-events-none');
+  });
 });
