@@ -105,21 +105,27 @@ async function closeWithEscape(trigger: HTMLElement, label: string) {
   await waitFor(() => expect(trigger).toHaveFocus());
 }
 
+/** Opens and Escape-closes each side's sheet in turn: only one modal is open at a time. */
+async function cycleSides(canvasElement: HTMLElement, sides: readonly Side[]): Promise<void> {
+  const [side, ...rest] = sides;
+  if (side === undefined) return;
+  const label = `Reader settings (${side})`;
+  const { trigger, dialog } = await openSheet(canvasElement, label);
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(dialog).toHaveAttribute('data-sheet-popup');
+  await expect(dialog).toHaveClass(`data-open:slide-in-from-${side}`);
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  await closeWithEscape(trigger, label);
+  await cycleSides(canvasElement, rest);
+}
+
 /**
  * One sheet per side. Each opens as a modal dialog with focus inside, closes on Escape, and
  * returns focus to the button that opened it.
  */
 export const Default: Story = {
   play: async ({ args, canvasElement }) => {
-    for (const side of SIDES) {
-      const label = `Reader settings (${side})`;
-      const { trigger, dialog } = await openSheet(canvasElement, label);
-      await expect(dialog).toHaveAttribute('aria-modal', 'true');
-      await expect(dialog).toHaveAttribute('data-sheet-popup');
-      await expect(dialog).toHaveClass(`data-open:slide-in-from-${side}`);
-      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-      await closeWithEscape(trigger, label);
-    }
+    await cycleSides(canvasElement, SIDES);
     // The trigger opens the controlled sheet itself; each Escape asks it to close.
     await expect(args.onOpenChange).toHaveBeenCalledTimes(SIDES.length);
     await expect(args.onOpenChange).toHaveBeenLastCalledWith(false);
