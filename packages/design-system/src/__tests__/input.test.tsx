@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Input } from '../components/ui/input.js';
@@ -176,6 +176,18 @@ describe('Input', () => {
     await user.tripleClick(screen.getByRole('textbox', { name: 'Selectable' }));
 
     expect(onSelect).toHaveBeenCalled();
+  });
+
+  it('holds back an IME-confirming Enter and forwards Enter once composition ends', () => {
+    const onKeyDown = vi.fn<(key: string) => void>();
+    render(<Input aria-label="Draft" onKeyDown={(event) => onKeyDown(event.key)} />);
+    const input = screen.getByRole('textbox', { name: 'Draft' });
+
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(onKeyDown).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onKeyDown).toHaveBeenCalledExactlyOnceWith('Enter');
   });
 });
 

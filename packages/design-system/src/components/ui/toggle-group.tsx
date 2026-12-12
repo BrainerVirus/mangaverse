@@ -1,6 +1,6 @@
 import * as React from 'react';
+import { Toggle as UiSdkToggle, ToggleGroup as UiSdkToggleGroup } from '@ui-sdk/react/toggle';
 import { cn } from '../../lib/cn.js';
-import { BehaviorToggle, BehaviorToggleGroup } from '../../behaviors/toggle-group.js';
 import { buttonSizes, buttonVariants } from './button-variants.js';
 
 export interface ToggleGroupProps<T extends string> {
@@ -36,20 +36,21 @@ export function ToggleGroup<T extends string>({
   children,
 }: ToggleGroupProps<T>) {
   return (
-    <BehaviorToggleGroup
-      label={label}
-      {...(labelId !== undefined ? { labelId } : {})}
+    <UiSdkToggleGroup
+      // The public family is single-select; a pressed item stays pressed.
+      deselectable={false}
       value={[value]}
       onValueChange={(next) => {
         const first = next[0];
-        if (first !== undefined) onChange(first);
+        if (first !== undefined) onChange(first as T);
       }}
       disabled={disabled}
       {...(orientation !== undefined ? { orientation } : {})}
+      {...(labelId !== undefined ? { 'aria-labelledby': labelId } : { 'aria-label': label })}
       className={cn('flex items-center', spacing === 'loose' ? 'gap-2' : 'gap-1', className)}
     >
       {children}
-    </BehaviorToggleGroup>
+    </UiSdkToggleGroup>
   );
 }
 
@@ -65,20 +66,25 @@ export interface ToggleGroupItemProps extends Omit<
 
 /** One button in a {@link ToggleGroup}; the group owns pressed state and focus. */
 export const ToggleGroupItem = React.forwardRef<HTMLButtonElement, ToggleGroupItemProps>(
-  function ToggleGroupItem({ value, variant, size, className, children, ...props }, ref) {
+  function ToggleGroupItem(
+    { value, variant, size, disabled, style, className, children, ...props },
+    ref,
+  ) {
     return (
-      <BehaviorToggle
+      <UiSdkToggle
         ref={ref}
         value={value}
+        {...(disabled !== undefined ? { disabled } : {})}
         className={cn(
           variant === undefined ? undefined : buttonVariants[variant],
           size === undefined ? undefined : buttonSizes[size],
           className,
         )}
+        {...(style !== undefined ? { style } : {})}
         {...props}
       >
         {children}
-      </BehaviorToggle>
+      </UiSdkToggle>
     );
   },
 );
