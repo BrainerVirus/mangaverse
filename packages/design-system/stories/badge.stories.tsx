@@ -1,0 +1,102 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ComponentProps } from 'react';
+import { expect, within } from 'storybook/test';
+import { Badge } from '../src/index.js';
+import { keysOf } from './keys-of.js';
+
+type BadgeVariant = NonNullable<ComponentProps<typeof Badge>['variant']>;
+type BadgeSize = NonNullable<ComponentProps<typeof Badge>['size']>;
+
+// Badge keeps its variants inline, so the story iterates exhaustive records: a new variant or size
+// fails the typecheck here until the story shows it.
+const VARIANTS: Record<BadgeVariant, true> = {
+  default: true,
+  outline: true,
+  secondary: true,
+  destructive: true,
+};
+const SIZES: Record<BadgeSize, true> = { default: true, meta: true };
+const variants = keysOf(VARIANTS);
+const sizes = keysOf(SIZES);
+
+const meta = {
+  title: 'Primitives/Badge',
+  component: Badge,
+  args: { children: 'Ongoing' },
+  argTypes: {
+    variant: { control: 'inline-radio', options: variants },
+    size: { control: 'inline-radio', options: sizes },
+  },
+} satisfies Meta<typeof Badge>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A publication status badge on a series card. */
+export const Default: Story = {};
+
+/** Every variant at both sizes. */
+export const Variants: Story = {
+  render: (args) => (
+    <div className="flex flex-col gap-3">
+      {sizes.map((size) => (
+        <div key={size} className="flex flex-wrap items-center gap-2">
+          {variants.map((variant) => (
+            <Badge key={variant} {...args} size={size} variant={variant}>
+              {variant} · {size}
+            </Badge>
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByText(/·/)).toHaveLength(
+      variants.length * sizes.length,
+    );
+  },
+};
+
+/** The badges the app actually shows: a count, a content flag, a failure and a language. */
+export const States: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge size="meta" variant="secondary">
+        214 items
+      </Badge>
+      <Badge variant="outline">EN</Badge>
+      <Badge variant="destructive">Source offline</Badge>
+      <Badge>New chapter</Badge>
+    </div>
+  ),
+};
+
+/** The badges under the dark token set. */
+export const Dark: Story = { ...Variants, globals: { theme: 'dark' } };
+
+/** The low-end glass profile: badges are opaque, so nothing changes. */
+export const CheapGlass: Story = { ...Variants, globals: { glass: 'cheap' } };
+
+/** Reduced transparency in the dark theme. */
+export const SolidDark: Story = { ...Variants, globals: { theme: 'dark', glass: 'solid' } };
+
+/** A row of badges in a 390px column wraps instead of overflowing. */
+export const Overflow: Story = {
+  globals: { viewport: { value: 'mobile390' } },
+  render: (args) => (
+    <div className="flex max-w-sm flex-wrap gap-2">
+      {[
+        'Action',
+        'Adventure',
+        'Slice of life',
+        'Psychological',
+        'Supernatural',
+        'Award winner',
+      ].map((genre) => (
+        <Badge key={genre} {...args} variant="outline">
+          {genre}
+        </Badge>
+      ))}
+    </div>
+  ),
+};

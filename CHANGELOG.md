@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Storybook stories for the remaining design-system components (layout, state, feedback and theme components)
 - file picker/dropzone, progress bar and meter design-system components (Storybook stories included)
 - checkbox (with indeterminate state), radio group and textarea design-system components, plus an Input story in Storybook
 - segmented one-time-code input and chip token input design-system components (Storybook stories included)
