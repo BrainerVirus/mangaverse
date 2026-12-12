@@ -225,3 +225,54 @@ test('Given a synced account, When Delete my sync data is confirmed, Then the se
   await expect(page.getByText(EMAIL)).toBeVisible();
   await expect(page.getByText('Sync stopped')).toHaveCount(0);
 });
+
+test('Given an account with a long address on a phone, When the upload preview opens, Then the dialog and its actions stay inside the screen', async ({
+  page,
+}) => {
+  const longEmail = 'a.very.long.reader.address@example-library.test';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(
+    (url) => url.hostname === SUPABASE_HOST,
+    (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS });
+      }
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/auth/v1/otp') return json(route, {});
+      if (path === '/auth/v1/verify') {
+        return json(route, {
+          access_token: 'long-access',
+          refresh_token: 'long-refresh',
+          expires_in: 3600,
+          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: longEmail },
+        });
+      }
+      if (path === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
+      return json(route, { message: 'unexpected' }, 404);
+    },
+  );
+
+  await page.goto('/?signIn=true');
+  await page.getByLabel('Email').fill(longEmail);
+  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByLabel('One-time code').fill('123456');
+  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+
+  const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  // The full address stays in the action's name even where the label truncates.
+  const upload = preview.getByRole('button', { name: `Upload to ${longEmail}` });
+  await expect(upload).toBeVisible();
+  const box = await preview.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  const overflow = await preview
+    .getByRole('button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => button.getBoundingClientRect().right > window.innerWidth)
+        .map((button) => button.textContent),
+    );
+  expect(overflow).toEqual([]);
+});
