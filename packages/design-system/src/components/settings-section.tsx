@@ -45,7 +45,7 @@ export function SettingsSection({
           onClick={() => dispatch('toggle')}
           className={cn(
             'flex w-full items-center justify-between text-left',
-            'rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            'rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
           )}
           aria-expanded={isOpen}
         >
