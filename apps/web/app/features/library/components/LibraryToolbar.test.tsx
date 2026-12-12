@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toCategoryId, toProviderId, type LibraryCategory } from '@app/shared';
 import { LibraryToolbar } from './LibraryToolbar.js';
@@ -86,15 +86,35 @@ describe('LibraryToolbar', () => {
     expect(toolbar).toHaveAttribute('data-glass-tier', 'regular');
     expect(toolbar).toHaveClass('sticky', 'top-0', 'z-10');
 
-    await user.click(screen.getByRole('button', { name: 'Compact' }));
+    const layout = screen.getByRole('radiogroup', { name: 'Library layout' });
+    expect(within(layout).getByRole('radio', { name: 'Grid' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.click(within(layout).getByRole('radio', { name: 'Compact' }));
     expect(props.onViewStateChange).toHaveBeenCalledWith({
       ...DEFAULT_LIBRARY_VIEW_STATE,
       filter: { query: 'kur' },
       layout: 'compact',
     });
     for (const name of ['Grid', 'List', 'Compact']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('pointer-coarse:min-h-11');
+      expect(within(layout).getByRole('radio', { name })).toHaveClass('pointer-coarse:min-h-11');
     }
+  });
+
+  it('Given the layout control, When arrow keys move from the checked layout, Then the next layout is chosen', async () => {
+    const user = userEvent.setup();
+    const props = renderToolbar();
+
+    const layout = screen.getByRole('radiogroup', { name: 'Library layout' });
+    const grid = within(layout).getByRole('radio', { name: 'Grid' });
+    grid.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(within(layout).getByRole('radio', { name: 'List' })).toHaveFocus();
+    expect(props.onViewStateChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_LIBRARY_VIEW_STATE,
+      layout: 'list',
+    });
   });
 
   it('counts the filters the sheet owns on the Filters button', () => {

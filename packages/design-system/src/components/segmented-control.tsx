@@ -1,6 +1,11 @@
 import * as React from 'react';
+import {
+  SegmentedControl as UiSdkSegmentedControl,
+  SegmentedControlIndicator as UiSdkSegmentedControlIndicator,
+  SegmentedControlItem as UiSdkSegmentedControlItem,
+} from '@ui-sdk/react/segmented-control';
 import { cn } from '../lib/cn.js';
-import { Button } from './ui/button.js';
+import { buttonSizes, buttonVariants } from './ui/button-variants.js';
 
 export interface SegmentedControlOption<T extends string> {
   value: T;
@@ -15,12 +20,28 @@ export interface SegmentedControlProps<T extends string> {
   options: readonly SegmentedControlOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Keeps the options focusable but stops changes. */
+  readOnly?: boolean;
+  /** Which way the options run; arrow keys on both axes move between them either way. */
+  orientation?: 'horizontal' | 'vertical';
   className?: string;
 }
 
+const INDICATOR =
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform and size only; there is no token for that property list.
+  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn bg-surface-raised shadow-sm transition-[translate,width,height] duration-200 ease-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+
+const ITEM = cn(
+  buttonVariants.ghost,
+  buttonSizes.sm,
+  'relative z-10 text-muted-foreground hover:text-foreground data-[checked]:text-foreground data-[checked]:hover:bg-transparent data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+);
+
 /**
- * A tonal single-select group: one pill trough, one pressed button per option. The pressed
- * option is a raised neutral pill, so the coral accent stays reserved for primary actions.
+ * A tonal single-select group: one pill trough, one radio per option, and a raised
+ * neutral pill that slides to the checked option, so the coral accent stays reserved
+ * for primary actions. The behavior is UI SDK's segmented control: a radio group with
+ * one tab stop and arrow keys between options.
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -28,36 +49,36 @@ export function SegmentedControl<T extends string>({
   options,
   onChange,
   disabled = false,
+  readOnly = false,
+  orientation = 'horizontal',
   className,
 }: SegmentedControlProps<T>) {
   return (
-    <fieldset
+    <UiSdkSegmentedControl<T>
       aria-label={label}
-      className={cn('inline-flex gap-0.5 rounded-badge bg-muted p-0.5', className)}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+      disabled={disabled}
+      readOnly={readOnly}
+      orientation={orientation}
+      className={cn(
+        'relative isolate inline-flex gap-0.5 rounded-badge bg-muted p-0.5 data-[orientation=vertical]:flex-col',
+        className,
+      )}
     >
-      {options.map((option) => {
-        const selected = value === option.value;
-        return (
-          <Button
-            key={option.value}
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-pressed={selected}
-            aria-label={option.label}
-            disabled={disabled}
-            className={cn(
-              'pointer-coarse:min-h-11',
-              selected
-                ? 'bg-surface-raised text-foreground shadow-sm hover:bg-surface-raised'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-            onClick={() => onChange(option.value)}
-          >
-            {option.icon ?? option.label}
-          </Button>
-        );
-      })}
-    </fieldset>
+      <UiSdkSegmentedControlIndicator aria-hidden className={INDICATOR} />
+      {options.map((option) => (
+        <UiSdkSegmentedControlItem
+          key={option.value}
+          value={option.value}
+          aria-label={option.label}
+          className={ITEM}
+        >
+          {option.icon ?? option.label}
+        </UiSdkSegmentedControlItem>
+      ))}
+    </UiSdkSegmentedControl>
   );
 }
