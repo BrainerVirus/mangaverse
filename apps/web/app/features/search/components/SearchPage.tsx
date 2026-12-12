@@ -146,7 +146,7 @@ function ProviderFilter({
 }) {
   return (
     <section aria-label="Providers" className="flex flex-wrap items-center gap-2">
-      <span className="text-sm font-medium text-muted-foreground">Providers</span>
+      <span className="type-label text-muted-foreground">Providers</span>
       <Button
         type="button"
         size="sm"
@@ -271,8 +271,10 @@ function FilterBar({
 }) {
   const patch = (next: Partial<SearchFilters>) => onChange({ ...filters, ...next });
 
+  // Two columns from the narrowest phone: five stacked fields pushed every result below the
+  // fold at 390px.
   return (
-    <section aria-label="Search filters" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section aria-label="Search filters" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <div className="grid gap-1.5">
         <Label htmlFor="search-sort">Sort</Label>
         <Select
@@ -423,60 +425,49 @@ function SaveSearchDialog({
 
 function SavedSearches({
   savedSearches,
-  canSave,
-  onSave,
   onApply,
   onDelete,
 }: {
   savedSearches: readonly SavedSearchEntry[];
-  canSave: boolean;
-  onSave: ((name: string) => void | Promise<void>) | undefined;
   onApply: ((entry: SavedSearchEntry) => void) | undefined;
   onDelete: ((id: string) => void) | undefined;
 }) {
-  // Nothing to show before a query unless there are searches to replay.
-  const canOfferSave = onSave !== undefined && canSave;
-  if (savedSearches.length === 0 && !canOfferSave) return null;
+  // Save search rides the query row; this list only appears when there is something to replay.
+  if (savedSearches.length === 0) return null;
 
   return (
-    <section aria-label="Saved searches" className="flex flex-col gap-3">
+    <section aria-label="Saved searches" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {savedSearches.length > 0 ? (
-          <>
-            <h2 className="type-label text-muted-foreground">Saved searches</h2>
-            <Badge variant="outline">{savedSearches.length}</Badge>
-          </>
-        ) : null}
-        {canOfferSave ? <SaveSearchDialog canSave={canSave} onSave={onSave} /> : null}
+        <h2 className="type-label text-muted-foreground">Saved searches</h2>
+        <Badge variant="outline">{savedSearches.length}</Badge>
       </div>
-      {savedSearches.length > 0 ? (
-        <ul className="flex flex-wrap gap-2">
-          {savedSearches.map((entry) => (
-            <li key={entry.id} className="flex items-center gap-1">
+      <ul className="flex flex-wrap gap-2">
+        {savedSearches.map((entry) => (
+          <li key={entry.id} className="flex max-w-full min-w-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-w-full min-w-0"
+              onClick={() => onApply?.(entry)}
+              disabled={onApply === undefined}
+            >
+              <span className="truncate">{entry.name}</span>
+            </Button>
+            {onDelete !== undefined ? (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                onClick={() => onApply?.(entry)}
-                disabled={onApply === undefined}
+                aria-label={`Delete saved search ${entry.name}`}
+                onClick={() => onDelete(entry.id)}
               >
-                {entry.name}
+                Delete
               </Button>
-              {onDelete !== undefined ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Delete saved search ${entry.name}`}
-                  onClick={() => onDelete(entry.id)}
-                >
-                  Delete
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+            ) : null}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -772,31 +763,34 @@ export function SearchPage({
 
   return (
     <PageContainer>
-      <section aria-label="Search" className="flex flex-col gap-6">
+      <section aria-label="Search" className="flex flex-col gap-4">
         <SearchHeading showCount={showCount} resultCount={resultCount} />
 
-        <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            shape="pill"
-            type="search"
-            ref={focusOnMount}
-            placeholder="Search manga…"
-            aria-label="Search manga"
-            data-testid="search-input"
-            value={viewState.query}
-            onChange={(event) => onViewStateChange({ ...viewState, query: event.target.value })}
-            className="h-11 pl-9"
-          />
+        {/* The query row: the field keeps at least 16rem, so on a phone Save search wraps
+            below it rather than squeezing the field. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-64 flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              shape="pill"
+              type="search"
+              ref={focusOnMount}
+              placeholder="Search manga…"
+              aria-label="Search manga"
+              data-testid="search-input"
+              value={viewState.query}
+              onChange={(event) => onViewStateChange({ ...viewState, query: event.target.value })}
+              className="h-11 pl-9"
+            />
+          </div>
+          {hasQuery ? <SaveSearchDialog canSave={hasQuery} onSave={onSaveSearch} /> : null}
         </div>
 
         <SavedSearches
           savedSearches={savedSearches}
-          canSave={hasQuery}
-          onSave={onSaveSearch}
           onApply={onApplySavedSearch}
           onDelete={onDeleteSavedSearch}
         />
@@ -872,7 +866,7 @@ function ProviderErrorNotice({
 
   return (
     <output className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-      <span>
+      <span className="min-w-0 break-words">
         {PROVIDER_ERROR_TITLE}.{' '}
         {first === undefined ? 'Provider search failed.' : failureMessageOf(first)}
       </span>
@@ -930,9 +924,9 @@ function ProviderUnavailable({
     <div role="alert">
       <ListRow tone="warning" padding="row" className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <p className="type-label text-foreground">{PROVIDER_ERROR_TITLE}</p>
-          <p className="type-meta text-muted-foreground">
+          <p className="type-meta break-words text-muted-foreground">
             {soleFailure !== undefined
               ? failureMessageOf(soleFailure)
               : `Local results found no match and ${failedStatuses.length} providers failed.`}
@@ -954,6 +948,10 @@ function ProviderUnavailable({
               Copy details
             </Button>
           ) : null}
+          {/* One failed provider keeps its check beside Retry, the way a Discover row does. */}
+          {renderCheckConnection !== undefined && soleFailure !== undefined
+            ? renderCheckConnection(soleFailure.providerId, soleFailure.label)
+            : null}
           {status === 'copied' ? <output>Copied</output> : null}
           {status === 'failed' ? <output>Couldn’t copy</output> : null}
         </div>
@@ -973,7 +971,7 @@ function ProviderUnavailable({
           ))}
         </div>
       ) : null}
-      {renderCheckConnection !== undefined ? (
+      {renderCheckConnection !== undefined && soleFailure === undefined ? (
         <div className="mt-2 flex flex-wrap justify-start gap-2">
           {failedStatuses.map((status_) => (
             <div key={status_.providerId}>
@@ -1001,14 +999,15 @@ function RecentSearches({
       </div>
       <ul className="flex flex-wrap gap-2">
         {recentSearches.slice(0, MAX_RECENT_SEARCHES).map((entry) => (
-          <li key={entry.id}>
+          <li key={entry.id} className="max-w-full min-w-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="max-w-full min-w-0"
               onClick={() => onViewStateChange({ query: entry.query })}
             >
-              {entry.query}
+              <span className="truncate">{entry.query}</span>
             </Button>
           </li>
         ))}

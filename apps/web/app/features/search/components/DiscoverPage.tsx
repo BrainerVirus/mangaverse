@@ -193,8 +193,11 @@ function DiscoverSectionPreview({
 
   return (
     <section aria-labelledby={`discover-section-${section.id}`} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`discover-section-${section.id}`} className="type-heading text-foreground">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+        <h2
+          id={`discover-section-${section.id}`}
+          className="type-heading min-w-0 break-words text-foreground"
+        >
           {section.title}
         </h2>
         {status === 'ok' ? (
@@ -222,9 +225,9 @@ function DiscoverSectionPreview({
           className="flex flex-wrap items-center gap-x-3 gap-y-2"
         >
           <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p className="type-label text-foreground">{section.title} couldn’t load</p>
-            <p className="type-meta text-muted-foreground">
+          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+            <p className="type-label break-words text-foreground">{section.title} couldn’t load</p>
+            <p className="type-meta break-words text-muted-foreground">
               {section.error?.message ?? 'This section could not load. Try again in a moment.'}
             </p>
           </div>
@@ -292,7 +295,7 @@ function DiscoverExpandedSectionView({
         <Button type="button" variant="ghost" size="sm" onClick={onBackFromSection}>
           Back to discover
         </Button>
-        <h2 className="type-heading text-foreground">{state.title}</h2>
+        <h2 className="type-heading min-w-0 break-words text-foreground">{state.title}</h2>
       </div>
       {hasInitialFailure ? (
         <ExpandedFailure
@@ -445,9 +448,9 @@ function LoadMoreFailure({
       className="flex flex-wrap items-center gap-x-3 gap-y-2"
     >
       <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <p className="type-label text-foreground">Couldn’t load more</p>
-        <p className="type-meta text-muted-foreground">{message}</p>
+        <p className="type-meta break-words text-muted-foreground">{message}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
@@ -461,11 +464,14 @@ function LoadMoreFailure({
   );
 }
 
-/** The provider tab strip and the first section: a heading row over one row of six covers. */
+/**
+ * The provider tab strip and the first section: a heading row over one row of six covers.
+ * The strip skeleton has the tab list's 44px height and the browser's gaps, so nothing jumps.
+ */
 function DiscoverLoading() {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" data-discover-loading>
-      <Skeleton className="h-9 w-full" />
+    <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
+      <Skeleton className="h-11 w-48 max-w-full" />
       <div className="flex flex-col gap-3">
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
           <Skeleton className="h-6 w-40" />
@@ -793,7 +799,7 @@ function DiscoverProviderBrowser({
   if (providers.length === 0 || activeProvider === undefined) return null;
 
   return (
-    <div ref={browserRef} className="flex flex-col gap-5">
+    <div ref={browserRef} className="flex flex-col gap-4">
       <div className="w-full overflow-x-auto">
         <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
           <TabsList aria-label="Discover providers" className="h-11">
@@ -810,7 +816,8 @@ function DiscoverProviderBrowser({
         </Tabs>
       </div>
 
-      <div role="tabpanel" className="flex flex-col gap-5">
+      {/* 24px between rails, 12px inside one: the section reads as heading + covers. */}
+      <div role="tabpanel" className="flex flex-col gap-6">
         {isExpandedView && expandedSectionState !== undefined ? (
           <DiscoverExpandedSectionView
             state={expandedSectionState}
