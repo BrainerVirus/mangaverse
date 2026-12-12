@@ -250,18 +250,12 @@ test('Given a route chunk is slow, When the router shows its pending component, 
  * the visible level-1 heading, the route outlet's effective opacity, visibility and painted
  * content, and the canvas colours. The tour then reads the frames of each navigation and fails on
  * any frame that would paint black or blank (an outlet with no painted content, hidden, or faded
- * below the enter-from opacity), the previous page under the next URL, or a canvas colour that
- * differs from the settled one.
+ * below the enter-from opacity), the previous page after the destination had painted, or a canvas
+ * colour that differs from the settled one.
  */
 
 /** The route enter starts from this opacity; nothing on screen may ever be fainter. */
 const ENTER_FROM_OPACITY = 0.85;
-/**
- * The router writes the URL before it resolves the next page, so the page being left stays on
- * screen, intact, for the frames the load takes (one on a preloaded tab, two on the detail page
- * with its loader). Those frames repeat pixels already painted; anything longer is a stale page.
- */
-const PREVIOUS_PAGE_FRAMES = 2;
 
 interface Frame {
   readonly t: number;
@@ -337,6 +331,13 @@ async function takeFrames(page: Page): Promise<Frame[]> {
 /**
  * Every problem frame of one navigation, from the first frame under the destination URL. The
  * settled (last) frame defines the destination's heading and canvas.
+ *
+ * The router commits the URL before it resolves and mounts the next page, and by design it keeps
+ * the page being left on screen until then (`defaultPendingMs`, 1 s; the detail route's loader may
+ * also wait up to 400 ms for its data). Those frames repeat pixels already painted, at full
+ * opacity, so they are not a flash, and how many there are depends on the machine, not the page:
+ * the paint invariant starts at the first frame that paints the destination. From that frame on,
+ * the previous page may never appear again, and the destination must paint at all.
  */
 function badFrames(
   frames: readonly Frame[],
@@ -348,14 +349,28 @@ function badFrames(
   if (at === -1) return [`never reached ${to}`];
   const settled = frames.at(-1)!;
   const problems: string[] = [];
-  let previousFrames = 0;
-  for (const frame of frames.slice(at)) {
+  // The first frame under `to` that paints the destination's own page. The reader paints no
+  // heading (its page number is the proof), so a leg with no settled heading has no such marker.
+  const paintedAt = frames.findIndex(
+    (frame, index) => index >= at && frame.heading !== null && frame.heading === settled.heading,
+  );
+  if (settled.heading !== null && paintedAt === -1) {
+    problems.push(`${to} never painted "${settled.heading}"`);
+  }
+  for (let index = at; index < frames.length; index += 1) {
+    const frame = frames[index]!;
     const why: string[] = [];
-    const showsPrevious =
+    // A page left on screen before the destination paints is the router's hand-over; the same
+    // page coming back after the destination painted is a flash of stale content.
+    const showsStalePrevious =
+      paintedAt !== -1 &&
+      index > paintedAt &&
       previousHeading !== null &&
       frame.heading !== settled.heading &&
       frame.heading === previousHeading;
-    if (showsPrevious) previousFrames += 1;
+    if (showsStalePrevious) {
+      why.push(`previous page "${previousHeading}" back after ${to} painted`);
+    }
     if (!frame.outlet) why.push('no outlet');
     else if (frame.text === 0 && frame.media === 0) why.push('blank outlet');
     if (frame.visibility === 'hidden') why.push('hidden');
@@ -363,9 +378,6 @@ function badFrames(
     // Reduced motion: the page is drawn at its final place at once, never mid-slide.
     if (still && frame.transform !== 'none') why.push(`transform ${frame.transform}`);
     if (frame.canvas !== settled.canvas) why.push(`canvas ${frame.canvas}`);
-    if (showsPrevious && previousFrames > PREVIOUS_PAGE_FRAMES) {
-      why.push(`previous page "${previousHeading}" under ${to} (frame ${previousFrames})`);
-    }
     if (why.length > 0) {
       const state = `heading=${frame.heading} text=${frame.text} pending=${frame.pending} dom=${frame.dom}`;
       problems.push(`${frame.t}ms ${frame.path}: ${why.join(', ')} (${state})`);
