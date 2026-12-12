@@ -953,6 +953,51 @@
         "licensePath": "License.md",
         "provenance": "local"
       }
+    },
+    {
+      "name": "otp-input",
+      "title": "OTP Input",
+      "description": "Segmented one-time-code input with paste, autofill and per-slot editing.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/otp-input.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "9d5be802",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/9d5be802/packages/design-system/src/components/ui/otp-input.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
+    },
+    {
+      "name": "token-input",
+      "title": "Token Input",
+      "description": "Chip-based multi-value field with paste splitting, per-token remove and rejected-fragment announcements.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/token-input.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "9d5be802",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/9d5be802/packages/design-system/src/components/ui/token-input.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react",
+        "lucide-react"
+      ]
     }
   ]
 }
