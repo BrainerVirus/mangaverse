@@ -1,15 +1,17 @@
 import { mkdirSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { test } from './helpers.js';
+import { seedLibrary, test } from './helpers.js';
 
 /**
  * Regression proof for the select popup fix: a popper list must be bounded by
  * the space left in the viewport and scroll inside that bound, instead of being
  * clipped to the trigger height by `select-anchor-size` + `overflow-hidden`.
  *
- * The Locale select on `/settings/app` has five options (168px of content),
- * enough for a 180px viewport to overflow; the last option ("Japanese") must
- * still be reachable, selectable, and keep the trigger width.
+ * The Sort select on `/library` has eleven options, enough for a 180px
+ * viewport to overflow; the last option ("Provider · A–Z") must still be
+ * reachable, selectable, and keep the trigger width. (The Locale select this
+ * spec used to borrow has three supported catalogs since the Lingui
+ * foundation, too few to overflow.)
  */
 const auditDir = process.env.SCROLLBAR_AUDIT_DIR;
 
@@ -23,17 +25,21 @@ test.describe('select popup', () => {
   test('Given a short viewport, Then the long option list scrolls inside the popup and the last option stays selectable', async ({
     page,
     quickOnboarding,
+    mockMangaDex,
   }, testInfo) => {
+    // The sort select only renders with a non-empty library.
+    await seedLibrary(page, 1);
     await page.setViewportSize({ width: 900, height: 180 });
-    await page.goto('/settings/app');
-    await expect(page.getByRole('heading', { name: 'App settings' })).toBeVisible({
+    await page.goto('/library');
+    await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible({
       timeout: 20_000,
     });
 
-    const trigger = page.getByRole('combobox', { name: 'Locale' });
-    // Centre the trigger so the popup has less than the 168px content height
+    await page.getByRole('button', { name: 'Filters' }).click();
+    const trigger = page.getByRole('combobox', { name: 'Sort library' });
+    // Centre the trigger so the popup has far less than its content height
     // left below it even if the page is scrolled to its end; Playwright's
-    // default minimal scroll can leave enough room for all five options and
+    // default minimal scroll can leave enough room for all options and
     // hide the regression.
     await trigger.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     const triggerBox = await trigger.boundingBox();
@@ -133,7 +139,7 @@ test.describe('select popup', () => {
     // Keyboard navigation still reaches and selects the last option.
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    await expect(trigger).toHaveText(/Japanese/);
+    await expect(trigger).toHaveText(/Provider · A–Z/);
 
     await testInfo.attach('select-popup-scroll.json', {
       body: JSON.stringify({ metrics, scrollState }, null, 2),
