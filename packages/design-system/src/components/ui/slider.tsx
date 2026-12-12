@@ -1,7 +1,5 @@
 import { cn } from '@design-system/lib/cn.js';
-// oxlint-disable-next-line no-restricted-imports -- Merged adapter (design-wave2); the boundary rule moves off behaviors/ in a later slice.
 import { Field, FieldLabel } from '@ui-sdk/react/field';
-// oxlint-disable-next-line no-restricted-imports -- Merged adapter (design-wave2); the boundary rule moves off behaviors/ in a later slice.
 import {
   Slider as UiSdkSlider,
   SliderControl,
@@ -64,7 +62,7 @@ function SliderLabelRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <FieldLabel className="type-label data-disabled:cursor-not-allowed data-disabled:opacity-70">
+      <FieldLabel className="type-label data-[disabled]:cursor-not-allowed data-[disabled]:opacity-70">
         {accessibleLabel === label ? (
           label
         ) : (
@@ -196,7 +194,7 @@ export function Slider({
           format={format}
           valueTone={valueTone}
         />
-        <SliderControl className="flex min-h-6 cursor-pointer items-center data-disabled:cursor-not-allowed data-disabled:opacity-50">
+        <SliderControl className="flex min-h-6 cursor-pointer items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50">
           <SliderTrack className="slider-track">
             <SliderIndicator className="pointer-events-none rounded-badge bg-ring" />
             <SliderThumb

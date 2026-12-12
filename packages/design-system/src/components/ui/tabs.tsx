@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { cn } from '@design-system/lib/cn.js';
-// oxlint-disable-next-line no-restricted-imports -- Merged adapter (design-wave2); the boundary rule moves off behaviors/ in a later slice.
 import {
   Tabs as UiSdkTabs,
   TabsIndicator as UiSdkTabsIndicator,
@@ -227,7 +226,7 @@ Tabs.displayName = 'Tabs';
 
 const INDICATOR =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform and width only; there is no token for that property list.
-  'pointer-events-none absolute inset-y-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-control bg-background shadow-sm transition-[translate,width] duration-200 ease-out motion-reduce:transition-none not-data-visible:invisible data-[activation-direction=none]:transition-none';
+  'pointer-events-none absolute inset-y-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-control bg-background shadow-sm transition-[translate,width] duration-200 ease-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
   // `activateOnFocus` is read by `Tabs`; it is not a DOM attribute.
@@ -255,7 +254,7 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, Omit<BehaviorTabsTabProp
     <BehaviorTabsTab
       ref={ref}
       className={cn(
-        'relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-control px-3 py-1.5 type-label ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-disabled:pointer-events-none data-disabled:opacity-50 data-[selected]:text-foreground',
+        'relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-control px-3 py-1.5 type-label ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[selected]:text-foreground',
         className,
       )}
       {...props}
