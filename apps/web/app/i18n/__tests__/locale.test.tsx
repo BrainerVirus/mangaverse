@@ -1,0 +1,160 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { settingsQueryKeys } from '@/features/settings/query-keys';
+import { LocaleBridge } from '../LocaleBridge.js';
+import { getDefaultAppSettings, getDefaultReaderSettings } from '@app/shared';
+import { AppSettingsPage } from '@/features/settings/components/AppSettingsPage';
+import { OnboardingPage } from '@/features/onboarding/components/OnboardingPage';
+import { getDefaultOnboardingState } from '@/features/onboarding/onboarding-state';
+import { getDefaultThemeSettings } from '@/features/theme';
+import { SignInForm } from '@/features/sync/components/SignInForm';
+import { SyncStatusPanel } from '@/features/sync/components/SyncStatusPanel';
+import { EMPTY_SYNC_OVERVIEW } from '@/features/sync/status';
+import { formatters } from '../formatters.js';
+import { cookieLocale, direction, LOCALE_COOKIE, resolveLocale } from '../locale.js';
+import { activateLocale, followLocale } from '../runtime.js';
+
+vi.mock('@/providers/local-db-provider', () => ({
+  useLocalDb: () => null,
+  useLocalDbStatus: () => 'loading',
+}));
+
+afterEach(async () => {
+  cleanup();
+  vi.restoreAllMocks();
+  await activateLocale('en');
+});
+
+it('negotiates regional preferences and preserves the explicit fallback boundary', () => {
+  expect(resolveLocale('system', ['ja', 'es-MX', 'en'])).toBe('es');
+  expect(resolveLocale('system', [])).toBe('en');
+  expect(resolveLocale('es-419', ['en'])).toBe('es');
+  expect(resolveLocale('zh-Hans', ['es'])).toBe('en');
+  expect(cookieLocale('es')).toBe('es');
+  expect(cookieLocale('ar')).toBe('en');
+  expect(direction('ar-EG')).toBe('rtl');
+});
+
+it('follows browser changes only while system is selected', async () => {
+  const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-ES']);
+  const stop = followLocale('system');
+  await waitFor(() => expect(document.documentElement.lang).toBe('es'));
+  expect(document.cookie).toContain(`${LOCALE_COOKIE}=es`);
+  languages.mockReturnValue(['en']);
+  window.dispatchEvent(new Event('languagechange'));
+  await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+  stop();
+  const end = followLocale('es');
+  await waitFor(() => expect(document.documentElement.lang).toBe('es'));
+  window.dispatchEvent(new Event('languagechange'));
+  await Promise.resolve();
+  expect(document.documentElement.lang).toBe('es');
+  end();
+});
+
+it('formats with the active catalog and orders titles numerically', async () => {
+  await activateLocale('es');
+  const f = formatters();
+  expect(formatters()).toBe(f);
+  expect(f.date.format(new Date(2026, 0, 2))).toContain('ene');
+  expect(f.number.format(1.5)).toBe('1,5');
+  expect(f.relative.format(-2, 'day')).toBe('hace 2 días');
+  expect(f.list.format(['A', 'B'])).toBe('A y B');
+  expect(f.plural.select(1)).toBe('one');
+  expect(['Tomo 10', 'Tomo 2'].sort(f.collator.compare)).toEqual(['Tomo 2', 'Tomo 10']);
+  expect(f.collator.compare('ñ', 'nz')).toBeGreaterThan(0);
+});
+
+it('switches pilot messages in place while retaining a pending code and its error', async () => {
+  const noop = vi.fn<() => void>();
+  const user = userEvent.setup();
+  const client = new QueryClient();
+  const settings = { ...getDefaultAppSettings(), locale: 'ja' };
+  render(
+    <QueryClientProvider client={client}>
+      <LocaleBridge initial="en" />
+      <AppSettingsPage
+        settings={settings}
+        isLoading={false}
+        isError={false}
+        onChange={(next) => client.setQueryData(settingsQueryKeys.app(), { settings: next })}
+      />
+      <SignInForm
+        codeSent
+        error="That code is not valid or has expired. Request a new code."
+        isRequesting={false}
+        isSubmitting={false}
+        onRequestCode={noop}
+        onSubmit={noop}
+        onEditEmail={noop}
+      />
+      <SyncStatusPanel
+        overview={{ ...EMPTY_SYNC_OVERVIEW, pending: 2 }}
+        syncMessage={null}
+        syncFailed={false}
+        isSyncing={false}
+        isUploadingAgain={false}
+        onSyncNow={noop}
+        onSignOut={noop}
+        onDelete={noop}
+        onRemove={noop}
+        onUploadAgain={noop}
+      />
+    </QueryClientProvider>,
+  );
+  const field = screen.getByLabelText('One-time code');
+  fireEvent.change(field, { target: { value: '123' } });
+  expect(screen.getByText('2 changes waiting')).toBeVisible();
+  const trigger = screen.getByRole('combobox', { name: 'Locale' });
+  expect(trigger).toHaveTextContent('ja (using English)');
+  await user.click(trigger);
+  await user.click(await screen.findByRole('option', { name: 'Spanish' }));
+  expect(await screen.findByLabelText('Código de un solo uso')).toBe(field);
+  expect(field).toHaveValue('123');
+  expect(screen.getByRole('alert')).toHaveTextContent('ha caducado');
+  expect(screen.getByText('2 cambios pendientes')).toBeVisible();
+  expect(screen.getByText('Ajustes de la aplicación')).toBeVisible();
+  await act(() => activateLocale('en-XA'));
+  expect(document.documentElement.lang).toBe('en-XA');
+  expect(document.querySelector('label[for="sync-otp-code"]')?.textContent.length).toBeGreaterThan(
+    'One-time code'.length,
+  );
+});
+
+it('localizes the onboarding language step and switches it in place', async () => {
+  const noop = vi.fn<() => void>();
+  const user = userEvent.setup();
+  const client = new QueryClient();
+  const state = { ...getDefaultOnboardingState(), currentStep: 'preferences' as const };
+  render(
+    <QueryClientProvider client={client}>
+      <LocaleBridge initial="en" />
+      <OnboardingPage
+        state={state}
+        themeSettings={getDefaultThemeSettings()}
+        appSettings={getDefaultAppSettings()}
+        readerSettings={getDefaultReaderSettings()}
+        isLoading={false}
+        isError={false}
+        onThemeChange={noop}
+        onAppSettingsChange={(next) =>
+          client.setQueryData(settingsQueryKeys.app(), { settings: next })
+        }
+        onReaderSettingsChange={noop}
+        onSkip={noop}
+        onBack={noop}
+        onNext={noop}
+        onInstallProvider={noop}
+        onFinish={noop}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('heading', { name: 'Language and content' })).toBeVisible();
+  const trigger = screen.getByRole('combobox', { name: 'App language' });
+  await user.click(trigger);
+  await user.click(await screen.findByRole('option', { name: 'Spanish' }));
+  expect(await screen.findByRole('heading', { name: 'Idioma y contenido' })).toBeVisible();
+  expect(screen.getByText('Permitir contenido explícito')).toBeVisible();
+});

@@ -101,12 +101,18 @@ export interface LibraryCategory {
   readonly updatedAt?: string;
 }
 
+export const defaultLibraryCollator = new Intl.Collator('en', { numeric: true });
+
 /** Pinned categories first, then the stored order, then the name. */
-export function compareLibraryCategories(a: LibraryCategory, b: LibraryCategory): number {
+export function compareLibraryCategories(
+  a: LibraryCategory,
+  b: LibraryCategory,
+  collator = defaultLibraryCollator,
+): number {
   if (a.pinned !== b.pinned) return a.pinned === true ? -1 : 1;
   const order = (a.sortIndex ?? 0) - (b.sortIndex ?? 0);
   if (order !== 0) return order;
-  return a.name.localeCompare(b.name);
+  return collator.compare(a.name, b.name);
 }
 
 export interface LibraryEntry {

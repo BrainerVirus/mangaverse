@@ -1,0 +1,29 @@
+import { compareLibraryCategories, type LibraryCategory } from '@app/shared';
+import { activeLocale } from './runtime.js';
+
+function createFormatters(locale: string) {
+  return {
+    date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
+    timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    number: new Intl.NumberFormat(locale),
+    relative: new Intl.RelativeTimeFormat(locale),
+    list: new Intl.ListFormat(locale),
+    collator: new Intl.Collator(locale, { numeric: true }),
+    plural: new Intl.PluralRules(locale),
+  };
+}
+
+const cache = new Map<string, ReturnType<typeof createFormatters>>();
+
+export function formatters(locale = activeLocale()) {
+  const cached = cache.get(locale);
+  if (cached) return cached;
+  const next = createFormatters(locale);
+  cache.set(locale, next);
+  return next;
+}
+
+// The data host sorts deterministically. Apply the window's locale after IPC.
+export function compareCategories(a: LibraryCategory, b: LibraryCategory) {
+  return compareLibraryCategories(a, b, formatters().collator);
+}

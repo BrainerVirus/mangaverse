@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- app language following your system or a chosen language (English and Spanish in this release), with dates, numbers and lists formatted for your locale
 - Storybook stories for the remaining design-system components (layout, state, feedback and theme components)
 - file picker/dropzone, progress bar and meter design-system components (Storybook stories included)
 - checkbox (with indeterminate state), radio group and textarea design-system components, plus an Input story in Storybook

@@ -1,3 +1,5 @@
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { SettingsSection, useStateReducer } from '@app/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
@@ -31,8 +33,6 @@ export interface SyncSettingsSectionProps {
 
 type ConfirmAction = 'delete' | 'remove';
 
-const SECTION_DESCRIPTION = 'Optional. Copy library metadata and reading progress between devices.';
-
 /** The first sign-in step that failed, as the one line the form shows under its fields. */
 function signInErrorMessage(
   request: RequestCodeResult | undefined,
@@ -55,8 +55,16 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
 }
 
 function UnavailableSection({ message }: { readonly message: string }) {
+  const { t } = useLingui();
+
   return (
-    <SettingsSection title="Sync" description={SECTION_DESCRIPTION}>
+    <SettingsSection
+      title={t({ id: 'sync.title', message: `Sync` })}
+      description={t({
+        id: 'sync.description',
+        message: `Optional. Copy library metadata and reading progress between devices.`,
+      })}
+    >
       <p className="type-body text-muted-foreground">{message}</p>
     </SettingsSection>
   );
@@ -67,7 +75,17 @@ function UnavailableSection({ message }: { readonly message: string }) {
  * sign-out. A build without Supabase, or a window on the desktop data host, explains
  * itself instead of offering controls it cannot honor.
  */
-export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
+export function SyncSettingsSection(props: SyncSettingsSectionProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSyncSettingsSection {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
+  const { t } = useLingui();
+
   const config = readSyncConfig();
   const queryClient = useQueryClient();
   const [confirm, dispatchConfirm] = useStateReducer(
@@ -132,25 +150,49 @@ export function SyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
 
   if (config === null) {
     return (
-      <UnavailableSection message="Sync isn’t configured in this build. MangaVerse works fully offline and without an account." />
+      <UnavailableSection
+        message={t({
+          id: 'sync.notConfigured',
+          message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
+        })}
+      />
     );
   }
   if (!dbReady || db === null) {
-    return <UnavailableSection message="Sync status loads with your library." />;
+    return (
+      <UnavailableSection
+        message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
+      />
+    );
   }
   if (overviewQuery.isLoading) {
-    return <UnavailableSection message="Sync status loads with your library." />;
+    return (
+      <UnavailableSection
+        message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
+      />
+    );
   }
   if (!overview.available) {
     return (
-      <UnavailableSection message="Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected." />
+      <UnavailableSection
+        message={t({
+          id: 'sync.unavailable',
+          message: `Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected.`,
+        })}
+      />
     );
   }
 
   const pending = startMutation.data?.kind === 'ready' ? startMutation.data.pending : null;
 
   return (
-    <SettingsSection title="Sync" description={SECTION_DESCRIPTION}>
+    <SettingsSection
+      title={t({ id: 'sync.title', message: `Sync` })}
+      description={t({
+        id: 'sync.description',
+        message: `Optional. Copy library metadata and reading progress between devices.`,
+      })}
+    >
       {overview.signedIn ? (
         <SyncStatusPanel
           overview={overview}

@@ -1,7 +1,4 @@
-const TIMESTAMP_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
+import { formatters } from '@/i18n/formatters';
 
 /**
  * Backup metadata stores an ISO string; the page shows a local, human date
@@ -11,5 +8,5 @@ const TIMESTAMP_FORMAT = new Intl.DateTimeFormat(undefined, {
  */
 export function formatBackupTimestamp(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : TIMESTAMP_FORMAT.format(date);
+  return Number.isNaN(date.getTime()) ? value : formatters().timestamp.format(date);
 }

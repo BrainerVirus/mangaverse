@@ -31,6 +31,6 @@ export {
   SyncSettingsSection,
   type SyncSettingsSectionProps,
 } from './components/SyncSettingsSection.js';
-export { formatLastSync, pendingLabel, uploadRows, type UploadRow } from './format.js';
+export { formatLastSync, uploadRows, type UploadRow } from './format.js';
 export { syncQueryKeys } from './query-keys.js';
 export { EMPTY_SYNC_OVERVIEW, loadSyncOverview, type SyncOverview } from './status.js';

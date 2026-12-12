@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import type { PlatformUpdateState } from '@app/platform';
 
 export interface UpdateDescription {
@@ -10,16 +11,11 @@ export function updateChannel(version: string): 'Nightly' | 'Stable' {
   return version.includes('-nightly') ? 'Nightly' : 'Stable';
 }
 
-const LAST_CHECKED_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
 export function formatLastChecked(iso: string | null): string {
   if (iso === null) return 'Not checked yet';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Not checked yet';
-  return LAST_CHECKED_FORMAT.format(date);
+  return formatters().timestamp.format(date);
 }
 
 /** One plain sentence for the state, plus the detail that changes often (kept out of the live region). */

@@ -1,3 +1,4 @@
+import { compareCategories } from '@/i18n/formatters';
 import { useId, useState } from 'react';
 import {
   Badge,
@@ -20,7 +21,7 @@ import {
 } from '@app/design-system';
 import { ArrowRightLeft, CheckSquare, Heart, HeartOff, ListChecks, Tags } from 'lucide-react';
 import type { CategoryId, LibraryCategory, LibraryEntryId, LibraryStatus } from '@app/shared';
-import { compareLibraryCategories } from '@app/shared';
+
 import type { LibraryOrganizationAction } from '../types.js';
 
 const STATUS_OPTIONS: { value: LibraryStatus; label: string }[] = [
@@ -84,7 +85,7 @@ export function BulkEditBar({
   const categoryIdPrefix = useId();
 
   const selectedCount = selectedEntryIds.length;
-  const orderedCategories = [...categories].sort(compareLibraryCategories);
+  const orderedCategories = [...categories].sort(compareCategories);
   const selectedCategoryIds = new Set(categoryIds);
   // A partial selection reads as mixed; pressing it still runs the page's select-all toggle.
   const selectAllState: CheckedState = allVisibleSelected

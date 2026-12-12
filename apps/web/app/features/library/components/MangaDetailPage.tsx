@@ -1,3 +1,5 @@
+import { compareCategories } from '@/i18n/formatters';
+import { formatters } from '@/i18n/formatters';
 import { useId, useState, type ReactNode } from 'react';
 import {
   Badge,
@@ -22,7 +24,6 @@ import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { getDefaultProviderId, useCoverObjectUrl } from '@app/cache';
 import {
   LIBRARY_STATUS_OPTIONS,
-  compareLibraryCategories,
   getMangaCoverUrl,
   libraryStatusLabel,
   mangaStatusLabel,
@@ -135,11 +136,9 @@ export interface MangaDetailPageProps {
   onUnmerge?: (mappingId: ProviderMappingId) => Promise<void>;
 }
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
 function formatDate(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : dateFormatter.format(date);
+  return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
 }
 
 function formatPeople(names: readonly { name: string }[]): string | undefined {
@@ -236,7 +235,7 @@ function CategoryEditor({
   onChange,
 }: CategoryEditorProps) {
   const [error, setError] = useState<string | undefined>();
-  const ordered = [...categories].sort(compareLibraryCategories);
+  const ordered = [...categories].sort(compareCategories);
   const selectedSet = new Set(selectedCategoryIds);
   if (ordered.length === 0) return null;
 

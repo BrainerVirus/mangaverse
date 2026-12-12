@@ -133,7 +133,7 @@ describe('app settings', () => {
   it('accepts system and regional locales but rejects malformed ones', () => {
     const base = getDefaultAppSettings();
 
-    for (const locale of ['system', 'en', 'pt-BR']) {
+    for (const locale of ['system', 'en', 'pt-BR', 'zh-Hans', 'es-419', 'sr-Latn-RS']) {
       expect(validateAppSettings({ ...base, locale }).ok).toBe(true);
     }
     for (const locale of ['english', 'pt-br', 'EN']) {

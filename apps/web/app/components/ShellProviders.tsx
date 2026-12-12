@@ -10,6 +10,7 @@ import { DownloadsProvider } from '../features/downloads/index.js';
 import { PlatformProvider, usePlatform } from '../providers/platform-provider.js';
 import { ThemeProvider } from '../providers/theme-provider.js';
 import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';
+import { LocaleBridge } from '../i18n/LocaleBridge.js';
 import { ShellAppearanceBridge } from '../providers/shell-appearance-bridge.js';
 import { LocalDataPrefetch } from './LocalDataPrefetch.js';
 import { OnboardingGate } from './OnboardingGate.js';
@@ -68,6 +69,7 @@ function DeferredOverlays() {
 }
 
 interface ShellProvidersProps {
+  initialLocale?: string;
   children: ReactNode;
   detectFn?: (() => PlatformCapabilities) | undefined;
   /** Server-read routing hint; `null` means first visit or unreadable cookies. */
@@ -146,6 +148,7 @@ function ShellRoutes({
 }
 
 export function ShellProviders({
+  initialLocale = 'system',
   children,
   detectFn,
   initialOnboardingCookie = null,
@@ -159,6 +162,7 @@ export function ShellProviders({
               <ThemeProvider>
                 <ShellAppearanceBridge />
                 <ThemeSettingsBridge />
+                <LocaleBridge initial={initialLocale} />
                 <LocalDataPrefetch />
                 <Toaster />
                 <ShellRoutes initialOnboardingCookie={initialOnboardingCookie}>

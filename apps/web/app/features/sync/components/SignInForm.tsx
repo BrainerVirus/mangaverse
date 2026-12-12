@@ -1,3 +1,5 @@
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { Button, Input, Label, OTPInput, useStateReducer } from '@app/design-system';
 
 /** The email carries a 6-digit code; anything shorter cannot be verified. */
@@ -62,7 +64,15 @@ function formReducer(state: FormState, event: FormEvent): FormState {
  * deliberately neutral ("if that email has an account"), so the form cannot be used to
  * find out whether a given address is provisioned.
  */
-export function SignInForm({
+export function SignInForm(props: SignInFormProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSignInForm {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSignInForm({
   isRequesting,
   isSubmitting,
   codeSent,
@@ -71,7 +81,59 @@ export function SignInForm({
   onSubmit,
   onEditEmail,
 }: SignInFormProps) {
+  const { t } = useLingui();
+
+  // The current sync IPC contract returns only a message. Keep unknown failures intact.
+  function translateError(message: string) {
+    switch (message) {
+      case 'Enter your email address.':
+        return t({ id: 'signin.emailRequired', message: `Enter your email address.` });
+      case 'Could not reach the sync service. Check your connection.':
+        return t({
+          id: 'signin.unreachable',
+          message: `Could not reach the sync service. Check your connection.`,
+        });
+      case 'Too many sign-in emails were requested. Wait up to an hour and try again.':
+        return t({
+          id: 'signin.emailLimit',
+          message: `Too many sign-in emails were requested. Wait up to an hour and try again.`,
+        });
+      case 'Too many attempts. Wait a moment and try again.':
+        return t({
+          id: 'signin.attempts',
+          message: `Too many attempts. Wait a moment and try again.`,
+        });
+      case 'That code is not valid or has expired. Request a new code.':
+        return t({
+          id: 'signin.expired',
+          message: `That code is not valid or has expired. Request a new code.`,
+        });
+      case 'Enter your email and the code you were sent.':
+        return t({
+          id: 'signin.required',
+          message: `Enter your email and the code you were sent.`,
+        });
+      case 'The sync service returned an unexpected sign-in response.':
+        return t({
+          id: 'signin.unexpected',
+          message: `The sync service returned an unexpected sign-in response.`,
+        });
+      case 'This account is not set up for sync. Ask the project owner to provision it.':
+        return t({
+          id: 'signin.provision',
+          message: `This account is not set up for sync. Ask the project owner to provision it.`,
+        });
+    }
+    const status = /^(?:Could not send a code|Sign-in failed) \(HTTP (\d{3})\)\.$/.exec(
+      message,
+    )?.[1];
+    if (!status) return message;
+    return message.startsWith('Sign-in')
+      ? t({ id: 'signin.failed', message: `Sign-in failed (HTTP ${status}).` })
+      : t({ id: 'signin.sendFailed', message: `Could not send a code (HTTP ${status}).` });
+  }
   const [form, dispatch] = useStateReducer(formReducer, { email: '', code: '' });
+  const email = form.email.trim();
   const busy = isRequesting || isSubmitting;
   const { blocked, run } = useSingleFlight(busy);
   const tryRequestCode = () =>
@@ -99,17 +161,22 @@ export function SignInForm({
       }}
     >
       <p className="type-body text-muted-foreground">
-        Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public
-        sign-up.
+        {t({
+          id: 'signin.intro',
+          message: `Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public sign-up.`,
+        })}
       </p>
 
       {codeSent ? (
         <output className="text-sm text-muted-foreground">
-          If that email has an account, a one-time code is on its way to {form.email.trim()}.
+          {t({
+            id: 'signin.sent',
+            message: `If that email has an account, a one-time code is on its way to ${email}.`,
+          })}
         </output>
       ) : (
         <div className="grid gap-2">
-          <Label htmlFor="sync-email">Email</Label>
+          <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
           <Input
             id="sync-email"
             type="email"
@@ -123,7 +190,9 @@ export function SignInForm({
 
       {codeSent ? (
         <div className="grid gap-2">
-          <Label htmlFor="sync-otp-code">One-time code</Label>
+          <Label htmlFor="sync-otp-code">
+            {t({ id: 'signin.code', message: `One-time code` })}
+          </Label>
           <OTPInput
             id="sync-otp-code"
             name="code"
@@ -136,15 +205,17 @@ export function SignInForm({
             onValueChange={(value) => dispatch({ type: 'code', value })}
           />
           <p className="text-sm text-muted-foreground">
-            Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays
-            local until you choose what to upload.
+            {t({
+              id: 'signin.instructions',
+              message: `Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload.`,
+            })}
           </p>
         </div>
       ) : null}
 
       {error !== null ? (
         <p id="sync-otp-error" className="text-sm text-destructive" role="alert">
-          {error}
+          {translateError(error)}
         </p>
       ) : null}
 
@@ -152,18 +223,24 @@ export function SignInForm({
         {codeSent ? (
           <>
             <Button type="submit" disabled={!canVerify}>
-              {isSubmitting ? 'Verifying…' : 'Verify code'}
+              {isSubmitting
+                ? t({ id: 'signin.verifying', message: `Verifying…` })
+                : t({ id: 'signin.verify', message: `Verify code` })}
             </Button>
             <Button type="button" variant="link" disabled={!canSend} onClick={tryRequestCode}>
-              {isRequesting ? 'Sending…' : 'Resend code'}
+              {isRequesting
+                ? t({ id: 'signin.sending', message: `Sending…` })
+                : t({ id: 'signin.resend', message: `Resend code` })}
             </Button>
             <Button type="button" variant="ghost" disabled={busy} onClick={onEditEmail}>
-              Use a different email
+              {t({ id: 'signin.change', message: `Use a different email` })}
             </Button>
           </>
         ) : (
           <Button type="submit" disabled={!canSend}>
-            {isRequesting ? 'Sending…' : 'Send code'}
+            {isRequesting
+              ? t({ id: 'signin.sending', message: `Sending…` })
+              : t({ id: 'signin.send', message: `Send code` })}
           </Button>
         )}
       </div>

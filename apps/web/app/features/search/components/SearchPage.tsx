@@ -404,7 +404,7 @@ function SaveSearchDialog({
             value={name}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') commit();
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) commit();
             }}
           />
         </div>

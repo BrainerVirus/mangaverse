@@ -1,61 +1,8 @@
-import { readFile } from 'node:fs/promises';
-
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, openCommandPalette, test, waitForPingQuiet } from './helpers.js';
+import { openCommandPalette, seedLibrary, test } from './helpers.js';
 
 test.describe.configure({ timeout: 240_000 });
-
-const TITLE = 'Kuro no Shoukanshi';
-
-interface BackupDocument {
-  mangaIdentities: Array<Record<string, unknown>>;
-  library: Array<Record<string, unknown>>;
-  [key: string]: unknown;
-}
-
-/** Adds one title, exports a backup, and clones it into a library of `count` titles. */
-async function seedLibrary(page: Page, count: number): Promise<void> {
-  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.getByText('In library')).toBeVisible();
-  await waitForPingQuiet(page);
-
-  await page.goto('/backup');
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).last().click();
-  const exported = JSON.parse(
-    await readFile(await (await download).path(), 'utf8'),
-  ) as BackupDocument;
-
-  const baseManga = exported.mangaIdentities[0]!;
-  const baseMapping = (baseManga['providerMappings'] as Array<Record<string, unknown>>)[0]!;
-  const baseEntry = exported.library[0]!;
-
-  for (let index = 0; index < count; index += 1) {
-    const mangaId = `seed-manga-${index}`;
-    const mappingId = `seed-map-${index}`;
-    exported.mangaIdentities.push({
-      ...baseManga,
-      id: mangaId,
-      canonicalTitle: `Seed Title ${String(index + 1).padStart(2, '0')}`,
-      providerMappings: [{ ...baseMapping, id: mappingId, providerMangaId: `seed-${index}` }],
-      defaultProviderMappingId: mappingId,
-    });
-    exported.library.push({ ...baseEntry, id: `seed-entry-${index}`, mangaId });
-  }
-
-  await page.getByLabel('Choose backup file').setInputFiles({
-    name: 'seed-library.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(exported)),
-  });
-  await expect(page.getByText('Valid backup')).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Restore backup' }).click();
-  await page.getByRole('button', { name: 'Confirm restore' }).click();
-  await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 30_000 });
-}
 
 interface GridGeometry {
   scrollTop: number;

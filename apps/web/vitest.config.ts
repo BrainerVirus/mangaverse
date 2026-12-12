@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { webLingui } from './lingui-plugin.js';
 
 export default defineConfig({
+  plugins: [webLingui()],
   resolve: {
     tsconfigPaths: true,
     // vitest does not apply resolve.tsconfigPaths; mirror the tsconfig `@/*` mapping.

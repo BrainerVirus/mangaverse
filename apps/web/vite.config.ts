@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
+import { webLingui } from './lingui-plugin.js';
 import { nitro } from 'nitro/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -104,6 +105,7 @@ export default defineConfig({
       ...(staticShell ? { spa: { enabled: true, prerender: { outputPath: '/index' } } } : {}),
     }),
     viteReact(),
+    webLingui(),
     babel({ presets: [reactCompiler] }),
     // Nitro still bundles the server that prerenders the shell, then build.mjs leaves it behind.
     // The web server precompresses public assets (gzip + brotli, negotiated per request):

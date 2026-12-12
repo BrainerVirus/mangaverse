@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { MigrationHistoryEntry, MigrationPreviewReport } from '@/data/migration-repository';
 import {
@@ -842,7 +843,7 @@ function HistorySection({
               <span className="font-medium">{entry.canonicalTitle ?? titleFor(entry.mangaId)}</span>
               <span className="block text-xs text-muted-foreground">
                 {entry.sourceProviderId} → {entry.targetProviderId} ·{' '}
-                {new Date(entry.completedAt).toLocaleString()}
+                {formatters().timestamp.format(new Date(entry.completedAt))}
               </span>
             </DividedRow>
           ))}

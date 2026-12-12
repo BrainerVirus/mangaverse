@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { webLingui } from '../web/lingui-plugin.js';
 
 export default defineConfig({
+  plugins: [webLingui()],
   // The desktop test imports `@app/web/app/router.js`, whose graph uses the web
   // app's `@/*` alias (apps/web/tsconfig.json) — mirror it here.
   resolve: {

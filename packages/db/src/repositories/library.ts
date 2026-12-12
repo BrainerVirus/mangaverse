@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import type { AppResult } from '@app/shared';
 import {
   compareLibraryCategories,
+  defaultLibraryCollator,
   createAppError,
   categoryMembershipKey,
   err,
@@ -588,7 +589,7 @@ export async function listLibraryProviderIds(db: AppDrizzleDb): Promise<Provider
     .innerJoin(libraryEntries, eq(libraryEntries.mangaId, mangaProviderMappings.mangaId))
     .all();
   return [...new Set(rows.map((row) => row.providerId))]
-    .sort((a, b) => a.localeCompare(b))
+    .sort(defaultLibraryCollator.compare)
     .map(toProviderId);
 }
 

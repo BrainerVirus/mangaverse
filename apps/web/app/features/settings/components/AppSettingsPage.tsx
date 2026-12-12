@@ -1,3 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
 import { useRef, type ReactNode } from 'react';
 import {
   DividedList,
@@ -44,14 +47,6 @@ export interface AppSettingsPageProps {
   syncSection?: ReactNode;
 }
 
-const LOCALE_OPTIONS = [
-  { value: 'system', label: 'System default' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'pt-BR', label: 'Portuguese (Brazil)' },
-  { value: 'ja', label: 'Japanese' },
-] as const;
-
 function SettingToggleRow({
   id,
   label,
@@ -95,10 +90,6 @@ const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
 function normalizeLanguage(fragment: string): string | null {
   const code = fragment.trim();
   return LANGUAGE_PATTERN.test(code) ? code : null;
-}
-
-function describeRejectedLanguages(fragments: readonly string[]): string {
-  return `Not language codes, not added: ${fragments.join(', ')}. Use codes like en or pt-BR.`;
 }
 
 const EDITOR_ID = 'preferred-languages';
@@ -167,7 +158,7 @@ function PreferredLanguagesField({
       placeholder="en, ja"
       value={shown}
       normalize={normalizeLanguage}
-      describeRejected={describeRejectedLanguages}
+      describeRejected={useRejectedLanguages()}
       onValueChange={(next) => {
         latest.current = next;
         setDraft({ base: committed, items: next, sent: draft.sent });
@@ -195,6 +186,8 @@ function CacheLimitField({
   onInteractionEnd: (() => void) | undefined;
   saveError: boolean;
 }) {
+  const { t } = useLingui();
+
   const [draft, setDraft] = useStateReducer(
     (_previous: string | null, next: string | null) => next,
     null,
@@ -207,9 +200,12 @@ function CacheLimitField({
     nextBytes < MIN_IMAGE_CACHE_LIMIT_BYTES ||
     nextBytes > MAX_IMAGE_CACHE_LIMIT_BYTES;
   const message = invalid
-    ? 'Enter a cache limit between 50 and 10,240 MiB.'
+    ? t({ id: 'settings.invalidLimit', message: `Enter a cache limit between 50 and 10,240 MiB.` })
     : saveError
-      ? 'Could not save the local cache limit. Check storage and change the value or blur the field to retry.'
+      ? t({
+          id: 'settings.saveError',
+          message: `Could not save the local cache limit. Check storage and change the value or blur the field to retry.`,
+        })
       : null;
   return (
     <>
@@ -250,12 +246,15 @@ function CacheLimitField({
   );
 }
 
-const APP_SETTINGS_HEADER = {
-  title: 'App settings',
-  description: 'Global preferences for content, performance, and localization.',
-} as const;
+export function AppSettingsPage(props: AppSettingsPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedAppSettingsPage {...props} />
+    </LocaleScope>
+  );
+}
 
-export function AppSettingsPage({
+function LocalizedAppSettingsPage({
   settings,
   isLoading,
   isError,
@@ -268,10 +267,23 @@ export function AppSettingsPage({
   dnsSaving = false,
   syncSection,
 }: AppSettingsPageProps) {
+  const { t } = useLingui();
+  const localeOptions = useLocaleOptions(settings?.locale);
+  const APP_SETTINGS_HEADER = {
+    title: t({ id: 'settings.title', message: `App settings` }),
+    description: t({
+      id: 'settings.description',
+      message: `Global preferences for content, performance, and localization.`,
+    }),
+  } as const;
+
   if (isLoading) {
     return (
       <PageContainer variant="read">
-        <section aria-label="App settings" className="flex flex-col gap-4">
+        <section
+          aria-label={t({ id: 'settings.title', message: `App settings` })}
+          className="flex flex-col gap-4"
+        >
           <PageHeader {...APP_SETTINGS_HEADER} />
           <LoadingState type="sections" count={4} />
         </section>
@@ -282,16 +294,21 @@ export function AppSettingsPage({
   if (isError || settings === undefined) {
     return (
       <PageContainer variant="read">
-        <section aria-label="App settings">
+        <section aria-label={t({ id: 'settings.title', message: `App settings` })}>
           <ErrorState
-            title="Could not load app settings"
-            message="Local settings failed to load. Try again in a moment."
+            title={t({ id: 'settings.loadError', message: `Could not load app settings` })}
+            message={t({
+              id: 'settings.retry',
+              message: `Local settings failed to load. Try again in a moment.`,
+            })}
           />
         </section>
       </PageContainer>
     );
   }
 
+  const limit = formatCacheBytes(settings.imageCacheLimitBytes);
+  const used = cacheUsageBytes === undefined ? '' : formatCacheBytes(cacheUsageBytes);
   const update = (patch: Partial<AppSettings>) => {
     onChange({ ...settings, ...patch });
   };
@@ -302,26 +319,38 @@ export function AppSettingsPage({
 
   return (
     <PageContainer variant="read">
-      <section aria-label="App settings" className="flex flex-col gap-4">
+      <section
+        aria-label={t({ id: 'settings.title', message: `App settings` })}
+        className="flex flex-col gap-4"
+      >
         <PageHeader {...APP_SETTINGS_HEADER} />
 
         <SettingsSection
-          title="Appearance"
-          description="Adjust motion and transparency across the app."
+          title={t({ id: 'settings.appearance', message: `Appearance` })}
+          description={t({
+            id: 'settings.appearanceHelp',
+            message: `Adjust motion and transparency across the app.`,
+          })}
         >
           <DividedList>
             <SettingToggleRow
               id="reduce-motion"
-              label="Motion"
-              description={settings.reduceMotion ? 'Reduced motion' : 'Full motion'}
+              label={t({ id: 'settings.motion', message: `Motion` })}
+              description={
+                settings.reduceMotion
+                  ? t({ id: 'settings.reducedMotion', message: `Reduced motion` })
+                  : t({ id: 'settings.fullMotion', message: `Full motion` })
+              }
               checked={settings.reduceMotion}
               onCheckedChange={(reduceMotion) => commit({ reduceMotion })}
             />
             <SettingToggleRow
               id="reduce-transparency"
-              label="Transparency"
+              label={t({ id: 'settings.transparency', message: `Transparency` })}
               description={
-                settings.reduceTransparency ? 'Reduced transparency' : 'Full transparency'
+                settings.reduceTransparency
+                  ? t({ id: 'settings.reducedTransparency', message: `Reduced transparency` })
+                  : t({ id: 'settings.fullTransparency', message: `Full transparency` })
               }
               checked={settings.reduceTransparency}
               onCheckedChange={(reduceTransparency) => commit({ reduceTransparency })}
@@ -330,21 +359,30 @@ export function AppSettingsPage({
         </SettingsSection>
 
         <SettingsSection
-          title="Content"
-          description="Control what the app shows in search, browse, and recommendations."
+          title={t({ id: 'settings.content', message: `Content` })}
+          description={t({
+            id: 'settings.contentHelp',
+            message: `Control what the app shows in search, browse, and recommendations.`,
+          })}
         >
           <DividedList>
             <SettingToggleRow
               id="explicit-content"
-              label="Explicit content"
-              description="Allow mature series in search and browse results."
+              label={t({ id: 'settings.explicit', message: `Explicit content` })}
+              description={t({
+                id: 'settings.explicitHelp',
+                message: `Allow mature series in search and browse results.`,
+              })}
               checked={settings.explicitContent}
               onCheckedChange={(explicitContent) => commit({ explicitContent })}
             />
             <SettingToggleRow
               id="provider-errors"
-              label="Show provider errors in search"
-              description="Surface provider failures in search results instead of hiding them silently."
+              label={t({ id: 'settings.errors', message: `Show provider errors in search` })}
+              description={t({
+                id: 'settings.errorsHelp',
+                message: `Surface provider failures in search results instead of hiding them silently.`,
+              })}
               checked={settings.showProviderErrors}
               onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}
             />
@@ -353,9 +391,17 @@ export function AppSettingsPage({
 
         {syncSection ?? null}
 
-        <SettingsSection title="Storage" description="How much page data stays on this device.">
+        <SettingsSection
+          title={t({ id: 'settings.storage', message: `Storage` })}
+          description={t({
+            id: 'settings.storageHelp',
+            message: `How much page data stays on this device.`,
+          })}
+        >
           <div className="grid gap-2">
-            <Label htmlFor="image-cache-limit">Local cache limit</Label>
+            <Label htmlFor="image-cache-limit">
+              {t({ id: 'settings.limit', message: `Local cache limit` })}
+            </Label>
             <CacheLimitField
               bytes={settings.imageCacheLimitBytes}
               onChange={(imageCacheLimitBytes) =>
@@ -365,11 +411,12 @@ export function AppSettingsPage({
               saveError={cacheSaveError}
             />
             <p className="text-sm text-muted-foreground">
-              Covers and reader pages are stored locally and reused on later visits. Downloads are
-              never removed automatically, even when the limit is reached. Limit:{' '}
-              {formatCacheBytes(settings.imageCacheLimitBytes)}
+              {t({
+                id: 'settings.cacheHelp',
+                message: `Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: ${limit}`,
+              })}
               {cacheUsageBytes !== undefined
-                ? ` · Used: ${formatCacheBytes(cacheUsageBytes)}`
+                ? t({ id: 'settings.used', message: ` · Used: ${used}` })
                 : null}
             </p>
           </div>
@@ -389,12 +436,17 @@ export function AppSettingsPage({
         ) : null}
 
         <SettingsSection
-          title="Localization"
-          description="Preferred languages and locale for content discovery."
+          title={t({ id: 'settings.localization', message: `Localization` })}
+          description={t({
+            id: 'settings.localizationHelp',
+            message: `Preferred languages and locale for content discovery.`,
+          })}
         >
           <DividedList>
             <DividedRow layout="form">
-              <Label id="preferred-languages-label">Preferred languages</Label>
+              <Label id="preferred-languages-label">
+                {t({ id: 'settings.preferred', message: `Preferred languages` })}
+              </Label>
               <PreferredLanguagesField
                 labelId="preferred-languages-label"
                 languages={settings.preferredLanguages}
@@ -402,19 +454,25 @@ export function AppSettingsPage({
                 onInteractionEnd={onInteractionEnd}
               />
               <p className="text-sm text-muted-foreground">
-                Comma-separated ISO language codes used when ranking search and browse results.
+                {t({
+                  id: 'settings.preferredHelp',
+                  message: `Comma-separated ISO language codes used when ranking search and browse results.`,
+                })}
               </p>
             </DividedRow>
 
             <DividedRow layout="form">
-              <Label htmlFor="locale">Locale</Label>
+              <Label htmlFor="locale">{t({ id: 'settings.locale', message: `Locale` })}</Label>
               <Select value={settings.locale} onValueChange={(value) => commit({ locale: value })}>
-                <SelectTrigger id="locale" aria-label="Locale">
+                <SelectTrigger
+                  id="locale"
+                  aria-label={t({ id: 'settings.locale', message: `Locale` })}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {LOCALE_OPTIONS.map((option) => (
+                    {localeOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {option.label}
                       </SelectItem>

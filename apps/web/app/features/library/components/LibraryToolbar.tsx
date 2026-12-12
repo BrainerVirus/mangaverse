@@ -1,3 +1,4 @@
+import { compareCategories } from '@/i18n/formatters';
 import type {
   LibraryCategory,
   LibraryFilter,
@@ -8,7 +9,7 @@ import type {
   LibraryViewState,
   ProviderId,
 } from '@app/shared';
-import { compareLibraryCategories } from '@app/shared';
+
 import {
   Badge,
   Button,
@@ -150,7 +151,7 @@ interface CategoryTabsProps {
 }
 
 function CategoryTabs({ categories, activeCategoryId, onSelect, onManage }: CategoryTabsProps) {
-  const ordered = [...categories].sort(compareLibraryCategories);
+  const ordered = [...categories].sort(compareCategories);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <Button
