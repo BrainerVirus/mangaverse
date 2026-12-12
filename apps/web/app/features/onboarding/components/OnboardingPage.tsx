@@ -201,7 +201,9 @@ function ThemeStep({
         <h2 id="onboarding-presets-heading" className="type-heading text-foreground">
           Theme preset
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2" aria-label="Theme presets">
+        {/* Two columns from the phone up: one preview per row filled a 390px screen per
+            preset and pushed the footer four screens down. */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Theme presets">
           {ONBOARDING_THEME_PRESET_IDS.map((presetId) => {
             const preset = getThemePreset(presetId);
             const selected = settings.themeId === presetId;
