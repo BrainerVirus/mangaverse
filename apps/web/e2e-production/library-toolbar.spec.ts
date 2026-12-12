@@ -39,6 +39,8 @@ interface ToolbarGeometry {
   mainOverflow: number;
   cards: number;
   compact: { left: number; right: number; top: number; bottom: number };
+  actionsHoldsSearch: boolean;
+  rowIsToolbar: boolean;
   actionsWidth: number;
   rowWidth: number;
   scrollTop: number;
@@ -49,10 +51,12 @@ interface ToolbarGeometry {
 async function measureToolbar(page: Page): Promise<ToolbarGeometry> {
   return page.evaluate(() => {
     const header = document.querySelector('[data-page-header]') as HTMLElement;
-    const compact = document.querySelector(
-      'fieldset[aria-label="Library layout"] button[aria-label="Compact"]',
+    const layout = document.querySelector(
+      '[role="radiogroup"][aria-label="Library layout"]',
     ) as HTMLElement;
-    const actions = compact.parentElement?.parentElement as HTMLElement;
+    const compact = layout.querySelector('[role="radio"][aria-label="Compact"]') as HTMLElement;
+    // The actions row is the layout control's parent, whatever the control nests inside.
+    const actions = layout.parentElement as HTMLElement;
     const row = actions.parentElement as HTMLElement;
     const main = document.querySelector('main') as HTMLElement;
     const compactRect = compact.getBoundingClientRect();
@@ -69,6 +73,8 @@ async function measureToolbar(page: Page): Promise<ToolbarGeometry> {
         top: compactRect.top,
         bottom: compactRect.bottom,
       },
+      actionsHoldsSearch: actions.querySelector('input[aria-label="Search library"]') !== null,
+      rowIsToolbar: row.dataset.testid === 'library-toolbar',
       actionsWidth: actions.getBoundingClientRect().width,
       rowWidth: row.getBoundingClientRect().width,
       scrollTop: main.scrollTop,
@@ -114,6 +120,9 @@ function expectNoClipping(geometry: ToolbarGeometry): void {
   expect(geometry.docOverflow).toBeLessThanOrEqual(0);
   expect(geometry.mainOverflow).toBeLessThanOrEqual(0);
   expect(geometry.cards).toBeGreaterThan(0);
+  // The walk from the layout control lands on the toolbar's actions row and its glass surface.
+  expect(geometry.actionsHoldsSearch).toBe(true);
+  expect(geometry.rowIsToolbar).toBe(true);
   // The actions wrap inside the toolbar row instead of spilling past it.
   expect(geometry.actionsWidth).toBeLessThanOrEqual(geometry.rowWidth + 0.5);
   expect(geometry.compact.left).toBeGreaterThanOrEqual(0);
@@ -159,12 +168,20 @@ test('Given a populated library, When the content column is narrow, Then the too
   await expect(toolbar).toHaveCSS('border-radius', '24px');
   await expect(toolbar).toHaveCSS('position', 'sticky');
   await expect(page.getByLabel('Search library')).toHaveCSS('border-radius', '9999px');
-  const selectedLayout = page.getByRole('button', { name: 'Grid' });
-  await expect(selectedLayout).toHaveAttribute('aria-pressed', 'true');
-  await expect(selectedLayout).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  expect(await selectedLayout.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe(
-    'none',
-  );
+  const layout = page.getByRole('radiogroup', { name: 'Library layout' });
+  const selectedLayout = layout.getByRole('radio', { name: 'Grid' });
+  await expect(selectedLayout).toHaveAttribute('aria-checked', 'true');
+  // The raised white pill is the sliding indicator behind the checked radio, not the radio.
+  const pill = layout.locator('[data-slot="segmented-control-indicator"]');
+  await expect(pill).toHaveAttribute('data-visible', '');
+  await expect(pill).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  expect(await pill.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+  await expect(selectedLayout).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const [pillBox, gridBox] = await Promise.all([pill.boundingBox(), selectedLayout.boundingBox()]);
+  expect(pillBox).not.toBeNull();
+  expect(gridBox).not.toBeNull();
+  expect(Math.abs((pillBox?.x ?? 0) - (gridBox?.x ?? 0))).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((pillBox?.width ?? 0) - (gridBox?.width ?? 0))).toBeLessThanOrEqual(0.5);
 
   // A non-default sort activates the Filters count; the badge carries the theme's primary.
   await openLibraryFilters(page);
@@ -188,9 +205,9 @@ test('Given a populated library, When the content column is narrow, Then the too
   expect(longTitle.docOverflow).toBeLessThanOrEqual(0);
   expect(longTitle.mainOverflow).toBeLessThanOrEqual(0);
 
-  const compact = page.getByRole('button', { name: 'Compact' });
+  const compact = layout.getByRole('radio', { name: 'Compact' });
   await compact.click();
-  await expect(compact).toHaveAttribute('aria-pressed', 'true');
+  await expect(compact).toHaveAttribute('aria-checked', 'true');
 
   // Collapse from a tall viewport: at 390 px height the rail's own bottom
   // actions are already off-screen, so clicking them there would scroll the
@@ -214,15 +231,15 @@ test('Given a populated library, When the content column is narrow, Then the too
 
   // RTL keeps the same container contract and leaves Compact clickable.
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.getByRole('button', { name: 'Grid' }).click();
+  await layout.getByRole('radio', { name: 'Grid' }).click();
   await page.evaluate(() => {
     document.documentElement.dir = 'rtl';
   });
   const rtl = await measureToolbar(page);
   expectNoClipping(rtl);
-  await page.getByRole('button', { name: 'Compact' }).click();
-  await expect(page.getByRole('button', { name: 'Compact' })).toHaveAttribute(
-    'aria-pressed',
+  await layout.getByRole('radio', { name: 'Compact' }).click();
+  await expect(layout.getByRole('radio', { name: 'Compact' })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
   await page.evaluate(() => {
@@ -362,7 +379,7 @@ test('Given full glass and reading progress, When the library renders, Then the 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(toolbar).toBeInViewport();
   await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Library layout' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Library layout' })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
