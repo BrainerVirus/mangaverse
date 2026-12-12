@@ -33,11 +33,11 @@ const PENDING: PendingSignIn = {
   },
 };
 
-function renderSection() {
+function renderSection(surface?: 'card' | 'plain') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SyncSettingsSection db={null} dbReady={false} />
+      <SyncSettingsSection db={null} dbReady={false} {...(surface ? { surface } : {})} />
     </QueryClientProvider>,
   );
 }
@@ -48,6 +48,19 @@ describe('SyncSettingsSection', () => {
     expect(screen.getByRole('heading', { name: 'Sync' })).toBeVisible();
     expect(screen.getByText(/Sync isn’t configured in this build/)).toBeVisible();
     expect(screen.getByText(/works fully offline and without an account/)).toBeVisible();
+  });
+
+  it('frames the section as a settings card with its description by default', () => {
+    renderSection();
+    expect(screen.getByText(/Copy library metadata and reading progress/)).toBeVisible();
+  });
+
+  it('renders a plain titled section on the landing, without the card description', () => {
+    renderSection('plain');
+    const heading = screen.getByRole('heading', { level: 2, name: 'Sync' });
+    expect(screen.getByRole('region', { name: 'Sync' })).toContainElement(heading);
+    expect(screen.queryByText(/Copy library metadata and reading progress/)).toBeNull();
+    expect(screen.getByText(/Sync isn’t configured in this build/)).toBeVisible();
   });
 });
 

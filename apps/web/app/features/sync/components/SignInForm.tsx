@@ -160,32 +160,35 @@ function LocalizedSignInForm({
         if (canVerify) trySubmitCode();
       }}
     >
-      <p className="type-body text-muted-foreground">
-        {t({
-          id: 'signin.intro',
-          message: `Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public sign-up.`,
-        })}
-      </p>
-
+      {/* One lead line per step: the invite note introduces the email step, and the neutral
+          "code sent" status replaces it once a code is on its way. */}
       {codeSent ? (
-        <output className="text-sm text-muted-foreground">
+        <output className="type-body text-muted-foreground">
           {t({
             id: 'signin.sent',
             message: `If that email has an account, a one-time code is on its way to ${email}.`,
           })}
         </output>
       ) : (
-        <div className="grid gap-2">
-          <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
-          <Input
-            id="sync-email"
-            type="email"
-            autoComplete="email"
-            value={form.email}
-            disabled={busy}
-            onChange={(event) => dispatch({ type: 'email', value: event.target.value })}
-          />
-        </div>
+        <>
+          <p className="type-body text-muted-foreground">
+            {t({
+              id: 'signin.intro',
+              message: `Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public sign-up.`,
+            })}
+          </p>
+          <div className="grid gap-2">
+            <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
+            <Input
+              id="sync-email"
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              disabled={busy}
+              onChange={(event) => dispatch({ type: 'email', value: event.target.value })}
+            />
+          </div>
+        </>
       )}
 
       {codeSent ? (
@@ -219,31 +222,35 @@ function LocalizedSignInForm({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {codeSent ? (
-          <>
-            <Button type="submit" disabled={!canVerify}>
-              {isSubmitting
-                ? t({ id: 'signin.verifying', message: `Verifying…` })
-                : t({ id: 'signin.verify', message: `Verify code` })}
-            </Button>
+      {/* One primary action per step; the code step's recovery actions sit on their own quiet
+          row instead of wrapping around the primary. */}
+      {codeSent ? (
+        <div className="flex flex-col items-start gap-2">
+          <Button type="submit" disabled={!canVerify}>
+            {isSubmitting
+              ? t({ id: 'signin.verifying', message: `Verifying…` })
+              : t({ id: 'signin.verify', message: `Verify code` })}
+          </Button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Button type="button" variant="link" disabled={!canSend} onClick={tryRequestCode}>
               {isRequesting
                 ? t({ id: 'signin.sending', message: `Sending…` })
                 : t({ id: 'signin.resend', message: `Resend code` })}
             </Button>
-            <Button type="button" variant="ghost" disabled={busy} onClick={onEditEmail}>
+            <Button type="button" variant="link" disabled={busy} onClick={onEditEmail}>
               {t({ id: 'signin.change', message: `Use a different email` })}
             </Button>
-          </>
-        ) : (
+          </div>
+        </div>
+      ) : (
+        <div className="flex">
           <Button type="submit" disabled={!canSend}>
             {isRequesting
               ? t({ id: 'signin.sending', message: `Sending…` })
               : t({ id: 'signin.send', message: `Send code` })}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </form>
   );
 }
