@@ -241,7 +241,14 @@ const TABS = [
 ] as const;
 
 test.beforeEach(async ({ page, quickOnboarding }) => {
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+  // The fixture hands off when the URL reads /library, and the router commits the URL
+  // before React paints the destination: sampled under load, the setup page stayed
+  // painted under the /library URL for ~100 ms. A sample started in that window began
+  // on the setup heading, so the first tap read three runs (setup > library > Discover)
+  // for a tab bar that never churned. Wait for the page this test starts from to be
+  // painted and entered, the same steady state `settle` proves after every tap.
+  await settle(page, /\/library$/, 'Library');
+  await expect.poll(() => readHeading(page)).toBe('Library');
   await expect(bar(page)).toBeVisible();
 });
 
