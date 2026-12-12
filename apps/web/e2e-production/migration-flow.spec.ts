@@ -25,7 +25,9 @@ const TARGET_MANIFEST = {
   name: 'Demo Target',
   version: '1.0.0',
   source: { url: 'https://e2e.example/target' },
-  compatibility: { platforms: ['web', 'desktop'], minAppVersion: '1.0.0' },
+  // No minAppVersion: the reviewed install policy compares it against the app version
+  // (apps/web 0.0.1 here), and this fixture exists to exercise migration, not versioning.
+  compatibility: { platforms: ['web', 'desktop'] },
   capabilities: { 'discovery.search': true, 'metadata.details': true },
   permissions: ['network.http'],
   languages: ['en'],
