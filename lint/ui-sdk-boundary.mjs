@@ -3,7 +3,10 @@ import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = process.cwd();
-const ALLOWED_JS_PREFIX = "packages/design-system/src/behaviors/";
+const ALLOWED_JS_PREFIXES = [
+  "packages/design-system/src/behaviors/",
+  "packages/design-system/src/components/",
+];
 const ALLOWED_CSS = "packages/design-system/src/styles/globals.css";
 const SKIP = new Set([
   "node_modules",
@@ -42,9 +45,11 @@ function lineAt(content, index) {
 }
 
 /**
- * UI SDK is a behavior engine, not a second design system. Only the adapter
- * folder may import its JavaScript/TypeScript entries; the global stylesheet
- * imports its cascade layer once. Everything else fails the check.
+ * UI SDK is a behavior engine, not a second design system. Only the design
+ * system's own component/behavior files may import its JavaScript/TypeScript
+ * entries (the package is the boundary; features never import it directly);
+ * the global stylesheet imports its cascade layer once. Everything else
+ * fails the check.
  */
 export function findUiSdkViolations(root = ROOT) {
   const findings = [];
@@ -96,11 +101,11 @@ export function findUiSdkViolations(root = ROOT) {
         continue;
       }
 
-      if (relativePath.startsWith(ALLOWED_JS_PREFIX)) continue;
+      if (ALLOWED_JS_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) continue;
       for (const match of content.matchAll(UI_SDK_IMPORT)) {
         findings.push({
           location: `${relativePath}:${lineAt(content, match.index ?? 0)}`,
-          message: `UI SDK imports are allowed only under ${ALLOWED_JS_PREFIX}.`,
+          message: `UI SDK imports are allowed only under ${ALLOWED_JS_PREFIXES.join(" or ")}.`,
         });
       }
     }
