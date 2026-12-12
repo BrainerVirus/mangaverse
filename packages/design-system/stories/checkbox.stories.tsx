@@ -144,12 +144,11 @@ export const SelectAll: Story = {
     parent.focus();
     await userEvent.keyboard(' ');
     await expect(parent).toHaveAttribute('aria-checked', 'true');
-    for (const chapter of chapters) {
-      await expect(canvas.getByRole('checkbox', { name: chapter })).toHaveAttribute(
-        'aria-checked',
-        'true',
-      );
-    }
+    await expect(
+      chapters.map((chapter) =>
+        canvas.getByRole('checkbox', { name: chapter }).getAttribute('aria-checked'),
+      ),
+    ).toEqual(['true', 'true', 'true']);
 
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Chapter 2' }));
     await expect(parent).toHaveAttribute('aria-checked', 'mixed');

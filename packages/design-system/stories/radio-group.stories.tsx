@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import * as React from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Button } from '../src/index.js';
 import { Radio, RadioCard, RadioGroup } from '../src/components/ui/radio-group.js';
@@ -20,6 +21,17 @@ interface ModePickerProps {
   readonly name?: string;
   readonly disabledItem?: Mode;
   readonly onValueChange?: (value: Mode | null) => void;
+}
+
+/** A radio named by the label beside it. */
+function RadioRow({ value, label }: { readonly value: string; readonly label: string }) {
+  const id = React.useId();
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <Radio id={id} value={value} />
+      <label htmlFor={id}>{label}</label>
+    </div>
+  );
 }
 
 /** The reading-mode choice as plain radios, each named by its label. */
@@ -57,9 +69,12 @@ type Story = StoryObj<typeof meta>;
 /** Nothing chosen: the value is `null` until a radio is picked. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    for (const radio of within(canvasElement).getAllByRole('radio')) {
-      await expect(radio).toHaveAttribute('aria-checked', 'false');
-    }
+    const radios = within(canvasElement).getAllByRole('radio');
+    await expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+      'false',
+    ]);
   },
 };
 
@@ -100,30 +115,15 @@ export const States: Story = {
     <div className="flex flex-col gap-8">
       <ModePicker {...args} defaultValue="paged" disabledItem="scroll" />
       <RadioGroup aria-label="Disabled group" disabled defaultValue="a">
-        <label className="flex items-center gap-3 text-sm">
-          <Radio value="a" />
-          <span>Disabled checked</span>
-        </label>
-        <label className="flex items-center gap-3 text-sm">
-          <Radio value="b" />
-          <span>Disabled unchecked</span>
-        </label>
+        <RadioRow value="a" label="Disabled checked" />
+        <RadioRow value="b" label="Disabled unchecked" />
       </RadioGroup>
       <RadioGroup aria-label="Read-only group" readOnly defaultValue="c">
-        <label className="flex items-center gap-3 text-sm">
-          <Radio value="c" />
-          <span>Read-only checked</span>
-        </label>
-        <label className="flex items-center gap-3 text-sm">
-          <Radio value="d" />
-          <span>Read-only unchecked</span>
-        </label>
+        <RadioRow value="c" label="Read-only checked" />
+        <RadioRow value="d" label="Read-only unchecked" />
       </RadioGroup>
       <RadioGroup aria-label="Required group" required>
-        <label className="flex items-center gap-3 text-sm">
-          <Radio value="e" />
-          <span>Required option</span>
-        </label>
+        <RadioRow value="e" label="Required option" />
       </RadioGroup>
     </div>
   ),
@@ -277,10 +277,15 @@ export const Overflow: Story = {
     </RadioGroup>
   ),
   play: async ({ canvasElement }) => {
-    for (const radio of within(canvasElement).getAllByRole('radio')) {
-      const { width, height } = radio.getBoundingClientRect();
-      await expect(width).toBe(20);
-      await expect(height).toBe(20);
-    }
+    const sizes = within(canvasElement)
+      .getAllByRole('radio')
+      .map((radio) => {
+        const { width, height } = radio.getBoundingClientRect();
+        return [width, height];
+      });
+    await expect(sizes).toEqual([
+      [20, 20],
+      [20, 20],
+    ]);
   },
 };

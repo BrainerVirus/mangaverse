@@ -10,18 +10,12 @@ type Mode = 'paged' | 'scroll' | 'webtoon';
 function ModeGroup(props: Partial<React.ComponentProps<typeof RadioGroup<Mode>>>) {
   return (
     <RadioGroup<Mode> aria-label="Reading mode" {...props}>
-      <label>
-        <Radio value="paged" />
-        Paged
-      </label>
-      <label>
-        <Radio value="scroll" disabled />
-        Scroll
-      </label>
-      <label>
-        <Radio value="webtoon" />
-        Webtoon
-      </label>
+      <Radio id="mode-paged" value="paged" />
+      <label htmlFor="mode-paged">Paged</label>
+      <Radio id="mode-scroll" value="scroll" disabled />
+      <label htmlFor="mode-scroll">Scroll</label>
+      <Radio id="mode-webtoon" value="webtoon" />
+      <label htmlFor="mode-webtoon">Webtoon</label>
     </RadioGroup>
   );
 }
@@ -41,7 +35,7 @@ describe('RadioGroup', () => {
 
   it('is one tab stop; arrow keys move and check, skipping disabled radios', async () => {
     const user = userEvent.setup();
-    const onValueChange = vi.fn();
+    const onValueChange = vi.fn<(value: string | null) => void>();
     render(
       <>
         <ModeGroup onValueChange={onValueChange} />
@@ -82,7 +76,7 @@ describe('RadioGroup', () => {
 
   it('a read-only group moves focus but checks nothing; a disabled group ignores presses', async () => {
     const user = userEvent.setup();
-    const onValueChange = vi.fn();
+    const onValueChange = vi.fn<(value: string | null) => void>();
     const { unmount } = render(
       <ModeGroup readOnly defaultValue="paged" onValueChange={onValueChange} />,
     );
@@ -116,7 +110,7 @@ describe('RadioGroup', () => {
 describe('RadioCard', () => {
   it('makes the whole card the target and names the radio by its content', async () => {
     const user = userEvent.setup();
-    const onValueChange = vi.fn();
+    const onValueChange = vi.fn<(value: string | null) => void>();
     render(
       <RadioGroup aria-label="Theme" onValueChange={onValueChange}>
         <RadioCard value="paper">

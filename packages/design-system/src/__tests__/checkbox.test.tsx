@@ -29,17 +29,19 @@ function OwnedCheckbox({
     (_: CheckedState, next: CheckedState) => next,
     initial,
   );
+  const id = React.useId();
   return (
-    <label>
+    <>
       <Checkbox
+        id={id}
         checked={checked}
         onCheckedChange={(next) => {
           setChecked(next);
           onChange(next);
         }}
       />
-      Select all
-    </label>
+      <label htmlFor={id}>Select all</label>
+    </>
   );
 }
 
@@ -79,7 +81,7 @@ describe('Checkbox', () => {
 
   it('toggles with Space and keeps focus; Enter never toggles', async () => {
     const user = userEvent.setup();
-    const onCheckedChange = vi.fn();
+    const onCheckedChange = vi.fn<(next: CheckedState) => void>();
     render(<Checkbox aria-label="Mark read" onCheckedChange={onCheckedChange} />);
     const box = screen.getByRole('checkbox', { name: 'Mark read' });
 
@@ -119,7 +121,7 @@ describe('Checkbox', () => {
   });
 
   it('ignores presses while disabled or read-only', () => {
-    const onCheckedChange = vi.fn();
+    const onCheckedChange = vi.fn<(next: CheckedState) => void>();
     render(
       <>
         <Checkbox aria-label="Locked" disabled onCheckedChange={onCheckedChange} />
@@ -157,7 +159,7 @@ describe('Checkbox', () => {
 describe('CheckboxGroup', () => {
   it('derives an indeterminate parent from its children and selects all from it', async () => {
     const user = userEvent.setup();
-    const onValueChange = vi.fn();
+    const onValueChange = vi.fn<(value: string[]) => void>();
     render(
       <CheckboxGroup
         aria-label="Chapters"

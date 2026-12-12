@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,7 +9,7 @@ import { Textarea } from '../components/ui/textarea.js';
 describe('Textarea', () => {
   it('stays a native textarea named by its label, with native attributes passed through', async () => {
     const user = userEvent.setup();
-    const onChange = vi.fn();
+    const onChange = vi.fn<(event: React.ChangeEvent<HTMLTextAreaElement>) => void>();
     render(
       <>
         <Label htmlFor="notes">Notes</Label>
@@ -47,7 +48,7 @@ describe('Textarea', () => {
 
   it('runs onSubmit on Enter with submitShortcut="enter"; Shift+Enter adds a line', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn<(value: string) => void>();
     render(<Textarea aria-label="Message" submitShortcut="enter" onSubmit={onSubmit} />);
     const field = screen.getByRole('textbox', { name: 'Message' });
 
@@ -62,7 +63,7 @@ describe('Textarea', () => {
 
   it('runs onSubmit only on Mod+Enter with submitShortcut="mod+enter"', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn<(value: string) => void>();
     render(<Textarea aria-label="Message" submitShortcut="mod+enter" onSubmit={onSubmit} />);
     const field = screen.getByRole('textbox', { name: 'Message' });
 
@@ -77,8 +78,8 @@ describe('Textarea', () => {
   });
 
   it('never submits or forwards Enter while an input method is composing', () => {
-    const onSubmit = vi.fn();
-    const onKeyDown = vi.fn();
+    const onSubmit = vi.fn<(value: string) => void>();
+    const onKeyDown = vi.fn<(event: React.KeyboardEvent<HTMLTextAreaElement>) => void>();
     render(
       <Textarea
         aria-label="Message"
@@ -103,7 +104,7 @@ describe('Textarea', () => {
 
   it('submits its form from the shortcut when no onSubmit is given', async () => {
     const user = userEvent.setup();
-    const onFormSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+    const onFormSubmit = vi.fn<(event: SubmitEvent) => void>((event) => event.preventDefault());
     const { container } = render(
       <form>
         <Textarea aria-label="Message" name="message" submitShortcut="enter" />
