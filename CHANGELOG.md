@@ -61,6 +61,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- theme borders in six light/dark modes now meet contrast guidance on every surface, and checkboxes are rounded squares instead of circles in Hanko Pop
 - sign-in code entry is now six digits that must be complete before verifying, and search tags and preferred-language fields are chip inputs that save on blur or Enter
 - desktop release builds now ship with account sign-in configured instead of silently compiling it out, and served web builds fail loudly on missing configuration instead of silently disabling the account gate
 - community extensions can no longer enable web access from a settings toggle — the sign-in gateway now serves only bundled MangaDex on web, and extension installs are checked against their reviewed manifest before anything runs
