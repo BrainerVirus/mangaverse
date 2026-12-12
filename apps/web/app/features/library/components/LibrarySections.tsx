@@ -152,7 +152,11 @@ export function RecentlyUpdatedSection({ items, onOpenManga }: RecentlyUpdatedSe
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {item.unreadCount > 0 ? <Badge as="span">{item.unreadCount} new</Badge> : null}
+                  {item.unreadCount > 0 ? (
+                    <>
+                      <Badge as="span">{item.unreadCount} new</Badge>{' '}
+                    </>
+                  ) : null}
                   {item.lastReadChapter !== undefined ? (
                     <span>Read: {item.lastReadChapter.title}</span>
                   ) : (

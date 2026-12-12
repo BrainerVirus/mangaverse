@@ -423,9 +423,12 @@ export function LibraryToolbar({
             <SlidersHorizontal aria-hidden className="size-4" />
             Filters
             {activeFilterCount > 0 ? (
-              <Badge as="span" size="meta" aria-label={`${activeFilterCount} active`}>
-                {activeFilterCount}
-              </Badge>
+              <>
+                {' '}
+                <Badge as="span" size="meta" aria-label={`${activeFilterCount} active`}>
+                  {activeFilterCount}
+                </Badge>
+              </>
             ) : null}
           </Button>
           <SegmentedControl

@@ -395,13 +395,18 @@ function CandidateRow({
                   }`}
                   onClick={() => onTargetMangaIdChange(candidate.mangaId, result.providerMangaId)}
                 >
-                  <span className="font-medium">{result.title}</span>
-                  <ConfidenceBadge confidence={result.confidence} />
+                  {/* Spaces keep the accessible name word-separated now that every part is an
+                      inline span; a flex container does not render whitespace-only text. */}
+                  <span className="font-medium">{result.title}</span>{' '}
+                  <ConfidenceBadge confidence={result.confidence} />{' '}
                   <span className="text-xs text-muted-foreground">{result.providerMangaId}</span>
                   {isSelected ? (
-                    <Badge as="span" variant="secondary">
-                      selected
-                    </Badge>
+                    <>
+                      {' '}
+                      <Badge as="span" variant="secondary">
+                        selected
+                      </Badge>
+                    </>
                   ) : null}
                 </button>
               </li>
