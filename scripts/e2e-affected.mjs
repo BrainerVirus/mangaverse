@@ -369,7 +369,7 @@ function classify(rawPath) {
   // `changes` treats these two markdown files as code. DESIGN.md is the design authority
   // (tokens/themes feed the UI), so a change can move every surface.
   if (path === "DESIGN.md") return { kind: "full", label: "DESIGN.md (design contract)" };
-  if (path === "License.md") return { kind: "skip", label: "License.md (registry metadata)" };
+  if (path === "License.md") return { kind: "full", label: "License.md (registry metadata)" };
   if (path.startsWith("docs/") || path.endsWith(".md")) {
     return { kind: "skip", label: "prose" };
   }
@@ -622,6 +622,12 @@ function selfTestCases() {
     {
       name: "design contract markdown",
       files: ["DESIGN.md"],
+      mode: "full",
+      specs: [],
+    },
+    {
+      name: "license metadata",
+      files: ["License.md"],
       mode: "full",
       specs: [],
     },
