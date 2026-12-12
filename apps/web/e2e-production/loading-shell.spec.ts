@@ -330,18 +330,22 @@ async function takeFrames(page: Page): Promise<Frame[]> {
 
 /**
  * Every problem frame of one navigation, from the first frame under the destination URL. The
- * settled (last) frame defines the destination's heading and canvas.
+ * settled (last) frame defines the canvas every frame must share.
  *
  * The router commits the URL before it resolves and mounts the next page, and by design it keeps
  * the page being left on screen until then (`defaultPendingMs`, 1 s; the detail route's loader may
  * also wait up to 400 ms for its data). Those frames repeat pixels already painted, at full
  * opacity, so they are not a flash, and how many there are depends on the machine, not the page:
- * the paint invariant starts at the first frame that paints the destination. From that frame on,
- * the previous page may never appear again, and the destination must paint at all.
+ * the paint invariant starts at the first frame that paints the destination, and the destination
+ * is the heading the tour navigated to, never one the sample itself reported. Otherwise a leg
+ * where the page never arrives would define its own success (the tautology the verifier found).
+ * From that frame on, the previous page may never appear again, and the destination must paint.
  */
 function badFrames(
   frames: readonly Frame[],
   to: string,
+  /** The destination's own heading, known before the leg; `null` for a page that paints none. */
+  expected: string | null,
   previousHeading: string | null,
   still = false,
 ): string[] {
@@ -349,13 +353,19 @@ function badFrames(
   if (at === -1) return [`never reached ${to}`];
   const settled = frames.at(-1)!;
   const problems: string[] = [];
-  // The first frame under `to` that paints the destination's own page. The reader paints no
-  // heading (its page number is the proof), so a leg with no settled heading has no such marker.
-  const paintedAt = frames.findIndex(
-    (frame, index) => index >= at && frame.heading !== null && frame.heading === settled.heading,
-  );
-  if (settled.heading !== null && paintedAt === -1) {
-    problems.push(`${to} never painted "${settled.heading}"`);
+  // The first frame under `to` that paints the expected destination. The reader paints no
+  // heading (its page number is the proof), so its leg has no such marker.
+  const paintedAt =
+    expected === null
+      ? -1
+      : frames.findIndex((frame, index) => index >= at && frame.heading === expected);
+  if (expected !== null && paintedAt === -1) {
+    problems.push(`${to} never painted "${expected}"`);
+  }
+  // The leg is only over once the destination is what is on screen: `settle` accepts any
+  // visible heading, so a leg that ends on the page it left (or a third one) would otherwise pass.
+  if (expected !== null && settled.heading !== expected) {
+    problems.push(`${to} settled on "${settled.heading ?? ''}" instead of "${expected}"`);
   }
   for (let index = at; index < frames.length; index += 1) {
     const frame = frames[index]!;
@@ -366,7 +376,7 @@ function badFrames(
       paintedAt !== -1 &&
       index > paintedAt &&
       previousHeading !== null &&
-      frame.heading !== settled.heading &&
+      frame.heading !== expected &&
       frame.heading === previousHeading;
     if (showsStalePrevious) {
       why.push(`previous page "${previousHeading}" back after ${to} painted`);
@@ -399,6 +409,8 @@ const PHONE = {
 
 interface Hop {
   readonly to: string;
+  /** The destination page's own heading: the tour knows where it goes before it goes there. */
+  readonly heading: string;
   /** Taps the control that leads to `to`. */
   readonly go: (page: Page) => Promise<void>;
 }
@@ -410,15 +422,18 @@ const more = (label: string) => async (page: Page) => {
   await page.getByRole('dialog').getByRole('link', { name: label }).tap();
 };
 
+/** The fixture title the detail leg opens; its page's only heading. */
+const DETAIL_HEADING = 'Kuro no Shoukanshi';
+
 const TOUR: readonly Hop[] = [
-  { to: '/discover', go: tab('Discover') },
-  { to: '/search', go: tab('Search') },
-  { to: '/settings', go: tab('Settings') },
-  { to: '/extensions', go: more('Extensions') },
-  { to: '/backup', go: more('Backup') },
-  { to: '/advanced', go: more('Advanced') },
-  { to: '/advanced/diagnostics', go: more('Diagnostics') },
-  { to: '/library', go: tab('Library') },
+  { to: '/discover', heading: 'Discover', go: tab('Discover') },
+  { to: '/search', heading: 'Search', go: tab('Search') },
+  { to: '/settings', heading: 'Settings', go: tab('Settings') },
+  { to: '/extensions', heading: 'Extensions', go: more('Extensions') },
+  { to: '/backup', heading: 'Backup & Restore', go: more('Backup') },
+  { to: '/advanced', heading: 'Advanced', go: more('Advanced') },
+  { to: '/advanced/diagnostics', heading: 'Diagnostics', go: more('Diagnostics') },
+  { to: '/library', heading: 'Library', go: tab('Library') },
 ];
 
 async function settle(page: Page, to: string): Promise<string | null> {
@@ -443,14 +458,27 @@ test.describe('mobile navigation paint', () => {
   // committed: the black flash. Holding the destination's code keeps that gap open long enough
   // that every run samples it instead of only the runs where a frame lands inside it.
   for (const leave of [
-    { from: '/settings', to: '/backup', go: more('Backup'), chunk: '**/assets/backup.lazy-*.js' },
+    {
+      from: '/settings',
+      to: '/backup',
+      heading: 'Backup & Restore',
+      go: more('Backup'),
+      chunk: '**/assets/backup.lazy-*.js',
+    },
     {
       from: '/advanced',
       to: '/advanced/diagnostics',
+      heading: 'Diagnostics',
       go: more('Diagnostics'),
       chunk: '**/assets/advanced.diagnostics.lazy-*.js',
     },
-    { from: '/extensions', to: '/backup', go: more('Backup'), chunk: '**/assets/backup.lazy-*.js' },
+    {
+      from: '/extensions',
+      to: '/backup',
+      heading: 'Backup & Restore',
+      go: more('Backup'),
+      chunk: '**/assets/backup.lazy-*.js',
+    },
   ]) {
     test(`Given ${leave.from} on a phone and ${leave.to} still loading, When it is opened, Then ${leave.from} stays painted until ${leave.to} paints`, async ({
       page,
@@ -490,7 +518,7 @@ test.describe('mobile navigation paint', () => {
       const frames = await takeFrames(page);
       // Held frames keep the page being left (the router shows it until its pending delay); none
       // may be blank, hidden or faded, and the destination must arrive.
-      const problems = badFrames(frames, leave.to, null, true);
+      const problems = badFrames(frames, leave.to, leave.heading, null, true);
       await failShot(page, `leave${leave.from}`, problems);
       expect(problems).toEqual([]);
       const kept = frames.filter((frame) => frame.path === leave.to && frame.heading === from);
@@ -515,7 +543,7 @@ test.describe('mobile navigation paint', () => {
       // Cold load.
       await page.goto('/library');
       let heading = await settle(page, '/library');
-      const cold = badFrames(await takeFrames(page), '/library', null, still).filter(
+      const cold = badFrames(await takeFrames(page), '/library', 'Library', null, still).filter(
         // Before hydration the server markup is the page; only frames after the outlet exists count.
         (problem) => !problem.includes('no outlet'),
       );
@@ -527,7 +555,7 @@ test.describe('mobile navigation paint', () => {
         await hop.go(page);
         const previous = heading;
         heading = await settle(page, hop.to);
-        const problems = badFrames(await takeFrames(page), hop.to, previous, still);
+        const problems = badFrames(await takeFrames(page), hop.to, hop.heading, previous, still);
         await failShot(page, hop.to, problems);
         if (problems.length > 0) report[hop.to] = problems;
       }
@@ -536,7 +564,7 @@ test.describe('mobile navigation paint', () => {
       await tab('Discover')(page);
       heading = await settle(page, '/discover');
       await takeFrames(page);
-      const card = page.getByRole('button', { name: /Kuro no Shoukanshi/ }).first();
+      const card = page.getByRole('button', { name: new RegExp(DETAIL_HEADING) }).first();
       await card.scrollIntoViewIfNeeded();
       const main = page.locator('#main-content');
       const listTop = await main.evaluate((el) => el.scrollTop);
@@ -545,19 +573,25 @@ test.describe('mobile navigation paint', () => {
       const detailPath = new URL(page.url()).pathname;
       const previousDetail = heading;
       heading = await settle(page, detailPath);
-      const detail = badFrames(await takeFrames(page), detailPath, previousDetail, still);
+      const detail = badFrames(
+        await takeFrames(page),
+        detailPath,
+        DETAIL_HEADING,
+        previousDetail,
+        still,
+      );
       await failShot(page, 'detail', detail);
       if (detail.length > 0) report.detail = detail;
 
       // History: Back to Discover, Forward to the detail, then reload it.
-      for (const [name, move, to] of [
-        ['back', () => page.goBack(), '/discover'],
-        ['forward', () => page.goForward(), detailPath],
+      for (const [name, move, to, expected] of [
+        ['back', () => page.goBack(), '/discover', 'Discover'],
+        ['forward', () => page.goForward(), detailPath, DETAIL_HEADING],
       ] as const) {
         const previous = heading;
         await move();
         heading = await settle(page, to);
-        const problems = badFrames(await takeFrames(page), to, previous, still);
+        const problems = badFrames(await takeFrames(page), to, expected, previous, still);
         await failShot(page, name, problems);
         if (problems.length > 0) report[name] = problems;
         // Back restores the list where it was left; Forward opens the detail at its top.
@@ -571,9 +605,13 @@ test.describe('mobile navigation paint', () => {
       const shifts = await readShifts(page);
       await page.reload();
       await settle(page, detailPath);
-      const reload = badFrames(await takeFrames(page), detailPath, null, still).filter(
-        (problem) => !problem.includes('no outlet'),
-      );
+      const reload = badFrames(
+        await takeFrames(page),
+        detailPath,
+        DETAIL_HEADING,
+        null,
+        still,
+      ).filter((problem) => !problem.includes('no outlet'));
       await failShot(page, 'reload', reload);
       if (reload.length > 0) report.reload = reload;
       shifts.push(...(await readShifts(page)));
@@ -587,12 +625,19 @@ test.describe('mobile navigation paint', () => {
       await expect(page.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
       await page.waitForTimeout(600);
       const readerPath = new URL(page.url()).pathname;
-      const reader = badFrames(await takeFrames(page), readerPath, null, still);
+      // The reader paints no page heading; its page number above is the arrival proof.
+      const reader = badFrames(await takeFrames(page), readerPath, null, null, still);
       await failShot(page, 'reader', reader);
       if (reader.length > 0) report.reader = reader;
       await page.goBack();
       await settle(page, detailPath);
-      const leaveReader = badFrames(await takeFrames(page), detailPath, null, still);
+      const leaveReader = badFrames(
+        await takeFrames(page),
+        detailPath,
+        DETAIL_HEADING,
+        null,
+        still,
+      );
       await failShot(page, 'leave-reader', leaveReader);
       if (leaveReader.length > 0) report['leave-reader'] = leaveReader;
       shifts.push(...(await readShifts(page)));
