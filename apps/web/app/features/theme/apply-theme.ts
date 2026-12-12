@@ -1,4 +1,5 @@
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import { withThemeSwitchGuard } from '@app/design-system/motion';
 
 import { setTitleBarColors } from '../../lib/window-chrome-store.js';
 import { toHexColor } from './color.js';
@@ -29,7 +30,19 @@ export function buildThemeCssVariables(
   return buildThemeCssVariablesForDefinition(resolved, resolveThemeAppearance(settings));
 }
 
+/**
+ * Paints a theme onto the root. The swap is instant (DESIGN.md §5, m19): the root carries
+ * `data-theme-switching` while it repaints, so no control animates its new colours.
+ */
 export function applyThemeToRoot(
+  root: HTMLElement,
+  settings: ThemeSettings,
+  definition?: ThemeDefinition,
+): void {
+  withThemeSwitchGuard(root, () => paintThemeOnRoot(root, settings, definition));
+}
+
+function paintThemeOnRoot(
   root: HTMLElement,
   settings: ThemeSettings,
   definition?: ThemeDefinition,
