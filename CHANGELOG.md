@@ -52,6 +52,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- sign-in code entry is now six digits that must be complete before verifying
 - desktop release builds now ship with account sign-in configured instead of silently compiling it out, and served web builds fail loudly on missing configuration instead of silently disabling the account gate
 - community extensions can no longer enable web access from a settings toggle — the sign-in gateway now serves only bundled MangaDex on web, and extension installs are checked against their reviewed manifest before anything runs
 - provider tabs no longer flash before the sign-in prompt on Discover and Search.
