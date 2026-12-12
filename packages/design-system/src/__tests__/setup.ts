@@ -17,7 +17,7 @@ if (typeof document !== 'undefined' && !('getAnimations' in Element.prototype)) 
   document.head.append(popoverHosts);
   const noAnimations = (): Animation[] => [];
   const uiSdkHosts =
-    '[popover], [data-slot="tabs-panel"], [data-slot="dialog-backdrop"], [data-slot="dialog-content"]';
+    '[popover], [data-slot="tabs-panel"], [data-slot="dialog-backdrop"], [data-slot="dialog-content"], [data-slot="checkbox-indicator"]';
   Object.defineProperty(Element.prototype, 'getAnimations', {
     configurable: true,
     get(this: Element) {
