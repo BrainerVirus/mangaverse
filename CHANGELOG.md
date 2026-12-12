@@ -51,6 +51,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - desktop release builds now ship with account sign-in configured instead of silently compiling it out, and served web builds fail loudly on missing configuration instead of silently disabling the account gate
+- community extensions can no longer enable web access from a settings toggle — the sign-in gateway now serves only bundled MangaDex on web, and extension installs are checked against their reviewed manifest before anything runs
 - provider tabs no longer flash before the sign-in prompt on Discover and Search.
 - signing in on several devices or tabs no longer breaks provider loading on the others.
 - the quick search palette no longer reappears after the window changes size.
