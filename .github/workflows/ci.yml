@@ -239,6 +239,14 @@ jobs:
           node --check scripts/ci-report.mjs
           node --check scripts/e2e-shards.mjs
 
+      # A committed shard map is a snapshot: if specs are added/removed without
+      # regenerating it, a spec would run on no shard.
+      - name: E2E shard map covers every spec
+        if: hashFiles('scripts/e2e-shard-map.json') != ''
+        run: |
+          pnpm --filter @app/web exec playwright test --config playwright.production.config.ts --list --reporter=json > /tmp/e2e-list.json
+          node scripts/e2e-shards.mjs --verify scripts/e2e-shard-map.json --list /tmp/e2e-list.json
+
   build:
     name: Build, Doctor, Knip
     needs: changes

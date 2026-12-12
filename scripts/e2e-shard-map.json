@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "source": "playwright-json",
+  "shards": 8,
+  "assignments": [
+    {
+      "shard": 1,
+      "estimatedSeconds": 604.41,
+      "files": [
+        "e2e-production/challenge-smoke.spec.ts"
+      ]
+    },
+    {
+      "shard": 2,
+      "estimatedSeconds": 480.89,
+      "files": [
+        "e2e-production/advanced-routes.spec.ts",
+        "e2e-production/challenge-data.spec.ts",
+        "e2e-production/challenge-sync.spec.ts",
+        "e2e-production/diagnostics.spec.ts",
+        "e2e-production/library-organization.spec.ts",
+        "e2e-production/mangadex-flow.spec.ts",
+        "e2e-production/reader-chrome-design.spec.ts",
+        "e2e-production/scroll-fade.spec.ts",
+        "e2e-production/scrollbars.spec.ts",
+        "e2e-production/select-popup.spec.ts",
+        "e2e-production/sync-signin.spec.ts",
+        "e2e-production/ui-review-fixes.spec.ts",
+        "e2e-production/visual-audit.spec.ts"
+      ]
+    },
+    {
+      "shard": 3,
+      "estimatedSeconds": 481.17,
+      "files": [
+        "e2e-production/backup-complete.spec.ts",
+        "e2e-production/check-connection.spec.ts",
+        "e2e-production/dialogs-round2.spec.ts",
+        "e2e-production/extensions-recipes.spec.ts",
+        "e2e-production/gateway-routing.spec.ts",
+        "e2e-production/identity-merge.spec.ts",
+        "e2e-production/manga-detail-library.spec.ts",
+        "e2e-production/onboarding-replay.spec.ts",
+        "e2e-production/persistence.spec.ts",
+        "e2e-production/reader-controls.spec.ts",
+        "e2e-production/select-close-frame.spec.ts",
+        "e2e-production/theme-editor.spec.ts",
+        "e2e-production/ui-audit-followups.spec.ts"
+      ]
+    },
+    {
+      "shard": 4,
+      "estimatedSeconds": 479.67,
+      "files": [
+        "e2e-production/app-cache-draft.spec.ts",
+        "e2e-production/cards-spacing.spec.ts",
+        "e2e-production/challenge-shell.spec.ts",
+        "e2e-production/command-palette.spec.ts",
+        "e2e-production/extensions-operations.spec.ts",
+        "e2e-production/navigation-history.spec.ts",
+        "e2e-production/reader-stress.spec.ts",
+        "e2e-production/reader-strip-fit.spec.ts",
+        "e2e-production/sheet-surface.spec.ts",
+        "e2e-production/shell-glass-settings.spec.ts",
+        "e2e-production/shell-interactions.spec.ts",
+        "e2e-production/ui-sdk-agent.spec.ts"
+      ]
+    },
+    {
+      "shard": 5,
+      "estimatedSeconds": 477.61,
+      "files": [
+        "e2e-production/design-hydration.spec.ts",
+        "e2e-production/discover-reload-loop.spec.ts",
+        "e2e-production/discover-round3.spec.ts",
+        "e2e-production/library-unicode-title.spec.ts",
+        "e2e-production/manga-detail-controls.spec.ts",
+        "e2e-production/manga-detail-mappings.spec.ts",
+        "e2e-production/reader-audit.spec.ts",
+        "e2e-production/reader-performance.spec.ts",
+        "e2e-production/reader-settings-layout.spec.ts",
+        "e2e-production/reader-settings-persistence.spec.ts",
+        "e2e-production/reader-settings-screenshots.spec.ts",
+        "e2e-production/search-discovery.spec.ts",
+        "e2e-production/shell-navigation.spec.ts"
+      ]
+    },
+    {
+      "shard": 6,
+      "estimatedSeconds": 479.11,
+      "files": [
+        "e2e-production/backup-restore-settings.spec.ts",
+        "e2e-production/challenge-loop.spec.ts",
+        "e2e-production/design-audit.spec.ts",
+        "e2e-production/design-foundation.spec.ts",
+        "e2e-production/extensions-audit.spec.ts",
+        "e2e-production/extensions-composition.spec.ts",
+        "e2e-production/inputs-round2.spec.ts",
+        "e2e-production/provider-settings.spec.ts",
+        "e2e-production/reader-features.spec.ts",
+        "e2e-production/reader-round2.spec.ts",
+        "e2e-production/reader-view.spec.ts",
+        "e2e-production/section-collapse.spec.ts",
+        "e2e-production/settings-round2.spec.ts"
+      ]
+    },
+    {
+      "shard": 7,
+      "estimatedSeconds": 478.66,
+      "files": [
+        "e2e-production/challenge-discover.spec.ts",
+        "e2e-production/library-toolbar.spec.ts",
+        "e2e-production/library-updates.spec.ts",
+        "e2e-production/migration-flow.spec.ts",
+        "e2e-production/mobile-shell.spec.ts",
+        "e2e-production/multi-tab.spec.ts",
+        "e2e-production/reader-flow.spec.ts",
+        "e2e-production/reader-offline-cache.spec.ts",
+        "e2e-production/reader-page-shape.spec.ts",
+        "e2e-production/reader-scroll.spec.ts",
+        "e2e-production/search-round2.spec.ts",
+        "e2e-production/shell-layout.spec.ts",
+        "e2e-production/web-offline.spec.ts"
+      ]
+    },
+    {
+      "shard": 8,
+      "estimatedSeconds": 480.87,
+      "files": [
+        "e2e-production/error-surfaces.spec.ts",
+        "e2e-production/glass-chrome.spec.ts",
+        "e2e-production/loading-shell.spec.ts",
+        "e2e-production/manga-card-geometry.spec.ts",
+        "e2e-production/manga-detail-design.spec.ts",
+        "e2e-production/manga-detail-local-first.spec.ts",
+        "e2e-production/manga-detail-skeleton.spec.ts",
+        "e2e-production/mobile-hydration.spec.ts",
+        "e2e-production/reader-display-downscale.spec.ts",
+        "e2e-production/security-headers.spec.ts",
+        "e2e-production/settings-onboarding.spec.ts",
+        "e2e-production/sheet-link-navigation.spec.ts",
+        "e2e-production/shell-round2.spec.ts",
+        "e2e-production/startup.spec.ts"
+      ]
+    }
+  ]
+}
