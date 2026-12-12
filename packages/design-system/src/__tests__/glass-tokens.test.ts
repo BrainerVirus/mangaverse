@@ -267,6 +267,8 @@ describe('glass tokens', () => {
     expect(token(theme, '--radius-control')).toBe('0.875rem');
     expect(token(theme, '--radius-box')).toBe('1.25rem');
     expect(token(theme, '--radius-glass')).toBe('1.5rem');
+    // A 20px checkbox stays a box (never a circle) on round-control themes: capped at 6px.
+    expect(token(theme, '--radius-control-sm')).toBe('min(var(--radius-control), 0.375rem)');
     expect(block('@theme inline {')).not.toContain('--radius-');
   });
 

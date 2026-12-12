@@ -96,10 +96,36 @@ function themePairs(themeId: string, appearance: ThemeAppearance): readonly Pair
     graphic('ring / card', v['--ring'], v['--card']),
     graphic('edge / background', m['--edge'], v['--background']),
     graphic('edge / surface', m['--edge'], m['--surface']),
+    graphic('edge / surface-raised', m['--edge'], m['--surface-raised']),
+    graphic('edge / card', m['--edge'], v['--card']),
+    graphic('edge / popover', m['--edge'], v['--popover']),
+    // The tab and segmented pill sits in a `--muted` trough; an accent-solid row fills with `--accent`.
+    graphic('edge / muted (trough)', m['--edge'], v['--muted']),
+    graphic('edge / accent (fill)', m['--edge'], v['--accent']),
+    graphic('edge / sidebar', m['--edge'], v['--sidebar']),
     graphic('destructive / background', v['--destructive'], v['--background']),
   ];
 
   const tint = c(glass.tint);
+  // Dialogs, sheets and the command palette wear the edge on thick glass, over the modal scrim
+  // (`glass-scrim`, black at .55) or straight over imagery. Thin and regular glass keep the
+  // `--glass-edge` hairline instead, so they are not edge backdrops.
+  const scrim = (under: Rgb) => composite(BLACK, 0.55, under);
+  for (const [where, under] of [
+    ['canvas', c(v['--background'])],
+    ['black imagery', BLACK],
+    ['white imagery', WHITE],
+    ['scrimmed canvas', scrim(c(v['--background']))],
+    ['scrimmed black imagery', scrim(BLACK)],
+    ['scrimmed white imagery', scrim(WHITE)],
+  ] as const) {
+    pairs.push({
+      label: `edge / thick glass over ${where}`,
+      fg: c(m['--edge']),
+      bg: composite(tint, glass.thick, under),
+      floor: GRAPHIC,
+    });
+  }
   const backdrops: readonly [string, Rgb][] = [
     ['canvas', c(v['--background'])],
     ['black imagery', BLACK],

@@ -97,6 +97,7 @@
           "rounded-box",
           "rounded-btn",
           "rounded-control",
+          "rounded-control-sm",
           "safe-area-bottom",
           "safe-area-top",
           "safe-area-x",
