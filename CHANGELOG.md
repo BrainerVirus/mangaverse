@@ -56,6 +56,7 @@ All notable changes to this project are documented here. The format follows
 - glass surfaces now have richer depth and edge light, especially the bottom bar and sheets.
 - Discover and Search are cleaner and faster to scan, with a simple sign-in prompt when you are signed out.
 - buttons and form fields use each theme's border, shadow and press feel; field borders now meet contrast guidance in every theme
+- cards and settings sections are tighter (16px instead of 24px) and carry each theme's border and shadow; badges read as stamps
 
 ### Fixed
 
