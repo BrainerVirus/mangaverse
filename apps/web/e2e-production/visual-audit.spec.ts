@@ -105,6 +105,9 @@ test('Given the theme gallery, Then each preview fills its column at 390 and 768
           width: preview.width,
           height: preview.height,
           cardWidth: card?.width ?? 0,
+          left: card?.left ?? 0,
+          right: card?.right ?? 0,
+          top: card?.top ?? 0,
         };
       }),
     );
@@ -122,7 +125,11 @@ test('Given the theme gallery, Then each preview fills its column at 390 and 768
   expect(mobile[0]!.cardWidth).toBeGreaterThan(0);
   // Full column: the preview keeps the card's inner width instead of shrinking to its label.
   expect(mobile[0]!.width, JSON.stringify(mobile)).toBeGreaterThan(mobile[0]!.cardWidth - 12);
-  expect(mobile[0]!.width, JSON.stringify(mobile)).toBeGreaterThan(300);
+  // Two columns from the phone up (seventeen presets in one column ran past 8,000px): the first
+  // two cards share a row, and each preview still fills its own column.
+  expect(Math.abs(mobile[0]!.top - mobile[1]!.top), JSON.stringify(mobile)).toBeLessThan(2);
+  expect(mobile[1]!.left, JSON.stringify(mobile)).toBeGreaterThan(mobile[0]!.right);
+  expect(mobile[1]!.width, JSON.stringify(mobile)).toBeGreaterThan(mobile[1]!.cardWidth - 12);
 
   await page.setViewportSize({ width: 768, height: 900 });
   const tablet = await measurePreviews();
