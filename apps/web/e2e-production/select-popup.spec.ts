@@ -7,7 +7,7 @@ import { seedLibrary, test } from './helpers.js';
  * the space left in the viewport and scroll inside that bound, instead of being
  * clipped to the trigger height by `select-anchor-size` + `overflow-hidden`.
  *
- * The Sort select on `/library` has eleven options, enough for a 180px
+ * The Sort select on `/library` has ten options, enough for a 180px
  * viewport to overflow; the last option ("Provider · A–Z") must still be
  * reachable, selectable, and keep the trigger width. (The Locale select this
  * spec used to borrow has three supported catalogs since the Lingui

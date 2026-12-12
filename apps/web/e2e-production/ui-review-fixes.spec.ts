@@ -4,8 +4,6 @@ import { openCommandPalette, seedLibrary, test } from './helpers.js';
 
 test.describe.configure({ timeout: 240_000 });
 
-const TITLE = 'Kuro no Shoukanshi';
-
 interface GridGeometry {
   scrollTop: number;
   sectionTop: number;
