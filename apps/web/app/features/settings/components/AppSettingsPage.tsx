@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
   DividedList,
   DividedRow,
@@ -16,6 +16,7 @@ import {
   SelectValue,
   SettingsSection,
   Switch,
+  TokenInput,
   useStateReducer,
 } from '@app/design-system';
 import {
@@ -90,53 +91,95 @@ function SettingToggleRow({
 
 const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
 
-/** Comma-separated language codes; invalid fragments are dropped at commit time. */
-function parsePreferredLanguages(value: string): readonly string[] {
-  return value
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => LANGUAGE_PATTERN.test(part));
+/** A language code like `en` or `pt-BR`, or null so the field announces it. */
+function normalizeLanguage(fragment: string): string | null {
+  const code = fragment.trim();
+  return LANGUAGE_PATTERN.test(code) ? code : null;
+}
+
+function describeRejectedLanguages(fragments: readonly string[]): string {
+  return `Not language codes, not added: ${fragments.join(', ')}. Use codes like en or pt-BR.`;
+}
+
+const EDITOR_ID = 'preferred-languages';
+
+function isFocused(id: string): boolean {
+  return document.activeElement?.id === id;
+}
+
+interface LanguagesDraft {
+  /** The saved list this draft was made against. */
+  readonly base: string;
+  /** Chips not yet committed, or null to show the saved list. */
+  readonly items: readonly string[] | null;
+  /** The list last handed to onChange, until it comes back as the saved one. */
+  readonly sent: string | null;
 }
 
 /**
- * Uncontrolled on purpose: the field is the draft. Parsing every keystroke made
- * commas and partial tags vanish while typing, and clearing the box restored the
- * saved list. Commit on blur or Enter; an empty or wholly invalid list reverts.
+ * Chips are a draft until blur or Enter: a typed separator makes a chip but does
+ * not save, so typing never churns the settings write. Removing a chip commits
+ * with the next blur or Enter. An empty list reverts to the saved one.
  */
 function PreferredLanguagesField({
+  labelId,
   languages,
   onChange,
   onInteractionEnd,
 }: {
+  labelId: string;
   languages: readonly string[];
   onChange: (next: readonly string[]) => void;
   onInteractionEnd: (() => void) | undefined;
 }) {
   const committed = languages.join(', ');
+  const [draft, setDraft] = useStateReducer(
+    (_previous: LanguagesDraft, next: LanguagesDraft) => next,
+    { base: committed, items: null, sent: null },
+  );
+  if (draft.base !== committed) {
+    // Our own save coming back keeps any edit made since; anything else resets.
+    setDraft(
+      draft.sent === committed
+        ? { base: committed, items: draft.items, sent: null }
+        : { base: committed, items: null, sent: null },
+    );
+  }
+  const shown = draft.base === committed && draft.items !== null ? draft.items : languages;
+  // The editor reports its chips and then commits in one event, before a re-render.
+  const latest = useRef<readonly string[] | null>(null);
 
-  const commit = (input: HTMLInputElement) => {
-    const next = parsePreferredLanguages(input.value);
+  const commit = (next: readonly string[]) => {
+    latest.current = null;
     if (next.length === 0) {
-      input.value = committed;
-    } else {
-      // Normalize even when the parsed list matches: an invalid fragment must
-      // not stay on screen when only the committed list is stored.
-      input.value = next.join(', ');
-      if (next.join(', ') !== committed) onChange(next);
+      setDraft({ base: committed, items: null, sent: draft.sent });
+    } else if (next.join(', ') !== committed) {
+      setDraft({ base: committed, items: next, sent: next.join(', ') });
+      onChange(next);
     }
     onInteractionEnd?.();
   };
 
   return (
-    <Input
-      id="preferred-languages"
-      key={committed}
-      defaultValue={committed}
+    <TokenInput
+      id={EDITOR_ID}
+      aria-labelledby={labelId}
       placeholder="en, ja"
-      onBlur={(event) => commit(event.currentTarget)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
+      value={shown}
+      normalize={normalizeLanguage}
+      describeRejected={describeRejectedLanguages}
+      onValueChange={(next) => {
+        latest.current = next;
+        setDraft({ base: committed, items: next, sent: draft.sent });
+        // A chip removed without focusing the field gets no blur to commit it. A
+        // blur also lands here, then commits itself: defer, and skip if it did.
+        if (!isFocused(EDITOR_ID)) {
+          queueMicrotask(() => {
+            if (latest.current === next) commit(next);
+          });
+        }
       }}
+      onCommit={() => commit(latest.current ?? shown)}
     />
   );
 }
@@ -351,8 +394,9 @@ export function AppSettingsPage({
         >
           <DividedList>
             <DividedRow layout="form">
-              <Label htmlFor="preferred-languages">Preferred languages</Label>
+              <Label id="preferred-languages-label">Preferred languages</Label>
               <PreferredLanguagesField
+                labelId="preferred-languages-label"
                 languages={settings.preferredLanguages}
                 onChange={(preferredLanguages) => update({ preferredLanguages })}
                 onInteractionEnd={onInteractionEnd}

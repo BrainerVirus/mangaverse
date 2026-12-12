@@ -1,10 +1,24 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { currentPing, reloadDurable, test, waitForNewPing, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
+
+/** The chips a token field shows, in order. */
+function chipsOf(field: Locator): Locator {
+  return field.locator('[data-slot="token-input-token"]');
+}
+
+/** Empties a chip field, chips included, and types a fresh list. */
+async function retypeTokens(page: Page, field: Locator, text: string): Promise<void> {
+  await field.click();
+  await field.selectText();
+  await page.keyboard.press('Backspace');
+  await expect(chipsOf(field)).toHaveCount(0);
+  await page.keyboard.type(text);
+}
 
 /** Client-side navigation: a full document load would reset the query cache under test. */
 async function openAppSettingsFromBackup(page: Page): Promise<void> {
@@ -73,18 +87,25 @@ test('Given a typed language list, When it is committed, Then invalid fragments 
   await page.goto('/settings/app');
 
   const languages = page.getByLabel('Preferred languages');
-  await expect(languages).toHaveValue('en');
+  await expect(chipsOf(languages)).toHaveText(['en']);
 
-  await languages.fill('en, zzz');
+  await retypeTokens(page, languages, 'en, zzz');
   await languages.press('Tab');
-  await expect(languages).toHaveValue('en');
+  await expect(chipsOf(languages)).toHaveText(['en']);
+  // The rejected fragment is announced on the field instead of dropped silently.
+  await expect(languages).toHaveAttribute('aria-invalid', 'true');
+  const describedBy = await languages.getAttribute('aria-describedby');
+  expect(describedBy).toBeTruthy();
+  await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(
+    'Not language codes, not added: zzz. Use codes like en or pt-BR.',
+  );
 
   const beforeCommit = await currentPing(page);
-  await languages.fill('en, ja');
+  await retypeTokens(page, languages, 'en, ja');
   await languages.press('Enter');
-  await expect(languages).toHaveValue('en, ja');
+  await expect(chipsOf(languages)).toHaveText(['en', 'ja']);
   await waitForNewPing(page, beforeCommit);
 
   await reloadDurable(page);
-  await expect(page.getByLabel('Preferred languages')).toHaveValue('en, ja');
+  await expect(chipsOf(page.getByLabel('Preferred languages'))).toHaveText(['en', 'ja']);
 });

@@ -1,4 +1,7 @@
-import { Button, Input, Label, useStateReducer } from '@app/design-system';
+import { Button, Input, Label, OTPInput, useStateReducer } from '@app/design-system';
+
+/** The email carries a 6-digit code; anything shorter cannot be verified. */
+const CODE_LENGTH = 6;
 
 export interface SignInFormProps {
   readonly isRequesting: boolean;
@@ -80,7 +83,7 @@ export function SignInForm({
       onSubmit({ email: form.email.trim(), code: form.code.trim() });
     });
   const canSend = form.email.trim().length > 0 && !blocked;
-  const canVerify = form.code.trim().length > 0 && !blocked;
+  const canVerify = form.code.trim().length === CODE_LENGTH && !blocked;
 
   return (
     <form
@@ -121,14 +124,16 @@ export function SignInForm({
       {codeSent ? (
         <div className="grid gap-2">
           <Label htmlFor="sync-otp-code">One-time code</Label>
-          <Input
+          <OTPInput
             id="sync-otp-code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
+            name="code"
+            maxLength={CODE_LENGTH}
+            pattern="digits"
+            required
             value={form.code}
             disabled={busy}
-            onChange={(event) => dispatch({ type: 'code', value: event.target.value })}
+            {...(error !== null ? { 'aria-describedby': 'sync-otp-error' } : {})}
+            onValueChange={(value) => dispatch({ type: 'code', value })}
           />
           <p className="text-sm text-muted-foreground">
             Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays
@@ -138,7 +143,7 @@ export function SignInForm({
       ) : null}
 
       {error !== null ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p id="sync-otp-error" className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}

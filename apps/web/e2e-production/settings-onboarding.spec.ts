@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
   clickContinue,
@@ -9,6 +9,11 @@ import {
   test,
   waitForNewPing,
 } from './helpers.js';
+
+/** The chips a token field shows, in order. */
+function chipsOf(field: Locator): Locator {
+  return field.locator('[data-slot="token-input-token"]');
+}
 
 /**
  * Onboarding replay from Settings on a phone. A replay starts at step 1 for an
@@ -153,17 +158,27 @@ test('Given the phone preferences step, When content languages are typed, Then t
   await openPreferencesStep(page);
   const field = page.getByLabel('Preferred content languages');
   await field.click();
-  await field.press('ControlOrMeta+a');
+  await field.selectText();
+  await page.keyboard.press('Backspace');
+  await expect(chipsOf(field)).toHaveCount(0);
   await field.pressSequentially('en, ja, es', { delay: 60 });
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('en, ja, es');
+  // Each separator made a chip; the last code is still the draft, and nothing
+  // saved mid-typing (a save would disable the field and drop the keyboard).
+  await expect(chipsOf(field)).toHaveText(['en', 'ja']);
+  await expect(field).toContainText('es');
+  await expect(field).not.toHaveAttribute('aria-disabled', 'true');
 
   // Tapping Continue straight from the field commits the list (blur) and the
   // same tap still advances; the list survives the next step and back.
   await page.getByRole('button', { name: 'Continue', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Language and content' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByLabel('Preferred content languages')).toHaveValue('en, ja, es');
+  await expect(chipsOf(page.getByLabel('Preferred content languages'))).toHaveText([
+    'en',
+    'ja',
+    'es',
+  ]);
 });
 
 test('Given the phone preferences step, When the explicit-content switch is toggled, Then it keeps focus while the setting saves', async ({

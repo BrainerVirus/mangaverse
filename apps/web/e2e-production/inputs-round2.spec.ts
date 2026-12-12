@@ -16,9 +16,12 @@ type Frame = {
   caret: [number | null, number | null] | null;
 };
 
+type TokenFrame = { state: string | null; focused: boolean };
+
 declare global {
   interface Window {
     stopInputFrames?: () => Frame[];
+    stopTokenFrames?: () => TokenFrame[];
   }
 }
 
@@ -128,6 +131,142 @@ async function expectBlur(page: Page, field: Locator, before: string, after: str
   expect(frames.every((frame) => frame.value === before || frame.value === after)).toBe(true);
 }
 
+/**
+ * A chip field's painted state: its chips, then `#`, then the text still being
+ * typed (the draft). `action|comedy#dra` is two chips and the draft `dra`.
+ */
+function tokenState(chips: readonly string[], draft = ''): string {
+  return `${chips.join('|')}#${draft}`;
+}
+
+/** The state typing `text` into an empty chip field paints: each separator makes a chip. */
+function typedState(text: string, separator: RegExp): string {
+  const parts = text.split(separator);
+  const draft = parts.pop() ?? '';
+  return tokenState(
+    parts.map((part) => part.trim()).filter((part) => part !== ''),
+    draft,
+  );
+}
+
+const TAG_SEPARATOR = /[,\n]+/;
+const LANGUAGE_SEPARATOR = /[\s,]+/;
+
+async function sampleTokenFrames(page: Page, field: Locator, action: () => Promise<void>) {
+  const id = await field.getAttribute('id');
+  if (!id) throw new Error('Frame sampling requires a stable editor id');
+  await page.evaluate((editorId) => {
+    const frames: TokenFrame[] = [];
+    let request: number;
+    const sample = () => {
+      // Requery every frame: a remounted editor must not report the old node.
+      const editor = document.getElementById(editorId);
+      let state: string | null = null;
+      if (editor instanceof HTMLElement) {
+        const chipSelector = '[data-slot="token-input-token"]';
+        const chips = [...editor.querySelectorAll(chipSelector)].map((chip) => chip.textContent);
+        const rest = editor.cloneNode(true);
+        // Drop each chip's host, which also carries a visually hidden "token" label.
+        for (const host of rest.querySelectorAll('[data-slot="token-input-host"]')) host.remove();
+        const draft = (rest.textContent ?? '').replace(/[\u200B\uFEFF]/g, '');
+        state = `${chips.join('|')}#${draft}`;
+      }
+      frames.push({ state, focused: editor !== null && document.activeElement === editor });
+      request = requestAnimationFrame(sample);
+    };
+    request = requestAnimationFrame(sample);
+    window.stopTokenFrames = () => {
+      cancelAnimationFrame(request);
+      return frames;
+    };
+  }, id);
+
+  await action();
+  return page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    return window.stopTokenFrames?.() ?? [];
+  });
+}
+
+/** Like `edit`, for a chip field: focus holds and the paint moves once from before to after. */
+async function editTokens(
+  page: Page,
+  field: Locator,
+  before: string,
+  after: string,
+  action: () => Promise<void>,
+) {
+  const frames = await sampleTokenFrames(page, field, action);
+  expect(frames.length).toBeGreaterThanOrEqual(2);
+  expect(
+    frames.every((frame) => frame.focused),
+    `focus while editing ${after}: ${JSON.stringify(frames)}`,
+  ).toBe(true);
+  const states = frames.map((frame) => frame.state);
+  const firstEdit = states.indexOf(after);
+  expect(
+    firstEdit,
+    `painted states while editing ${after}: ${JSON.stringify(states)}`,
+  ).toBeGreaterThanOrEqual(0);
+  expect(states.slice(0, firstEdit).every((state) => state === before)).toBe(true);
+  expect(
+    states.slice(firstEdit).every((state) => state === after),
+    `painted states after ${after}: ${JSON.stringify(states)}`,
+  ).toBe(true);
+}
+
+async function currentTokenState(field: Locator): Promise<string> {
+  return field.evaluate((editor) => {
+    const chipSelector = '[data-slot="token-input-token"]';
+    const chips = [...editor.querySelectorAll(chipSelector)].map((chip) => chip.textContent);
+    const rest = editor.cloneNode(true);
+    // Drop each chip's host, which also carries a visually hidden "token" label.
+    for (const host of rest.querySelectorAll('[data-slot="token-input-host"]')) host.remove();
+    const draft = (rest.textContent ?? '').replace(/[\u200B\uFEFF]/g, '');
+    return `${chips.join('|')}#${draft}`;
+  });
+}
+
+/**
+ * Focuses a chip field on its empty right edge. Its centre can sit on a chip's
+ * 44px touch remove target, and a tap there removes that chip.
+ */
+async function tapTokenField(field: Locator) {
+  const box = await field.boundingBox();
+  if (!box) throw new Error('chip field is not visible');
+  await field.tap({ position: { x: box.width - 6, y: box.height / 2 } });
+}
+
+/** Empties a chip field (chips included) and types `text` one key at a time. */
+async function replaceTokensByTyping(page: Page, field: Locator, text: string, separator: RegExp) {
+  await tapTokenField(field);
+  const old = await currentTokenState(field);
+  if (old !== tokenState([])) {
+    await clearTokens(page, field, old);
+  }
+  let prefix = '';
+  for (const key of text) {
+    const next = prefix + key;
+    await editTokens(page, field, typedState(prefix, separator), typedState(next, separator), () =>
+      page.keyboard.type(key),
+    );
+    prefix = next;
+  }
+}
+
+async function clearTokens(page: Page, field: Locator, before: string) {
+  await field.selectText();
+  await editTokens(page, field, before, tokenState([]), () => page.keyboard.press('Backspace'));
+}
+
+async function expectTokenBlur(page: Page, field: Locator, before: string, after: string) {
+  const frames = await sampleTokenFrames(page, field, () => field.blur());
+  expect(frames.at(-1)).toMatchObject({ state: after, focused: false });
+  expect(frames.every((frame) => frame.state === before || frame.state === after)).toBe(true);
+}
+
 async function openSearch(page: Page) {
   await page.goto('/search?q=berserk');
   await expect(page.getByRole('region', { name: 'Search filters' })).toBeVisible({
@@ -135,12 +274,41 @@ async function openSearch(page: Page) {
   });
 }
 
-for (const { label, text } of [
-  { label: 'Language filter', text: 'en' },
-  { label: 'Included tags', text: 'action, comedy' },
-  { label: 'Excluded tags', text: 'drama, horror' },
+test('Given Search Language filter, When typed, edited and cleared, Then every painted edit stays focused and commits', async ({
+  page,
+  noServiceWorkerOnboarding,
+  mockMangaDex,
+}) => {
+  await openSearch(page);
+  const field = page.getByLabel('Language filter', { exact: true });
+  const text = 'en';
+
+  await replaceByTyping(page, field, text);
+  await page.keyboard.press('ArrowLeft');
+  const middle = text.slice(0, -1) + 'x' + text.slice(-1);
+  await edit(page, field, text, middle, () => page.keyboard.type('x'), text.length);
+  await edit(page, field, middle, text, () => page.keyboard.press('Backspace'), text.length - 1);
+  await expectBlur(page, field, text, text);
+  await field.tap();
+  await clearByTyping(page, field, text);
+  await expectBlur(page, field, '', '');
+});
+
+for (const { label, param, text, tags } of [
+  {
+    label: 'Included tags',
+    param: 'tags',
+    text: 'action, slice of life',
+    tags: ['action', 'slice of life'],
+  },
+  {
+    label: 'Excluded tags',
+    param: 'excludedTags',
+    text: 'drama, horror',
+    tags: ['drama', 'horror'],
+  },
 ]) {
-  test(`Given Search ${label}, When typed, edited and cleared, Then every painted edit stays focused and commits`, async ({
+  test(`Given Search ${label}, When typed, edited and cleared, Then every painted edit stays focused and commits on blur`, async ({
     page,
     noServiceWorkerOnboarding,
     mockMangaDex,
@@ -148,15 +316,24 @@ for (const { label, text } of [
     await openSearch(page);
     const field = page.getByLabel(label, { exact: true });
 
-    await replaceByTyping(page, field, text);
+    await replaceTokensByTyping(page, field, text, TAG_SEPARATOR);
+    // The comma made a chip; the multi-word draft after it is edited in place.
+    const typed = typedState(text, TAG_SEPARATOR);
+    const draft = text.split(TAG_SEPARATOR).at(-1) ?? '';
+    const middle = tokenState(tags.slice(0, -1), draft.slice(0, -1) + 'x' + draft.slice(-1));
     await page.keyboard.press('ArrowLeft');
-    const middle = text.slice(0, -1) + 'x' + text.slice(-1);
-    await edit(page, field, text, middle, () => page.keyboard.type('x'), text.length);
-    await edit(page, field, middle, text, () => page.keyboard.press('Backspace'), text.length - 1);
-    await expectBlur(page, field, text, text);
-    await field.tap();
-    await clearByTyping(page, field, text);
-    await expectBlur(page, field, '', '');
+    await editTokens(page, field, typed, middle, () => page.keyboard.type('x'));
+    await editTokens(page, field, middle, typed, () => page.keyboard.press('Backspace'));
+    // Typing alone never searched with the tags.
+    expect(new URL(page.url()).searchParams.get(param)).toBeNull();
+
+    await expectTokenBlur(page, field, typed, tokenState(tags));
+    await expect.poll(() => new URL(page.url()).searchParams.get(param)).toBe(JSON.stringify(tags));
+
+    await tapTokenField(field);
+    await clearTokens(page, field, tokenState(tags));
+    await expectTokenBlur(page, field, tokenState([]), tokenState([]));
+    await expect.poll(() => new URL(page.url()).searchParams.get(param)).toBeNull();
   });
 }
 
@@ -170,19 +347,20 @@ test('Given onboarding language preferences, When edited and cleared, Then the d
   await openOnboarding(page);
   for (let step = 0; step < 3; step += 1) await clickContinue(page);
   const field = page.getByLabel('Preferred content languages');
-  await expect(field).toBeEnabled();
+  await expect(field).not.toHaveAttribute('aria-disabled', 'true');
 
   const text = 'ja, en, es';
-  await replaceByTyping(page, field, text);
-  await expectBlur(page, field, text, text);
-  await expect(field).toBeEnabled();
-  await field.tap();
-  await clearByTyping(page, field, text);
+  const saved = tokenState(['ja', 'en', 'es']);
+  await replaceTokensByTyping(page, field, text, LANGUAGE_SEPARATOR);
+  await expectTokenBlur(page, field, typedState(text, LANGUAGE_SEPARATOR), saved);
+  await expect(field).not.toHaveAttribute('aria-disabled', 'true');
+  await tapTokenField(field);
+  await clearTokens(page, field, saved);
   // Empty language lists are invalid at commit, not while editing.
-  await expectBlur(page, field, '', text);
+  await expectTokenBlur(page, field, tokenState([]), saved);
   await clickContinue(page);
   await page.getByRole('button', { name: 'Back', exact: true }).tap();
-  await expect(field).toHaveValue(text);
+  expect(await currentTokenState(field)).toBe(saved);
 });
 
 test('Given App settings, When languages and cache size are edited, Then saving never resets a focused draft', async ({
@@ -192,11 +370,12 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   await page.goto('/settings/app');
   const languages = page.getByLabel('Preferred languages', { exact: true });
   const text = 'ja, en, es';
-  await replaceByTyping(page, languages, text);
-  await expectBlur(page, languages, text, text);
-  await languages.tap();
-  await clearByTyping(page, languages, text);
-  await expectBlur(page, languages, '', text);
+  const saved = tokenState(['ja', 'en', 'es']);
+  await replaceTokensByTyping(page, languages, text, LANGUAGE_SEPARATOR);
+  await expectTokenBlur(page, languages, typedState(text, LANGUAGE_SEPARATOR), saved);
+  await tapTokenField(languages);
+  await clearTokens(page, languages, saved);
+  await expectTokenBlur(page, languages, tokenState([]), saved);
 
   const cacheLimit = page.getByLabel('Local cache limit', { exact: true });
   await replaceByTyping(page, cacheLimit, '750', false);
@@ -204,8 +383,8 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   await expect(cacheLimit).toBeFocused();
   await expectBlur(page, cacheLimit, '750', '750');
   await page.reload();
-  await expect(languages).toHaveValue(text);
   await expect(cacheLimit).toHaveValue('750');
+  expect(await currentTokenState(languages)).toBe(saved);
 });
 
 test('Given an open Save search dialog, When dismissed and reopened, Then the name draft is retained until saved', async ({
@@ -243,26 +422,40 @@ test('Given a tag being composed, When IME Enter is sent before committing, Then
 }) => {
   await openSearch(page);
   const field = page.getByLabel('Included tags', { exact: true });
-  await replaceByTyping(page, field, 'action, ');
-  // Let the first search pass settle before the slow-composition sequence.
+  await replaceTokensByTyping(page, field, 'action, ', TAG_SEPARATOR);
+  // Let the first paint settle before the slow-composition sequence.
   await page.waitForTimeout(300);
   await expect(field).toBeFocused();
 
   // Playwright cannot drive the iOS keyboard. Emulate its composition session
   // while using browser-generated input events for the actual DOM edits.
   await field.dispatchEvent('compositionstart', { data: '' });
-  await edit(page, field, 'action, ', 'action, に', () => page.keyboard.insertText('に'));
+  await editTokens(page, field, tokenState(['action'], ' '), tokenState(['action'], ' に'), () =>
+    page.keyboard.insertText('に'),
+  );
   // The IME confirms a conversion with Enter. That key must not reach the
-  // field's commit/blur shortcut, or the composing text is dropped.
-  await edit(page, field, 'action, に', 'action, に', () =>
+  // field's commit shortcut, or the composing text is committed half-done.
+  await editTokens(page, field, tokenState(['action'], ' に'), tokenState(['action'], ' に'), () =>
     field.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
   );
   await expect(field).toBeFocused();
-  await edit(page, field, 'action, に', 'action, に本', () => page.keyboard.insertText('本'));
+  expect(new URL(page.url()).searchParams.get('tags')).toBeNull();
+  await editTokens(
+    page,
+    field,
+    tokenState(['action'], ' に'),
+    tokenState(['action'], ' に本'),
+    () => page.keyboard.insertText('本'),
+  );
   await field.dispatchEvent('compositionend', { data: 'に本' });
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('action, に本');
+  expect(await currentTokenState(field)).toBe(tokenState(['action'], ' に本'));
 
-  await expectBlur(page, field, 'action, に本', 'action, に本');
+  await expectTokenBlur(
+    page,
+    field,
+    tokenState(['action'], ' に本'),
+    tokenState(['action', 'に本']),
+  );
   await expect.poll(() => new URL(page.url()).searchParams.get('tags')).toBe('["action","に本"]');
 });

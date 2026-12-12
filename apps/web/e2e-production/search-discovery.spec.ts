@@ -310,9 +310,14 @@ test('Given a selected provider and a tag draft, When both are edited, Then the 
   await expect(mangadex).toHaveAttribute('aria-pressed', 'false');
 
   const tags = page.getByLabel('Included tags');
+  const tagChips = tags.locator('[data-slot="token-input-token"]');
   await tags.click();
   await tags.pressSequentially('action, comedy', { delay: 20 });
-  await expect(tags).toHaveValue('action, comedy');
+  // The comma made a chip; the tag after it is still the draft and not searched yet.
+  await expect(tagChips).toHaveText(['action']);
+  await expect(tags).toContainText('comedy');
+  expect(new URL(page.url()).searchParams.get('tags')).toBeNull();
   await tags.press('Enter');
-  await expect(tags).toHaveValue('action, comedy');
+  await expect(tagChips).toHaveText(['action', 'comedy']);
+  await expect.poll(() => new URL(page.url()).searchParams.get('tags')).toBe('["action","comedy"]');
 });

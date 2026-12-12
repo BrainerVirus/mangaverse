@@ -1,7 +1,6 @@
 import {
   Button,
   ErrorState,
-  Input,
   Label,
   Select,
   SelectContent,
@@ -12,7 +11,9 @@ import {
   Switch,
   ThemeOption,
   ThemePreview,
+  TokenInput,
   PageContainer,
+  useStateReducer,
 } from '@app/design-system';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
 import { useRef, type ReactNode, type RefObject } from 'react';
@@ -75,18 +76,37 @@ const STEP_LABELS: Record<OnboardingStepId, string> = {
   provider: 'Install a provider',
 };
 
-function parsePreferredLanguages(value: string): readonly string[] {
-  return value
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => /^[a-z]{2}(-[A-Z]{2})?$/.test(part));
+const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
+
+/** A language code like `en` or `pt-BR`, or null so the field announces it. */
+function normalizeLanguage(fragment: string): string | null {
+  const code = fragment.trim();
+  return LANGUAGE_PATTERN.test(code) ? code : null;
+}
+
+function describeRejectedLanguages(fragments: readonly string[]): string {
+  return `Not language codes, not added: ${fragments.join(', ')}. Use codes like en or pt-BR.`;
+}
+
+const EDITOR_ID = 'onboarding-preferred-languages';
+
+function isFocused(id: string): boolean {
+  return document.activeElement?.id === id;
+}
+
+interface LanguagesDraft {
+  /** The saved list this draft was made against. */
+  readonly base: string;
+  /** Chips not yet committed, or null to show the saved list. */
+  readonly items: readonly string[] | null;
+  /** The list last handed to onChange, until it comes back as the saved one. */
+  readonly sent: string | null;
 }
 
 /**
- * Uncontrolled on purpose, like the Settings field: the input is the draft.
- * Parsing every keystroke snapped commas and partial codes back, and each
- * keystroke's save disabled the field, which closed a phone keyboard. Commit on
- * blur or Enter; an empty or wholly invalid list reverts to the saved one.
+ * Chips are a draft until blur or Enter, like the Settings field: a typed
+ * separator makes a chip but does not save, because each save disables the
+ * field, which closed a phone keyboard. An empty list reverts to the saved one.
  */
 function PreferredLanguagesField({
   languages,
@@ -98,28 +118,55 @@ function PreferredLanguagesField({
   onChange: (next: readonly string[]) => void;
 }) {
   const committed = languages.join(', ');
+  const [draft, setDraft] = useStateReducer(
+    (_previous: LanguagesDraft, next: LanguagesDraft) => next,
+    { base: committed, items: null, sent: null },
+  );
+  if (draft.base !== committed) {
+    // Our own save coming back keeps any edit made since; anything else resets.
+    setDraft(
+      draft.sent === committed
+        ? { base: committed, items: draft.items, sent: null }
+        : { base: committed, items: null, sent: null },
+    );
+  }
+  const shown = draft.base === committed && draft.items !== null ? draft.items : languages;
+  // The editor reports its chips and then commits in one event, before a re-render.
+  const latest = useRef<readonly string[] | null>(null);
 
-  const commit = (input: HTMLInputElement) => {
-    const next = parsePreferredLanguages(input.value);
+  const commit = (next: readonly string[]) => {
+    latest.current = null;
     if (next.length === 0) {
-      input.value = committed;
+      setDraft({ base: committed, items: null, sent: draft.sent });
       return;
     }
-    input.value = next.join(', ');
-    if (next.join(', ') !== committed) onChange(next);
+    if (next.join(', ') !== committed) {
+      setDraft({ base: committed, items: next, sent: next.join(', ') });
+      onChange(next);
+    }
   };
 
   return (
-    <Input
-      id="onboarding-preferred-languages"
-      key={committed}
-      defaultValue={committed}
-      disabled={disabled}
+    <TokenInput
+      id={EDITOR_ID}
+      aria-labelledby="onboarding-preferred-languages-label"
       aria-describedby="onboarding-preferred-languages-help"
-      onBlur={(event) => commit(event.currentTarget)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
+      {...(disabled !== undefined ? { disabled } : {})}
+      value={shown}
+      normalize={normalizeLanguage}
+      describeRejected={describeRejectedLanguages}
+      onValueChange={(next) => {
+        latest.current = next;
+        setDraft({ base: committed, items: next, sent: draft.sent });
+        // A chip removed without focusing the field gets no blur to commit it. A
+        // blur also lands here, then commits itself: defer, and skip if it did.
+        if (!isFocused(EDITOR_ID)) {
+          queueMicrotask(() => {
+            if (latest.current === next) commit(next);
+          });
+        }
       }}
+      onCommit={() => commit(latest.current ?? shown)}
     />
   );
 }
@@ -313,7 +360,7 @@ function PreferencesStep({
         />
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="onboarding-preferred-languages">Preferred content languages</Label>
+          <Label id="onboarding-preferred-languages-label">Preferred content languages</Label>
           <PreferredLanguagesField
             languages={settings.preferredLanguages}
             disabled={disabled}
