@@ -115,15 +115,16 @@ export interface ProviderNetworkRegistration {
   readonly providerId: string;
   readonly domains: readonly string[];
   /**
-   * The owner approved this recipe to run on the web (spec W5). Only the web
-   * adapter reads it; desktop ignores it because main runs any installed recipe.
+   * Legacy web-approval flag, kept only so older payloads and stored manifests
+   * still parse. No routing reads it: the web adapter accepts only the bundled
+   * MangaDex provider, and desktop ignores it.
    */
   readonly approvedForWeb?: boolean;
 }
 
 /**
  * The web gateway (spec W4): a shared, authenticated fetch proxy used only for
- * owner-approved recipes when the browser's direct request cannot work.
+ * the bundled MangaDex provider when the browser's direct request cannot work.
  */
 export interface WebGatewayConfig {
   /** Gateway base URL, e.g. `https://gateway.example`. */
@@ -537,8 +538,8 @@ export interface WebPlatformEnvironment {
     writeText: (text: string) => Promise<void>;
   };
   /**
-   * The shared gateway for approved recipes. Absent means web stays direct-only
-   * (the pre-gateway behavior).
+   * The shared gateway for the bundled MangaDex provider. Absent means web stays
+   * direct-only (the pre-gateway behavior).
    */
   readonly gateway?: WebGatewayConfig;
   readonly getDocumentElement?: () => Element | null;

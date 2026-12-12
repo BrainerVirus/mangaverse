@@ -38,8 +38,9 @@ Two products share one UI and one set of recipes:
 - **Electron is built first and is the complete product.** It runs on the device with native storage,
   direct network requests from the user's own IP, background downloads and user-installed providers.
   It needs no account and no external service to work.
-- **The website comes later: free and invite-only.** It reaches providers through a Cloudflare gateway
-  using approved recipes, and works on phones as an installable PWA. It may never match Electron.
+- **The website comes later: free and invite-only.** It reaches the bundled MangaDex provider
+  through a Cloudflare gateway, keeps community recipes desktop-only, and works on phones as an
+  installable PWA. It may never match Electron.
 
 There will never be a native mobile app. An optional account syncs library metadata and shareable
 settings between devices. Page images are never synced, and the host never stores or shares them. The

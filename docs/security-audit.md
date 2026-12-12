@@ -375,7 +375,7 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 | GW-129 | The Worker caches one instance per `env` only                                                                            | ok       | —    | `gateway/src/worker.ts`                                |
 | GW-130 | Logs carry host/status/hop, never URL/query/token                                                                        | ok       | —    | `worker.ts` log fields; `gateway.ts` log calls         |
 | GW-131 | The allowlist is frozen at module load                                                                                   | ok       | —    | `gateway/src/allowlist.ts` `Object.freeze`             |
-| GW-132 | The allowlist is small and recipe-derived                                                                                | ok       | —    | `allowlist.ts` `APPROVED_RECIPES`                      |
+| GW-132 | The allowlist is small and limited to the bundled provider                                                               | ok       | —    | `allowlist.ts` `ALLOWED_HOSTS`                         |
 | GW-133 | A wildcard matches subdomains only                                                                                       | ok       | —    | `policy.ts` `hostMatches`                              |
 | GW-134 | `hostMatches` rejects `/`, `:`, `@`, whitespace                                                                          | ok       | —    | `policy.ts:135`                                        |
 | GW-135 | HTTP-date `Retry-After` is clamped, not trusted indefinitely                                                             | ok       | —    | `limits.ts` `parseRetryAfter`                          |

@@ -3,8 +3,8 @@
 A Cloudflare Worker that fetches provider URLs for the website. MangaDex does not
 allow cross-origin API or image requests and requires other sites to proxy them
 ([limitations](https://api.mangadex.org/docs/2-limitations/)); a static page with
-no server cannot read them. This Worker is that server, for **owner-approved
-recipes only**, behind an invite-only Supabase account.
+no server cannot read them. This Worker is that server, for the **bundled
+MangaDex provider only**, behind an invite-only Supabase account.
 
 Spec: `docs/overhaul/10-web.md` (W1–W7). The desktop transport
 (`apps/desktop/src/main/main-process-fetch.ts`) is the policy this mirrors.
@@ -12,7 +12,7 @@ Spec: `docs/overhaul/10-web.md` (W1–W7). The desktop transport
 ```
 browser ── local data ──▶ direct fetch ──(CORS/network fails)──▶ gateway /fetch ──▶ provider
                               │                                      │
-                              └── unapproved recipe: direct only     └── JWT + account + allowlist
+                              └── community recipe: desktop only     └── JWT + account + allowlist
                                                                           + SSRF + limits + kill switch
 ```
 
@@ -87,13 +87,11 @@ by design; RLS is the boundary). Never put a service-role key in the Worker.
 ## Allowlist and address checks
 
 `src/allowlist.ts` is the single committed source of truth and is **default-deny**.
-It mirrors the owner-approved recipes in
-`packages/extensions-sdk/src/recipe/examples/`:
+It lists only the bundled MangaDex hosts:
 
-| Recipe            | Hosts                                                            |
-| ----------------- | ---------------------------------------------------------------- |
-| `mangadex-recipe` | `api.mangadex.org`, `uploads.mangadex.org`, `*.mangadex.network` |
-| `comick-recipe`   | `api.comick.dev`, `meo.comick.pictures`                          |
+| Provider   | Hosts                                                            |
+| ---------- | ---------------------------------------------------------------- |
+| `mangadex` | `api.mangadex.org`, `uploads.mangadex.org`, `*.mangadex.network` |
 
 Wildcards match subdomains only, never the apex (the same rule as
 `providerDomainsAllowHost`). Extending the list is a deploy: review the recipe's
@@ -255,27 +253,26 @@ A takedown is a KV write, no deploy:
 > exposure in this product. Keep it private, and get legal advice before any
 > public use.
 
-Invite-only, owner-approved recipes, a private deployment, a rate/budget stop and
-a kill switch are the controls this code adds. They do not replace advice.
+Invite-only access, a bundled-provider-only allowlist, a private deployment, a
+rate/budget stop and a kill switch are the controls this code adds. They do not
+replace advice.
 
 ## Client routing seam
 
 `packages/platform/src/web.ts` keeps the gateway as a transport option:
 
 - Requests go local data → direct → gateway (`spec W4`).
-- The gateway is used only when the provider's install record is
-  `approvedForWeb: true`, the build has `GATEWAY_URL`, and the signed-in session
-  holds an access token.
+- The gateway is used only for the bundled `mangadex` provider, when the build
+  has `GATEWAY_URL` and the signed-in session holds an access token.
 - The trigger is a CORS/network failure on the direct request, a direct
   HTTP 403 (the provider edge refusing the browser origin, e.g. MangaDex
   off-localhost), a redirect the browser hid, or `preferGateway` when a
   deployment wants gateway-first.
 - Images (`network.fetchBytes`) follow the same rule; API requests
   (`providerNetwork.request`) pass the gateway's status/body through.
-- Desktop is untouched: `approvedForWeb` and the gateway config are read only by
-  the web adapter.
-- Unapproved recipes stay direct-only and therefore unavailable on the web, as
-  before.
+- Desktop is untouched: the gateway config is read only by the web adapter.
+- Community recipes are desktop-only, so they cannot be installed or run on the
+  web and never reach the gateway.
 
 ## Known limitations
 

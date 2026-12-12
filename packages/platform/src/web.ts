@@ -708,14 +708,14 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             reason: 'redirected-host',
           });
           // A redirect the browser hides cannot be checked, but the gateway sees
-          // and validates it: an approved recipe may still load through there.
+          // and validates it: the bundled MangaDex provider may still load through there.
           const access = refused.url === undefined ? await gatewayAccess(gateway) : undefined;
           if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         if (result === undefined) {
-          // A CORS or network failure looks the same as "no bytes"; only an
-          // approved recipe with a session token may fall back to the gateway.
+          // A CORS or network failure looks the same as "no bytes"; only the
+          // bundled MangaDex provider with a session token may fall back to the gateway.
           const access = await gatewayAccess(gateway);
           if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
         }
@@ -775,9 +775,9 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
 
     providerNetwork: {
       // The browser has no main process: the page's own fetch is the transport,
-      // but the manifest domain table still gates every provider request. An
-      // owner-approved recipe with a session token may retry through the gateway
-      // when the direct CORS request cannot work (spec W4).
+      // but the manifest domain table still gates every provider request. The
+      // bundled MangaDex provider with a session token may retry through the
+      // gateway when the direct CORS request cannot work (spec W4).
       replaceProviders: async (providers: readonly ProviderNetworkRegistration[]) => {
         replaceProviderDomains(providers);
         return ok(undefined);
@@ -839,8 +839,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         );
         clearTimeout(timer);
         if (!direct.ok) {
-          // A CORS or network failure rejects; only an approved recipe may retry
-          // through the gateway, and only while the user holds a token. A direct
+          // A CORS or network failure rejects; only the bundled MangaDex provider
+          // may retry through the gateway, and only while the user holds a token. A direct
           // timeout is not retried: it already spent the caller's budget.
           const access = controller.signal.aborted ? undefined : await gatewayAccess(gateway);
           if (access !== undefined) return providerRequestThroughGateway(input, access);
