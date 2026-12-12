@@ -38,7 +38,7 @@ export function ThemeOption({
         aria-label={label}
         data-selected={selected ? 'true' : 'false'}
         onClick={onSelect}
-        className="flex w-full flex-col items-stretch gap-2 rounded-box p-1 text-left transition-colors hover:ring-1 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-2 aria-pressed:ring-offset-background aria-pressed:focus-visible:ring-4"
+        className="flex w-full flex-col items-stretch gap-2 rounded-box p-1 text-left transition-colors hover:ring-1 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-2 aria-pressed:ring-offset-background aria-pressed:focus-visible:ring-4"
       >
         {children}
       </button>

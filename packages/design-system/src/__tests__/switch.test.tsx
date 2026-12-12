@@ -28,6 +28,25 @@ describe('Switch', () => {
     expect(thumb).toHaveClass('motion-reduce:transition-none');
   });
 
+  it('gives a coarse pointer a 44px target without changing the drawn track', () => {
+    render(<Switch aria-label="Motion" checked={false} onCheckedChange={() => {}} />);
+
+    const control = screen.getByRole('switch', { name: 'Motion' });
+    // Drawn 44x24 for every pointer.
+    expect(control).toHaveClass('h-6', 'w-11');
+    // Coarse: an invisible `after` layer 10px above and below the track (24 + 2 * 10 = 44).
+    expect(control).toHaveClass(
+      'relative',
+      'pointer-coarse:after:absolute',
+      'pointer-coarse:after:inset-x-0',
+      'pointer-coarse:after:-inset-y-2.5',
+    );
+    // Fine: no layer at all, so the target is the drawn track and nothing nearby is covered.
+    expect(control.className).not.toMatch(/(?:^|\s)after:/);
+    // The layer only enlarges the target; it never stretches the track with a min size.
+    expect(control.className).not.toMatch(/pointer-coarse:min-[hw]-/);
+  });
+
   it('flips the checked state once per click and ignores clicks while disabled', () => {
     const onCheckedChange = vi.fn<(checked: boolean) => void>();
     const { rerender } = render(

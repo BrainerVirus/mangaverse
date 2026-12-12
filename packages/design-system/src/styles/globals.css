@@ -708,11 +708,6 @@
   line-height: 1.5;
 }
 
-@utility type-rating-compact {
-  /* 11px is the micro floor; the old 8px was unreadable on a 64px compact card. */
-  font-size: 11px;
-}
-
 /* Reader image smoothing off: keep scaled page art crisp instead of blurring. */
 /* DESIGN.md §2.6 — the theme's texture slots and control edge, for decorative layers and
    boundaries only (never under text). */
@@ -786,21 +781,6 @@
   border-radius: var(--radius-badge);
   background-color: var(--secondary);
   box-shadow: inset 0 0 0 1px var(--ring);
-}
-
-@utility slider-thumb {
-  width: 1rem;
-  height: 1rem;
-  border-radius: var(--radius-badge);
-  background-color: var(--primary);
-  box-shadow:
-    0 0 0 1px var(--ring),
-    0 0 0 2px var(--background);
-
-  &:has(:focus-visible) {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
 }
 
 /* The command palette sits 12vh below the top edge. A position, not padding:

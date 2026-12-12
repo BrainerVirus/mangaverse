@@ -39,6 +39,9 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     // UI SDK's form value is a string. The public button keeps its broader native
     // value type; only the engine call narrows it for the SDK.
     const stringValue = value === undefined ? undefined : String(value);
+    // The track is drawn 44x24. A coarse pointer gets a 44px-tall target from an invisible
+    // `after` layer (24 + 2 * 10), the Checkbox/Radio mechanism; the base layer's coarse floor
+    // skips `[role="switch"]`, so the drawn track keeps its size. A fine pointer has no layer.
     const thumbClassName = cn(
       'pointer-events-none block size-5 rounded-full shadow-md ring-0 transition-transform motion-reduce:transition-none',
       checked ? 'translate-x-5 bg-primary-foreground' : 'translate-x-0 bg-background',
@@ -58,7 +61,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         {...(style !== undefined ? { style } : {})}
         ref={ref}
         className={cn(
-          'peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-badge border-2 border-ring transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+          'peer relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-badge border-2 border-ring transition-colors pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
           checked ? 'bg-primary' : 'bg-muted-foreground',
           className,
         )}
