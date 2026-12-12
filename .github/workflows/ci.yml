@@ -40,10 +40,14 @@ jobs:
       # Skip-eligible classes, none of which feed the build, a test, lint or the app:
       #   docs/**   documentation, evidence screenshots, ADR probes (nothing imports them)
       #   **/*.md   prose (specs, skills, changelog, README)
-      # DESIGN.md is the one markdown file a test reads
-      # (apps/web/app/features/theme/built-in-themes.test.ts), so an edit to it runs the
-      # full gate set. Everything else is a code change, .github/** included: a workflow
-      # edit must be exercised by the run it starts.
+      # Two markdown files are exceptions and run the full gate set: DESIGN.md is read by
+      # apps/web/app/features/theme/built-in-themes.test.ts, and License.md is required by
+      # every registry entry (scripts/registry-check.mjs, via `pnpm lint`), so deleting or
+      # renaming it must fail lint instead of silently skipping it. Everything else is a
+      # code change, .github/** included: a workflow edit must be exercised by the run it
+      # starts. An empty diff also runs the full gate set: release.yml tags commits with a
+      # green run at their SHA, and an empty commit on top of a red base must not hand that
+      # base tree an untested green.
       - name: Classify changed paths
         id: classify
         shell: bash
@@ -71,12 +75,15 @@ jobs:
           # --no-renames: a rename out of docs/ must show the source path too, or a moved
           # implementation file would look like documentation.
           changed=$(git diff --name-only --no-renames "$base" HEAD)
-          if [ -n "$changed" ]; then
-            echo "Changed files since $base:"
-            printf '%s\n' "$changed"
-          else
-            echo "No files changed since $base."
+          if [ -z "$changed" ]; then
+            # An empty diff is not proof the base tree is green; run the gates so a green
+            # run at this SHA cannot stand in for an untested tree (release.yml tags it).
+            echo "No files changed since $base; running the full gate set."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "Changed files since $base:"
+          printf '%s\n' "$changed"
 
           code=false
           while IFS= read -r path; do
@@ -84,7 +91,7 @@ jobs:
             case "$path" in
               docs/*) continue ;;
               *.md)
-                if [ "$path" = "DESIGN.md" ]; then
+                if [ "$path" = "DESIGN.md" ] || [ "$path" = "License.md" ]; then
                   code=true
                   break
                 fi
@@ -100,10 +107,13 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "Product gate needed: $code"
 
-  # The one gate that still applies to a pure documentation change: oxfmt covers `docs`
-  # and every markdown file, so without this a docs-only pull request would merge with
-  # unformatted prose. It runs only when no product job does, and it is the checks job's
-  # format step alone (lint, typecheck and tests cannot be affected by docs/markdown).
+  # The one gate that still applies to a pure documentation change: oxfmt checks `docs`
+  # and the workspace markdown paths (apps, packages, ...), so without this a docs-only
+  # pull request could merge with unformatted prose. It runs only when no product job
+  # does, and it is the checks job's format step alone (lint, typecheck and tests cannot
+  # be affected by docs/markdown). Root-level README/CHANGELOG/AGENTS markdown is outside
+  # the oxfmt argument list in package.json, so `format:check` does not cover it; that is
+  # pre-existing and unchanged here.
   docs-format:
     name: Docs format
     needs: changes
@@ -163,7 +173,10 @@ jobs:
         run: |
           set -euo pipefail
           lock_version=$(sed -n "s/^  '@playwright\/test@\([^']*\)':$/\1/p" pnpm-lock.yaml | head -n1)
-          image_tag=$(grep -oE '^      image: mcr\.microsoft\.com/playwright:v[0-9][0-9A-Za-z.+-]*-noble' .github/workflows/ci.yml | head -n1 | sed 's/.*:v//; s/-noble$//')
+          # `|| true`: under pipefail a missing image line would abort the pipeline before
+          # the empty check below can print the actionable ::error:: message (it still
+          # fails the job either way, just without the diagnosis).
+          image_tag=$(grep -oE '^      image: mcr\.microsoft\.com/playwright:v[0-9][0-9A-Za-z.+-]*-noble' .github/workflows/ci.yml | head -n1 | sed 's/.*:v//; s/-noble$//' || true)
           if [ -z "$lock_version" ] || [ -z "$image_tag" ]; then
             echo "::error::Could not resolve the @playwright/test version or the E2E container tag."
             exit 1
