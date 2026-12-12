@@ -64,6 +64,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- keyboard focus rings no longer paint a white halo on dark themes, switches are full-size touch targets, and two unused styles were removed
 - reader controls show a clear white focus ring on the dark reader bar (the page-layout buttons had only the browser's faint default), the page-layout labels are larger, and the phone page slider no longer runs into the bar's rounded end
 - language-token fields and sign-in code boxes now use the same theme border as other inputs, so search filters and code entry match the rest of the app
 - theme borders in six light/dark modes now meet contrast guidance on every surface, and checkboxes are rounded squares instead of circles in Hanko Pop
