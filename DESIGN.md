@@ -206,8 +206,9 @@ wrapping its toggle (`<h2><button aria-expanded>…</button></h2>`), so heading 
 The root inherits browser font size; body line-height is 1.55. Keep glass text at least 12px for
 supporting copy and never lighter than regular weight. Avoid microscopic labels as a density fix.
 
-- Page padding: `px-4 py-4` on phones (below 600px, §6), `px-6 py-6` from 600px and
-  `lg:px-8 lg:py-8`; shared card interiors use `p-6`. Use `gap-4` or `gap-6`
+- Page padding: `px-4 py-4` on phones (below 600px, §6), `px-6 py-6` from 600px through
+  the tablet class (to 1099px), `px-8 py-8` from the desktop class (1100px) — paddings follow
+  the §6 screen classes, not Tailwind's `lg:` breakpoint; shared card interiors use `p-6`. Use `gap-4` or `gap-6`
   for stacks, `gap-1.5` or `gap-2` between a heading and its description.
 - Use flex/grid `gap-*`, not `space-x-*` or `space-y-*`. Set `self-start` when an inline control
   should not stretch. Use `size-*` when width and height are equal.
@@ -227,7 +228,7 @@ drive the same property on the same element.
 | Engine                                                                  | Owns                                                                                                                                                                                                      | Rules                                                                                                                                                                                                          |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CSS / Tailwind, with UI SDK `data-starting-style` / `data-ending-style` | Every single-element state change (press, toggle, indicator, success check) and every popup presence: Dialog, Sheet, Select, Menu, Popover, Tooltip                                                       | One element, at most two named properties (never `transition-all`), no sequencing beyond `delay`; durations and easings come from the tokens' CSS twins.                                                       |
-| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: shared cover morph and bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.  |
+| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: shared cover morph and bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar _(additive, not yet shipped)_ choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.  |
 | View Transitions, WAAPI, CSS `spring()`                                 | Nothing                                                                                                                                                                                                   | Unverified on the Electron and web targets. Adopting one needs a capability test with an instant fallback and an amendment to this section. Springs are expressed as cubic-bezier twins and CustomEase curves. |
 
 Each animated property on an element has one owner: CSS, GSAP or the UI SDK presence lifecycle.
@@ -303,7 +304,7 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   focus and pressed feedback. Keep the rail toggle and shortcuts usable without hover. Shortcut
   hints use `Kbd` (platform-aware ⌘/Ctrl) _(additive, not yet shipped)_. From 1280px, Library,
   Search and expanded Discover may dock Quick Look as a 360px non-modal right pane; below that it
-  opens as a sheet. Click and Enter still open the full detail route.
+  opens as a sheet _(additive, not yet shipped)_. Click and Enter still open the full detail route.
 - **Electron:** preserve platform window controls and their hit regions (native traffic lights on
   macOS; platform-appropriate minimize, maximize and close elsewhere). Keep draggable title-bar
   space clear of interactive controls. Use platform file dialogs and identify links leaving the app.
@@ -358,7 +359,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   action names verb and object ("Remove 3 titles"). While the action runs, the dialog stays open
   with the action pending and Cancel disabled; success closes it (with Undo in a toast where the
   data allows), failure keeps it open with an inline `Alert` and Retry. The alertdialog primitive
-  applies these defaults _(additive, not yet shipped)_.
+  applies the dismissal and focus defaults (Escape cancels, outside press/drag do nothing, focus
+  starts on Cancel) _(additive, not yet shipped)_; pending, success and failure handling is the
+  caller's behaviour as described above.
 - Use `Alert` for warnings, `Badge` for statuses, `Separator` for dividers and the shared toast host
   for brief feedback. Empty, loading and errors use `StateFrame`: explain the next action, use
   shape-matched `Skeleton`s or progress, and make failures specific and recoverable.
