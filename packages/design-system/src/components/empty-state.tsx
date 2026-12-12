@@ -101,7 +101,18 @@ export function EmptyState({ type, action }: EmptyStateProps) {
       align="center"
       className={cn('text-center', reducedMotion ? 'opacity-100' : 'opacity-0')}
     >
-      <div className="mb-4 opacity-50">{config.icon}</div>
+      {/* §2.6: a stamp — the theme's hero texture as a ring around an opaque disc with the
+          theme's edge, so the texture never sits under the icon. */}
+      <div className="relative isolate mb-4 grid size-24 place-items-center">
+        <span
+          aria-hidden="true"
+          data-state-texture=""
+          className="texture-hero pointer-events-none absolute inset-0 -z-10 rounded-badge"
+        />
+        <div className="grid size-18 place-items-center rounded-badge edge bg-background">
+          <div className="opacity-50">{config.icon}</div>
+        </div>
+      </div>
       <h2 className="type-heading text-foreground">{config.title}</h2>
       <p className="type-body mt-2 max-w-sm text-muted-foreground">{config.description}</p>
       {action && (

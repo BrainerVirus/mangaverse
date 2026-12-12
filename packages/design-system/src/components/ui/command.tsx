@@ -344,10 +344,13 @@ type CommandProps = Omit<BehaviorCommandProps, 'ref'>;
  * (highlight, arrows, Enter, `onAction`) lives inside it.
  */
 const Command = React.forwardRef<HTMLDivElement, CommandProps>(({ className, ...props }, ref) => (
+  // §2.6: the theme's edge is the panel's boundary, so it replaces the glass hairline. No
+  // texture band: the search field's text starts inside the top padding.
   <GlassSurface
     ref={ref}
     level="thick"
-    className={cn('overflow-hidden text-popover-foreground', className)}
+    edge={false}
+    className={cn('edge overflow-hidden text-popover-foreground', className)}
   >
     <BehaviorCommand className="flex flex-col" {...props} />
   </GlassSurface>
@@ -425,7 +428,10 @@ const CommandItem = React.forwardRef<HTMLDivElement, Omit<BehaviorCommandItemPro
       ref={ref}
       className={cn(
         'flex cursor-pointer items-center rounded-control px-2.5 py-2 text-sm outline-none transition-colors',
-        'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:ring-1 data-[highlighted]:ring-border/80',
+        // The highlighted row is the field's active option, so its outline is drawn in the row's
+        // own ink: the theme edge falls under 3:1 against the accent fill and the glass in some
+        // themes (DESIGN.md §3.5, §6), the ink clears it in all of them.
+        'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:ring-1 data-[highlighted]:ring-accent-foreground',
         'data-[disabled]:cursor-default data-[disabled]:opacity-50',
         className,
       )}

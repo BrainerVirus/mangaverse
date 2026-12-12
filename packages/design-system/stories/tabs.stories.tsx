@@ -170,6 +170,31 @@ export const KeyboardManual: Story = {
   },
 };
 
+/**
+ * The raised pill takes the theme's material (DESIGN.md §2.6): the edge width painted on the root
+ * and the raised surface fill, and it still slides to the tab an arrow key selects.
+ */
+export const ThemeMaterial: Story = {
+  beforeEach: () => {
+    const root = document.documentElement;
+    root.style.setProperty('--edge-width', '2px');
+    return () => root.style.removeProperty('--edge-width');
+  },
+  play: async ({ canvasElement }) => {
+    const indicator = canvasElement.querySelector<HTMLElement>('[data-slot="tabs-indicator"]');
+    if (indicator === null) throw new Error('The list renders no indicator.');
+    await expect(getComputedStyle(indicator).borderTopWidth).toBe('2px');
+    await expect(indicator).toHaveClass('bg-surface-raised');
+    const before = getComputedStyle(indicator).translate;
+    await userEvent.click(tab(canvasElement, 'Chapters'));
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() =>
+      expect(tab(canvasElement, 'Details')).toHaveAttribute('aria-selected', 'true'),
+    );
+    await waitFor(() => expect(getComputedStyle(indicator).translate).not.toBe(before));
+  },
+};
+
 /** The variant set under the dark token set. */
 export const Dark: Story = {
   ...Variants,

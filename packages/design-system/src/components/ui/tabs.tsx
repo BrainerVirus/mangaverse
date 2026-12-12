@@ -226,7 +226,7 @@ Tabs.displayName = 'Tabs';
 
 const INDICATOR =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform and width only; there is no token for that property list.
-  'pointer-events-none absolute inset-y-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-control bg-background shadow-sm transition-[translate,width] duration-200 ease-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+  'pointer-events-none absolute inset-y-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-control edge bg-surface-raised shadow-sm transition-[translate,width] duration-200 ease-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
   // `activateOnFocus` is read by `Tabs`; it is not a DOM attribute.

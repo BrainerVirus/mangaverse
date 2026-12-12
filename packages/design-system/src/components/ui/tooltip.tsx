@@ -3,6 +3,7 @@ import { cn } from '@design-system/lib/cn.js';
 import { mergeProps } from '@ui-sdk/react/primitive';
 import {
   Tooltip as UiSdkTooltip,
+  TooltipArrow as UiSdkTooltipArrow,
   TooltipContent as UiSdkTooltipContent,
   TooltipTrigger as UiSdkTooltipTrigger,
 } from '@ui-sdk/react/tooltip';
@@ -38,6 +39,8 @@ interface BehaviorTooltipProps {
    */
   readonly type?: 'label' | 'description' | undefined;
   readonly contentClassName?: string | undefined;
+  /** Classes for the tail that points at the trigger; no tail when omitted. */
+  readonly arrowClassName?: string | undefined;
 }
 
 function BehaviorTooltip({
@@ -49,6 +52,7 @@ function BehaviorTooltip({
   disabled,
   type,
   contentClassName,
+  arrowClassName,
 }: BehaviorTooltipProps) {
   const trigger: React.ReactElement<Record<string, unknown>> = React.isValidElement<
     Record<string, unknown>
@@ -75,6 +79,9 @@ function BehaviorTooltip({
         {...(sideOffset !== undefined ? { sideOffset } : {})}
         {...(contentClassName !== undefined ? { className: contentClassName } : {})}
       >
+        {arrowClassName !== undefined ? (
+          <UiSdkTooltipArrow aria-hidden="true" className={arrowClassName} />
+        ) : null}
         {content}
       </UiSdkTooltipContent>
     </UiSdkTooltip>
@@ -99,6 +106,22 @@ function repeatsTriggerName(children: React.ReactNode, content: React.ReactNode)
   );
 }
 
+/**
+ * The bubble (DESIGN.md §2.6): the theme's radius, edge and elevation, with a tail that points
+ * at the trigger. The tail is a square turned 45°, centred on the bubble's edge, that carries the
+ * edge on its two outer sides only, so its inner half merges with the bubble's fill.
+ */
+const BUBBLE =
+  'pointer-events-none z-50 whitespace-nowrap rounded-control edge bg-popover px-3 py-1.5 text-sm text-popover-foreground shadow-md transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:transition-none motion-reduce:transition-none';
+
+const TAIL = cn(
+  'edge size-2.5 rotate-45 bg-popover',
+  'data-[side=right]:left-0 data-[side=right]:-translate-x-1/2 data-[side=right]:border-t-0 data-[side=right]:border-r-0',
+  'data-[side=left]:right-0 data-[side=left]:translate-x-1/2 data-[side=left]:border-b-0 data-[side=left]:border-l-0',
+  'data-[side=bottom]:top-0 data-[side=bottom]:-translate-y-1/2 data-[side=bottom]:border-r-0 data-[side=bottom]:border-b-0',
+  'data-[side=top]:bottom-0 data-[side=top]:translate-y-1/2 data-[side=top]:border-t-0 data-[side=top]:border-l-0',
+);
+
 // The bubble is a real popup: hidden until the trigger is hovered or focused,
 // and connected to it as its label or description. The trigger element is the
 // child itself, so a button or link is never nested in another control.
@@ -114,7 +137,8 @@ const Tooltip = React.forwardRef<HTMLSpanElement, TooltipProps>(
         delay={0}
         disabled={isDisabledTrigger(children)}
         type={repeatsTriggerName(children, content) ? 'label' : undefined}
-        contentClassName="pointer-events-none z-50 whitespace-nowrap rounded-control bg-popover px-3 py-1.5 text-sm text-popover-foreground shadow-md transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:transition-none motion-reduce:transition-none"
+        contentClassName={BUBBLE}
+        arrowClassName={TAIL}
       >
         {children}
       </BehaviorTooltip>

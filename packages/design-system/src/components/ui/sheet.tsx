@@ -2,6 +2,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@design-system/lib/cn.js';
 import { GlassPanel } from '../glass-panel.js';
+import { OverlayTexture } from './dialog.js';
 import { buttonSizes, buttonVariants } from './button-variants.js';
 import {
   Dialog as UiSdkDialog,
@@ -281,6 +282,17 @@ const sideGlassRadii = {
   right: 'rounded-l-glass rounded-r-none',
 } as const;
 
+/**
+ * §2.6 — the theme's edge on the sides that face the page; the sides flush with the window
+ * edge carry none. It replaces the glass hairline as the panel's boundary.
+ */
+const sideEdges = {
+  top: 'edge border-t-0',
+  bottom: 'edge border-b-0',
+  left: 'edge border-b-0 border-l-0',
+  right: 'edge border-r-0 border-b-0',
+} as const;
+
 interface SheetContentProps extends Omit<
   BehaviorSheetPopupProps,
   'ref' | 'onCloseAutoFocus' | 'onEscapeKeyDown'
@@ -345,7 +357,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             <GlassPanel
               level="thick"
               padding="md"
-              className="min-h-full w-full shrink-0 rounded-none"
+              edge={false}
+              className={cn('min-h-full w-full shrink-0 rounded-none', sideEdges[side])}
             >
               {children}
               <div aria-hidden="true" className="safe-area-bottom" />
@@ -354,8 +367,14 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             <GlassPanel
               level="thick"
               padding="md"
-              className={cn('flex min-h-full w-full shrink-0 flex-col gap-4', sideGlassRadii[side])}
+              edge={false}
+              className={cn(
+                'flex min-h-full w-full shrink-0 flex-col gap-4',
+                sideGlassRadii[side],
+                sideEdges[side],
+              )}
             >
+              <OverlayTexture />
               {children}
               <div aria-hidden="true" className="safe-area-bottom -mt-4" />
             </GlassPanel>
@@ -400,7 +419,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <BehaviorSheetDescription
     ref={ref}
-    className={cn('type-body text-muted-foreground', className)}
+    className={cn('type-body text-glass-muted-foreground', className)}
     {...props}
   />
 ));
