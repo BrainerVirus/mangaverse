@@ -9,6 +9,7 @@ import type {
   LibraryViewState,
   ProviderId,
 } from '@app/shared';
+import { humanizeProviderId, providerDisplayName } from '@app/shared';
 
 import {
   Badge,
@@ -42,6 +43,8 @@ export interface LibraryToolbarProps {
   onViewStateChange: (next: LibraryViewState) => void;
   onFilterChange: (filter: LibraryFilter) => void;
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
+  /** Registered provider names keyed by provider id; an unregistered id reads humanized. */
+  providerLabels?: Readonly<Record<string, string>>;
 }
 
 const layoutOptions: { mode: LibraryLayoutMode; label: string; icon: typeof Grid3x3 }[] = [
@@ -197,6 +200,7 @@ interface FiltersSheetProps {
   onOpenChange: (open: boolean) => void;
   viewState: LibraryViewState;
   providers: readonly ProviderId[];
+  providerLabels: Readonly<Record<string, string>> | undefined;
   onViewStateChange: (next: LibraryViewState) => void;
   changeFilter: (patch: LibraryFilterPatch) => void;
   /** Offered only while no category exists, when the row has no Categories button. */
@@ -208,6 +212,7 @@ function FiltersSheet({
   onOpenChange,
   viewState,
   providers,
+  providerLabels,
   onViewStateChange,
   changeFilter,
   onManageCategories,
@@ -241,7 +246,7 @@ function FiltersSheet({
             >
               <SelectTrigger
                 id="library-filter-status"
-                className="h-9 w-full"
+                className="w-full"
                 aria-label="Filter by status"
               >
                 <SelectValue placeholder="All statuses" />
@@ -270,7 +275,7 @@ function FiltersSheet({
               >
                 <SelectTrigger
                   id="library-filter-provider"
-                  className="h-9 w-full"
+                  className="w-full"
                   aria-label="Filter by provider"
                 >
                   <SelectValue placeholder="All providers" />
@@ -279,7 +284,8 @@ function FiltersSheet({
                   <SelectItem value={ALL_OPTION}>All providers</SelectItem>
                   {providers.map((providerId) => (
                     <SelectItem key={providerId} value={providerId}>
-                      {providerId}
+                      {providerDisplayName(providerId, providerLabels) ??
+                        humanizeProviderId(providerId)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -300,11 +306,7 @@ function FiltersSheet({
                 });
               }}
             >
-              <SelectTrigger
-                id="library-filter-sort"
-                className="h-9 w-full"
-                aria-label="Sort library"
-              >
+              <SelectTrigger id="library-filter-sort" className="w-full" aria-label="Sort library">
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
               <SelectContent>
@@ -371,6 +373,7 @@ export function LibraryToolbar({
   onViewStateChange,
   onFilterChange,
   onOrganize,
+  providerLabels,
 }: LibraryToolbarProps) {
   const [{ filtersOpen, categoryManagerOpen }, setOverlay] = useStateReducer(overlayReducer, {
     filtersOpen: false,
@@ -443,6 +446,7 @@ export function LibraryToolbar({
         onOpenChange={(open) => setOverlay({ filtersOpen: open })}
         viewState={viewState}
         providers={providers}
+        providerLabels={providerLabels}
         onViewStateChange={onViewStateChange}
         changeFilter={changeFilter}
         onManageCategories={
