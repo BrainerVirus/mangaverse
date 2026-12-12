@@ -108,6 +108,27 @@
   --shadow-xl: var(--elevation-4);
 }
 
+/* DESIGN.md §5 — the motion scale, the CSS twins of `DURATION`, `CSS_EASING` and `STAGGER` in
+   `src/motion/tokens` (tokens.test.ts keeps both sides equal). `static`, so every token reaches
+   the root even before a utility uses it: `duration-standard`, `ease-settle` and the rest are
+   Tailwind utilities, and stylesheets read `var(--transition-duration-quick)`. Under reduced
+   motion (OS or in-app) every duration below resolves to 0ms, the stagger step to 0ms and the
+   press travel to nothing, so a token-built transition lands on its end state at once. */
+@theme static {
+  --transition-duration-instant: 0ms;
+  --transition-duration-press: 60ms;
+  --transition-duration-micro: 90ms;
+  --transition-duration-quick: 140ms;
+  --transition-duration-standard: 220ms;
+  --transition-duration-expressive: 360ms;
+  --transition-duration-cinematic: 520ms;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-ink-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-decisive: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-stamp: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
 :root,
 .light {
   /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme
@@ -886,6 +907,55 @@
   }
 }
 
+/* m1 — the ink stamp. CSS owns press feedback (one element, one property): press-in takes
+   `press` (60ms, linear), the release settles back over `micro` on `ease-ink-out`. The shadow
+   collapses as an instant swap, never a tween. A disabled or `aria-disabled` control stays still,
+   and reduced motion zeroes the travel and the scale while the state change stays.
+   `press-stamp` is solid material (2px into its offset), `press-card` a card (1px; the cover is
+   never scaled) and `press-soft` a ghost or icon control (scale .96, no shadow to collapse). */
+@utility press-stamp {
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+    translate;
+  transition-duration: var(--transition-duration-micro);
+  transition-timing-function: var(--ease-ink-out);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    translate: var(--press-depth) var(--press-depth);
+    box-shadow: none;
+    transition-duration: var(--transition-duration-press);
+    transition-timing-function: linear;
+  }
+}
+
+@utility press-card {
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+    translate;
+  transition-duration: var(--transition-duration-micro);
+  transition-timing-function: var(--ease-ink-out);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    translate: calc(var(--press-depth) / 2) calc(var(--press-depth) / 2);
+    box-shadow: none;
+    transition-duration: var(--transition-duration-press);
+    transition-timing-function: linear;
+  }
+}
+
+@utility press-soft {
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, scale;
+  transition-duration: var(--transition-duration-micro);
+  transition-timing-function: var(--ease-ink-out);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: var(--press-scale);
+    transition-duration: var(--transition-duration-press);
+    transition-timing-function: linear;
+  }
+}
+
 @utility width-transition {
   transition-property: width;
   transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -1364,4 +1434,74 @@
     border-width: 0 0 1px;
     padding: 0.75rem 1rem;
   }
+}
+
+/* DESIGN.md §5 — reduced motion wins if either the OS or the in-app preference asks for it. The
+   in-app setting writes `data-motion="reduce"` on the root (`setInAppReducedMotionPreference`),
+   so these replace Tailwind's media-only variants and every `motion-reduce:` / `motion-safe:`
+   class honours both sources. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+
+  &:where([data-motion="reduce"], [data-motion="reduce"] *) {
+    @slot;
+  }
+}
+
+@custom-variant motion-safe {
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:not([data-motion="reduce"], [data-motion="reduce"] *)) {
+      @slot;
+    }
+  }
+}
+
+/* DESIGN.md §5 — the root motion values and their reduced-motion resolution (see the `@theme
+   static` motion scale above). */
+:root {
+  /* The stagger law: 30ms a step, at most 8 items step (CSS twin of `STAGGER`). */
+  --motion-stagger-step: 30ms;
+  --motion-stagger-cap: 8;
+  /* The ink stamp (m1): a solid control travels 2px into its offset; a ghost control scales. */
+  --press-depth: 2px;
+  --press-scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-duration-press: 0ms;
+    --transition-duration-micro: 0ms;
+    --transition-duration-quick: 0ms;
+    --transition-duration-standard: 0ms;
+    --transition-duration-expressive: 0ms;
+    --transition-duration-cinematic: 0ms;
+    --motion-stagger-step: 0ms;
+    --press-depth: 0px;
+    --press-scale: 1;
+  }
+}
+
+:root[data-motion="reduce"] {
+  --transition-duration-press: 0ms;
+  --transition-duration-micro: 0ms;
+  --transition-duration-quick: 0ms;
+  --transition-duration-standard: 0ms;
+  --transition-duration-expressive: 0ms;
+  --transition-duration-cinematic: 0ms;
+  --motion-stagger-step: 0ms;
+  --press-depth: 0px;
+  --press-scale: 1;
+}
+
+/* m19 — a theme swap is instant: while the root carries `data-theme-switching`
+   (`withThemeSwitchGuard`), no transition runs, so hundreds of `transition-colors` controls do
+   not all animate their repaint. */
+[data-theme-switching],
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
 }

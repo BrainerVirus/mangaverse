@@ -1,4 +1,4 @@
-export { registerGsapPlugins } from './plugins.js';
+export { registerGsapPlugins, loadGesturePlugins, type GesturePlugins } from './plugins.js';
 
 export { useGsapContext, type GsapContextOptions } from './hooks/use-gsap-context.js';
 export { useReducedMotion } from './hooks/use-reduced-motion.js';
@@ -6,6 +6,7 @@ export {
   getReducedMotionPreference,
   setInAppReducedMotionPreference,
 } from './utils/reduced-motion-preference.js';
+export { withThemeSwitchGuard } from './utils/theme-switch-guard.js';
 export { useIsClient } from './hooks/use-is-client.js';
 export { useGridStaggerReveal } from './hooks/use-grid-stagger-reveal.js';
 export { useSkeletonReveal } from './hooks/use-skeleton-reveal.js';
@@ -13,6 +14,7 @@ export { useSkeletonReveal } from './hooks/use-skeleton-reveal.js';
 export { DURATION } from './tokens/duration.js';
 export { EASING } from './tokens/easing.js';
 export { CSS_EASING } from './tokens/css-easing.js';
+export { STAGGER, cappedStagger } from './tokens/stagger.js';
 
 export { fadeIn, fadeOut } from './helpers/fade.js';
 export { slideUp, slideDown } from './helpers/slide.js';

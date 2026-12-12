@@ -1,6 +1,50 @@
 import { gsap } from 'gsap';
+import type { Draggable } from 'gsap/Draggable';
+import type { InertiaPlugin } from 'gsap/InertiaPlugin';
+import { CustomEase } from 'gsap/CustomEase';
+import { Flip } from 'gsap/Flip';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { CSS_EASING, cubicBezierPath } from './tokens/css-easing.js';
+import { EASING } from './tokens/easing.js';
 
+let registered = false;
+
+/**
+ * Registers the eager plugins (ScrollTrigger, Flip, CustomEase) and builds the `stamp` and
+ * `springSoft` eases from their CSS twins. Safe to call more than once: only the first call
+ * registers. Draggable and InertiaPlugin are loaded on demand by `loadGesturePlugins()`.
+ */
 export function registerGsapPlugins(): void {
-  gsap.registerPlugin(ScrollTrigger);
+  if (registered) return;
+  registered = true;
+  gsap.registerPlugin(ScrollTrigger, Flip, CustomEase);
+  CustomEase.create(EASING.stamp, cubicBezierPath(CSS_EASING.stamp));
+  CustomEase.create(EASING.springSoft, cubicBezierPath(CSS_EASING.springSoft));
+}
+
+export interface GesturePlugins {
+  readonly Draggable: typeof Draggable;
+  readonly InertiaPlugin: typeof InertiaPlugin;
+}
+
+let gesturePlugins: Promise<GesturePlugins> | null = null;
+
+/**
+ * Loads and registers Draggable and InertiaPlugin once, in their own chunk, for the phone drawer
+ * drag. Call it from an event or a scoped `useGSAP` callback, never during SSR. A failed load is
+ * not cached, so the next call retries.
+ */
+export function loadGesturePlugins(): Promise<GesturePlugins> {
+  gesturePlugins ??= Promise.all([import('gsap/Draggable'), import('gsap/InertiaPlugin')]).then(
+    ([draggable, inertia]) => {
+      registerGsapPlugins();
+      gsap.registerPlugin(draggable.Draggable, inertia.InertiaPlugin);
+      return { Draggable: draggable.Draggable, InertiaPlugin: inertia.InertiaPlugin };
+    },
+    (error: unknown) => {
+      gesturePlugins = null;
+      throw error;
+    },
+  );
+  return gesturePlugins;
 }
