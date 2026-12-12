@@ -294,7 +294,7 @@ export function RecipeInstallDialog({
               {!ready ? 'Loading…' : isLoading ? 'Reviewing…' : 'Review recipe'}
             </Button>
           ) : (
-            <Button type="button" onClick={onConfirm} disabled={isLoading}>
+            <Button type="button" onClick={() => onConfirm()} disabled={isLoading}>
               {isLoading ? 'Applying…' : isUpdate ? 'Apply update' : 'Confirm install'}
             </Button>
           )}

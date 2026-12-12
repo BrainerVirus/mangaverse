@@ -86,15 +86,13 @@ describe('listSearchProviders', () => {
     await expect(listSearchProviders(db)).resolves.toEqual([]);
   });
 
-  it('Given an unapproved recipe on web, Then search excludes it while including the approved one', async () => {
+  it('excludes community recipes from web search regardless of legacy approval', async () => {
     mocks.bindings = [{ providerId: 'unapproved' }, { providerId: 'approved' }];
     mocks.readInstalledExtensions.mockResolvedValue([
       installed('unapproved', { recipe: {} }),
       installed('approved', { recipe: {}, approvedForWeb: true }),
     ]);
 
-    await expect(listSearchProviders(db)).resolves.toEqual([
-      { providerId: 'approved', label: 'approved' },
-    ]);
+    await expect(listSearchProviders(db)).resolves.toEqual([]);
   });
 });

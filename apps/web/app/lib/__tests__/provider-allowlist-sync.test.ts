@@ -36,6 +36,7 @@ vi.mock('@app/db/browser/extensions', () => ({
 }));
 
 vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
+  hasDesktopBridge: () => false,
   createAppPlatformAdapter: () => ({
     providerNetwork: { replaceProviders, revokeProvider, nextRevision },
   }),
@@ -131,7 +132,7 @@ describe('provider allowlist sync', () => {
     ]);
   });
 
-  it('Given recipes with and without approval, When the allowlist syncs, Then only the approved recipe may use the gateway', async () => {
+  it('omits community recipes from the web transport snapshot regardless of legacy flags', async () => {
     store = [
       entry({
         id: toExtensionInstallId('comick-recipe'),
@@ -157,18 +158,7 @@ describe('provider allowlist sync', () => {
 
     await syncProviderNetworkAllowlist(db);
 
-    expect(calls.at(-1)?.providers).toEqual([
-      {
-        providerId: 'comick-recipe',
-        domains: ['api.comick.dev', 'meo.comick.pictures'],
-        approvedForWeb: true,
-      },
-      {
-        providerId: 'unapproved-recipe',
-        domains: ['api.example.test'],
-        approvedForWeb: false,
-      },
-    ]);
+    expect(calls.at(-1)?.providers).toEqual([]);
   });
 
   it('Given a failed sync, When the next sync runs, Then the failure rejects and the retry sends the same snapshot', async () => {

@@ -7,6 +7,7 @@ type FetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Respons
 async function setup(options: {
   fetchImpl: FetchFn;
   gateway?: WebGatewayConfig;
+  communityRecipe?: boolean;
   approvedForWeb?: boolean;
 }): Promise<PlatformAdapter> {
   const adapter = createWebPlatformAdapter({
@@ -16,9 +17,11 @@ async function setup(options: {
   await adapter.providerNetwork.replaceProviders(
     [
       {
-        providerId: 'comick-recipe',
-        domains: ['api.comick.dev', 'meo.comick.pictures'],
-        approvedForWeb: options.approvedForWeb ?? true,
+        providerId: options.communityRecipe ? 'comick-recipe' : 'mangadex',
+        domains: options.communityRecipe
+          ? ['api.comick.dev', 'meo.comick.pictures']
+          : ['api.mangadex.org', 'uploads.mangadex.org'],
+        ...(options.approvedForWeb === undefined ? {} : { approvedForWeb: options.approvedForWeb }),
       },
     ],
     1,
@@ -34,13 +37,15 @@ function gatewayConfig(overrides: Partial<WebGatewayConfig> = {}): WebGatewayCon
   };
 }
 
-const API_URL = 'https://api.comick.dev/v1.0/search?q=solo';
+const API_URL = 'https://api.mangadex.org/manga?title=solo';
+const API_ORIGIN = 'https://api.mangadex.org/';
+const IMAGE_URL = 'https://uploads.mangadex.org/a.jpg';
 
 describe('web gateway routing', () => {
   it('falls back to the gateway when the direct request fails with a network error', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       const url = String(input);
-      if (url.startsWith('https://api.comick.dev/')) {
+      if (url.startsWith(API_ORIGIN)) {
         throw new TypeError('Failed to fetch');
       }
       return new Response(JSON.stringify({ data: [] }), {
@@ -51,7 +56,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -69,7 +74,7 @@ describe('web gateway routing', () => {
     );
   });
 
-  it('never routes an unapproved recipe through the gateway', async () => {
+  it('never routes a community recipe through the gateway even with a legacy approval flag', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       if (String(input).startsWith('https://api.comick.dev/')) {
         throw new TypeError('Failed to fetch');
@@ -79,12 +84,13 @@ describe('web gateway routing', () => {
     const adapter = await setup({
       fetchImpl,
       gateway: gatewayConfig(),
-      approvedForWeb: false,
+      communityRecipe: true,
+      approvedForWeb: true,
     });
 
     const result = await adapter.providerNetwork.request({
       providerId: 'comick-recipe',
-      url: API_URL,
+      url: 'https://api.comick.dev/v1.0/search?q=solo',
     });
 
     expect(result.ok).toBe(false);
@@ -95,7 +101,7 @@ describe('web gateway routing', () => {
 
   it('never routes without a session token', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         throw new TypeError('Failed to fetch');
       }
       return new Response('{}', { status: 200 });
@@ -106,7 +112,7 @@ describe('web gateway routing', () => {
     });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -118,7 +124,7 @@ describe('web gateway routing', () => {
 
   it('awaits an async token source and sends its token to the gateway', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         throw new TypeError('Failed to fetch');
       }
       return new Response('{}', { status: 200 });
@@ -129,7 +135,7 @@ describe('web gateway routing', () => {
     });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -147,7 +153,7 @@ describe('web gateway routing', () => {
     { mode: 'rejects', getAccessToken: () => Promise.reject(new Error('host unavailable')) },
   ])('keeps the direct error when the async token source $mode', async ({ getAccessToken }) => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         throw new TypeError('Failed to fetch');
       }
       return new Response('{}', { status: 200 });
@@ -155,7 +161,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig({ getAccessToken }) });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -173,7 +179,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig({ getAccessToken }) });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -195,7 +201,7 @@ describe('web gateway routing', () => {
     });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -220,7 +226,7 @@ describe('web gateway routing', () => {
     });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -231,7 +237,7 @@ describe('web gateway routing', () => {
 
   it('falls back when a browser hides a redirect (opaque redirect)', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         const response = new Response(null);
         Object.defineProperty(response, 'type', { value: 'opaqueredirect' });
         Object.defineProperty(response, 'status', { value: 0 });
@@ -242,7 +248,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -253,7 +259,7 @@ describe('web gateway routing', () => {
 
   it('retries once through the gateway when the direct request answers 403', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         return new Response('forbidden', { status: 403 });
       }
       return new Response('{"gateway":true}', {
@@ -264,7 +270,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -281,7 +287,7 @@ describe('web gateway routing', () => {
 
   it('surfaces a direct 403 without a session and never calls the gateway', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         return new Response('forbidden', { status: 403 });
       }
       return new Response('{}', { status: 200 });
@@ -292,7 +298,7 @@ describe('web gateway routing', () => {
     });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -308,7 +314,7 @@ describe('web gateway routing', () => {
 
   it('leaves a direct 401 alone: these APIs are unauthenticated, so the gateway cannot cure it', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         return new Response('unauthorized', { status: 401 });
       }
       return new Response('{"gateway":true}', { status: 200 });
@@ -316,7 +322,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -330,7 +336,7 @@ describe('web gateway routing', () => {
 
   it('surfaces a gateway 403 once without a retry loop', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://api.comick.dev/')) {
+      if (String(input).startsWith(API_ORIGIN)) {
         return new Response('forbidden', { status: 403 });
       }
       return new Response('gateway forbidden', { status: 403 });
@@ -338,7 +344,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
@@ -364,7 +370,7 @@ describe('web gateway routing', () => {
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
       timeoutMs: 5,
     });
@@ -377,7 +383,7 @@ describe('web gateway routing', () => {
 
   it('routes image bytes through the gateway when the direct fetch yields nothing', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      if (String(input).startsWith('https://meo.comick.pictures/')) {
+      if (String(input) === IMAGE_URL) {
         throw new TypeError('Failed to fetch');
       }
       return new Response(new Uint8Array([1, 2, 3]), {
@@ -387,8 +393,8 @@ describe('web gateway routing', () => {
     });
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
 
-    const result = await adapter.network.fetchBytes('https://meo.comick.pictures/a.jpg', {
-      providerId: 'comick-recipe',
+    const result = await adapter.network.fetchBytes(IMAGE_URL, {
+      providerId: 'mangadex',
     });
 
     expect(result.ok).toBe(true);
@@ -397,7 +403,7 @@ describe('web gateway routing', () => {
     expect(result.value?.data.byteLength).toBe(3);
   });
 
-  it('does not route image bytes for an unapproved recipe', async () => {
+  it('does not route community recipe image bytes even with a legacy approval flag', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       if (String(input).startsWith('https://meo.comick.pictures/')) {
         throw new TypeError('Failed to fetch');
@@ -407,7 +413,8 @@ describe('web gateway routing', () => {
     const adapter = await setup({
       fetchImpl,
       gateway: gatewayConfig(),
-      approvedForWeb: false,
+      communityRecipe: true,
+      approvedForWeb: true,
     });
 
     const result = await adapter.network.fetchBytes('https://meo.comick.pictures/a.jpg', {
@@ -422,26 +429,19 @@ describe('web gateway routing', () => {
     ).toBe(false);
   });
 
-  it('drops approval when a provider is revoked', async () => {
+  it('stops requests after MangaDex is revoked', async () => {
     const fetchImpl = vi.fn<FetchFn>(async () => {
       throw new TypeError('Failed to fetch');
     });
     const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
-    await adapter.providerNetwork.revokeProvider('comick-recipe', 2);
-    // Re-declare the domains but not the approval, as a stale snapshot could.
-    await adapter.providerNetwork.replaceProviders(
-      [{ providerId: 'comick-recipe', domains: ['api.comick.dev'] }],
-      3,
-    );
+    await adapter.providerNetwork.revokeProvider('mangadex', 2);
 
     const result = await adapter.providerNetwork.request({
-      providerId: 'comick-recipe',
+      providerId: 'mangadex',
       url: API_URL,
     });
 
     expect(result.ok).toBe(false);
-    expect(
-      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
-    ).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

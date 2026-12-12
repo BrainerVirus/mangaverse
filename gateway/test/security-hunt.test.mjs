@@ -95,7 +95,7 @@ const URL_CASES = [
   ["GW-URL-63", "http://api.mangadex.org/", "refused:protocol"],
   ["GW-URL-64", "https://comick.dev/", "deny"],
   ["GW-URL-65", "https://api.comick.dev.evil.com/", "deny"],
-  ["GW-URL-66", "https://meo.comick.pictures/", "allow"],
+  ["GW-URL-66", "https://meo.comick.pictures/", "deny"],
   ["GW-URL-67", "https://uploads.mangadex.org/", "allow"],
   ["GW-URL-68", "not a url", "refused:malformed"],
   ["GW-URL-69", "https://", "refused:malformed"],

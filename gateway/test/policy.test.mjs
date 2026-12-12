@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ALLOWED_HOSTS, APPROVED_RECIPES } from "../src/allowlist.ts";
+import { ALLOWED_HOSTS } from "../src/allowlist.ts";
 import {
   hostMatches,
   isBlockedIpAddress,
@@ -9,13 +9,11 @@ import {
   parseTargetUrl,
 } from "../src/policy.ts";
 
-test("allowlist mirrors the two approved recipes and is default-deny", () => {
+test("allowlist contains only bundled MangaDex hosts and is default-deny", () => {
   assert.deepEqual(ALLOWED_HOSTS, [
     "api.mangadex.org",
     "uploads.mangadex.org",
     "*.mangadex.network",
-    "api.comick.dev",
-    "meo.comick.pictures",
   ]);
   assert.equal(hostMatches(ALLOWED_HOSTS, "evil.example.com"), false);
   assert.equal(hostMatches(ALLOWED_HOSTS, "api.mangadex.org"), true);
@@ -25,7 +23,7 @@ test("allowlist mirrors the two approved recipes and is default-deny", () => {
   assert.equal(hostMatches(ALLOWED_HOSTS, "cdn.mangadex.network"), true);
   assert.equal(hostMatches(ALLOWED_HOSTS, "mangadex.network"), false);
   assert.equal(hostMatches(ALLOWED_HOSTS, "api.mangadex.org.evil.com"), false);
-  assert.equal(APPROVED_RECIPES.length, 2);
+  assert.equal(hostMatches(ALLOWED_HOSTS, "api.comick.dev"), false);
 });
 
 test("parseTargetUrl accepts only https URLs without credentials", () => {

@@ -51,6 +51,7 @@ vi.mock('@app/db/browser/extensions', () => ({
 }));
 
 vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
+  hasDesktopBridge: () => false,
   createAppPlatformAdapter: () => ({
     providerNetwork: { replaceProviders: mocks.replaceProviders, nextRevision: mocks.nextRevision },
   }),
@@ -60,7 +61,15 @@ vi.mock('../provider-fetch.js', () => ({
   createUserInitiatedFetch: mocks.createUserInitiatedFetch,
 }));
 vi.mock('../local-db.js', () => ({ flushLocalDb: mocks.flushLocalDb }));
-vi.mock('../provider-registry.js', () => ({ getProviderBinding: () => null }));
+vi.mock('../provider-registry.js', async () => {
+  const { MANGADEX_MANIFEST } = await import('@app/extensions/mangadex');
+  return {
+    getProviderBinding: () => null,
+    getBundledProviderManifest: (providerId: string) =>
+      String(MANGADEX_MANIFEST.id) === providerId ? MANGADEX_MANIFEST : undefined,
+    registerInstalledRecipeProviders: vi.fn<() => Promise<void>>(async () => {}),
+  };
+});
 
 import { useProviderUpdate } from '../provider-operations.js';
 
@@ -131,7 +140,7 @@ describe('useProviderUpdate', () => {
     });
   });
 
-  it('Given a newer manifest with narrower domains, When applied, Then the allowlist adopts the new set', async () => {
+  it('Given a newer stored manifest, When applied, Then the allowlist keeps the bundled MangaDex hosts', async () => {
     const remoteManifest = {
       ...MANGADEX_MANIFEST,
       version: '0.2.0',
@@ -162,8 +171,13 @@ describe('useProviderUpdate', () => {
 
     await waitFor(() => expect(mocks.applyProviderUpdate).toHaveBeenCalledTimes(1));
     expect(mocks.applyProviderUpdate).toHaveBeenCalledWith('mangadex', remoteManifest, { db });
-    await waitFor(() => expect(mocks.replaceProviders).toHaveBeenCalledTimes(1));
-    expect(main.get('mangadex')).toEqual(['api.mangadex.org']);
+    await waitFor(() => expect(mocks.replaceProviders).toHaveBeenCalledTimes(1), {
+      // The sync dynamically imports the recipe engine before it snapshots.
+      timeout: 10_000,
+    });
+    // The bundled id always syncs the code-shipped host set, so a stored copy
+    // cannot widen (or narrow) what the web transport allows for it.
+    expect(main.get('mangadex')).toEqual(MANGADEX_MANIFEST.network?.domains);
     expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
   });
 });

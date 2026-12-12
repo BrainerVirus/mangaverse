@@ -3,7 +3,8 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MANGADEX_MANIFEST } from '@app/extensions/mangadex';
-import { toRecipeAppMangaId } from '@app/extensions';
+import { recipeChecksum, toRecipeAppMangaId } from '@app/extensions';
+import { validateRecipeDocument } from '@app/extensions-sdk';
 import { applyBackupRestore, listInstalledExtensions } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
 import type { ExtensionInstallMetadata, ProviderManifest } from '@app/shared';
@@ -98,17 +99,27 @@ function recipeManifest(approvedForWeb: boolean): ProviderManifest {
   };
 }
 
-function recipeEntry(options: { enabled?: boolean; approvedForWeb?: boolean } = {}) {
+async function recipeEntry(options: { enabled?: boolean; approvedForWeb?: boolean } = {}) {
+  const parsed = validateRecipeDocument(RECIPE);
+  if (!parsed.ok) throw new Error('The test recipe fixture is invalid.');
+  const checksum = await recipeChecksum(parsed.value);
   return {
     id: toExtensionInstallId('comick-recipe'),
-    manifest: recipeManifest(options.approvedForWeb ?? true),
+    manifest: { ...recipeManifest(options.approvedForWeb ?? true), checksum },
     sourceUrl: 'https://comick.dev',
     installedVersion: '1.0.0',
     enabled: options.enabled ?? true,
     installedAt: '2026-01-01T00:00:00Z',
+    checksum,
     state: 'installed' as const,
     health: 'ok' as const,
     warnings: [],
+  };
+}
+
+function useDesktopBridge(): void {
+  (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform = {
+    getCapabilities: () => ({}),
   };
 }
 
@@ -117,32 +128,37 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
     delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
   });
 
-  it('Given an enabled, web-approved recipe, Then both id lookups resolve its binding', async () => {
-    await registerInstalledRecipeProviders({} as never, [recipeEntry({ approvedForWeb: true })]);
+  it('Given an enabled recipe in the desktop app, Then both id lookups resolve its binding', async () => {
+    useDesktopBridge();
+    await registerInstalledRecipeProviders({} as never, [await recipeEntry()]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)?.providerId).toBe('comick-recipe');
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)?.providerId).toBe('comick-recipe');
   });
 
-  it('Given a disabled recipe, Then both lookups resolve nothing', async () => {
-    await registerInstalledRecipeProviders({} as never, [recipeEntry({ enabled: false })]);
+  it('Given a disabled recipe in the desktop app, Then both lookups resolve nothing', async () => {
+    useDesktopBridge();
+    await registerInstalledRecipeProviders({} as never, [await recipeEntry({ enabled: false })]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
-  it('Given an unapproved recipe on the web, Then both lookups resolve nothing', async () => {
-    await registerInstalledRecipeProviders({} as never, [recipeEntry({ approvedForWeb: false })]);
+  it('Given a recipe on the web, Then both lookups resolve nothing: recipes are desktop-only', async () => {
+    await registerInstalledRecipeProviders({} as never, [
+      await recipeEntry({ approvedForWeb: true }),
+    ]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
   it('Given a recipe disabled after being registered, Then re-registering clears both lookups', async () => {
-    await registerInstalledRecipeProviders({} as never, [recipeEntry()]);
+    useDesktopBridge();
+    await registerInstalledRecipeProviders({} as never, [await recipeEntry()]);
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).not.toBeNull();
 
-    await registerInstalledRecipeProviders({} as never, [recipeEntry({ enabled: false })]);
+    await registerInstalledRecipeProviders({} as never, [await recipeEntry({ enabled: false })]);
 
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
