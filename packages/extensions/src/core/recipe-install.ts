@@ -1,15 +1,22 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
 import type { AppResult, ExtensionInstallMetadata, ProviderContentFlags } from '@app/shared';
-import { createAppError, err, ok, toExtensionInstallId, withoutRecipeFields } from '@app/shared';
+import { createAppError, err, ok, toExtensionInstallId } from '@app/shared';
 import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import { parseRecipeDocument, validateRecipeDocument } from '@app/extensions-sdk';
 
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
-import { fetchManifestFromUrl } from './manifest-fetch.js';
+import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import {
+  currentExtensionInstallPolicy,
+  validateManifestInstallPolicy,
+  validateRecipeRuntime,
+  type ExtensionInstallPolicy,
+} from './install-policy.js';
+import {
   buildRecipeUpdateDiff,
+  canonicalDocumentJson,
   recipeChecksum,
   recipeToManifest,
   type RecipeUpdateDiff,
@@ -24,14 +31,14 @@ export interface RecipeInstallReview {
   readonly version: string;
   readonly previousVersion: string | null;
   readonly sourceUrl: string;
+  /** Null means this recipe must be updated manually. */
+  readonly manifestUrl: string | null;
   /** SHA-256 of the canonical document; integrity only, not authenticity. */
   readonly checksum: string;
   readonly domains: readonly string[];
   readonly languages: readonly string[];
   readonly contentFlags: ProviderContentFlags;
   readonly capabilities: readonly RecipeOperationName[];
-  /** The current web approval for an update; false for a first install. */
-  readonly approvedForWeb: boolean;
   /** Present for an update; null for a first install. */
   readonly update: RecipeUpdateDiff | null;
 }
@@ -42,6 +49,26 @@ export type RecipeInstallInput =
 
 export interface RecipeInstallDependencies {
   readonly db: AppDrizzleDb;
+  readonly policy?: ExtensionInstallPolicy;
+}
+
+const reviews = new WeakMap<
+  RecipeInstallReview,
+  {
+    readonly checksum: string;
+    readonly manifestUrl: string | null;
+    readonly previous: string;
+  }
+>();
+
+function installSnapshot(entry: ExtensionInstallMetadata | undefined): string {
+  if (entry === undefined) return '';
+  return canonicalDocumentJson({
+    manifest: entry.manifest,
+    manifestUrl: entry.manifestUrl,
+    checksum: entry.checksum,
+    installedAt: entry.installedAt,
+  });
 }
 
 function identify(input: RecipeInstallInput): AppResult<Recipe> {
@@ -52,6 +79,7 @@ function identify(input: RecipeInstallInput): AppResult<Recipe> {
 async function buildReview(
   recipe: Recipe,
   deps: RecipeInstallDependencies,
+  manifestUrl: string | null,
 ): Promise<AppResult<RecipeInstallReview>> {
   const [checksum, installed] = await Promise.all([
     recipeChecksum(recipe),
@@ -83,7 +111,11 @@ async function buildReview(
     previous = previousResult.value;
   }
 
-  return ok({
+  const manifest = recipeToManifest(recipe, { checksum });
+  const policy = validateManifestInstallPolicy(manifest, deps.policy, manifestUrl ?? undefined);
+  if (!policy.ok) return policy;
+
+  const review: RecipeInstallReview = {
     state: previous === null ? 'install' : 'update',
     recipe,
     providerId: recipe.id,
@@ -91,14 +123,16 @@ async function buildReview(
     version: recipe.version,
     previousVersion: previous?.version ?? null,
     sourceUrl: recipe.source,
+    manifestUrl,
     checksum,
     domains: recipe.domains,
     languages: recipe.languages,
     contentFlags: recipe.contentFlags,
     capabilities: recipe.capabilities,
-    approvedForWeb: existing?.manifest.approvedForWeb === true,
     update: previous === null ? null : buildRecipeUpdateDiff(previous, recipe),
-  });
+  };
+  reviews.set(review, { checksum, manifestUrl, previous: installSnapshot(existing) });
+  return ok(review);
 }
 
 /**
@@ -109,9 +143,11 @@ export function prepareRecipeInstall(
   input: RecipeInstallInput,
   deps: RecipeInstallDependencies,
 ): Promise<AppResult<RecipeInstallReview>> {
+  const runtime = validateRecipeRuntime(deps.policy ?? currentExtensionInstallPolicy());
+  if (!runtime.ok) return Promise.resolve(runtime);
   const parsed = identify(input);
   if (!parsed.ok) return Promise.resolve(err(parsed.error));
-  return buildReview(parsed.value, deps);
+  return buildReview(parsed.value, deps, null);
 }
 
 /**
@@ -123,26 +159,42 @@ export async function prepareRecipeInstallFromUrl(
   environment: ExtensionFetchEnvironment,
   deps: RecipeInstallDependencies,
 ): Promise<AppResult<RecipeInstallReview>> {
-  const fetched = await fetchManifestFromUrl(url, environment, 'recipe');
+  const runtime = validateRecipeRuntime(deps.policy ?? currentExtensionInstallPolicy());
+  if (!runtime.ok) return runtime;
+  const origin = validateManifestOrigin(url);
+  if (!origin.ok) return origin;
+  const fetched = await fetchManifestFromUrl(origin.value, environment, 'recipe');
   if (!fetched.ok) return fetched;
-  return prepareRecipeInstall({ kind: 'document', document: fetched.value.json }, deps);
+  const parsed = validateRecipeDocument(fetched.value.json);
+  if (!parsed.ok) return parsed;
+  return buildReview(parsed.value, deps, origin.value);
 }
 
 /**
  * Writes the confirmed recipe as a normal install record. An update keeps the
- * existing enabled/health state and install time; only the recipe, manifest,
- * checksum and version move.
+ * existing enabled choice and install time; a newly reviewed recipe clears
+ * a previous broken health state.
  */
 export async function confirmRecipeInstall(
   review: RecipeInstallReview,
-  options: { readonly approvedForWeb: boolean },
   deps: RecipeInstallDependencies,
 ): Promise<AppResult<void>> {
+  const runtime = validateRecipeRuntime(deps.policy ?? currentExtensionInstallPolicy());
+  if (!runtime.ok) return runtime;
+  const parsed = validateRecipeDocument(review.recipe);
+  if (!parsed.ok) return parsed;
+  const recipe = parsed.value;
   const [checksum, installed] = await Promise.all([
-    recipeChecksum(review.recipe),
+    recipeChecksum(recipe),
     listInstalledExtensions(deps.db),
   ]);
-  if (checksum !== review.checksum) {
+  const expected = reviews.get(review);
+  if (
+    expected === undefined ||
+    checksum !== expected.checksum ||
+    checksum !== review.checksum ||
+    expected.manifestUrl !== review.manifestUrl
+  ) {
     return err(
       createAppError({
         code: 'extensions.recipe.install.checksum_changed',
@@ -152,60 +204,60 @@ export async function confirmRecipeInstall(
     );
   }
 
-  const manifest = recipeToManifest(review.recipe, {
-    approvedForWeb: options.approvedForWeb,
+  const manifest = recipeToManifest(recipe, {
     checksum,
+    ...(expected.manifestUrl === null ? {} : { manifestUrl: expected.manifestUrl }),
   });
-  const existing = installed.find((entry) => String(entry.manifest.id) === review.providerId);
+  const policy = validateManifestInstallPolicy(
+    manifest,
+    deps.policy,
+    expected.manifestUrl ?? undefined,
+  );
+  if (!policy.ok) return policy;
+  const existing = installed.find((entry) => String(entry.id) === recipe.id);
+  if (installSnapshot(existing) !== expected.previous) {
+    return err(
+      createAppError({
+        code: 'db.extensions.stale_review',
+        message: 'The installed provider changed. Review the recipe again before installing.',
+      }),
+    );
+  }
+  const updating = existing !== undefined;
   const now = new Date().toISOString();
-
-  const metadata: ExtensionInstallMetadata =
-    existing === undefined
-      ? {
-          id: toExtensionInstallId(review.providerId),
-          manifest,
-          sourceUrl: review.sourceUrl,
-          checksum,
-          installedVersion: review.version,
-          enabled: true,
-          installedAt: now,
-          updatedAt: now,
-          state: 'installed',
-          health: 'ok',
-          warnings: [],
-        }
-      : {
-          ...existing,
-          // A remote/code manifest could theoretically carry stale recipe fields;
-          // the recipe path owns them now.
-          manifest: { ...withoutRecipeFields(existing.manifest), ...manifest },
-          sourceUrl: review.sourceUrl,
-          checksum,
-          installedVersion: review.version,
-          updatedAt: now,
-          state: 'installed',
-          health: 'ok',
-        };
-
-  const write = await upsertInstalledExtension(deps.db, metadata);
+  const metadata: ExtensionInstallMetadata = {
+    id: toExtensionInstallId(recipe.id),
+    manifest,
+    sourceUrl: recipe.source,
+    ...(expected.manifestUrl === null ? {} : { manifestUrl: expected.manifestUrl }),
+    checksum,
+    installedVersion: recipe.version,
+    enabled: existing?.enabled ?? true,
+    installedAt: existing?.installedAt ?? now,
+    updatedAt: now,
+    state: 'installed',
+    health: 'ok',
+    warnings: existing?.warnings ?? [],
+  };
+  const write = await upsertInstalledExtension(deps.db, {
+    ...metadata,
+    ifUnchanged: existing ?? null,
+  });
   if (!write.ok) {
     await recordProviderFailure(deps.db, {
-      providerId: review.providerId,
-      operation: review.state === 'update' ? 'update' : 'install',
+      providerId: recipe.id,
+      operation: updating ? 'update' : 'install',
       error: write.error,
     });
     return write;
   }
 
   await recordExtensionLog(deps.db, {
-    providerId: review.providerId,
+    providerId: recipe.id,
     level: 'info',
-    code: review.state === 'update' ? 'extensions.ops.updated' : 'extensions.ops.installed',
-    message:
-      review.state === 'update'
-        ? `Updated recipe to v${review.version}.`
-        : `Installed recipe v${review.version}.`,
-    details: { version: review.version, checksum },
+    code: updating ? 'extensions.ops.updated' : 'extensions.ops.installed',
+    message: `${updating ? 'Updated recipe to' : 'Installed recipe'} v${recipe.version}.`,
+    details: { version: recipe.version, checksum },
   });
   return ok(undefined);
 }
@@ -215,4 +267,34 @@ export function installedRecipe(metadata: ExtensionInstallMetadata): Recipe | nu
   if (metadata.manifest.recipe === undefined) return null;
   const parsed = validateRecipeDocument(metadata.manifest.recipe);
   return parsed.ok ? parsed.value : null;
+}
+
+/** Validates stored recipe data and integrity before it can configure a transport. */
+export async function checkInstalledRecipe(
+  metadata: ExtensionInstallMetadata,
+  policy?: ExtensionInstallPolicy,
+): Promise<AppResult<Recipe>> {
+  const allowed = validateManifestInstallPolicy(metadata.manifest, policy, metadata.manifestUrl);
+  if (!allowed.ok) return allowed;
+  const recipe = installedRecipe(metadata);
+  if (
+    recipe !== null &&
+    String(metadata.id) === recipe.id &&
+    String(metadata.manifest.id) === recipe.id &&
+    metadata.installedVersion === recipe.version &&
+    metadata.manifest.version === recipe.version &&
+    metadata.sourceUrl === recipe.source &&
+    metadata.manifest.source.url === recipe.source &&
+    canonicalDocumentJson(metadata.manifest.network?.domains) ===
+      canonicalDocumentJson(recipe.domains)
+  ) {
+    const digest = await recipeChecksum(recipe);
+    if (metadata.checksum === digest && metadata.manifest.checksum === digest) return ok(recipe);
+  }
+  return err(
+    createAppError({
+      code: 'extensions.recipe.install.invalid_stored_recipe',
+      message: 'The stored recipe no longer matches its install record. Review and reinstall it.',
+    }),
+  );
 }

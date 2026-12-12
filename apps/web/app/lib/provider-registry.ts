@@ -21,6 +21,7 @@ import type {
 } from '@app/extensions-sdk/contract-types';
 import type { RequestGate } from '@app/extensions-sdk/request-gate';
 import { createRequestGate } from '@app/extensions-sdk/request-gate';
+import { validateManifestInstallPolicy } from '@app/extensions/core';
 import type { MangaDetailData } from '@/features/library';
 
 import { createProviderFetch } from './provider-fetch.js';
@@ -124,21 +125,24 @@ const PROVIDER_BINDINGS: readonly ProviderAppBinding[] = [
  */
 const recipeBindings = new Map<string, ProviderAppBinding>();
 
+export function getBundledProviderManifest(providerId: string): ProviderManifest | undefined {
+  return providerId === MANGADEX_MANIFEST.id ? MANGADEX_MANIFEST : undefined;
+}
+
 /**
- * Install-time facts the generic binding does not carry: whether the user has
- * the provider enabled, and the manifest that decides the web gate. Kept beside
- * the binding so the id lookups below can stay synchronous.
+ * The verified snapshot for each active binding. A reader holding an older
+ * binding cannot start another request after that snapshot is superseded.
  */
 interface RecipeBindingState {
-  readonly enabled: boolean;
-  readonly manifest: ProviderManifest;
+  readonly manifest: string;
+  readonly checksum: string | undefined;
 }
 const recipeBindingStates = new Map<string, RecipeBindingState>();
+let registrationGeneration = 0;
 
-/** Electron runs any installed recipe; the web needs explicit owner approval. */
+/** Historical approval flags do not grant recipe execution on the web. */
 export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
-  if (manifest.recipe === undefined) return true;
-  return hasDesktopBridge() || manifest.approvedForWeb === true;
+  return validateManifestInstallPolicy(manifest).ok;
 }
 
 /**
@@ -153,29 +157,53 @@ export async function registerInstalledRecipeProviders(
   db: AppDrizzleDb,
   installed: readonly ExtensionInstallMetadata[],
 ): Promise<void> {
+  const generation = ++registrationGeneration;
   recipeBindings.clear();
   recipeBindingStates.clear();
-  if (!installed.some((entry) => entry.manifest.recipe !== undefined)) return;
-  const {
-    createRecipeIdentityMapping,
-    createRecipeProvider,
-    installedRecipe,
-    markProviderUnavailable,
-    RECIPE_DEFAULT_RATE_LIMIT_RPM,
-  } = await import('@app/extensions');
-  for (const entry of installed) {
-    const recipe = installedRecipe(entry);
-    if (recipe === null) continue;
+  if (
+    !hasDesktopBridge() ||
+    !installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)
+  )
+    return;
+  const runtime = import('@app/extensions');
+  const { checkInstalledRecipe } = await import('@app/extensions/core');
+  const reviews = Promise.all(
+    installed.map(async (entry) => {
+      if (!entry.enabled || entry.manifest.recipe === undefined) return null;
+      const result = await checkInstalledRecipe(entry);
+      return result.ok ? { entry, recipe: result.value } : null;
+    }),
+  );
+  const [
+    {
+      createRecipeIdentityMapping,
+      createRecipeProvider,
+      markProviderUnavailable,
+      RECIPE_DEFAULT_RATE_LIMIT_RPM,
+    },
+    reviewed,
+  ] = await Promise.all([runtime, reviews]);
+  if (generation !== registrationGeneration) return;
+  for (const result of reviewed) {
+    if (result === null) continue;
+    const { entry, recipe } = result;
     const providerId = String(entry.manifest.id);
     const identity = createRecipeIdentityMapping(providerId, entry.sourceUrl);
     const manifest = entry.manifest;
-    recipeBindingStates.set(providerId, { enabled: entry.enabled, manifest });
+    const state = { manifest: JSON.stringify(manifest), checksum: entry.checksum };
+    recipeBindingStates.set(providerId, state);
+    const fetchImpl = createProviderFetch(providerId);
     recipeBindings.set(providerId, {
       providerId,
       createProvider: () =>
         createRecipeProvider(recipe, {
           manifest,
-          fetchImpl: createProviderFetch(providerId),
+          fetchImpl: (input, init) => {
+            if (!hasDesktopBridge() || recipeBindingStates.get(providerId) !== state) {
+              return Promise.reject(new Error('This recipe is no longer active.'));
+            }
+            return fetchImpl(input, init);
+          },
           gate: gateFor(providerId, RECIPE_DEFAULT_RATE_LIMIT_RPM),
           onRuntimeFailure: (error) => {
             // Structural failures only: a parse/mapping break marks this one
@@ -201,13 +229,15 @@ export async function refreshRecipeProviderBindings(db: AppDrizzleDb): Promise<v
 }
 
 export function listProviderBindings(): readonly ProviderAppBinding[] {
-  return [...PROVIDER_BINDINGS, ...recipeBindings.values()];
+  return hasDesktopBridge()
+    ? [...PROVIDER_BINDINGS, ...recipeBindings.values()]
+    : PROVIDER_BINDINGS;
 }
 
 export function getProviderBinding(providerId: string): ProviderAppBinding | null {
   return (
     PROVIDER_BINDINGS.find((binding) => binding.providerId === providerId) ??
-    recipeBindings.get(providerId) ??
+    (hasDesktopBridge() ? recipeBindings.get(providerId) : undefined) ??
     null
   );
 }
@@ -235,10 +265,8 @@ export function getBindingForChapterId(chapterId: ChapterId): ProviderAppBinding
 function findRunnableRecipeBinding(
   owns: (binding: ProviderAppBinding) => boolean,
 ): ProviderAppBinding | null {
-  for (const [providerId, binding] of recipeBindings) {
-    const state = recipeBindingStates.get(providerId);
-    if (state === undefined || !state.enabled) continue;
-    if (!canRunRecipeOnThisRuntime(state.manifest)) continue;
+  if (!hasDesktopBridge()) return null;
+  for (const binding of recipeBindings.values()) {
     if (owns(binding)) return binding;
   }
   return null;
@@ -265,6 +293,16 @@ export function resolveInstalledProviderFrom(
   }
   if (!canRunRecipeOnThisRuntime(entry.manifest)) {
     return null;
+  }
+  if (entry.manifest.recipe !== undefined) {
+    const state = recipeBindingStates.get(providerId);
+    if (
+      state === undefined ||
+      state.checksum !== entry.checksum ||
+      state.checksum !== entry.manifest.checksum ||
+      state.manifest !== JSON.stringify(entry.manifest)
+    )
+      return null;
   }
 
   return binding.createProvider();

@@ -2,6 +2,22 @@ import type { AppError, AppResult, ProviderManifest } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 import { validateProviderManifest } from '@app/shared';
 import { validateRemoteManifestUrlForFetch } from '@app/extensions-sdk';
+import { isSafeNetworkFetchUrl } from '@app/platform';
+
+export function validateManifestOrigin(url: string): AppResult<string> {
+  const validated = validateRemoteManifestUrlForFetch(url);
+  if (!validated.ok) return validated;
+  const parsed = new URL(validated.value);
+  if (parsed.username || parsed.password || !isSafeNetworkFetchUrl(validated.value)) {
+    return err(
+      createAppError({
+        code: 'extensions.core.policy.unsafe_origin',
+        message: 'Manifest URLs must point to a public HTTPS host without credentials.',
+      }),
+    );
+  }
+  return validated;
+}
 
 export interface ExtensionFetchEnvironment {
   readonly fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -95,7 +111,7 @@ export async function fetchManifestFromUrl(
   environment: ExtensionFetchEnvironment,
   label = 'manifest',
 ): Promise<AppResult<{ json: unknown; rawText: string }>> {
-  const urlResult = validateRemoteManifestUrlForFetch(url);
+  const urlResult = validateManifestOrigin(url);
   if (!urlResult.ok) return urlResult;
 
   const controller = new AbortController();

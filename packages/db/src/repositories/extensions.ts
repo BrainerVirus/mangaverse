@@ -17,44 +17,48 @@ function newId(): string {
   return crypto.randomUUID();
 }
 
+type InstallRow = typeof installedExtensions.$inferSelect;
+
+function readInstallRow(row: InstallRow): ExtensionInstallMetadata | undefined {
+  const manifestResult = validateProviderManifest(row.manifestJson);
+  if (!manifestResult.ok) return undefined;
+  const { approvedForWeb: _legacyApproval, ...recipeManifest } = manifestResult.value;
+  const manifest = recipeManifest.recipe === undefined ? manifestResult.value : recipeManifest;
+  return {
+    id: toExtensionInstallId(row.id),
+    manifest,
+    sourceUrl: row.sourceUrl,
+    ...(row.manifestUrl ? { manifestUrl: row.manifestUrl } : {}),
+    ...(row.registryUrl ? { registryUrl: row.registryUrl } : {}),
+    ...(row.checksum ? { checksum: row.checksum } : {}),
+    installedVersion: row.installedVersion,
+    enabled: row.enabled,
+    installedAt: row.installedAt,
+    ...(row.updatedAt ? { updatedAt: row.updatedAt } : {}),
+    state: row.state as ExtensionInstallMetadata['state'],
+    health: row.health as ExtensionInstallMetadata['health'],
+    warnings: row.warningsJson as ExtensionInstallMetadata['warnings'],
+  };
+}
+
 export async function listInstalledExtensions(
   db: AppDrizzleDb,
 ): Promise<ExtensionInstallMetadata[]> {
   const rows = db.select().from(installedExtensions).all();
   const out: ExtensionInstallMetadata[] = [];
   for (const row of rows) {
-    const manifestResult = validateProviderManifest(row.manifestJson);
-    if (!manifestResult.ok) continue;
-    out.push({
-      id: toExtensionInstallId(row.id),
-      manifest: manifestResult.value,
-      sourceUrl: row.sourceUrl,
-      ...(row.manifestUrl !== null && row.manifestUrl !== undefined && row.manifestUrl !== ''
-        ? { manifestUrl: row.manifestUrl }
-        : {}),
-      ...(row.registryUrl !== null && row.registryUrl !== undefined && row.registryUrl !== ''
-        ? { registryUrl: row.registryUrl }
-        : {}),
-      ...(row.checksum !== null && row.checksum !== undefined && row.checksum !== ''
-        ? { checksum: row.checksum }
-        : {}),
-      installedVersion: row.installedVersion,
-      enabled: row.enabled,
-      installedAt: row.installedAt,
-      ...(row.updatedAt !== null && row.updatedAt !== undefined && row.updatedAt !== ''
-        ? { updatedAt: row.updatedAt }
-        : {}),
-      state: row.state as ExtensionInstallMetadata['state'],
-      health: row.health as ExtensionInstallMetadata['health'],
-      warnings: row.warningsJson as ExtensionInstallMetadata['warnings'],
-    });
+    const metadata = readInstallRow(row);
+    if (metadata !== undefined) out.push(metadata);
   }
   return out;
 }
 
 export async function upsertInstalledExtension(
   db: AppDrizzleDb,
-  metadata: ExtensionInstallMetadata,
+  metadata: ExtensionInstallMetadata & {
+    /** Compare inside the data-host transaction; null requires no existing row. */
+    readonly ifUnchanged?: ExtensionInstallMetadata | null;
+  },
 ): Promise<AppResult<void>> {
   const manifestResult = validateProviderManifest(metadata.manifest);
   if (!manifestResult.ok) {
@@ -68,41 +72,58 @@ export async function upsertInstalledExtension(
   }
 
   const now = new Date().toISOString();
-  await db
-    .insert(installedExtensions)
-    .values({
-      id: metadata.id,
-      manifestJson: manifestResult.value as unknown as Record<string, unknown>,
-      sourceUrl: metadata.sourceUrl,
-      manifestUrl: metadata.manifestUrl,
-      registryUrl: metadata.registryUrl,
-      checksum: metadata.checksum,
-      installedVersion: metadata.installedVersion,
-      enabled: metadata.enabled,
-      installedAt: metadata.installedAt,
-      updatedAt: metadata.updatedAt ?? now,
-      state: metadata.state,
-      health: metadata.health,
-      warningsJson: [...metadata.warnings],
-    })
-    .onConflictDoUpdate({
-      target: installedExtensions.id,
-      set: {
-        manifestJson: manifestResult.value as unknown as Record<string, unknown>,
-        sourceUrl: metadata.sourceUrl,
-        manifestUrl: metadata.manifestUrl,
-        registryUrl: metadata.registryUrl,
-        checksum: metadata.checksum,
-        installedVersion: metadata.installedVersion,
-        enabled: metadata.enabled,
-        updatedAt: metadata.updatedAt ?? now,
-        state: metadata.state,
-        health: metadata.health,
-        warningsJson: [...metadata.warnings],
-      },
-    });
+  const values = {
+    id: metadata.id,
+    manifestJson: manifestResult.value as unknown as Record<string, unknown>,
+    sourceUrl: metadata.sourceUrl,
+    manifestUrl: metadata.manifestUrl ?? null,
+    registryUrl: metadata.registryUrl ?? null,
+    checksum: metadata.checksum ?? null,
+    installedVersion: metadata.installedVersion,
+    enabled: metadata.enabled,
+    installedAt: metadata.installedAt,
+    updatedAt: metadata.updatedAt ?? now,
+    state: metadata.state,
+    health: metadata.health,
+    warningsJson: [...metadata.warnings],
+  };
+  const { id: _id, installedAt: _installedAt, ...changes } = values;
+  const write = (tx: AppDrizzleDb) =>
+    tx
+      .insert(installedExtensions)
+      .values(values)
+      .onConflictDoUpdate({
+        target: installedExtensions.id,
+        set: changes,
+      })
+      .run();
+  const expected = metadata.ifUnchanged;
+  if (expected === undefined) {
+    write(db);
+    return ok(undefined);
+  }
 
-  return ok(undefined);
+  return withTransaction(db, (tx) => {
+    const row = tx
+      .select()
+      .from(installedExtensions)
+      .where(eq(installedExtensions.id, metadata.id))
+      .get();
+    const matches =
+      expected === null
+        ? row === undefined
+        : row !== undefined && JSON.stringify(readInstallRow(row)) === JSON.stringify(expected);
+    if (!matches) {
+      return err(
+        createAppError({
+          code: 'db.extensions.stale_review',
+          message: 'The installed provider changed. Review it again before continuing.',
+        }),
+      );
+    }
+    write(tx);
+    return ok(undefined);
+  });
 }
 
 /**

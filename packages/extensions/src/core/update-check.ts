@@ -1,12 +1,21 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions } from '@app/db';
-import type { AppResult, ProviderManifest } from '@app/shared';
-import { createAppError, err } from '@app/shared';
+import type { AppResult, ExtensionInstallMetadata, ProviderManifest } from '@app/shared';
+import { createAppError, err, withoutRecipeFields } from '@app/shared';
+import type { ExtensionCoreDependencies } from './confirm-install.js';
 
 import { recordExtensionLog, sanitizeLogMessage } from './extension-logs.js';
 import { compareSemver } from './health-check.js';
 import { fetchAndValidateManifestFromUrl } from './manifest-fetch.js';
 import { updateInstalledProviderManifest } from './providers-ops.js';
+import { validateManifestInstallPolicy, type ExtensionInstallPolicy } from './install-policy.js';
+import {
+  checkInstalledRecipe,
+  confirmRecipeInstall,
+  prepareRecipeInstallFromUrl,
+  type RecipeInstallReview,
+} from './recipe-install.js';
+import { canonicalDocumentJson, recipeToManifest } from './recipe-manifest.js';
 
 export type ProviderUpdateStatus =
   | 'available'
@@ -34,7 +43,17 @@ export interface ProviderUpdateDependencies {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly now?: () => Date;
+  readonly policy?: ExtensionInstallPolicy;
 }
+
+const reviewedUpdates = new WeakMap<
+  ProviderManifest,
+  {
+    readonly reviewed: string;
+    readonly installed: ExtensionInstallMetadata;
+    readonly recipe?: RecipeInstallReview;
+  }
+>();
 
 const NETWORK_CODES = new Set([
   'extensions.core.fetch.failed',
@@ -91,17 +110,30 @@ export async function checkProviderUpdate(
     return finish('invalid', { message: 'Provider is not installed.' });
   }
 
+  const depsWithPolicy = {
+    db: deps.db,
+    ...(deps.policy === undefined ? {} : { policy: deps.policy }),
+  };
+  const isRecipe = metadata.manifest.recipe !== undefined;
+  const allowed = isRecipe
+    ? await checkInstalledRecipe(metadata, deps.policy)
+    : validateManifestInstallPolicy(metadata.manifest, deps.policy, metadata.manifestUrl);
+  if (!allowed.ok) return finish('invalid', { message: sanitizeLogMessage(allowed.error.message) });
+
   if (metadata.manifestUrl === undefined) {
     return finish('no-manifest-url', {
       message: 'No manifest URL is recorded for this provider, so updates cannot be checked.',
     });
   }
 
-  const fetched = await fetchAndValidateManifestFromUrl(metadata.manifestUrl, {
+  const environment = {
     fetch: deps.fetch,
     ...(deps.signal !== undefined ? { signal: deps.signal } : {}),
     ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
-  });
+  };
+  const fetched = isRecipe
+    ? await prepareRecipeInstallFromUrl(metadata.manifestUrl, environment, depsWithPolicy)
+    : await fetchAndValidateManifestFromUrl(metadata.manifestUrl, environment);
 
   if (!fetched.ok) {
     if (fetched.error.code === 'extensions.core.fetch.aborted') {
@@ -116,11 +148,17 @@ export async function checkProviderUpdate(
   }
 
   const remote = fetched.value;
-  if (String(remote.id) !== String(metadata.id)) {
+  const isRecipeReview = 'providerId' in remote;
+  if (String(isRecipeReview ? remote.providerId : remote.id) !== String(metadata.id)) {
     return finish('invalid', {
       message: 'Remote manifest belongs to a different provider.',
       remoteVersion: remote.version,
     });
+  }
+  if (!isRecipeReview) {
+    const remoteAllowed = validateManifestInstallPolicy(remote, deps.policy, metadata.manifestUrl);
+    if (!remoteAllowed.ok)
+      return finish('invalid', { message: sanitizeLogMessage(remoteAllowed.error.message) });
   }
 
   const comparison = compareSemver(remote.version, metadata.installedVersion);
@@ -132,10 +170,39 @@ export async function checkProviderUpdate(
   }
 
   if (comparison > 0) {
+    if (isRecipeReview) {
+      const remoteManifest = recipeToManifest(remote.recipe, {
+        checksum: remote.checksum,
+        manifestUrl: metadata.manifestUrl,
+      });
+      reviewedUpdates.set(remoteManifest, {
+        reviewed: canonicalDocumentJson(remoteManifest),
+        installed: metadata,
+        recipe: remote,
+      });
+      const added = remote.update?.domainsAdded ?? [];
+      const removed = remote.update?.domainsRemoved ?? [];
+      return finish('available', {
+        remoteVersion: remote.version,
+        message: [
+          `Update available: v${remote.version}.`,
+          added.length > 0 ? `Network domains added: ${added.join(', ')}.` : '',
+          removed.length > 0 ? `Network domains removed: ${removed.join(', ')}.` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        remoteManifest,
+      });
+    }
+    const remoteManifest = withoutRecipeFields(remote);
+    reviewedUpdates.set(remoteManifest, {
+      reviewed: canonicalDocumentJson(remoteManifest),
+      installed: metadata,
+    });
     return finish('available', {
       remoteVersion: remote.version,
       message: `Update available: v${remote.version}.`,
-      remoteManifest: remote,
+      remoteManifest,
     });
   }
   if (comparison < 0) {
@@ -157,7 +224,7 @@ export async function checkProviderUpdate(
 export async function applyProviderUpdate(
   providerId: string,
   remoteManifest: ProviderManifest,
-  deps: { readonly db: AppDrizzleDb },
+  deps: ExtensionCoreDependencies,
 ): Promise<AppResult<void>> {
   const installed = await listInstalledExtensions(deps.db);
   const metadata = installed.find((entry) => String(entry.id) === providerId);
@@ -184,5 +251,22 @@ export async function applyProviderUpdate(
     );
   }
 
-  return updateInstalledProviderManifest(providerId, remoteManifest, deps);
+  const review = reviewedUpdates.get(remoteManifest);
+  if (
+    review === undefined ||
+    canonicalDocumentJson(remoteManifest) !== review.reviewed ||
+    String(review.installed.id) !== providerId
+  ) {
+    return err(
+      createAppError({
+        code: 'extensions.update.review_changed',
+        message: 'The update changed or was not reviewed. Check for updates again.',
+      }),
+    );
+  }
+  if (review.recipe !== undefined) return confirmRecipeInstall(review.recipe, deps);
+  return updateInstalledProviderManifest(providerId, remoteManifest, {
+    ...deps,
+    reviewedInstall: review.installed,
+  });
 }

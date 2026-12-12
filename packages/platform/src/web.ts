@@ -53,8 +53,7 @@ import { isSafeExternalUrl } from './url-protocol.js';
  * sees the last snapshot the app synced.
  */
 const providerDomainsByProvider = new Map<string, readonly string[]>();
-/** Providers the owner approved to run on the web; only these may use the gateway. */
-const approvedForWebProviders = new Set<string>();
+const BUNDLED_GATEWAY_PROVIDER = 'mangadex';
 
 /** A gateway request's config with the session token it sends. */
 interface GatewayAccess {
@@ -162,18 +161,14 @@ function isProviderHostAllowed(providerId: string, url: string): boolean {
 
 function replaceProviderDomains(providers: readonly ProviderNetworkRegistration[]): void {
   const next = new Map<string, readonly string[]>();
-  const approved = new Set<string>();
   for (const registration of providers) {
     const providerId = normalizeProviderId(registration.providerId);
     next.set(providerId, normalizeProviderDomains(registration.domains));
-    if (registration.approvedForWeb === true) approved.add(providerId);
   }
   providerDomainsByProvider.clear();
   for (const [providerId, domains] of next) {
     providerDomainsByProvider.set(providerId, domains);
   }
-  approvedForWebProviders.clear();
-  for (const providerId of approved) approvedForWebProviders.add(providerId);
 }
 
 function deriveWebEnvironment(): WebPlatformEnvironment {
@@ -292,7 +287,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   const gatewayConfigFor = (providerId: string): WebGatewayConfig | undefined => {
     const config = env.gateway;
     if (config === undefined || config.url.trim().length === 0) return undefined;
-    if (!approvedForWebProviders.has(normalizeProviderId(providerId))) return undefined;
+    if (
+      !providerDomainsByProvider.has(BUNDLED_GATEWAY_PROVIDER) ||
+      normalizeProviderId(providerId) !== BUNDLED_GATEWAY_PROVIDER
+    )
+      return undefined;
     return config;
   };
 
@@ -785,7 +784,6 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
       },
       revokeProvider: async (providerId: string) => {
         providerDomainsByProvider.delete(normalizeProviderId(providerId));
-        approvedForWebProviders.delete(normalizeProviderId(providerId));
         return ok(undefined);
       },
       nextRevision: async () => ok(Date.now()),
@@ -800,7 +798,10 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           });
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        const gateway = gatewayConfigFor(input.providerId);
+        const gateway =
+          (input.method === undefined || input.method === 'GET') && input.body === undefined
+            ? gatewayConfigFor(input.providerId)
+            : undefined;
         if (gateway?.preferGateway === true) {
           const access = await gatewayAccess(gateway);
           const viaGateway =

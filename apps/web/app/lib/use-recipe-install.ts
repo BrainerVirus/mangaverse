@@ -23,7 +23,7 @@ export interface RecipeInstallController {
   readonly prepareText: (text: string) => void;
   readonly prepareUrl: (url: string) => void;
   readonly prepareFile: (file: File) => void;
-  readonly confirm: (approvedForWeb: boolean) => void;
+  readonly confirm: () => void;
   readonly reset: () => void;
 }
 
@@ -64,18 +64,11 @@ export function useRecipeInstall(
   });
 
   const confirm = useMutation({
-    mutationFn: async (input: {
-      readonly review: RecipeInstallReview;
-      readonly approvedForWeb: boolean;
-    }): Promise<void> => {
+    mutationFn: async (review: RecipeInstallReview): Promise<void> => {
       if (db === null) {
         throw new Error('Database is not ready.');
       }
-      const result = await confirmRecipeInstall(
-        input.review,
-        { approvedForWeb: input.approvedForWeb },
-        { db },
-      );
+      const result = await confirmRecipeInstall(review, { db });
       if (!result.ok) throw result.error;
       // Durability point: a confirmed recipe must survive an immediate reload.
       await flushLocalDb();
@@ -105,9 +98,9 @@ export function useRecipeInstall(
     prepareText: (text) => prepare.mutate({ kind: 'text', text }),
     prepareUrl: (url) => prepare.mutate({ kind: 'url', url }),
     prepareFile: (file) => prepare.mutate({ kind: 'file', file }),
-    confirm: (approvedForWeb) => {
+    confirm: () => {
       if (prepare.data !== undefined) {
-        confirm.mutate({ review: prepare.data, approvedForWeb });
+        confirm.mutate(prepare.data);
       }
     },
     reset: () => {

@@ -42,12 +42,12 @@ function recipe(overrides: Record<string, unknown> = {}): Recipe {
 
 describe('recipeToManifest', () => {
   it('maps operations to the app capability vocabulary and keeps the domains', () => {
-    const manifest = recipeToManifest(recipe(), { approvedForWeb: false, checksum: 'abc' });
+    const manifest = recipeToManifest(recipe(), { checksum: 'abc' });
     expect(manifest.capabilities).toEqual({ 'discovery.search': true });
     expect(manifest.network?.domains).toEqual(['api.comick.dev', 'meo.comick.pictures']);
-    expect(manifest.compatibility.platforms).toEqual(['web', 'desktop']);
+    expect(manifest.compatibility.platforms).toEqual(['desktop']);
     expect(manifest.checksum).toBe('abc');
-    expect(manifest.approvedForWeb).toBe(false);
+    expect(manifest.approvedForWeb).toBeUndefined();
     expect(manifest.recipe).toBeDefined();
   });
 });

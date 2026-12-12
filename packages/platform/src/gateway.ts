@@ -3,8 +3,8 @@ import type { WebGatewayConfig } from './types.js';
 /**
  * The web gateway request seam (spec W4: local data → direct → gateway).
  *
- * Only the web adapter calls this, and only for a provider the owner approved for
- * the web (`approvedForWeb`) while the user has a session token. The gateway
+ * The web adapter uses this for the bundled MangaDex provider while the user
+ * has a session token. The gateway
  * enforces its own allowlist, auth, limits and kill switch server-side, so this
  * is a transport choice, not a security boundary.
  */

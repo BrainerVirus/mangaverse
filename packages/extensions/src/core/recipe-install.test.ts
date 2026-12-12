@@ -7,12 +7,26 @@ import { validateRecipeDocument } from '@app/extensions-sdk';
 import type { Recipe } from '@app/extensions-sdk';
 
 import {
+  checkInstalledRecipe,
   confirmRecipeInstall,
   installedRecipe,
   prepareRecipeInstall,
   prepareRecipeInstallFromUrl,
 } from './recipe-install.js';
-import { disableInstalledProvider, listInstalledProviders } from './providers-ops.js';
+import {
+  disableInstalledProvider,
+  enableInstalledProvider,
+  listInstalledProviders,
+} from './providers-ops.js';
+import { applyProviderUpdate, checkProviderUpdate } from './update-check.js';
+import {
+  confirmExtensionImport,
+  parseExtensionImportDocument,
+  prepareExtensionImport,
+} from './registry-import.js';
+import { createRecipeProvider } from '../recipe-provider.js';
+
+const policy = { runtime: 'desktop' as const, appVersion: '0.0.1' };
 
 function baseRecipe(overrides: Record<string, unknown> = {}): unknown {
   return {
@@ -51,9 +65,12 @@ function parse(document: unknown): Recipe {
 
 async function installV1() {
   const { db } = await createSqlJsHarness();
-  const prepared = await prepareRecipeInstall({ kind: 'document', document: baseRecipe() }, { db });
+  const prepared = await prepareRecipeInstall(
+    { kind: 'document', document: baseRecipe() },
+    { db, policy },
+  );
   if (!prepared.ok) throw new Error(prepared.error.message);
-  const confirmed = await confirmRecipeInstall(prepared.value, { approvedForWeb: false }, { db });
+  const confirmed = await confirmRecipeInstall(prepared.value, { db, policy });
   if (!confirmed.ok) throw new Error(confirmed.error.message);
   return { db, review: prepared.value };
 }
@@ -63,7 +80,7 @@ describe('prepareRecipeInstall', () => {
     const { db } = await createSqlJsHarness();
     const result = await prepareRecipeInstall(
       { kind: 'document', document: baseRecipe({ schemaVersion: 2 }) },
-      { db },
+      { db, policy },
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected rejection');
@@ -74,7 +91,10 @@ describe('prepareRecipeInstall', () => {
 
   it('reviews name, id, version, source, domains, languages, flags, capabilities and checksum', async () => {
     const { db } = await createSqlJsHarness();
-    const result = await prepareRecipeInstall({ kind: 'document', document: baseRecipe() }, { db });
+    const result = await prepareRecipeInstall(
+      { kind: 'document', document: baseRecipe() },
+      { db, policy },
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value.state).toBe('install');
@@ -116,7 +136,10 @@ describe('prepareRecipeInstall', () => {
     };
     expect((await upsertInstalledExtension(db, metadata)).ok).toBe(true);
 
-    const result = await prepareRecipeInstall({ kind: 'document', document: baseRecipe() }, { db });
+    const result = await prepareRecipeInstall(
+      { kind: 'document', document: baseRecipe() },
+      { db, policy },
+    );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected conflict');
     expect(result.error.code).toBe('extensions.recipe.install.id_conflict');
@@ -134,7 +157,7 @@ describe('prepareRecipeInstall', () => {
     const result = await prepareRecipeInstallFromUrl(
       'https://example.com/recipe.json',
       { fetch },
-      { db },
+      { db, policy },
     );
     expect(fetch).toHaveBeenCalledOnce();
     expect(result.ok).toBe(true);
@@ -150,15 +173,30 @@ describe('prepareRecipeInstall', () => {
     const result = await prepareRecipeInstallFromUrl(
       'ftp://example.com/recipe.json',
       { fetch },
-      { db },
+      { db, policy },
     );
+    expect(result.ok).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('denies web recipe URLs before fetching the document', async () => {
+    const { db } = await createSqlJsHarness();
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(baseRecipe())),
+    );
+    const result = await prepareRecipeInstallFromUrl(
+      'https://example.com/recipe.json',
+      { fetch },
+      { db, policy: { runtime: 'web' as const } },
+    );
+
     expect(result.ok).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
 
 describe('confirmRecipeInstall', () => {
-  it('stores the recipe, checksum and web approval with the install record', async () => {
+  it('stores the reviewed recipe and checksum with no web approval or automatic update source', async () => {
     const { db } = await installV1();
     const listed = await listInstalledProviders(db);
     expect(listed.ok).toBe(true);
@@ -167,31 +205,176 @@ describe('confirmRecipeInstall', () => {
     const entry = listed.value[0]!;
     expect(entry.installedVersion).toBe('1.0.0');
     expect(entry.enabled).toBe(true);
-    expect(entry.manifest.approvedForWeb).toBe(false);
+    expect(entry.manifest.approvedForWeb).toBeUndefined();
+    expect(entry.manifestUrl).toBeUndefined();
     expect(entry.manifest.network?.domains).toContain('api.comick.dev');
     expect(entry.checksum).toMatch(/^[0-9a-f]{64}$/);
     const stored = installedRecipe(entry);
     expect(stored?.id).toBe('comick-recipe');
   });
 
-  it('stores web approval when the owner allows it', async () => {
-    const { db } = await createSqlJsHarness();
-    const prepared = await prepareRecipeInstall(
-      { kind: 'document', document: baseRecipe() },
-      { db },
-    );
-    if (!prepared.ok) throw new Error(prepared.error.message);
-    await confirmRecipeInstall(prepared.value, { approvedForWeb: true }, { db });
+  it('runs search through a reviewed desktop recipe after reloading its install record', async () => {
+    const { db } = await installV1();
     const listed = await listInstalledProviders(db);
-    expect(listed.ok && listed.value[0]?.manifest.approvedForWeb).toBe(true);
-
-    // A later update review starts from the stored approval, so applying an
-    // update never silently revokes web access.
-    const update = await prepareRecipeInstall(
-      { kind: 'document', document: baseRecipe({ version: '1.1.0' }) },
-      { db },
+    if (!listed.ok || listed.value[0] === undefined) throw new Error('missing provider');
+    const [entry] = listed.value;
+    const reviewed = await checkInstalledRecipe(entry, policy);
+    if (!reviewed.ok) throw new Error(reviewed.error.message);
+    const fetchImpl = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify({ data: [{ hid: 'solo', title: 'Solo Leveling' }] })),
     );
-    expect(update.ok && update.value.approvedForWeb).toBe(true);
+    const provider = createRecipeProvider(reviewed.value, { manifest: entry.manifest, fetchImpl });
+    if (!provider.search) throw new Error('missing search operation');
+    const results = await provider.search(
+      { manifest: entry.manifest, providerId: String(entry.id) },
+      { query: 'solo', limit: 20 },
+    );
+    expect(results.items).toMatchObject([{ title: 'Solo Leveling' }]);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it('refuses to enable or check updates on web even with a historical approval', async () => {
+    const { db, review } = await installV1();
+    const providers = await listInstalledProviders(db);
+    if (!providers.ok || providers.value[0] === undefined) throw new Error('missing provider');
+    const entry = providers.value[0];
+    await upsertInstalledExtension(db, {
+      ...entry,
+      enabled: false,
+      manifest: { ...entry.manifest, approvedForWeb: true },
+      manifestUrl: 'https://example.com/recipe.json',
+    });
+    const web = { runtime: 'web' as const };
+    expect(await enableInstalledProvider(review.providerId, { db, policy: web })).toMatchObject({
+      ok: false,
+      error: { code: 'extensions.core.policy.recipe_desktop_only' },
+    });
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('{}'));
+    expect(await checkProviderUpdate(review.providerId, { db, policy: web, fetch })).toMatchObject({
+      status: 'invalid',
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('checks a newer recipe at the recorded URL without using the provider homepage', async () => {
+    const { db } = await createSqlJsHarness();
+    const url = 'https://example.com/recipe.json';
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(baseRecipe())),
+    );
+    const prepared = await prepareRecipeInstallFromUrl(url, { fetch }, { db, policy });
+    if (!prepared.ok) throw new Error(prepared.error.message);
+    expect(await confirmRecipeInstall(prepared.value, { db, policy })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    const listed = await listInstalledProviders(db);
+    expect(listed.ok && listed.value[0]).toMatchObject({
+      manifestUrl: url,
+      sourceUrl: 'https://comick.dev',
+    });
+
+    fetch.mockImplementation(
+      async () => new Response(JSON.stringify(baseRecipe({ version: '1.1.0' }))),
+    );
+    const update = await checkProviderUpdate(prepared.value.providerId, { db, fetch, policy });
+    expect(update).toMatchObject({ status: 'available', remoteVersion: '1.1.0' });
+    expect(fetch.mock.lastCall?.[0]).toBe(url);
+    if (update.remoteManifest === undefined) throw new Error('missing update to confirm');
+    expect(
+      await applyProviderUpdate(prepared.value.providerId, update.remoteManifest, { db, policy }),
+    ).toMatchObject({ ok: true });
+    const updated = await listInstalledProviders(db);
+    expect(updated.ok && updated.value[0]).toMatchObject({
+      installedVersion: '1.1.0',
+      manifestUrl: url,
+    });
+  });
+
+  it('allows only one concurrently confirmed update of a reviewed install', async () => {
+    const { db } = await installV1();
+    const [first, second] = await Promise.all([
+      prepareRecipeInstall(
+        { kind: 'document', document: baseRecipe({ version: '1.1.0' }) },
+        { db, policy },
+      ),
+      prepareRecipeInstall(
+        { kind: 'document', document: baseRecipe({ version: '1.2.0' }) },
+        { db, policy },
+      ),
+    ]);
+    if (!first.ok || !second.ok) throw new Error('cannot prepare both updates');
+    const confirmed = await Promise.all([
+      confirmRecipeInstall(first.value, { db, policy }),
+      confirmRecipeInstall(second.value, { db, policy }),
+    ]);
+    expect(confirmed.filter((result) => result.ok)).toHaveLength(1);
+    expect(confirmed.find((result) => !result.ok)).toMatchObject({
+      error: { code: 'db.extensions.stale_review' },
+    });
+  });
+
+  it('rejects a pasted document that requests unknown permissions', async () => {
+    const { db } = await createSqlJsHarness();
+    const result = await prepareRecipeInstall(
+      { kind: 'text', text: JSON.stringify(baseRecipe({ permissions: ['network.raw'] })) },
+      { db, policy },
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('imports a reviewed recipe on desktop and refuses the same reviewed import on web', async () => {
+    const { db } = await createSqlJsHarness();
+    const manifestUrl = 'https://example.com/recipe.json';
+    const preview = parseExtensionImportDocument({
+      version: 2,
+      providers: [{ name: 'Comick (recipe)', manifestUrl, approvedForWeb: true, enabled: false }],
+    });
+    if (!preview.ok) throw new Error(preview.error.message);
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(baseRecipe())),
+    );
+    const prepared = await prepareExtensionImport(preview.value, { fetch }, policy);
+    if (!prepared.ok) throw new Error(prepared.error.message);
+
+    expect(
+      await confirmExtensionImport(prepared.value, { db, policy: { runtime: 'web' } }),
+    ).toMatchObject({
+      ok: true,
+      value: { installed: [], warnings: [{ code: 'extensions.core.policy.recipe_desktop_only' }] },
+    });
+    expect(await confirmExtensionImport(prepared.value, { db, policy })).toMatchObject({
+      ok: true,
+      value: { installed: ['Comick (recipe)'], warnings: [] },
+    });
+    const listed = await listInstalledProviders(db);
+    expect(listed.ok && listed.value[0]).toMatchObject({
+      enabled: false,
+      manifestUrl,
+      sourceUrl: 'https://comick.dev',
+    });
+    expect(listed.ok && listed.value[0]?.manifest.approvedForWeb).toBeUndefined();
+  });
+
+  it('refuses to enable or check updates from a desktop row with a tampered digest', async () => {
+    const { db, review } = await installV1();
+    const providers = await listInstalledProviders(db);
+    if (!providers.ok || providers.value[0] === undefined) throw new Error('missing provider');
+    await upsertInstalledExtension(db, {
+      ...providers.value[0],
+      enabled: false,
+      checksum: 'corrupted',
+      manifestUrl: 'https://example.com/recipe.json',
+    });
+    expect(await enableInstalledProvider(review.providerId, { db, policy })).toMatchObject({
+      ok: false,
+      error: { code: 'extensions.recipe.install.invalid_stored_recipe' },
+    });
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    expect(await checkProviderUpdate(review.providerId, { db, policy, fetch })).toMatchObject({
+      status: 'invalid',
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('detects an update, shows the domain diff, and keeps the enabled state', async () => {
@@ -209,7 +392,7 @@ describe('confirmRecipeInstall', () => {
           domains: ['api.comick.dev', 'meo.comick.pictures', 'cdn.comick.dev'],
         }),
       },
-      { db },
+      { db, policy },
     );
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) throw new Error(prepared.error.message);
@@ -218,7 +401,7 @@ describe('confirmRecipeInstall', () => {
     expect(prepared.value.update?.domainChange).toBe(true);
     expect(prepared.value.update?.version).toEqual({ from: '1.0.0', to: '1.1.0' });
 
-    const confirmed = await confirmRecipeInstall(prepared.value, { approvedForWeb: false }, { db });
+    const confirmed = await confirmRecipeInstall(prepared.value, { db, policy });
     expect(confirmed.ok).toBe(true);
 
     const after = await listInstalledProviders(db);
@@ -232,14 +415,14 @@ describe('confirmRecipeInstall', () => {
     const { db } = await createSqlJsHarness();
     const prepared = await prepareRecipeInstall(
       { kind: 'document', document: baseRecipe() },
-      { db },
+      { db, policy },
     );
     if (!prepared.ok) throw new Error(prepared.error.message);
     const tampered = {
       ...prepared.value,
       recipe: parse(baseRecipe({ version: '1.0.1' })),
     };
-    const confirmed = await confirmRecipeInstall(tampered, { approvedForWeb: false }, { db });
+    const confirmed = await confirmRecipeInstall(tampered, { db, policy });
     expect(confirmed.ok).toBe(false);
     if (confirmed.ok) throw new Error('expected refusal');
     expect(confirmed.error.code).toBe('extensions.recipe.install.checksum_changed');

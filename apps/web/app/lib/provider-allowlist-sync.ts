@@ -1,8 +1,15 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions } from '@app/db/browser/extensions';
 import type { ProviderNetworkRegistration } from '@app/platform';
+import {
+  getBundledProviderManifest,
+  registerInstalledRecipeProviders,
+} from './provider-registry.js';
 
-import { createAppPlatformAdapter } from '../features/diagnostics/create-app-platform-adapter.js';
+import {
+  createAppPlatformAdapter,
+  hasDesktopBridge,
+} from '../features/diagnostics/create-app-platform-adapter.js';
 import { feedback } from './app-feedback.js';
 
 /**
@@ -89,16 +96,32 @@ export function revokeProviderNetworkAccess(
 
 async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promise<void> {
   const installed = await listInstalledExtensions(db);
+  const desktop = hasDesktopBridge();
+  const { checkInstalledRecipe, validateManifestInstallPolicy } =
+    await import('@app/extensions/core');
   const snapshot: ProviderNetworkRegistration[] = [];
-  for (const entry of installed) {
-    if (!entry.enabled) continue;
-    const domains = entry.manifest.network?.domains;
+  const reviewed = await Promise.all(
+    installed.map(async (entry) => {
+      if (!entry.enabled) return null;
+      const id = String(entry.manifest.id);
+      const bundled = getBundledProviderManifest(id);
+      if (bundled !== undefined && entry.manifest.recipe === undefined) return bundled;
+      if (!desktop) return null;
+      if (!validateManifestInstallPolicy(entry.manifest, undefined, entry.manifestUrl).ok)
+        return null;
+      if (entry.manifest.recipe !== undefined && !(await checkInstalledRecipe(entry)).ok)
+        return null;
+      return entry.manifest;
+    }),
+  );
+  for (const manifest of reviewed) {
+    if (manifest === null) continue;
+    const domains = manifest.network?.domains;
     if (domains !== undefined && domains.length > 0) {
       snapshot.push({
-        providerId: String(entry.manifest.id),
+        providerId: String(manifest.id),
         domains,
-        // Recipes still need explicit approval; the bundled manifest carries its own.
-        approvedForWeb: entry.manifest.approvedForWeb === true,
+        approvedForWeb: manifest === getBundledProviderManifest(String(manifest.id)),
       });
     }
   }
@@ -110,4 +133,5 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
   if (!result.ok) {
     throw new Error(result.error.message);
   }
+  if (desktop) await registerInstalledRecipeProviders(db, installed);
 }

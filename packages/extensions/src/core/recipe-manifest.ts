@@ -24,7 +24,7 @@ const RECIPE_CAPABILITIES: Readonly<Record<RecipeOperationName, string>> = {
  */
 export function recipeToManifest(
   recipe: Recipe,
-  options: { readonly approvedForWeb: boolean; readonly checksum: string },
+  options: { readonly checksum: string; readonly manifestUrl?: string },
 ): ProviderManifest {
   const capabilities: Record<string, boolean> = {};
   for (const operation of recipe.capabilities) {
@@ -34,8 +34,11 @@ export function recipeToManifest(
     id: toProviderId(recipe.id),
     name: recipe.name,
     version: recipe.version,
-    source: { url: recipe.source },
-    compatibility: { platforms: ['web', 'desktop'] as const },
+    source: {
+      url: recipe.source,
+      ...(options.manifestUrl !== undefined ? { manifestUrl: options.manifestUrl } : {}),
+    },
+    compatibility: { platforms: ['desktop'] },
     network: { domains: recipe.domains },
     capabilities,
     permissions: ['network.http', 'storage.local'] as const,
@@ -43,7 +46,6 @@ export function recipeToManifest(
     contentFlags: recipe.contentFlags,
     checksum: options.checksum,
     recipe: recipe as unknown as Readonly<Record<string, unknown>>,
-    approvedForWeb: options.approvedForWeb,
   };
 }
 
@@ -51,16 +53,20 @@ function sortedValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortedValue);
   if (value === null || typeof value !== 'object') return value;
   const source = value as Readonly<Record<string, unknown>>;
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(source).sort()) {
-    out[key] = sortedValue(source[key]);
-  }
-  return out;
+  return Object.fromEntries(
+    Object.keys(source)
+      .sort()
+      .map((key) => [key, sortedValue(source[key])]),
+  );
 }
 
 /** Stable text for a recipe: key order never changes the checksum. */
 export function canonicalRecipeJson(recipe: Recipe): string {
-  return JSON.stringify(sortedValue(recipe));
+  return canonicalDocumentJson(recipe);
+}
+
+export function canonicalDocumentJson(document: unknown): string {
+  return JSON.stringify(sortedValue(document));
 }
 
 async function sha256Hex(text: string): Promise<string> {
