@@ -345,7 +345,7 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
       align={align}
       alignOffset={alignOffset}
       className={cn(
-        'relative z-50 min-w-32 overflow-hidden rounded-control border border-border bg-popover text-popover-foreground shadow-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+        'relative z-50 min-w-32 overflow-hidden rounded-control edge bg-popover text-popover-foreground shadow-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
         // tw-animate's `animate-out` keeps `fill-mode: none`: the exit ends a frame
         // before the engine hides the popup, which repainted it at rest (full
         // opacity and scale) and read as the select reopening (as the sheet did

@@ -29,11 +29,13 @@ interface RadioProps extends Omit<UiSdkRadioProps, 'children' | 'className'> {
 
 // Drawn at 20px; a coarse pointer gets its 44px target from the invisible `after` layer rather
 // than the global button floor, which would stretch the circle.
+// The ring is the theme's control edge (DESIGN.md §2.6) in every state, and the dot carries a
+// hairline of the same ink, so a pale primary dot still reads against the paper.
 const radioClassName =
-  'peer relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-ring bg-background transition-colors after:absolute after:-inset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none pointer-coarse:min-h-0 pointer-coarse:min-w-0 data-checked:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50 data-readonly:cursor-default';
+  'peer relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full edge bg-surface transition-colors after:absolute after:-inset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none pointer-coarse:min-h-0 pointer-coarse:min-w-0 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-readonly:cursor-default';
 
 const indicatorClassName =
-  'block size-2.5 rounded-full bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
+  'block size-2.5 rounded-full border border-edge bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
 /** A radio drawn as a ring with a dot; wrap it and its text in a `<label>` to name it. */
 function Radio({ className, ...props }: RadioProps) {
@@ -60,7 +62,7 @@ function RadioCard({ value, disabled, className, children }: RadioCardProps) {
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-center gap-3 rounded-box border border-border bg-card p-4 text-card-foreground transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 has-data-checked:border-primary has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
+        'flex cursor-pointer items-center gap-3 rounded-box border border-border bg-card p-4 text-card-foreground transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 has-data-checked:border-primary has-data-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
         className,
       )}
     >
