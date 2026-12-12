@@ -361,7 +361,7 @@ const CommandInput = React.forwardRef<HTMLInputElement, Omit<BehaviorCommandInpu
       className={cn(
         // DESIGN.md §7.4: the palette search field is borderless; the palette opens with focus
         // and the caret is the cue. Ruling: keep focus-visible:ring-0 on the field.
-        'flex h-11 w-full rounded-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0',
+        'flex h-11 w-full rounded-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-glass-muted-foreground focus-visible:ring-0',
         className,
       )}
       {...props}
@@ -387,7 +387,10 @@ const CommandEmpty = React.forwardRef<HTMLDivElement, CommandPartProps>(
   ({ className, ...props }, ref) => (
     <BehaviorCommandEmpty
       ref={ref}
-      className={cn('py-8 text-center text-sm text-muted-foreground', className)}
+      // The status region stays mounted for announcements but renders no text while
+      // commands match; `empty:py-0` keeps that idle region from painting a 64px band
+      // between the search field and the list.
+      className={cn('py-8 text-center text-sm text-glass-muted-foreground empty:py-0', className)}
       {...props}
     />
   ),
@@ -406,7 +409,8 @@ const CommandGroupLabel = React.forwardRef<HTMLDivElement, CommandPartProps>(
     <BehaviorCommandGroupLabel
       ref={ref}
       className={cn(
-        'px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground',
+        // DESIGN.md §3.5: supporting ink on app glass is the glass token.
+        'px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-glass-muted-foreground',
         className,
       )}
       {...props}

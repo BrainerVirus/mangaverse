@@ -19,6 +19,17 @@ import { isNavActive, mobileMoreItems, mobileTabs, type NavItem } from './nav-it
  */
 const SHEET_EXIT_FALLBACK_MS = 400;
 
+/**
+ * One tab cell: a 56px column whose icon pill and 12px label fit the bar's
+ * `h-14` row (DESIGN.md §4 keeps text on glass at 12px or more). The focus
+ * ring is inset so the bar's edges never clip it.
+ */
+const TAB_CLASS =
+  'flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+
+/** The icon's pill: the same box on every tab, so marking one active never shifts it. */
+const TAB_INDICATOR_CLASS = 'flex h-7 w-12 shrink-0 items-center justify-center rounded-badge';
+
 /** A sheet link's destination, its label, and the path it was picked on. */
 interface PendingPick {
   readonly to: string;
@@ -48,7 +59,9 @@ function SheetLinks({
   onNavigate: (item: NavItem) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1 px-2">
+    // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
+    // sheet title while the hover and active fills still reach past the text.
+    <div className="-mx-3 flex flex-col gap-0.5">
       {items.map((item) => {
         const { label, to, icon: Icon } = item;
         const isActive = isNavActive(currentPath, item);
@@ -65,9 +78,9 @@ function SheetLinks({
               onNavigate(item);
             }}
             className={cn(
-              'flex items-center gap-3 rounded-control px-2 py-3 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               isActive
-                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
                 : 'text-foreground hover:bg-sidebar-accent/60',
             )}
           >
@@ -152,13 +165,13 @@ export function MobileBottomNav() {
             <SheetTitle>More</SheetTitle>
             <SheetDescription>Navigate to secondary MangaVerse tools.</SheetDescription>
           </SheetHeader>
-          <div className="mt-4">
-            <SheetLinks
-              items={mobileMoreItems}
-              currentPath={currentPath}
-              onNavigate={closeThenNavigate}
-            />
-          </div>
+          {/* The sheet's panel already spaces its children 16px apart; a wrapper
+              margin on top of that doubled the gap under the header. */}
+          <SheetLinks
+            items={mobileMoreItems}
+            currentPath={currentPath}
+            onNavigate={closeThenNavigate}
+          />
         </SheetContent>
       </Sheet>
 
@@ -188,14 +201,27 @@ export function MobileBottomNav() {
                   aria-label={label}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro transition-colors',
+                    TAB_CLASS,
                     // DESIGN.md §3.5: labels sit on thick glass, so their muted tone is the
                     // glass token, not `--muted-foreground` (which falls under 4.5:1 over
                     // white imagery in dark mode).
-                    isActive ? 'text-foreground' : 'text-glass-muted-foreground',
+                    isActive ? 'font-semibold text-foreground' : 'text-glass-muted-foreground',
                   )}
                 >
-                  <Icon className="size-5" />
+                  {/* The active tab is marked by shape, not only ink: the theme's
+                      `--edge` outlines a selection-filled pill around the icon. The
+                      edge token holds 3:1 against the theme's surfaces, where the
+                      `--accent` fill alone would not (DESIGN.md §2.6). */}
+                  <span
+                    aria-hidden="true"
+                    data-tab-indicator={isActive ? '' : undefined}
+                    className={cn(
+                      TAB_INDICATOR_CLASS,
+                      isActive && 'edge bg-accent text-accent-foreground',
+                    )}
+                  >
+                    <Icon className="size-5" />
+                  </span>
                   <span className="max-w-full truncate">{label}</span>
                 </Link>
               );
@@ -204,10 +230,12 @@ export function MobileBottomNav() {
             <button
               type="button"
               aria-label="Open navigation menu"
-              className="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 type-micro text-glass-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta text-glass-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={() => changeOpen(true)}
             >
-              <Menu className="size-5" />
+              <span aria-hidden="true" className={TAB_INDICATOR_CLASS}>
+                <Menu className="size-5" />
+              </span>
               <span className="max-w-full truncate">More</span>
             </button>
           </div>
