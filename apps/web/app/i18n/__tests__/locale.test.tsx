@@ -4,8 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { settingsQueryKeys } from '@/features/settings/query-keys';
 import { LocaleBridge } from '../LocaleBridge.js';
-import { getDefaultAppSettings } from '@app/shared';
+import { getDefaultAppSettings, getDefaultReaderSettings } from '@app/shared';
 import { AppSettingsPage } from '@/features/settings/components/AppSettingsPage';
+import { OnboardingPage } from '@/features/onboarding/components/OnboardingPage';
+import { getDefaultOnboardingState } from '@/features/onboarding/onboarding-state';
+import { getDefaultThemeSettings } from '@/features/theme';
 import { SignInForm } from '@/features/sync/components/SignInForm';
 import { SyncStatusPanel } from '@/features/sync/components/SyncStatusPanel';
 import { EMPTY_SYNC_OVERVIEW } from '@/features/sync/status';
@@ -54,6 +57,7 @@ it('follows browser changes only while system is selected', async () => {
 it('formats with the active catalog and orders titles numerically', async () => {
   await activateLocale('es');
   const f = formatters();
+  expect(formatters()).toBe(f);
   expect(f.date.format(new Date(2026, 0, 2))).toContain('ene');
   expect(f.number.format(1.5)).toBe('1,5');
   expect(f.relative.format(-2, 'day')).toBe('hace 2 días');
@@ -117,4 +121,40 @@ it('switches pilot messages in place while retaining a pending code and its erro
   expect(document.querySelector('label[for="sync-otp-code"]')?.textContent.length).toBeGreaterThan(
     'One-time code'.length,
   );
+});
+
+it('localizes the onboarding language step and switches it in place', async () => {
+  const noop = vi.fn<() => void>();
+  const user = userEvent.setup();
+  const client = new QueryClient();
+  const state = { ...getDefaultOnboardingState(), currentStep: 'preferences' as const };
+  render(
+    <QueryClientProvider client={client}>
+      <LocaleBridge initial="en" />
+      <OnboardingPage
+        state={state}
+        themeSettings={getDefaultThemeSettings()}
+        appSettings={getDefaultAppSettings()}
+        readerSettings={getDefaultReaderSettings()}
+        isLoading={false}
+        isError={false}
+        onThemeChange={noop}
+        onAppSettingsChange={(next) =>
+          client.setQueryData(settingsQueryKeys.app(), { settings: next })
+        }
+        onReaderSettingsChange={noop}
+        onSkip={noop}
+        onBack={noop}
+        onNext={noop}
+        onInstallProvider={noop}
+        onFinish={noop}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('heading', { name: 'Language and content' })).toBeVisible();
+  const trigger = screen.getByRole('combobox', { name: 'App language' });
+  await user.click(trigger);
+  await user.click(await screen.findByRole('option', { name: 'Spanish' }));
+  expect(await screen.findByRole('heading', { name: 'Idioma y contenido' })).toBeVisible();
+  expect(screen.getByText('Permitir contenido explícito')).toBeVisible();
 });
