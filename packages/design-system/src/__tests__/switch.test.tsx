@@ -34,13 +34,17 @@ describe('Switch', () => {
     const control = screen.getByRole('switch', { name: 'Motion' });
     // Drawn 44x24 for every pointer.
     expect(control).toHaveClass('h-6', 'w-11');
-    // Coarse: an invisible `after` layer 10px above and below the track (24 + 2 * 10 = 44).
+    // Coarse: an invisible `after` layer. It is positioned against the padding box, which the
+    // 2px border shrinks to 40x20, so 44x44 needs 2px across and 12px down (measured in
+    // Chromium: 44x44). The old 10px inset measured 40px tall.
     expect(control).toHaveClass(
       'relative',
       'pointer-coarse:after:absolute',
-      'pointer-coarse:after:inset-x-0',
-      'pointer-coarse:after:-inset-y-2.5',
+      'pointer-coarse:after:-inset-x-0.5',
+      'pointer-coarse:after:-inset-y-3',
     );
+    expect(control).toHaveClass('border-2');
+    expect(control).not.toHaveClass('pointer-coarse:after:-inset-y-2.5');
     // Fine: no layer at all, so the target is the drawn track and nothing nearby is covered.
     expect(control.className).not.toMatch(/(?:^|\s)after:/);
     // The layer only enlarges the target; it never stretches the track with a min size.
