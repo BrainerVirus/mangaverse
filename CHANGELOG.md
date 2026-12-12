@@ -62,6 +62,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- language-token fields and sign-in code boxes now use the same theme border as other inputs, so search filters and code entry match the rest of the app
 - theme borders in six light/dark modes now meet contrast guidance on every surface, and checkboxes are rounded squares instead of circles in Hanko Pop
 - sign-in code entry is now six digits that must be complete before verifying, and search tags and preferred-language fields are chip inputs that save on blur or Enter
 - desktop release builds now ship with account sign-in configured instead of silently compiling it out, and served web builds fail loudly on missing configuration instead of silently disabling the account gate
