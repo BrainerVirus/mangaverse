@@ -73,6 +73,7 @@ Usage:
   node scripts/e2e-shards.mjs --report <playwright-json> [options]
   node scripts/e2e-shards.mjs --seed <seed-json> [options]
   node scripts/e2e-shards.mjs --shard <k> --total <n> [options]
+  node scripts/e2e-shards.mjs --verify <map> --list <playwright-list-json>
   node scripts/e2e-shards.mjs --help
 
 Generate a map:
@@ -89,6 +90,8 @@ Generate a map:
   --out <path>       Write the map here instead of stdout.
 
 Read a map (the workflow path):
+  --verify <path>    Fail if the map omits or duplicates any spec file present in --list
+                     (CI guard: a stale committed map must go red, never silently skip specs).
   --shard <k>        Print the file arguments for shard k.
   --total <n>        Expected shard count (default: the map's own count; mismatch errors).
   --map <path>       Map to read (default scripts/e2e-shard-map.json).
@@ -116,6 +119,7 @@ function parseArgs(argv) {
     out: null,
     shard: null,
     total: null,
+    verify: null,
     map: DEFAULT_MAP,
     format: "args",
     help: false,
@@ -151,6 +155,9 @@ function parseArgs(argv) {
         break;
       case "--map":
         options.map = resolve(next());
+        break;
+      case "--verify":
+        options.verify = resolve(next());
         break;
       case "--format":
         options.format = next();
@@ -411,9 +418,35 @@ function printShard(options) {
   );
 }
 
+function verifyMap(options) {
+  if (!options.list) fail("--verify needs --list <playwright-list-json>");
+  const map = readMap(options.verify, options.total ?? null);
+  const inventory = filesFromList(readJson(options.list, "list"));
+  const mapped = [];
+  for (const assignment of map.assignments) mapped.push(...assignment.files);
+  const seen = new Set();
+  const duplicates = mapped.filter((file) => (seen.has(file) ? true : (seen.add(file), false)));
+  const missing = [...inventory].filter((file) => !seen.has(file));
+  const extra = [...seen].filter((file) => !inventory.has(file));
+  if (duplicates.length > 0 || missing.length > 0 || extra.length > 0) {
+    fail(
+      `shard map coverage mismatch: ${missing.length} missing, ${extra.length} extra, ` +
+        `${duplicates.length} duplicate(s)` +
+        (missing.length ? `\n  missing:\n  ${missing.join("\n  ")}` : "") +
+        (extra.length ? `\n  extra:\n  ${extra.join("\n  ")}` : "") +
+        (duplicates.length ? `\n  duplicates:\n  ${[...new Set(duplicates)].join("\n  ")}` : ""),
+    );
+  }
+  process.stderr.write(
+    `e2e-shards: map ${options.verify} covers all ${inventory.size} spec files across ${map.assignments.length} shards\n`,
+  );
+}
+
 const options = parseArgs(process.argv.slice(2));
 if (options.help) {
   process.stdout.write(`${USAGE}\n`);
+} else if (options.verify !== null) {
+  verifyMap(options);
 } else if (options.shard !== null) {
   printShard(options);
 } else {
