@@ -77,10 +77,9 @@ function Progress({
       >
         <ProgressIndicator
           className={cn(
-            'h-full rounded-full bg-primary data-complete:bg-success',
-            reducedMotion
-              ? 'data-indeterminate:w-full data-indeterminate:opacity-50'
-              : 'transition-[width] duration-300 ease-out data-indeterminate:w-full data-indeterminate:animate-pulse',
+            // The fill steps to each value without a width transition (width is layout).
+            'h-full rounded-full bg-primary data-complete:bg-success data-indeterminate:w-full',
+            reducedMotion ? 'data-indeterminate:opacity-50' : 'data-indeterminate:animate-pulse',
           )}
         />
       </ProgressTrack>

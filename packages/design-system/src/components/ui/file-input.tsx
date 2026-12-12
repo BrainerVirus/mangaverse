@@ -163,7 +163,7 @@ function FileInput({
       className={cn('flex w-full min-w-0 flex-col gap-3', className)}
     >
       {variant === 'dropzone' ? (
-        <FileInputDropzone className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-box border-2 border-dashed border-border bg-muted/40 px-4 py-8 text-center transition-colors data-dragging:border-primary data-drag-accept:border-primary data-drag-accept:bg-primary/10 data-drag-reject:border-destructive data-drag-reject:bg-destructive/10 data-disabled:opacity-50 motion-reduce:transition-none">
+        <FileInputDropzone className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-box border-2 border-dashed border-border bg-muted/40 px-4 py-8 text-center transition-colors data-dragging:border-primary data-drag-accept:border-primary data-drag-accept:bg-primary/10 data-drag-reject:border-destructive data-drag-reject:bg-destructive/10 data-disabled:cursor-not-allowed data-disabled:border-solid motion-reduce:transition-none">
           {(state) => (
             <>
               <Upload aria-hidden="true" className="size-6 text-muted-foreground" />

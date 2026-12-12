@@ -7,7 +7,6 @@ import {
   MeterValue,
 } from '@ui-sdk/react/meter';
 import { cn } from '@design-system/lib/cn.js';
-import { useReducedMotion } from '@design-system/motion/hooks/use-reduced-motion.js';
 
 type UiSdkMeterProps = React.ComponentProps<typeof UiSdkMeter>;
 
@@ -43,7 +42,6 @@ interface MeterProps {
  * so its parts carry no state attributes. Use `Progress` for a task that finishes.
  */
 function Meter({ label, showValue = false, size = 'md', className, ...props }: MeterProps) {
-  const reducedMotion = useReducedMotion();
   const header = label !== undefined || showValue;
   return (
     <UiSdkMeter {...props} className={cn('flex w-full min-w-0 flex-col gap-1.5', className)}>
@@ -60,12 +58,8 @@ function Meter({ label, showValue = false, size = 'md', className, ...props }: M
       <MeterTrack
         className={cn('relative w-full overflow-hidden rounded-full bg-muted', meterSizes[size])}
       >
-        <MeterIndicator
-          className={cn(
-            'h-full rounded-full bg-primary',
-            reducedMotion ? '' : 'transition-[width] duration-300 ease-out',
-          )}
-        />
+        {/* No width transition: width is layout, and a reading only changes now and then. */}
+        <MeterIndicator className="h-full rounded-full bg-primary" />
       </MeterTrack>
     </UiSdkMeter>
   );
