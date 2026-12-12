@@ -24,10 +24,9 @@ afterEach(() => {
 });
 
 describe("ui-sdk boundary", () => {
-  it("allows behaviors and components/ui files and the one global layer import", () => {
+  it("allows components/ui files, the agent bridge, and the one global layer import", () => {
     const root = fixture({
-      "packages/design-system/src/behaviors/dialog.tsx":
-        "import { Dialog } from '@ui-sdk/react/dialog';\n",
+      "packages/design-system/src/agent.ts": "import { createAgent } from '@ui-sdk/react/agent';\n",
       "packages/design-system/src/components/ui/switch.tsx":
         "import { Switch } from '@ui-sdk/react/switch';\n",
       "packages/design-system/src/styles/globals.css":
@@ -61,8 +60,7 @@ describe("ui-sdk boundary", () => {
 
   it("does not flag an app-owned wrapper import", () => {
     const root = fixture({
-      "apps/web/app/lib/ui-agent.ts":
-        "import type { UiAgent } from '@app/design-system/behaviors';\n",
+      "apps/web/app/lib/ui-agent.ts": "import type { UiAgent } from '@app/design-system/agent';\n",
     });
 
     assert.deepEqual(findUiSdkViolations(root), []);

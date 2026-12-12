@@ -257,8 +257,9 @@ replacement styles for the same control. Use variants and slots, static classes,
 composition and `cva` for shared variants. Don't override a primitive's fill, typography, radius
 or padding with `className`. Document any real exception under the [UI pattern rules](AGENTS.md#ui-pattern-rules).
 Do not add a one-off inline style, raw colour, arbitrary value or lint-baseline entry.
-UI SDK behaviour stays behind the adapters in [ADR 0002](docs/overhaul/adr/0002-ui-sdk.md);
-its props and classes must not become a feature-level styling API.
+UI SDK is the core behavior engine inside `@app/design-system` ([ADR 0004](docs/overhaul/adr/0004-ui-sdk-core.md));
+its props and classes must not become a feature-level styling API — features compose design-system
+components and variants, never `@ui-sdk/*` parts or `data-*` state selectors directly.
 
 ### 7.3. Cards and lists
 

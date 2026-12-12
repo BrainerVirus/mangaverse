@@ -260,13 +260,13 @@
       }
     },
     {
-      // UI SDK is a behavior engine, not a second design system: only the design
-      // system's own component/behavior files may import it (the package is the
-      // boundary; features never import it directly). Later overrides win, so this
-      // block re-allows @ui-sdk inside behaviors/components without relaxing the
-      // @app boundary.
+      // UI SDK is the core behavior engine, not a second design system: only the
+      // design system's own component files and agent bridge may import it (the
+      // package is the boundary; features never import it directly). Later
+      // overrides win, so this block re-allows @ui-sdk there without relaxing the
+      // @app boundary; the motion/ override below stays denied.
       "files": [
-        "**/packages/design-system/src/behaviors/**",
+        "**/packages/design-system/src/agent.ts",
         "**/packages/design-system/src/components/**"
       ],
       "rules": {

@@ -5,6 +5,12 @@
 Accepted for a controlled pilot on 2026-12-05. The pilot is the `Switch` used by Reader Settings.
 Expansion is gated by the parity checks in [reader-first-plan.md](../reader-first-plan.md).
 
+> **Superseded by [ADR 0004](0004-ui-sdk-core.md) (2026-12-12).** The pilot succeeded and every
+> family migrated, so the adapter folder this ADR mandated no longer exists: the design-system
+> package itself is the boundary, components import UI SDK directly, and decisions 2 (exact
+> pin), 5 (agent bridge local/opt-in), 6 (motion stays ours) and 7 (app-owned agent model)
+> carry forward unchanged. Decisions 1, 3 and 4 are replaced — see ADR 0004.
+
 ## Context
 
 MangaVerse uses shadcn/ui on Base UI (`base-nova`) with a token-based design system. The owner wants
