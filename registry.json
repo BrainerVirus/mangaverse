@@ -1065,6 +1065,73 @@
       "dependencies": [
         "@ui-sdk/react"
       ]
+    },
+    {
+      "name": "file-input",
+      "title": "File Input",
+      "description": "File picker and dropzone with validation, rejected-file announcements and a removable file list.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/file-input.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "702992b6",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/702992b6/packages/design-system/src/components/ui/file-input.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react",
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "progress",
+      "title": "Progress",
+      "description": "Determinate and indeterminate progress bar with labeled value.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/progress.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "702992b6",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/702992b6/packages/design-system/src/components/ui/progress.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
+    },
+    {
+      "name": "meter",
+      "title": "Meter",
+      "description": "Scalar meter for quota/goal-style values.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/meter.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "702992b6",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/702992b6/packages/design-system/src/components/ui/meter.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
     }
   ]
 }
