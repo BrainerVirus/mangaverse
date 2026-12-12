@@ -165,10 +165,15 @@ describe('CommandDialog', () => {
     const { container } = render(<PaletteDialog onOpenChange={() => {}} />);
     const opener = screen.getByRole('button', { name: 'Open palette' });
     opener.focus();
+    // Nothing is mounted while the palette is closed.
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
 
     fireEvent.click(opener);
 
     const dialog = await screen.findByRole('dialog', { name: 'Command palette' });
+    // A top-layer popover host: it paints above an open sheet's z-index, and the
+    // Escape layering finds its own layer through `[popover]`.
+    expect(dialog).toHaveAttribute('popover');
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Search commands' })).toHaveFocus(),
     );
