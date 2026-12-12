@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+
+import { Meter } from '../components/ui/meter.js';
+import { Progress } from '../components/ui/progress.js';
+
+const STATE_ATTRIBUTES = ['data-indeterminate', 'data-progressing', 'data-complete'] as const;
+
+function parts(container: HTMLElement, prefix: 'progress' | 'meter'): HTMLElement[] {
+  return [
+    prefix,
+    `${prefix}-label`,
+    `${prefix}-value`,
+    `${prefix}-track`,
+    `${prefix}-indicator`,
+  ].map((slot) => {
+    const part = container.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    if (part === null) throw new Error(`missing part ${slot}`);
+    return part;
+  });
+}
+
+function onlyState(element: HTMLElement): string[] {
+  return STATE_ATTRIBUTES.filter((attribute) => element.hasAttribute(attribute));
+}
+
+describe('Progress', () => {
+  it('is a progressbar named by its label, reading its value, with the indicator as wide as the value', () => {
+    const { container } = render(<Progress value={40} label="Downloading chapter 12" showValue />);
+    const bar = screen.getByRole('progressbar', { name: 'Downloading chapter 12' });
+    expect(bar).toHaveAttribute('aria-valuenow', '40');
+    expect(bar).toHaveAttribute('aria-valuemin', '0');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    expect(bar.style.getPropertyValue('--progress-value')).toBe('40%');
+
+    const indicator = container.querySelector<HTMLElement>('[data-slot="progress-indicator"]');
+    expect(indicator?.style.width).toBe('40%');
+    expect(container.querySelector('[data-slot="progress-value"]')).toHaveTextContent('40%');
+  });
+
+  it('puts data-progressing on every part below max and data-complete on every part at max', () => {
+    const { container, rerender } = render(
+      <Progress value={3} max={12} label="Copying" showValue />,
+    );
+    for (const part of parts(container, 'progress'))
+      expect(onlyState(part)).toEqual(['data-progressing']);
+
+    rerender(<Progress value={12} max={12} label="Copying" showValue />);
+    for (const part of parts(container, 'progress'))
+      expect(onlyState(part)).toEqual(['data-complete']);
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="progress-indicator"]')?.style.width,
+    ).toBe('100%');
+  });
+
+  it('renders null as indeterminate: no aria-valuenow, no width, no --progress-value, data-indeterminate everywhere', () => {
+    const { container } = render(<Progress value={null} label="Checking sources" showValue />);
+    const bar = screen.getByRole('progressbar', { name: 'Checking sources' });
+    expect(bar).not.toHaveAttribute('aria-valuenow');
+    expect(bar.style.getPropertyValue('--progress-value')).toBe('');
+    for (const part of parts(container, 'progress'))
+      expect(onlyState(part)).toEqual(['data-indeterminate']);
+
+    const indicator = container.querySelector<HTMLElement>('[data-slot="progress-indicator"]');
+    expect(indicator?.style.width).toBe('');
+    // The indeterminate look is drawn by classes keyed on the state attribute, not inline width.
+    expect(indicator?.className).toContain('data-indeterminate:w-full');
+  });
+
+  it('clamps a value above max and reads a custom value label', () => {
+    render(
+      <Progress
+        value={30}
+        max={12}
+        aria-label="Chapters read"
+        getValueLabel={(value, details) => `${value ?? 0} of ${details.max} chapters`}
+      />,
+    );
+    const bar = screen.getByRole('progressbar', { name: 'Chapters read' });
+    expect(bar).toHaveAttribute('aria-valuenow', '12');
+    expect(bar).toHaveAttribute('aria-valuetext', '30 of 12 chapters');
+  });
+
+  it('uses the size scale for track thickness', () => {
+    const { container, rerender } = render(<Progress value={10} aria-label="Shelf" size="sm" />);
+    const track = () => container.querySelector('[data-slot="progress-track"]');
+    expect(track()).toHaveClass('h-1');
+    rerender(<Progress value={10} aria-label="Shelf" />);
+    expect(track()).toHaveClass('h-2');
+  });
+});
+
+describe('Meter', () => {
+  it('is a meter named by its label, with --meter-value and the indicator width from the value', () => {
+    const { container } = render(
+      <Meter
+        value={120}
+        max={250}
+        label="Cache"
+        showValue
+        format={{ style: 'unit', unit: 'megabyte' }}
+      />,
+    );
+    const meter = screen.getByRole('meter', { name: 'Cache' });
+    expect(meter).toHaveAttribute('aria-valuenow', '120');
+    expect(meter.style.getPropertyValue('--meter-value')).toBe('48%');
+    expect(container.querySelector<HTMLElement>('[data-slot="meter-indicator"]')?.style.width).toBe(
+      '48%',
+    );
+    expect(container.querySelector('[data-slot="meter-value"]')).toHaveTextContent('120 MB');
+  });
+
+  it('carries no progress state attributes on any part, even full', () => {
+    const { container } = render(<Meter value={100} label="Storage" showValue />);
+    for (const part of parts(container, 'meter')) expect(onlyState(part)).toEqual([]);
+  });
+
+  it('clamps the fill outside the range and follows a new value', () => {
+    const { container, rerender } = render(<Meter value={140} aria-label="Quota" />);
+    const indicator = () => container.querySelector<HTMLElement>('[data-slot="meter-indicator"]');
+    expect(indicator()?.style.width).toBe('100%');
+    rerender(<Meter value={25} aria-label="Quota" />);
+    expect(indicator()?.style.width).toBe('25%');
+    expect(screen.getByRole('meter', { name: 'Quota' })).toHaveAttribute('aria-valuenow', '25');
+  });
+});
