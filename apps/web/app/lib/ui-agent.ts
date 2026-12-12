@@ -1,4 +1,4 @@
-import type { UiAgent } from '@app/design-system/behaviors';
+import type { UiAgent } from '@app/design-system/agent';
 
 declare global {
   var mangaverseE2E: boolean | undefined;
@@ -15,7 +15,7 @@ declare global {
 const e2e = globalThis.mangaverseE2E === true;
 
 if (import.meta.env.DEV || e2e) {
-  void import('@app/design-system/behaviors').then(({ createUiAgentBridge }) => {
+  void import('@app/design-system/agent').then(({ createUiAgentBridge }) => {
     globalThis.mangaverseAgent = createUiAgentBridge({
       // Actions marked for a person stay denied until the app has a confirmation
       // surface; everything else is a local, reversible test action.

@@ -112,7 +112,8 @@ Exit proof:
 Scope:
 
 - ADR 0002: UI SDK-first for new behavior, behind `@app/design-system/behaviors`, exact version
-  pin, Base UI fallback, one control family at a time.
+  pin, Base UI fallback, one control family at a time. (Superseded by ADR 0004: the pilot
+  completed, every family migrated, and the package itself is now the boundary.)
 - Add `@ui-sdk/react` and `@ui-sdk/core` at `0.1.0-beta.24`; import
   `@ui-sdk/core/layer.css` first in the global stylesheet.
 - Pilot one reversible display control: the `Switch` used by Reader Settings. Keep the public
@@ -184,5 +185,6 @@ it is the first reader slice, not a prerequisite for the adapter.
 - No new package count.
 - No second reader-settings schema.
 - No universal DataClient.
-- No UI SDK JavaScript/TypeScript import outside `packages/design-system/src/behaviors/**`; the
-  `@ui-sdk/core/layer.css` import lives only in the global stylesheet.
+- No UI SDK JavaScript/TypeScript import outside `packages/design-system/src/components/**` and
+  `packages/design-system/src/agent.ts` (ADR 0004); the `@ui-sdk/core/layer.css` import lives
+  only in the global stylesheet.

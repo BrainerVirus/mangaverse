@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = process.cwd();
 const ALLOWED_JS_PREFIXES = [
-  "packages/design-system/src/behaviors/",
   "packages/design-system/src/components/",
+  "packages/design-system/src/agent.ts",
 ];
 const ALLOWED_CSS = "packages/design-system/src/styles/globals.css";
 const SKIP = new Set([

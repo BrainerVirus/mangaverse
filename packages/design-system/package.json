@@ -15,9 +15,9 @@
       "types": "./dist/motion/index.d.ts",
       "default": "./dist/motion/index.js"
     },
-    "./behaviors": {
-      "types": "./dist/behaviors/index.d.ts",
-      "default": "./dist/behaviors/index.js"
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
     },
     "./styles/globals.css": "./src/styles/globals.css"
   },
