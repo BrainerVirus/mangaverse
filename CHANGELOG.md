@@ -36,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- search results start higher on phones, fewer squeezed rows, and long queries no longer run off the edge; Discover sections use tighter spacing
 - sign-in fits the screen on phones (long addresses no longer overflow the dialog), and onboarding theme choices are two abreast
 - phone tab bar, More sheet and command palette surfaces now use the glass theme treatment with a clearer active tab
 - bulk selection checkbox now shows a partial-selection state, and library/migration checkboxes use the shared design-system control
