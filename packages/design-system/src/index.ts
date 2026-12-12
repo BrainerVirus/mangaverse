@@ -51,6 +51,12 @@ export { OTPInput } from './components/ui/otp-input.js';
 export type { OTPInputProps } from './components/ui/otp-input.js';
 export { TokenInput } from './components/ui/token-input.js';
 export type { TokenInputProps } from './components/ui/token-input.js';
+export { Checkbox, CheckboxGroup } from './components/ui/checkbox.js';
+export type { CheckboxProps, CheckboxGroupProps, CheckedState } from './components/ui/checkbox.js';
+export { Radio, RadioCard, RadioGroup } from './components/ui/radio-group.js';
+export type { RadioCardProps, RadioGroupProps, RadioProps } from './components/ui/radio-group.js';
+export { Textarea } from './components/ui/textarea.js';
+export type { TextareaProps } from './components/ui/textarea.js';
 export {
   Select,
   SelectGroup,
