@@ -35,6 +35,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- phone tab bar, More sheet and command palette surfaces now use the glass theme treatment with a clearer active tab
 - bulk selection checkbox now shows a partial-selection state, and library/migration checkboxes use the shared design-system control
 - the website now starts with sign-in; create an account invite to use the app on the web. Desktop is unchanged.
 - settings pages are tighter and cleaner, with simpler divided lists instead of stacked boxes.
