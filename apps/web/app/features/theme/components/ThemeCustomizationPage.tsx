@@ -42,6 +42,14 @@ export interface ThemeCustomizationPageProps {
   onRetryCustomThemes?: () => void;
 }
 
+/** The selected theme says so in words, not only with the option's ring. */
+function CurrentMark() {
+  return <span className="font-normal text-muted-foreground"> · Current</span>;
+}
+
+/** Two columns from the phone up: seventeen presets in one column ran past 8,000px. */
+const THEME_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3';
+
 function ThemePresetCard({
   presetId,
   name,
@@ -87,7 +95,10 @@ function ThemePresetCard({
     >
       <ThemePreview theme={preview} />
       <div className="px-1">
-        <p className="text-sm font-medium text-foreground">{name}</p>
+        <p className="text-sm font-medium text-foreground">
+          {name}
+          {selected ? <CurrentMark /> : null}
+        </p>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
     </ThemeOption>
@@ -147,7 +158,10 @@ function CustomThemeCard({
     >
       <ThemePreview theme={preview} />
       <div className="px-1">
-        <p className="text-sm font-medium text-foreground">{definition.name}</p>
+        <p className="text-sm font-medium text-foreground">
+          {definition.name}
+          {selected ? <CurrentMark /> : null}
+        </p>
         <p className="text-sm text-muted-foreground">
           {definition.basedOn === undefined
             ? 'Custom theme'
@@ -184,10 +198,7 @@ function CustomThemesSection({
   onRetry,
 }: CustomThemesSectionProps) {
   return (
-    <ThemeSection
-      title="Your themes"
-      description="Custom themes stored on this device. Select, edit or delete them here."
-    >
+    <ThemeSection title="Your themes" description="Custom themes stored on this device.">
       {areCustomThemesError ? (
         <Alert variant="destructive">
           <AlertTitle>Could not load your themes</AlertTitle>
@@ -207,7 +218,7 @@ function CustomThemesSection({
           No custom themes yet. Duplicate a built-in theme to create one.
         </p>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+        <div className={THEME_GRID}>
           {customThemes.map((definition) => (
             <CustomThemeCard
               key={definition.id}
@@ -279,7 +290,7 @@ export function ThemeCustomizationPage({
   if (isLoading) {
     return (
       <PageContainer variant="read" className="max-w-5xl">
-        <section aria-label="Theme" className="flex flex-col gap-8">
+        <section aria-label="Theme" className="flex flex-col gap-6">
           <ThemeHeading />
           <LoadingState type="sections" count={2} />
         </section>
@@ -309,7 +320,7 @@ export function ThemeCustomizationPage({
 
   return (
     <PageContainer variant="read" className="max-w-5xl">
-      <section aria-label="Theme" className="flex flex-col gap-8">
+      <section aria-label="Theme" className="flex flex-col gap-6">
         <ThemeHeading />
 
         {themeNotice === null ? null : (
@@ -326,21 +337,19 @@ export function ThemeCustomizationPage({
           </Alert>
         )}
 
-        <ThemeSection
-          title="Appearance"
-          description="Switch between light and dark surfaces when your preset supports both modes."
-        >
+        <ThemeSection title="Appearance">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="theme-dark-mode">Dark mode</Label>
-              <p className="type-body text-muted-foreground">
+            {/* The label wraps its help line, so the text block is the coarse-pointer target. */}
+            <Label htmlFor="theme-dark-mode" className="min-w-0 flex-1 pointer-coarse:min-h-11">
+              <span className="block">Dark mode</span>
+              <span className="mt-1 block type-body text-muted-foreground">
                 {usesSystemAppearance
                   ? 'System preset follows your device preference automatically.'
                   : appearanceLocked
                     ? 'This preset uses a fixed appearance mode.'
                     : 'Toggle dark surfaces for the selected preset.'}
-              </p>
-            </div>
+              </span>
+            </Label>
             <Switch
               id="theme-dark-mode"
               checked={previewDark}
@@ -353,9 +362,9 @@ export function ThemeCustomizationPage({
 
         <ThemeSection
           title="Built-in themes"
-          description="Each preset keeps shared component semantics while changing color personality. Duplicate one to start a custom theme."
+          description="Duplicate a preset to start a custom theme."
         >
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={THEME_GRID}>
             {THEME_PRESETS.map((preset) => (
               <ThemePresetCard
                 key={preset.id}

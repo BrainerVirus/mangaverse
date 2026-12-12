@@ -68,7 +68,7 @@ export function DnsSettingsSection({
   const { custom, ready, error } = dnsFormState(saved, draft, saving);
 
   return (
-    <SettingsSection title="Network" description="Choose how the desktop app resolves hostnames.">
+    <SettingsSection title="Network">
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
@@ -116,7 +116,7 @@ export function DnsSettingsSection({
               onChange={(event) => update({ dnsCustomUrl: event.target.value })}
             />
             {error !== undefined ? (
-              <p id="dns-custom-url-error" className="text-sm text-destructive">
+              <p id="dns-custom-url-error" className="text-sm wrap-anywhere text-destructive">
                 {error}
               </p>
             ) : null}
@@ -126,7 +126,9 @@ export function DnsSettingsSection({
           <Button type="submit" variant="outline" disabled={ready === undefined}>
             Apply DNS resolver
           </Button>
-          <output className="text-sm text-muted-foreground">{dnsStatus(state, saving)}</output>
+          <output className="min-w-0 text-sm wrap-anywhere text-muted-foreground">
+            {dnsStatus(state, saving)}
+          </output>
         </div>
       </form>
     </SettingsSection>

@@ -36,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- settings pages are about a tenth shorter, theme choices sit two abreast on phones with a clear current-theme label, and switch rows toggle from their label text
 - library list and compact rows no longer hide titles under their badges, long titles stay inside the row, and grid badges no longer overlap on phones; manga details show provider names and labelled source IDs instead of raw IDs
 - search results start higher on phones, fewer squeezed rows, and long queries no longer run off the edge; Discover sections use tighter spacing
 - sign-in fits the screen on phones (long addresses no longer overflow the dialog), and onboarding theme choices are two abreast
