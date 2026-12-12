@@ -13,12 +13,14 @@ const tokens = {
     onCoral: 'rgb(255, 250, 240)',
     background: 'rgb(255, 246, 229)',
     card: 'rgb(255, 255, 255)',
+    surface: 'rgb(255, 255, 255)',
   },
   dark: {
     coral: 'rgb(255, 90, 71)',
     onCoral: 'rgb(22, 17, 14)',
     background: 'rgb(22, 17, 14)',
     card: 'rgb(33, 26, 22)',
+    surface: 'rgb(33, 26, 22)',
   },
 } as const;
 
@@ -101,9 +103,9 @@ for (const themeName of ['light', 'dark'] as const) {
     await expect(primary).toHaveCSS('border-radius', '14px');
     await expect(primary.locator('svg')).toHaveCount(1);
 
-    // Secondary actions stay outline controls, never the primary fill.
+    // Secondary actions stay outline controls on the surface fill, never the primary fill.
     const secondary = page.getByRole('button', { name: 'Add to library' });
-    await expect(secondary).toHaveCSS('background-color', theme.background);
+    await expect(secondary).toHaveCSS('background-color', theme.surface);
     await expect(secondary).not.toHaveCSS('background-color', theme.coral);
 
     // §7.3 — providers and chapters stay solid card surfaces, not glass.

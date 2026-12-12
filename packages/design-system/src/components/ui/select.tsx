@@ -303,7 +303,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, Omit<BehaviorSelectTri
     <BehaviorSelectTrigger
       ref={ref}
       className={cn(
-        'flex h-10 w-full items-center justify-between rounded-control border border-border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+        'flex h-10 w-full items-center justify-between rounded-control edge bg-surface px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
         className,
       )}
       {...props}
@@ -345,7 +345,7 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
       align={align}
       alignOffset={alignOffset}
       className={cn(
-        'relative z-50 min-w-32 overflow-hidden rounded-control border border-border bg-popover text-popover-foreground shadow-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+        'relative z-50 min-w-32 overflow-hidden rounded-control edge bg-popover text-popover-foreground shadow-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
         // tw-animate's `animate-out` keeps `fill-mode: none`: the exit ends a frame
         // before the engine hides the popup, which repainted it at rest (full
         // opacity and scale) and read as the select reopening (as the sheet did

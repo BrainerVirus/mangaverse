@@ -19,7 +19,7 @@ function Textarea({ className, autoResize, onKeyDown, ...props }: TextareaProps)
       {...props}
       {...(autoResize !== undefined ? { autoResize } : {})}
       className={cn(
-        'flex min-h-20 max-h-60 w-full rounded-control border border-border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex min-h-20 max-h-60 w-full rounded-control edge bg-surface px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
         autoResize === true ? 'resize-none' : 'resize-y',
         className,
       )}

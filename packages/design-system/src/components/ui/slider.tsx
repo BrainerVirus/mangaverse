@@ -196,9 +196,14 @@ export function Slider({
         />
         <SliderControl className="flex min-h-6 cursor-pointer items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50">
           <SliderTrack className="slider-track">
-            <SliderIndicator className="pointer-events-none rounded-badge bg-ring" />
+            {/* Ink, not the ring colour: on themes whose ring is a mid-tone edge the ring fill
+                sat at 1.9:1 on the trough, ink clears 7.3:1 in all seven themes. */}
+            <SliderIndicator className="pointer-events-none rounded-badge bg-foreground" />
+            {/* The thumb wears the theme's control edge and first elevation step (DESIGN.md
+                §2.6). Rotated a quarter turn, a pill badge radius stays a disc while a square
+                one (Sumi & Tone) becomes the board's seal diamond. */}
             <SliderThumb
-              className="slider-thumb"
+              className="size-5 rotate-45 rounded-badge edge bg-primary shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
               {...(describedBy === undefined ? {} : { 'aria-describedby': describedBy })}
             />
           </SliderTrack>

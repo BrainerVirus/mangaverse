@@ -9,11 +9,19 @@
 const buttonBase =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0';
 
+// DESIGN.md §2.6: a solid action wears the theme's material. `edge` is the theme's control
+// boundary (Hanko Pop's 3px ink, Sumi's 1.5px ink, Glass's 1px hairline), so a pale fill
+// still clears 3:1 against the canvas; `shadow-sm` is the theme's first elevation step (a
+// hard ink offset on Hanko Pop and Gekiga, a soft lift, glow or rule elsewhere). A press
+// stamps the control into its own shadow; reduced motion and aria-disabled keep it still.
+const solidMaterial =
+  'edge shadow-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:active:translate-none aria-disabled:active:translate-none aria-disabled:active:shadow-sm';
+
 export const buttonVariants = {
-  default: `${buttonBase} bg-primary text-primary-foreground hover:bg-primary/90`,
-  destructive: `${buttonBase} bg-destructive text-destructive-foreground hover:bg-destructive/90`,
-  outline: `${buttonBase} border border-border bg-background hover:bg-accent hover:text-accent-foreground`,
-  secondary: `${buttonBase} bg-secondary text-secondary-foreground hover:bg-secondary/80`,
+  default: `${buttonBase} ${solidMaterial} bg-primary text-primary-foreground hover:bg-primary/90`,
+  destructive: `${buttonBase} ${solidMaterial} bg-destructive text-destructive-foreground hover:bg-destructive/90`,
+  outline: `${buttonBase} ${solidMaterial} bg-surface text-foreground hover:bg-accent hover:text-accent-foreground`,
+  secondary: `${buttonBase} ${solidMaterial} bg-secondary text-secondary-foreground hover:bg-secondary/80`,
   ghost: `${buttonBase} hover:bg-accent hover:text-accent-foreground`,
   link: `${buttonBase} text-foreground underline underline-offset-4`,
 } as const;
