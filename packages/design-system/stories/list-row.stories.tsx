@@ -106,6 +106,42 @@ export const States: Story = {
   ),
 };
 
+/**
+ * The theme frame and touch height: the raised tones (`card`, `accent-solid`) draw their border at
+ * the theme's `--edge-width` in `--edge`, and the `row` padding holds a one-line row at 44px.
+ */
+export const ThemeFrame: Story = {
+  render: () => (
+    <div className="flex max-w-xl flex-col gap-2">
+      <ListRow tone="card" padding="row" data-testid="card">
+        <span className="text-sm">Chapter 13 · The long gutter</span>
+      </ListRow>
+      <ListRow tone="accent-solid" padding="row" data-testid="accent-solid">
+        <span className="text-sm">Chapter 12 · Ink before dawn</span>
+      </ListRow>
+      <ListRow tone="muted" padding="row" data-testid="muted">
+        <span className="text-sm">Chapter 11 · Paper lanterns</span>
+      </ListRow>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const root = getComputedStyle(document.documentElement);
+    const edgeWidth = root.getPropertyValue('--edge-width').trim();
+    const raised = ['card', 'accent-solid'].map((id) => canvas.getByTestId(id));
+    await expect(raised.map((row) => getComputedStyle(row).borderTopWidth)).toEqual([
+      edgeWidth,
+      edgeWidth,
+    ]);
+    await expect(raised.every((row) => row.classList.contains('border-edge'))).toBe(true);
+    const heights = ['card', 'accent-solid', 'muted'].map(
+      (id) => canvas.getByTestId(id).getBoundingClientRect().height,
+    );
+    await expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    await expect(Math.max(...heights)).toBeLessThanOrEqual(52);
+  },
+};
+
 /** Tab walks the row actions in list order. */
 export const KeyboardFocus: Story = {
   play: async ({ canvasElement }) => {

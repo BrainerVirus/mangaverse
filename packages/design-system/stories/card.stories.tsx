@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../src/index.js';
+import { present } from './present.js';
 
 const restoreSpy = fn();
 
@@ -104,6 +105,28 @@ export const States: Story = {
       <BackupCard level={2} />
     </div>
   ),
+};
+
+/**
+ * The density budget and the theme frame: 16px interiors on every part, and a border drawn at
+ * the theme's `--edge-width` in its `--edge` colour (3px ink in Hanko Pop, the default theme).
+ */
+export const Density: Story = {
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector<HTMLElement>('.rounded-box');
+    await expect(card).not.toBeNull();
+    const surface = present(card);
+    const root = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(surface);
+    await expect(style.borderTopWidth).toBe(root.getPropertyValue('--edge-width').trim());
+    await expect(surface).toHaveClass('border', 'border-edge');
+    // Header, content and footer.
+    await expect(Array.from(surface.children, (part) => getComputedStyle(part).padding)).toEqual([
+      '16px',
+      '0px 16px 16px',
+      '0px 16px 16px',
+    ]);
+  },
 };
 
 /** Tab walks the footer actions in reading order; Enter activates the focused one. */

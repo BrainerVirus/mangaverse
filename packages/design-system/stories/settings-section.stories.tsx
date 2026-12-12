@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button, DividedList, DividedRow, SettingsSection, Switch } from '../src/index.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';
+import { present } from './present.js';
 
 function ReadingRows() {
   // Several sections render these rows at once, so the label ids must stay unique per instance.
@@ -69,6 +70,37 @@ export const Variants: Story = {
       </SettingsSection>
     </div>
   ),
+};
+
+/**
+ * The compact interior: 16px around, a 12px step from the header to its divided rows, and every
+ * row at least the 44px touch height. One outline (the card's) frames the whole group.
+ */
+export const Compact: Story = {
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector<HTMLElement>('.rounded-box');
+    await expect(card).not.toBeNull();
+    const surface = present(card);
+    await expect(Array.from(surface.children, (part) => getComputedStyle(part).padding)).toEqual([
+      '16px 16px 12px',
+      '0px 16px 16px',
+    ]);
+    const rows = Array.from(surface.querySelectorAll('li'));
+    await expect(rows).toHaveLength(2);
+    await expect(
+      Math.min(...rows.map((row) => row.getBoundingClientRect().height)),
+    ).toBeGreaterThanOrEqual(44);
+    // A row is no second box: no fill of its own inside the card.
+    await expect(rows.map((row) => getComputedStyle(row).backgroundColor)).toEqual([
+      'rgba(0, 0, 0, 0)',
+      'rgba(0, 0, 0, 0)',
+    ]);
+    // Only the hairline between rows (`divide-y` rules every row but the last at its bottom).
+    await expect(rows.map((row) => getComputedStyle(row).borderBottomWidth)).toEqual([
+      '1px',
+      '0px',
+    ]);
+  },
 };
 
 /** Collapsed (closed), open, and danger with its warning icon and tinted outline. */
