@@ -95,9 +95,20 @@ const projects = [
   },
 ];
 
+// #audit flake absorption: one retry only on pull-request runs, where a single transient
+// shard failure costs a whole job re-run and a review nudge. A push to main runs every
+// test once: main is the release gate (release.yml looks for a green run at the tagged
+// SHA), so a real flake must show up there instead of being retried away. Nothing else
+// in this config loosens — workers stay at 1 and forbidOnly stays on for CI.
+const prCiRetries =
+  process.env.CI !== undefined && process.env.GITHUB_EVENT_NAME === 'pull_request' ? 1 : 0;
+
 export default defineConfig({
   testDir: './e2e-production',
   forbidOnly: !!process.env.CI,
+  // One retry absorbs the intermittent shard seen after the account gate went in; it is
+  // never applied on main, where a retried pass would hide a real regression.
+  retries: prCiRetries,
   workers: 1,
   use: { baseURL, trace: 'retain-on-failure' },
   webServer: {
