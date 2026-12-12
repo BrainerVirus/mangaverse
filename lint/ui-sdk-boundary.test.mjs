@@ -24,9 +24,11 @@ afterEach(() => {
 });
 
 describe("ui-sdk boundary", () => {
-  it("allows the behaviors adapter and the one global layer import", () => {
+  it("allows behaviors and components/ui files and the one global layer import", () => {
     const root = fixture({
-      "packages/design-system/src/behaviors/switch.tsx":
+      "packages/design-system/src/behaviors/dialog.tsx":
+        "import { Dialog } from '@ui-sdk/react/dialog';\n",
+      "packages/design-system/src/components/ui/switch.tsx":
         "import { Switch } from '@ui-sdk/react/switch';\n",
       "packages/design-system/src/styles/globals.css":
         '@import "@ui-sdk/core/layer.css";\n@import "tailwindcss";\n',
