@@ -1,23 +1,36 @@
 import * as React from 'react';
 import { cn } from '@design-system/lib/cn.js';
 
+/**
+ * DESIGN.md §2.6: the card wears the theme's own edge (`--edge` at `--edge-width`) and its first
+ * elevation step, so Hanko Pop draws a 3px ink frame with a hard offset, Sumi a 1.5px ink rule and
+ * the soft themes a quiet line with a soft shadow. A consumer's border colour or width still wins.
+ */
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn(
-        'rounded-box border border-border bg-card text-card-foreground shadow-sm',
-        className,
-      )}
+      className={
+        // `border` stays outside the merge: it is the card's stable hook (`.rounded-box.border`)
+        // and the merge would drop it for the edge width, which sorts after it and wins.
+        `border ${cn(
+          'rounded-box border-(length:--edge-width) border-edge bg-card text-card-foreground shadow-sm',
+          className,
+        )}`
+      }
       {...props}
     />
   ),
 );
 Card.displayName = 'Card';
 
+/*
+ * DESIGN density budget: 16px interiors (`p-4`), not 24. Consumers that set their own padding
+ * keep it; the parts merge it over these defaults.
+ */
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex flex-col gap-1.5 p-6', className)} {...props} />
+    <div ref={ref} className={cn('flex flex-col gap-1 p-4', className)} {...props} />
   ),
 );
 CardHeader.displayName = 'CardHeader';
@@ -57,14 +70,14 @@ CardDescription.displayName = 'CardDescription';
 
 const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('p-6 pt-0', className)} {...props} />
+    <div ref={ref} className={cn('p-4 pt-0', className)} {...props} />
   ),
 );
 CardContent.displayName = 'CardContent';
 
 const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex items-center p-6 pt-0', className)} {...props} />
+    <div ref={ref} className={cn('flex items-center p-4 pt-0', className)} {...props} />
   ),
 );
 CardFooter.displayName = 'CardFooter';

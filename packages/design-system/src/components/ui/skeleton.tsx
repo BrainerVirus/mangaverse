@@ -5,7 +5,12 @@ const Skeleton = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('animate-pulse rounded-control bg-muted motion-reduce:animate-none', className)}
+      // The theme's canvas texture (DESIGN.md §2.6) prints on the placeholder fill: screentone
+      // dots in Sumi, hatching in Gekiga, plain in Hanko Pop. It drops out under more contrast.
+      className={cn(
+        'animate-pulse rounded-control bg-muted texture-canvas motion-reduce:animate-none',
+        className,
+      )}
       {...props}
     />
   ),

@@ -36,8 +36,10 @@ export function SettingsSection({
   });
 
   return (
+    // Compact by default (DESIGN density budget): the card's 16px interior with a 12px step from
+    // the header to the body, so a settings page reads as one rhythm of divided rows.
     <Card className={cn('w-full', danger && 'border-destructive/40')}>
-      <CardHeader className="pb-4">
+      <CardHeader className="pb-3">
         <button
           type="button"
           onClick={() => dispatch('toggle')}
