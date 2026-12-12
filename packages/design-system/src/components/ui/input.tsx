@@ -1,5 +1,4 @@
 import * as React from 'react';
-// oxlint-disable-next-line no-restricted-imports -- wave-2 full adoption: components/ui owns the UI SDK engine; the boundary rewrite is a later slice
 import { Input as UiSdkInput } from '@ui-sdk/react/input';
 import { cn } from '@design-system/lib/cn.js';
 

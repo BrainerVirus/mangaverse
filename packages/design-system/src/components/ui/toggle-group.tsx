@@ -1,5 +1,4 @@
 import * as React from 'react';
-// oxlint-disable-next-line no-restricted-imports -- wave-2 full adoption: components/ui owns the UI SDK engine; the boundary rewrite is a later slice
 import { Toggle as UiSdkToggle, ToggleGroup as UiSdkToggleGroup } from '@ui-sdk/react/toggle';
 import { cn } from '../../lib/cn.js';
 import { buttonSizes, buttonVariants } from './button-variants.js';
