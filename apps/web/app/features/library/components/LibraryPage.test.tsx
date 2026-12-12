@@ -130,7 +130,7 @@ describe('LibraryPage', () => {
     expect(screen.getByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Search library')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Library layout' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Library layout' })).toBeNull();
   });
 
   it('Given an empty result with filters active, Then the toolbar stays so they can be cleared', () => {

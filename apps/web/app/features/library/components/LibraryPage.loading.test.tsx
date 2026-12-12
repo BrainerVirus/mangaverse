@@ -81,8 +81,8 @@ describe('LibraryPage while the library loads', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
     expect(screen.getByText('Your saved manga, comics, and webtoons')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Grid' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Compact' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Grid' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Compact' })).toBeInTheDocument();
   });
 
   it('does not claim a count it has not read yet', () => {
