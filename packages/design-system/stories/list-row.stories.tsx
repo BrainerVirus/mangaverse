@@ -107,8 +107,9 @@ export const States: Story = {
 };
 
 /**
- * The theme frame and touch height: the raised tones (`card`, `accent-solid`) draw their border at
- * the theme's `--edge-width` in `--edge`, and the `row` padding holds a one-line row at 44px.
+ * The theme frame and touch height: `accent-solid` draws its border at the theme's `--edge-width`
+ * in `--edge`, `card` sits on the theme's first elevation step, and the `row` padding holds a
+ * one-line row between 44 and 52px.
  */
 export const ThemeFrame: Story = {
   render: () => (
@@ -128,12 +129,13 @@ export const ThemeFrame: Story = {
     const canvas = within(canvasElement);
     const root = getComputedStyle(document.documentElement);
     const edgeWidth = root.getPropertyValue('--edge-width').trim();
-    const raised = ['card', 'accent-solid'].map((id) => canvas.getByTestId(id));
-    await expect(raised.map((row) => getComputedStyle(row).borderTopWidth)).toEqual([
-      edgeWidth,
-      edgeWidth,
-    ]);
-    await expect(raised.every((row) => row.classList.contains('border-edge'))).toBe(true);
+    const solid = canvas.getByTestId('accent-solid');
+    await expect(getComputedStyle(solid).borderTopWidth).toBe(edgeWidth);
+    await expect(solid).toHaveClass('border-edge');
+    // The card tone sits on elevation 1: in Hanko Pop (the stories' theme) a 2px hard ink offset.
+    await expect(getComputedStyle(canvas.getByTestId('card')).boxShadow).toContain(
+      '2px 2px 0px 0px',
+    );
     const heights = ['card', 'accent-solid', 'muted'].map(
       (id) => canvas.getByTestId(id).getBoundingClientRect().height,
     );
