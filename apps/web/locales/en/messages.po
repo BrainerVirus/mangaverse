@@ -1,0 +1,570 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-12 11:12-0300\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:419
+msgid "settings.used"
+msgstr " · Used: {used}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: overview.pending
+#: app/features/sync/components/SyncStatusPanel.tsx:73
+msgid "sync.pending"
+msgstr "{0, plural, =0 {Nothing waiting} one {# change waiting} other {# changes waiting}}"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:15
+msgid "locale.fallback"
+msgstr "{value} (using {language})"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:54
+msgid "sync.account"
+msgstr "Account"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:409
+msgid "setup.firstProvider"
+msgstr "Add your first provider"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:330
+msgid "settings.appearanceHelp"
+msgstr "Adjust motion and transparency across the app."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:377
+#: app/features/onboarding/components/OnboardingPage.tsx:391
+msgid "setup.allow"
+msgstr "Allow explicit content"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:372
+msgid "settings.explicitHelp"
+msgstr "Allow mature series in search and browse results."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:345
+msgid "setup.appLanguage"
+msgstr "App language"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:273
+#: app/features/settings/components/AppSettingsPage.tsx:284
+#: app/features/settings/components/AppSettingsPage.tsx:297
+#: app/features/settings/components/AppSettingsPage.tsx:323
+msgid "settings.title"
+msgstr "App settings"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:329
+msgid "settings.appearance"
+msgstr "Appearance"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:652
+msgid "setup.back"
+msgstr "Back"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:457
+msgid "settings.preferredHelp"
+msgstr "Comma-separated ISO language codes used when ranking search and browse results."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:362
+msgid "settings.content"
+msgstr "Content"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:372
+msgid "setup.content"
+msgstr "Content"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:590
+#: app/features/onboarding/components/OnboardingPage.tsx:687
+msgid "setup.next"
+msgstr "Continue"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:363
+msgid "settings.contentHelp"
+msgstr "Control what the app shows in search, browse, and recommendations."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:299
+msgid "settings.loadError"
+msgstr "Could not load app settings"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:613
+msgid "setup.error"
+msgstr "Could not load onboarding"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:92
+msgid "signin.unreachable"
+msgstr "Could not reach the sync service. Check your connection."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:205
+msgid "settings.saveError"
+msgstr "Could not save the local cache limit. Check storage and change the value or blur the field to retry."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:133
+msgid "signin.sendFailed"
+msgstr "Could not send a code (HTTP {status})."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:414
+msgid "settings.cacheHelp"
+msgstr "Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: {limit}"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:146
+msgid "sync.delete"
+msgstr "Delete my sync data…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:179
+msgid "signin.email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:8
+msgid "locale.en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:203
+msgid "settings.invalidLimit"
+msgstr "Enter a cache limit between 50 and 10,240 MiB."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:208
+msgid "signin.instructions"
+msgstr "Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:90
+msgid "signin.emailRequired"
+msgstr "Enter your email address."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:112
+msgid "signin.required"
+msgstr "Enter your email and the code you were sent."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:371
+msgid "settings.explicit"
+msgstr "Explicit content"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:666
+msgid "setup.finish"
+msgstr "Finish without provider"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:342
+msgid "settings.fullMotion"
+msgstr "Full motion"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:353
+msgid "settings.fullTransparency"
+msgstr "Full transparency"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:274
+msgid "settings.description"
+msgstr "Global preferences for content, performance, and localization."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:396
+msgid "settings.storageHelp"
+msgstr "How much page data stays on this device."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:172
+msgid "signin.sent"
+msgstr "If that email has an account, a one-time code is on its way to {email}."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:453
+#: app/features/onboarding/components/OnboardingPage.tsx:674
+msgid "setup.provider"
+msgstr "Install a provider"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:64
+msgid "sync.justNow"
+msgstr "Just now"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:341
+msgid "setup.language"
+msgstr "Language"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:452
+msgid "setup.preferences"
+msgstr "Language & content"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:329
+msgid "setup.languageTitle"
+msgstr "Language and content"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:362
+msgid "setup.codes"
+msgstr "Language codes separated by commas, for example en, ja, es."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:59
+msgid "sync.last"
+msgstr "Last synced"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:403
+msgid "settings.limit"
+msgstr "Local cache limit"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:300
+msgid "settings.retry"
+msgstr "Local settings failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:614
+msgid "setup.retry"
+msgstr "Local setup data failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:465
+#: app/features/settings/components/AppSettingsPage.tsx:469
+msgid "settings.locale"
+msgstr "Locale"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:439
+msgid "settings.localization"
+msgstr "Localization"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:338
+msgid "settings.motion"
+msgstr "Motion"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:63
+msgid "sync.never"
+msgstr "Never"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:25
+msgid "locale.rejected"
+msgstr "Not language codes, not added: {codes}. Use codes like en or pt-BR."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:507
+#: app/features/onboarding/components/OnboardingPage.tsx:609
+msgid "setup.title"
+msgstr "Onboarding"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:457
+msgid "setup.steps"
+msgstr "Onboarding steps"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:194
+msgid "signin.code"
+msgstr "One-time code"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:433
+msgid "setup.install"
+msgstr "Open provider install"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:63
+#: app/features/sync/components/SyncSettingsSection.tsx:191
+msgid "sync.description"
+msgstr "Optional. Copy library metadata and reading progress between devices."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:118
+msgid "sync.privacy"
+msgstr "Page images and reading history stay on this device. The project owner can read what syncs."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:354
+msgid "setup.preferred"
+msgstr "Preferred content languages"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:448
+msgid "settings.preferred"
+msgstr "Preferred languages"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:440
+msgid "settings.localizationHelp"
+msgstr "Preferred languages and locale for content discovery."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:412
+msgid "setup.providersHelp"
+msgstr "Providers supply catalog search and chapter sources. Install one now or finish setup and add providers later from Extensions."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:283
+#: app/features/onboarding/components/OnboardingPage.tsx:451
+msgid "setup.reading"
+msgstr "Reading defaults"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:341
+msgid "settings.reducedMotion"
+msgstr "Reduced motion"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:352
+msgid "settings.reducedTransparency"
+msgstr "Reduced transparency"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:101
+msgid "sync.remove"
+msgstr "Remove local data"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:149
+msgid "sync.removeDialog"
+msgstr "Remove local data…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:233
+msgid "signin.resend"
+msgstr "Resend code"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:424
+msgid "setup.review"
+msgstr "Review before installing"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:243
+msgid "signin.send"
+msgstr "Send code"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:232
+#: app/features/sync/components/SignInForm.tsx:242
+msgid "signin.sending"
+msgstr "Sending…"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:460
+msgid "setup.setup"
+msgstr "Setup"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:381
+msgid "settings.errors"
+msgstr "Show provider errors in search"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:140
+msgid "sync.out"
+msgstr "Sign out"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:132
+msgid "signin.failed"
+msgstr "Sign-in failed (HTTP {status})."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:585
+#: app/features/onboarding/components/OnboardingPage.tsx:636
+msgid "setup.skip"
+msgstr "Skip setup"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:9
+msgid "locale.es"
+msgstr "Spanish"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#: app/features/onboarding/components/OnboardingPage.tsx:461
+msgid "setup.progress"
+msgstr "Step {0} of {1}"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:395
+msgid "settings.storage"
+msgstr "Storage"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:382
+msgid "settings.errorsHelp"
+msgstr "Surface provider failures in search results instead of hiding them silently."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:62
+#: app/features/sync/components/SyncSettingsSection.tsx:190
+msgid "sync.title"
+msgstr "Sync"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:164
+msgid "signin.intro"
+msgstr "Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public sign-up."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:154
+msgid "sync.notConfigured"
+msgstr "Sync isn’t configured in this build. MangaVerse works fully offline and without an account."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:178
+msgid "sync.unavailable"
+msgstr "Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:137
+msgid "sync.now"
+msgstr "Sync now"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:52
+msgid "sync.status"
+msgstr "Sync status"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:164
+#: app/features/sync/components/SyncSettingsSection.tsx:171
+msgid "sync.loading"
+msgstr "Sync status loads with your library."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:86
+msgid "sync.stopped"
+msgstr "Sync stopped"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:136
+msgid "sync.syncing"
+msgstr "Syncing…"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:7
+msgid "locale.system"
+msgstr "System default"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:107
+msgid "signin.expired"
+msgstr "That code is not valid or has expired. Request a new code."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:117
+msgid "signin.unexpected"
+msgstr "The sync service returned an unexpected sign-in response."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:450
+msgid "setup.theme"
+msgstr "Theme"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:122
+msgid "signin.provision"
+msgstr "This account is not set up for sync. Ask the project owner to provision it."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:110
+msgid "sync.local"
+msgstr "This device’s existing library was kept out of the account. Changes made while signed in still sync."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:102
+msgid "signin.attempts"
+msgstr "Too many attempts. Wait a moment and try again."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:97
+msgid "signin.emailLimit"
+msgstr "Too many sign-in emails were requested. Wait up to an hour and try again."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:349
+msgid "settings.transparency"
+msgstr "Transparency"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:332
+msgid "setup.languageHelp"
+msgstr "Tune localization and mature content visibility for search and provider results."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:98
+msgid "sync.upload"
+msgstr "Upload this device’s library"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:97
+msgid "sync.uploading"
+msgstr "Uploading…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:236
+msgid "signin.change"
+msgstr "Use a different email"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:228
+msgid "signin.verify"
+msgstr "Verify code"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:227
+msgid "signin.verifying"
+msgstr "Verifying…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:70
+msgid "sync.waiting"
+msgstr "Waiting to upload"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:449
+msgid "setup.welcome"
+msgstr "Welcome"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:380
+msgid "setup.allowHelp"
+msgstr "When disabled, mature results are filtered from search and discovery."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:427
+msgid "setup.reviewHelp"
+msgstr "You will review what a provider can access before anything is installed."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:89
+msgid "sync.deleted"
+msgstr "Your sync data was deleted from another device. Nothing is uploaded unless you choose to send this device’s library again."

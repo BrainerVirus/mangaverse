@@ -8,6 +8,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
+    "i18n:extract": "lingui extract --clean",
     "dev": "vite dev --port 5173",
     "build": "vite build && tsc --noEmit",
     "build:static-shell": "vite build",
@@ -37,6 +38,8 @@
     "@codemirror/lint": "^6.9.8",
     "@fontsource-variable/inter": "^5.3.1",
     "@gsap/react": "^2.1.2",
+    "@lingui/core": "^6.12.0",
+    "@lingui/react": "^6.12.0",
     "@tanstack/db": "1.0.0-rc.1.7",
     "@tanstack/react-db": "1.0.0-rc.1.7",
     "@tanstack/react-query": "^5.104.2",
@@ -55,6 +58,8 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.17",
+    "@lingui/cli": "^6.12.0",
+    "@lingui/vite-plugin": "^6.12.0",
     "@playwright/test": "^1.65.2",
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",

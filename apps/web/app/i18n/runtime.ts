@@ -1,0 +1,46 @@
+import { setupI18n } from '@lingui/core';
+import { messages } from '../../locales/en/messages.po';
+import { direction, LOCALE_COOKIE, resolveLocale, type Locale } from './locale.js';
+
+// Only browser activation mutates this instance. Server renders always have the
+// inline fallback; no request writes a visitor's settings into shared state.
+export const i18n = setupI18n({ locale: 'en', messages: { en: messages } });
+
+export function activeLocale() {
+  return i18n.locale;
+}
+
+async function catalog(locale: Locale) {
+  if (locale === 'es') return import('../../locales/es/messages.po');
+  if (locale === 'en-XA' && import.meta.env.DEV) return import('../../locales/en-XA/messages.po');
+  return { messages };
+}
+
+let revision = 0;
+
+export async function activateLocale(locale: Locale) {
+  const request = ++revision;
+  // A cold offline web start may not have cached this chunk yet.
+  const loaded = await catalog(locale).catch(() => null);
+  if (request !== revision) return;
+  const resolved = loaded ? locale : 'en';
+  document.documentElement.lang = resolved;
+  document.documentElement.dir = direction(resolved);
+  if (location.protocol !== 'app:' && resolved !== 'en-XA') {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${LOCALE_COOKIE}=${resolved}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  }
+  if (resolved !== i18n.locale) {
+    i18n.loadAndActivate({ locale: resolved, messages: loaded?.messages ?? messages });
+  }
+}
+
+export function followLocale(selection: string) {
+  const update = () => void activateLocale(resolveLocale(selection, navigator.languages));
+  update();
+  if (selection === 'system') window.addEventListener('languagechange', update);
+  return () => {
+    revision++;
+    window.removeEventListener('languagechange', update);
+  };
+}

@@ -7,12 +7,13 @@ import type { PlatformCapabilities } from '@app/platform';
 // 'self' covers it under the desktop CSP.
 import interFontUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { ShellProviders } from '../components/ShellProviders.js';
-import { readOnboardingCookieServer } from '../lib/onboarding-cookie-fn.js';
+import { readLocaleServer, readOnboardingCookieServer } from '../lib/onboarding-cookie-fn.js';
+import { cookieLocale, direction } from '../i18n/locale.js';
 import '@app/design-system/styles/globals.css';
 
 export const Route = createRootRoute({
   // A routing hint only: the local database still decides after hydration.
-  loader: () => readOnboardingCookieServer(),
+  loader: () => Promise.all([readOnboardingCookieServer(), readLocaleServer()]),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -45,15 +46,20 @@ function RootDocument() {
   const router = useRouter();
   const detectFn = (router.options.context as { platformDetectFn?: () => PlatformCapabilities })
     ?.platformDetectFn;
-  const initialOnboardingCookie = Route.useLoaderData() ?? null;
+  const [initialOnboardingCookie, initialLocale] = Route.useLoaderData() ?? [null, 'system'];
+  const lang = cookieLocale(initialLocale);
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={lang} dir={direction(lang)} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body>
-        <ShellProviders detectFn={detectFn} initialOnboardingCookie={initialOnboardingCookie}>
+        <ShellProviders
+          detectFn={detectFn}
+          initialLocale={initialLocale}
+          initialOnboardingCookie={initialOnboardingCookie}
+        >
           <Outlet />
         </ShellProviders>
         <Scripts />

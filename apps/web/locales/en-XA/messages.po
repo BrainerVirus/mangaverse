@@ -1,0 +1,570 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-12 11:12-0300\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en-XA\n"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:419
+msgid "settings.used"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: overview.pending
+#: app/features/sync/components/SyncStatusPanel.tsx:73
+msgid "sync.pending"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:15
+msgid "locale.fallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:54
+msgid "sync.account"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:409
+msgid "setup.firstProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:330
+msgid "settings.appearanceHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:377
+#: app/features/onboarding/components/OnboardingPage.tsx:391
+msgid "setup.allow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:372
+msgid "settings.explicitHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:345
+msgid "setup.appLanguage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:273
+#: app/features/settings/components/AppSettingsPage.tsx:284
+#: app/features/settings/components/AppSettingsPage.tsx:297
+#: app/features/settings/components/AppSettingsPage.tsx:323
+msgid "settings.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:329
+msgid "settings.appearance"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:652
+msgid "setup.back"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:457
+msgid "settings.preferredHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:362
+msgid "settings.content"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:372
+msgid "setup.content"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:590
+#: app/features/onboarding/components/OnboardingPage.tsx:687
+msgid "setup.next"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:363
+msgid "settings.contentHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:299
+msgid "settings.loadError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:613
+msgid "setup.error"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:92
+msgid "signin.unreachable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:205
+msgid "settings.saveError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:133
+msgid "signin.sendFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:414
+msgid "settings.cacheHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:146
+msgid "sync.delete"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:179
+msgid "signin.email"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:8
+msgid "locale.en"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:203
+msgid "settings.invalidLimit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:208
+msgid "signin.instructions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:90
+msgid "signin.emailRequired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:112
+msgid "signin.required"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:371
+msgid "settings.explicit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:666
+msgid "setup.finish"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:342
+msgid "settings.fullMotion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:353
+msgid "settings.fullTransparency"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:274
+msgid "settings.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:396
+msgid "settings.storageHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:172
+msgid "signin.sent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:453
+#: app/features/onboarding/components/OnboardingPage.tsx:674
+msgid "setup.provider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:64
+msgid "sync.justNow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:341
+msgid "setup.language"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:452
+msgid "setup.preferences"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:329
+msgid "setup.languageTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:362
+msgid "setup.codes"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:59
+msgid "sync.last"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:403
+msgid "settings.limit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:300
+msgid "settings.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:614
+msgid "setup.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:465
+#: app/features/settings/components/AppSettingsPage.tsx:469
+msgid "settings.locale"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:439
+msgid "settings.localization"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:338
+msgid "settings.motion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:63
+msgid "sync.never"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:25
+msgid "locale.rejected"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:507
+#: app/features/onboarding/components/OnboardingPage.tsx:609
+msgid "setup.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:457
+msgid "setup.steps"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:194
+msgid "signin.code"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:433
+msgid "setup.install"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:63
+#: app/features/sync/components/SyncSettingsSection.tsx:191
+msgid "sync.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:118
+msgid "sync.privacy"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:354
+msgid "setup.preferred"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:448
+msgid "settings.preferred"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:440
+msgid "settings.localizationHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:412
+msgid "setup.providersHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:283
+#: app/features/onboarding/components/OnboardingPage.tsx:451
+msgid "setup.reading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:341
+msgid "settings.reducedMotion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:352
+msgid "settings.reducedTransparency"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:101
+msgid "sync.remove"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:149
+msgid "sync.removeDialog"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:233
+msgid "signin.resend"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:424
+msgid "setup.review"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:243
+msgid "signin.send"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:232
+#: app/features/sync/components/SignInForm.tsx:242
+msgid "signin.sending"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:460
+msgid "setup.setup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:381
+msgid "settings.errors"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:140
+msgid "sync.out"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:132
+msgid "signin.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:585
+#: app/features/onboarding/components/OnboardingPage.tsx:636
+msgid "setup.skip"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:9
+msgid "locale.es"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#: app/features/onboarding/components/OnboardingPage.tsx:461
+msgid "setup.progress"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:395
+msgid "settings.storage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:382
+msgid "settings.errorsHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:62
+#: app/features/sync/components/SyncSettingsSection.tsx:190
+msgid "sync.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:164
+msgid "signin.intro"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:154
+msgid "sync.notConfigured"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:178
+msgid "sync.unavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:137
+msgid "sync.now"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:52
+msgid "sync.status"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:164
+#: app/features/sync/components/SyncSettingsSection.tsx:171
+msgid "sync.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:86
+msgid "sync.stopped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:136
+msgid "sync.syncing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts:7
+msgid "locale.system"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:107
+msgid "signin.expired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:117
+msgid "signin.unexpected"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:450
+msgid "setup.theme"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:122
+msgid "signin.provision"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:110
+msgid "sync.local"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:102
+msgid "signin.attempts"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:97
+msgid "signin.emailLimit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx:349
+msgid "settings.transparency"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:332
+msgid "setup.languageHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:98
+msgid "sync.upload"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:97
+msgid "sync.uploading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:236
+msgid "signin.change"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:228
+msgid "signin.verify"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:227
+msgid "signin.verifying"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:70
+msgid "sync.waiting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:449
+msgid "setup.welcome"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:380
+msgid "setup.allowHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:427
+msgid "setup.reviewHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncStatusPanel.tsx:89
+msgid "sync.deleted"
+msgstr ""

@@ -12,6 +12,7 @@ export const MIN_IMAGE_CACHE_LIMIT_BYTES = 52_428_800 as const; // 50 MiB
 export const MAX_IMAGE_CACHE_LIMIT_BYTES = 10_737_418_240 as const; // 10 GiB
 
 const LOCALE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
+const UI_LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?$/;
 
 const preferredLanguageMessage = 'Each preferred language must be a valid language code.';
 const localeMessage = 'locale must be system or a valid locale code.';
@@ -79,7 +80,7 @@ const appSettingsSchema = z
       locale: z.union(
         [
           z.literal('system'),
-          z.string({ error: localeMessage }).regex(LOCALE_PATTERN, { error: localeMessage }),
+          z.string({ error: localeMessage }).regex(UI_LOCALE_PATTERN, { error: localeMessage }),
         ],
         { error: localeMessage },
       ),
