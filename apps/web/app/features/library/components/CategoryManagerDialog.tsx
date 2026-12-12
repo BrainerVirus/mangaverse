@@ -176,7 +176,7 @@ export function CategoryManagerDialog({
               placeholder="Favorites, To read…"
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void createCategory();
                 }
@@ -239,7 +239,7 @@ export function CategoryManagerDialog({
                         value={editingName}
                         onChange={(event) => setEditingName(event.target.value)}
                         onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
+                          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                             event.preventDefault();
                             void saveRename(category.id);
                           }
