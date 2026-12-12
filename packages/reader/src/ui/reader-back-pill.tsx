@@ -45,7 +45,9 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
           aria-describedby={round ? undefined : descriptionId}
           data-variant={round ? 'round' : 'pill'}
           className={cn(
-            'flex h-11 min-w-11 items-center rounded-full text-sm font-medium text-stage-foreground outline-none transition-colors hover:bg-glass-plate focus-visible:bg-glass-plate focus-visible:ring-2 focus-visible:ring-ring',
+            // Stage ink for the ring, as on the rest of the chrome: the theme's `--ring` is not
+            // tuned for the dark stage glass.
+            'flex h-11 min-w-11 items-center rounded-full text-sm font-medium text-stage-foreground outline-none transition-colors hover:bg-glass-plate focus-visible:bg-glass-plate focus-visible:ring-2 focus-visible:ring-stage-foreground',
             round ? 'w-11 justify-center' : 'gap-1 pr-4 pl-2.5',
           )}
         >

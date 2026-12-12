@@ -117,6 +117,48 @@ describe('ReaderChrome Accessibility', () => {
     expect(onModeChange).toHaveBeenCalledWith('double');
   });
 
+  it('Given the chrome on stage glass, Then every control shows focus in stage ink, not the theme ring', () => {
+    render(
+      <ReaderChrome
+        visible={true}
+        currentPage={5}
+        totalPages={10}
+        mode="single"
+        onModeChange={vi.fn<(mode: unknown) => void>()}
+        onOpenChapterActions={vi.fn<() => void>()}
+        onToggleFullscreen={vi.fn<() => void>()}
+        onClose={vi.fn<() => void>()}
+        chapterTitle="Ch. 1"
+      />,
+    );
+
+    for (const name of [
+      'More reader controls',
+      'Settings',
+      'Maximize',
+      'Previous page',
+      'Next page',
+    ]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.className).toContain('focus-visible:ring-stage-foreground');
+      // The Button's white ring offset would read as a second, louder ring on the dark plate.
+      expect(button.className).toContain('focus-visible:ring-offset-transparent');
+    }
+    expect(screen.getByRole('button', { name: 'Ch. 1' }).className).toContain(
+      'focus-visible:ring-stage-foreground',
+    );
+    // The mode items have no Button variant: without their own ring they fell back to the
+    // browser's dark-blue default, which is under 3:1 on the dark trough.
+    for (const name of ['Single', 'Double', 'Scroll']) {
+      const item = screen.getByRole('button', { name });
+      expect(item.className).toContain('focus-visible:ring-stage-foreground');
+      expect(item.className).toContain('focus-visible:ring-offset-2');
+      // A control name over artwork, not a compact hint (DESIGN §4).
+      expect(item.className).toContain('type-label');
+      expect(item.className).not.toContain('type-micro');
+    }
+  });
+
   it('chapter title is displayed correctly', () => {
     render(
       <ReaderChrome

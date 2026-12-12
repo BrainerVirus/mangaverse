@@ -119,3 +119,54 @@ test('Given reduced motion and solid transparency, Then the chrome still shows w
     'rgb(255, 255, 255)',
   );
 });
+
+test('Given keyboard focus on the chrome, Then each control rings in stage ink and the phone rail stays inside its plate', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openReader(page);
+  const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+
+  // Tab from the page so the focus is keyboard focus (`:focus-visible`), as a reader gets it.
+  const tabTo = async (name: string) => {
+    for (let step = 0; step < 12; step += 1) {
+      await page.keyboard.press('Tab');
+      const label = await page.evaluate(
+        () =>
+          document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent,
+      );
+      if (label === name) return;
+    }
+    throw new Error(`Tab never reached ${name}`);
+  };
+  // The theme's `--ring` (and the Button's white offset) never reaches the stage chrome: the
+  // ring is the stage foreground, with a transparent gap rather than a white halo.
+  const settings = toolbar.getByRole('button', { name: 'Settings', exact: true });
+  await tabTo('Settings');
+  await expect
+    .poll(() => settings.evaluate((element) => getComputedStyle(element).boxShadow))
+    .toMatch(/rgba\(0, 0, 0, 0\) 0px 0px 0px 2px, rgb\(255, 255, 255\) 0px 0px 0px 4px/);
+
+  // The mode item draws a stage-ink ring off the pill, not the browser's default blue outline.
+  await tabTo('Maximize');
+  await page.keyboard.press('Tab');
+  // The group's one tab stop is its pressed item.
+  const mode = toolbar.getByRole('button', { name: /^(Single|Double|Scroll)$/, pressed: true });
+  await expect(mode).toBeFocused();
+  await expect(mode).toHaveCSS('outline-style', 'none');
+  // Read at once, not polled: focus does not fade in.
+  expect(await mode.evaluate((element) => getComputedStyle(element).boxShadow)).toMatch(
+    /rgba\(0, 0, 0, 0\) 0px 0px 0px 2px, rgb\(255, 255, 255\) 0px 0px 0px 4px/,
+  );
+  await expect(mode).toHaveCSS('font-size', '14px');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const plate = await page.getByTestId('reader-chrome-plate-phone').boundingBox();
+  const rail = await toolbar.getByRole('slider', { name: 'Page slider' }).boundingBox();
+  if (plate === null || rail === null) throw new Error('phone chrome has no box');
+  // The rail ends 12px inside the plate's rounded end instead of running into it.
+  expect(plate.x + plate.width - (rail.x + rail.width)).toBeGreaterThanOrEqual(12);
+});

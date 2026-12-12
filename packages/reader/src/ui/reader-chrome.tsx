@@ -118,7 +118,8 @@ export function ReaderChrome({
         of the notch and the desktop title bar (`below-title-bar`).
       */}
       <div className="safe-area-x safe-area-top relative pb-2 md:pb-0">
-        <div className="relative flex items-center gap-2 md:flex-col md:items-stretch md:gap-3">
+        {/* `pr-3`: the phone plate's trailing rail ends inside its rounded edge, not on it. */}
+        <div className="relative flex items-center gap-2 pr-3 md:flex-col md:items-stretch md:gap-3 md:pr-0">
           <div
             aria-hidden="true"
             data-testid="reader-chrome-plate-phone"
@@ -185,7 +186,7 @@ export function ReaderChrome({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="size-11 text-stage-foreground hover:bg-glass-plate"
+                  className="size-11 text-stage-foreground hover:bg-glass-plate focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent"
                   aria-label="More reader controls"
                   aria-haspopup="dialog"
                   onClick={onOpenChapterActions}
@@ -197,7 +198,7 @@ export function ReaderChrome({
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-11 text-stage-foreground hover:bg-glass-plate"
+                className="size-11 text-stage-foreground hover:bg-glass-plate focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent"
                 aria-label="Settings"
                 onClick={onOpenSettings}
                 ref={settingsButtonRef}
@@ -208,7 +209,7 @@ export function ReaderChrome({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="hidden size-11 text-stage-foreground hover:bg-glass-plate md:inline-flex"
+                  className="hidden size-11 text-stage-foreground hover:bg-glass-plate focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent md:inline-flex"
                   aria-label="Maximize"
                   onClick={onToggleFullscreen}
                 >
@@ -234,7 +235,7 @@ export function ReaderChrome({
               variant="ghost"
               onClick={handlePrevious}
               disabled={currentPage <= 1}
-              className="hidden size-11 shrink-0 text-stage-foreground hover:bg-glass-plate disabled:opacity-30 md:inline-flex"
+              className="hidden size-11 shrink-0 text-stage-foreground hover:bg-glass-plate focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent disabled:opacity-30 md:inline-flex"
               aria-label="Previous page"
             >
               <SkipBack className="size-5" />
@@ -268,7 +269,12 @@ export function ReaderChrome({
                         }}
                         value={m.value}
                         className={cn(
-                          'relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 py-1 type-micro transition-colors',
+                          // `type-label`: a control name over artwork, never `type-micro` (§4). The
+                          // focus ring sits 2px off the pill (a transparent offset) so it reads on
+                          // the white highlight and on the dark trough alike, in stage ink rather
+                          // than the theme ring. A ring, not an outline: `transition-colors` would
+                          // fade the outline colour in, and focus does not animate (§5).
+                          'relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 py-1 type-label outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-transparent',
                           mode === m.value
                             ? 'text-stage-selected-foreground'
                             : 'text-stage-foreground',
@@ -304,7 +310,7 @@ export function ReaderChrome({
               variant="ghost"
               onClick={handleNext}
               disabled={currentPage >= totalPages && !onChapterEnd}
-              className="hidden size-11 shrink-0 text-stage-foreground hover:bg-glass-plate disabled:opacity-30 md:inline-flex"
+              className="hidden size-11 shrink-0 text-stage-foreground hover:bg-glass-plate focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent disabled:opacity-30 md:inline-flex"
               aria-label="Next page"
             >
               <SkipForward className="size-5" />
