@@ -6,8 +6,23 @@ import userEvent from '@testing-library/user-event';
 import { Input } from '../components/ui/input.js';
 import { Label } from '../components/ui/label.js';
 
-const INPUT_CLASSES =
-  'flex h-10 w-full border border-border bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-control';
+/**
+ * The field's contract in tokens: the theme's control edge (a 3:1 boundary, DESIGN.md §2.6) on
+ * the surface, the 40px control height, the control radius and the shared focus ring.
+ */
+const FIELD_TOKENS = [
+  'edge',
+  'bg-surface',
+  'h-10',
+  'rounded-control',
+  'placeholder:text-muted-foreground',
+  'focus-visible:outline-none',
+  'focus-visible:ring-2',
+  'focus-visible:ring-ring',
+  'focus-visible:ring-offset-2',
+  'disabled:cursor-not-allowed',
+  'disabled:opacity-50',
+] as const;
 
 type ChangeSeen = { value: string; type: string; target: EventTarget; nativeType: string };
 
@@ -46,7 +61,10 @@ describe('Input', () => {
     const input = screen.getByRole('textbox', { name: 'Search titles' });
     expect(input.tagName).toBe('INPUT');
     expect(input).toHaveAttribute('placeholder', 'One Piece');
-    expect(input.className).toBe(`${INPUT_CLASSES} max-w-sm`);
+    expect(input).toHaveClass(...FIELD_TOKENS, 'max-w-sm');
+    // The quiet hairline is not a field boundary; the consumer's class composes last.
+    expect(input).not.toHaveClass('border-border');
+    expect(input.className.endsWith(' max-w-sm')).toBe(true);
   });
 
   it('swaps the control radius for the pill shape and keeps the focus contract', () => {
@@ -57,7 +75,7 @@ describe('Input', () => {
       </>,
     );
 
-    expect(screen.getByRole('textbox', { name: 'Default field' }).className).toBe(INPUT_CLASSES);
+    expect(screen.getByRole('textbox', { name: 'Default field' })).toHaveClass(...FIELD_TOKENS);
 
     const pill = screen.getByRole('textbox', { name: 'Pill field' });
     expect(pill).toHaveClass('rounded-badge');
