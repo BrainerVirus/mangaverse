@@ -423,7 +423,7 @@ export function LibraryToolbar({
             <SlidersHorizontal aria-hidden className="size-4" />
             Filters
             {activeFilterCount > 0 ? (
-              <Badge size="meta" aria-label={`${activeFilterCount} active`}>
+              <Badge as="span" size="meta" aria-label={`${activeFilterCount} active`}>
                 {activeFilterCount}
               </Badge>
             ) : null}

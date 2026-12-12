@@ -138,7 +138,12 @@ function confidenceVariant(band: MigrationConfidenceBand) {
 function ConfidenceBadge({ confidence }: { confidence: number }) {
   const band = migrationConfidenceBand(confidence);
   return (
-    <Badge variant={confidenceVariant(band)} title={`${Math.round(confidence * 100)}% match`}>
+    // A span: its only use is inside a target-match `<button>`.
+    <Badge
+      as="span"
+      variant={confidenceVariant(band)}
+      title={`${Math.round(confidence * 100)}% match`}
+    >
       {band}
     </Badge>
   );
@@ -393,7 +398,11 @@ function CandidateRow({
                   <span className="font-medium">{result.title}</span>
                   <ConfidenceBadge confidence={result.confidence} />
                   <span className="text-xs text-muted-foreground">{result.providerMangaId}</span>
-                  {isSelected ? <Badge variant="secondary">selected</Badge> : null}
+                  {isSelected ? (
+                    <Badge as="span" variant="secondary">
+                      selected
+                    </Badge>
+                  ) : null}
                 </button>
               </li>
             );
