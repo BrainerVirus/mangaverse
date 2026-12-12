@@ -75,6 +75,22 @@ describe('SignInForm', () => {
     expect(onRequestCode).toHaveBeenCalledTimes(2);
   });
 
+  it('replaces the invite note with the sent status and keeps one primary action on the code step', () => {
+    render(<SignInForm {...codeStepProps()} codeSent />);
+
+    expect(screen.queryByText(/There is no public sign-up/)).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(/If that email has an account/);
+    const submits = screen
+      .getAllByRole('button')
+      .filter((button) => button.getAttribute('type') === 'submit');
+    expect(submits.map((button) => button.textContent)).toEqual(['Verify code']);
+    expect(screen.getByRole('button', { name: 'Resend code' })).toHaveAttribute('type', 'button');
+    expect(screen.getByRole('button', { name: 'Use a different email' })).toHaveAttribute(
+      'type',
+      'button',
+    );
+  });
+
   it('asks for a one-time code in six slots that autofill can fill', () => {
     const { container } = render(<SignInForm {...codeStepProps()} codeSent />);
     const input = screen.getByLabelText('One-time code');

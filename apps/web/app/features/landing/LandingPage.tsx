@@ -39,7 +39,7 @@ function InvitedSignIn() {
   }
   return (
     <Suspense fallback={<output>Opening sign-in…</output>}>
-      <SyncSettingsSection db={db} dbReady={status === 'ready'} />
+      <SyncSettingsSection db={db} dbReady={status === 'ready'} surface="plain" />
     </Suspense>
   );
 }
@@ -59,20 +59,29 @@ export function LandingPage() {
             title="MangaVerse"
             description="Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it."
           />
-          {signingIn ? <InvitedSignIn /> : null}
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Link to="/onboarding" className={cn(buttonVariants.default, buttonSizes.lg)}>
-              Start reading locally
-            </Link>
-            {signingIn ? (
-              <Link
-                to="/"
-                search={{ signIn: undefined, redirect }}
-                className={cn(buttonVariants.outline, buttonSizes.lg)}
-              >
-                Back to welcome
+          {signingIn ? (
+            <>
+              <InvitedSignIn />
+              {/* The form's Send code is the one primary action here; the way out stays
+                  reachable as quiet, content-width links instead of two full-width bars. */}
+              <div className="flex flex-wrap gap-2">
+                <Link to="/onboarding" className={cn(buttonVariants.outline, buttonSizes.default)}>
+                  Start reading locally
+                </Link>
+                <Link
+                  to="/"
+                  search={{ signIn: undefined, redirect }}
+                  className={cn(buttonVariants.ghost, buttonSizes.default)}
+                >
+                  Back to welcome
+                </Link>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link to="/onboarding" className={cn(buttonVariants.default, buttonSizes.lg)}>
+                Start reading locally
               </Link>
-            ) : (
               <Link
                 to="/"
                 search={{ signIn: true, redirect }}
@@ -80,8 +89,8 @@ export function LandingPage() {
               >
                 Sign in if invited
               </Link>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </PageContainer>
     </main>

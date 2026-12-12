@@ -90,26 +90,34 @@ export function UploadPreviewDialog({
           </p>
         ) : null}
 
-        <DialogFooter>
-          <Button variant="ghost" disabled={isSubmitting} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button variant="outline" disabled={isSubmitting} onClick={() => onChoose('keep')}>
-            {secondAccount ? 'Keep unsynced' : 'Keep local only'}
-          </Button>
-          {secondAccount ? (
-            <Button
-              variant="destructive"
-              disabled={isSubmitting}
-              onClick={() => onChoose('remove-previous')}
-            >
-              Remove local data
+        {/* The upload label carries the account's address, which can be any length. Inline-size
+            containment keeps it from setting the dialog's minimum width (an unbreakable label
+            pushed the whole dialog, body text included, past a phone's edges); the footer takes
+            the width the header gives it and the address truncates inside the button. */}
+        <div className="contain-inline-size">
+          <DialogFooter>
+            <Button variant="ghost" disabled={isSubmitting} onClick={onCancel}>
+              Cancel
             </Button>
-          ) : null}
-          <Button disabled={isSubmitting} onClick={() => onChoose('upload')}>
-            {isSubmitting ? 'Connecting…' : `Upload to ${email}`}
-          </Button>
-        </DialogFooter>
+            <Button variant="outline" disabled={isSubmitting} onClick={() => onChoose('keep')}>
+              {secondAccount ? 'Keep unsynced' : 'Keep local only'}
+            </Button>
+            {secondAccount ? (
+              <Button
+                variant="destructive"
+                disabled={isSubmitting}
+                onClick={() => onChoose('remove-previous')}
+              >
+                Remove local data
+              </Button>
+            ) : null}
+            <Button disabled={isSubmitting} onClick={() => onChoose('upload')}>
+              <span className="min-w-0 truncate">
+                {isSubmitting ? 'Connecting…' : `Upload to ${email}`}
+              </span>
+            </Button>
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

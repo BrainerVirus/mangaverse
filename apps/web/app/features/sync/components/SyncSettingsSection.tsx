@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { SettingsSection, useStateReducer } from '@app/design-system';
@@ -29,6 +30,44 @@ import { UploadPreviewDialog } from './UploadPreviewDialog.js';
 export interface SyncSettingsSectionProps {
   readonly db: LocalDataHandle | null;
   readonly dbReady: boolean;
+  /**
+   * `card` (Settings) frames the section as a settings card. `plain` (the landing) is a
+   * titled section on the page itself: the landing's form is the page's only content, so a
+   * card around it only adds padding and repeats the page's own description.
+   */
+  readonly surface?: 'card' | 'plain';
+}
+
+interface SyncFrameProps {
+  readonly surface: 'card' | 'plain';
+  readonly children: ReactNode;
+}
+
+function SyncFrame({ surface, children }: SyncFrameProps) {
+  const { t } = useLingui();
+  const title = t({ id: 'sync.title', message: `Sync` });
+
+  if (surface === 'plain') {
+    return (
+      <section aria-labelledby="sync-section-title" className="flex flex-col gap-3">
+        <h2 id="sync-section-title" className="type-heading text-foreground">
+          {title}
+        </h2>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <SettingsSection
+      title={title}
+      description={t({
+        id: 'sync.description',
+        message: `Optional. Copy library metadata and reading progress between devices.`,
+      })}
+    >
+      {children}
+    </SettingsSection>
+  );
 }
 
 type ConfirmAction = 'delete' | 'remove';
@@ -54,19 +93,17 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
   return null;
 }
 
-function UnavailableSection({ message }: { readonly message: string }) {
-  const { t } = useLingui();
-
+function UnavailableSection({
+  message,
+  surface,
+}: {
+  readonly message: string;
+  readonly surface: 'card' | 'plain';
+}) {
   return (
-    <SettingsSection
-      title={t({ id: 'sync.title', message: `Sync` })}
-      description={t({
-        id: 'sync.description',
-        message: `Optional. Copy library metadata and reading progress between devices.`,
-      })}
-    >
+    <SyncFrame surface={surface}>
       <p className="type-body text-muted-foreground">{message}</p>
-    </SettingsSection>
+    </SyncFrame>
   );
 }
 
@@ -83,7 +120,7 @@ export function SyncSettingsSection(props: SyncSettingsSectionProps) {
   );
 }
 
-function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps) {
+function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSettingsSectionProps) {
   const { t } = useLingui();
 
   const config = readSyncConfig();
@@ -151,6 +188,7 @@ function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps)
   if (config === null) {
     return (
       <UnavailableSection
+        surface={surface}
         message={t({
           id: 'sync.notConfigured',
           message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
@@ -161,6 +199,7 @@ function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps)
   if (!dbReady || db === null) {
     return (
       <UnavailableSection
+        surface={surface}
         message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
       />
     );
@@ -168,6 +207,7 @@ function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps)
   if (overviewQuery.isLoading) {
     return (
       <UnavailableSection
+        surface={surface}
         message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
       />
     );
@@ -175,6 +215,7 @@ function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps)
   if (!overview.available) {
     return (
       <UnavailableSection
+        surface={surface}
         message={t({
           id: 'sync.unavailable',
           message: `Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected.`,
@@ -186,13 +227,7 @@ function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps)
   const pending = startMutation.data?.kind === 'ready' ? startMutation.data.pending : null;
 
   return (
-    <SettingsSection
-      title={t({ id: 'sync.title', message: `Sync` })}
-      description={t({
-        id: 'sync.description',
-        message: `Optional. Copy library metadata and reading progress between devices.`,
-      })}
-    >
+    <SyncFrame surface={surface}>
       {overview.signedIn ? (
         <SyncStatusPanel
           overview={overview}
@@ -257,6 +292,6 @@ function LocalizedSyncSettingsSection({ db, dbReady }: SyncSettingsSectionProps)
           refresh();
         }}
       />
-    </SettingsSection>
+    </SyncFrame>
   );
 }
