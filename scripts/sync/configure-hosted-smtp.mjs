@@ -13,6 +13,9 @@
 //   - the magic-link (OTP) subject from `supabase/config.jsonc`
 //     (`auth.email.template.magic_link.subject`, the local stack's own value) and body
 //     from `supabase/templates/magic_link.html`, which renders `{{ .Token }}`,
+//   - the OTP policy from the same config (`auth.email.otp_length`, `otp_expiry`) as
+//     `mailer_otp_length` / `mailer_otp_exp`, so the hosted project's emailed code is the
+//     six-digit, ten-minute code the app's sign-in form promises,
 //   - external_email_enabled=true, only when it is currently false.
 // Nothing else in the auth config is written. The run then reads the config back and
 // fails unless every value persisted.
@@ -40,7 +43,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { magicLinkSubject } from "./supabase-config.mjs";
+import { jsoncToJson, magicLinkSubject } from "./supabase-config.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SMTP_HOST = "smtp.resend.com";
@@ -129,15 +132,29 @@ if (!Number.isInteger(rateLimit) || rateLimit < 1) fail("--rate-limit must be a 
 const template = readFileSync(TEMPLATE_PATH, "utf8");
 if (!template.includes("{{ .Token }}")) fail("magic_link.html does not render {{ .Token }}.");
 const configPath = argValue("--config") || CONFIG_PATH;
-const subject = existsSync(configPath)
-  ? magicLinkSubject(readFileSync(configPath, "utf8"))
-  : undefined;
+const configText = existsSync(configPath) ? readFileSync(configPath, "utf8") : undefined;
+const subject = configText === undefined ? undefined : magicLinkSubject(configText);
 if (subject === undefined) {
   fail(
     `no auth.email.template.magic_link.subject in ${configPath} (nothing was called or written).`,
   );
 }
+let policy;
+try {
+  policy = JSON.parse(jsoncToJson(configText)).auth.email;
+} catch {
+  fail(`${configPath} is not readable JSONC (nothing was called or written).`);
+}
+const otpLength = policy?.otp_length;
+const otpExpiry = policy?.otp_expiry;
+if (!Number.isInteger(otpLength) || otpLength < 6 || otpLength > 10) {
+  fail(`auth.email.otp_length in ${configPath} must be an integer between 6 and 10.`);
+}
+if (!Number.isInteger(otpExpiry) || otpExpiry < 60 || otpExpiry > 86400) {
+  fail(`auth.email.otp_expiry in ${configPath} must be an integer between 60 and 86400.`);
+}
 process.stdout.write(`target mailer_subjects_magic_link=${JSON.stringify(subject)}\n`);
+process.stdout.write(`target mailer_otp_length=${otpLength} mailer_otp_exp=${otpExpiry}\n`);
 
 const accessToken = pick("SUPABASE_ACCESS_TOKEN") ?? keychainToken();
 if (accessToken === undefined) {
@@ -164,6 +181,8 @@ function safeSummary(config) {
     rate_limit_email_sent: config.rate_limit_email_sent ?? null,
     external_email_enabled: config.external_email_enabled ?? null,
     mailer_subjects_magic_link: config.mailer_subjects_magic_link ?? null,
+    mailer_otp_length: config.mailer_otp_length ?? null,
+    mailer_otp_exp: config.mailer_otp_exp ?? null,
     magic_link_template_matches: config.mailer_templates_magic_link_content === template,
   };
 }
@@ -179,6 +198,8 @@ function mismatches(config) {
     rate_limit_email_sent: String(rateLimit),
     external_email_enabled: "true",
     mailer_subjects_magic_link: subject,
+    mailer_otp_length: String(otpLength),
+    mailer_otp_exp: String(otpExpiry),
     mailer_templates_magic_link_content: template,
   };
   return Object.entries(expected)
@@ -199,6 +220,8 @@ if (!checkOnly) {
     smtp_sender_name: SENDER_NAME,
     rate_limit_email_sent: rateLimit,
     mailer_subjects_magic_link: subject,
+    mailer_otp_length: otpLength,
+    mailer_otp_exp: otpExpiry,
     mailer_templates_magic_link_content: template,
   };
   if (before.external_email_enabled === false) patch.external_email_enabled = true;

@@ -47,6 +47,24 @@ function staticShellBuildExit(): Plugin {
   };
 }
 
+// The full build-profile contract lives in `scripts/check-deploy-config.mjs`; this only
+// refuses the half-configured build, which silently compiled sync and the account gate out
+// of one process while the other kept them.
+function deployConfigGuard(): Plugin {
+  return {
+    name: 'deploy-config-guard',
+    buildStart() {
+      const url = (process.env.SUPABASE_URL ?? '').trim();
+      const anonKey = (process.env.SUPABASE_ANON_KEY ?? '').trim();
+      if ((url === '') !== (anonKey === '')) {
+        throw new Error(
+          `SUPABASE_URL and SUPABASE_ANON_KEY must be set together (${url === '' ? 'SUPABASE_URL is missing' : 'SUPABASE_ANON_KEY is missing'}); a half-configured build silently disables sync. Run scripts/check-deploy-config.mjs for the full profile contract.`,
+        );
+      }
+    },
+  };
+}
+
 export default defineConfig({
   server: {
     port: 5173,
@@ -80,6 +98,7 @@ export default defineConfig({
   },
   plugins: [
     tailwindcss(),
+    deployConfigGuard(),
     tanstackStart({
       srcDirectory: 'app',
       ...(staticShell ? { spa: { enabled: true, prerender: { outputPath: '/index' } } } : {}),

@@ -1,0 +1,73 @@
+# Builds the served, client-rendered web artifact for staging (S0, overhaul/10-web.md
+# W2/W9). Nothing is deployed: this produces and validates the artifact, and the owner
+# deploys it with `npx wrangler@4 pages deploy apps/web/dist/static-shell/public
+# --project-name mangaverse-web` (apps/web/wrangler.jsonc).
+#
+# The public Supabase config is build-time and mandatory for a served build: Vite inlines
+# it, so a build made without it would compile the account gate and sync out silently.
+# Set the repository variables (Settings → Secrets and variables → Actions → Variables):
+#   SUPABASE_URL        the staging project origin (https://<ref>.supabase.co)
+#   SUPABASE_ANON_KEY   its publishable anon key
+#   GATEWAY_URL         optional; the gateway Worker origin (off is valid for gated staging)
+# The preflight fails with the exact missing value, before the build.
+name: Web staging
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: web-staging-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build served web artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MANGAVERSE_PROFILE: web-served
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      GATEWAY_URL: ${{ vars.GATEWAY_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Preflight the served-web sync config
+        run: node scripts/check-deploy-config.mjs --profile web-served
+
+      # In-repo proof that the config, template and sign-in copy promise the same
+      # six-digit, ten-minute code. The hosted project's read-back is a separate owner run:
+      # `node scripts/sync/configure-hosted-smtp.mjs --check`.
+      - name: Check the in-repo OTP policy
+        run: node scripts/check-deploy-config.mjs --otp
+
+      # Builds the SPA shell with the config inlined, verifies it, and writes the hosting
+      # _headers/_redirects into the output root.
+      - name: Build the static served artifact
+        run: pnpm --filter @app/web run build:web-static
+
+      - name: Upload the artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-staging
+          path: apps/web/dist/static-shell/public
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error

@@ -54,6 +54,12 @@ jobs:
         shell: bash
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # A rehearsal packages the real release shape when the public project variables are
+      # set; without them it builds the offline `desktop-local` profile and says so. The
+      # bundled artifact decides: the packaging jobs below only download it.
+      MANGAVERSE_PROFILE: ${{ vars.SUPABASE_URL != '' && 'desktop-release' || 'desktop-local' }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,9 +77,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Validates the profile chosen above and names the missing variable when the public
+      # project config is half set (a lone URL or key).
+      - name: Preflight the packaging sync config
+        run: node scripts/check-deploy-config.mjs
+
       # Builds the workspace packages too, which the macOS packaged proof below needs.
       - name: Build desktop app
         run: pnpm --filter @app/desktop build
+
+      - name: Assert the bundle carries the profile's config
+        run: node scripts/check-deploy-config.mjs --dist apps/desktop/dist
 
       # Architectures are pinned per target in apps/desktop/electron-builder.yml: no arch flags.
       - name: Package

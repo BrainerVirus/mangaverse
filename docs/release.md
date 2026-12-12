@@ -47,6 +47,43 @@ read-only token and no secrets).
 `.github/workflows/package.yml` is a manual rehearsal of the same packaging (nothing is
 published, artifacts are kept 14 days).
 
+## Build profiles and the public sync config
+
+Every build declares one of four profiles (`scripts/check-deploy-config.mjs` is the single
+definition; `bundle-main.mjs`, `build.mjs` and the web build call it):
+
+| Profile           | Used by                                    | Contract                                                                                                                                                                                |
+| ----------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `desktop-release` | the `release.yml` `bundle` job             | `SUPABASE_URL` + `SUPABASE_ANON_KEY` are required and baked into both the renderer and the data host; a launch-time override is refused so the two agree on one project.                |
+| `desktop-local`   | an offline local build                     | Neither value may be set. The app opens local-first with sync unavailable (`MANGAVERSE_PROFILE=desktop-local pnpm --filter @app/desktop build`).                                        |
+| `web-served`      | `apps/web` `build:web-static`, web staging | Both values are required: a served build must not silently compile the account gate out. The gateway is optional; when set it must be one HTTPS origin that is not the Supabase origin. |
+| `test`            | the Electron E2E and CI fixture builds     | Both values are required, but loopback and `.test` hosts may use http, and the launch env may point the data host at a stub.                                                            |
+
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` are **repository variables**, not secrets: the anon
+key is publishable and the RLS policies are the boundary. Set them under Settings → Secrets
+and variables → Actions → Variables. The release `bundle` job runs
+`node scripts/check-deploy-config.mjs --profile desktop-release` before building (naming a
+missing value) and `--dist apps/desktop/dist` after it (asserting the built bytes carry the
+config). A missing variable therefore fails the release instead of shipping an app whose
+account gate and sync were compiled out. `package.yml` uses `desktop-release` when the
+variables are set and `desktop-local` otherwise, so a rehearsal still works without them.
+
+The served web artifact is built with `pnpm --filter @app/web run build:web-static`, which
+preflights the profile, builds the static SPA, asserts the config is in the artifact and
+writes the hosting `_headers`/`_redirects` files. `.github/workflows/web-staging.yml` runs
+the same steps and uploads the artifact; deploying stays owner-gated
+(`npx wrangler@4 pages deploy apps/web/dist/static-shell/public --project-name mangaverse-web`).
+
+### Sign-in code policy (hosted read-back)
+
+`supabase/config.jsonc` and `supabase/templates/magic_link.html` promise the same
+six-digit, ten-minute code the sign-in form shows (`node scripts/check-deploy-config.mjs
+--otp` checks the three together). The hosted project's own values are aligned by the
+owner-side `scripts/sync/configure-hosted-smtp.mjs`, which now also writes
+`mailer_otp_length`/`mailer_otp_exp` and reads the config back. No hosted read-back was run
+from CI or from this change: run `node scripts/sync/configure-hosted-smtp.mjs --check` with
+the owner credentials to prove the hosted project matches (its output is the evidence).
+
 ## Cutting a release (owner steps)
 
 1. **Rehearse.** Actions → **Release** → _Run workflow_ on `main` (leave _rehearsal_ ticked), or

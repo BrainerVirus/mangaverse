@@ -1,0 +1,16 @@
+// Cloudflare Pages deployment of the served, client-rendered web artifact
+// (overhaul/10-web.md W2/W9): static assets only, with the public Supabase config compiled
+// in by Vite.
+//
+// The artifact is built by the owner command
+//   pnpm --filter @app/web run build:web-static
+// or by .github/workflows/web-staging.yml. Both fail before building when the served-web
+// profile has no SUPABASE_URL/SUPABASE_ANON_KEY (scripts/check-deploy-config.mjs), and the
+// build writes the hosting `_headers` (CSP/HSTS) and `_redirects` (SPA fallback) files into
+// the output root. Deploying is owner-gated:
+//   npx wrangler@4 pages deploy apps/web/dist/static-shell/public --project-name mangaverse-web
+{
+  "name": "mangaverse-web",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "./dist/static-shell/public",
+}

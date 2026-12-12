@@ -2,6 +2,12 @@ import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import {
+  artifactDefects,
+  deployConfigDefects,
+  readDeployEnv,
+  resolveDeployProfile,
+} from "../../../scripts/check-deploy-config.mjs";
 
 // Main and the data-host utility process ship as self-contained ESM bundles (#215, spec 04
 // X8). Only `electron` (and Node's builtins, which esbuild keeps external on `platform:
@@ -11,6 +17,25 @@ import { build } from "esbuild";
 const desktopRoot = fileURLToPath(new URL("..", import.meta.url));
 const workspaceRoot = join(desktopRoot, "../..");
 const outDir = join(desktopRoot, "dist/main");
+
+// The build profile decides whether the public Supabase config is baked (#S0). A
+// `desktop-release` build without it would ship a renderer compiled with the account gate
+// and a data host with no project, so this refuses before writing a bundle. The same
+// resolver runs in build.mjs and the release workflow (scripts/check-deploy-config.mjs).
+const deployEnv = readDeployEnv(process.env);
+const profile = resolveDeployProfile(deployEnv);
+const deployDefects = deployConfigDefects(profile, deployEnv);
+if (deployDefects.length > 0) {
+  console.error(`[bundle-main] profile ${profile} is not configured:`);
+  for (const defect of deployDefects) console.error(`  - ${defect}`);
+  process.exit(1);
+}
+// `desktop-local` has no sync at all; `test` keeps the values so the E2E can override the
+// host at launch; `desktop-release` is the packaged project identity.
+const bakedConfig =
+  profile === "desktop-local"
+    ? { url: "", anonKey: "" }
+    : { url: deployEnv.supabaseUrl, anonKey: deployEnv.anonKey };
 
 // Bundled CJS dependencies (electron-updater among them) may reach for `require`, which
 // ESM does not provide on its own. `__filename`/`__dirname` stay out: src/main/index.ts
@@ -30,11 +55,12 @@ const shared = {
   logLevel: "info",
   banner: { js: cjsShims },
   // Public sync config, baked so a packaged app's data host can reach Supabase without a
-  // runtime env. A launch-time SUPABASE_URL/SUPABASE_ANON_KEY still wins (see
-  // src/main/data-host-process.ts), which the Electron E2E uses for its localhost stub.
+  // runtime env. The profile name travels with it so `data-host-process.ts` can refuse a
+  // launch-time override in a release build (the renderer's config is already baked).
   define: {
-    __MANGAVERSE_BUILD_SUPABASE_URL__: JSON.stringify(process.env.SUPABASE_URL ?? ""),
-    __MANGAVERSE_BUILD_SUPABASE_ANON_KEY__: JSON.stringify(process.env.SUPABASE_ANON_KEY ?? ""),
+    __MANGAVERSE_BUILD_PROFILE__: JSON.stringify(profile),
+    __MANGAVERSE_BUILD_SUPABASE_URL__: JSON.stringify(bakedConfig.url),
+    __MANGAVERSE_BUILD_SUPABASE_ANON_KEY__: JSON.stringify(bakedConfig.anonKey),
   },
 };
 
@@ -57,4 +83,13 @@ cpSync(join(workspaceRoot, "packages/db/migrations"), join(outDir, "migrations")
   recursive: true,
 });
 
-console.log("Bundled main, data host and migrations.");
+// A build that reported success but lost the defines is the silent failure this guard
+// exists to stop: assert the bundled bytes carry the project before packaging them.
+const artifactProblems = artifactDefects(profile, deployEnv, outDir);
+if (artifactProblems.length > 0) {
+  console.error(`[bundle-main] the ${profile} bundle is not sync-configured:`);
+  for (const defect of artifactProblems) console.error(`  - ${defect}`);
+  process.exit(1);
+}
+
+console.log(`Bundled main, data host and migrations (profile ${profile}).`);
