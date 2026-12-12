@@ -179,9 +179,9 @@ export const ReducedMotion: Story = {
     const trigger = within(canvasElement).getByRole('combobox', { name: 'Reading mode' });
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
-    const popup = await waitFor(() => {
+    const popup = await waitFor(async () => {
       const listbox = screen.getByRole('listbox');
-      expect(listbox).toBeVisible();
+      await expect(listbox).toBeVisible();
       return listbox.parentElement;
     });
     await expect(popup).toHaveClass(
@@ -220,9 +220,9 @@ export const Overflow: Story = {
     const trigger = within(canvasElement).getByRole('combobox', { name: 'Chapter' });
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
-    const listbox = await waitFor(() => {
+    const listbox = await waitFor(async () => {
       const element = screen.getByRole('listbox');
-      expect(element).toBeVisible();
+      await expect(element).toBeVisible();
       return element;
     });
     await waitFor(() => expect(listbox.scrollHeight).toBeGreaterThan(listbox.clientHeight));
