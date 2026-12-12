@@ -271,8 +271,10 @@ replace advice.
 - Images (`network.fetchBytes`) follow the same rule; API requests
   (`providerNetwork.request`) pass the gateway's status/body through.
 - Desktop is untouched: the gateway config is read only by the web adapter.
-- Community recipes are desktop-only, so they cannot be installed or run on the
-  web and never reach the gateway.
+- Community recipes are desktop-only: web installation is refused by install
+  policy, they never run on the web and never reach the gateway; recipes
+  installed before that policy (or on desktop) remain listed with a blocked
+  badge and their metadata visible.
 
 ## Known limitations
 
