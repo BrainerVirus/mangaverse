@@ -295,6 +295,8 @@ jobs:
 
   storybook:
     name: Storybook build and story tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -413,7 +415,7 @@ jobs:
   # results and fails if any job that did run failed or was cancelled.
   ci-ok:
     name: CI gate
-    needs: [changes, docs-format, checks, build, e2e]
+    needs: [changes, docs-format, checks, build, e2e, storybook]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -421,13 +423,15 @@ jobs:
       - name: Report gate results
         env:
           CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
           DOCS_FORMAT: ${{ needs.docs-format.result }}
           CHECKS: ${{ needs.checks.result }}
           BUILD: ${{ needs.build.result }}
           E2E: ${{ needs.e2e.result }}
+          STORYBOOK: ${{ needs.storybook.result }}
         run: |
-          echo "changes=$CHANGES docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E (skipped = not part of this change)"
-          for result in "$DOCS_FORMAT" "$CHECKS" "$BUILD" "$E2E"; do
+          echo "changes=$CHANGES code=$CODE docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E storybook=$STORYBOOK (skipped = not part of this change)"
+          for result in "$DOCS_FORMAT" "$CHECKS" "$BUILD" "$E2E" "$STORYBOOK"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "::error::A gate job did not pass; see the job above."
               exit 1
@@ -437,4 +441,15 @@ jobs:
             echo "::error::Change classification did not succeed."
             exit 1
           fi
-          echo "Gate passed: docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E"
+          # A successful changes job with no usable output would skip every conditional
+          # gate (docs-format needs code=false, the product jobs need code=true) and
+          # leave ci-ok reporting a green run that proved nothing. Only the classifier's
+          # two documented values may close the run.
+          case "$CODE" in
+            true | false) ;;
+            *)
+              echo "::error::Change classification produced no usable code output ('$CODE')."
+              exit 1
+              ;;
+          esac
+          echo "Gate passed: code=$CODE docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E storybook=$STORYBOOK"
