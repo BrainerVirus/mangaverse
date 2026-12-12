@@ -26,6 +26,7 @@ const meta = {
   argTypes: {
     variant: { control: 'inline-radio', options: variants },
     size: { control: 'inline-radio', options: sizes },
+    as: { control: 'inline-radio', options: ['div', 'span'] },
   },
 } satisfies Meta<typeof Badge>;
 
@@ -69,6 +70,26 @@ export const States: Story = {
       <Badge>New chapter</Badge>
     </div>
   ),
+};
+
+/**
+ * `as="span"` keeps a badge valid inside phrasing content such as a `<button>` (a `div` there is
+ * invalid HTML). The styles are the same; only the element changes. The default stays `div`.
+ */
+export const InsideButton: Story = {
+  render: () => (
+    <button type="button" className="inline-flex items-center gap-2 text-sm font-medium">
+      Hanko Pop
+      <Badge as="span" size="meta" variant="outline">
+        Current
+      </Badge>
+    </button>
+  ),
+  play: async ({ canvasElement }) => {
+    const badge = within(canvasElement).getByText('Current');
+    await expect(badge.tagName).toBe('SPAN');
+    await expect(badge.closest('button')?.querySelector('div, p')).toBeNull();
+  },
 };
 
 /** The badges under the dark token set. */

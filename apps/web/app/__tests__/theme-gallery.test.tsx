@@ -180,6 +180,29 @@ describe('theme gallery', () => {
     gallery.cleanup();
   });
 
+  it('Given the selected tile, Then it says Current in a badge and holds only phrasing content', () => {
+    const gallery = renderGallery({ settings: { themeId: 'custom:sakura', dark: false } });
+
+    const tiles = [...gallery.container.querySelectorAll('button[aria-pressed]')];
+    expect(tiles.length).toBeGreaterThan(1);
+    // A <button> takes phrasing content only: no div or p anywhere inside a tile.
+    const invalid = tiles.filter((tile) => tile.querySelector('div, p') !== null);
+    expect(invalid.map((tile) => tile.getAttribute('aria-label'))).toEqual([]);
+
+    const selected = gallery.container.querySelector('button[aria-label="Select My Sakura theme"]');
+    const mark = [...(selected?.querySelectorAll('span') ?? [])].find(
+      (span) => span.textContent === 'Current',
+    );
+    expect(mark?.className).toContain('rounded-badge');
+    expect(
+      gallery.container
+        .querySelector('button[aria-label="Select Sakura theme"]')
+        ?.textContent?.includes('Current'),
+    ).toBe(false);
+
+    gallery.cleanup();
+  });
+
   it('Then every card action names the theme it changes', () => {
     const gallery = renderGallery();
     expect(

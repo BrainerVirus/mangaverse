@@ -160,8 +160,7 @@ test('Given the theme gallery, When descriptions differ in length, Then the prev
     names.map(async (name) => {
       const box = await page
         .getByRole('button', { name: `Select ${name} theme` })
-        .locator('p')
-        .first()
+        .locator('[data-theme-tile-name]')
         .boundingBox();
       return box?.y ?? 0;
     }),

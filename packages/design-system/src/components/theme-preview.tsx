@@ -25,8 +25,11 @@ export interface ThemePreviewProps {
 
 export function ThemePreview({ theme }: ThemePreviewProps) {
   // Preset colors are runtime data, passed through CSS variables into semantic utilities.
+  // Spans throughout: the preview sits inside ThemeOption's `<button>`, which only takes
+  // phrasing content. Every span is a flex container or a flex item, except the two text bars,
+  // which carry `block`.
   return (
-    <div
+    <span
       data-theme-preview=""
       className="relative flex h-full w-full flex-col overflow-hidden rounded-box border p-4 hover:shadow-md theme-preview-color theme-preview-border"
       style={
@@ -36,76 +39,76 @@ export function ThemePreview({ theme }: ThemePreviewProps) {
         } as ThemePreviewStyle
       }
     >
-      <div className="mb-3 flex items-center justify-between">
+      <span className="mb-3 flex items-center justify-between">
         <span
           className="theme-preview-text text-sm font-semibold"
           style={{ '--theme-preview-color': theme.foreground } as ThemePreviewStyle}
         >
           {theme.name}
         </span>
-      </div>
+      </span>
 
-      <div className="mb-3 flex gap-2">
-        <div
+      <span className="mb-3 flex gap-2">
+        <span
           className="theme-preview-color h-10 flex-1 rounded-control"
           style={{ '--theme-preview-color': theme.surface } as ThemePreviewStyle}
         />
-        <div
+        <span
           className="theme-preview-color h-10 flex-1 rounded-control"
           style={{ '--theme-preview-color': theme.accent } as ThemePreviewStyle}
         />
-        <div
+        <span
           className="theme-preview-color h-10 flex-1 rounded-control"
           style={{ '--theme-preview-color': theme.primary } as ThemePreviewStyle}
         />
-      </div>
+      </span>
 
-      <div className="mb-3 flex items-center gap-2">
-        <div
+      <span className="mb-3 flex items-center gap-2">
+        <span
           className="theme-preview-color h-12 w-8 rounded-control"
           style={{ '--theme-preview-color': theme.surface } as ThemePreviewStyle}
         />
-        <div className="flex-1">
-          <div
-            className="theme-preview-color mb-1 h-3 w-3/4 rounded-control"
+        <span className="flex-1">
+          <span
+            className="theme-preview-color mb-1 block h-3 w-3/4 rounded-control"
             style={{ '--theme-preview-color': theme.foreground } as ThemePreviewStyle}
           />
-          <div
-            className="theme-preview-color h-2 w-1/2 rounded-control opacity-50"
+          <span
+            className="theme-preview-color block h-2 w-1/2 rounded-control opacity-50"
             style={{ '--theme-preview-color': theme.foreground } as ThemePreviewStyle}
           />
-        </div>
-      </div>
+        </span>
+      </span>
 
-      <div
+      <span
         className="theme-preview-color mb-3 rounded-control p-2"
         style={{ '--theme-preview-color': theme.readerBackground } as ThemePreviewStyle}
       >
-        <div className="flex gap-1">
+        <span className="flex gap-1">
           {[1, 2, 3].map((i) => (
-            <div
+            <span
               key={i}
               className="theme-preview-color h-16 flex-1 rounded-control opacity-80"
               style={{ '--theme-preview-color': theme.surface } as ThemePreviewStyle}
             />
           ))}
-        </div>
-      </div>
+        </span>
+      </span>
 
-      <div className="flex gap-2">
-        <div
+      <span className="flex gap-2">
+        <span
           className="theme-preview-color h-6 flex-1 rounded-full"
           style={{ '--theme-preview-color': theme.success } as ThemePreviewStyle}
         />
-        <div
+        <span
           className="theme-preview-color h-6 flex-1 rounded-full"
           style={{ '--theme-preview-color': theme.warning } as ThemePreviewStyle}
         />
-        <div
+        <span
           className="theme-preview-color h-6 flex-1 rounded-full"
           style={{ '--theme-preview-color': theme.destructive } as ThemePreviewStyle}
         />
-      </div>
-    </div>
+      </span>
+    </span>
   );
 }
