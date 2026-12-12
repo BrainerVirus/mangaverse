@@ -141,6 +141,21 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
 }
 
+/** Stored enums (`ongoing`, `suggestive`) read as sentence labels, not raw data. */
+function sentenceLabel(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/** One fact: the label and its value on one line, wrapping under it when the value is long. */
+function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <dt className="font-medium text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
 function formatPeople(names: readonly { name: string }[]): string | undefined {
   if (names.length === 0) return undefined;
   return names.map((person) => person.name).join(', ');
@@ -337,22 +352,15 @@ function ReadingFacts({ entry, chapters }: ReadingFactsProps) {
   const updatedAt = newest?.publishedAt ?? newest?.createdAt;
 
   return (
-    <dl className="grid gap-2 text-sm">
-      <div>
-        <dt className="font-medium text-muted-foreground">Unread</dt>
-        <dd>{entry.unreadCount === 1 ? '1 chapter' : `${entry.unreadCount} chapters`}</dd>
-      </div>
-      <div>
-        <dt className="font-medium text-muted-foreground">Last read</dt>
-        <dd>{lastRead?.title ?? 'Not started'}</dd>
-      </div>
+    <dl className="grid gap-1.5 text-sm tabular-nums">
+      <Fact label="Unread">
+        {entry.unreadCount === 1 ? '1 chapter' : `${entry.unreadCount} chapters`}
+      </Fact>
+      <Fact label="Last read">{lastRead?.title ?? 'Not started'}</Fact>
       {updatedAt !== undefined ? (
-        <div>
-          <dt className="font-medium text-muted-foreground">Last updated</dt>
-          <dd>
-            <time dateTime={updatedAt}>{formatDate(updatedAt)}</time>
-          </dd>
-        </div>
+        <Fact label="Last updated">
+          <time dateTime={updatedAt}>{formatDate(updatedAt)}</time>
+        </Fact>
       ) : null}
     </dl>
   );
@@ -369,31 +377,36 @@ function httpUrl(value: string): string | undefined {
 
 function TrackingLinks({ links }: { links: readonly TrackingLink[] }) {
   return (
-    <div>
+    <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="font-medium text-muted-foreground">Tracking</dt>
-      <dd>
+      <dd className="min-w-0">
         <ul className="flex flex-col gap-1">
           {links.map((link) => {
             // Backup import can supply any string; only http(s) may become a link.
             const href = link.externalUrl === undefined ? undefined : httpUrl(link.externalUrl);
             return (
-              <li key={`${link.service}:${link.externalId}`} className="flex items-center gap-2">
+              <li
+                key={`${link.service}:${link.externalId}`}
+                className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+              >
                 <span className="font-medium">{link.service}</span>
                 {href !== undefined ? (
                   <a
                     href={href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-control text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="inline-flex min-w-0 items-center gap-1 rounded-control break-all text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     {link.externalId}
                     <ExternalLink aria-hidden className="size-3" />
                   </a>
                 ) : (
-                  <span>{link.externalId}</span>
+                  <span className="min-w-0 break-all">{link.externalId}</span>
                 )}
                 {link.lastSyncedAt !== undefined ? (
-                  <span className="text-xs text-muted-foreground">synced {link.lastSyncedAt}</span>
+                  <span className="text-xs text-muted-foreground">
+                    synced <time dateTime={link.lastSyncedAt}>{formatDate(link.lastSyncedAt)}</time>
+                  </span>
                 ) : null}
               </li>
             );
@@ -427,9 +440,11 @@ function MangaSummaryHeader({
       {...(onBack === undefined ? {} : { back: { label: 'Back', onClick: onBack } })}
       meta={
         <>
-          {statusLabel !== undefined ? <Badge variant="secondary">{statusLabel}</Badge> : null}
+          {statusLabel !== undefined ? (
+            <Badge variant="secondary">{sentenceLabel(statusLabel)}</Badge>
+          ) : null}
           {manga.contentRating !== 'safe' && manga.contentRating !== 'unknown' ? (
-            <Badge variant="destructive">{manga.contentRating}</Badge>
+            <Badge variant="destructive">{sentenceLabel(manga.contentRating)}</Badge>
           ) : null}
           {inLibrary ? <Badge variant="outline">In library</Badge> : null}
         </>
@@ -459,25 +474,10 @@ function MangaFacts({
 
   return (
     <>
-      <dl className="grid gap-2 text-sm">
-        {authors !== undefined ? (
-          <div>
-            <dt className="font-medium text-muted-foreground">Author</dt>
-            <dd>{authors}</dd>
-          </div>
-        ) : null}
-        {artists !== undefined ? (
-          <div>
-            <dt className="font-medium text-muted-foreground">Artist</dt>
-            <dd>{artists}</dd>
-          </div>
-        ) : null}
-        {sourceName !== undefined ? (
-          <div>
-            <dt className="font-medium text-muted-foreground">Source</dt>
-            <dd>{sourceName}</dd>
-          </div>
-        ) : null}
+      <dl className="grid gap-1.5 text-sm">
+        {authors !== undefined ? <Fact label="Author">{authors}</Fact> : null}
+        {artists !== undefined ? <Fact label="Artist">{artists}</Fact> : null}
+        {sourceName !== undefined ? <Fact label="Source">{sourceName}</Fact> : null}
         {manga.trackingLinks !== undefined && manga.trackingLinks.length > 0 ? (
           <TrackingLinks links={manga.trackingLinks} />
         ) : null}

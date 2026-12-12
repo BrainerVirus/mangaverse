@@ -598,7 +598,10 @@ describe('MangaDetailPage', () => {
       'href',
       'https://anilist.co/manga/1',
     );
-    expect(screen.getByText('synced 2026-01-01T00:00:00Z')).toBeInTheDocument();
+    // The sync stamp is a formatted date, keeping the machine value on `<time>`.
+    const synced = document.querySelector('time[datetime="2026-01-01T00:00:00Z"]');
+    expect(synced?.textContent).not.toBe('2026-01-01T00:00:00Z');
+    expect(synced?.parentElement?.textContent).toMatch(/^synced /);
     // An imported non-http URL renders as text, never as a link.
     expect(screen.getByText('imported-1').tagName).toBe('SPAN');
     expect(screen.queryByRole('link', { name: /imported-1/ })).toBeNull();
