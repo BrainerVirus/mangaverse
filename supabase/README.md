@@ -187,10 +187,13 @@ node scripts/sync/provision-invite.mjs --hosted --email you@example.test
 
 The sign-in email must show the one-time code, not only a magic link. `config.jsonc`
 points `auth.email.template.magic_link` at `supabase/templates/magic_link.html` (which
-renders Supabase's `{{ .Token }}`); the hosted project gets the same template from the
-SMTP script below. The code expiry is `auth.email.otp_expiry` (600 seconds locally). The
-hosted project's own OTP settings are not managed here: it currently sends 8-digit codes
-that expire after 3600 seconds, and the app accepts any code length.
+renders Supabase's `{{ .Token }}`), and sets `auth.email.otp_length: 6` and
+`auth.email.otp_expiry: 600`; the sign-in form promises the same six-digit, ten-minute
+code. The hosted project gets the same template and the same length/expiry from the SMTP
+script below (`mailer_otp_length` / `mailer_otp_exp`, read back after the write). Run
+`node scripts/sync/configure-hosted-smtp.mjs --check` with the owner credentials to prove
+the hosted values; no hosted read-back is performed by CI. The in-repo alignment (config,
+template, sign-in copy) is checked by `node scripts/check-deploy-config.mjs --otp`.
 
 ### Hosted email delivery (Resend custom SMTP)
 
@@ -204,6 +207,7 @@ Resend custom SMTP (#496):
 | SMTP password           | the Resend API key (`RESEND_API_KEY`)                                                                        |
 | From                    | `MangaVerse <noreply@cristhoferpincetti.dev>` (Resend-verified)                                              |
 | `rate_limit_email_sent` | `4` per hour                                                                                                 |
+| OTP length / expiry     | `6` digits / `600` s (`mailer_otp_length` / `mailer_otp_exp`, from `config.jsonc`)                           |
 | Magic-link template     | `supabase/templates/magic_link.html`; subject from `config.jsonc` (`auth.email.template.magic_link.subject`) |
 
 Apply or re-apply it (idempotent) with:

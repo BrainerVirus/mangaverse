@@ -100,7 +100,10 @@ anon key and `create_user: false`). It is idempotent: an existing account is reu
 (`disabled`): `enable` is the explicit way back.
 
 **resend**: a fresh code for an existing, enabled account, through the same sign-in
-request. Hosted email allows about 4 messages an hour in total, and a code lives 600 s.
+request. Hosted email allows about 4 messages an hour in total, and the code is the
+six-digit, ten-minute one the sign-in form promises (`auth.email.otp_length` /
+`otp_expiry`); `scripts/sync/configure-hosted-smtp.mjs --check` reads the hosted policy
+back after it is applied.
 
 **disable** (reversible), in this order:
 

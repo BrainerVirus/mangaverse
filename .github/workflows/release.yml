@@ -120,6 +120,16 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      # Public project config, not a secret: the anon key is publishable and RLS is the
+      # boundary. Set them as repository variables (Settings → Secrets and variables →
+      # Actions → Variables). `desktop-release` bakes both values into the renderer and the
+      # data host and refuses a launch-time override, so the two processes cannot name
+      # different projects. Missing values fail the preflight below instead of shipping a
+      # build whose account gate and sync were compiled out.
+      MANGAVERSE_PROFILE: desktop-release
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,11 +147,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Fails with the missing variable named, before an expensive renderer build.
+      - name: Preflight the release sync config
+        run: node scripts/check-deploy-config.mjs --profile desktop-release
+
       # Main, the data host, the preload and the static shell are OS-independent (esbuild
       # bundles, node:sqlite ships inside Electron), so every platform job packages this one
       # build. No Turbo cache: a release build starts clean.
       - name: Build desktop app
         run: pnpm --filter @app/desktop build
+
+      # The build can only pass this if Vite and esbuild actually embedded the public
+      # values: a successful build that lost the defines is the failure this catches.
+      - name: Assert the bundle carries the sync config
+        run: node scripts/check-deploy-config.mjs --profile desktop-release --dist apps/desktop/dist
 
       - name: Upload bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

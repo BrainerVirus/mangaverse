@@ -18,14 +18,16 @@ import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 /**
- * The static shell is prerendered once at build time for the Electron app, with the
- * `done` routing hint baked in. `MANGAVERSE_STATIC_SHELL` is only set for that build,
- * so this is false on the web server and in the browser; the preload bridge identifies
- * the Electron renderer once it runs.
+ * The static SPA build is used twice: for the Electron renderer, where the `done` routing
+ * hint is baked in, and for the served web artifact (`MANGAVERSE_WEB_STATIC=1`), where the
+ * web account gate must win the first paint. `MANGAVERSE_STATIC_SHELL` is set for both;
+ * `MANGAVERSE_WEB_STATIC` only for the web one. Neither exists in the browser, where the
+ * preload bridge identifies the Electron renderer once it runs.
  */
+const BUILD_ENV = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+  ?.env;
 const STATIC_SHELL_PRERENDER =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.MANGAVERSE_STATIC_SHELL === '1';
+  BUILD_ENV?.MANGAVERSE_STATIC_SHELL === '1' && BUILD_ENV?.MANGAVERSE_WEB_STATIC !== '1';
 
 /** The document-level bridge the Electron preload installs before the app boots. */
 function isDesktopShell(): boolean {

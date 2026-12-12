@@ -2,6 +2,11 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  deployConfigDefects,
+  readDeployEnv,
+  resolveDeployProfile,
+} from "../../../scripts/check-deploy-config.mjs";
 import { externalizeInlineScripts, hasInlineScript } from "./static-shell.mjs";
 
 const root = dirname(fileURLToPath(new URL("../package.json", import.meta.url)));
@@ -11,6 +16,28 @@ const shellBuildRoot = join(webRoot, "dist/static-shell");
 const rendererRoot = join(root, "dist/renderer");
 // On Windows pnpm is a .cmd shim; execFileSync needs the extension.
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+
+// Resolve the build profile before the expensive builds (#S0): a release build without
+// the public project config would otherwise compile the account gate out of the renderer
+// and fail only after packaging. The resolved name is passed down so every sub-build
+// (renderer, main, data host) picks the same profile.
+//
+// This is the Electron static-shell build, so the resolver must see it as one: a plain
+// `pnpm build` (with the E2E public config but no explicit profile) otherwise infers
+// `web-served` and then demands a GATEWAY_URL that a desktop bundle never carries.
+const deployEnv = readDeployEnv({ ...process.env, MANGAVERSE_STATIC_SHELL: "1" });
+const profile = resolveDeployProfile(deployEnv);
+const deployDefects = deployConfigDefects(profile, deployEnv);
+if (deployDefects.length > 0) {
+  console.error(`[build] profile ${profile} is not configured:`);
+  for (const defect of deployDefects) console.error(`  - ${defect}`);
+  console.error(
+    "[build] set MANGAVERSE_PROFILE=desktop-local for an offline build, or SUPABASE_URL/SUPABASE_ANON_KEY for desktop-release.",
+  );
+  process.exit(1);
+}
+process.env.MANGAVERSE_PROFILE = profile;
+console.log(`Building desktop (profile ${profile}).`);
 
 console.log("Cleaning old desktop dist...");
 rmSync(join(root, "dist"), { force: true, recursive: true });

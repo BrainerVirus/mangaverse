@@ -131,8 +131,8 @@ export function SignInForm({
             onChange={(event) => dispatch({ type: 'code', value: event.target.value })}
           />
           <p className="text-sm text-muted-foreground">
-            Enter the 6-digit code from the email. Your library stays local until you choose what to
-            upload.
+            Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays
+            local until you choose what to upload.
           </p>
         </div>
       ) : null}
