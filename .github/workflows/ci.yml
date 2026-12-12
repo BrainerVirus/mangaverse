@@ -374,12 +374,13 @@ jobs:
       - name: Report gate results
         env:
           CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
           DOCS_FORMAT: ${{ needs.docs-format.result }}
           CHECKS: ${{ needs.checks.result }}
           BUILD: ${{ needs.build.result }}
           E2E: ${{ needs.e2e.result }}
         run: |
-          echo "changes=$CHANGES docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E (skipped = not part of this change)"
+          echo "changes=$CHANGES code=$CODE docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E (skipped = not part of this change)"
           for result in "$DOCS_FORMAT" "$CHECKS" "$BUILD" "$E2E"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "::error::A gate job did not pass; see the job above."
@@ -390,4 +391,15 @@ jobs:
             echo "::error::Change classification did not succeed."
             exit 1
           fi
-          echo "Gate passed: docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E"
+          # A successful changes job with no usable output would skip every conditional
+          # gate (docs-format needs code=false, the product jobs need code=true) and
+          # leave ci-ok reporting a green run that proved nothing. Only the classifier's
+          # two documented values may close the run.
+          case "$CODE" in
+            true | false) ;;
+            *)
+              echo "::error::Change classification produced no usable code output ('$CODE')."
+              exit 1
+              ;;
+          esac
+          echo "Gate passed: code=$CODE docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E"
