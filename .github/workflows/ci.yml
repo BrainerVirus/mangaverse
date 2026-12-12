@@ -211,15 +211,21 @@ jobs:
           # the empty check below can print the actionable ::error:: message (it still
           # fails the job either way, just without the diagnosis).
           for workflow in .github/workflows/ci.yml .github/workflows/nightly.yml; do
-            image_tag=$(grep -oE '^      image: mcr\.microsoft\.com/playwright:v[0-9][0-9A-Za-z.+-]*-noble' "$workflow" | head -n1 | sed 's/.*:v//; s/-noble$//' || true)
-            if [ -z "$image_tag" ]; then
+            # Every image line in the file, not just the first: ci.yml alone carries
+            # three copies (shards, cross-engine, shadow), and a bump that updates only
+            # the shards would leave cross-engine silently on the previous engine.
+            image_tags=$(grep -oE '^      image: mcr\.microsoft\.com/playwright:v[0-9][0-9A-Za-z.+-]*-noble' "$workflow" | sed 's/.*:v//; s/-noble$//' || true)
+            if [ -z "$image_tags" ]; then
               echo "::error::Could not resolve the E2E container tag from $workflow."
               exit 1
             fi
-            if [ "$lock_version" != "$image_tag" ]; then
-              echo "::error::$workflow pins the E2E container at v$image_tag-noble but pnpm-lock.yaml resolves @playwright/test@$lock_version. Update the container tag in that workflow."
-              exit 1
-            fi
+            for image_tag in $image_tags; do
+              if [ "$lock_version" != "$image_tag" ]; then
+                echo "::error::$workflow pins an E2E container at v$image_tag-noble but pnpm-lock.yaml resolves @playwright/test@$lock_version. Update every container tag in that workflow:"
+                grep -n "image: mcr.microsoft.com/playwright:v$image_tag-noble" "$workflow" || true
+                exit 1
+              fi
+            done
           done
           echo "E2E containers match @playwright/test@$lock_version."
 
