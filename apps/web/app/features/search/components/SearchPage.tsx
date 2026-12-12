@@ -20,14 +20,15 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  TokenInput,
+  useStateReducer,
 } from '@app/design-system';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ContentRating, MangaId } from '@app/shared';
 import { AlertTriangle, Search } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { parseTagList } from '../search-filters.js';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ProviderSessionFailure } from '../session-state.js';
 import type { SearchFilters, SearchPageData, SearchSort, SearchViewState } from '../types.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -171,10 +172,26 @@ function ProviderFilter({
   );
 }
 
+/** Tags split on commas and line breaks only, so a multi-word tag stays one chip. */
+const TAG_SEPARATOR = /[,\n]+/;
+
+interface TagDraft {
+  /** The committed list this draft was made against. */
+  readonly base: string;
+  /** Chips not yet committed, or null to show the committed list. */
+  readonly items: readonly string[] | null;
+  /** The list last handed to onChange, until it comes back as the saved one. */
+  readonly sent: string | null;
+}
+
+function sameTags(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+}
+
 /**
- * Uncontrolled on purpose: the field is the draft. Parsing every keystroke made
- * commas and partial tags vanish while typing. Commit on blur or Enter, the same
- * contract as the preferred-languages field.
+ * Chips are a draft until blur or Enter: a typed separator makes a chip but does
+ * not search, so typing never churns the query. Removing a chip commits with the
+ * next blur or Enter, the same contract as the preferred-languages field.
  */
 function TagFilterField({
   id,
@@ -191,28 +208,53 @@ function TagFilterField({
   tags: readonly string[];
   onChange: (next: readonly string[]) => void;
 }) {
-  const committed = tags.join(', ');
-  const commit = (input: HTMLInputElement) => {
-    const next = parseTagList(input.value);
-    input.value = next.join(', ');
-    const unchanged =
-      next.length === tags.length && next.every((tag, index) => tag === tags[index]);
-    if (!unchanged) onChange(next);
+  const committed = JSON.stringify(tags);
+  const [draft, setDraft] = useStateReducer((_previous: TagDraft, next: TagDraft) => next, {
+    base: committed,
+    items: null,
+    sent: null,
+  });
+  if (draft.base !== committed) {
+    // Our own save coming back keeps any edit made since; anything else resets.
+    setDraft(
+      draft.sent === committed
+        ? { base: committed, items: draft.items, sent: null }
+        : { base: committed, items: null, sent: null },
+    );
+  }
+  const shown = draft.base === committed && draft.items !== null ? draft.items : tags;
+  // The editor reports its chips and then commits in one event, before a re-render.
+  const latest = useRef<readonly string[] | null>(null);
+  const commit = (next: readonly string[]) => {
+    latest.current = null;
+    if (!sameTags(next, tags)) {
+      setDraft({ base: committed, items: next, sent: JSON.stringify(next) });
+      onChange(next);
+    }
   };
 
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
+      {/* A label cannot point at the chip editor; it names itself through aria-label. */}
+      <Label>{label}</Label>
+      <TokenInput
         id={id}
         aria-label={ariaLabel}
         placeholder={placeholder}
-        key={committed}
-        defaultValue={committed}
-        onBlur={(event) => commit(event.currentTarget)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
+        separator={TAG_SEPARATOR}
+        value={shown}
+        onValueChange={(next) => {
+          latest.current = next;
+          setDraft({ base: committed, items: next, sent: draft.sent });
+          // A chip removed without focusing the field gets no blur to commit it. A
+          // blur also lands here, then commits itself: defer, and skip if it did.
+          if (document.activeElement?.id !== id) {
+            queueMicrotask(() => {
+              if (latest.current === next) commit(next);
+            });
+          }
         }}
+        onCommit={() => commit(latest.current ?? shown)}
       />
     </div>
   );

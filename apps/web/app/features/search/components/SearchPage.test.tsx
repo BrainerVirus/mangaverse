@@ -33,6 +33,28 @@ function makeData(query: string, titles: readonly string[] = []): SearchPageData
   };
 }
 
+/**
+ * The page's one status message. Each tag field keeps its own (empty) live
+ * region for rejected tags, so those are left out.
+ */
+function pageStatuses(): HTMLElement[] {
+  return screen
+    .queryAllByRole('status')
+    .filter((region) => region.closest('[aria-label="Search filters"]') === null);
+}
+
+function pageStatus(): HTMLElement {
+  const regions = pageStatuses();
+  expect(regions).toHaveLength(1);
+  return regions[0]!;
+}
+
+function tagChips(editor: HTMLElement): string[] {
+  return [...editor.querySelectorAll('[data-slot="token-input-token"]')].map(
+    (chip) => chip.textContent,
+  );
+}
+
 describe('SearchPage', () => {
   it('fills the shell main instead of rendering a second main landmark', () => {
     const { container } = render(
@@ -65,7 +87,7 @@ describe('SearchPage', () => {
 
     expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Searching providers…');
+    expect(pageStatus()).toHaveTextContent('Searching providers…');
     expect(screen.queryByText('No results found')).toBeNull();
   });
 
@@ -83,7 +105,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.queryByText('No results found')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Searching providers…');
+    expect(pageStatus()).toHaveTextContent('Searching providers…');
 
     rerender(
       <SearchPage
@@ -98,7 +120,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.getByText('No results found')).toBeInTheDocument();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(pageStatuses()).toEqual([]);
   });
 
   it('does not announce a provider search for a blank query', () => {
@@ -120,7 +142,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(pageStatuses()).toEqual([]);
     expect(screen.getByRole('button', { name: 'berserk' })).toBeInTheDocument();
   });
 
@@ -138,7 +160,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.queryByRole('region', { name: 'Search results' })).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(pageStatuses()).toEqual([]);
   });
 
   it('shows a retryable provider-unavailable state when no local results match', () => {
@@ -261,7 +283,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Provider search unavailable');
+    expect(pageStatus()).toHaveTextContent('Provider search unavailable');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByText('Could not load search')).toBeNull();
     expect(screen.queryByText('No results found')).toBeNull();
@@ -287,7 +309,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(pageStatuses()).toEqual([]);
     expect(screen.queryByText('Provider search unavailable')).toBeNull();
     expect(screen.getByRole('button', { name: 'berserk' })).toBeInTheDocument();
   });
@@ -340,7 +362,7 @@ describe('SearchPage', () => {
 
     expect(screen.getByText('Could not load search')).toBeInTheDocument();
     expect(screen.queryByText('Provider search unavailable')).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(pageStatuses()).toEqual([]);
   });
 
   it('Given a selected provider, When All providers is clicked, Then the filter drops the provider', () => {
@@ -364,7 +386,7 @@ describe('SearchPage', () => {
     expect(onViewStateChange.mock.calls[0]?.[0].filters?.providerId).toBeUndefined();
   });
 
-  it('Given partial tag input, When typing and committing, Then separators survive and tags parse once', async () => {
+  it('Given partial tag input, When typing and committing, Then chips are a draft and tags commit once', async () => {
     const user = userEvent.setup();
     const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
 
@@ -379,11 +401,13 @@ describe('SearchPage', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Included tags');
-    await user.type(input, 'action, comedy');
+    const editor = screen.getByRole('textbox', { name: 'Included tags' });
+    await user.click(editor);
+    await user.keyboard('action, slice of life');
 
-    // The draft keeps the comma and the not-yet-committed tag.
-    expect(input).toHaveValue('action, comedy');
+    // The comma made a chip; the multi-word tag after it is still the draft.
+    expect(tagChips(editor)).toEqual(['action']);
+    expect(editor).toHaveTextContent('slice of life');
     // Typing alone does not churn the query.
     expect(onViewStateChange).not.toHaveBeenCalled();
 
@@ -392,9 +416,75 @@ describe('SearchPage', () => {
     expect(onViewStateChange).toHaveBeenCalledTimes(1);
     expect(onViewStateChange.mock.calls[0]?.[0].filters?.includedTags).toEqual([
       'action',
-      'comedy',
+      'slice of life',
     ]);
-    expect(input).toHaveValue('action, comedy');
+    expect(tagChips(editor)).toEqual(['action', 'slice of life']);
+  });
+
+  it('Given committed tags, When a chip is removed while editing, Then the next blur commits the shorter list', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+
+    render(
+      <>
+        <SearchPage
+          data={makeData('berserk')}
+          isLoading={false}
+          isError={false}
+          viewState={{ query: 'berserk', filters: { excludedTags: ['drama', 'horror'] } }}
+          onViewStateChange={onViewStateChange}
+          onOpenManga={() => {}}
+        />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+
+    const editor = screen.getByRole('textbox', { name: 'Excluded tags' });
+    expect(tagChips(editor)).toEqual(['drama', 'horror']);
+    await user.click(editor);
+    const remove = editor.querySelector(
+      '[data-slot="token-input-token-remove"][title="Remove drama"]',
+    );
+    if (!(remove instanceof HTMLElement)) throw new Error('no remove control');
+    await user.click(remove);
+
+    expect(tagChips(editor)).toEqual(['horror']);
+    expect(onViewStateChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+
+    expect(onViewStateChange).toHaveBeenCalledTimes(1);
+    expect(onViewStateChange.mock.calls[0]?.[0].filters?.excludedTags).toEqual(['horror']);
+  });
+
+  it('Given a tag being composed, When IME Enter is pressed, Then nothing commits until composition ends', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const editor = screen.getByRole('textbox', { name: 'Included tags' });
+    await user.click(editor);
+    await user.keyboard('shoujo');
+    fireEvent.compositionStart(editor);
+    fireEvent.keyDown(editor, { key: 'Enter', isComposing: true, keyCode: 229 });
+
+    expect(tagChips(editor)).toEqual([]);
+    expect(onViewStateChange).not.toHaveBeenCalled();
+
+    fireEvent.compositionEnd(editor);
+    await user.keyboard('{Enter}');
+    expect(onViewStateChange).toHaveBeenCalledTimes(1);
+    expect(onViewStateChange.mock.calls[0]?.[0].filters?.includedTags).toEqual(['shoujo']);
   });
 
   describe('hero input and save affordance', () => {

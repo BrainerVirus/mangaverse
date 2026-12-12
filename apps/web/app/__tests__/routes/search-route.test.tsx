@@ -228,8 +228,13 @@ describe('/search route', () => {
     );
   }
 
+  /** The page's provider status, not a tag field's (empty) rejected-tags region. */
   function providerStatus(): Element | null {
-    return container.querySelector('output');
+    return (
+      [...container.querySelectorAll('output')].find(
+        (output) => output.closest('[aria-label="Search filters"]') === null,
+      ) ?? null
+    );
   }
 
   async function hideProviderErrors() {

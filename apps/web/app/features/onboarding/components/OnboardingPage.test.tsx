@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getDefaultAppSettings, getDefaultReaderSettings } from '@app/shared';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
@@ -193,6 +193,103 @@ describe('OnboardingPage', () => {
     expect(toggle).toHaveFocus();
     await user.keyboard(' ');
     expect(onAppSettingsChange).toHaveBeenCalledOnce();
+  });
+
+  describe('preferred content languages', () => {
+    function renderPreferences(preferredLanguages: string[] = ['en']) {
+      const onAppSettingsChange = vi.fn<(next: AppSettings) => void>();
+      render(
+        <>
+          <OnboardingPage
+            {...baseProps}
+            state={{ ...getDefaultOnboardingState(), currentStep: 'preferences' }}
+            appSettings={{ ...getDefaultAppSettings(), preferredLanguages }}
+            onAppSettingsChange={onAppSettingsChange}
+          />
+          <button type="button">Elsewhere</button>
+        </>,
+      );
+      const editor = screen.getByRole('textbox', { name: 'Preferred content languages' });
+      return { editor, onAppSettingsChange };
+    }
+
+    function chips(editor: HTMLElement): string[] {
+      return [...editor.querySelectorAll('[data-slot="token-input-token"]')].map(
+        (chip) => chip.textContent,
+      );
+    }
+
+    /** jsdom has no layout to place the caret after the chips, so place it directly. */
+    function caretAtEnd(element: HTMLElement) {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      range.collapse(false);
+      const selection = document.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      fireEvent(document, new Event('selectionchange'));
+    }
+
+    it('keeps typed chips as a draft and saves the list once on blur', async () => {
+      const user = userEvent.setup();
+      const { editor, onAppSettingsChange } = renderPreferences();
+      expect(editor).toHaveAccessibleDescription(
+        /^Language codes separated by commas, for example en, ja, es\.\s*$/,
+      );
+
+      await user.click(editor);
+      caretAtEnd(editor);
+      await user.keyboard('ja,es');
+      expect(chips(editor)).toEqual(['en', 'ja']);
+      // No save while typing: a save disables the field and closes a phone keyboard.
+      expect(onAppSettingsChange).not.toHaveBeenCalled();
+      expect(editor).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+
+      expect(chips(editor)).toEqual(['en', 'ja', 'es']);
+      expect(onAppSettingsChange).toHaveBeenCalledOnce();
+      expect(onAppSettingsChange).toHaveBeenCalledWith(
+        expect.objectContaining({ preferredLanguages: ['en', 'ja', 'es'] }),
+      );
+    });
+
+    it('announces an invalid code and restores the saved list when left empty', async () => {
+      const user = userEvent.setup();
+      const { editor, onAppSettingsChange } = renderPreferences(['en', 'ja']);
+
+      await user.click(editor);
+      caretAtEnd(editor);
+      await user.keyboard('{Backspace}{Backspace}english{Enter}');
+
+      // The help text and the rejection both describe the field.
+      expect(editor).toHaveAccessibleDescription(
+        'Language codes separated by commas, for example en, ja, es. Not language codes, not added: english. Use codes like en or pt-BR.',
+      );
+      expect(editor).toHaveAttribute('aria-invalid', 'true');
+      expect(chips(editor)).toEqual(['en', 'ja']);
+      expect(onAppSettingsChange).not.toHaveBeenCalled();
+    });
+
+    it('does not commit on Enter while an input method is composing', async () => {
+      const user = userEvent.setup();
+      const { editor, onAppSettingsChange } = renderPreferences();
+
+      await user.click(editor);
+      caretAtEnd(editor);
+      await user.keyboard('ja');
+      fireEvent.compositionStart(editor);
+      fireEvent.keyDown(editor, { key: 'Enter', isComposing: true, keyCode: 229 });
+
+      expect(chips(editor)).toEqual(['en']);
+      expect(onAppSettingsChange).not.toHaveBeenCalled();
+
+      fireEvent.compositionEnd(editor);
+      await user.keyboard('{Enter}');
+      expect(onAppSettingsChange).toHaveBeenCalledWith(
+        expect.objectContaining({ preferredLanguages: ['en', 'ja'] }),
+      );
+    });
   });
 
   it('renders provider install actions on the final step', async () => {
