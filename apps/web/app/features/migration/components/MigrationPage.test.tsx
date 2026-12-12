@@ -216,6 +216,82 @@ describe('MigrationPage library hand-off', () => {
   });
 });
 
+describe('MigrationPage checkboxes', () => {
+  it('Given a match, When Include is toggled, Then it picks the best match and clears it again', () => {
+    const onTargetMangaIdChange = vi.fn<(mangaId: string, targetProviderMangaId: string) => void>();
+    const { rerender } = render(<MigrationPage {...pageProps({ onTargetMangaIdChange })} />);
+
+    const include = screen.getByRole('checkbox', { name: 'Include Solo Leveling in migration' });
+    expect(include).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(include);
+    expect(onTargetMangaIdChange).toHaveBeenLastCalledWith('m1', 'target-1');
+
+    rerender(
+      <MigrationPage {...pageProps({ onTargetMangaIdChange, selections: { m1: 'target-1' } })} />,
+    );
+    expect(include).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(include);
+    expect(onTargetMangaIdChange).toHaveBeenLastCalledWith('m1', '');
+  });
+
+  it('Given no results and no selection, Then Include is disabled and ignores presses', () => {
+    const onTargetMangaIdChange = vi.fn<(mangaId: string, targetProviderMangaId: string) => void>();
+    render(
+      <MigrationPage
+        {...pageProps({
+          onTargetMangaIdChange,
+          targetSearches: { m1: { isLoading: false, error: null, results: [] } },
+        })}
+      />,
+    );
+
+    const include = screen.getByRole('checkbox', { name: 'Include Solo Leveling in migration' });
+    expect(include).toHaveAttribute('data-disabled');
+    fireEvent.click(include);
+    expect(onTargetMangaIdChange).not.toHaveBeenCalled();
+  });
+
+  it('Given a blocked preview item, When Hide blocked is checked from its label, Then the blocked row leaves the list', () => {
+    const preview: MigrationPreviewReport = {
+      sourceProviderId: 'source',
+      targetProviderId: 'target',
+      canApply: false,
+      items: [
+        {
+          mangaId: 'm1' as MigrationPreviewReport['items'][number]['mangaId'],
+          canonicalTitle: 'Solo Leveling',
+          sourceProviderId: 'source',
+          sourceProviderMangaId: 'source-1',
+          targetProviderId: 'target',
+          targetProviderMangaId: 'target-1',
+          willAddMapping: true,
+          willUpdateDefault: true,
+          willUpdateActive: true,
+          blocked: true,
+          issues: [],
+        },
+      ],
+    };
+    render(<MigrationPage {...pageProps({ preview })} />);
+
+    const include = screen.getByRole('checkbox', { name: 'Include Solo Leveling in migration' });
+    expect(include).toHaveAttribute('data-disabled');
+    const hideBlocked = screen.getByRole('checkbox', { name: 'Hide blocked' });
+    expect(hideBlocked).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(screen.getByText('Hide blocked'));
+    expect(hideBlocked).toHaveAttribute('aria-checked', 'true');
+    expect(
+      screen.queryByRole('checkbox', { name: 'Include Solo Leveling in migration' }),
+    ).toBeNull();
+
+    fireEvent.click(hideBlocked);
+    expect(
+      screen.getByRole('checkbox', { name: 'Include Solo Leveling in migration' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('MigrationPage review dialog', () => {
   const preview: MigrationPreviewReport = {
     sourceProviderId: 'source',

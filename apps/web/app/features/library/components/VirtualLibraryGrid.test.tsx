@@ -13,6 +13,7 @@ import type {
   ProviderMappingId,
   ProviderMangaId,
 } from '@app/shared';
+import type * as DesignSystem from '@app/design-system';
 import { VirtualLibraryGrid } from './VirtualLibraryGrid.js';
 import type { LibraryItem } from '../types.js';
 
@@ -44,7 +45,9 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }));
 
-vi.mock('@app/design-system', () => ({
+// The selection overlay renders the real design-system Checkbox.
+vi.mock('@app/design-system', async (importOriginal) => ({
+  Checkbox: (await importOriginal<typeof DesignSystem>()).Checkbox,
   cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
 }));
 vi.mock('@/components/manga/manga-card.js', () => ({
@@ -311,5 +314,50 @@ describe('VirtualLibraryGrid', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Title 1' }));
     expect(onOpenManga).toHaveBeenCalledWith('1');
+  });
+
+  it('Given selection mode, Then each card toggles through a design-system checkbox that keeps its node across selection', () => {
+    const onOpenManga = vi.fn<(mangaId: string) => void>();
+    const onToggleSelected = vi.fn<(entryId: LibraryEntryId) => void>();
+    const items = createItems(2);
+    const grid = (selectedIds: ReadonlySet<LibraryEntryId>) =>
+      scrollContainer(
+        <VirtualLibraryGrid
+          items={items}
+          layout="list"
+          onOpenManga={onOpenManga}
+          selectionMode
+          selectedIds={selectedIds}
+          onToggleSelected={onToggleSelected}
+        />,
+      );
+
+    const { rerender } = render(grid(new Set()));
+    const box = screen.getByRole('checkbox', { name: 'Select Title 1' });
+    expect(box.tagName).toBe('BUTTON');
+    expect(box).toHaveAttribute('aria-checked', 'false');
+    expect(box).toHaveClass('size-5', 'after:-inset-3', 'text-primary-foreground');
+    expect(box.closest('label')).toHaveClass(
+      'absolute',
+      'top-2',
+      'left-2',
+      'pointer-coarse:size-11',
+    );
+
+    fireEvent.click(box);
+    expect(onToggleSelected).toHaveBeenCalledTimes(1);
+    expect(onToggleSelected).toHaveBeenCalledWith('entry-1');
+    expect(onOpenManga).not.toHaveBeenCalled();
+
+    rerender(grid(new Set(['entry-1' as LibraryEntryId])));
+    expect(screen.getByRole('checkbox', { name: 'Select Title 1' })).toBe(box);
+    expect(box).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Select Title 2' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Title 2' }));
+    expect(onToggleSelected).toHaveBeenLastCalledWith('entry-2');
   });
 });

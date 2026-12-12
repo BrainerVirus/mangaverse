@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { MigrationHistoryEntry, MigrationPreviewReport } from '@/data/migration-repository';
 import {
   Alert,
@@ -6,6 +6,7 @@ import {
   AlertTitle,
   Badge,
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -324,6 +325,7 @@ function CandidateRow({
     : searchState;
   const hasSelection = selectedId.length > 0;
   const canInclude = hasSelection || state.results.length > 0;
+  const includeId = useId();
 
   return (
     <DividedRow key={candidate.mangaId} layout="form">
@@ -332,16 +334,18 @@ function CandidateRow({
         {candidate.isDefaultProvider ? <Badge variant="secondary">default</Badge> : null}
         {candidate.isActiveProvider ? <Badge variant="secondary">active</Badge> : null}
         {blocked ? <Badge variant="destructive">blocked</Badge> : null}
-        <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            className="size-4 rounded-control border-border accent-foreground"
+        <label
+          htmlFor={includeId}
+          className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground"
+        >
+          <Checkbox
+            id={includeId}
             checked={hasSelection}
             disabled={blocked || !canInclude}
             aria-label={`Include ${candidate.canonicalTitle} in migration`}
-            onChange={(event) => {
+            onCheckedChange={(checked) => {
               const best = state.results[0];
-              if (event.target.checked && best !== undefined) {
+              if (checked === true && best !== undefined) {
                 onTargetMangaIdChange(candidate.mangaId, best.providerMangaId);
                 return;
               }
@@ -448,6 +452,7 @@ function CandidateSection({
   onClearPreview: () => void;
 }) {
   const [hideBlocked, setHideBlocked] = useState(false);
+  const hideBlockedId = useId();
 
   const blockedMangaIds = useMemo(() => {
     return new Set(
@@ -502,12 +507,14 @@ function CandidateSection({
                 Deselect all
               </Button>
               {preview !== null ? (
-                <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    className="size-4 rounded-control border-border accent-foreground"
+                <label
+                  htmlFor={hideBlockedId}
+                  className="inline-flex items-center gap-2 text-xs text-muted-foreground"
+                >
+                  <Checkbox
+                    id={hideBlockedId}
                     checked={hideBlocked}
-                    onChange={(event) => setHideBlocked(event.target.checked)}
+                    onCheckedChange={(checked) => setHideBlocked(checked === true)}
                   />
                   Hide blocked
                 </label>

@@ -164,6 +164,66 @@ describe('BulkEditBar', () => {
     expect(props.onSelectAllLoaded).toHaveBeenCalledTimes(1);
   });
 
+  it('Given a partial selection, Then select-all reads mixed and a press still selects all', async () => {
+    const user = userEvent.setup();
+    const props = renderBulk({
+      selectedEntryIds: selected.slice(0, 1),
+      visibleCount: 3,
+      loadedCount: 3,
+    });
+
+    const selectAll = screen.getByRole('checkbox', {
+      name: 'Select all loaded titles (3 of 3 matching)',
+    });
+    expect(selectAll).toHaveAttribute('aria-checked', 'mixed');
+
+    await user.click(selectAll);
+    expect(props.onSelectAllLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given every loaded title selected, Then select-all is checked and a press clears through the same handler', async () => {
+    const user = userEvent.setup();
+    const props = renderBulk({ allVisibleSelected: true });
+
+    const selectAll = screen.getByRole('checkbox', { name: /Select all loaded titles/ });
+    expect(selectAll).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(selectAll);
+    expect(props.onSelectAllLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given nothing selected, Then select-all is unchecked', () => {
+    renderBulk({ selectedEntryIds: [] });
+
+    expect(screen.getByRole('checkbox', { name: /Select all loaded titles/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
+  it('toggles category rows from the row label and sends only the checked ids', async () => {
+    const user = userEvent.setup();
+    const props = renderBulk();
+
+    await user.click(screen.getByRole('button', { name: 'Bulk categories' }));
+    const action = screen.getByRole('checkbox', { name: 'Action' });
+    const drama = screen.getByRole('checkbox', { name: 'Drama' });
+    expect(action).not.toBeChecked();
+
+    await user.click(screen.getByText('Action'));
+    await user.click(drama);
+    await user.click(drama);
+    expect(action).toBeChecked();
+    expect(drama).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Add to selected' }));
+    expect(props.onOrganize).toHaveBeenCalledWith({
+      type: 'add_entry_categories',
+      entryIds: selected,
+      categoryIds: [toCategoryId('action')],
+    });
+  });
+
   it('hands the selection to migration when the action is available', async () => {
     const user = userEvent.setup();
     const onMigrateSelected = vi.fn<() => void>();

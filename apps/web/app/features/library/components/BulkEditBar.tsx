@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   Badge,
   Button,
+  Checkbox,
+  type CheckedState,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -78,10 +80,18 @@ export function BulkEditBar({
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [categoryIds, setCategoryIds] = useState<readonly CategoryId[]>([]);
+  const selectAllId = useId();
+  const categoryIdPrefix = useId();
 
   const selectedCount = selectedEntryIds.length;
   const orderedCategories = [...categories].sort(compareLibraryCategories);
   const selectedCategoryIds = new Set(categoryIds);
+  // A partial selection reads as mixed; pressing it still runs the page's select-all toggle.
+  const selectAllState: CheckedState = allVisibleSelected
+    ? true
+    : selectedCount > 0
+      ? 'indeterminate'
+      : false;
 
   /**
    * A bulk edit is a user's save: the library's mutation reports a failure with
@@ -122,13 +132,12 @@ export function BulkEditBar({
       padding="md"
       className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
+      <label htmlFor={selectAllId} className="flex items-center gap-2 text-sm font-medium">
+        <Checkbox
+          id={selectAllId}
           aria-label={`Select all loaded titles (${loadedCount} of ${visibleCount} matching)`}
-          className="size-4 accent-foreground"
-          checked={allVisibleSelected}
-          onChange={onSelectAllLoaded}
+          checked={selectAllState}
+          onCheckedChange={onSelectAllLoaded}
         />
         Select all loaded
       </label>
@@ -272,13 +281,13 @@ export function BulkEditBar({
                   .map((category) => (
                     <label
                       key={category.id}
+                      htmlFor={`${categoryIdPrefix}-${category.id}`}
                       className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-muted/50"
                     >
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-foreground"
+                      <Checkbox
+                        id={`${categoryIdPrefix}-${category.id}`}
                         checked={selectedCategoryIds.has(category.id)}
-                        onChange={() => toggleCategory(category.id)}
+                        onCheckedChange={() => toggleCategory(category.id)}
                       />
                       {category.name}
                     </label>
