@@ -77,6 +77,9 @@ export const ToggleGroupItem = React.forwardRef<HTMLButtonElement, ToggleGroupIt
         {...(disabled !== undefined ? { disabled } : {})}
         className={cn(
           variant === undefined ? undefined : buttonVariants[variant],
+          // §2.6: a styled item marks its pressed state with the theme's edge and first elevation
+          // step. An unstyled item (the reader chrome's, on stage glass) draws its own.
+          variant === undefined ? undefined : 'data-[pressed]:edge data-[pressed]:shadow-sm',
           size === undefined ? undefined : buttonSizes[size],
           className,
         )}
