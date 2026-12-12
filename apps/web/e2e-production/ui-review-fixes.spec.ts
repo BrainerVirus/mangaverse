@@ -136,7 +136,7 @@ for (const viewport of [
     await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
 
     for (const layout of ['List', 'Compact'] as const) {
-      await page.getByRole('button', { name: layout, exact: true }).click();
+      await page.getByRole('radio', { name: layout, exact: true }).click();
       await expect(
         page.locator('[aria-label="Library titles"] [data-index]').first(),
       ).toBeVisible();

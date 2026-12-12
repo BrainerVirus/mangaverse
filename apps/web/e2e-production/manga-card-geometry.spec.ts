@@ -319,9 +319,9 @@ for (const run of RUNS) {
       await expect(page.getByText('Suggestive')).toBeVisible();
 
       for (const layout of ['Grid', 'List', 'Compact'] as const) {
-        await page.getByRole('button', { name: layout, exact: true }).click();
-        await expect(page.getByRole('button', { name: layout, exact: true })).toHaveAttribute(
-          'aria-pressed',
+        await page.getByRole('radio', { name: layout, exact: true }).click();
+        await expect(page.getByRole('radio', { name: layout, exact: true })).toHaveAttribute(
+          'aria-checked',
           'true',
         );
         await page.waitForTimeout(400);

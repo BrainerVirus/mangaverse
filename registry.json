@@ -872,7 +872,10 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      }
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
     },
     {
       "name": "theme-option",
