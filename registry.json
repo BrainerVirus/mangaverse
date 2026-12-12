@@ -998,6 +998,73 @@
         "@ui-sdk/react",
         "lucide-react"
       ]
+    },
+    {
+      "name": "checkbox",
+      "title": "Checkbox",
+      "description": "Checkbox with checked, unchecked and indeterminate states, plus a group parent.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/checkbox.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "ced55e1b",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/ced55e1b/packages/design-system/src/components/ui/checkbox.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react",
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "radio-group",
+      "title": "Radio Group",
+      "description": "Single-select radio group with roving focus and optional choice cards.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/radio-group.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "ced55e1b",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/ced55e1b/packages/design-system/src/components/ui/radio-group.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
+    },
+    {
+      "name": "textarea",
+      "title": "Textarea",
+      "description": "Multi-line text field with optional auto-resize and submit shortcuts.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/textarea.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "ced55e1b",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/ced55e1b/packages/design-system/src/components/ui/textarea.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
     }
   ]
 }
