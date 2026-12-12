@@ -1,0 +1,206 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SignInForm } from './SignInForm.js';
+
+afterEach(() => {
+  cleanup();
+});
+
+type SubmitInput = { email: string; code: string };
+
+function codeStepProps(overrides: { onSubmit?: (input: SubmitInput) => void } = {}) {
+  return {
+    isRequesting: false,
+    isSubmitting: false,
+    error: null,
+    onRequestCode: () => {},
+    onSubmit: overrides.onSubmit ?? (() => {}),
+    onEditEmail: () => {},
+  };
+}
+
+function slots(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>('[data-slot="otp-input-slot"]')];
+}
+
+describe('SignInForm', () => {
+  it('states that sign-up is not available and sends a code for the trimmed email', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
+    render(
+      <SignInForm
+        isRequesting={false}
+        isSubmitting={false}
+        codeSent={false}
+        error={null}
+        onRequestCode={onRequestCode}
+        onSubmit={() => {}}
+        onEditEmail={() => {}}
+      />,
+    );
+    expect(screen.getByText(/There is no public sign-up/)).toBeVisible();
+    const send = screen.getByRole('button', { name: 'Send code' });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' reader@test ' } });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    expect(onRequestCode).toHaveBeenCalledWith('reader@test');
+  });
+
+  it('sends only one code request for a fast double tap before the parent goes busy', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
+    const props = {
+      isSubmitting: false,
+      codeSent: false,
+      error: null,
+      onRequestCode,
+      onSubmit: () => {},
+      onEditEmail: () => {},
+    };
+    const { rerender } = render(<SignInForm {...props} isRequesting={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@test' } });
+    const send = screen.getByRole('button', { name: 'Send code' });
+
+    fireEvent.click(send);
+    fireEvent.click(send);
+    expect(onRequestCode).toHaveBeenCalledTimes(1);
+
+    rerender(<SignInForm {...props} isRequesting />);
+    rerender(<SignInForm {...props} isRequesting={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(onRequestCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for a one-time code in six slots that autofill can fill', () => {
+    const { container } = render(<SignInForm {...codeStepProps()} codeSent />);
+    const input = screen.getByLabelText('One-time code');
+
+    expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+    expect(input).toHaveAttribute('maxlength', '6');
+    expect(slots(container)).toHaveLength(6);
+  });
+
+  it('submits the code only once for a fast double tap', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(input: SubmitInput) => void>();
+    const props = codeStepProps({ onSubmit });
+    const { rerender } = render(<SignInForm {...props} codeSent />);
+    await user.click(screen.getByLabelText('One-time code'));
+    await user.paste('123456');
+    const verify = screen.getByRole('button', { name: 'Verify code' });
+
+    fireEvent.click(verify);
+    fireEvent.click(verify);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    rerender(<SignInForm {...props} codeSent isSubmitting />);
+    rerender(<SignInForm {...props} codeSent isSubmitting={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the code with neutral copy and verifies a pasted code with spacing', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(input: SubmitInput) => void>();
+    const props = codeStepProps({ onSubmit });
+    const { rerender, container } = render(<SignInForm {...props} codeSent={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' reader@test ' } });
+    rerender(<SignInForm {...props} codeSent />);
+
+    expect(screen.getByText(/If that email has an account/)).toBeVisible();
+    const verify = screen.getByRole('button', { name: 'Verify code' });
+    expect(verify).toBeDisabled();
+
+    await user.click(screen.getByLabelText('One-time code'));
+    await user.paste(' 123 456 ');
+    expect(screen.getByLabelText('One-time code')).toHaveValue('123456');
+    expect(
+      slots(container)
+        .map((slot) => slot.textContent)
+        .join(''),
+    ).toBe('123456');
+    await user.click(verify);
+
+    expect(onSubmit).toHaveBeenCalledWith({ email: 'reader@test', code: '123456' });
+  });
+
+  it('cannot verify a partial code by button or by Enter', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(input: SubmitInput) => void>();
+    render(<SignInForm {...codeStepProps({ onSubmit })} codeSent />);
+    const input = screen.getByLabelText('One-time code');
+    const verify = screen.getByRole('button', { name: 'Verify code' });
+
+    await user.type(input, '12345');
+    expect(input).toHaveValue('12345');
+    expect(verify).toBeDisabled();
+    await user.keyboard('{Enter}');
+    fireEvent.submit(input.closest('form')!);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.keyboard('6');
+    expect(verify).toBeEnabled();
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith({ email: '', code: '123456' });
+  });
+
+  it('drops letters typed into the code', async () => {
+    const user = userEvent.setup();
+    render(<SignInForm {...codeStepProps()} codeSent />);
+    const input = screen.getByLabelText('One-time code');
+
+    await user.type(input, '1a2b3c');
+    expect(input).toHaveValue('123');
+    expect(screen.getByRole('button', { name: 'Verify code' })).toBeDisabled();
+  });
+
+  it('offers resend and a different email without revealing whether the account exists', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
+    const onEditEmail = vi.fn<() => void>();
+    const props = {
+      isRequesting: false,
+      isSubmitting: false,
+      error: null,
+      onRequestCode,
+      onSubmit: () => {},
+      onEditEmail,
+    };
+    const { rerender } = render(<SignInForm {...props} codeSent={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@test' } });
+    rerender(<SignInForm {...props} codeSent />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
+    expect(onRequestCode).toHaveBeenCalledWith('reader@test');
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(onEditEmail).toHaveBeenCalled();
+  });
+
+  it('shows a validation error inline and ties it to the code field', () => {
+    render(
+      <SignInForm
+        isRequesting={false}
+        isSubmitting={false}
+        codeSent
+        error="That code is not valid or has expired. Request a new code."
+        onRequestCode={() => {}}
+        onSubmit={() => {}}
+        onEditEmail={() => {}}
+      />,
+    );
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('That code is not valid or has expired. Request a new code.');
+    expect(screen.getByLabelText('One-time code')).toHaveAttribute('aria-describedby', alert.id);
+  });
+
+  it('disables the code field while a request is in flight', () => {
+    render(<SignInForm {...codeStepProps()} isSubmitting codeSent />);
+    expect(screen.getByLabelText('One-time code')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
+  });
+});
