@@ -179,7 +179,8 @@ feature scales.
 
 The radius scale is `rounded-box`, `rounded-control`, `rounded-btn`, `rounded-badge` and
 `rounded-glass`; each theme sets its values (§2.6), and the legacy scale is 18px, 12px, pill, pill
-and 24px. Apply shape changes at the shared token or variant level, not by overriding radius at
+and 24px. `rounded-control-sm` is the small control corner (the checkbox): the theme's control
+radius capped at 6px, so a 20px box never reads as a radio. Apply shape changes at the shared token or variant level, not by overriding radius at
 individual call sites.
 
 Use Inter for UI and display, JetBrains Mono for diagnostics; the shared stylesheet bundles the

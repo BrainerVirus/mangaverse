@@ -349,7 +349,8 @@ const SUMI_GLASS = mangaTheme({
     surfaceRaised: '#fffaf3',
     ink: '#1c1916',
     muted: '#58514a',
-    edge: '#8a8075',
+    // OKLCH lightness only, down from #8a8075: 3:1 on the --muted trough (was 2.82).
+    edge: '#847a6f',
     rule: '#e3dbcd',
     track: '#e3dbcd',
     accent: '#ff5a3c',
@@ -367,7 +368,8 @@ const SUMI_GLASS = mangaTheme({
     surfaceRaised: '#262220',
     ink: '#f4eee4',
     muted: '#bfb6a9',
-    edge: '#7f776c',
+    // OKLCH lightness only, up from #7f776c: 3:1 on the --muted trough (was 2.92).
+    edge: '#837b6f',
     rule: '#36312b',
     track: '#36312b',
     accent: '#ff7a5c',
@@ -408,7 +410,8 @@ const GEKIGA = mangaTheme({
     surfaceRaised: '#222222',
     ink: '#efede8',
     muted: '#a8a39b',
-    edge: '#77736c',
+    // OKLCH lightness only, up from #77736c: 3:1 on the --muted trough (was 2.75).
+    edge: '#7f7b74',
     rule: '#33312e',
     track: '#33312e',
     accent: '#ff4040',
@@ -432,7 +435,9 @@ const SHOJO_BLOOM = mangaTheme({
     surfaceRaised: '#ffffff',
     ink: '#3b1d33',
     muted: '#74506a',
-    edge: '#b07a98',
+    // OKLCH lightness only, down from #b07a98: 3:1 on the --muted trough (was 2.56), the rail
+    // (2.83) and thick glass over black imagery (2.89).
+    edge: '#a26d8b',
     rule: '#f0d3e0',
     track: '#f4d6e3',
     accent: '#ff8fb8',
@@ -505,7 +510,9 @@ const NEON_YATAI = mangaTheme({
     surfaceRaised: '#1d1935',
     ink: '#f3f0ff',
     muted: '#a9a3c9',
-    edge: '#6a62a8',
+    // OKLCH lightness only, up from #6a62a8: 3:1 on the --muted trough (was 2.65) and thick
+    // glass over white imagery (2.74).
+    edge: '#736cb3',
     rule: '#2a2550',
     track: '#2a2550',
     accent: '#ff3ea5',
@@ -557,7 +564,9 @@ const MECHA_DRAFT = mangaTheme({
     surfaceRaised: '#182a3d',
     ink: '#e6eef5',
     muted: '#93a6b9',
-    edge: '#5a7896',
+    // OKLCH lightness only, up from #5a7896: 3:1 on the --muted trough (was 2.76) and thick
+    // glass over white imagery (2.81).
+    edge: '#61809e',
     rule: '#213449',
     track: '#213449',
     accent: '#ffb21a',
