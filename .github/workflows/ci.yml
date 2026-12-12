@@ -74,7 +74,13 @@ jobs:
 
           # --no-renames: a rename out of docs/ must show the source path too, or a moved
           # implementation file would look like documentation.
-          changed=$(git diff --name-only --no-renames "$base" HEAD)
+          # Guarded: under set -e a failing diff would exit 128 BEFORE the code=true
+          # fallback below, fail-closing the classifier instead of running full gates.
+          if ! changed=$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null); then
+            echo "git diff failed; running the full gate set."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -z "$changed" ]; then
             # An empty diff is not proof the base tree is green; run the gates so a green
             # run at this SHA cannot stand in for an untested tree (release.yml tags it).
