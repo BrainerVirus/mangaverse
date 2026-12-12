@@ -378,6 +378,95 @@ test('Given the phone tab bar, When its muted labels render in either theme, The
   await expectNavLabelContrast(page, 'dark');
 });
 
+/**
+ * The active tab is marked by shape as well as ink: its icon sits in a pill that the
+ * theme's `--edge` outlines, because the `--accent` fill alone is under 3:1 on the bar
+ * (DESIGN.md §2.6, §3.5). Measured like the muted labels: fill + tint over white and
+ * black imagery. Every tab label is at least 12px (§4: text on glass), and the pill box
+ * is the same on every tab, so marking one active never shifts its icon.
+ */
+async function expectActiveTabIndicator(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  const bar = page.locator('[data-mobile-bottom-nav][data-glass-tier="thick"]');
+  await expect(bar).toBeVisible();
+  const styles = await glassStyles(bar);
+  const active = bar.locator('nav a[aria-current="page"]');
+  await expect(active, `${theme} one active tab`).toHaveCount(1);
+
+  const measured = await bar.evaluate((element) => {
+    const nav = element.querySelector('nav')!;
+    const cells = [...nav.querySelectorAll<HTMLElement>('a, button')];
+    const activeCell = nav.querySelector<HTMLElement>('a[aria-current="page"]')!;
+    const indicator = activeCell.querySelector<HTMLElement>('[data-tab-indicator]');
+    const box = (node: Element | null) => {
+      const rect = node?.getBoundingClientRect();
+      return rect === undefined ? null : { width: rect.width, height: rect.height };
+    };
+    return {
+      labelSizes: cells.map((cell) =>
+        Number.parseFloat(getComputedStyle(cell.querySelector('span:last-child')!).fontSize),
+      ),
+      pillBoxes: cells.map((cell) => box(cell.querySelector('span[aria-hidden="true"]'))),
+      indicators: nav.querySelectorAll('[data-tab-indicator]').length,
+      label: getComputedStyle(activeCell).color,
+      icon: indicator === null ? null : getComputedStyle(indicator.querySelector('svg')!).color,
+      edge: indicator === null ? null : getComputedStyle(indicator).borderTopColor,
+      edgeWidth:
+        indicator === null ? 0 : Number.parseFloat(getComputedStyle(indicator).borderTopWidth),
+      pill: indicator === null ? null : getComputedStyle(indicator).backgroundColor,
+    };
+  });
+
+  expect(measured.indicators, `${theme} indicators`).toBe(1);
+  expect(Math.min(...measured.labelSizes), `${theme} smallest tab label`).toBeGreaterThanOrEqual(
+    12,
+  );
+  const [first, ...rest] = measured.pillBoxes;
+  for (const pill of rest) expect(pill, `${theme} pill box`).toEqual(first);
+  expect(measured.edgeWidth, `${theme} edge width`).toBeGreaterThan(0);
+
+  for (const [imagery, backdrop] of [
+    ['white', [255, 255, 255]],
+    ['black', [0, 0, 0]],
+  ] as const) {
+    const surface = over(styles.tint, over(styles.fill, backdrop));
+    const pill = over(measured.pill!, surface);
+    expect(
+      contrastRatio(channels(measured.label), surface),
+      `${theme} active label over ${imagery} imagery`,
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(over(measured.edge!, surface), surface),
+      `${theme} indicator edge over ${imagery} imagery`,
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      contrastRatio(channels(measured.icon!), pill),
+      `${theme} active icon on its pill over ${imagery} imagery`,
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
+test('Given the phone tab bar, When a tab is active, Then an edge-outlined pill marks it at 3:1 and the active label clears 4.5:1 in either theme', async ({
+  page,
+  quickOnboarding,
+}, testInfo) => {
+  await page.setViewportSize(PHONE);
+  await stubCapableHardware(page);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+
+  await expectActiveTabIndicator(page, 'light');
+  await page
+    .locator('[data-mobile-bottom-nav]')
+    .screenshot({ path: testInfo.outputPath('tab-bar-light.png') });
+
+  await useDarkTheme(page);
+  await expectActiveTabIndicator(page, 'dark');
+  await page
+    .locator('[data-mobile-bottom-nav]')
+    .screenshot({ path: testInfo.outputPath('tab-bar-dark.png') });
+});
+
 test('Given reduced transparency, When glass renders, Then every tier keeps its opaque fill and drops the layered decoration', async ({
   page,
   quickOnboarding,

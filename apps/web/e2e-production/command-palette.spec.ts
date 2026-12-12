@@ -58,6 +58,31 @@ test('Given the palette is open, When a settings shortcut runs, Then the setting
   await expect(page.getByRole('heading', { name: 'Reader settings' })).toBeVisible();
 });
 
+test('Given the palette is open, When commands match, Then the idle empty status paints no band and the results sit under the field; When nothing matches, Then the message shows', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await expect(page).toHaveURL(/\/library/);
+  const palette = await openCommandPalette(page);
+  const field = palette.getByLabel('Search commands');
+  const status = palette.getByRole('status');
+  const list = palette.getByRole('listbox', { name: 'Commands' });
+  await expect(list.getByRole('option').first()).toBeVisible();
+
+  // The status region stays mounted for announcements; idle, it must take no room
+  // (it used to paint its 64px of padding between the field and the first group).
+  await expect.poll(async () => (await status.boundingBox())?.height).toBe(0);
+  const fieldBox = await field.boundingBox();
+  const listBox = await list.boundingBox();
+  expect(fieldBox).not.toBeNull();
+  expect(listBox).not.toBeNull();
+  expect((listBox?.y ?? 0) - ((fieldBox?.y ?? 0) + (fieldBox?.height ?? 0))).toBeLessThanOrEqual(2);
+
+  await field.fill('zzzz-no-such-command');
+  await expect(status).toHaveText('No commands found.');
+  expect((await status.boundingBox())?.height ?? 0).toBeGreaterThan(40);
+});
+
 for (const overlay of [
   { name: 'sheet', trigger: 'sheet-trigger', panel: 'sheet-panel' },
   { name: 'dialog', trigger: 'dialog-trigger', panel: 'dialog-panel' },
