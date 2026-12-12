@@ -306,6 +306,10 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
+    # Firefox refuses to launch as root when $HOME (/github/home) is owned by
+    # pwuser; HOME=/root is Playwright's documented workaround for containers.
+    env:
+      HOME: /root
     strategy:
       fail-fast: false
       matrix:
