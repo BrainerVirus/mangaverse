@@ -6,6 +6,11 @@ This is the design authority for MangaVerse: tokens, composition, layout, access
 Reader; their exact type sizes and control geometry are illustrative. The running
 [`/design-system`](apps/web/app/routes/design-system.tsx) page shows what is implemented.
 
+Amended 2026-12-12 per the UX redesign proposal (owner-approved decisions O1–O8): §4 phone gutters
+and section headings, §5 motion, §6 screen classes, §7.4 field height, overlays and all-fail errors,
+§7.6 reader sheet and phone chrome. Rules marked _(additive, not yet shipped)_ name tokens or
+components that land with their implementation slice; until then, use the nearest shipped one.
+
 ## 1. Direction
 
 Adapt Apple's liquid glass to feel playful and welcoming. Warm neutrals give cover art room; one
@@ -186,6 +191,8 @@ individual call sites.
 Use Inter for UI and display, JetBrains Mono for diagnostics; the shared stylesheet bundles the
 Latin variable faces with system fallbacks. Use `tabular-nums` for progress, page/chapter counts and
 storage. Use headings with semantic levels and the shared `type-*` utility for their visual role.
+Never put a heading inside a `button`: a collapsible section uses the disclosure pattern, a heading
+wrapping its toggle (`<h2><button aria-expanded>…</button></h2>`), so heading navigation still works.
 
 | Role                      | Shipped utility / size                                                               |
 | ------------------------- | ------------------------------------------------------------------------------------ |
@@ -199,7 +206,8 @@ storage. Use headings with semantic levels and the shared `type-*` utility for t
 The root inherits browser font size; body line-height is 1.55. Keep glass text at least 12px for
 supporting copy and never lighter than regular weight. Avoid microscopic labels as a density fix.
 
-- Page padding: `px-6 py-6`, `lg:px-8 lg:py-8`; shared card interiors use `p-6`. Use `gap-4` or `gap-6`
+- Page padding: `px-4 py-4` on phones (below 600px, §6), `px-6 py-6` from 600px and
+  `lg:px-8 lg:py-8`; shared card interiors use `p-6`. Use `gap-4` or `gap-6`
   for stacks, `gap-1.5` or `gap-2` between a heading and its description.
 - Use flex/grid `gap-*`, not `space-x-*` or `space-y-*`. Set `self-start` when an inline control
   should not stretch. Use `size-*` when width and height are equal.
@@ -216,20 +224,60 @@ the shared skeleton animation is unchanged. Use GSAP through `@app/design-system
 coordinated sequences, route continuity and reader-safe imperative motion. CSS and GSAP must not
 drive the same property on the same element.
 
+| Engine                                                                  | Owns                                                                                                                                                                                                      | Rules                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSS / Tailwind, with UI SDK `data-starting-style` / `data-ending-style` | Every single-element state change (press, toggle, indicator, success check) and every popup presence: Dialog, Sheet, Select, Menu, Popover, Tooltip                                                       | One element, at most two named properties (never `transition-all`), no sequencing beyond `delay`; durations and easings come from the tokens' CSS twins.                                                       |
+| GSAP, only through `@app/design-system/motion`                          | Coordinated and measured motion: shared cover morph and bounded list/grid reflow (Flip), result-set reveal, route enter/exit, the palette, ActionBar choreography, phone drawer drag, the reader-safe set | Features call the module's helpers and hooks, never `gsap`. Plugins are registered once; the additions are Flip and CustomEase, with Draggable and InertiaPlugin loaded lazily _(additive, not yet shipped)_.  |
+| View Transitions, WAAPI, CSS `spring()`                                 | Nothing                                                                                                                                                                                                   | Unverified on the Electron and web targets. Adopting one needs a capability test with an instant fallback and an amendment to this section. Springs are expressed as cubic-bezier twins and CustomEase curves. |
+
+Each animated property on an element has one owner: CSS, GSAP or the UI SDK presence lifecycle.
+
 Reuse the shipped [durations](packages/design-system/src/motion/tokens/duration.ts):
-instant 0ms, micro 90ms, quick 140ms, standard 220ms, expressive 360ms and cinematic 520ms. Use
-shared [easings](packages/design-system/src/motion/tokens/easing.ts): `standardOut` for exits,
+instant 0ms, micro 90ms, quick 140ms, standard 220ms, expressive 360ms and cinematic 520ms, plus
+`press` 60ms for press-in _(additive, not yet shipped)_. Micro covers press release and toggles;
+quick covers hover, tooltip and menu entry, route settle and number swaps; standard covers dialog,
+sheet and popover entry, indicators, reflow and step changes; expressive covers the shared cover
+morph and a drawer settling after a throw; cinematic is for once-per-lifetime moments only. Exits
+run about 0.65× their entry (a standard 220ms entry exits in 140ms). Use shared
+[easings](packages/design-system/src/motion/tokens/easing.ts): `standardOut` for exits,
 `standardInOut` for state changes, and `emphasizedOut` (`expo.out`) for settling. Make feedback
 quick and gently damped; do not bounce touch targets away from a pointer or animate focus.
 
-- Prefer transform and opacity. Don't animate shadow, filters, blur or layout properties. A shared
-  primitive that must reflow (such as `ExpandableText`) owns its own measured transition.
+The easing tokens below are additive, not yet shipped; each has a CSS twin so CSS and GSAP feel
+identical. Once they ship, exits use `decisive` instead of `standardOut`.
+
+| Token        | GSAP                                                      | CSS twin                           | Use                                         |
+| ------------ | --------------------------------------------------------- | ---------------------------------- | ------------------------------------------- |
+| `settle`     | `expo.out` (= `emphasizedOut`)                            | `cubic-bezier(0.16, 1, 0.3, 1)`    | Arrivals, morph landing, sheet entry        |
+| `inkOut`     | `power3.out`                                              | `cubic-bezier(0.22, 1, 0.36, 1)`   | Indicators, hover, route settle             |
+| `decisive`   | `power2.in`                                               | `cubic-bezier(0.55, 0, 1, 0.45)`   | Exits                                       |
+| `stamp`      | CustomEase `M0,0 C0.3,1.4 0.6,1 1,1` (about 6% overshoot) | `cubic-bezier(0.34, 1.4, 0.64, 1)` | Small tokens only: badge, check, count chip |
+| `springSoft` | CustomEase fit of a critically damped spring              | `cubic-bezier(0.2, 0.9, 0.25, 1)`  | Drawer and Quick Look settle                |
+
+- Animate transform and opacity only. Don't animate width, height, position, shadow, filters, blur,
+  background or other layout properties; swap shadow steps instantly. The named exceptions are
+  `stroke-dashoffset` on icons of 24px or less and shared primitives that must reflow (such as
+  `ExpandableText`), which own their own measured transition. Determinate progress steps without a
+  width transition.
+- **Overshoot:** surfaces wider than 120px, buttons and cards never overshoot; badges, checks and
+  count chips may overshoot by up to 6%. **Stagger:** 30ms per item, at most 8 animated items (the
+  rest arrive with the eighth), 300ms total, and only for a new result set, never on scroll or
+  virtual recycling. **Travel:** 1–2px or scale .98 for micro feedback, 8px or scale .96–.98 for
+  presence and routes, nothing beyond 24px except the cover morph and drawers.
+- **Budget:** at most 12 elements animate at once, with one focal motion plus one companion (such
+  as a scrim) per viewport, and no more than 4ms of motion work per frame on the low-end profile.
+  Flip batches every read before any write; no layout reads or React/Zustand writes per frame.
+- Every tween is interruptible: a second input wins. Navigation, focus moves and input never wait
+  for motion, and exits overlap the next view. A dialog panel may rise 8px and scale from .97; an
+  alertdialog uses opacity only.
 - Scope `useGSAP()` or `gsap.context()` and use `contextSafe()` or a shared helper for event-created
   tweens. Register plugins once, clean up on unmount and never run GSAP during SSR.
-- Reduced motion wins if either the OS or the in-app preference requests it. Render the end state
-  immediately (a sheet still opens); no stagger, parallax, scrub or looping decoration. Reduced
+- Reduced motion wins if either the OS or the in-app preference requests it. Every motion has a
+  reduced equivalent: render the end state immediately (a sheet still opens, focus is immediate);
+  no travel, stagger, overshoot, parallax, scrub, drag inertia or looping decoration. Reduced
   transparency is independently respected; the in-app setting covers browsers without the media
   query. Full in-app settings cannot override OS reduction. Do not flash more than three times per second.
+- The reader stage never moves except through its page-layer turn; reader chrome follows §7.6.
 
 ## 6. Access, layout and platform
 
@@ -242,11 +290,20 @@ quick and gently damped; do not bounce touch targets away from a pointer or anim
 - Use `PageContainer` and `PageHeader` outside the reader. `wide` (1600px) suits grids and lists;
   `read` (768px) suits settings and forms. On desktop put actions near the title; on phones keep
   frequent actions in thumb reach. Virtualized grids keep skeleton and final geometry aligned.
-- **Phones:** touch-first bottom navigation below `md`, respecting safe-area insets. Use a sheet
-  or full-screen flow for dense controls, never hover-only actions. Tablets can use split views.
+- **Screen classes:** phone below 600px, tablet from 600px to 1099px, desktop from 1100px.
+  Landscape phones 600px or wider use the tablet class. Grid column counts read container width,
+  not the screen class.
+- **Phones:** touch-first bottom navigation below 600px, respecting safe-area insets. Use a sheet
+  or full-screen flow for dense controls, never hover-only actions.
+- **Tablets:** a 72px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
+  control opens the full navigation as an overlay sheet that never pushes content. Split views
+  (such as Settings, Extensions or a two-column detail) start at an 840px container width.
 - **Desktop:** use a persistent or collapsible rail, visible shortcut hints and a native-feeling
   command palette. Prefer hover under `(hover: hover) and (pointer: fine)` and pair it with visible
-  focus and pressed feedback. Keep the rail toggle and shortcuts usable without hover.
+  focus and pressed feedback. Keep the rail toggle and shortcuts usable without hover. Shortcut
+  hints use `Kbd` (platform-aware ⌘/Ctrl) _(additive, not yet shipped)_. From 1280px, Library,
+  Search and expanded Discover may dock Quick Look as a 360px non-modal right pane; below that it
+  opens as a sheet. Click and Enter still open the full detail route.
 - **Electron:** preserve platform window controls and their hit regions (native traffic lights on
   macOS; platform-appropriate minimize, maximize and close elsewhere). Keep draggable title-bar
   space clear of interactive controls. Use platform file dialogs and identify links leaving the app.
@@ -280,16 +337,35 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   destructive with a direct label and confirmation for data loss. The shipped default control is
   40px (`sm` 36px; 44px `lg` for touch). Use `data-icon` for button icons.
 - Use associated labels and structured fields; error text names the problem and a recovery step.
-  Align inputs and selects on the control scale. Put `TabsTrigger` in `TabsList`; group options
-  inside their select/menu group. Use segmented controls for a small set of peer choices.
+  Align inputs and selects on the control scale: text inputs, select and combobox triggers are 40px
+  on a fine pointer and at least 44px on a coarse pointer (`pointer-coarse:min-h-11`, the Button
+  mechanism). Put `TabsTrigger` in `TabsList`; group options inside their select/menu group. Use
+  segmented controls for a small set of peer choices.
 - Use dialogs for focused decisions and sheets for contextual settings or filters. Give every
   modal a title, trap focus, restore focus to its trigger, support Escape and don't surprise users
   by dismissing a destructive decision. Use the primitive's overlay and stacking behavior.
+- Dialogs take a size, not a per-callsite width _(additive, not yet shipped)_: `sm` 400px for
+  confirmations, `md` 512px (the default) for small forms, `lg` 672px and `xl` 896px for longer
+  flows. `lg` and `xl` scroll their body with a sticky header and footer; the body owns the scroll,
+  never the content panel. `DialogFooter` places Cancel at inline-start and the action at
+  inline-end; the base gap sets its spacing. Every non-destructive dialog has a close button at
+  top-end (44px on a coarse pointer) and dismisses on Escape or an outside press.
+- Below 600px, `md` and larger dialogs present as a bottom drawer _(additive, not yet shipped)_:
+  full width, up to 92svh, a drag handle and a sticky footer above the safe inset; drag-down
+  dismisses. `sm` dialogs and alertdialogs stay centred. Sheets always have a title and description and an explicitly scrolling body.
+- A destructive confirmation is an `sm` alertdialog with a title, a description and no close
+  button. Escape cancels; an outside press and drag do nothing. Focus starts on Cancel and the
+  action names verb and object ("Remove 3 titles"). While the action runs, the dialog stays open
+  with the action pending and Cancel disabled; success closes it (with Undo in a toast where the
+  data allows), failure keeps it open with an inline `Alert` and Retry. The alertdialog primitive
+  applies these defaults _(additive, not yet shipped)_.
 - Use `Alert` for warnings, `Badge` for statuses, `Separator` for dividers and the shared toast host
   for brief feedback. Empty, loading and errors use `StateFrame`: explain the next action, use
   shape-matched `Skeleton`s or progress, and make failures specific and recoverable.
 - Attribute provider results and partial failures and offer provider-level retry without replacing
-  the whole page. Use progressive disclosure in settings, identify inherited versus per-title
+  the whole page. When every Discover section of the active provider fails, show one page-level
+  `ErrorState` (provider, shared cause when the errors match, Retry all) instead of repeated section
+  errors. Use progressive disclosure in settings, identify inherited versus per-title
   settings and separate dangerous resets from ordinary controls.
 
 ### 7.6. Reader
@@ -305,9 +381,18 @@ looping animation or ScrollTrigger to the reading surface.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
+- The reader quick-settings sheet uses the stage tier (`data-glass-tone="reader"`,
+  `--stage-foreground` ink, plates), not app glass, so it does not change with the app theme. The
+  full Reader Settings page stays app-themed.
+- On phones the bottom chrome is two rows, each on a plate: a full-width progress rail with the
+  page counter, then five 44px controls (previous chapter, settings, chapter list, actions, next
+  chapter), 112px plus the safe inset. Mouse page-turn buttons stay at `md` and up.
 - Limit motion to cheap chrome show/hide, explicit feedback, settings and safe paged transitions.
   Animate only the page layer on a page turn; a second navigation cancels the tween. No page
   transition in continuous scroll. No animation may delay navigation, zoom, scroll or preloading.
+- The stage, page art, tap zones, zoom layer and insets never move except through that page-layer
+  turn. No Flip, morph or stagger on pages. Chrome buttons press with a colour change or
+  `scale .96` only, never a translate, so tap geometry never shifts; reader dialogs use opacity only.
 - Give reader errors Retry, Skip or Back as appropriate; chapter completion offers available
   chapter actions and an explicit final state, not a dead end.
 
