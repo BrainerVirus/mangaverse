@@ -19,8 +19,121 @@ permissions:
   contents: read
 
 jobs:
+  # Decides whether this run has anything to prove. Every product job is gated on it, so a
+  # docs-only change costs one tiny runner instead of a full build plus eight E2E shards.
+  # A plain git diff instead of a path-filter action: one fewer third-party action to pin,
+  # and the skip rules sit next to the comment that explains why each one is safe.
+  changes:
+    name: Classify changed paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      # "true" when at least one changed file can affect lint, build, tests or the app.
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      # Full history: the pull_request diff needs the merge base with the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Skip-eligible classes, none of which feed the build, a test, lint or the app:
+      #   docs/**   documentation, evidence screenshots, ADR probes (nothing imports them)
+      #   **/*.md   prose (specs, skills, changelog, README)
+      # DESIGN.md is the one markdown file a test reads
+      # (apps/web/app/features/theme/built-in-themes.test.ts), so an edit to it runs the
+      # full gate set. Everything else is a code change, .github/** included: a workflow
+      # edit must be exercised by the run it starts.
+      - name: Classify changed paths
+        id: classify
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if ! base=$(git merge-base "origin/$BASE_REF" HEAD 2>/dev/null); then
+              echo "No merge base with origin/$BASE_REF; running the full gate set."
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif [ -n "$BEFORE_SHA" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            base="$BEFORE_SHA"
+          else
+            echo "No comparable base commit (new or force-pushed branch); running the full gate set."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # --no-renames: a rename out of docs/ must show the source path too, or a moved
+          # implementation file would look like documentation.
+          changed=$(git diff --name-only --no-renames "$base" HEAD)
+          if [ -n "$changed" ]; then
+            echo "Changed files since $base:"
+            printf '%s\n' "$changed"
+          else
+            echo "No files changed since $base."
+          fi
+
+          code=false
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              docs/*) continue ;;
+              *.md)
+                if [ "$path" = "DESIGN.md" ]; then
+                  code=true
+                  break
+                fi
+                continue
+                ;;
+              *)
+                code=true
+                break
+                ;;
+            esac
+          done <<< "$changed"
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Product gate needed: $code"
+
+  # The one gate that still applies to a pure documentation change: oxfmt covers `docs`
+  # and every markdown file, so without this a docs-only pull request would merge with
+  # unformatted prose. It runs only when no product job does, and it is the checks job's
+  # format step alone (lint, typecheck and tests cannot be affected by docs/markdown).
+  docs-format:
+    name: Docs format
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Format check
+        run: pnpm format:check
+
   checks:
     name: Lint, Typecheck, Test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -41,6 +154,36 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The E2E job runs inside a Playwright image pinned by tag; the browsers it carries
+      # must equal the @playwright/test version resolved in the lockfile. Without this a
+      # dependency bump would silently run E2E on the previous engine revision.
+      - name: E2E container matches Playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+          lock_version=$(sed -n "s/^  '@playwright\/test@\([^']*\)':$/\1/p" pnpm-lock.yaml | head -n1)
+          image_tag=$(grep -oE '^      image: mcr\.microsoft\.com/playwright:v[0-9][0-9A-Za-z.+-]*-noble' .github/workflows/ci.yml | head -n1 | sed 's/.*:v//; s/-noble$//')
+          if [ -z "$lock_version" ] || [ -z "$image_tag" ]; then
+            echo "::error::Could not resolve the @playwright/test version or the E2E container tag."
+            exit 1
+          fi
+          if [ "$lock_version" != "$image_tag" ]; then
+            echo "::error::E2E container is v$image_tag-noble but pnpm-lock.yaml resolves @playwright/test@$lock_version. Update the container tag in this workflow."
+            exit 1
+          fi
+          echo "E2E container matches @playwright/test@$lock_version."
+
+      # Same cache shape as the build job. The sha suffix keeps every run's save distinct;
+      # the prefix restore hands back the newest cache for this lockfile, which is what
+      # makes package `test` tasks (and their jsdom setup) reusable between runs.
+      - name: Restore turbo cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       # oxlint, including the @shadcn/lint design-system plugin from .oxlintrc.json.
       - name: Lint
@@ -71,6 +214,8 @@ jobs:
 
   build:
     name: Build, Doctor, Knip
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -131,12 +276,23 @@ jobs:
 
   e2e:
     name: E2E ${{ matrix.shard }}/${{ matrix.total }}
-    needs: build
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     # Every fixture signs in through the account gate before it walks setup, which
     # adds real work to each test; 15 minutes killed fully green shards during
     # teardown after the suite itself had finished (run 48828009663).
     timeout-minutes: 30
+    # The image ships the exact Chromium, WebKit and Firefox builds this Playwright
+    # version drives, at PLAYWRIGHT_BROWSERS_PATH=/ms-playwright, so the job needs no
+    # apt install-deps and downloads no browsers: together those were ~2-3 minutes per
+    # shard plus a 214 MB re-download on every run whose lockfile hash was new.
+    # Keep the tag equal to the resolved @playwright/test version in pnpm-lock.yaml;
+    # the checks job asserts it. --ipc=host is what Playwright's own Docker guidance
+    # asks for, so Chromium's shared memory is not a 64 MB container default.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -159,22 +315,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      # The production config wires Chromium plus the WebKit (iPhone) and Firefox
-      # (desktop + phone viewport) smoke projects; a shard fails to launch a
-      # project whose browser is missing.
-      - name: Install Playwright system deps
-        run: pnpm --filter @app/web exec playwright install-deps chromium webkit firefox
-
-      - name: Install Playwright browsers
-        run: pnpm --filter @app/web exec playwright install chromium webkit firefox
-
       - name: Download web build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -195,3 +335,36 @@ jobs:
           name: e2e-${{ matrix.shard }}-results
           path: apps/web/test-results
           retention-days: 3
+
+  # One always-run job that closes the run. A docs-only push to main skips every product
+  # job, and release.yml only tags a commit with a successful run of this workflow
+  # (release.yml "No successful CI run (event push, branch main)"), so the run must still
+  # finish green without pretending anything was checked: this job reports the gate
+  # results and fails if any job that did run failed or was cancelled.
+  ci-ok:
+    name: CI gate
+    needs: [changes, docs-format, checks, build, e2e]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Report gate results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_FORMAT: ${{ needs.docs-format.result }}
+          CHECKS: ${{ needs.checks.result }}
+          BUILD: ${{ needs.build.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "changes=$CHANGES docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E (skipped = not part of this change)"
+          for result in "$DOCS_FORMAT" "$CHECKS" "$BUILD" "$E2E"; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "::error::A gate job did not pass; see the job above."
+              exit 1
+            fi
+          done
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::Change classification did not succeed."
+            exit 1
+          fi
+          echo "Gate passed: docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E"
