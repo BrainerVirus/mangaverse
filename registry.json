@@ -284,7 +284,10 @@
           "licensePath": "registry/licenses/shadcn-ui.txt"
         },
         "provenance": "shadcn"
-      }
+      },
+      "dependencies": [
+        "@ui-sdk/react"
+      ]
     },
     {
       "name": "sheet",
