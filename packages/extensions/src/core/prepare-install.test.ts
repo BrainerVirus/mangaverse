@@ -8,7 +8,7 @@ const validJson = {
   name: 'Demo Provider',
   version: '1.0.0',
   source: { url: 'https://example.com' },
-  compatibility: { platforms: ['web', 'desktop'], minAppVersion: '1.0.0', maxAppVersion: '3.0.0' },
+  compatibility: { platforms: ['web', 'desktop'], maxAppVersion: '3.0.0' },
   capabilities: { 'discovery.search': true, 'metadata.details': true },
   permissions: ['network.http'],
   languages: ['en'],
@@ -72,6 +72,32 @@ describe('prepareRegistryExtensionInstall', () => {
 });
 
 describe('policy enforcement', () => {
+  it('refuses an unsafe manifest origin before invoking transport', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const result = await prepareManualExtensionInstall('https://example.com:bad/manifest.json', {
+      fetch,
+    });
+    expect(result.ok).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a requested permission the current runtime does not support', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () =>
+        new Response(JSON.stringify({ ...validJson, permissions: ['network.websocket'] })),
+    );
+    const result = await prepareManualExtensionInstall('https://example.com/manifest.json', {
+      fetch,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        step: 'manifestInvalid',
+        lastError: { code: 'extensions.core.policy.unsupported_permission' },
+      },
+    });
+  });
+
   it('rejects when policy.runtime is not in manifest platforms', async () => {
     const fetch = vi.fn<(input: unknown, init?: unknown) => Promise<Response>>(
       async () => new Response(JSON.stringify(validJson), { status: 200 }),
@@ -87,7 +113,14 @@ describe('policy enforcement', () => {
 
   it('rejects when app version is below minAppVersion', async () => {
     const fetch = vi.fn<(input: unknown, init?: unknown) => Promise<Response>>(
-      async () => new Response(JSON.stringify(validJson), { status: 200 }),
+      async () =>
+        new Response(
+          JSON.stringify({
+            ...validJson,
+            compatibility: { ...validJson.compatibility, minAppVersion: '1.0.0' },
+          }),
+          { status: 200 },
+        ),
     );
     const policy: ExtensionInstallPolicy = { runtime: 'web', appVersion: '0.5.0' };
     const r = await prepareManualExtensionInstall('https://example.com/m.json', { fetch }, policy);
@@ -124,15 +157,22 @@ describe('policy enforcement', () => {
     expect(r.value.step).toBe('awaitingConfirmation');
   });
 
-  it('passes without policy (backward compatible)', async () => {
+  it('enforces the current app version when no policy override is passed', async () => {
     const fetch = vi.fn<(input: unknown, init?: unknown) => Promise<Response>>(
-      async () => new Response(JSON.stringify(validJson), { status: 200 }),
+      async () =>
+        new Response(
+          JSON.stringify({
+            ...validJson,
+            compatibility: { ...validJson.compatibility, minAppVersion: '1.0.0' },
+          }),
+          { status: 200 },
+        ),
     );
     const r = await prepareManualExtensionInstall('https://example.com/m.json', { fetch });
     expect(r.ok).toBe(true);
     if (!r.ok) {
       throw new Error('expected r.ok to be true');
     }
-    expect(r.value.step).toBe('awaitingConfirmation');
+    expect(r.value.lastError?.code).toBe('extensions.core.policy.app_version_too_low');
   });
 });

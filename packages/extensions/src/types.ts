@@ -17,8 +17,8 @@ export interface InstalledProviderSummary {
   /** True when the provider is a validated recipe rather than a code package. */
   readonly isRecipe: boolean;
   /**
-   * A recipe installed on the web without owner approval. Its metadata is kept
-   * and it can be enabled, but no provider call may run until approved.
+   * A recipe on the web. Its metadata is kept, but recipes are desktop-only, so
+   * no provider call may run on the web.
    */
   readonly recipeWebBlocked: boolean;
 }

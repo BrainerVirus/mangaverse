@@ -5,11 +5,10 @@ import type {
   ExtensionRegistryEntry,
   ProviderContentFlags,
 } from '@app/shared';
-import { validateRemoteManifestUrlForFetch } from '@app/extensions-sdk';
 import { listExtensionRegistries, listInstalledExtensions, upsertExtensionRegistry } from '@app/db';
 import type { AppDrizzleDb } from '@app/db';
 
-import { fetchManifestFromUrl } from './manifest-fetch.js';
+import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import type { RegistryProviderEntry } from './prepare-install.js';
 import {
@@ -17,8 +16,9 @@ import {
   prepareRegistryExtensionInstall,
 } from './prepare-install.js';
 import { confirmExtensionInstall } from './confirm-install.js';
-import { disableInstalledProvider } from './providers-ops.js';
 import type { ExtensionInstallSession } from './install-types.js';
+import type { ExtensionInstallPolicy } from './install-policy.js';
+import type { ExtensionCoreDependencies } from './confirm-install.js';
 
 export interface ExtensionRegistryImportDocument {
   readonly name: string;
@@ -192,7 +192,7 @@ function normalizeEntry(
       },
     };
   }
-  const urlCheck = validateRemoteManifestUrlForFetch(String(raw['manifestUrl']));
+  const urlCheck = validateManifestOrigin(String(raw['manifestUrl']));
   if (!urlCheck.ok) {
     return {
       warning: {
@@ -240,7 +240,7 @@ export function parseExtensionRegistryDocument(
   if (!docResult.ok) return docResult;
   const doc = docResult.value;
 
-  const registryUrlResult = validateRemoteManifestUrlForFetch(doc.registryUrl);
+  const registryUrlResult = validateManifestOrigin(doc.registryUrl);
   if (!registryUrlResult.ok) {
     return err(registryUrlResult.error);
   }
@@ -286,7 +286,7 @@ function normalizeRegistryMetadata(
     });
     return undefined;
   }
-  const urlCheck = validateRemoteManifestUrlForFetch(String(raw['registryUrl']));
+  const urlCheck = validateManifestOrigin(String(raw['registryUrl']));
   if (!urlCheck.ok) {
     warnings.push({
       code: 'extensions.core.import.bad_registry',
@@ -325,7 +325,7 @@ function normalizeProviderEntry(
       severity: 'warning',
     });
   } else {
-    const urlCheck = validateRemoteManifestUrlForFetch(String(raw['manifestUrl']));
+    const urlCheck = validateManifestOrigin(String(raw['manifestUrl']));
     if (!urlCheck.ok) {
       warnings.push({
         code: 'extensions.core.import.bad_manifest_url',
@@ -339,7 +339,7 @@ function normalizeProviderEntry(
 
   let registryUrl: string | undefined;
   if (isNonEmptyString(raw['registryUrl'])) {
-    const registryCheck = validateRemoteManifestUrlForFetch(String(raw['registryUrl']));
+    const registryCheck = validateManifestOrigin(String(raw['registryUrl']));
     if (registryCheck.ok) registryUrl = registryCheck.value;
   }
 
@@ -477,6 +477,7 @@ export async function importExtensionRegistry(
 export async function prepareExtensionImport(
   preview: ExtensionImportPreview,
   environment: ExtensionFetchEnvironment,
+  policy?: ExtensionInstallPolicy,
 ): Promise<AppResult<ExtensionListImportPreparation>> {
   if (preview.kind !== 'extension-list') {
     return err(
@@ -499,8 +500,9 @@ export async function prepareExtensionImport(
             entry.registryUrl,
             { name: entry.name, manifestUrl: entry.manifestUrl },
             environment,
+            policy,
           )
-        : await prepareManualExtensionInstall(entry.manifestUrl, environment);
+        : await prepareManualExtensionInstall(entry.manifestUrl, environment, policy);
 
     if (!prepared.ok) {
       warnings.push({
@@ -533,7 +535,7 @@ export async function prepareExtensionImport(
  */
 export async function confirmExtensionImport(
   preparation: ExtensionListImportPreparation,
-  deps: { readonly db: AppDrizzleDb },
+  deps: ExtensionCoreDependencies,
 ): Promise<AppResult<ExtensionListImportResult>> {
   try {
     for (const registry of preparation.registries) {
@@ -545,7 +547,7 @@ export async function confirmExtensionImport(
     const installed: string[] = [];
     for (const { entry, session } of preparation.sessions) {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one install at a time: each confirm writes through the normal flow and a failure becomes a warning for that entry
-      const confirmed = await confirmExtensionInstall(session, deps);
+      const confirmed = await confirmExtensionInstall(session, deps, entry.enabled);
       if (!confirmed.ok) {
         warnings.push({
           code: confirmed.error.code,
@@ -553,16 +555,6 @@ export async function confirmExtensionImport(
           severity: 'warning',
         });
         continue;
-      }
-      if (!entry.enabled && session.manifest !== undefined) {
-        const disabled = await disableInstalledProvider(session.manifest.id, deps);
-        if (!disabled.ok) {
-          warnings.push({
-            code: disabled.error.code,
-            message: `${entry.name}: ${disabled.error.message}`,
-            severity: 'warning',
-          });
-        }
       }
       installed.push(entry.name);
     }

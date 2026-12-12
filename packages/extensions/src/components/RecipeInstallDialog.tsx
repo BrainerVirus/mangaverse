@@ -28,7 +28,7 @@ export interface RecipeInstallDialogProps {
   onReviewText: (text: string) => void;
   onReviewUrl: (url: string) => void;
   onReviewFile: (file: File) => void;
-  onConfirm: (approvedForWeb: boolean) => void;
+  onConfirm: () => void;
   onCancel: () => void;
 }
 
@@ -58,6 +58,7 @@ function ReviewPanel({ review }: { review: RecipeInstallReview }) {
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <Field label="Source">{review.sourceUrl}</Field>
+        <Field label="Updates">{review.manifestUrl ?? 'Manual (paste or file)'}</Field>
         <Field label="Version">
           {review.previousVersion !== null
             ? `${review.previousVersion} → ${review.version}`
@@ -238,7 +239,6 @@ export function RecipeInstallDialog({
 }: RecipeInstallDialogProps) {
   const jsonRef = useRef<HTMLTextAreaElement | null>(null);
   const urlRef = useRef<HTMLInputElement | null>(null);
-  const approveRef = useRef<HTMLInputElement | null>(null);
 
   const isUpdate = review?.state === 'update';
 
@@ -277,19 +277,6 @@ export function RecipeInstallDialog({
             <>
               <ReviewPanel review={review} />
               <DiffPanel review={review} />
-              <label className="flex items-start gap-2 text-sm" htmlFor="recipe-approve-web">
-                <input
-                  id="recipe-approve-web"
-                  ref={approveRef}
-                  type="checkbox"
-                  defaultChecked={review.approvedForWeb}
-                  className="mt-0.5"
-                />
-                <span>
-                  Allow this recipe to run on the web. Electron runs any installed recipe; on the
-                  web an unapproved recipe stays unavailable until you allow it.
-                </span>
-              </label>
             </>
           )}
         </div>
@@ -307,11 +294,7 @@ export function RecipeInstallDialog({
               {!ready ? 'Loading…' : isLoading ? 'Reviewing…' : 'Review recipe'}
             </Button>
           ) : (
-            <Button
-              type="button"
-              onClick={() => onConfirm(approveRef.current?.checked ?? false)}
-              disabled={isLoading}
-            >
+            <Button type="button" onClick={() => onConfirm()} disabled={isLoading}>
               {isLoading ? 'Applying…' : isUpdate ? 'Apply update' : 'Confirm install'}
             </Button>
           )}

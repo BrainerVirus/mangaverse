@@ -92,7 +92,7 @@ describe('confirmExtensionInstall', () => {
     }
     expect(listed.value).toHaveLength(1);
     expect(listed.value[0]!.installedVersion).toBe('2.0.0');
-    expect(listed.value[0]!.sourceUrl).toBe(url);
+    expect(listed.value[0]!.sourceUrl).toBe(manifestV2.source.url);
     expect(listed.value[0]!.manifest.version).toBe('2.0.0');
   });
 

@@ -1,6 +1,13 @@
-import type { AppResult, ProviderContentFlags } from '@app/shared';
-import { createAppError, err, ok } from '@app/shared';
-import { validateRemoteManifestUrlForFetch } from '@app/extensions-sdk';
+import type { AppResult, ProviderContentFlags, ProviderManifest } from '@app/shared';
+import {
+  createAppError,
+  err,
+  isPlainObject,
+  ok,
+  validateProviderManifest,
+  withoutRecipeFields,
+} from '@app/shared';
+import { validateRecipeDocument } from '@app/extensions-sdk';
 import type { PlatformAdapter } from '@app/platform';
 import {
   isExtensionInstallProtocolUrl,
@@ -14,10 +21,15 @@ import {
   transitionExtensionInstall,
 } from './install-session.js';
 import type { ExtensionInstallSession, ExtensionInstallSource } from './install-types.js';
-import { fetchAndValidateManifestFromUrl } from './manifest-fetch.js';
+import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import type { ExtensionInstallPolicy } from './install-policy.js';
-import { validateManifestInstallPolicy } from './install-policy.js';
+import {
+  currentExtensionInstallPolicy,
+  validateManifestInstallPolicy,
+  validateRecipeRuntime,
+} from './install-policy.js';
+import { recipeChecksum, recipeToManifest } from './recipe-manifest.js';
 
 export interface RegistryProviderEntry {
   readonly name: string;
@@ -28,12 +40,40 @@ export interface RegistryProviderEntry {
   readonly contentFlags?: ProviderContentFlags;
 }
 
+const preparedRecipeManifests = new WeakSet<ProviderManifest>();
+
+export function isPreparedRecipeManifest(manifest: ProviderManifest): boolean {
+  return preparedRecipeManifests.has(manifest);
+}
+
+async function fetchInstallManifest(
+  manifestUrl: string,
+  environment: ExtensionFetchEnvironment,
+  policy: ExtensionInstallPolicy = currentExtensionInstallPolicy(),
+): Promise<AppResult<ProviderManifest>> {
+  const fetched = await fetchManifestFromUrl(manifestUrl, environment);
+  if (!fetched.ok) return fetched;
+  const { json } = fetched.value;
+  if (isPlainObject(json) && 'schemaVersion' in json && 'operations' in json) {
+    const runtime = validateRecipeRuntime(policy);
+    if (!runtime.ok) return runtime;
+    const parsed = validateRecipeDocument(json);
+    if (!parsed.ok) return parsed;
+    const checksum = await recipeChecksum(parsed.value);
+    const manifest = recipeToManifest(parsed.value, { checksum, manifestUrl });
+    preparedRecipeManifests.add(manifest);
+    return ok(manifest);
+  }
+  const parsed = validateProviderManifest(json);
+  return parsed.ok ? ok(withoutRecipeFields(parsed.value)) : parsed;
+}
+
 export async function prepareManualExtensionInstall(
   url: string,
   environment: ExtensionFetchEnvironment,
   policy?: ExtensionInstallPolicy,
 ): Promise<AppResult<ExtensionInstallSession>> {
-  const urlCheck = validateRemoteManifestUrlForFetch(url);
+  const urlCheck = validateManifestOrigin(url);
   if (!urlCheck.ok) return urlCheck;
 
   let session = createExtensionInstallSession();
@@ -42,7 +82,7 @@ export async function prepareManualExtensionInstall(
     url: urlCheck.value,
   });
 
-  const manifestResult = await fetchAndValidateManifestFromUrl(urlCheck.value, environment);
+  const manifestResult = await fetchInstallManifest(urlCheck.value, environment, policy);
   if (!manifestResult.ok) {
     return ok(
       transitionExtensionInstall(session, {
@@ -52,8 +92,12 @@ export async function prepareManualExtensionInstall(
     );
   }
 
-  if (policy) {
-    const policyResult = validateManifestInstallPolicy(manifestResult.value, policy);
+  {
+    const policyResult = validateManifestInstallPolicy(
+      manifestResult.value,
+      policy,
+      urlCheck.value,
+    );
     if (!policyResult.ok) {
       return ok(
         transitionExtensionInstall(session, {
@@ -81,7 +125,7 @@ export async function prepareRegistryExtensionInstall(
   environment: ExtensionFetchEnvironment,
   policy?: ExtensionInstallPolicy,
 ): Promise<AppResult<ExtensionInstallSession>> {
-  const registryUrlResult = validateRemoteManifestUrlForFetch(registryUrl);
+  const registryUrlResult = validateManifestOrigin(registryUrl);
   if (!registryUrlResult.ok) {
     return registryUrlResult;
   }
@@ -96,7 +140,7 @@ export async function prepareRegistryExtensionInstall(
     );
   }
 
-  const manifestUrlResult = validateRemoteManifestUrlForFetch(entry.manifestUrl);
+  const manifestUrlResult = validateManifestOrigin(entry.manifestUrl);
   if (!manifestUrlResult.ok) {
     return manifestUrlResult;
   }
@@ -110,7 +154,7 @@ export async function prepareRegistryExtensionInstall(
     manifestUrl: normalizedManifestUrl,
   });
 
-  const manifestResult = await fetchAndValidateManifestFromUrl(normalizedManifestUrl, environment);
+  const manifestResult = await fetchInstallManifest(normalizedManifestUrl, environment, policy);
   if (!manifestResult.ok) {
     return ok(
       transitionExtensionInstall(session, {
@@ -120,8 +164,12 @@ export async function prepareRegistryExtensionInstall(
     );
   }
 
-  if (policy) {
-    const policyResult = validateManifestInstallPolicy(manifestResult.value, policy);
+  {
+    const policyResult = validateManifestInstallPolicy(
+      manifestResult.value,
+      policy,
+      normalizedManifestUrl,
+    );
     if (!policyResult.ok) {
       return ok(
         transitionExtensionInstall(session, {
@@ -189,7 +237,7 @@ export async function prepareProtocolExtensionInstall(
     );
   }
 
-  const urlCheck = validateRemoteManifestUrlForFetch(resolved);
+  const urlCheck = validateManifestOrigin(resolved);
   if (!urlCheck.ok) {
     return ok(
       transitionExtensionInstall(createExtensionInstallSession(), {
@@ -206,7 +254,7 @@ export async function prepareProtocolExtensionInstall(
     resolvedManifestUrl: urlCheck.value,
   });
 
-  const manifestResult = await fetchAndValidateManifestFromUrl(urlCheck.value, environment);
+  const manifestResult = await fetchInstallManifest(urlCheck.value, environment, policy);
   if (!manifestResult.ok) {
     return ok(
       transitionExtensionInstall(session, {
@@ -216,8 +264,12 @@ export async function prepareProtocolExtensionInstall(
     );
   }
 
-  if (policy) {
-    const policyResult = validateManifestInstallPolicy(manifestResult.value, policy);
+  {
+    const policyResult = validateManifestInstallPolicy(
+      manifestResult.value,
+      policy,
+      urlCheck.value,
+    );
     if (!policyResult.ok) {
       return ok(
         transitionExtensionInstall(session, {

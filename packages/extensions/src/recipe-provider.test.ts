@@ -70,7 +70,7 @@ describe('createRecipeProvider', () => {
         }),
     );
     const parsed = recipe();
-    const manifest = recipeToManifest(parsed, { approvedForWeb: true, checksum: 'x' });
+    const manifest = recipeToManifest(parsed, { checksum: 'x' });
     const provider = createRecipeProvider(parsed, { manifest, fetchImpl });
     const result = await provider.search!(
       { manifest, providerId: 'comick-recipe' },
@@ -93,7 +93,7 @@ describe('createRecipeProvider', () => {
         }),
     );
     const parsed = recipe();
-    const manifest = recipeToManifest(parsed, { approvedForWeb: true, checksum: 'x' });
+    const manifest = recipeToManifest(parsed, { checksum: 'x' });
     const provider = createRecipeProvider(parsed, { manifest, fetchImpl, gate });
     await provider.search!(
       {
@@ -109,7 +109,7 @@ describe('createRecipeProvider', () => {
 
   it('isolates a malformed response: one provider marks unavailable, another keeps working', async () => {
     const parsed = recipe();
-    const manifest = recipeToManifest(parsed, { approvedForWeb: true, checksum: 'x' });
+    const manifest = recipeToManifest(parsed, { checksum: 'x' });
 
     const onFailure = vi.fn<(error: unknown) => void>();
     const broken = createRecipeProvider(parsed, {
@@ -143,7 +143,7 @@ describe('createRecipeProvider', () => {
 
   it('does not treat a transport failure as a structural recipe failure', async () => {
     const parsed = recipe();
-    const manifest = recipeToManifest(parsed, { approvedForWeb: true, checksum: 'x' });
+    const manifest = recipeToManifest(parsed, { checksum: 'x' });
     const onFailure = vi.fn<(error: unknown) => void>();
     const provider = createRecipeProvider(parsed, {
       manifest,

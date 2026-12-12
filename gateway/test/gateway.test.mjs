@@ -48,7 +48,7 @@ test("GET /health requires the configured token and reports configuration", asyn
   const body = await response.json();
   assert.equal(body.status, "ok");
   assert.equal(body.authConfigured, true);
-  assert.ok(body.allowlistedHosts >= 5);
+  assert.equal(body.allowlistedHosts, 3);
   assert.ok(body.budgetRemaining > 0);
 });
 
@@ -558,11 +558,12 @@ test("log events carry the host and status, never the URL or token", async () =>
   assert.ok(harness.logs.some((event) => event.host === "api.mangadex.org"));
 });
 
-test("comick hosts are allowlisted too", async () => {
+test("community recipe hosts are refused without an upstream request", async () => {
   const harness = await createHarness({ handler: () => jsonResponse({ data: [] }) });
   const response = await harness.gateway.handle(targetRequest(COMICK, harness.token));
-  assert.equal(response.status, 200);
-  assert.equal(upstreamCalls(harness.calls, "api.comick.dev").length, 1);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "not_allowlisted");
+  assert.equal(upstreamCalls(harness.calls, "api.comick.dev").length, 0);
 });
 
 // Edge-case hunt (#500): free-tier quotas and failure diagnostics.

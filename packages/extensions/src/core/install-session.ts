@@ -1,5 +1,6 @@
 import type { ExtensionInstallWarning, ProviderManifest } from '@app/shared';
 import { providerNetworkDomains } from '@app/shared';
+import { canonicalDocumentJson } from './recipe-manifest.js';
 
 import type {
   ExtensionInstallAction,
@@ -10,6 +11,14 @@ import type {
 
 export function createExtensionInstallSession(): ExtensionInstallSession {
   return { step: 'idle', warnings: [] };
+}
+
+const reviewedManifests = new WeakMap<ExtensionInstallSession, string>();
+
+export function matchesReviewedManifest(session: ExtensionInstallSession): boolean {
+  return (
+    reviewedManifests.get(session) === canonicalDocumentJson([session.manifest, session.source])
+  );
 }
 
 function mergeWarnings(
@@ -56,7 +65,7 @@ export function transitionExtensionInstall(
       };
     case 'manifestFetched': {
       const { lastError, manifestFetchUrl, ...rest } = session;
-      return {
+      const reviewed: ExtensionInstallSession = {
         ...rest,
         step: 'awaitingConfirmation',
         manifest: action.manifest,
@@ -64,6 +73,8 @@ export function transitionExtensionInstall(
         source: action.source,
         warnings: mergeWarnings(session.warnings, action.preview.warnings),
       };
+      reviewedManifests.set(reviewed, canonicalDocumentJson([action.manifest, action.source]));
+      return reviewed;
     }
     case 'manifestRejected':
       return {
@@ -118,22 +129,13 @@ export function buildInstallPreview(
     }
   }
 
-  const manifestUrl =
-    source.kind === 'manual'
-      ? source.manifestUrl
-      : source.kind === 'registry'
-        ? source.manifestUrl
-        : source.manifestUrl;
-
   return {
     providerName: manifest.name,
     providerId: manifest.id,
     version: manifest.version,
     ...(manifest.source.publisher !== undefined ? { publisher: manifest.source.publisher } : {}),
     sourceUrl: manifest.source.url,
-    ...(manifest.source.manifestUrl !== undefined
-      ? { manifestUrl: manifest.source.manifestUrl }
-      : { manifestUrl }),
+    manifestUrl: source.manifestUrl,
     domains: providerNetworkDomains(manifest),
     platforms: manifest.compatibility.platforms,
     capabilities: manifest.capabilities,

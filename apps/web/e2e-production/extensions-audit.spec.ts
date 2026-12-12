@@ -17,7 +17,9 @@ const richManifest = {
   },
   compatibility: { platforms: ['web'] },
   capabilities: { 'discovery.search': true, 'metadata.details': true, 'metadata.chapters': true },
-  permissions: ['network.http', 'storage.local', 'storage.read', 'storage.write'],
+  // Only the reviewed local permissions: the install policy refuses any other grant
+  // before the preview renders, and this fixture exercises preview layout, not scopes.
+  permissions: ['network.http', 'storage.local'],
   languages: ['en', 'ja'],
   contentFlags: { nsfw: true, suggestive: true, violence: true },
 };

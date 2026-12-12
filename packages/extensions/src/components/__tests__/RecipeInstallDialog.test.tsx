@@ -21,7 +21,7 @@ const REVIEW: RecipeInstallReview = {
   languages: ['en'],
   contentFlags: { nsfw: false, suggestive: true, violence: false },
   capabilities: ['search'],
-  approvedForWeb: false,
+  manifestUrl: null,
   update: null,
 };
 
@@ -95,13 +95,13 @@ describe('RecipeInstallDialog', () => {
     expect(screen.getByRole('button', { name: 'Confirm install' })).toBeEnabled();
   });
 
-  it('Given confirmation, When web access is allowed, Then confirm carries the approval', async () => {
+  it('confirms a reviewed recipe without offering or sending web approval', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn<() => void>();
     renderDialog({ review: REVIEW, onConfirm });
-    await user.click(screen.getByLabelText(/Allow this recipe to run on the web/));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm install' }));
-    expect(onConfirm).toHaveBeenCalledWith(true);
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('Given an invalid recipe, Then the path-specific error shows and nothing is confirmable', () => {
@@ -118,8 +118,8 @@ describe('RecipeInstallDialog', () => {
     expect(screen.getByRole('button', { name: 'Apply update' })).toBeEnabled();
   });
 
-  it('Given an already approved recipe, Then an update review keeps the web approval ticked', () => {
-    renderDialog({ review: { ...UPDATE, approvedForWeb: true } });
-    expect(screen.getByLabelText(/Allow this recipe to run on the web/)).toBeChecked();
+  it('shows the URL to be used for future updates during review', () => {
+    renderDialog({ review: { ...UPDATE, manifestUrl: 'https://example.org/recipe.json' } });
+    expect(screen.getByText('https://example.org/recipe.json')).toBeVisible();
   });
 });

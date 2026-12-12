@@ -1,15 +1,51 @@
 import type { AppResult, ProviderManifest } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
+import type { DesktopPlatformBridge } from '@app/platform';
+import { validateManifestOrigin } from './manifest-fetch.js';
 
 export interface ExtensionInstallPolicy {
   readonly runtime: 'web' | 'desktop' | 'mobile';
   readonly appVersion?: string;
 }
 
+export function currentExtensionInstallPolicy(): ExtensionInstallPolicy {
+  const bridge = (globalThis as { mangaversePlatform?: DesktopPlatformBridge }).mangaversePlatform;
+  const desktop = typeof bridge?.getCapabilities === 'function';
+  return {
+    runtime: desktop ? 'desktop' : 'web',
+    appVersion: desktop ? '0.0.3' : '0.0.1',
+  };
+}
+
+export function validateRecipeRuntime(policy: ExtensionInstallPolicy): AppResult<void> {
+  if (policy.runtime === 'desktop') return ok(undefined);
+  return err(
+    createAppError({
+      code: 'extensions.core.policy.recipe_desktop_only',
+      message: 'Community recipes can only be installed and run in the desktop app.',
+    }),
+  );
+}
+
+const LOCAL_PERMISSIONS: ReadonlySet<string> = new Set(['network.http', 'storage.local']);
+
 export function validateManifestInstallPolicy(
   manifest: ProviderManifest,
-  policy: ExtensionInstallPolicy,
+  policy: ExtensionInstallPolicy = currentExtensionInstallPolicy(),
+  manifestUrl?: string,
 ): AppResult<void> {
+  if (manifest.recipe !== undefined) {
+    const runtime = validateRecipeRuntime(policy);
+    if (!runtime.ok) return runtime;
+    if (String(manifest.id) === 'mangadex') {
+      return err(
+        createAppError({
+          code: 'extensions.recipe.install.id_conflict',
+          message: 'A bundled provider already uses this recipe ID.',
+        }),
+      );
+    }
+  }
   if (!manifest.compatibility.platforms.includes(policy.runtime)) {
     return err(
       createAppError({
@@ -17,6 +53,21 @@ export function validateManifestInstallPolicy(
         message: `Extension does not support '${policy.runtime}' platform. Supported platforms: ${manifest.compatibility.platforms.join(', ')}.`,
       }),
     );
+  }
+
+  for (const permission of manifest.permissions) {
+    if (!LOCAL_PERMISSIONS.has(permission)) {
+      return err(
+        createAppError({
+          code: 'extensions.core.policy.unsupported_permission',
+          message: `Extension requests an unsupported permission: ${permission}.`,
+        }),
+      );
+    }
+  }
+  if (manifestUrl !== undefined) {
+    const origin = validateManifestOrigin(manifestUrl);
+    if (!origin.ok) return origin;
   }
 
   if (policy.appVersion !== undefined) {
@@ -69,17 +120,13 @@ export function validateManifestInstallPolicy(
         );
       }
     }
-  } else if (manifest.compatibility.minAppVersion !== undefined) {
-    if (parseVersion(manifest.compatibility.minAppVersion) === undefined) {
-      return err(
-        createAppError({
-          code: 'extensions.core.policy.invalid_version',
-          message: 'Compatibility version must use numeric dot-separated segments.',
-        }),
-      );
-    }
-  } else if (manifest.compatibility.maxAppVersion !== undefined) {
-    if (parseVersion(manifest.compatibility.maxAppVersion) === undefined) {
+  } else {
+    const { minAppVersion, maxAppVersion } = manifest.compatibility;
+    if (
+      [minAppVersion, maxAppVersion].some(
+        (version) => version !== undefined && parseVersion(version) === undefined,
+      )
+    ) {
       return err(
         createAppError({
           code: 'extensions.core.policy.invalid_version',
@@ -94,7 +141,8 @@ export function validateManifestInstallPolicy(
 
 function parseVersion(version: string): readonly number[] | undefined {
   if (!/^\d+(?:\.\d+)*$/.test(version)) return undefined;
-  return version.split('.').map((part) => Number(part));
+  const parts = version.split('.').map(Number);
+  return parts.every(Number.isSafeInteger) ? parts : undefined;
 }
 
 function compareVersions(a: readonly number[], b: readonly number[]): number {

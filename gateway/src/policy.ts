@@ -107,7 +107,7 @@ export type TargetUrlResult =
 
 /**
  * Parse one target URL. HTTPS only: the gateway must not proxy cleartext, and
- * every approved recipe uses HTTPS. A URL may not carry credentials, and its
+ * every allowed provider host uses HTTPS. A URL may not carry credentials, and its
  * literal host may not be a private/loopback/link-local address or `localhost`.
  */
 export function parseTargetUrl(raw: string): TargetUrlResult {

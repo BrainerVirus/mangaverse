@@ -89,6 +89,42 @@ describe('ProviderDetailPage uninstall confirmation', () => {
   });
 });
 
+describe('ProviderDetailPage recipe policy', () => {
+  it('shows recipes as desktop-only instead of a legacy web approval', () => {
+    const recipeManifest: ProviderManifest = {
+      ...manifest,
+      id: toProviderId('audit-recipe'),
+      recipe: { schemaVersion: 1, id: 'audit-recipe' },
+      approvedForWeb: true,
+    };
+    const recipeData: ProviderDetailData = {
+      ...data,
+      provider: {
+        ...data.provider,
+        id: toExtensionInstallId('audit-recipe'),
+        manifest: recipeManifest,
+        sourceUrl: 'https://example.com/recipe',
+      },
+    };
+
+    render(
+      <ProviderDetailPage
+        providerId="audit-recipe"
+        data={recipeData}
+        isLoading={false}
+        isError={false}
+        onToggleEnabled={vi.fn<(enabled: boolean) => void>()}
+        onSaveSettings={() => {}}
+        onRemove={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('Desktop app only')).toBeInTheDocument();
+    expect(screen.queryByText('Web approved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Yes')).not.toBeInTheDocument();
+  });
+});
+
 const activity: NonNullable<Parameters<typeof ProviderDetailPage>[0]['activity']> = {
   logs: [
     {

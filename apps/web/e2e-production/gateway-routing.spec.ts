@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   devices,
   expect,
+  type Locator,
   type Page,
   type PlaywrightWorkerArgs,
   type Route,
@@ -17,10 +18,10 @@ import {
 } from './helpers.js';
 
 /**
- * Web gateway routing (spec W4/W5): local data → direct → gateway. A recipe the
- * owner approved for the web falls back to the gateway when the browser cannot
- * make the direct request, as does bundled MangaDex on an HTTP 403. An
- * unapproved recipe or a signed-out session never reaches the gateway.
+ * Web gateway routing (spec W4/W5): local data → direct → gateway. Bundled
+ * MangaDex falls back to the gateway when the browser gets an HTTP 403. A
+ * community recipe is desktop-only, so on the web it is refused before install
+ * and never reaches the gateway; nor does a signed-out session.
  *
  * The build is compiled with GATEWAY_URL=http://gateway.e2e.test (the production
  * Playwright config), and this spec answers that host with a stub, exactly like
@@ -259,18 +260,14 @@ async function blockDirectComick(page: Page): Promise<void> {
   );
 }
 
-async function installRecipe(page: Page, approveForWeb: boolean): Promise<void> {
+/** Opens the recipe install dialog and submits the Comick document for review. */
+async function reviewRecipe(page: Page): Promise<Locator> {
   await page.goto('/extensions?recipe=1');
-  const dialog = page.getByRole('dialog', { name: /Install recipe|Review recipe update/ });
+  const dialog = page.getByRole('dialog', { name: 'Install recipe' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.getByLabel('Recipe JSON').fill(recipeDocument());
   await dialog.getByRole('button', { name: 'Review recipe' }).click();
-  await expect(dialog.getByTestId('recipe-review')).toBeVisible({ timeout: 20_000 });
-  const approval = dialog.getByLabel(/Allow this recipe to run on the web/);
-  if (approveForWeb) await approval.check();
-  else await approval.uncheck();
-  await dialog.getByRole('button', { name: 'Confirm install' }).click();
-  await expect(dialog).not.toBeVisible({ timeout: 20_000 });
+  return dialog;
 }
 
 /**
@@ -429,49 +426,33 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
   });
 });
 
-for (const expired of [false, true]) {
-  test(`Given an approved recipe and a ${expired ? 'signed-in but expired' : 'fresh signed-in'} Worker-host session, When the direct request is blocked, Then the gateway serves search with a fresh token`, async ({
-    page,
-    noServiceWorker,
-    mockMangaDex,
-  }) => {
-    const refreshes = await fakeSupabase(page, expired);
-    const gateway = await stubGateway(page);
-    await blockDirectComick(page);
-    const consoleMessages: string[] = [];
-    page.on('console', (message) => consoleMessages.push(message.text()));
+test('Given a signed-in web session, When a community recipe is reviewed, Then the policy refuses it as desktop-only and the gateway is never called', async ({
+  page,
+  localQuickOnboarding,
+  mockMangaDex,
+}) => {
+  const gateway = await stubGateway(page);
+  await blockDirectComick(page);
 
-    // The gate only exposes the app after sign-in, so sign in first, finish
-    // setup, then install the recipe in the same document.
-    await signIn(page);
-    await finishOnboarding(page);
-    if (expired) expect(refreshes[0]).toBe('e2e-refresh');
-    else expect(refreshes).toEqual([]);
-    await installRecipe(page, true);
-    await expectWorkerHost(page);
+  // The shared fixture signed in and finished setup before the page ran.
+  const dialog = await reviewRecipe(page);
 
-    // Stay in this document so application boot cannot refresh the session.
-    await page.getByRole('link', { name: 'Search', exact: true }).click();
-    await page.getByRole('searchbox', { name: 'Search manga' }).fill('solo');
+  await expect(
+    dialog.getByText('Community recipes can only be installed and run in the desktop app.'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
 
-    await expect
-      .poll(() => gateway.find((call) => call.target?.includes('/v1.0/search'))?.authorization, {
-        timeout: 10_000,
-      })
-      .toBe(`Bearer ${expired ? 'e2e-access-2' : 'e2e-access'}`);
-    await expect(page.getByRole('button', { name: 'Solo Leveling' }).first()).toBeVisible({
-      timeout: 30_000,
-    });
-    expect(refreshes).toEqual(expired ? ['e2e-refresh', 'e2e-refresh-1'] : []);
-    const rendererStorage = await page.evaluate(() =>
-      JSON.stringify([localStorage, sessionStorage]),
-    );
-    for (const marker of ['e2e-access', 'e2e-refresh']) {
-      expect(rendererStorage).not.toContain(marker);
-      expect(JSON.stringify(consoleMessages)).not.toContain(marker);
-    }
+  // Nothing was installed: the recipe owns no provider, so no Comick search can
+  // run and no request may reach the gateway.
+  await expect(page.getByText('Comick (recipe)')).toHaveCount(0);
+  await search(page, 'solo');
+  await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0, {
+    timeout: 20_000,
   });
-}
+  expect(gateway).toHaveLength(0);
+});
 
 test('Given a signed-out session, When a provider search deep link opens, Then the gate keeps the landing and the gateway is never called', async ({
   page,
@@ -800,22 +781,4 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await browser.close();
     }
   });
-});
-
-test('Given an unapproved recipe and a signed-in session, When the direct request is blocked, Then the gateway is never called', async ({
-  page,
-  localQuickOnboarding,
-  mockMangaDex,
-}) => {
-  const gateway = await stubGateway(page);
-  await blockDirectComick(page);
-
-  // The shared fixture signed in and finished setup before the page ran.
-  await installRecipe(page, false);
-  await search(page, 'solo');
-
-  await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0, {
-    timeout: 20_000,
-  });
-  expect(gateway).toHaveLength(0);
 });

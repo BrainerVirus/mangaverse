@@ -76,12 +76,12 @@ describe('fetchExtensionsPage', () => {
     expect(page.registries).toEqual([]);
   });
 
-  it('marks an unapproved recipe unavailable on the web but keeps its metadata', async () => {
+  it('marks a recipe unavailable on the web and available on desktop', async () => {
     const { db } = await createSqlJsHarness();
     const manifest = {
       ...demoInstallMetadata().manifest,
       recipe: { schemaVersion: 1, id: 'demo-recipe' },
-      approvedForWeb: false,
+      approvedForWeb: true,
     };
     await upsertInstalledExtension(
       db,

@@ -53,8 +53,7 @@ import { isSafeExternalUrl } from './url-protocol.js';
  * sees the last snapshot the app synced.
  */
 const providerDomainsByProvider = new Map<string, readonly string[]>();
-/** Providers the owner approved to run on the web; only these may use the gateway. */
-const approvedForWebProviders = new Set<string>();
+const BUNDLED_GATEWAY_PROVIDER = 'mangadex';
 
 /** A gateway request's config with the session token it sends. */
 interface GatewayAccess {
@@ -162,18 +161,14 @@ function isProviderHostAllowed(providerId: string, url: string): boolean {
 
 function replaceProviderDomains(providers: readonly ProviderNetworkRegistration[]): void {
   const next = new Map<string, readonly string[]>();
-  const approved = new Set<string>();
   for (const registration of providers) {
     const providerId = normalizeProviderId(registration.providerId);
     next.set(providerId, normalizeProviderDomains(registration.domains));
-    if (registration.approvedForWeb === true) approved.add(providerId);
   }
   providerDomainsByProvider.clear();
   for (const [providerId, domains] of next) {
     providerDomainsByProvider.set(providerId, domains);
   }
-  approvedForWebProviders.clear();
-  for (const providerId of approved) approvedForWebProviders.add(providerId);
 }
 
 function deriveWebEnvironment(): WebPlatformEnvironment {
@@ -292,7 +287,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   const gatewayConfigFor = (providerId: string): WebGatewayConfig | undefined => {
     const config = env.gateway;
     if (config === undefined || config.url.trim().length === 0) return undefined;
-    if (!approvedForWebProviders.has(normalizeProviderId(providerId))) return undefined;
+    if (
+      !providerDomainsByProvider.has(BUNDLED_GATEWAY_PROVIDER) ||
+      normalizeProviderId(providerId) !== BUNDLED_GATEWAY_PROVIDER
+    )
+      return undefined;
     return config;
   };
 
@@ -709,14 +708,14 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             reason: 'redirected-host',
           });
           // A redirect the browser hides cannot be checked, but the gateway sees
-          // and validates it: an approved recipe may still load through there.
+          // and validates it: the bundled MangaDex provider may still load through there.
           const access = refused.url === undefined ? await gatewayAccess(gateway) : undefined;
           if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         if (result === undefined) {
-          // A CORS or network failure looks the same as "no bytes"; only an
-          // approved recipe with a session token may fall back to the gateway.
+          // A CORS or network failure looks the same as "no bytes"; only the
+          // bundled MangaDex provider with a session token may fall back to the gateway.
           const access = await gatewayAccess(gateway);
           if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
         }
@@ -776,16 +775,15 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
 
     providerNetwork: {
       // The browser has no main process: the page's own fetch is the transport,
-      // but the manifest domain table still gates every provider request. An
-      // owner-approved recipe with a session token may retry through the gateway
-      // when the direct CORS request cannot work (spec W4).
+      // but the manifest domain table still gates every provider request. The
+      // bundled MangaDex provider with a session token may retry through the
+      // gateway when the direct CORS request cannot work (spec W4).
       replaceProviders: async (providers: readonly ProviderNetworkRegistration[]) => {
         replaceProviderDomains(providers);
         return ok(undefined);
       },
       revokeProvider: async (providerId: string) => {
         providerDomainsByProvider.delete(normalizeProviderId(providerId));
-        approvedForWebProviders.delete(normalizeProviderId(providerId));
         return ok(undefined);
       },
       nextRevision: async () => ok(Date.now()),
@@ -800,7 +798,10 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           });
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        const gateway = gatewayConfigFor(input.providerId);
+        const gateway =
+          (input.method === undefined || input.method === 'GET') && input.body === undefined
+            ? gatewayConfigFor(input.providerId)
+            : undefined;
         if (gateway?.preferGateway === true) {
           const access = await gatewayAccess(gateway);
           const viaGateway =
@@ -838,8 +839,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         );
         clearTimeout(timer);
         if (!direct.ok) {
-          // A CORS or network failure rejects; only an approved recipe may retry
-          // through the gateway, and only while the user holds a token. A direct
+          // A CORS or network failure rejects; only the bundled MangaDex provider
+          // may retry through the gateway, and only while the user holds a token. A direct
           // timeout is not retried: it already spent the caller's budget.
           const access = controller.signal.aborted ? undefined : await gatewayAccess(gateway);
           if (access !== undefined) return providerRequestThroughGateway(input, access);

@@ -102,6 +102,7 @@ export {
 export type { RecipeUpdateDiff } from './recipe-manifest.js';
 export {
   confirmRecipeInstall,
+  checkInstalledRecipe,
   installedRecipe,
   prepareRecipeInstall,
   prepareRecipeInstallFromUrl,
