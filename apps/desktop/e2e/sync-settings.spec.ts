@@ -245,15 +245,15 @@ test('Given a signed-out device, When Settings → Sync signs in and uploads, Th
   expect(stub.requests).toContain('POST /rest/v1/rpc/push');
   expect(stub.requests).toContain('POST /rest/v1/rpc/pull');
 
-  // The token is in the host's sync_state; the renderer's web storage never saw it.
+  // Neither SQLite nor renderer storage gets a credential, even without a keychain.
   const { DatabaseSync } = await import('node:sqlite');
   const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const authRows = database
-    .prepare("SELECT value_json FROM sync_state WHERE key = 'auth'")
-    .all() as { value_json: string }[];
+  const authRows = database.prepare('SELECT value_json FROM sync_state').all() as {
+    value_json: string;
+  }[];
   database.close();
-  expect(authRows).toHaveLength(1);
-  expect(JSON.parse(authRows[0]!.value_json).accessToken).toBe(ACCESS_TOKEN);
+  expect(authRows.length).toBeGreaterThan(0);
+  expect(JSON.stringify(authRows)).not.toMatch(/e2e-host-(access|refresh)-token/);
   const rendererStorage = await page.evaluate(() => ({
     local: JSON.stringify(localStorage),
     session: JSON.stringify(sessionStorage),

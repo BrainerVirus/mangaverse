@@ -1,6 +1,11 @@
 // The data host's utility process: owns the native SQLite file and serves the ports main
 // attaches. Started by main with MANGAVERSE_DATA_HOST_DB naming the database file.
-import { createDataHost, resolveSyncServiceConfig } from '@app/db/host';
+import {
+  createDataHost,
+  resolveSyncServiceConfig,
+  refreshAuthSession,
+  type AuthSessionStore,
+} from '@app/db/host';
 import { z } from 'zod';
 
 const databasePath = process.env.MANGAVERSE_DATA_HOST_DB;
@@ -45,14 +50,57 @@ const syncService = resolveSyncServiceConfig(
   runtimeOverride ?? { SUPABASE_URL: buildUrl, SUPABASE_ANON_KEY: buildAnonKey },
 );
 
-const host = createDataHost({ databasePath, syncService });
+const replies = new Map<string, (value: string | null) => void>();
+const vaultResult = z.object({
+  type: z.literal('auth-result'),
+  request: z.string(),
+  value: z.string().nullable(),
+});
+function vault(action: 'read' | 'save' | 'clear', subject: string, slot: string, value?: string) {
+  if (!syncService) return Promise.resolve(null);
+  const request = crypto.randomUUID();
+  return new Promise<string | null>((resolve) => {
+    replies.set(request, resolve);
+    process.parentPort.postMessage({
+      type: 'auth-vault',
+      request,
+      action,
+      subject,
+      slot,
+      value,
+      project: syncService.url,
+    });
+  });
+}
+const authStore: AuthSessionStore = {
+  kind: 'desktop',
+  read: (subject, id) => vault('read', subject, id),
+  save: async (subject, id, value) => (await vault('save', subject, id, value)) === 'saved',
+  clear: async (subject, id) => {
+    await vault('clear', subject, id);
+  },
+  async refresh(session) {
+    const refreshToken =
+      session.refreshToken || (session.slot && (await vault('read', session.userId, session.slot)));
+    if (!refreshToken || !syncService)
+      return { ok: false, code: 'session-expired', message: 'Sign in again.' };
+    return refreshAuthSession(syncService, { ...session, refreshToken });
+  },
+};
+const host = createDataHost({ databasePath, syncService, authStore });
 const parentMessage = z.object({ type: z.literal('attach') });
 
 process.parentPort.on('message', (event) => {
+  const reply = vaultResult.safeParse(event.data);
+  if (reply.success) {
+    replies.get(reply.data.request)?.(reply.data.value);
+    replies.delete(reply.data.request);
+    return;
+  }
   const [port] = event.ports;
   if (!parentMessage.safeParse(event.data).success || port === undefined) return;
   host.attach({
-    postMessage: (reply) => port.postMessage(reply),
+    postMessage: (answer) => port.postMessage(answer),
     onMessage: (listener) => {
       port.on('message', (message) => listener(message.data));
       port.start();

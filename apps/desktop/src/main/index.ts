@@ -18,6 +18,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { hidesApplicationMenu } from './application-menu.js';
+import { createAuthVault } from './auth-vault.js';
 import {
   detectElectronCapabilities,
   isSafeExternalUrl,
@@ -206,6 +207,7 @@ if (!app.isPackaged) {
  */
 function startDataHost(isTrustedFrame: ReturnType<typeof createTrustedFrameCheck>) {
   const databasePath = join(app.getPath('userData'), 'mangaverse.sqlite');
+  const vault = createAuthVault(app.getPath('userData'), safeStorage);
   const supervisor = superviseDataHost({
     fork: () => {
       const child = utilityProcess.fork(
@@ -220,6 +222,9 @@ function startDataHost(isTrustedFrame: ReturnType<typeof createTrustedFrameCheck
             MANGAVERSE_MIGRATIONS_FOLDER: join(__dirname, 'migrations'),
           },
         },
+      );
+      child.on('message', (message: unknown) =>
+        vault(message, (reply) => child.postMessage(reply)),
       );
       return {
         get pid() {
