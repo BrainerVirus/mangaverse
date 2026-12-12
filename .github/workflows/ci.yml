@@ -67,9 +67,11 @@ jobs:
           # a fallback branch never leaves the output undefined. An empty body means "no
           # trustworthy diff", which scripts/e2e-affected.mjs reads as full.
           emit_files() {
-            echo 'files<<CHANGED_FILES_EOF'
-            [ -z "$1" ] || printf '%s\n' "$1"
-            echo 'CHANGED_FILES_EOF'
+            {
+              echo 'files<<CHANGED_FILES_EOF'
+              [ -z "$1" ] || printf '%s\n' "$1"
+              echo 'CHANGED_FILES_EOF'
+            } >> "$GITHUB_OUTPUT"
           }
 
           if [ "$EVENT_NAME" = "pull_request" ]; then
