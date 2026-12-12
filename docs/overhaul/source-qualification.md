@@ -125,17 +125,17 @@ Two English-only sources are controls, not five-source entries: MangaPill (HTML,
   lists the newest item as Episode 39 with a stable `guid`/`link`, `<language>` and `ttl 86400`. V: the
   French episode page
   loads `0_sources/ep39_The-Tavern/low-res/fr_..._E39P00..P12.jpg`, while English uses `en_...`; the same
-  episode slug exists under every language prefix. This is the only permission-clear source in the set.
+  episode slug is used across language prefixes where the episode is translated (coverage varies; see below). This is the only permission-clear source in the set.
 - **Permission.** `clear` (CC BY 4.0). Attribution and a link are owed; the licence does not require
   asking, but a courtesy confirmation to the creator is cheap and reduces ambiguity.
 - **Language semantics.** 70 site prefixes, coverage per episode varies (some 0%). Prefixes are site
-  codes, not BCP-47 (`cn`, `br`, `gb`, `kr`, `jp`, ...), so an alias map is required. The episode number
-  and slug (`ep39_The-Tavern`) are shared across languages; the language selects a translated page set
+  codes, not BCP-47 (`cn`, `br`, `gb`, `kr`, `ja`, ...), so an alias map is required. The episode number
+  and slug (`ep39_The-Tavern`) are shared across languages where a translation exists; the language selects that translated page set
   with stable page numbers (`P00`..). Original language is English.
 - **Acquisition.** Static HTML GET, optional RSS/XML.
 - **Host tools.** T2 CSS selection and the alias map; T4a GET; no tokens, cookies or headers. XML is not a
   supported response format, so the recipe must read the HTML index/episode pages or v2 must add XML.
-- **Platform fit.** D and W after S14a. Best GET-only web candidate: static files, no auth, no state, no
+- **Platform fit.** D now (v1 GET recipe on desktop); W after S14a. Best GET-only web candidate: static files, no auth, no state, no
   custom headers. No search and no pagination (all episodes on one index).
 - **Blockers.** Attribution surface (design); 70-code alias map; RSS is XML and therefore out of contract;
   no search. CC BY covers the works, not the Pepper&Carrot name as a trademark.
