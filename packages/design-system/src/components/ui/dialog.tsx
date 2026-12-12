@@ -217,6 +217,21 @@ const Dialog = BehaviorDialog;
 /** The opening button; use `render` to compose it with the design-system Button. */
 const DialogTrigger = BehaviorDialogTrigger;
 
+/**
+ * DESIGN.md §2.6 — the theme's texture as a band across the overlay's top padding: decorative,
+ * behind the content, faded out before the first line of text, and gone wherever the theme has
+ * no hero texture or contrast is raised. Shared by the dialog, sheet and palette surfaces.
+ */
+function OverlayTexture() {
+  return (
+    <span
+      aria-hidden="true"
+      data-overlay-texture=""
+      className="texture-hero pointer-events-none absolute inset-x-0 top-0 -z-10 h-5 rounded-t-glass mask-b-from-0%"
+    />
+  );
+}
+
 /** Portaled modal popup with the shared scrim and thick-glass surface. */
 const DialogContent = React.forwardRef<
   HTMLDivElement,
@@ -232,10 +247,16 @@ const DialogContent = React.forwardRef<
     className="pointer-events-auto outline-none"
     aria-modal="true"
   >
+    {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
     <GlassSurface
       level="thick"
-      className={cn('flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6', className)}
+      edge={false}
+      className={cn(
+        'edge flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6',
+        className,
+      )}
     >
+      <OverlayTexture />
       {children}
     </GlassSurface>
   </BehaviorDialogContent>
@@ -275,7 +296,7 @@ const DialogDescription = React.forwardRef<HTMLParagraphElement, BehaviorDialogD
   ({ className, ...props }, ref) => (
     <BehaviorDialogDescription
       ref={ref}
-      className={cn('type-body text-muted-foreground', className)}
+      className={cn('type-body text-glass-muted-foreground', className)}
       {...props}
     />
   ),
@@ -283,6 +304,7 @@ const DialogDescription = React.forwardRef<HTMLParagraphElement, BehaviorDialogD
 DialogDescription.displayName = 'DialogDescription';
 
 export {
+  OverlayTexture,
   Dialog,
   DialogTrigger,
   DialogContent,

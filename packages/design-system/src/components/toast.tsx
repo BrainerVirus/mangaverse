@@ -8,9 +8,16 @@ const SAVING_TOAST_ID = 'saving';
 const SEMANTIC_TOKENS = {
   '--normal-bg': 'var(--popover)',
   '--normal-text': 'var(--popover-foreground)',
-  '--normal-border': 'var(--border)',
+  '--normal-border': 'var(--edge)',
   '--border-radius': 'var(--radius-box)',
 } as CSSProperties;
+
+/**
+ * DESIGN.md §2.6: the toast carries the theme's edge and lifted elevation step. Sonner's own
+ * stylesheet is unlayered and fixes a 1px border and its own shadow, which no variable reaches,
+ * so these two win by importance; colours and radius still come through the variables above.
+ */
+const TOAST_CLASS_NAMES = { toast: 'edge! shadow-lg!' };
 
 /**
  * The app's only toast host. Sonner's stylesheet removes all motion for
@@ -24,6 +31,7 @@ export function Toaster() {
       offset={{ bottom: BOTTOM_OFFSET }}
       mobileOffset={{ bottom: BOTTOM_OFFSET }}
       style={SEMANTIC_TOKENS}
+      toastOptions={{ classNames: TOAST_CLASS_NAMES }}
     />
   );
 }

@@ -118,6 +118,34 @@ export const States: Story = {
   },
 };
 
+/**
+ * The speech bubble (DESIGN.md §2.6): the theme's edge rings it, and a tail on the side it opened
+ * on carries that edge on its two outer sides only. The trigger stays the same button.
+ */
+export const Bubble: Story = {
+  beforeEach: () => {
+    const root = document.documentElement;
+    root.style.setProperty('--edge-width', '2px');
+    return () => root.style.removeProperty('--edge-width');
+  },
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Toggle sidebar' });
+    await userEvent.hover(trigger);
+    await waitFor(() => expect(openTooltip()).not.toBeNull());
+    const bubble = openTooltip();
+    if (bubble === null) throw new Error('The tooltip did not open.');
+    await expect(getComputedStyle(bubble).borderTopWidth).toBe('2px');
+    const tail = bubble.querySelector<HTMLElement>('[data-slot="tooltip-arrow"]');
+    if (tail === null) throw new Error('The bubble renders no tail.');
+    await expect(tail).toHaveAttribute('data-side', 'right');
+    await expect(tail).toHaveAttribute('aria-hidden', 'true');
+    const style = getComputedStyle(tail);
+    await expect([style.borderLeftWidth, style.borderBottomWidth]).toEqual(['2px', '2px']);
+    await expect([style.borderTopWidth, style.borderRightWidth]).toEqual(['0px', '0px']);
+    await expect(trigger).toHaveAccessibleDescription('Collapse sidebar');
+  },
+};
+
 /** The open bubble under the dark token set. */
 export const Dark: Story = {
   ...Default,

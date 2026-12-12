@@ -46,7 +46,7 @@ function DetailSkeleton() {
   return (
     <div className="flex flex-col gap-6 md:flex-row">
       <div className="shrink-0">
-        <Skeleton className="h-80 w-56 rounded-box" />
+        <Skeleton className="h-80 w-56 rounded-box texture-cover" />
       </div>
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-64 rounded-control" />
@@ -62,11 +62,15 @@ function DetailSkeleton() {
   );
 }
 
-/** A cover-shaped cell: the card's own aspect ratio, plus its caption line when it has one. */
+/**
+ * A cover-shaped cell: the card's own aspect ratio, plus its caption line when it has one. Cover
+ * placeholders carry the theme's cover texture (DESIGN.md §2.6) over the skeleton fill; the
+ * geometry is the final card's.
+ */
 function GridCell({ caption, className }: { caption: boolean; className?: string }) {
   return (
     <div className={className}>
-      <Skeleton className="aspect-3/4 w-full rounded-box" />
+      <Skeleton className="aspect-3/4 w-full rounded-box texture-cover" />
       {caption ? (
         <div className="mt-1 px-1">
           <Skeleton className="h-4 w-16 rounded-control" />
@@ -175,7 +179,7 @@ export function LoadingState({
               key={`${baseId}-list-${i}`}
               className="flex gap-4 rounded-box border border-border p-3"
             >
-              <Skeleton className="h-20 w-14 shrink-0 rounded-control" />
+              <Skeleton className="h-20 w-14 shrink-0 rounded-control texture-cover" />
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-5 w-48 rounded-control" />
                 <Skeleton className="h-4 w-32 rounded-control" />

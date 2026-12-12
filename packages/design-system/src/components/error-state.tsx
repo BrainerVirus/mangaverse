@@ -38,43 +38,57 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <StateFrame padding="page" align="center">
-      <Alert variant="destructive" className="max-w-lg p-6">
-        <AlertTriangle />
-        <AlertTitle>{title}</AlertTitle>
-        <AlertDescription className="text-sm text-muted-foreground">
-          {providerName && <span className="font-medium text-foreground">{providerName}: </span>}
-          {message}
-        </AlertDescription>
+      {/* §2.6: the theme's hero texture as an offset plate behind the alert, like a screentone
+          shadow. An opaque backing keeps it from showing through the alert's tint, so it is never
+          under text. */}
+      <div className="relative isolate max-w-lg">
+        <span
+          aria-hidden="true"
+          data-state-texture=""
+          className="texture-hero pointer-events-none absolute inset-0 -z-10 translate-x-2 translate-y-2 rounded-box"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-box bg-background"
+        />
+        <Alert variant="destructive" className="max-w-lg p-6">
+          <AlertTriangle />
+          <AlertTitle>{title}</AlertTitle>
+          <AlertDescription className="text-sm text-muted-foreground">
+            {providerName && <span className="font-medium text-foreground">{providerName}: </span>}
+            {message}
+          </AlertDescription>
 
-        {(onBack || onRetry || detailsAction) && (
-          <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-            {onBack && (
-              <Button variant="outline" onClick={onBack}>
-                <ArrowLeft />
-                Go Back
-              </Button>
-            )}
-            {detailsAction && (
-              <Button variant="outline" onClick={detailsAction.onClick}>
-                {detailsAction.label}
-              </Button>
-            )}
-            {onRetry && (
-              <Button onClick={onRetry}>
-                <RefreshCw />
-                Retry
-              </Button>
-            )}
-            {detailsAction?.status === 'copied' && <output>Copied</output>}
-            {detailsAction?.status === 'failed' && <output>Couldn’t copy</output>}
-            {detailsAction?.status === 'failed' && detailsAction.fallbackText !== undefined && (
-              <code className="type-body basis-full text-muted-foreground">
-                {detailsAction.fallbackText}
-              </code>
-            )}
-          </div>
-        )}
-      </Alert>
+          {(onBack || onRetry || detailsAction) && (
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+              {onBack && (
+                <Button variant="outline" onClick={onBack}>
+                  <ArrowLeft />
+                  Go Back
+                </Button>
+              )}
+              {detailsAction && (
+                <Button variant="outline" onClick={detailsAction.onClick}>
+                  {detailsAction.label}
+                </Button>
+              )}
+              {onRetry && (
+                <Button onClick={onRetry}>
+                  <RefreshCw />
+                  Retry
+                </Button>
+              )}
+              {detailsAction?.status === 'copied' && <output>Copied</output>}
+              {detailsAction?.status === 'failed' && <output>Couldn’t copy</output>}
+              {detailsAction?.status === 'failed' && detailsAction.fallbackText !== undefined && (
+                <code className="type-body basis-full text-muted-foreground">
+                  {detailsAction.fallbackText}
+                </code>
+              )}
+            </div>
+          )}
+        </Alert>
+      </div>
     </StateFrame>
   );
 }
