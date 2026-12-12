@@ -34,11 +34,6 @@ msgid "setup.firstProvider"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:330
-msgid "settings.appearanceHelp"
-msgstr ""
-
-#. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx:377
 #: app/features/onboarding/components/OnboardingPage.tsx:391
 msgid "setup.allow"
@@ -91,11 +86,6 @@ msgstr ""
 #: app/features/onboarding/components/OnboardingPage.tsx:590
 #: app/features/onboarding/components/OnboardingPage.tsx:687
 msgid "setup.next"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:363
-msgid "settings.contentHelp"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -186,11 +176,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx:274
 msgid "settings.description"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:396
-msgid "settings.storageHelp"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -315,11 +300,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx:448
 msgid "settings.preferred"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:440
-msgid "settings.localizationHelp"
 msgstr ""
 
 #. js-lingui-explicit-id

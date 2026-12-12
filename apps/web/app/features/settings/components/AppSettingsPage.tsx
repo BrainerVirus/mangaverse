@@ -64,14 +64,17 @@ function SettingToggleRow({
 }) {
   return (
     <DividedRow className="items-start">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Label htmlFor={id} className="text-sm font-medium">
-          {label}
-        </Label>
-        <p id={`${id}-description`} className="text-sm text-muted-foreground">
+      {/* The label wraps its help line, so the whole text block toggles the switch: a 44px
+          target on a coarse pointer instead of the 24px track alone. */}
+      <Label htmlFor={id} className="min-w-0 flex-1 pointer-coarse:min-h-11">
+        <span className="block">{label}</span>
+        <span
+          id={`${id}-description`}
+          className="mt-1 block text-sm font-normal text-muted-foreground"
+        >
           {description}
-        </p>
-      </div>
+        </span>
+      </Label>
       <Switch
         id={id}
         checked={checked}
@@ -325,13 +328,7 @@ function LocalizedAppSettingsPage({
       >
         <PageHeader {...APP_SETTINGS_HEADER} />
 
-        <SettingsSection
-          title={t({ id: 'settings.appearance', message: `Appearance` })}
-          description={t({
-            id: 'settings.appearanceHelp',
-            message: `Adjust motion and transparency across the app.`,
-          })}
-        >
+        <SettingsSection title={t({ id: 'settings.appearance', message: `Appearance` })}>
           <DividedList>
             <SettingToggleRow
               id="reduce-motion"
@@ -358,13 +355,7 @@ function LocalizedAppSettingsPage({
           </DividedList>
         </SettingsSection>
 
-        <SettingsSection
-          title={t({ id: 'settings.content', message: `Content` })}
-          description={t({
-            id: 'settings.contentHelp',
-            message: `Control what the app shows in search, browse, and recommendations.`,
-          })}
-        >
+        <SettingsSection title={t({ id: 'settings.content', message: `Content` })}>
           <DividedList>
             <SettingToggleRow
               id="explicit-content"
@@ -391,13 +382,7 @@ function LocalizedAppSettingsPage({
 
         {syncSection ?? null}
 
-        <SettingsSection
-          title={t({ id: 'settings.storage', message: `Storage` })}
-          description={t({
-            id: 'settings.storageHelp',
-            message: `How much page data stays on this device.`,
-          })}
-        >
+        <SettingsSection title={t({ id: 'settings.storage', message: `Storage` })}>
           <div className="grid gap-2">
             <Label htmlFor="image-cache-limit">
               {t({ id: 'settings.limit', message: `Local cache limit` })}
@@ -435,13 +420,7 @@ function LocalizedAppSettingsPage({
           />
         ) : null}
 
-        <SettingsSection
-          title={t({ id: 'settings.localization', message: `Localization` })}
-          description={t({
-            id: 'settings.localizationHelp',
-            message: `Preferred languages and locale for content discovery.`,
-          })}
-        >
+        <SettingsSection title={t({ id: 'settings.localization', message: `Localization` })}>
           <DividedList>
             <DividedRow layout="form">
               <Label id="preferred-languages-label">

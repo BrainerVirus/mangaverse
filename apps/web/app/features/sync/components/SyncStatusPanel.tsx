@@ -48,11 +48,12 @@ function LocalizedSyncStatusPanel({
   const { t } = useLingui();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <DividedList as="dl" aria-label={t({ id: 'sync.status', message: `Sync status` })}>
         <DividedRow as="div">
           <dt className="text-muted-foreground">{t({ id: 'sync.account', message: `Account` })}</dt>
-          <dd className="text-foreground">{overview.email}</dd>
+          {/* A long address wraps inside the row instead of pushing it wider than the card. */}
+          <dd className="min-w-0 text-foreground wrap-anywhere">{overview.email}</dd>
         </DividedRow>
         <DividedRow as="div">
           <dt className="text-muted-foreground">
