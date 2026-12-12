@@ -116,3 +116,4 @@ export {
 export { PROCEDURES, PROCEDURE_INPUTS, type ProcedureSpec } from './host/procedures.js';
 
 export * from './routed.gen.js';
+export type { AuthSessionStore } from './sync/account.js';

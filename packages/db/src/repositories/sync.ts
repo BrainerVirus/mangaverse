@@ -66,11 +66,11 @@ export async function readSyncGatewayAccess(
 }
 
 export async function signOutSync(db: AppDrizzleDb) {
-  operations.signOutSync(db);
+  await operations.signOutSync(db);
 }
 
 export async function removeLocalSyncData(db: AppDrizzleDb) {
-  operations.removeLocalSyncData(db);
+  await operations.removeLocalSyncData(db);
 }
 
 export async function restoreSyncAfterGenerationStop(

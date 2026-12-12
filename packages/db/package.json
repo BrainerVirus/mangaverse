@@ -15,6 +15,10 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
+    "./auth": {
+      "types": "./dist/sync/auth.d.ts",
+      "default": "./dist/sync/auth.js"
+    },
     "./browser/extensions": {
       "types": "./dist/browser-extensions.d.ts",
       "default": "./dist/browser-extensions.js"

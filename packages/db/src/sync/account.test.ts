@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
+import { exportBackupDocumentV1 } from '../backup/export.js';
 import {
   clearAccountSyncData,
   clearAuthSession,
   countPendingOutbox,
   getOrCreateDeviceId,
+  initializeAuth,
+  persistSession,
+  type AuthSessionStore,
   readAuthSession,
   readKnownAccount,
   writeAuthSession,
@@ -26,6 +30,59 @@ const SESSION: SyncAuthSession = {
 };
 
 describe('auth session bookkeeping', () => {
+  it.each(['desktop', 'browser', 'locked'] as const)(
+    'migrates a legacy %s session once without copying it to snapshots',
+    async (mode) => {
+      const { db, raw } = await createSqlJsHarness();
+      const saved = new Map<string, string>();
+      const store: AuthSessionStore = {
+        kind: mode === 'browser' ? 'browser' : 'desktop',
+        read: async (_, id) => saved.get(id) ?? null,
+        save: async (_, id, value) => {
+          if (mode === 'locked') return false;
+          saved.set(id, value);
+          return true;
+        },
+        clear: async () => {},
+      };
+      setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'dev', expectedGeneration: 0 });
+      raw.run('PRAGMA secure_delete=ON');
+      raw.run("INSERT INTO sync_state(key,value_json) VALUES('auth',?)", [
+        JSON.stringify({ ...SESSION, refreshToken: 'old-secret-123' }),
+      ]);
+      await initializeAuth(db, store);
+      expect(raw.exec("SELECT key FROM sync_state WHERE key='auth'")).toEqual([]);
+      expect(new TextDecoder().decode(raw.export()).includes('old-secret-123')).toBe(false);
+      expect(saved.size).toBe(mode === 'desktop' ? 1 : 0);
+      expect(readAuthSession(db) !== undefined).toBe(mode === 'desktop');
+      if (mode !== 'desktop') return;
+      expect([...saved.values()]).toEqual(['old-secret-123']);
+      await persistSession(db, { ...SESSION, refreshToken: 'rotated-secret-456' }, 1);
+      await initializeAuth(db, store);
+      expect(readAuthSession(db)).toMatchObject({
+        accessToken: '',
+        refreshToken: '',
+        userId: ACCOUNT_A,
+      });
+      expect([...saved.values()]).toEqual(['rotated-secret-456']);
+    },
+  );
+  it('given an active session, when SQLite is exported, then neither credential is present', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    writeAuthSession(db, {
+      ...SESSION,
+      accessToken: 'access-private-123',
+      refreshToken: 'refresh-private-456',
+    });
+    expect(new TextDecoder().decode(raw.export())).not.toMatch(
+      /access-private-123|refresh-private-456/,
+    );
+    const backup = await exportBackupDocumentV1(db, {
+      createdAt: new Date(0).toISOString(),
+      appVersion: 'test',
+    });
+    expect(JSON.stringify(backup)).not.toMatch(/access-private-123|refresh-private-456/);
+  });
   it('round-trips the token session and keeps it on sign-out clearing', async () => {
     const { db } = await createSqlJsHarness();
     writeAuthSession(db, SESSION);

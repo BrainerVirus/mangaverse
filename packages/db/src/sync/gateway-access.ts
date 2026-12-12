@@ -13,7 +13,7 @@
  *   message string. No token, code or email ever reaches the outcome text.
  */
 import type { AppDrizzleDb } from '../adapter.js';
-import { readAuthSession, writeAuthSession } from './account.js';
+import { readAuthSession, persistSession, sessionStore } from './account.js';
 import {
   ensureFreshAuthSession,
   refreshAuthSession,
@@ -87,7 +87,7 @@ export function authConfig(config: SyncServiceConfig): SupabaseAuthConfig {
  */
 const refreshes = new WeakMap<
   AppDrizzleDb,
-  { readonly token: string; readonly result: Promise<AuthResult<SyncAuthSession>> }
+  { readonly session: SyncAuthSession; readonly result: Promise<AuthResult<SyncAuthSession>> }
 >();
 
 /**
@@ -102,16 +102,20 @@ export function freshAuthSession(
   force = false,
 ): Promise<AuthResult<SyncAuthSession>> {
   const inFlight = refreshes.get(db);
-  if (inFlight?.token === auth.refreshToken) return inFlight.result;
-  const attempt = force
-    ? refreshAuthSession(authConfig(service), auth)
-    : ensureFreshAuthSession(authConfig(service), auth);
+  if (inFlight?.session === auth) return inFlight.result;
+  const store = sessionStore(db);
+  const attempt =
+    store?.refresh && (force || auth.expiresAt - (service.now ?? Date.now)() <= 120000)
+      ? store.refresh(auth)
+      : force
+        ? refreshAuthSession(authConfig(service), auth)
+        : ensureFreshAuthSession(authConfig(service), auth);
   const refresh = attempt
-    .then((fresh): AuthResult<SyncAuthSession> => {
+    .then(async (fresh): Promise<AuthResult<SyncAuthSession>> => {
       const current = readAuthSession(db);
       // Local sql.js operations can interleave. Never reinstate a signed-out
       // session or overwrite another account's sign-in with this one's answer.
-      if (current === undefined || current.userId !== auth.userId) {
+      if (current === undefined || current.userId !== auth.userId || (store && current !== auth)) {
         return { ok: false, code: 'unreachable', message: 'The sync session changed. Try again.' };
       }
       if (current.refreshToken !== auth.refreshToken) {
@@ -123,13 +127,15 @@ export function freshAuthSession(
       if (!fresh.ok) return fresh;
       if (fresh.value === auth) return { ok: true, value: current };
       const rotated = { ...fresh.value, uploadLocalData: current.uploadLocalData };
-      writeAuthSession(db, rotated, now);
-      return { ok: true, value: rotated };
+      if (rotated.userId !== auth.userId || !(await persistSession(db, rotated, now))) {
+        return { ok: false, code: 'unreachable', message: 'The sync session changed. Try again.' };
+      }
+      return { ok: true, value: readAuthSession(db) ?? rotated };
     })
     .finally(() => {
       if (refreshes.get(db)?.result === refresh) refreshes.delete(db);
     });
-  refreshes.set(db, { token: auth.refreshToken, result: refresh });
+  refreshes.set(db, { session: auth, result: refresh });
   return refresh;
 }
 

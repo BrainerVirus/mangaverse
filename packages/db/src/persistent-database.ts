@@ -1,5 +1,6 @@
 import type { Database, SqlJsStatic } from 'sql.js';
 import { createDrizzleFromSqlJs } from './client.js';
+import { initializeAuth, type AuthSessionStore } from './sync/account.js';
 import type { AppDrizzleDb } from './adapter.js';
 import {
   migrateDatabaseFromBundled,
@@ -15,6 +16,7 @@ export interface PersistentDatabaseMigrations {
 }
 
 export interface OpenPersistentDatabaseInput {
+  readonly authStore?: AuthSessionStore;
   readonly store: PersistedBytesStore;
   readonly sqlModule: SqlJsStatic;
   readonly migrations: PersistentDatabaseMigrations;
@@ -162,6 +164,7 @@ export async function openPersistentDatabase(
       session.raw = next;
       session.db = createDrizzleFromSqlJs(next);
       baseVersion = latest.version;
+      if (input.authStore) await initializeAuth(session.db, input.authStore);
     },
     close: () => {
       if (closed) return;
@@ -174,5 +177,11 @@ export async function openPersistentDatabase(
     },
   };
 
+  if (input.authStore) {
+    raw.run('PRAGMA secure_delete = ON');
+    const legacy = raw.exec("SELECT 1 FROM sync_state WHERE key='auth'").length > 0;
+    await initializeAuth(session.db, input.authStore);
+    if (legacy) await session.flush();
+  }
   return session;
 }

@@ -4,6 +4,8 @@ export { createDataHost, type DataHost, type DataHostPort } from './serve.js';
 export { importSnapshot, importMarkerPath } from './import-snapshot.js';
 export { openNativeDatabase, NATIVE_PRAGMAS, type NativeDatabase } from './open-native.js';
 export { PROCEDURES, PROCEDURE_INPUTS } from './procedures.js';
+export type { AuthSessionStore } from '../sync/account.js';
+export { refreshAuthSession } from '../sync/auth.js';
 export {
   configureSyncService,
   getSyncServiceConfig,

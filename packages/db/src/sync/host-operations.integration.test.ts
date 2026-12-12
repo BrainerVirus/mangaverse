@@ -10,7 +10,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compareHlcOrder } from '@app/shared';
 import type { SyncPushResult, SyncRpc } from '@app/shared';
 import { createDataHostClient, type DataHostClient } from '../data-host-client.js';
@@ -31,7 +31,6 @@ import {
   runSyncPass,
   signOutSync,
 } from '../routed.gen.js';
-import { readAuthSession, writeAuthSession } from './account.js';
 
 const CLEANUPS: (() => void)[] = [];
 
@@ -288,33 +287,11 @@ async function opened(
   return created;
 }
 
-/**
- * Reads the token the host actually persisted, through a side connection to the same file,
- * so the leak check hunts for the real stored value rather than only the stub's literal.
- */
-function storedAccessToken(target: Device): string {
-  return storedSession(target).accessToken;
-}
-
-/** Reads the stored session through a side connection to the host's file. */
-function storedSession(target: Device) {
+function expectNoStoredTokens(target: Device) {
   const side = openNativeDatabase(join(target.directory, 'library.sqlite'));
   try {
-    const session = readAuthSession(side.db);
-    if (session === undefined) throw new Error('no auth row stored in sync_state');
-    return session;
-  } finally {
-    side.close();
-  }
-}
-
-/** Ages the stored access token past expiry, as an hour without a sync pass would. */
-function expireStoredSession(target: Device): void {
-  const session = storedSession(target);
-  const side = openNativeDatabase(join(target.directory, 'library.sqlite'));
-  try {
-    const now = Date.now();
-    writeAuthSession(side.db, { ...session, expiresAt: now - 1 }, now);
+    const rows = side.client.database.prepare('SELECT * FROM sync_state').all();
+    expect(JSON.stringify(rows)).not.toMatch(/stub-access-token|stub-refresh-token/);
   } finally {
     side.close();
   }
@@ -537,9 +514,7 @@ describe('sync operations in the data host', () => {
     const signedA = await completeSyncSignIn(a.client.handle, null, 'upload');
     results.push(['completeSyncSignIn (upload)', signedA]);
 
-    // Hunt for the value the host actually persisted, not just what the stub sent.
-    const stored = storedAccessToken(a);
-    expect(stored).toBe(STUB_ACCESS_TOKEN);
+    expectNoStoredTokens(a);
 
     results.push(['getSyncOverview (signed in)', await getSyncOverview(a.client.handle, true)]);
     results.push(['runSyncPass (synced)', await runSyncPass(a.client.handle, null)]);
@@ -573,7 +548,7 @@ describe('sync operations in the data host', () => {
       await completeSyncSignIn(b.client.handle, null, 'keep'),
     ]);
 
-    expect(findTokenMaterial(results, [stored, STUB_REFRESH_TOKEN])).toEqual([]);
+    expect(findTokenMaterial(results, [STUB_ACCESS_TOKEN, STUB_REFRESH_TOKEN])).toEqual([]);
   }, 60_000);
 
   /**
@@ -602,7 +577,8 @@ describe('sync operations in the data host', () => {
     expect(supabase.refreshes).toBe(0);
 
     // An hour without a sync pass: the next gateway request refreshes first, once.
-    expireStoredSession(web);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3600001);
+    CLEANUPS.push(() => vi.restoreAllMocks());
     const [first, second] = await Promise.all([
       readSyncGatewayAccess(web.client.handle, null),
       readSyncGatewayAccess(web.client.handle, null),
@@ -610,11 +586,7 @@ describe('sync operations in the data host', () => {
     expect(first).toEqual({ accessToken: ROTATED_ACCESS_TOKEN });
     expect(second).toEqual({ accessToken: ROTATED_ACCESS_TOKEN });
     expect(supabase.refreshes).toBe(1);
-    // The rotated session is persisted beside the database, never handed over.
-    expect(storedSession(web)).toMatchObject({
-      accessToken: ROTATED_ACCESS_TOKEN,
-      refreshToken: ROTATED_REFRESH_TOKEN,
-    });
+    expectNoStoredTokens(web);
 
     // The exception is narrow: only this procedure's answer carries the token.
     expect(
