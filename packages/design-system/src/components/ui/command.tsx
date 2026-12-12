@@ -428,9 +428,10 @@ const CommandItem = React.forwardRef<HTMLDivElement, Omit<BehaviorCommandItemPro
       ref={ref}
       className={cn(
         'flex cursor-pointer items-center rounded-control px-2.5 py-2 text-sm outline-none transition-colors',
-        // §2.6: the highlighted row is outlined in the theme's edge colour, so it reads at 3:1
-        // against the glass even where the accent fill alone does not.
-        'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:ring-1 data-[highlighted]:ring-edge',
+        // The highlighted row is the field's active option, so its outline is drawn in the row's
+        // own ink: the theme edge falls under 3:1 against the accent fill and the glass in some
+        // themes (DESIGN.md §3.5, §6), the ink clears it in all of them.
+        'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:ring-1 data-[highlighted]:ring-accent-foreground',
         'data-[disabled]:cursor-default data-[disabled]:opacity-50',
         className,
       )}
