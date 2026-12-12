@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import { Button, useStateReducer } from '@app/design-system';
 import { LIBRARY_PAGE_MAX } from '@app/shared';
 
@@ -12,8 +13,7 @@ export interface LibraryPaginatorProps {
   readonly cap?: number;
 }
 
-const count = new Intl.NumberFormat('en-US');
-const formatCount = (value: number) => count.format(value);
+const formatCount = (value: number) => formatters().number.format(value);
 
 /**
  * The explicit "load more" control under the grid. The page is bounded, so the count

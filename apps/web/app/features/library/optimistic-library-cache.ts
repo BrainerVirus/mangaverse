@@ -1,3 +1,4 @@
+import { compareCategories } from '@/i18n/formatters';
 import type {
   LibraryCategory,
   LibraryEntry,
@@ -6,7 +7,7 @@ import type {
   MangaId,
   MangaIdentity,
 } from '@app/shared';
-import { compareLibraryCategories } from '@app/shared';
+
 import type { LibraryItem, LibraryOrganizationAction, MangaDetailData } from './types.js';
 import { libraryQueryKeys } from './query-keys.js';
 
@@ -165,7 +166,7 @@ function applyCategoryAction(
       return sortIndex === undefined ? category : { ...category, sortIndex };
     });
   }
-  return next.sort(compareLibraryCategories);
+  return next.sort(compareCategories);
 }
 
 export function optimisticallyApplyLibraryOrganizationAction(

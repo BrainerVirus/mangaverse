@@ -1,3 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
 import {
   Button,
   ErrorState,
@@ -46,14 +49,6 @@ interface OnboardingPageProps {
   onFinish: () => void;
 }
 
-const LOCALE_OPTIONS = [
-  { value: 'system', label: 'System default' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'pt-BR', label: 'Portuguese (Brazil)' },
-  { value: 'ja', label: 'Japanese' },
-] as const;
-
 const READING_MODE_OPTIONS = [
   { value: 'auto', label: 'Auto (detect per title)' },
   { value: 'ltr', label: 'Left to right' },
@@ -68,24 +63,12 @@ const PAGE_LAYOUT_OPTIONS = [
   { value: 'smartSpread', label: 'Smart spread' },
 ] as const;
 
-const STEP_LABELS: Record<OnboardingStepId, string> = {
-  welcome: 'Welcome',
-  theme: 'Theme',
-  reading: 'Reading defaults',
-  preferences: 'Language & content',
-  provider: 'Install a provider',
-};
-
 const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
 
 /** A language code like `en` or `pt-BR`, or null so the field announces it. */
 function normalizeLanguage(fragment: string): string | null {
   const code = fragment.trim();
   return LANGUAGE_PATTERN.test(code) ? code : null;
-}
-
-function describeRejectedLanguages(fragments: readonly string[]): string {
-  return `Not language codes, not added: ${fragments.join(', ')}. Use codes like en or pt-BR.`;
 }
 
 const EDITOR_ID = 'onboarding-preferred-languages';
@@ -154,7 +137,7 @@ function PreferredLanguagesField({
       {...(disabled !== undefined ? { disabled } : {})}
       value={shown}
       normalize={normalizeLanguage}
-      describeRejected={describeRejectedLanguages}
+      describeRejected={useRejectedLanguages()}
       onValueChange={(next) => {
         latest.current = next;
         setDraft({ base: committed, items: next, sent: draft.sent });
@@ -291,11 +274,13 @@ function ReadingStep({
   disabled?: boolean;
   onChange: (patch: Partial<ReaderSettings>) => void;
 }) {
+  const { t } = useLingui();
+
   return (
     <>
       <header className="flex flex-col gap-2">
         <h1 id="onboarding-step-reading" className="type-title text-foreground">
-          Reading defaults
+          {t({ id: 'setup.reading', message: `Reading defaults` })}
         </h1>
         <p className="type-body text-muted-foreground">
           Set the default direction and page layout. Per-title overrides remain available in the
@@ -335,52 +320,67 @@ function PreferencesStep({
   disabled?: boolean;
   onChange: (next: AppSettings) => void;
 }) {
+  const { t } = useLingui();
+
   return (
     <>
       <header className="flex flex-col gap-2">
         <h1 id="onboarding-step-preferences" className="type-title text-foreground">
-          Language and content
+          {t({ id: 'setup.languageTitle', message: `Language and content` })}
         </h1>
         <p className="type-body text-muted-foreground">
-          Tune localization and mature content visibility for search and provider results.
+          {t({
+            id: 'setup.languageHelp',
+            message: `Tune localization and mature content visibility for search and provider results.`,
+          })}
         </p>
       </header>
 
       <section className="flex flex-col gap-4" aria-labelledby="onboarding-language-heading">
         <h2 id="onboarding-language-heading" className="type-heading text-foreground">
-          Language
+          {t({ id: 'setup.language', message: `Language` })}
         </h2>
         <SettingsSelectField
           id="onboarding-locale"
-          label="App language"
+          label={t({ id: 'setup.appLanguage', message: `App language` })}
           value={settings.locale}
           disabled={disabled === true}
-          options={LOCALE_OPTIONS}
+          options={useLocaleOptions(settings.locale)}
           onChange={(value) => onChange({ ...settings, locale: value })}
         />
 
         <div className="flex flex-col gap-2">
-          <Label id="onboarding-preferred-languages-label">Preferred content languages</Label>
+          <Label id="onboarding-preferred-languages-label">
+            {t({ id: 'setup.preferred', message: `Preferred content languages` })}
+          </Label>
           <PreferredLanguagesField
             languages={settings.preferredLanguages}
             disabled={disabled}
             onChange={(preferredLanguages) => onChange({ ...settings, preferredLanguages })}
           />
           <p id="onboarding-preferred-languages-help" className="type-body text-muted-foreground">
-            Language codes separated by commas, for example en, ja, es.
+            {t({
+              id: 'setup.codes',
+              message: `Language codes separated by commas, for example en, ja, es.`,
+            })}
           </p>
         </div>
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="onboarding-content-heading">
         <h2 id="onboarding-content-heading" className="type-heading text-foreground">
-          Content
+          {t({ id: 'setup.content', message: `Content` })}
         </h2>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="onboarding-explicit-content">Allow explicit content</Label>
+            <Label htmlFor="onboarding-explicit-content">
+              {t({ id: 'setup.allow', message: `Allow explicit content` })}
+            </Label>
             <p className="type-body text-muted-foreground">
-              When disabled, mature results are filtered from search and discovery.
+              {t({
+                id: 'setup.allowHelp',
+                message: `When disabled, mature results are filtered from search and discovery.`,
+              })}
             </p>
           </div>
           <Switch
@@ -388,7 +388,7 @@ function PreferencesStep({
             checked={settings.explicitContent}
             // Ignore repeat activation during a save without dropping keyboard focus.
             aria-disabled={disabled}
-            aria-label="Allow explicit content"
+            aria-label={t({ id: 'setup.allow', message: `Allow explicit content` })}
             onCheckedChange={(explicitContent) => {
               if (!disabled) onChange({ ...settings, explicitContent });
             }}
@@ -400,15 +400,19 @@ function PreferencesStep({
 }
 
 function ProviderStep({ onInstallProvider }: { onInstallProvider: () => void }) {
+  const { t } = useLingui();
+
   return (
     <>
       <header className="flex flex-col gap-2">
         <h1 id="onboarding-step-provider" className="type-title text-foreground">
-          Add your first provider
+          {t({ id: 'setup.firstProvider', message: `Add your first provider` })}
         </h1>
         <p className="type-body text-muted-foreground">
-          Providers supply catalog search and chapter sources. Install one now or finish setup and
-          add providers later from Extensions.
+          {t({
+            id: 'setup.providersHelp',
+            message: `Providers supply catalog search and chapter sources. Install one now or finish setup and add providers later from Extensions.`,
+          })}
         </p>
       </header>
 
@@ -417,13 +421,16 @@ function ProviderStep({ onInstallProvider }: { onInstallProvider: () => void }) 
         aria-labelledby="onboarding-review-heading"
       >
         <h2 id="onboarding-review-heading" className="type-heading text-foreground">
-          Review before installing
+          {t({ id: 'setup.review', message: `Review before installing` })}
         </h2>
         <p className="type-body text-muted-foreground">
-          You will review what a provider can access before anything is installed.
+          {t({
+            id: 'setup.reviewHelp',
+            message: `You will review what a provider can access before anything is installed.`,
+          })}
         </p>
         <Button type="button" variant="outline" onClick={onInstallProvider}>
-          Open provider install
+          {t({ id: 'setup.install', message: `Open provider install` })}
         </Button>
       </section>
     </>
@@ -437,10 +444,21 @@ function OnboardingStepNav({
   readonly currentStep: OnboardingStepId | undefined;
   readonly progress: ReturnType<typeof getOnboardingProgress> | undefined;
 }) {
+  const { t } = useLingui();
+  const STEP_LABELS: Record<OnboardingStepId, string> = {
+    welcome: t({ id: 'setup.welcome', message: `Welcome` }),
+    theme: t({ id: 'setup.theme', message: `Theme` }),
+    reading: t({ id: 'setup.reading', message: `Reading defaults` }),
+    preferences: t({ id: 'setup.preferences', message: `Language & content` }),
+    provider: t({ id: 'setup.provider', message: `Install a provider` }),
+  };
+
   return (
-    <nav aria-label="Onboarding steps">
+    <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })}>
       <p className="text-xs text-muted-foreground sm:hidden">
-        {progress === undefined ? 'Setup' : `Step ${progress.current} of ${progress.total}`}
+        {progress === undefined
+          ? t({ id: 'setup.setup', message: `Setup` })
+          : t({ id: 'setup.progress', message: `Step ${progress.current} of ${progress.total}` })}
       </p>
       <ol className="type-body hidden gap-x-3 whitespace-nowrap sm:flex">
         {ONBOARDING_STEP_IDS.map((step) => (
@@ -476,6 +494,8 @@ function OnboardingFrame({
   actions: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = useLingui();
+
   return (
     // The shell's main stays the page scroller: the in-flow notices must scroll
     // away and the column's top fade must keep working on a phone. The footer is
@@ -484,7 +504,7 @@ function OnboardingFrame({
     <PageContainer variant="read" className="flex min-h-full flex-col">
       <section
         ref={sectionRef}
-        aria-label="Onboarding"
+        aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         className="flex w-full max-w-2xl flex-1 flex-col"
       >
         <div className="mb-8 flex shrink-0 items-center justify-between gap-3">
@@ -517,7 +537,15 @@ function OnboardingFrame({
   );
 }
 
-export function OnboardingPage({
+export function OnboardingPage(props: OnboardingPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedOnboardingPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedOnboardingPage({
   state,
   themeSettings,
   appSettings,
@@ -534,6 +562,8 @@ export function OnboardingPage({
   onInstallProvider,
   onFinish,
 }: OnboardingPageProps) {
+  const { t } = useLingui();
+
   const sectionRef = useRef<HTMLElement>(null);
   // A step swap must show the new heading at the top instead of leaving the
   // page scrolled to the previous step's end; the shell owns the scroller.
@@ -552,12 +582,12 @@ export function OnboardingPage({
         sectionRef={sectionRef}
         skip={
           <Button type="button" variant="ghost" disabled>
-            Skip setup
+            {t({ id: 'setup.skip', message: `Skip setup` })}
           </Button>
         }
         actions={
           <Button type="button" className="min-h-11" disabled>
-            Continue
+            {t({ id: 'setup.next', message: `Continue` })}
           </Button>
         }
       >
@@ -575,10 +605,16 @@ export function OnboardingPage({
   ) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Onboarding" className="w-full max-w-2xl">
+        <section
+          aria-label={t({ id: 'setup.title', message: `Onboarding` })}
+          className="w-full max-w-2xl"
+        >
           <ErrorState
-            title="Could not load onboarding"
-            message="Local setup data failed to load. Try again in a moment."
+            title={t({ id: 'setup.error', message: `Could not load onboarding` })}
+            message={t({
+              id: 'setup.retry',
+              message: `Local setup data failed to load. Try again in a moment.`,
+            })}
           />
         </section>
       </PageContainer>
@@ -597,7 +633,7 @@ export function OnboardingPage({
       skip={
         !isOnboardingFinished(state) && (
           <Button type="button" variant="ghost" disabled={isSaving} onClick={onSkip}>
-            Skip setup
+            {t({ id: 'setup.skip', message: `Skip setup` })}
           </Button>
         )
       }
@@ -613,7 +649,7 @@ export function OnboardingPage({
               onBack();
             }}
           >
-            Back
+            {t({ id: 'setup.back', message: `Back` })}
           </Button>
         )
       }
@@ -627,7 +663,7 @@ export function OnboardingPage({
               disabled={isSaving}
               onClick={onFinish}
             >
-              Finish without provider
+              {t({ id: 'setup.finish', message: `Finish without provider` })}
             </Button>
             <Button
               type="button"
@@ -635,7 +671,7 @@ export function OnboardingPage({
               disabled={isSaving}
               onClick={onInstallProvider}
             >
-              Install a provider
+              {t({ id: 'setup.provider', message: `Install a provider` })}
             </Button>
           </>
         ) : (
@@ -648,7 +684,7 @@ export function OnboardingPage({
               onNext();
             }}
           >
-            Continue
+            {t({ id: 'setup.next', message: `Continue` })}
           </Button>
         )
       }

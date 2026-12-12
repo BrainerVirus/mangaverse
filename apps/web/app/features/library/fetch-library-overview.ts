@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type {
   ChapterId,
@@ -53,14 +54,14 @@ function newestFirst(a: LibraryOverviewItem, b: LibraryOverviewItem): number {
   if (left !== right) return left === '' ? 1 : right === '' ? -1 : right.localeCompare(left);
   const indexOrder = (b.latestChapter?.index ?? 0) - (a.latestChapter?.index ?? 0);
   if (indexOrder !== 0) return indexOrder;
-  return a.item.manga.canonicalTitle.localeCompare(b.item.manga.canonicalTitle);
+  return formatters().collator.compare(a.item.manga.canonicalTitle, b.item.manga.canonicalTitle);
 }
 
 function lastReadFirst(a: LibraryOverviewItem, b: LibraryOverviewItem): number {
   const left = a.lastReadAt ?? a.item.entry.updatedAt ?? '';
   const right = b.lastReadAt ?? b.item.entry.updatedAt ?? '';
   if (left !== right) return left === '' ? 1 : right === '' ? -1 : right.localeCompare(left);
-  return a.item.manga.canonicalTitle.localeCompare(b.item.manga.canonicalTitle);
+  return formatters().collator.compare(a.item.manga.canonicalTitle, b.item.manga.canonicalTitle);
 }
 
 /**

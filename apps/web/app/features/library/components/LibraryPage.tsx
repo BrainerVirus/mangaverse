@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyState, ErrorState, PageContainer, PageHeader } from '@app/design-system';
 import {
@@ -80,7 +81,7 @@ function collectProviders(items: readonly LibraryItem[]): ProviderId[] {
   for (const item of items) {
     for (const mapping of item.manga.providerMappings) providers.add(mapping.providerId);
   }
-  return [...providers].sort((a, b) => a.localeCompare(b));
+  return [...providers].sort((a, b) => formatters().collator.compare(a, b));
 }
 
 /** The count badge waits for the count: a placeholder page must not claim "0 titles". */
@@ -105,7 +106,9 @@ function libraryViewOf(data: LibraryPageData | undefined) {
     // Counts describe the filtered view, not the loaded page.
     itemCount: data?.total ?? items.length,
     categories: data?.categories ?? [],
-    providers: data?.providers ?? collectProviders(items),
+    providers: data?.providers
+      ? [...data.providers].sort(formatters().collator.compare)
+      : collectProviders(items),
   };
 }
 

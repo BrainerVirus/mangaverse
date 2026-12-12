@@ -1,3 +1,4 @@
+import { compareCategories } from '@/i18n/formatters';
 import { useState } from 'react';
 import {
   Badge,
@@ -13,7 +14,7 @@ import {
 } from '@app/design-system';
 import { ArrowDown, ArrowUp, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import type { CategoryId, LibraryCategory } from '@app/shared';
-import { compareLibraryCategories } from '@app/shared';
+
 import { actionFailureMessage } from '../../../lib/app-feedback.js';
 import type { LibraryOrganizationAction } from '../types.js';
 
@@ -70,7 +71,7 @@ export function CategoryManagerDialog({
   const [editingColor, setEditingColor] = useState('');
   const [deletingId, setDeletingId] = useState<CategoryId | undefined>();
 
-  const ordered = [...categories].sort(compareLibraryCategories);
+  const ordered = [...categories].sort(compareCategories);
 
   function resetAndClose(next: boolean): void {
     if (!next) {

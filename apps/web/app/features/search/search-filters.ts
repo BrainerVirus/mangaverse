@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import type { ContentRating, MangaIdentity, MangaTag } from '@app/shared';
 import { z } from 'zod';
 
@@ -110,7 +111,9 @@ export function sortSearchResults(
     return [...results];
   }
   if (sort === 'title') {
-    return [...results].sort((a, b) => a.canonicalTitle.localeCompare(b.canonicalTitle));
+    return [...results].sort((a, b) =>
+      formatters().collator.compare(a.canonicalTitle, b.canonicalTitle),
+    );
   }
   return [...results].sort((a, b) => latestTimestamp(b) - latestTimestamp(a));
 }

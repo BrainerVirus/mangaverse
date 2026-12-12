@@ -1,3 +1,5 @@
+import { Plural, useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Alert,
   AlertDescription,
@@ -7,7 +9,7 @@ import {
   DividedRow,
 } from '@app/design-system';
 import type { SyncOverview } from '../status.js';
-import { formatLastSync, pendingLabel } from '../format.js';
+import { formatLastSync } from '../format.js';
 
 export interface SyncStatusPanelProps {
   readonly overview: SyncOverview;
@@ -23,7 +25,15 @@ export interface SyncStatusPanelProps {
 }
 
 /** The signed-in body of the Sync settings section. */
-export function SyncStatusPanel({
+export function SyncStatusPanel(props: SyncStatusPanelProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSyncStatusPanel {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSyncStatusPanel({
   overview,
   syncMessage,
   syncFailed,
@@ -35,37 +45,60 @@ export function SyncStatusPanel({
   onRemove,
   onUploadAgain,
 }: SyncStatusPanelProps) {
+  const { t } = useLingui();
+
   return (
     <div className="flex flex-col gap-4">
-      <DividedList as="dl" aria-label="Sync status">
+      <DividedList as="dl" aria-label={t({ id: 'sync.status', message: `Sync status` })}>
         <DividedRow as="div">
-          <dt className="text-muted-foreground">Account</dt>
+          <dt className="text-muted-foreground">{t({ id: 'sync.account', message: `Account` })}</dt>
           <dd className="text-foreground">{overview.email}</dd>
         </DividedRow>
         <DividedRow as="div">
-          <dt className="text-muted-foreground">Last synced</dt>
-          <dd className="text-foreground">{formatLastSync(overview.lastSyncedAt)}</dd>
+          <dt className="text-muted-foreground">
+            {t({ id: 'sync.last', message: `Last synced` })}
+          </dt>
+          <dd className="text-foreground">
+            {formatLastSync(overview.lastSyncedAt, undefined, {
+              never: t({ id: 'sync.never', message: 'Never' }),
+              justNow: t({ id: 'sync.justNow', message: 'Just now' }),
+            })}
+          </dd>
         </DividedRow>
         <DividedRow as="div">
-          <dt className="text-muted-foreground">Waiting to upload</dt>
-          <dd className="text-foreground">{pendingLabel(overview.pending)}</dd>
+          <dt className="text-muted-foreground">
+            {t({ id: 'sync.waiting', message: `Waiting to upload` })}
+          </dt>
+          <dd className="text-foreground">
+            <Plural
+              id="sync.pending"
+              value={overview.pending}
+              _0="Nothing waiting"
+              one="# change waiting"
+              other="# changes waiting"
+            />
+          </dd>
         </DividedRow>
       </DividedList>
 
       {overview.generationStopped ? (
         <Alert>
-          <AlertTitle>Sync stopped</AlertTitle>
+          <AlertTitle>{t({ id: 'sync.stopped', message: `Sync stopped` })}</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
             <p>
-              Your sync data was deleted from another device. Nothing is uploaded unless you choose
-              to send this device’s library again.
+              {t({
+                id: 'sync.deleted',
+                message: `Your sync data was deleted from another device. Nothing is uploaded unless you choose to send this device’s library again.`,
+              })}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={isUploadingAgain} onClick={onUploadAgain}>
-                {isUploadingAgain ? 'Uploading…' : 'Upload this device’s library'}
+                {isUploadingAgain
+                  ? t({ id: 'sync.uploading', message: `Uploading…` })
+                  : t({ id: 'sync.upload', message: `Upload this device’s library` })}
               </Button>
               <Button variant="outline" onClick={onRemove}>
-                Remove local data
+                {t({ id: 'sync.remove', message: `Remove local data` })}
               </Button>
             </div>
           </AlertDescription>
@@ -74,13 +107,18 @@ export function SyncStatusPanel({
 
       {!overview.uploadLocalData ? (
         <p className="type-body text-muted-foreground">
-          This device’s existing library was kept out of the account. Changes made while signed in
-          still sync.
+          {t({
+            id: 'sync.local',
+            message: `This device’s existing library was kept out of the account. Changes made while signed in still sync.`,
+          })}
         </p>
       ) : null}
 
       <p className="type-body text-muted-foreground">
-        Page images and reading history stay on this device. The project owner can read what syncs.
+        {t({
+          id: 'sync.privacy',
+          message: `Page images and reading history stay on this device. The project owner can read what syncs.`,
+        })}
       </p>
 
       {syncMessage !== null ? (
@@ -94,19 +132,21 @@ export function SyncStatusPanel({
 
       <div className="flex flex-wrap gap-2">
         <Button disabled={isSyncing || overview.generationStopped} onClick={onSyncNow}>
-          {isSyncing ? 'Syncing…' : 'Sync now'}
+          {isSyncing
+            ? t({ id: 'sync.syncing', message: `Syncing…` })
+            : t({ id: 'sync.now', message: `Sync now` })}
         </Button>
         <Button variant="outline" onClick={onSignOut}>
-          Sign out
+          {t({ id: 'sync.out', message: `Sign out` })}
         </Button>
       </div>
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={onDelete}>
-          Delete my sync data…
+          {t({ id: 'sync.delete', message: `Delete my sync data…` })}
         </Button>
         <Button variant="outline" onClick={onRemove}>
-          Remove local data…
+          {t({ id: 'sync.removeDialog', message: `Remove local data…` })}
         </Button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { formatters } from '@/i18n/formatters';
 import { Badge, Button, Card, ListRow } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
@@ -6,11 +7,9 @@ import { Play, RefreshCw } from 'lucide-react';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
 function formatDate(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : dateFormatter.format(date);
+  return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
 }
 
 function progressPercent(percent: number | undefined): number | undefined {

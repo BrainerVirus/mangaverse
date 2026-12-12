@@ -1,26 +1,22 @@
+import { formatters } from '@/i18n/formatters';
 import type { SyncLocalCounts } from '@/data/sync-repository';
 
 /** A short, stable status line: "Never", "Just now", "12 minutes ago", or a date. */
-export function formatLastSync(iso: string | null, now = Date.now()): string {
-  if (iso === null || iso.length === 0) return 'Never';
+export function formatLastSync(
+  iso: string | null,
+  now = Date.now(),
+  labels = { never: 'Never', justNow: 'Just now' },
+): string {
+  if (iso === null || iso.length === 0) return labels.never;
   const time = Date.parse(iso);
-  if (!Number.isFinite(time)) return 'Never';
+  if (!Number.isFinite(time)) return labels.never;
   const seconds = Math.max(0, Math.round((now - time) / 1000));
-  if (seconds < 60) return 'Just now';
+  if (seconds < 60) return labels.justNow;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  if (minutes < 60) return formatters().relative.format(-minutes, 'minute');
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-  return new Date(time).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-export function pendingLabel(pending: number): string {
-  if (pending === 0) return 'Nothing waiting';
-  return `${pending} change${pending === 1 ? '' : 's'} waiting`;
+  if (hours < 24) return formatters().relative.format(-hours, 'hour');
+  return formatters().date.format(time);
 }
 
 export interface UploadRow {
