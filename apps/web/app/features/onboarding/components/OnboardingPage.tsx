@@ -218,10 +218,11 @@ function ThemeStep({
                 onSelect={() => onChange({ ...settings, themeId: presetId })}
               >
                 <ThemePreview theme={preview} />
-                <div className="w-full px-1">
-                  <p className="text-sm font-medium text-foreground">{preset.name}</p>
-                  <p className="text-sm text-muted-foreground">{preset.description}</p>
-                </div>
+                {/* Spans: the tile is a `<button>`, which allows only phrasing content. */}
+                <span className="block w-full px-1">
+                  <span className="block text-sm font-medium text-foreground">{preset.name}</span>
+                  <span className="block text-sm text-muted-foreground">{preset.description}</span>
+                </span>
               </ThemeOption>
             );
           })}

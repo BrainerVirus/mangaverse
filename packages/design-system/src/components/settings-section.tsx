@@ -49,12 +49,12 @@ export function SettingsSection({
           )}
           aria-expanded={isOpen}
         >
-          <div className="flex items-center gap-2">
+          <span className="flex items-center gap-2">
             {danger ? <AlertTriangle className="size-4 text-destructive" /> : null}
             <CardTitle level={2} size="heading" className={cn(danger && 'text-destructive')}>
               {title}
             </CardTitle>
-          </div>
+          </span>
           {collapsed ? (
             <ChevronDown
               aria-hidden

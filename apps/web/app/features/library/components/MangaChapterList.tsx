@@ -363,17 +363,17 @@ function ChapterRowContent({
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume)}</span> : null}
             {/* Read state is a word (and a check when read), never only a fill change. */}
-            <Badge variant={isRead ? 'secondary' : 'outline'}>
+            <Badge as="span" variant={isRead ? 'secondary' : 'outline'}>
               {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
               {isRead ? 'Read' : 'Unread'}
             </Badge>
             {chapter.pages.length > 0 ? (
-              <Badge variant="outline" title="Page URLs are cached on this device">
+              <Badge as="span" variant="outline" title="Page URLs are cached on this device">
                 Pages cached
               </Badge>
             ) : null}
             {presentation !== undefined && download !== undefined ? (
-              <Badge variant={presentation.badge.variant} title={presentation.title}>
+              <Badge as="span" variant={presentation.badge.variant} title={presentation.title}>
                 {presentation.badge.label}
               </Badge>
             ) : null}
