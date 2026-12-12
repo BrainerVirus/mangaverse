@@ -47,6 +47,10 @@ export { Label } from './components/ui/label.js';
 export { Switch } from './components/ui/switch.js';
 export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.js';
 export type { ToggleGroupItemProps, ToggleGroupProps } from './components/ui/toggle-group.js';
+export { OTPInput } from './components/ui/otp-input.js';
+export type { OTPInputProps } from './components/ui/otp-input.js';
+export { TokenInput } from './components/ui/token-input.js';
+export type { TokenInputProps } from './components/ui/token-input.js';
 export {
   Select,
   SelectGroup,
