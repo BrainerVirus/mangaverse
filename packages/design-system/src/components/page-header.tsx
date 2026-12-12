@@ -31,7 +31,7 @@ export function PageHeader({
     // The header is its own container: the actions row reacts to the width of the content
     // column, not the viewport, so a narrow main column in a wide window still wraps.
     <div data-page-header className={cn('@container', className)}>
-      <div className="flex flex-col gap-4 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
+      <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
           {back ? (
             <Button
@@ -61,7 +61,7 @@ export function PageHeader({
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}
         </div>
         {actions ? (
-          <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-center">
+          <div className="flex flex-col gap-2 @xl:flex-row @xl:flex-wrap @xl:items-center">
             {actions}
           </div>
         ) : null}

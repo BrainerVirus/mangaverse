@@ -6,19 +6,22 @@ interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
   size?: 'default' | 'meta';
 }
 
+/**
+ * DESIGN.md §2.6: a badge is a stamp. It is framed by the theme's edge (`--edge` at
+ * `--edge-width`) on the theme's badge radius, so Hanko Pop prints a pill seal in a 3px ink
+ * rule, Sumi a square 1.5px seal, and the soft themes a quiet outline.
+ */
 const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
   ({ className, size = 'default', variant = 'default', ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        'inline-flex items-center rounded-badge border px-2.5 py-0.5 transition-colors',
+        'inline-flex items-center rounded-badge border-(length:--edge-width) border-edge px-2.5 py-0.5 transition-colors',
         size === 'meta' ? 'type-meta' : 'text-xs font-semibold',
         {
-          'border-border bg-primary text-primary-foreground': variant === 'default',
-          'border-border': variant === 'outline',
+          'bg-primary text-primary-foreground': variant === 'default',
           'bg-secondary text-secondary-foreground': variant === 'secondary',
-          'border-destructive bg-destructive text-destructive-foreground':
-            variant === 'destructive',
+          'bg-destructive text-destructive-foreground': variant === 'destructive',
         },
         className,
       )}

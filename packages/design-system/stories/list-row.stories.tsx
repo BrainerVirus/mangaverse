@@ -106,6 +106,44 @@ export const States: Story = {
   ),
 };
 
+/**
+ * The theme frame and touch height: `accent-solid` draws its border at the theme's `--edge-width`
+ * in `--edge`, `card` sits on the theme's first elevation step, and the `row` padding holds a
+ * one-line row between 44 and 52px.
+ */
+export const ThemeFrame: Story = {
+  render: () => (
+    <div className="flex max-w-xl flex-col gap-2">
+      <ListRow tone="card" padding="row" data-testid="card">
+        <span className="text-sm">Chapter 13 · The long gutter</span>
+      </ListRow>
+      <ListRow tone="accent-solid" padding="row" data-testid="accent-solid">
+        <span className="text-sm">Chapter 12 · Ink before dawn</span>
+      </ListRow>
+      <ListRow tone="muted" padding="row" data-testid="muted">
+        <span className="text-sm">Chapter 11 · Paper lanterns</span>
+      </ListRow>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const root = getComputedStyle(document.documentElement);
+    const edgeWidth = root.getPropertyValue('--edge-width').trim();
+    const solid = canvas.getByTestId('accent-solid');
+    await expect(getComputedStyle(solid).borderTopWidth).toBe(edgeWidth);
+    await expect(solid).toHaveClass('border-edge');
+    // The card tone sits on elevation 1: in Hanko Pop (the stories' theme) a 2px hard ink offset.
+    await expect(getComputedStyle(canvas.getByTestId('card')).boxShadow).toContain(
+      '2px 2px 0px 0px',
+    );
+    const heights = ['card', 'accent-solid', 'muted'].map(
+      (id) => canvas.getByTestId(id).getBoundingClientRect().height,
+    );
+    await expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    await expect(Math.max(...heights)).toBeLessThanOrEqual(52);
+  },
+};
+
 /** Tab walks the row actions in list order. */
 export const KeyboardFocus: Story = {
   play: async ({ canvasElement }) => {

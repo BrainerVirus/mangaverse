@@ -20,8 +20,11 @@ export function DividedList({ as: Component = 'ul', className, ...props }: Divid
 }
 
 const ROW_LAYOUTS = {
-  /** Content on the left, a value or actions on the right, wrapping when narrow. */
-  inline: 'flex flex-wrap items-center justify-between gap-3',
+  /**
+   * Content on the left, a value or actions on the right, wrapping when narrow. It holds the
+   * 44px touch height (DESIGN §5) even at the list's flush first and last rows.
+   */
+  inline: 'flex min-h-11 flex-wrap items-center justify-between gap-3',
   /** Content stacked: a heading line over its message. */
   stacked: 'flex flex-col gap-1',
   /** A small form group: a label line, a field, its help text. */
