@@ -21,7 +21,11 @@ const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 // the public project config would otherwise compile the account gate out of the renderer
 // and fail only after packaging. The resolved name is passed down so every sub-build
 // (renderer, main, data host) picks the same profile.
-const deployEnv = readDeployEnv(process.env);
+//
+// This is the Electron static-shell build, so the resolver must see it as one: a plain
+// `pnpm build` (with the E2E public config but no explicit profile) otherwise infers
+// `web-served` and then demands a GATEWAY_URL that a desktop bundle never carries.
+const deployEnv = readDeployEnv({ ...process.env, MANGAVERSE_STATIC_SHELL: "1" });
 const profile = resolveDeployProfile(deployEnv);
 const deployDefects = deployConfigDefects(profile, deployEnv);
 if (deployDefects.length > 0) {

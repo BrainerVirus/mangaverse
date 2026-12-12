@@ -22,7 +22,11 @@ const outDir = join(desktopRoot, "dist/main");
 // `desktop-release` build without it would ship a renderer compiled with the account gate
 // and a data host with no project, so this refuses before writing a bundle. The same
 // resolver runs in build.mjs and the release workflow (scripts/check-deploy-config.mjs).
-const deployEnv = readDeployEnv(process.env);
+//
+// These bundles are always the Electron static shell, whether invoked from build.mjs or
+// directly by dev.mjs/`bundle:main`; without this hint an offline run would infer
+// `web-served` and demand a Supabase config a local desktop build does not have.
+const deployEnv = readDeployEnv({ ...process.env, MANGAVERSE_STATIC_SHELL: "1" });
 const profile = resolveDeployProfile(deployEnv);
 const deployDefects = deployConfigDefects(profile, deployEnv);
 if (deployDefects.length > 0) {
