@@ -1,0 +1,5 @@
+/* The app stylesheet, imported once: it owns the only @ui-sdk/core/layer.css import. */
+@import "../../packages/design-system/src/styles/globals.css";
+
+/* globals.css scans app and package sources; stories live beside src, so scan them too. */
+@source "../../packages/design-system/stories";
