@@ -410,6 +410,8 @@ jobs:
       # The map is a snapshot: regenerate it whenever spec files are added or removed,
       # otherwise a spec missing from the map would not run on any shard.
       - name: Production web smoke test
+        # The container's default shell is dash, which rejects `set -o pipefail`.
+        shell: bash
         env:
           E2E_WEB_SERVER_COMMAND: pnpm start
           SHARD: ${{ matrix.shard }}
