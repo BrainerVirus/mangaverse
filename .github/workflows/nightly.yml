@@ -4,6 +4,12 @@
 # points at the commit of the newest nightly tag; dispatch with `force` to publish
 # anyway.
 #
+# The same schedule also runs the cross-engine Playwright smoke (WebKit mobile, Firefox
+# desktop + mobile) that the pull-request CI no longer runs by default (#audit slice 10).
+# That job is independent of the publish skip and is not a release gate: release.yml
+# trusts the green CI run on main, where the cross-engine job still runs. The nightly is
+# the early warning that main is still clean on the other two engines.
+#
 # No paid signing account: installers are unsigned/ad-hoc. The install scripts are
 # attached so first users and updates can use one interface per OS (install.sh /
 # install.ps1). See docs/nightly.md.
@@ -98,6 +104,76 @@ jobs:
             echo "commit=$GITHUB_SHA"
           } >> "$GITHUB_OUTPUT"
           echo "Nightly $version from $GITHUB_SHA"
+
+  # Cross-engine Playwright smoke (#audit slice 10). Runs on every cron tick and on a
+  # manual dispatch, deliberately without `needs` or the publish skip: its value is a
+  # daily proof that main still passes the WebKit/Firefox challenge-smoke flows, not an
+  # artifact. A dispatch from a feature branch runs it against that branch, which is the
+  # no-label way to prove a cross-engine change before merging.
+  #
+  # Not a release gate: release.yml only trusts the green CI run on main (where the
+  # same project set runs on every push). A red nightly here fails this workflow and
+  # leaves the telemetry artifact; it never blocks a tag.
+  cross-engine:
+    name: Cross-engine smoke (webkit, firefox)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The tag must equal the resolved @playwright/test version in pnpm-lock.yaml; the CI
+    # checks job asserts it for this file as well as ci.yml, so a bump cannot leave the
+    # nightly on an older engine build.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    # Firefox refuses to launch as root when $HOME (/github/home) is owned by pwuser;
+    # HOME=/root is Playwright's documented workaround for containers.
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The E2E sync/gateway config is inlined by Vite at build time, so the env is
+      # pinned here exactly as ci.yml pins it for the artifact the PR shards download.
+      # The Playwright webServer still preflights the bundle and fails fast if the env
+      # did not reach it (#499).
+      - name: Build web for the E2E server
+        env:
+          SUPABASE_URL: http://supabase.e2e.test
+          SUPABASE_ANON_KEY: e2e-anon-key
+          GATEWAY_URL: http://gateway.e2e.test
+        run: pnpm exec turbo run build --filter=@app/web...
+      - name: Cross-engine smoke
+        shell: bash
+        env:
+          E2E_WEB_SERVER_COMMAND: pnpm start
+        run: |
+          set -euo pipefail
+          pnpm --filter @app/web exec playwright test \
+            --config playwright.production.config.ts \
+            --project=webkit-mobile --project=firefox --project=firefox-mobile
+      # Stage-2 comparison input: the same JSON reporter output a PR shard uploads, so
+      # the cross-engine durations can be measured against the chromium ones.
+      - name: Upload cross-engine telemetry
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-cross-engine-telemetry
+          path: apps/web/test-results/e2e-results.json
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Upload cross-engine results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-cross-engine-results
+          path: apps/web/test-results
+          retention-days: 3
 
   bundle:
     name: Build desktop bundle
