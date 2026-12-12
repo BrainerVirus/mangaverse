@@ -30,6 +30,22 @@ describe('OTPInput', () => {
     for (const slot of slots(container)) expect(slot).toHaveClass('size-11');
   });
 
+  it('draws each slot with the shared field surface, not the quiet hairline', () => {
+    const { container } = render(<OTPInput aria-label="Sign-in code" />);
+
+    for (const slot of slots(container)) {
+      expect(slot).toHaveClass(
+        'edge',
+        'bg-surface',
+        'rounded-control',
+        'data-active:ring-2',
+        'data-active:ring-ring',
+        'data-disabled:opacity-50',
+      );
+      expect(slot).not.toHaveClass('border-border', 'bg-background', 'border-destructive');
+    }
+  });
+
   it('fills every slot from a pasted code with a dash and commits once', async () => {
     const user = userEvent.setup();
     const onValueCommit = vi.fn<(value: string) => void>();

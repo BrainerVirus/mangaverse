@@ -39,7 +39,7 @@ interface OTPInputProps {
 }
 
 const slotClassName = cn(
-  'relative flex size-11 items-center justify-center rounded-control border border-border bg-background font-mono text-lg text-foreground transition-colors motion-reduce:transition-none',
+  'relative flex size-11 items-center justify-center rounded-control edge bg-surface font-mono text-lg text-foreground transition-colors motion-reduce:transition-none',
   'data-filled:border-muted-foreground',
   'data-active:border-ring data-active:ring-2 data-active:ring-ring',
   'group-data-complete/otp:border-primary',

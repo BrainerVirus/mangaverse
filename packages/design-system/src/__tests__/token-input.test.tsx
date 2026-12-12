@@ -49,7 +49,31 @@ function editor(): HTMLElement {
   return screen.getByRole('textbox', { name: 'Tags' });
 }
 
+/** The shared field surface (Input since #609): the theme edge on the surface fill, no shadow. */
+const FIELD_TOKENS = [
+  'edge',
+  'bg-surface',
+  'min-h-11',
+  'rounded-control',
+  'focus-visible:outline-none',
+  'focus-visible:ring-2',
+  'focus-visible:ring-ring',
+  'focus-visible:ring-offset-2',
+  'data-disabled:cursor-not-allowed',
+  'data-disabled:opacity-50',
+] as const;
+
 describe('TokenInput', () => {
+  it('wears the shared field surface, not the quiet hairline', () => {
+    render(<Controlled placeholder="action, romance" />);
+
+    expect(editor()).toHaveClass(...FIELD_TOKENS);
+    expect(editor()).not.toHaveClass('border-border', 'bg-background', 'border-destructive');
+    expect(editor().className).not.toMatch(/(^|\s)shadow-/);
+    // The placeholder picture insets by the same edge width, so it sits on the caret's line.
+    expect(screen.getByText('action, romance')).toHaveClass('edge', 'border-transparent');
+  });
+
   it('renders each committed value as a chip with its own remove control', () => {
     render(<Controlled initial={['action', 'drama']} />);
 
@@ -134,6 +158,7 @@ describe('TokenInput', () => {
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('Not added: english');
     expect(editor()).toHaveAttribute('aria-invalid', 'true');
+    expect(editor()).toHaveClass('edge', 'border-destructive');
     expect(editor().getAttribute('aria-describedby')).toContain(status.id);
   });
 
