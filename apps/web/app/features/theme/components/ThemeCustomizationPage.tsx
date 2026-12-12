@@ -3,6 +3,7 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  Badge,
   Button,
   ErrorState,
   Label,
@@ -42,9 +43,40 @@ export interface ThemeCustomizationPageProps {
   onRetryCustomThemes?: () => void;
 }
 
-/** The selected theme says so in words, not only with the option's ring. */
+/**
+ * The selected theme says so in words, not only with the option's ring. A span badge: the tile
+ * is a `<button>`, which only takes phrasing content.
+ */
 function CurrentMark() {
-  return <span className="font-normal text-muted-foreground"> · Current</span>;
+  return (
+    <Badge as="span" size="meta" variant="outline">
+      Current
+    </Badge>
+  );
+}
+
+/** The tile's name and description lines, as spans: the tile is a `<button>`. */
+function ThemeTileText({
+  name,
+  selected,
+  description,
+}: {
+  name: string;
+  selected: boolean;
+  description: string;
+}) {
+  return (
+    <span className="block px-1">
+      <span
+        data-theme-tile-name=""
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-foreground"
+      >
+        {name}
+        {selected ? <CurrentMark /> : null}
+      </span>
+      <span className="block text-sm text-muted-foreground">{description}</span>
+    </span>
+  );
 }
 
 /** Two columns from the phone up: seventeen presets in one column ran past 8,000px. */
@@ -94,13 +126,7 @@ function ThemePresetCard({
       }
     >
       <ThemePreview theme={preview} />
-      <div className="px-1">
-        <p className="text-sm font-medium text-foreground">
-          {name}
-          {selected ? <CurrentMark /> : null}
-        </p>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+      <ThemeTileText name={name} selected={selected} description={description} />
     </ThemeOption>
   );
 }
@@ -157,17 +183,15 @@ function CustomThemeCard({
       }
     >
       <ThemePreview theme={preview} />
-      <div className="px-1">
-        <p className="text-sm font-medium text-foreground">
-          {definition.name}
-          {selected ? <CurrentMark /> : null}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {definition.basedOn === undefined
+      <ThemeTileText
+        name={definition.name}
+        selected={selected}
+        description={
+          definition.basedOn === undefined
             ? 'Custom theme'
-            : `Custom theme · based on ${definition.basedOn}`}
-        </p>
-      </div>
+            : `Custom theme · based on ${definition.basedOn}`
+        }
+      />
     </ThemeOption>
   );
 }

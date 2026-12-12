@@ -15,4 +15,30 @@ describe('Badge', () => {
     expect(badge).not.toHaveClass('text-xs');
     expect(badge).not.toHaveClass('font-semibold');
   });
+
+  it('renders a div by default', () => {
+    render(<Badge>Ongoing</Badge>);
+
+    expect(screen.getByText('Ongoing').tagName).toBe('DIV');
+  });
+
+  it('renders a span with the same classes when asked, so it can sit inside a button', () => {
+    render(
+      <>
+        <Badge variant="outline">Block</Badge>
+        <button type="button">
+          Hanko Pop{' '}
+          <Badge as="span" variant="outline">
+            Inline
+          </Badge>
+        </button>
+      </>,
+    );
+
+    const block = screen.getByText('Block');
+    const inline = screen.getByText('Inline');
+    expect(inline.tagName).toBe('SPAN');
+    expect(inline.parentElement?.tagName).toBe('BUTTON');
+    expect(inline.className).toBe(block.className);
+  });
 });
