@@ -1,4 +1,5 @@
-import { memo, useMemo, useRef } from 'react';
+import { memo, useId, useMemo, useRef } from 'react';
+import { Checkbox } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
@@ -65,16 +66,19 @@ const LibraryCard = memo(function LibraryCard({
   const entryId = entry.id;
   const toggle = () => onToggleSelected?.(entryId);
   const progress = cardProgress(entry);
+  const checkboxId = useId();
   return (
     <div data-library-card className="relative">
       {selectionMode ? (
-        <label className="absolute top-2 left-2 z-20 flex size-7 cursor-pointer items-center justify-center rounded-control border border-border bg-background shadow-sm pointer-coarse:size-11">
-          <input
-            type="checkbox"
-            className="size-4 accent-foreground"
+        <label
+          htmlFor={checkboxId}
+          className="absolute top-2 left-2 z-20 flex size-7 cursor-pointer items-center justify-center rounded-control bg-background shadow-sm pointer-coarse:size-11"
+        >
+          <Checkbox
+            id={checkboxId}
             aria-label={`Select ${manga.canonicalTitle}`}
             checked={selected}
-            onChange={toggle}
+            onCheckedChange={toggle}
           />
         </label>
       ) : null}

@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- bulk selection checkbox now shows a partial-selection state, and library/migration checkboxes use the shared design-system control
 - the website now starts with sign-in; create an account invite to use the app on the web. Desktop is unchanged.
 - settings pages are tighter and cleaner, with simpler divided lists instead of stacked boxes.
 - first-load is dramatically faster on phones (under a second to the welcome screen) and page layout no longer shifts while loading.

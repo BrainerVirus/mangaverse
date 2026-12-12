@@ -45,7 +45,7 @@ vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 // jsdom has no top layer and no Web Animations. UI SDK popups (Select) set
 // `popover="manual"`, which jsdom's UA sheet hides, and call `getAnimations()`
 // on the open popup; UI SDK tab panels call it as they exit, and so do the
-// inline dialog's scrim and content. Fill both gaps the way
+// inline dialog's scrim and content and a checkbox's indicator. Fill both gaps the way
 // `@ui-sdk/core/testing` does, but only for those UI SDK hosts: Base UI
 // changes its unmount timing when `getAnimations` exists, and its families
 // have not migrated yet. A real browser needs neither. Node-only test files
@@ -56,7 +56,7 @@ if (typeof document !== 'undefined' && !('getAnimations' in Element.prototype)) 
   document.head.append(popoverHosts);
   const noAnimations = (): Animation[] => [];
   const uiSdkHosts =
-    '[popover], [data-slot="tabs-panel"], [data-slot="dialog-backdrop"], [data-slot="dialog-content"]';
+    '[popover], [data-slot="tabs-panel"], [data-slot="dialog-backdrop"], [data-slot="dialog-content"], [data-slot="checkbox-indicator"]';
   Object.defineProperty(Element.prototype, 'getAnimations', {
     configurable: true,
     get(this: Element) {
