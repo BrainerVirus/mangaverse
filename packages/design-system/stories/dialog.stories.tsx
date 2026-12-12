@@ -162,6 +162,35 @@ export const States: Story = {
   },
 };
 
+/**
+ * The surface follows the theme's geometry (DESIGN.md §2.6): with a 2px theme edge
+ * painted on the root, the panel's boundary is that edge, the glass hairline gives way to it, and
+ * the texture band sits behind the content. Escape still closes and returns focus.
+ */
+export const ThemeEdge: Story = {
+  beforeEach: () => {
+    const root = document.documentElement;
+    root.style.setProperty('--edge-width', '2px');
+    return () => root.style.removeProperty('--edge-width');
+  },
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Rename category' });
+    await userEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Rename category' });
+    const panel = dialog.querySelector<HTMLElement>('[data-glass-tier="thick"]');
+    if (panel === null) throw new Error('The dialog renders no glass panel.');
+    await expect(getComputedStyle(panel).borderTopWidth).toBe('2px');
+    await expect(getComputedStyle(panel).borderTopStyle).toBe('solid');
+    await expect(panel.querySelector('.glass-refraction-edge')).toBeNull();
+    const texture = panel.querySelector<HTMLElement>('[data-overlay-texture]');
+    await expect(texture).toHaveAttribute('aria-hidden', 'true');
+    await expect(texture === null ? '' : getComputedStyle(texture).pointerEvents).toBe('none');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
+
 /** The open dialog under the dark token set. */
 export const Dark: Story = {
   ...Default,
