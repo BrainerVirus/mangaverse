@@ -285,4 +285,70 @@ describe('Dialog behavior', () => {
     });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
   });
+
+  it('Given an open dialog, When it renders, Then it sits inline in a body portal, outside the top layer', async () => {
+    render(
+      <Dialog open>
+        <DialogContent data-testid="panel">
+          <DialogTitle>Inline</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+    const panel = await screen.findByTestId('panel');
+    const positioner = panel.parentElement!;
+    expect(positioner.parentElement).toBe(document.body);
+    expect(positioner).toHaveClass('pointer-events-none', 'fixed', 'inset-0', 'z-50');
+    expect(panel.tagName).toBe('DIV');
+    expect(panel).not.toHaveAttribute('popover');
+    expect(panel.closest('dialog')).toBeNull();
+  });
+
+  it.each([
+    ['an element', (el: HTMLElement) => el],
+    ['a ref', (el: HTMLElement) => ({ current: el })],
+    ['a callback', (el: HTMLElement) => () => el],
+  ])(
+    'Given initialFocus as %s, When the dialog opens, Then focus goes to that element',
+    async (_kind, toTarget) => {
+      const user = userEvent.setup();
+      function WithInitialFocus() {
+        const [target, setTarget] = useState<HTMLButtonElement | null>(null);
+        return (
+          <Dialog>
+            <DialogTrigger>Open</DialogTrigger>
+            <DialogContent initialFocus={target ? toTarget(target) : undefined}>
+              <DialogTitle>Initial focus</DialogTitle>
+              <button type="button">First</button>
+              <button type="button" ref={setTarget}>
+                Second
+              </button>
+            </DialogContent>
+          </Dialog>
+        );
+      }
+      render(<WithInitialFocus />);
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await screen.findByRole('dialog');
+      // The target is not the first tabbable, so focus landing on it proves the
+      // union member was resolved rather than the default pick.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus());
+    },
+  );
+
+  it('Given a controlled dialog, When Escape closes it, Then onOpenChange gets only the next boolean', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Narrowed</DialogTitle>
+          <button type="button">Inside</button>
+        </DialogContent>
+      </Dialog>,
+    );
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange.mock.calls[0]).toEqual([false]);
+  });
 });
