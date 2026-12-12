@@ -227,6 +227,11 @@ function downloadPresentation(
   }
 }
 
+/** A bare provider volume number (`3`) reads as a volume; a labelled one is kept as given. */
+function volumeLabel(volume: string): string {
+  return /^\d+(\.\d+)?$/.test(volume.trim()) ? `Vol. ${volume.trim()}` : volume;
+}
+
 /** The icon that says what a download command does; a paused download resumes with Play. */
 function downloadIcon(command: DownloadCommand, label: string): LucideIcon {
   if (command === 'download') return Download;
@@ -356,8 +361,12 @@ function ChapterRowContent({
             {chapter.title}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {chapter.volume !== undefined ? <span>{chapter.volume}</span> : null}
-            <Badge variant={isRead ? 'secondary' : 'outline'}>{isRead ? 'Read' : 'Unread'}</Badge>
+            {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume)}</span> : null}
+            {/* Read state is a word (and a check when read), never only a fill change. */}
+            <Badge variant={isRead ? 'secondary' : 'outline'}>
+              {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
+              {isRead ? 'Read' : 'Unread'}
+            </Badge>
             {chapter.pages.length > 0 ? (
               <Badge variant="outline" title="Page URLs are cached on this device">
                 Pages cached
@@ -528,7 +537,7 @@ function ChapterRows({
           aria-posinset={position + 1}
           onKeyDown={(event) => chapterRowKeyDown(event, position, totalCount, onFocusRow)}
           className={cn(
-            'flex items-center gap-1 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
+            'flex items-center gap-2 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
             isVirtualized && 'border-t border-border',
           )}
         >

@@ -54,7 +54,9 @@ export function MangaProviderSwitcher({
         <ListRow as="div" tone="card" padding="md" data-providers-panel="">
           <DividedList>
             {mappings.map((mapping) => {
-              const name = providerDisplayName(mapping.providerId, providerLabels);
+              const name =
+                providerDisplayName(mapping.providerId, providerLabels) ??
+                humanizeProviderId(mapping.providerId);
               const isDefault = mapping.id === defaultMappingId;
               const isActive = mapping.id === activeMappingId;
               const isPreferred = mapping.id === preferredMappingId;
@@ -63,22 +65,26 @@ export function MangaProviderSwitcher({
                 <DividedRow key={mapping.id}>
                   <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      {name !== undefined ? <span className="font-medium">{name}</span> : null}
+                      <span className="min-w-0 font-medium break-words">{name}</span>
                       {isDefault ? <Badge variant="secondary">Default</Badge> : null}
                       {isPreferred ? <Badge variant="outline">Chapter source</Badge> : null}
                       {isActive ? <Badge>Viewing</Badge> : null}
                       {failure === undefined ? null : (
                         <output
-                          aria-label={`${name ?? humanizeProviderId(mapping.providerId)} unreachable: ${networkCausePhrase(failure.cause)}`}
+                          aria-label={`${name} unreachable: ${networkCausePhrase(failure.cause)}`}
                         >
                           <Badge variant="destructive">Unreachable</Badge>
                         </output>
                       )}
                     </div>
-                    {/* The remote id identifies the source; the provider id stays out
-                      of the UI because it is an implementation token. */}
-                    <p className="truncate text-xs text-muted-foreground">
-                      {mapping.providerMangaId}
+                    {/* Two sources on one provider differ only by the provider's own id for the
+                      title, so it stays, labelled as what it is and clipped to the row. The
+                      provider id stays out of the UI because it is an implementation token. */}
+                    <p className="flex min-w-0 gap-1 text-xs text-muted-foreground">
+                      <span className="shrink-0">Source ID</span>
+                      <span className="truncate font-mono" title={mapping.providerMangaId}>
+                        {mapping.providerMangaId}
+                      </span>
                     </p>
                   </div>
 

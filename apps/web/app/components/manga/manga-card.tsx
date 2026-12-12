@@ -61,9 +61,10 @@ interface MetaProps {
   manga: MangaIdentity;
   variant: 'grid' | 'list' | 'compact';
   sourceLabel?: string | undefined;
+  unreadCount?: number | undefined;
 }
 
-function CardMeta({ manga, variant, sourceLabel }: MetaProps) {
+function CardMeta({ manga, variant, sourceLabel, unreadCount }: MetaProps) {
   const isGrid = variant === 'grid';
   const isCompact = variant === 'compact';
 
@@ -76,15 +77,15 @@ function CardMeta({ manga, variant, sourceLabel }: MetaProps) {
         'flex flex-col justify-between',
         isGrid
           ? 'absolute bottom-0 left-0 right-0 z-10 rounded-b-box bg-gradient-to-t from-card via-card to-transparent px-3 pb-3 pt-8'
-          : 'flex-1 py-1',
-        isCompact && 'min-w-0 py-0.5',
+          : 'min-w-0 flex-1 gap-2 py-1',
+        isCompact && 'gap-1 py-0.5',
       )}
     >
-      <div>
+      <div className="min-w-0">
         <h3
           className={cn(
-            'text-card-foreground',
-            isGrid ? 'type-label line-clamp-2' : 'type-heading',
+            'break-words text-card-foreground',
+            isGrid ? 'type-label line-clamp-2' : 'type-heading line-clamp-2',
             isCompact && 'type-label line-clamp-1',
           )}
         >
@@ -92,9 +93,12 @@ function CardMeta({ manga, variant, sourceLabel }: MetaProps) {
         </h3>
 
         {sourceLabel !== undefined && !isCompact ? (
-          <p className="type-meta mt-1 text-muted-foreground">{sourceLabel}</p>
+          <p className="type-meta mt-1 truncate text-muted-foreground">{sourceLabel}</p>
         ) : null}
       </div>
+
+      {/* Off the cover, the stamps read in the row's own flow instead of sitting on its title. */}
+      {isGrid ? null : <CardStamps manga={manga} variant={variant} unreadCount={unreadCount} />}
 
       {manga.tags.length > 0 && !isCompact && (
         <div className="mt-2 flex flex-wrap gap-1">
@@ -115,43 +119,38 @@ function contentRatingLabel(rating: NonNullable<MangaIdentity['contentRating']>)
   return rating.charAt(0).toUpperCase() + rating.slice(1);
 }
 
-function ContentRatingBadge({ manga, variant }: MetaProps) {
+/**
+ * The unread count and the content rating. On a grid cover they share one row across the top,
+ * wrapping the rating under the count on a narrow tile instead of stamping over it; on list and
+ * compact rows they sit in the text column. Both say what they mean in words, not by colour.
+ */
+function CardStamps({ manga, variant, unreadCount }: MetaProps) {
   const { contentRating } = manga;
-  if (contentRating === 'safe' || contentRating === 'unknown') return null;
+  const hasRating = contentRating !== 'safe' && contentRating !== 'unknown';
+  const hasUnread = unreadCount !== undefined && unreadCount > 0;
+  if (!hasRating && !hasUnread) return null;
+  const isCompact = variant === 'compact';
 
   return (
-    <Badge
-      variant="destructive"
+    <div
       className={cn(
-        'absolute',
-        variant === 'grid' ? 'top-2 right-2' : 'top-1 right-1',
-        variant === 'compact' && '!type-rating-compact',
+        'flex flex-wrap items-start gap-1',
+        // The row spans the tile's top; it must never take a tap meant for the selection
+        // checkbox the library lays over the same corner.
+        variant === 'grid' && 'pointer-events-none absolute inset-x-2 top-2 z-20',
       )}
     >
-      {contentRatingLabel(contentRating)}
-    </Badge>
-  );
-}
-
-function UnreadBadge({
-  unreadCount,
-  variant,
-}: {
-  readonly unreadCount: number | undefined;
-  readonly variant: 'grid' | 'list' | 'compact';
-}) {
-  if (unreadCount === undefined || unreadCount <= 0) return null;
-
-  return (
-    <Badge
-      className={cn(
-        'absolute z-20',
-        variant === 'grid' ? 'top-2 left-2' : 'top-1 left-1',
-        variant === 'compact' && '!type-rating-compact',
-      )}
-    >
-      {unreadCount} unread
-    </Badge>
+      {hasUnread ? <Badge size={isCompact ? 'meta' : 'default'}>{unreadCount} unread</Badge> : null}
+      {hasRating ? (
+        <Badge
+          variant="destructive"
+          size={isCompact ? 'meta' : 'default'}
+          className={variant === 'grid' ? 'ms-auto' : undefined}
+        >
+          {contentRatingLabel(contentRating)}
+        </Badge>
+      ) : null}
+    </div>
   );
 }
 
@@ -179,18 +178,24 @@ export function MangaCard({
           // (Windows 125/150%) paints the art into the border ring. The title plate buries the
           // cover's bottom edge, so no edge of the art sits on the card's bottom border.
           'relative flex flex-col aspect-3/4 p-0.5': variant === 'grid',
-          'flex gap-4 p-3': variant === 'list',
-          'flex-row gap-3 p-2': variant === 'compact',
+          // Rows read from the cover outward, so their text starts at the leading edge.
+          'flex items-start gap-4 p-3 text-start': variant === 'list',
+          'flex flex-row items-center gap-3 p-2 text-start': variant === 'compact',
         },
       )}
     >
       <CardCover manga={manga} variant={variant} coverSlot={coverSlot} />
 
-      <CardMeta manga={manga} variant={variant} sourceLabel={sourceLabel} />
+      <CardMeta
+        manga={manga}
+        variant={variant}
+        sourceLabel={sourceLabel}
+        unreadCount={unreadCount}
+      />
 
-      <ContentRatingBadge manga={manga} variant={variant} />
-
-      <UnreadBadge unreadCount={unreadCount} variant={variant} />
+      {variant === 'grid' ? (
+        <CardStamps manga={manga} variant={variant} unreadCount={unreadCount} />
+      ) : null}
     </button>
   );
 }

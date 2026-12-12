@@ -20,6 +20,7 @@ import {
 } from '@app/design-system';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import {
+  humanizeProviderId,
   libraryStatusLabel,
   providerDisplayName,
   toMangaId,
@@ -62,10 +63,15 @@ function providerNames(
   providerIds: readonly string[],
   providerLabels: Readonly<Record<string, string>> | undefined,
 ): string {
-  return providerIds
-    .map((providerId) => providerDisplayName(providerId, providerLabels))
-    .filter((label): label is string => label !== undefined)
-    .join(', ');
+  return providerIds.map((providerId) => providerSourceName(providerId, providerLabels)).join(', ');
+}
+
+/** The provider's registered name, or its id made readable; never the raw token. */
+function providerSourceName(
+  providerId: string,
+  providerLabels: Readonly<Record<string, string>> | undefined,
+): string {
+  return providerDisplayName(providerId, providerLabels) ?? humanizeProviderId(providerId);
 }
 
 function issueTone(severity: 'info' | 'warning' | 'error'): string {
@@ -112,7 +118,7 @@ function MergeSideFacts({
         {side.libraryEntry?.lastReadChapterId !== undefined ? (
           <div className="flex gap-2">
             <dt className="font-medium text-muted-foreground">Last read</dt>
-            <dd className="truncate">{side.libraryEntry.lastReadChapterId}</dd>
+            <dd>Saved position</dd>
           </div>
         ) : null}
         <div className="flex gap-2">
@@ -125,8 +131,10 @@ function MergeSideFacts({
         </div>
         {side.coverImageUrl !== undefined ? (
           <div className="flex gap-2">
-            <dt className="font-medium text-muted-foreground">Cover</dt>
-            <dd className="truncate text-xs">{side.coverImageUrl}</dd>
+            <dt className="shrink-0 font-medium text-muted-foreground">Cover</dt>
+            <dd className="min-w-0 truncate text-xs" title={side.coverImageUrl}>
+              {side.coverImageUrl}
+            </dd>
           </div>
         ) : null}
       </dl>
@@ -153,14 +161,12 @@ function MergeMappingList({
             padding="row"
             className="flex flex-wrap items-center justify-between gap-2 text-sm"
           >
-            <span className="min-w-0">
-              {providerDisplayName(mapping.providerId, providerLabels) !== undefined ? (
-                <span className="font-medium">
-                  {providerDisplayName(mapping.providerId, providerLabels)}
-                </span>
-              ) : null}{' '}
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium break-words">
+                {providerSourceName(mapping.providerId, providerLabels)}
+              </span>
               <span className="truncate text-xs text-muted-foreground">
-                {mapping.providerMangaId}
+                {mapping.providerTitle ?? `Source ID ${mapping.providerMangaId}`}
               </span>
             </span>
             <span className="flex flex-wrap items-center gap-2">
@@ -194,9 +200,7 @@ function MergePreviewBody({
   const source = targetId === preview.target.mangaId ? preview.source : preview.target;
   const mappingLabel = (mappingId: ProviderMappingId | undefined): string => {
     const mapping = preview.mappings.find((item) => item.id === mappingId);
-    return mapping === undefined
-      ? 'None'
-      : (providerDisplayName(mapping.providerId, providerLabels) ?? mapping.providerMangaId);
+    return mapping === undefined ? 'None' : providerSourceName(mapping.providerId, providerLabels);
   };
 
   return (
@@ -571,12 +575,11 @@ function UnmergeDialogBody({
   if (preview === undefined) return null;
   return (
     <>
-      <p>
+      <p className="break-words">
         <span className="font-medium">
-          {providerDisplayName(preview.mapping.providerId, providerLabels) ??
-            preview.mapping.providerMangaId}
+          {providerSourceName(preview.mapping.providerId, providerLabels)}
         </span>{' '}
-        · {preview.mapping.providerMangaId}
+        <span className="text-muted-foreground">· Source ID {preview.mapping.providerMangaId}</span>
       </p>
       <ul className="list-inside list-disc text-muted-foreground">
         <li>

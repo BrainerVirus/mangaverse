@@ -131,19 +131,24 @@ export function BulkEditBar({
       aria-label="Bulk edit"
       tone="accent"
       padding="md"
-      className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+      className="flex flex-col gap-4"
     >
-      <label htmlFor={selectAllId} className="flex items-center gap-2 text-sm font-medium">
-        <Checkbox
-          id={selectAllId}
-          aria-label={`Select all loaded titles (${loadedCount} of ${visibleCount} matching)`}
-          checked={selectAllState}
-          onCheckedChange={onSelectAllLoaded}
-        />
-        Select all loaded
-      </label>
-
-      <Badge variant="secondary">{selectedCount} selected</Badge>
+      {/* The selection state reads first; the actions it unlocks wrap underneath. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <label
+          htmlFor={selectAllId}
+          className="flex min-h-11 items-center gap-2 text-sm font-medium"
+        >
+          <Checkbox
+            id={selectAllId}
+            aria-label={`Select all loaded titles (${loadedCount} of ${visibleCount} matching)`}
+            checked={selectAllState}
+            onCheckedChange={onSelectAllLoaded}
+          />
+          Select all loaded
+        </label>
+        <Badge variant="secondary">{selectedCount} selected</Badge>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -193,7 +198,7 @@ export function BulkEditBar({
             });
           }}
         >
-          <SelectTrigger className="h-8 w-40" aria-label="Set status for selected">
+          <SelectTrigger className="w-40" aria-label="Set status for selected">
             <SelectValue placeholder="Set status…" />
           </SelectTrigger>
           <SelectContent>
@@ -233,7 +238,7 @@ export function BulkEditBar({
       </div>
 
       {onMigrateSelected !== undefined ? (
-        <details className="w-full">
+        <details>
           <summary className="w-fit cursor-pointer rounded-control text-sm font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
             Advanced
           </summary>

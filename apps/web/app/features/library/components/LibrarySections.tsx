@@ -2,7 +2,7 @@ import { formatters } from '@/i18n/formatters';
 import { Badge, Button, Card, ListRow } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
-import { libraryStatusLabel } from '@app/shared';
+import { humanizeProviderId, libraryStatusLabel, providerDisplayName } from '@app/shared';
 import { Play, RefreshCw } from 'lucide-react';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
@@ -186,6 +186,17 @@ export interface LibraryUpdatePanelProps {
   readonly updates: LibraryUpdatesControl;
   /** The panel is static chrome and shows while the library loads; a check needs the database. */
   readonly disabled?: boolean;
+  /** Registered provider names keyed by provider id, for the failure rows. */
+  readonly providerLabels?: Readonly<Record<string, string>>;
+}
+
+/** A failure row names the provider it asked, never its raw id. */
+function failureSource(
+  providerId: string | undefined,
+  providerLabels: Readonly<Record<string, string>> | undefined,
+): string {
+  if (providerId === undefined) return 'No provider source';
+  return providerDisplayName(providerId, providerLabels) ?? humanizeProviderId(providerId);
 }
 
 function isProblem(item: LibraryUpdateItem): boolean {
@@ -232,7 +243,11 @@ function summarize(report: LibraryUpdateReport | undefined, running: boolean): s
 }
 
 /** User-triggered library update check: progress, cancel and the failure report. */
-export function LibraryUpdatePanel({ updates, disabled = false }: LibraryUpdatePanelProps) {
+export function LibraryUpdatePanel({
+  updates,
+  disabled = false,
+  providerLabels,
+}: LibraryUpdatePanelProps) {
   const { report, status, onCheck, onCancel, onRetry, onClearReport } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
@@ -291,10 +306,10 @@ export function LibraryUpdatePanel({ updates, disabled = false }: LibraryUpdateP
               padding="row"
               className="flex flex-wrap items-start justify-between gap-2"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 basis-56">
                 <p className="truncate text-sm font-medium">{item.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.providerId ?? 'No provider'} ·{' '}
+                <p className="text-xs break-words text-muted-foreground">
+                  {failureSource(item.providerId, providerLabels)} ·{' '}
                   {item.status === 'skipped' ? 'Skipped' : 'Failed'}
                   {item.reason === undefined ? '' : `: ${item.reason}`}
                 </p>

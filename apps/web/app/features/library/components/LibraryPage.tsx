@@ -209,15 +209,22 @@ function LibraryUpdatesSection({
   isLoading,
   isError,
   itemCount,
+  providerLabels,
 }: {
   updates: LibraryPageProps['updates'];
   isLoading: boolean;
   isError: boolean;
   itemCount: number;
+  providerLabels: Readonly<Record<string, string>> | undefined;
 }) {
   if (isLoading || isError || updates === undefined) return null;
   if (itemCount === 0 && updates.report === undefined) return null;
-  return <LibraryUpdatePanel updates={updates} />;
+  return (
+    <LibraryUpdatePanel
+      updates={updates}
+      {...(providerLabels === undefined ? {} : { providerLabels })}
+    />
+  );
 }
 
 /**
@@ -335,6 +342,7 @@ export function LibraryPage({
             onViewStateChange={handleViewStateChange}
             onFilterChange={handleFilterChange}
             {...(onOrganize === undefined ? {} : { onOrganize })}
+            {...(sourceLabels === undefined ? {} : { providerLabels: sourceLabels })}
           />
         ) : null}
 
@@ -355,6 +363,7 @@ export function LibraryPage({
           isLoading={regionLoading}
           isError={isError}
           itemCount={itemCount}
+          providerLabels={sourceLabels}
         />
 
         {itemCount > 0 && !regionLoading && !isError ? (
@@ -386,7 +395,7 @@ export function LibraryPage({
               onMigrateSelected={migrateSelected}
             />
             {migrationError !== null ? (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm break-words text-destructive">
                 {migrationError}
               </p>
             ) : null}

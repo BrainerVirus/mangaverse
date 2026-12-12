@@ -163,4 +163,26 @@ describe('MangaProviderSwitcher', () => {
     expect(screen.queryByText('Unreachable')).toBeNull();
     resetProviderReachability();
   });
+
+  it('Given an unregistered provider, Then its row names it readably and labels the source id', () => {
+    render(
+      <MangaProviderSwitcher
+        mappings={[
+          {
+            id: MAP_A,
+            providerId: toProviderId('my-local-source'),
+            providerMangaId: toProviderMangaId('dc332d04-d3b0-413c-a767-70f5e451b031'),
+          },
+        ]}
+        defaultMappingId={MAP_A}
+        activeMappingId={MAP_A}
+      />,
+    );
+
+    const row = screen.getByRole('listitem');
+    expect(row).toHaveTextContent('My Local Source');
+    expect(row).not.toHaveTextContent('my-local-source');
+    expect(row).toHaveTextContent('Source ID');
+    expect(screen.getByText('dc332d04-d3b0-413c-a767-70f5e451b031')).toHaveClass('truncate');
+  });
 });

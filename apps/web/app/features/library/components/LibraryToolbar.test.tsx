@@ -300,4 +300,19 @@ describe('LibraryToolbar', () => {
       categoryId: toCategoryId('later'),
     });
   });
+
+  it('Given registered and unregistered providers, Then the provider filter lists names, never raw ids', async () => {
+    const user = userEvent.setup();
+    renderToolbar({
+      providers: [toProviderId('mangadex'), toProviderId('my-local-source')],
+      providerLabels: { mangadex: 'MangaDex' },
+    });
+
+    await openFilters(user);
+    fireEvent.keyDown(screen.getByLabelText('Filter by provider'), { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'MangaDex' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'My Local Source' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'mangadex' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'my-local-source' })).toBeNull();
+  });
 });
