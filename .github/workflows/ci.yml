@@ -30,6 +30,10 @@ jobs:
     outputs:
       # "true" when at least one changed file can affect lint, build, tests or the app.
       code: ${{ steps.classify.outputs.code }}
+      # Newline-separated repo-relative paths since the diff base, for the shadow
+      # affected-spec selector. Empty when classification fell back to the full gate set
+      # (no merge base, empty diff, failed diff); the selector reads empty as full.
+      files: ${{ steps.classify.outputs.files }}
     steps:
       # Full history: the pull_request diff needs the merge base with the base branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,9 +62,20 @@ jobs:
         run: |
           set -euo pipefail
 
+          # The shadow affected-spec job needs the changed paths, not just the boolean.
+          # Multiline GITHUB_OUTPUT keeps one path per line; emitted on every exit path so
+          # a fallback branch never leaves the output undefined. An empty body means "no
+          # trustworthy diff", which scripts/e2e-affected.mjs reads as full.
+          emit_files() {
+            echo 'files<<CHANGED_FILES_EOF'
+            [ -z "$1" ] || printf '%s\n' "$1"
+            echo 'CHANGED_FILES_EOF'
+          }
+
           if [ "$EVENT_NAME" = "pull_request" ]; then
             if ! base=$(git merge-base "origin/$BASE_REF" HEAD 2>/dev/null); then
               echo "No merge base with origin/$BASE_REF; running the full gate set."
+              emit_files ""
               echo "code=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -68,6 +83,7 @@ jobs:
             base="$BEFORE_SHA"
           else
             echo "No comparable base commit (new or force-pushed branch); running the full gate set."
+            emit_files ""
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -78,6 +94,7 @@ jobs:
           # fallback below, fail-closing the classifier instead of running full gates.
           if ! changed=$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null); then
             echo "git diff failed; running the full gate set."
+            emit_files ""
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -85,11 +102,13 @@ jobs:
             # An empty diff is not proof the base tree is green; run the gates so a green
             # run at this SHA cannot stand in for an untested tree (release.yml tags it).
             echo "No files changed since $base; running the full gate set."
+            emit_files ""
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "Changed files since $base:"
           printf '%s\n' "$changed"
+          emit_files "$changed"
 
           code=false
           while IFS= read -r path; do
@@ -238,6 +257,7 @@ jobs:
         run: |
           node --check scripts/ci-report.mjs
           node --check scripts/e2e-shards.mjs
+          node --check scripts/e2e-affected.mjs
 
       # A committed shard map is a snapshot: if specs are added/removed without
       # regenerating it, a spec would run on no shard.
@@ -455,11 +475,125 @@ jobs:
           path: apps/web/test-results
           retention-days: 3
 
+  # SHADOW MODE, STAGE 1 — deliberately non-blocking. This job runs the specs
+  # scripts/e2e-affected.mjs selects for this change beside the unchanged full partition,
+  # so the 20-PR study can compare the two before anyone trusts the selection. It is NOT
+  # in ci-ok's needs and continue-on-error absorbs any failure (selector, inventory, or a
+  # real shadow test failure): a red shadow never blocks a merge, it only leaves evidence.
+  # Enable-gate: stage 2 promotes the selection to a gate only after 20 affected-mode PR
+  # runs show zero full-suite failures outside the selection (recipe in the script header).
+  # Chromium only: the selection is an early warning, not the cross-engine matrix.
+  e2e-affected-shadow:
+    name: E2E affected (shadow, non-blocking)
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Job-level: a failed shadow run must not fail the workflow. Step-level guards below
+    # keep the report upload running after a failed selection or test step.
+    continue-on-error: true
+    # Same pinned image as e2e; it ships the browsers the shadow run needs and needs no
+    # install-deps. The tag is checked against pnpm-lock.yaml in the checks job.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download web build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-output
+          path: apps/web/.output
+
+      # One workspace-local directory for the selector's inputs, inventory and report so
+      # the artifact upload needs no /tmp path assumptions inside a container job.
+      - name: Write changed files
+        env:
+          CHANGED_FILES: ${{ needs.changes.outputs.files }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apps/web/.affected-shadow
+          printf '%s\n' "$CHANGED_FILES" > apps/web/.affected-shadow/changed-files.txt
+
+      # --list evaluates the config and resolves the spec inventory without a server or a
+      # browser. The selector also uses it as the coverage guard, so a renamed spec fails
+      # this step instead of silently leaving a selection.
+      - name: Playwright spec inventory
+        run: |
+          pnpm --filter @app/web exec playwright test --config playwright.production.config.ts --list --reporter=json > apps/web/.affected-shadow/e2e-list.json
+
+      - name: Select affected specs
+        id: select
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/e2e-affected.mjs \
+            --files apps/web/.affected-shadow/changed-files.txt \
+            --list apps/web/.affected-shadow/e2e-list.json \
+            --out apps/web/.affected-shadow/e2e-affected-report.json \
+            --format lines > apps/web/.affected-shadow/e2e-affected-specs.txt
+          mode=$(node -p "require('./apps/web/.affected-shadow/e2e-affected-report.json').mode")
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          printf 'Selection mode: %s (%s spec file(s))\n' "$mode" "$(wc -l < apps/web/.affected-shadow/e2e-affected-specs.txt)"
+
+      # mode=full means the full partitioned E2E already proves the everything-affected
+      # change, and mode=skip means prose only, so both intentionally run nothing here.
+      - name: Run affected specs (Chromium)
+        if: steps.select.outputs.mode == 'affected'
+        shell: bash
+        env:
+          E2E_WEB_SERVER_COMMAND: pnpm start
+        run: |
+          set -euo pipefail
+          mapfile -t specs < apps/web/.affected-shadow/e2e-affected-specs.txt
+          if [ "${#specs[@]}" -eq 0 ]; then
+            echo "No specs selected."
+            exit 0
+          fi
+          printf 'Shadow run: %s affected spec file(s) on Chromium only.\n' "${#specs[@]}"
+          pnpm --filter @app/web exec playwright test \
+            --config playwright.production.config.ts \
+            --project=chromium \
+            "${specs[@]}"
+
+      # The study's input: {mode, specs, changedFiles, reason}. 7 days so the 20-PR study
+      # can still read a run after its 3-day full-suite telemetry is gone (read the pair
+      # promptly; the selection alone cannot show a miss).
+      - name: Upload shadow report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-affected-shadow-report
+          path: apps/web/.affected-shadow/e2e-affected-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
   # One always-run job that closes the run. A docs-only push to main skips every product
   # job, and release.yml only tags a commit with a successful run of this workflow
   # (release.yml "No successful CI run (event push, branch main)"), so the run must still
   # finish green without pretending anything was checked: this job reports the gate
   # results and fails if any job that did run failed or was cancelled.
+  # e2e-affected-shadow is deliberately absent from `needs`: it is stage-1 evidence, not
+  # a gate, and adding it here (or its result to the loop below) would gate a merge on a
+  # shadow run.
   ci-ok:
     name: CI gate
     needs: [changes, docs-format, checks, build, e2e, storybook]
