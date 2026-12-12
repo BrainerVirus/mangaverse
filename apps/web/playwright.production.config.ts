@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type ReporterDescription } from '@playwright/test';
 
 // Port policy: E2E_PORT wins; otherwise prefer 5185 and fall back to the first
 // free port above it, so parallel slices never fight over one port (sibling
@@ -103,9 +103,19 @@ const projects = [
 const prCiRetries =
   process.env.CI !== undefined && process.env.GITHUB_EVENT_NAME === 'pull_request' ? 1 : 0;
 
+// CI telemetry: the JSON reporter records real per-spec durations, which
+// scripts/e2e-shards.mjs turns into a duration-balanced shard map after the first
+// telemetry run. Both reporters run: `dot` keeps CI's existing console output and the
+// JSON file is uploaded per shard. Local runs keep Playwright's default (`list`).
+const ciReporters: ReporterDescription[] = [
+  ['dot'],
+  ['json', { outputFile: 'test-results/e2e-results.json' }],
+];
+
 export default defineConfig({
   testDir: './e2e-production',
   forbidOnly: !!process.env.CI,
+  reporter: process.env.CI !== undefined ? ciReporters : undefined,
   // One retry absorbs the intermittent shard seen after the account gate went in; it is
   // never applied on main, where a retried pass would hide a real regression.
   retries: prCiRetries,
