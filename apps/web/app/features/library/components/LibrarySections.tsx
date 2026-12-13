@@ -1,4 +1,4 @@
-import { useCallback, useId, useState, useSyncExternalStore } from 'react';
+import { useCallback, useId, useSyncExternalStore } from 'react';
 import { formatters } from '@/i18n/formatters';
 import {
   Badge,
@@ -15,6 +15,7 @@ import {
   SheetHeader,
   SheetTitle,
   useRailController,
+  useStateReducer,
 } from '@app/design-system';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
@@ -399,7 +400,10 @@ export function LibraryUpdatePanel({
   onOpenChapter,
   digestChapters,
 }: LibraryUpdatePanelProps) {
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useStateReducer(
+    (_open: boolean, next: boolean) => next,
+    false,
+  );
   const phone = usePhonePresentation();
   const { report, status } = updates;
   const running = status === 'running';

@@ -3,7 +3,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import type * as DesignSystem from '@app/design-system';
 import type {
   LibraryEntry,
   LibraryEntryId,
@@ -61,7 +62,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 // Everything real except the selection overlay's Checkbox (the mock renders a native input,
 // as before) and the browse-grid classes, so the real `useRovingGrid` drives roving here.
 vi.mock('@app/design-system', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@app/design-system')>();
+  const actual = await importOriginal<typeof DesignSystem>();
   return {
     ...actual,
     Checkbox: ({
@@ -107,7 +108,7 @@ vi.mock('@/components/manga/manga-card.js', () => ({
       tabIndex?: number;
       'data-roving-index'?: number;
       onFocus?: () => void;
-      onKeyDown?: (event: import('react').KeyboardEvent) => void;
+      onKeyDown?: (event: KeyboardEvent) => void;
     };
   }) => {
     cardRenderSpy();
