@@ -69,6 +69,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- settings section headings are now valid, screen-reader-friendly markup with identical appearance
 - the current theme tile shows a proper Current badge, and theme previews no longer place block elements inside buttons
 - keyboard focus rings no longer paint a white halo on dark themes, switches are full-size touch targets, and two unused styles were removed
 - reader controls show a clear white focus ring on the dark reader bar (the page-layout buttons had only the browser's faint default), the page-layout labels are larger, and the phone page slider no longer runs into the bar's rounded end
