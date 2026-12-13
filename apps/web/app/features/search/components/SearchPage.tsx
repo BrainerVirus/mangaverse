@@ -185,9 +185,12 @@ const FALLBACK_LANGUAGE_CODES = [
 const LANGUAGE_CODE_SHAPE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 function buildLanguageOptions(): readonly ComboboxOption[] {
+  // The shipped TS lib has no 'language' overload for supportedValuesOf yet.
+  const supportedValuesOf = (Intl as { supportedValuesOf?: (key: string) => readonly string[] })
+    .supportedValuesOf;
   const codes =
-    typeof Intl.supportedValuesOf === 'function'
-      ? Intl.supportedValuesOf('language')
+    typeof supportedValuesOf === 'function'
+      ? supportedValuesOf.call(Intl, 'language')
       : FALLBACK_LANGUAGE_CODES;
   const names =
     typeof Intl.DisplayNames === 'function'
@@ -1014,6 +1017,8 @@ function deriveSearchStatuses({
 }: SearchStatusInput): {
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly answeredCount: number;
+  readonly statusCount: number;
   readonly showCount: boolean;
 } {
   const knownStatuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
