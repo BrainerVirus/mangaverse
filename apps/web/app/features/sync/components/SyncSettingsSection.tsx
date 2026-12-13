@@ -95,6 +95,47 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
   return null;
 }
 
+interface UnavailableState {
+  readonly message: string;
+  readonly onRetry?: () => void;
+  readonly retryLabel?: string;
+}
+
+/**
+ * Which unavailable note (if any) the section shows before the signed-in/out bodies, in the
+ * original precedence: unconfigured build, database not ready, overview load error (with
+ * Retry), overview loading, overview unavailable on this build. Messages are pre-translated by
+ * the caller so this stays a pure decision over the query/config state.
+ */
+function unavailableState(input: {
+  readonly configured: boolean;
+  readonly dbReady: boolean;
+  readonly isError: boolean;
+  readonly isLoading: boolean;
+  readonly available: boolean;
+  readonly messages: {
+    readonly notConfigured: string;
+    readonly loading: string;
+    readonly loadError: string;
+    readonly unavailable: string;
+    readonly retry: string;
+  };
+  readonly onRetry: () => void;
+}): UnavailableState | null {
+  if (!input.configured) return { message: input.messages.notConfigured };
+  if (!input.dbReady) return { message: input.messages.loading };
+  if (input.isError) {
+    return {
+      message: input.messages.loadError,
+      onRetry: input.onRetry,
+      retryLabel: input.messages.retry,
+    };
+  }
+  if (input.isLoading) return { message: input.messages.loading };
+  if (!input.available) return { message: input.messages.unavailable };
+  return null;
+}
+
 function UnavailableSection({
   message,
   surface,
@@ -196,53 +237,29 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
     onSettled: refresh,
   });
 
-  if (config === null) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({
-          id: 'sync.notConfigured',
-          message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
-        })}
-      />
-    );
-  }
-  if (!dbReady || db === null) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
-      />
-    );
-  }
-  if (overviewQuery.isError) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({ id: 'sync.loadError', message: `Could not load sync status. Try again.` })}
-        onRetry={() => void overviewQuery.refetch()}
-        retryLabel={t({ id: 'sync.retry', message: `Retry` })}
-      />
-    );
-  }
-  if (overviewQuery.isLoading) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
-      />
-    );
-  }
-  if (!overview.available) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({
-          id: 'sync.unavailable',
-          message: `Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected.`,
-        })}
-      />
-    );
+  const unavailable = unavailableState({
+    configured: config !== null,
+    dbReady: dbReady && db !== null,
+    isError: overviewQuery.isError,
+    isLoading: overviewQuery.isLoading,
+    available: overview.available,
+    messages: {
+      notConfigured: t({
+        id: 'sync.notConfigured',
+        message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
+      }),
+      loading: t({ id: 'sync.loading', message: `Sync status loads with your library.` }),
+      loadError: t({ id: 'sync.loadError', message: `Could not load sync status. Try again.` }),
+      unavailable: t({
+        id: 'sync.unavailable',
+        message: `Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected.`,
+      }),
+      retry: t({ id: 'sync.retry', message: `Retry` }),
+    },
+    onRetry: () => void overviewQuery.refetch(),
+  });
+  if (unavailable !== null) {
+    return <UnavailableSection surface={surface} {...unavailable} />;
   }
 
   const pending = startMutation.data?.kind === 'ready' ? startMutation.data.pending : null;
