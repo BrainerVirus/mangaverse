@@ -272,14 +272,15 @@ async function openSearch(page: Page) {
   });
 }
 
-test('Given Search Language filter, When typed, picked, refused and cleared, Then the code commits only on a pick', async ({
+test('Given Search Language filter, When typed, edited, blurred, refused and cleared, Then a matched blur commits the code and unknown text never does', async ({
   page,
   noServiceWorkerOnboarding,
   mockMangaDex,
 }) => {
   await openSearch(page);
   // The language filter is a combobox (W3.5): its accessible name is the field label, and
-  // typing only paints the query text — nothing commits until a language is picked.
+  // while typing, the field only paints the query text. Leaving the field commits the
+  // highlighted match (`en` → English); Enter picks the same way (search-discovery).
   const field = page.getByRole('combobox', { name: 'Language', exact: true });
   const text = 'en';
 
@@ -288,14 +289,7 @@ test('Given Search Language filter, When typed, picked, refused and cleared, The
   const middle = text.slice(0, -1) + 'x' + text.slice(-1);
   await edit(page, field, text, middle, () => page.keyboard.type('x'), text.length);
   await edit(page, field, middle, text, () => page.keyboard.press('Backspace'), text.length - 1);
-  // Blurring without picking restores the empty field and commits no language.
-  await expectBlur(page, field, text, '');
-  expect(new URL(page.url()).searchParams.get('language')).toBeNull();
-
-  // Typing the name and pressing Enter picks the highlighted language and commits its code.
-  await replaceByTyping(page, field, 'English');
-  await page.keyboard.press('Enter');
-  await expect(field).toHaveValue('English');
+  await expectBlur(page, field, text, 'English');
   await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
 
   // Unknown text is refused with a named field error; the committed code is untouched.
