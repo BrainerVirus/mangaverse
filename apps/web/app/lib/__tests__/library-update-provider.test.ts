@@ -1,78 +1,285 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MANGADEX_MANIFEST } from '@app/extensions/mangadex';
-import type { ExtensionInstallMetadata } from '@app/shared';
-import { toExtensionInstallId, toProviderId, type ProviderSettingsValues } from '@app/shared';
+import { toProviderId } from '@app/shared';
 
-const { listInstalledExtensions, loadProviderSettings } = vi.hoisted(() => ({
-  listInstalledExtensions: vi.fn<(...args: unknown[]) => unknown>(),
-  loadProviderSettings: vi.fn<(...args: unknown[]) => unknown>(),
+const mocks = vi.hoisted(() => ({
+  listInstalledExtensions: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  recordProviderFailure: vi.fn<(...args: never[]) => Promise<void>>(),
+  getProviderBinding: vi.fn<(...args: never[]) => unknown>(),
+  reportBackgroundProviderFailure: vi.fn<(...args: never[]) => void>(),
+  markProviderReachable: vi.fn<(providerId: string) => void>(),
 }));
 
-vi.mock('@app/db/browser', () => ({ listInstalledExtensions }));
-vi.mock('@app/extensions', () => ({ loadProviderSettings }));
+vi.mock('@app/db/browser', () => ({
+  listInstalledExtensions: mocks.listInstalledExtensions,
+}));
+
+vi.mock('@app/extensions', () => ({
+  loadProviderSettings: mocks.loadProviderSettings,
+  recordProviderFailure: mocks.recordProviderFailure,
+}));
+
+vi.mock('../provider-registry.js', () => ({
+  getProviderBinding: mocks.getProviderBinding,
+}));
+
+vi.mock('../provider-failure-report.js', () => ({
+  reportBackgroundProviderFailure: mocks.reportBackgroundProviderFailure,
+}));
+
+vi.mock('../provider-reachability.js', () => ({
+  markProviderReachable: mocks.markProviderReachable,
+}));
 
 import { createLibraryUpdateProviderResolver } from '../library-update-provider.js';
 
 const db = { id: 'fake-db' } as never;
 
-function entry(enabled: boolean): ExtensionInstallMetadata {
+function installedEntry(overrides: Record<string, unknown> = {}) {
   return {
-    id: toExtensionInstallId('mangadex'),
-    manifest: MANGADEX_MANIFEST,
-    sourceUrl: 'https://mangadex.org',
-    installedVersion: MANGADEX_MANIFEST.version,
-    enabled,
-    installedAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-    state: 'installed',
-    health: 'ok',
-    warnings: [],
+    manifest: {
+      id: toProviderId('fake'),
+      name: 'Fake Source',
+      capabilities: { 'metadata.chapters': true },
+      capabilityDetails: [{ key: 'metadata.chapters', rateLimitRpm: 30 }],
+    },
+    enabled: true,
+    ...overrides,
   };
 }
 
-describe('createLibraryUpdateProviderResolver', () => {
-  beforeEach(() => {
-    listInstalledExtensions.mockReset();
-    loadProviderSettings.mockReset();
-    loadProviderSettings.mockResolvedValue({} satisfies ProviderSettingsValues);
+function makeProvider(overrides: Record<string, unknown> = {}) {
+  return {
+    getChapters: vi.fn(async () => [
+      { id: 'rpc-1', title: 'One', index: 1, publishedAt: '2026-01-01' },
+      { id: 'rpc-2', title: 'Two', index: 2 },
+    ]),
+    ...overrides,
+  };
+}
+
+let provider: ReturnType<typeof makeProvider>;
+
+beforeEach(() => {
+  provider = makeProvider();
+  mocks.listInstalledExtensions.mockReset().mockResolvedValue([installedEntry()]);
+  mocks.loadProviderSettings.mockReset().mockResolvedValue({});
+  mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
+  mocks.getProviderBinding.mockReset().mockReturnValue({ createProvider: () => provider });
+  mocks.reportBackgroundProviderFailure.mockReset();
+  mocks.markProviderReachable.mockReset();
+});
+
+describe('createLibraryUpdateProviderResolver availability', () => {
+  it('not installed providers are unavailable without touching runtime or settings', async () => {
+    mocks.listInstalledExtensions.mockResolvedValue([]);
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'Provider is not installed.',
+    });
+    expect(mocks.getProviderBinding).not.toHaveBeenCalled();
+    expect(mocks.loadProviderSettings).not.toHaveBeenCalled();
   });
 
-  it('Given an enabled provider, Then chapter lists are available with a rate-limit interval', async () => {
-    listInstalledExtensions.mockResolvedValue([entry(true)]);
-    const resolver = createLibraryUpdateProviderResolver(db);
-    const resolution = await resolver(toProviderId('mangadex'));
+  it('a disabled provider is unavailable', async () => {
+    mocks.listInstalledExtensions.mockResolvedValue([installedEntry({ enabled: false })]);
+    const resolve = createLibraryUpdateProviderResolver(db);
 
-    expect(resolution.status).toBe('available');
-    if (resolution.status !== 'available') return;
-    // MangaDex declares 120 requests/minute for its official API (500 ms).
-    expect(resolution.provider.requestIntervalMs).toBe(500);
-  });
-
-  it('Given a disabled provider, Then it is reported unavailable and never called', async () => {
-    listInstalledExtensions.mockResolvedValue([entry(false)]);
-    const resolver = createLibraryUpdateProviderResolver(db);
-    await expect(resolver(toProviderId('mangadex'))).resolves.toEqual({
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
       status: 'unavailable',
       reason: 'Provider is disabled.',
     });
   });
 
-  it('Given a provider that is not installed, Then it is reported unavailable', async () => {
-    listInstalledExtensions.mockResolvedValue([]);
-    const resolver = createLibraryUpdateProviderResolver(db);
-    await expect(resolver(toProviderId('missing'))).resolves.toEqual({
+  it('a provider without the chapters capability is unavailable', async () => {
+    mocks.listInstalledExtensions.mockResolvedValue([
+      installedEntry({
+        manifest: {
+          id: toProviderId('fake'),
+          name: 'Fake Source',
+          capabilities: {},
+        },
+      }),
+    ]);
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
       status: 'unavailable',
-      reason: 'Provider is not installed.',
+      reason: 'Provider does not expose chapter lists.',
+    });
+    expect(mocks.getProviderBinding).not.toHaveBeenCalled();
+  });
+
+  it('a missing runtime binding is unavailable', async () => {
+    mocks.getProviderBinding.mockReturnValue(null);
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'Provider runtime is not available.',
     });
   });
 
-  it('Given a zero rate limit, Then the provider is skipped with a reason', async () => {
-    listInstalledExtensions.mockResolvedValue([entry(true)]);
-    loadProviderSettings.mockResolvedValue({ rateLimitOverrideRpm: 0 });
-    const resolver = createLibraryUpdateProviderResolver(db);
-    await expect(resolver(toProviderId('mangadex'))).resolves.toEqual({
+  it('a runtime without getChapters is unavailable with the capability reason', async () => {
+    provider = makeProvider({ getChapters: undefined });
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'Provider does not expose chapter lists.',
+    });
+    expect(mocks.loadProviderSettings).not.toHaveBeenCalled();
+  });
+
+  it('a zero (or negative) rate limit override is unavailable', async () => {
+    const resolve = createLibraryUpdateProviderResolver(db);
+    mocks.loadProviderSettings.mockResolvedValue({ rateLimitOverrideRpm: 0 });
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
       status: 'unavailable',
       reason: 'Provider rate limit is set to zero.',
     });
+
+    const resolving = createLibraryUpdateProviderResolver(db);
+    mocks.loadProviderSettings.mockResolvedValue({ rateLimitOverrideRpm: -5 });
+    await expect(resolving(toProviderId('fake'))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'Provider rate limit is set to zero.',
+    });
+  });
+
+  it('the install table is read once across resolutions', async () => {
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    await resolve(toProviderId('fake'));
+    await resolve(toProviderId('fake'));
+    await resolve(toProviderId('other'));
+
+    expect(mocks.listInstalledExtensions).toHaveBeenCalledTimes(1);
+    expect(mocks.listInstalledExtensions).toHaveBeenCalledWith(db);
+  });
+});
+
+describe('rate budget', () => {
+  it('an override wins and the interval rounds up', async () => {
+    mocks.loadProviderSettings.mockResolvedValue({ rateLimitOverrideRpm: 7 });
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    const outcome = await resolve(toProviderId('fake'));
+
+    expect(outcome.status).toBe('available');
+    if (outcome.status !== 'available') return;
+    expect(outcome.provider.requestIntervalMs).toBe(Math.ceil(60_000 / 7));
+  });
+
+  it('falls back to the declared chapters budget', async () => {
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    const outcome = await resolve(toProviderId('fake'));
+
+    expect(outcome.status).toBe('available');
+    if (outcome.status !== 'available') return;
+    expect(outcome.provider.requestIntervalMs).toBe(2000);
+  });
+
+  it('falls back to the network budget, then to the calm default', async () => {
+    mocks.listInstalledExtensions.mockResolvedValue([
+      installedEntry({
+        manifest: {
+          id: toProviderId('fake'),
+          name: 'Fake Source',
+          capabilities: { 'metadata.chapters': true },
+          capabilityDetails: [{ key: 'ops.officialApi', rateLimitRpm: 120 }],
+        },
+      }),
+    ]);
+    let resolve = createLibraryUpdateProviderResolver(db);
+    let outcome = await resolve(toProviderId('fake'));
+    expect(outcome.status).toBe('available');
+    if (outcome.status === 'available') expect(outcome.provider.requestIntervalMs).toBe(500);
+
+    mocks.listInstalledExtensions.mockResolvedValue([
+      installedEntry({
+        manifest: {
+          id: toProviderId('fake'),
+          name: 'Fake Source',
+          capabilities: { 'metadata.chapters': true },
+        },
+      }),
+    ]);
+    resolve = createLibraryUpdateProviderResolver(db);
+    outcome = await resolve(toProviderId('fake'));
+    expect(outcome.status).toBe('available');
+    if (outcome.status === 'available') expect(outcome.provider.requestIntervalMs).toBe(1000);
+  });
+});
+
+describe('listChapters', () => {
+  it('maps chapters, marks reachable, and omits absent publishedAt', async () => {
+    const resolve = createLibraryUpdateProviderResolver(db);
+    const outcome = await resolve(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    const signal = new AbortController().signal;
+
+    const chapters = await outcome.provider.listChapters('remote-1' as never, { signal });
+
+    expect(provider.getChapters).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerId: 'fake',
+        settings: {},
+        signal,
+        manifest: expect.objectContaining({ name: 'Fake Source' }),
+      }),
+      'remote-1',
+    );
+    expect(chapters).toEqual([
+      { id: 'rpc-1', title: 'One', index: 1, publishedAt: '2026-01-01' },
+      { id: 'rpc-2', title: 'Two', index: 2 },
+    ]);
+    expect(chapters[1]).not.toHaveProperty('publishedAt');
+    expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
+  });
+
+  it('a failure records, reports in the background, and rethrows the original error', async () => {
+    const failure = new Error('upstream exploded');
+    provider.getChapters = vi.fn(async () => {
+      throw failure;
+    });
+    const resolve = createLibraryUpdateProviderResolver(db);
+    const outcome = await resolve(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    const signal = new AbortController().signal;
+
+    await expect(outcome.provider.listChapters('remote-1' as never, { signal })).rejects.toBe(
+      failure,
+    );
+    expect(mocks.recordProviderFailure).toHaveBeenCalledWith(db, {
+      providerId: 'fake',
+      operation: 'chapters',
+      error: failure,
+      signal,
+    });
+    expect(mocks.reportBackgroundProviderFailure).toHaveBeenCalledWith({
+      providerId: 'fake',
+      providerName: 'Fake Source',
+      error: failure,
+    });
+    expect(mocks.markProviderReachable).not.toHaveBeenCalled();
+  });
+
+  it('a failure without a signal records none', async () => {
+    provider.getChapters = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    const resolve = createLibraryUpdateProviderResolver(db);
+    const outcome = await resolve(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+
+    await expect(outcome.provider.listChapters('remote-1' as never, {})).rejects.toThrow('boom');
+
+    const call = mocks.recordProviderFailure.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(call).not.toHaveProperty('signal');
   });
 });

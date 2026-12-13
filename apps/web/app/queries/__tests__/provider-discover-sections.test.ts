@@ -1,0 +1,260 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AppDrizzleDb } from '@app/db/browser';
+
+const mocks = vi.hoisted(() => ({
+  bindings: [] as unknown[],
+  resolveInstalledProvider: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  recordProviderFailure: vi.fn<(...args: never[]) => Promise<void>>(),
+  markProviderReachable: vi.fn<(providerId: string) => void>(),
+}));
+
+vi.mock('../../lib/provider-registry.js', () => ({
+  listProviderBindings: () => mocks.bindings,
+  resolveInstalledProvider: mocks.resolveInstalledProvider,
+  readInstalledExtensions: vi.fn(async () => []),
+  resolveInstalledProviderFrom: () => null,
+}));
+
+vi.mock('@app/extensions', () => ({
+  loadProviderSettings: mocks.loadProviderSettings,
+  applyExplicitContentGate: (settings: unknown, explicit: unknown) => ({
+    ...(settings as Record<string, unknown>),
+    gatedWith: explicit,
+  }),
+  recordProviderFailure: mocks.recordProviderFailure,
+}));
+
+vi.mock('../../lib/provider-reachability.js', () => ({
+  markProviderReachable: mocks.markProviderReachable,
+}));
+
+import {
+  fetchProviderSectionPage,
+  fetchProviderSectionPreview,
+  getEnabledSections,
+  getSectionTitle,
+} from '../provider-discover.js';
+import type { ProviderAppBinding } from '../../lib/provider-registry.js';
+
+const db = { id: 'fake-db' } as AppDrizzleDb;
+
+function makeBinding(overrides: Record<string, unknown> = {}) {
+  return {
+    providerId: 'fake',
+    sections: [
+      { id: 'latest', title: 'Latest', capability: 'discovery.latest', browse: 'browseLatest' },
+      { id: 'popular', title: 'Popular', capability: 'discovery.popular', browse: 'browsePopular' },
+    ],
+    toSearchIdentities: (items: readonly unknown[]) => items,
+    ...overrides,
+  };
+}
+
+function makeProvider(overrides: Record<string, unknown> = {}) {
+  return {
+    manifest: { id: 'fake', name: 'Fake', capabilities: { 'discovery.latest': true } },
+    browseLatest: vi.fn(async () => ({
+      items: Array.from({ length: 30 }, (_, index) => ({ id: `item-${index}` })),
+      hasMore: true,
+    })),
+    ...overrides,
+  };
+}
+
+const binding = makeBinding() as unknown as ProviderAppBinding;
+let provider: ReturnType<typeof makeProvider>;
+
+beforeEach(() => {
+  provider = makeProvider();
+  mocks.bindings = [binding];
+  mocks.resolveInstalledProvider.mockReset().mockResolvedValue(provider);
+  mocks.loadProviderSettings.mockReset().mockResolvedValue({ lang: 'en' });
+  mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
+  mocks.markProviderReachable.mockReset();
+});
+
+describe('section metadata helpers', () => {
+  it('finds a section title by id and returns null for an unknown section', () => {
+    expect(getSectionTitle(binding, 'popular')).toBe('Popular');
+    expect(getSectionTitle(binding, 'nope')).toBeNull();
+  });
+
+  it('enabled sections are exactly those whose capability is true', () => {
+    expect(
+      getEnabledSections(binding, { 'discovery.latest': true, 'discovery.popular': false }),
+    ).toEqual([binding.sections[0]]);
+    expect(getEnabledSections(binding, {})).toEqual([]);
+  });
+});
+
+describe('fetchProviderSectionPage', () => {
+  it('Given the provider cannot be resolved, Then it returns an empty page at the same offset', async () => {
+    mocks.resolveInstalledProvider.mockResolvedValue(null);
+
+    await expect(fetchProviderSectionPage(db, binding, 'latest', 48, 24)).resolves.toEqual({
+      results: [],
+      hasMore: false,
+      offset: 48,
+    });
+    expect(mocks.loadProviderSettings).not.toHaveBeenCalled();
+  });
+
+  it('Given an unknown section, Then it returns an empty page', async () => {
+    await expect(fetchProviderSectionPage(db, binding, 'nope', 24, 24)).resolves.toEqual({
+      results: [],
+      hasMore: false,
+      offset: 24,
+    });
+    expect(provider.browseLatest).not.toHaveBeenCalled();
+  });
+
+  it('Given the provider lacks the section browse method, Then it returns an empty page', async () => {
+    provider = makeProvider({ browseLatest: undefined });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await expect(fetchProviderSectionPage(db, binding, 'latest', 0, 24)).resolves.toEqual({
+      results: [],
+      hasMore: false,
+      offset: 0,
+    });
+  });
+
+  it('pages by offset, bounds discover timing, slices to the limit and marks reachable', async () => {
+    const signal = new AbortController().signal;
+
+    const page = await fetchProviderSectionPage(db, binding, 'latest', 30, 24, signal, true);
+
+    expect(provider.browseLatest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerId: 'fake',
+        signal,
+        timeoutMs: 15_000,
+        maxGateWaitMs: 10_000,
+        settings: expect.objectContaining({ lang: 'en', gatedWith: true }),
+      }),
+      { page: 2, limit: 24 },
+    );
+    expect(page.results).toHaveLength(24);
+    expect(page.hasMore).toBe(true);
+    expect(page.offset).toBe(30);
+    expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
+  });
+
+  it('a zero limit still pages from one and slices to nothing', async () => {
+    provider.browseLatest = vi.fn(async () => ({ items: [{ id: 'x' }] }));
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    const page = await fetchProviderSectionPage(db, binding, 'latest', 0, 0);
+
+    expect(provider.browseLatest).toHaveBeenCalledWith(expect.anything(), { page: 1, limit: 0 });
+    expect(page).toEqual({ results: [], hasMore: false, offset: 0 });
+  });
+
+  it('a browse failure is recorded and normalized, with the signal when one was given', async () => {
+    const failure = new Error('discover exploded');
+    provider.browseLatest = vi.fn(async () => {
+      throw failure;
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+    const signal = new AbortController().signal;
+
+    await expect(fetchProviderSectionPage(db, binding, 'latest', 0, 24, signal)).rejects.toThrow(
+      'An unexpected error occurred.',
+    );
+    expect(mocks.recordProviderFailure).toHaveBeenCalledWith(db, {
+      providerId: 'fake',
+      operation: 'discover',
+      error: failure,
+      signal,
+    });
+  });
+
+  it('a browse failure without a signal records no signal key', async () => {
+    const failure = new Error('discover exploded');
+    provider.browseLatest = vi.fn(async () => {
+      throw failure;
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await expect(fetchProviderSectionPage(db, binding, 'latest', 0, 24)).rejects.toThrow(
+      'An unexpected error occurred.',
+    );
+    const call = mocks.recordProviderFailure.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(call).not.toHaveProperty('signal');
+  });
+});
+
+describe('fetchProviderSectionPreview', () => {
+  it('Given no binding for the provider, Then it throws section_unavailable', async () => {
+    mocks.bindings = [];
+
+    await expect(fetchProviderSectionPreview(db, 'fake', 'latest')).rejects.toMatchObject({
+      code: 'extensions.discover.section_unavailable',
+      message: 'That Discover section is not available for this provider.',
+    });
+  });
+
+  it('Given an unknown section id, Then it throws section_unavailable', async () => {
+    await expect(fetchProviderSectionPreview(db, 'fake', 'nope')).rejects.toMatchObject({
+      code: 'extensions.discover.section_unavailable',
+    });
+  });
+
+  it('Given the provider cannot be resolved, Then it throws provider_missing', async () => {
+    mocks.resolveInstalledProvider.mockResolvedValue(null);
+
+    await expect(fetchProviderSectionPreview(db, 'fake', 'latest')).rejects.toMatchObject({
+      code: 'extensions.discover.provider_missing',
+      message: 'This provider is not installed or is disabled.',
+    });
+  });
+
+  it('fetches a six-cover preview on page one and reports ok', async () => {
+    const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
+
+    expect(provider.browseLatest).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'fake' }),
+      { page: 1, limit: 6 },
+    );
+    expect(preview).toMatchObject({ id: 'latest', title: 'Latest', status: 'ok' });
+    expect(preview.results).toHaveLength(6);
+  });
+
+  it('an empty browse result reports the empty status', async () => {
+    provider.browseLatest = vi.fn(async () => ({ items: [], hasMore: false }));
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
+
+    expect(preview).toMatchObject({ id: 'latest', status: 'empty', results: [] });
+  });
+
+  it('Given the browse method is missing, Then the preview throws section_unavailable', async () => {
+    provider = makeProvider({ browseLatest: undefined });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await expect(fetchProviderSectionPreview(db, 'fake', 'latest')).rejects.toMatchObject({
+      code: 'extensions.discover.section_unavailable',
+    });
+  });
+
+  it('a preview browse failure is recorded and normalized', async () => {
+    const failure = new Error('preview exploded');
+    provider.browseLatest = vi.fn(async () => {
+      throw failure;
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+    const signal = new AbortController().signal;
+
+    await expect(fetchProviderSectionPreview(db, 'fake', 'latest', signal)).rejects.toThrow(
+      'An unexpected error occurred.',
+    );
+    expect(mocks.recordProviderFailure).toHaveBeenCalledWith(db, {
+      providerId: 'fake',
+      operation: 'discover',
+      error: failure,
+      signal,
+    });
+  });
+});
