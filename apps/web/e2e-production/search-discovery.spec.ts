@@ -27,6 +27,59 @@ const VIEWPORTS = [
   { label: '1440', width: 1440, height: 900 },
 ] as const;
 
+/**
+ * Providers sit in the inline filter column on a wide page and behind the Filters button
+ * (bottom sheet) on a phone (W3.5). Either way they are one tap away and labelled the same.
+ */
+async function expectProvidersReachable(page: Page, viewportLabel: string): Promise<void> {
+  const allProviders = page.getByRole('button', { name: 'All providers' });
+  const mangaDex = page.getByRole('button', { name: 'MangaDex' });
+  if (viewportLabel === '390') {
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await expect(allProviders).toBeVisible();
+    await expect(mangaDex).toBeVisible();
+    await page.getByRole('button', { name: /Show \d+ results/ }).click();
+    await expect(allProviders).toBeHidden();
+  } else {
+    await expect(allProviders).toBeVisible();
+    await expect(mangaDex).toBeVisible();
+  }
+}
+
+/**
+ * The language filter is a combobox (W3.5): the field shows the language's name, the code
+ * is what the URL and saved searches carry. Typing the name and pressing Enter commits it.
+ */
+async function setLanguageEnglish(page: Page, viewportLabel: string): Promise<void> {
+  if (viewportLabel === '390') {
+    await page.getByRole('button', { name: /Filters/ }).click();
+    // The rest of the filters live in the sheet with the providers on a phone.
+    await expect(page.getByLabel('Sort results')).toBeVisible();
+  }
+  const language = page.getByRole('combobox', { name: 'Language', exact: true });
+  await language.click();
+  await language.fill('English');
+  await language.press('Enter');
+  await expect(language).toHaveValue('English');
+  await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
+  if (viewportLabel === '390') {
+    await page.getByRole('button', { name: /Show \d+ results/ }).click();
+  }
+}
+
+/** The restored language, read where it lives: inline on wide pages, in the sheet on phones. */
+async function expectLanguageEnglish(page: Page, viewportLabel: string): Promise<void> {
+  if (viewportLabel === '390') {
+    await page.getByRole('button', { name: /Filters/ }).click();
+  }
+  await expect(page.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue(
+    'English',
+  );
+  if (viewportLabel === '390') {
+    await page.getByRole('button', { name: /Show \d+ results/ }).click();
+  }
+}
+
 for (const viewport of VIEWPORTS) {
   test(`Given a saved search at ${viewport.label}px, When saved, applied and deleted, Then each state persists across reloads`, async ({
     page,
@@ -38,8 +91,7 @@ for (const viewport of VIEWPORTS) {
 
     const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
     await expect(searchbox).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'All providers' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'MangaDex' })).toBeVisible();
+    await expectProvidersReachable(page, viewport.label);
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await searchbox.fill('berserk');
@@ -60,11 +112,14 @@ for (const viewport of VIEWPORTS) {
       }
     }
 
-    // Provider attribution stays on the card; filters appear only with a query.
+    // Provider attribution stays on the card; the non-provider filters appear only with a
+    // query (in the sheet on a phone — asserted inside setLanguageEnglish).
     await expect(page.getByText('mangadex').first()).toBeVisible();
-    await expect(page.getByLabel('Sort results')).toBeVisible();
+    if (viewport.label !== '390') {
+      await expect(page.getByLabel('Sort results')).toBeVisible();
+    }
 
-    await page.getByLabel('Language filter').fill('en');
+    await setLanguageEnglish(page, viewport.label);
     await page.getByRole('button', { name: 'Save search' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -83,16 +138,18 @@ for (const viewport of VIEWPORTS) {
       },
     );
 
-    // The URL restores the query and filters across reload.
+    // The URL restores the query and filters across reload. The combobox displays the
+    // language's name; the code it carries is still `en` in the URL.
     await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveValue('berserk');
-    await expect(page.getByLabel('Language filter')).toHaveValue('en');
+    await expectLanguageEnglish(page, viewport.label);
+    expect(new URL(page.url()).searchParams.get('language')).toBe('en');
 
     // Applying a saved search must actually restore it, not coincide with state.
     await page.getByRole('searchbox', { name: 'Search manga' }).fill('');
     await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveValue('');
     await page.getByRole('button', { name: 'Berserk in English', exact: true }).click();
     await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveValue('berserk');
-    await expect(page.getByLabel('Language filter')).toHaveValue('en');
+    await expectLanguageEnglish(page, viewport.label);
 
     await page.getByRole('button', { name: 'Delete saved search Berserk in English' }).click();
     await expect(page.getByRole('button', { name: 'Berserk in English', exact: true })).toHaveCount(
@@ -291,9 +348,12 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
   const grid = page.getByTestId('search-results-grid');
   const maxCards = () =>
     page.evaluate(() => (window as unknown as { __maxSearchCards: number }).__maxSearchCards);
-  expect(await maxCards()).toBeLessThanOrEqual(48);
+  // The window is bounded at 48 cards, plus the one extra row (≤6 cards at this width)
+  // the roving grid's rangeExtractor keeps mounted so its active card never loses the
+  // tab stop while scrolling (W3.5). Still less than half of the 120 results.
+  expect(await maxCards()).toBeLessThanOrEqual(54);
   // Frames, not buttons: each card carries a press button and an overflow button.
-  expect(await grid.locator('[data-manga-card]').count()).toBeLessThanOrEqual(48);
+  expect(await grid.locator('[data-manga-card]').count()).toBeLessThanOrEqual(54);
 
   const lastCard = page
     .locator('[data-manga-card]')
@@ -307,7 +367,7 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
     });
     await expect(lastCard).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
-  expect(await grid.locator('[data-manga-card]').count()).toBeLessThanOrEqual(48);
+  expect(await grid.locator('[data-manga-card]').count()).toBeLessThanOrEqual(54);
 });
 
 test('Given a selected provider and a tag draft, When both are edited, Then the selection clears and the commas survive', async ({

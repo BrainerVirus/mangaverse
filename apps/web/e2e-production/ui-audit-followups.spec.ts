@@ -213,13 +213,17 @@ test('Given a signed-in provider search failure at 390px, Then the error row sho
   await expect(failure).toBeInViewport();
   await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
 
-  // The notice sits above the filters it would otherwise sit inside.
-  const filters = page.getByRole('region', { name: 'Search filters' });
+  // The notice sits above the filters it would otherwise sit inside. On a phone the
+  // filters themselves are behind the Filters button in the sticky bar (W3.5), so the
+  // equivalent claim is that the notice begins immediately below that bar — there is no
+  // filter form left to scroll past to reach it.
+  const filtersButton = page.getByRole('button', { name: /Filters/ });
+  await expect(filtersButton).toBeVisible();
   const failureBox = await failure.boundingBox();
-  const filtersBox = await filters.boundingBox();
+  const filtersBox = await filtersButton.boundingBox();
   expect(failureBox).not.toBeNull();
   expect(filtersBox).not.toBeNull();
-  expect(failureBox?.y ?? Infinity).toBeLessThan(filtersBox?.y ?? -1);
+  expect(failureBox?.y ?? -1).toBeGreaterThan(filtersBox?.y ?? Infinity);
 
   // A failed provider contributes nothing: the heading may say 0 results, never a positive count.
   const count = page.getByText(/^\d+ results?$/);

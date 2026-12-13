@@ -120,11 +120,6 @@ async function replaceByTyping(page: Page, field: Locator, text: string, trackCa
   }
 }
 
-async function clearByTyping(page: Page, field: Locator, text: string) {
-  await field.selectText();
-  await edit(page, field, text, '', () => page.keyboard.press('Backspace'));
-}
-
 async function expectBlur(page: Page, field: Locator, before: string, after: string) {
   const frames = await sampleFrames(page, field, () => field.blur());
   expect(frames.at(-1)).toMatchObject({ value: after, focused: false });
@@ -269,18 +264,23 @@ async function expectTokenBlur(page: Page, field: Locator, before: string, after
 
 async function openSearch(page: Page) {
   await page.goto('/search?q=berserk');
+  // At this phone width the filters live in the bottom sheet behind the Filters button
+  // (W3.5); open it so the fields below are reachable exactly as they were inline.
+  await page.getByRole('button', { name: /Filters/ }).tap();
   await expect(page.getByRole('region', { name: 'Search filters' })).toBeVisible({
     timeout: 30_000,
   });
 }
 
-test('Given Search Language filter, When typed, edited and cleared, Then every painted edit stays focused and commits', async ({
+test('Given Search Language filter, When typed, picked, refused and cleared, Then the code commits only on a pick', async ({
   page,
   noServiceWorkerOnboarding,
   mockMangaDex,
 }) => {
   await openSearch(page);
-  const field = page.getByLabel('Language filter', { exact: true });
+  // The language filter is a combobox (W3.5): its accessible name is the field label, and
+  // typing only paints the query text — nothing commits until a language is picked.
+  const field = page.getByRole('combobox', { name: 'Language', exact: true });
   const text = 'en';
 
   await replaceByTyping(page, field, text);
@@ -288,10 +288,27 @@ test('Given Search Language filter, When typed, edited and cleared, Then every p
   const middle = text.slice(0, -1) + 'x' + text.slice(-1);
   await edit(page, field, text, middle, () => page.keyboard.type('x'), text.length);
   await edit(page, field, middle, text, () => page.keyboard.press('Backspace'), text.length - 1);
-  await expectBlur(page, field, text, text);
-  await field.tap();
-  await clearByTyping(page, field, text);
-  await expectBlur(page, field, '', '');
+  // Blurring without picking restores the empty field and commits no language.
+  await expectBlur(page, field, text, '');
+  expect(new URL(page.url()).searchParams.get('language')).toBeNull();
+
+  // Typing the name and pressing Enter picks the highlighted language and commits its code.
+  await replaceByTyping(page, field, 'English');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('English');
+  await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
+
+  // Unknown text is refused with a named field error; the committed code is untouched.
+  await field.fill('xx-YY');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/isn't a language we know/)).toBeVisible();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(new URL(page.url()).searchParams.get('language')).toBe('en');
+
+  // Clearing goes through the summary chip, like every other filter.
+  await page.getByRole('button', { name: /Show \d+ results/ }).tap();
+  await page.getByRole('button', { name: 'Remove language filter English' }).tap();
+  await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBeNull();
 });
 
 for (const { label, param, text, tags } of [
@@ -393,6 +410,8 @@ test('Given an open Save search dialog, When dismissed and reopened, Then the na
   mockMangaDex,
 }) => {
   await openSearch(page);
+  // Close the filter sheet so the sticky bar's Save search is reachable again.
+  await page.getByRole('button', { name: /Show \d+ results/ }).tap();
   const trigger = page.getByRole('button', { name: 'Save search', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Save this search' });
   const field = dialog.getByLabel('Saved search name');
