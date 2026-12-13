@@ -219,20 +219,24 @@ describe('browse pages while their rows load', () => {
     onBackFromSection: noop,
   };
 
-  it('Discover keeps its header and puts a tab strip and one row of six covers under it', () => {
+  it('Discover keeps its header and puts a tab strip, a Spotlight skeleton and rail placeholders under it', () => {
     const { container } = render(<DiscoverPage {...discoverProps} data={undefined} isLoading />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(6);
+    // One Spotlight cover skeleton plus three rail skeletons of four covers each.
+    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(13);
+    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
   });
 
-  it('Discover’s placeholder row uses the columns of the section rows that replace it', () => {
+  it('Discover’s placeholder rails use the item width of the section rails that replace them', () => {
     const { container: loading } = render(
       <DiscoverPage {...discoverProps} data={undefined} isLoading />,
     );
-    const placeholderGrid = loading.querySelector('[data-discover-loading] .grid');
-    const placeholderClass = placeholderGrid?.className;
+    const placeholderItem = loading.querySelector(
+      '[data-discover-loading] [data-slot="rail-item"]',
+    );
+    const placeholderClass = placeholderItem?.className;
     cleanup();
 
     const manga = {
@@ -265,11 +269,13 @@ describe('browse pages while their rows load', () => {
         }}
       />,
     );
-    const sectionGrid = loaded.querySelector('[data-testid="discover-section-popular"]');
+    const railItem = loaded.querySelector(
+      '[data-testid="discover-section-popular"] [data-slot="rail-item"]',
+    );
 
     expect(placeholderClass).toBeDefined();
-    expect(sectionGrid).toHaveClass('cover-grid-browse', 'cover-grid-browse-row');
-    expect(placeholderClass).toContain('cover-grid-browse-row');
+    expect(railItem?.className).toContain('w-37');
+    expect(placeholderClass).toContain('w-37');
   });
 
   it('Search with no query keeps its header and input and shows no placeholder to wait on', () => {

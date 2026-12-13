@@ -247,8 +247,13 @@ describe('/discover route provider feed', () => {
       );
     });
 
-    await vi.waitFor(() => expect(container.textContent).toContain('Latest couldn’t load'));
-    await vi.waitFor(() => expect(container.textContent).toContain('Popular couldn’t load'));
+    // Every section failed: one page-level error (O3) replaces the per-section rows.
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('Healthy couldn’t load Discover'),
+    );
+    expect(container.textContent).not.toContain('Latest couldn’t load');
+    expect(container.textContent).not.toContain('Popular couldn’t load');
+    expect(container.textContent).toContain('Retry');
     expect(record).toHaveBeenCalledOnce();
   });
 
