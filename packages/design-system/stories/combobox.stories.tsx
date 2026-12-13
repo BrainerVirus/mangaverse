@@ -165,7 +165,7 @@ export const Multiple: Story = {
     );
     await userEvent.keyboard('{Enter}');
     await expect(args.onValueChange).toHaveBeenLastCalledWith(['en', 'ja', 'ko']);
-    await expect(screen.getByRole('listbox')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('listbox')).toBeVisible());
 
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove Japanese' }));
     await expect(args.onValueChange).toHaveBeenLastCalledWith(['en', 'ko']);
@@ -270,7 +270,10 @@ export const ComposedItems: Story = {
     );
     await userEvent.clear(input);
     await userEvent.type(input, 'zzz');
-    await expect(await screen.findByText('No installed source matches')).toBeVisible();
+    // The empty-state row mounts before the popup's entry animation settles;
+    // wait for it to actually be visible (CI containers measure slower).
+    const emptyState = await screen.findByText('No installed source matches');
+    await waitFor(() => expect(emptyState).toBeVisible());
   },
 };
 
