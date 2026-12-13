@@ -16,7 +16,7 @@ describe('SettingsIndexPage', () => {
     expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument();
   });
 
-  it('groups each section into one bordered list with a row per link', () => {
+  it('groups each section into a NavList of summary rows', () => {
     render(<SettingsIndexPage sections={SETTINGS_NAV_SECTIONS} onNavigate={() => {}} />);
 
     expect(screen.getAllByRole('list')).toHaveLength(SETTINGS_NAV_SECTIONS.length);
@@ -26,7 +26,9 @@ describe('SettingsIndexPage', () => {
     }
     for (const list of screen.getAllByRole('list')) {
       expect(list.querySelectorAll('li > button svg').length).toBeGreaterThanOrEqual(2);
-      expect(list.className).toContain('border');
+      expect(list.querySelector('li')?.textContent).toMatch(
+        /preferences|sources|backup|usage|setup|tools|themes|health|providers/i,
+      );
     }
   });
 

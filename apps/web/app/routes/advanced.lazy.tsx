@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { createLazyFileRoute, Link, Outlet, useChildMatches } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
-import { PageContainer, PageHeader } from '@app/design-system';
+import { PageContainer, PageHeader, NavList, NavRow } from '@app/design-system';
 import { createAppInviteAdminTransport, useInviteList } from '@/features/invites';
 import { SETTINGS_NAV_SECTIONS } from '@/features/settings';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -34,7 +33,7 @@ function AdvancedRoute() {
 const INVITES_TOOL = {
   to: '/advanced/invites',
   label: 'Invites',
-  description: 'Invite people by email and manage their access.',
+  value: 'Invite people by email and manage their access.',
 } as const;
 
 function AdvancedIndex() {
@@ -54,26 +53,17 @@ function AdvancedIndex() {
           title="Advanced"
           description="Tools for customizing themes, troubleshooting, and moving titles between providers."
         />
-        {/* One surface with a hairline per row: a card per tool stacked the same box three times. */}
-        <ul className="divide-y divide-border overflow-hidden rounded-box border border-border bg-surface">
+        <NavList>
           {tools.map((item) => (
-            <li key={item.to}>
-              <Link
-                to={item.to}
-                className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="type-label text-foreground">{item.label}</span>
-                  <span className="type-body text-muted-foreground">{item.description}</span>
-                </span>
-                <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
-            </li>
+            <NavRow
+              key={item.to}
+              title={item.label}
+              value={item.value}
+              {...('icon' in item && item.icon !== undefined ? { icon: <item.icon /> } : {})}
+              render={<Link to={item.to} />}
+            />
           ))}
-        </ul>
+        </NavList>
       </section>
     </PageContainer>
   );
