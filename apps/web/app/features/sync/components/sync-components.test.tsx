@@ -56,10 +56,11 @@ describe('SyncSettingsSection', () => {
     expect(screen.getByText(/Copy library metadata and reading progress/)).toBeVisible();
   });
 
-  it('renders a plain titled section on the landing, without the card description', () => {
+  it('renders plain unframed content on the landing, without the card description or a second Sync heading', () => {
+    // The landing's sign-in Card owns the heading now (proposal §3.5), so the
+    // plain surface carries no title of its own.
     renderSection('plain');
-    const heading = screen.getByRole('heading', { level: 2, name: 'Sync' });
-    expect(screen.getByRole('region', { name: 'Sync' })).toContainElement(heading);
+    expect(screen.queryByRole('heading', { name: 'Sync' })).toBeNull();
     expect(screen.queryByText(/Copy library metadata and reading progress/)).toBeNull();
     expect(screen.getByText(/Sync isn’t configured in this build/)).toBeVisible();
   });

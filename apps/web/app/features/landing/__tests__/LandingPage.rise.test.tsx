@@ -86,7 +86,8 @@ describe('LandingPage rise', () => {
 
   it('Given motion allowed at mount, When the preference later turns reduced on and off, Then the rise runs once', () => {
     const { rerender } = render(<LandingPage />);
-    expect(motionState.rises).toEqual([{ targets: 2, reducedMotion: false }]);
+    // Three rising blocks now: the texture band, the hero header, and the actions.
+    expect(motionState.rises).toEqual([{ targets: 3, reducedMotion: false }]);
 
     motionState.reduced = true;
     rerender(<LandingPage />);
@@ -99,7 +100,7 @@ describe('LandingPage rise', () => {
   it('Given reduced motion at mount, Then the rise lands reduced at once and never replays when it turns off', () => {
     motionState.reduced = true;
     const { rerender } = render(<LandingPage />);
-    expect(motionState.rises).toEqual([{ targets: 2, reducedMotion: true }]);
+    expect(motionState.rises).toEqual([{ targets: 3, reducedMotion: true }]);
 
     motionState.reduced = false;
     rerender(<LandingPage />);

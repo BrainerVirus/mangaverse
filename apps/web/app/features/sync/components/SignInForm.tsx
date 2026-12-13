@@ -1,9 +1,16 @@
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { Button, Input, Label, OTPInput, useStateReducer } from '@app/design-system';
+import { Button, FieldError, Input, Label, OTPInput, useStateReducer } from '@app/design-system';
 
 /** The email carries a 6-digit code; anything shorter cannot be verified. */
 const CODE_LENGTH = 6;
+
+/** A pragmatic address shape (`local@host`, no spaces); the server still decides deliverability. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+
+function isValidEmail(email: string): boolean {
+  return EMAIL_PATTERN.test(email.trim());
+}
 
 export interface SignInFormProps {
   readonly isRequesting: boolean;
@@ -133,22 +140,43 @@ function LocalizedSignInForm({
       : t({ id: 'signin.sendFailed', message: `Could not send a code (HTTP ${status}).` });
   }
   const [form, dispatch] = useStateReducer(formReducer, { email: '', code: '' });
+  // The email-format error (proposal §3.5 Sign-in): shown inline after a submit
+  // attempt with a malformed address, in place of the browser's own bubble, and
+  // cleared as soon as the address becomes valid.
+  const [emailInvalidShown, setEmailInvalidShown] = useStateReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
+  );
   const email = form.email.trim();
   const busy = isRequesting || isSubmitting;
   const { blocked, run } = useSingleFlight(busy);
-  const tryRequestCode = () =>
+  const tryRequestCode = () => {
+    if (!isValidEmail(form.email)) {
+      setEmailInvalidShown(true);
+      return;
+    }
+    setEmailInvalidShown(false);
     run(() => {
       onRequestCode(form.email.trim());
     });
+  };
   const trySubmitCode = () =>
     run(() => {
       onSubmit({ email: form.email.trim(), code: form.code.trim() });
     });
   const canSend = form.email.trim().length > 0 && !blocked;
   const canVerify = form.code.trim().length === CODE_LENGTH && !blocked;
+  // The email field is described by its format error and, on the email step, by
+  // a server failure too, so either announcement lands on the field.
+  const emailErrorIds = [
+    ...(emailInvalidShown ? ['sync-email-error'] : []),
+    ...(!codeSent && error !== null ? ['sync-otp-error'] : []),
+  ];
+  const emailDescribedBy = emailErrorIds.length > 0 ? emailErrorIds.join(' ') : undefined;
 
   return (
     <form
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -185,8 +213,19 @@ function LocalizedSignInForm({
               autoComplete="email"
               value={form.email}
               disabled={busy}
-              onChange={(event) => dispatch({ type: 'email', value: event.target.value })}
+              {...(emailInvalidShown ? { 'aria-invalid': true } : {})}
+              {...(emailDescribedBy !== undefined ? { 'aria-describedby': emailDescribedBy } : {})}
+              onChange={(event) => {
+                dispatch({ type: 'email', value: event.target.value });
+                if (isValidEmail(event.target.value)) setEmailInvalidShown(false);
+              }}
             />
+            <FieldError id="sync-email-error" match={emailInvalidShown}>
+              {t({
+                id: 'signin.emailInvalid',
+                message: `Enter a valid email address, like name@example.com.`,
+              })}
+            </FieldError>
           </div>
         </>
       )}
@@ -237,7 +276,7 @@ function LocalizedSignInForm({
                 ? t({ id: 'signin.sending', message: `Sending…` })
                 : t({ id: 'signin.resend', message: `Resend code` })}
             </Button>
-            <Button type="button" variant="link" disabled={busy} onClick={onEditEmail}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={onEditEmail}>
               {t({ id: 'signin.change', message: `Use a different email` })}
             </Button>
           </div>
