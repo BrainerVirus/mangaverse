@@ -5,23 +5,37 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  BROWSE_GRID_CLASSES,
-  BROWSE_ROW_GRID_CLASSES,
-  coverGridRowCellClass,
+  Card,
+  CardContent,
+  CardTitle,
+  Badge,
   EmptyState,
   ErrorState,
   ListRow,
   LoadingState,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
   PageContainer,
   PageHeader,
+  Rail,
+  RailControls,
+  RailItem,
+  SectionHeader,
+  SectionHeaderSkeleton,
   Skeleton,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
+  useRailController,
 } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
+import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
+import { getMangaCoverUrl } from '@app/shared';
 import type { AppErrorKind, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
@@ -197,32 +211,51 @@ function DiscoverSectionPreview({
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
+  const railController = useRailController();
   // The cards take the skeleton's slots at full opacity: a reveal from nothing left a frame where
   // neither the skeleton nor the cards painted, and the page background flashed through on phones.
 
   return (
     <section aria-labelledby={`discover-section-${section.id}`} className="flex flex-col gap-3">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <h2
-          id={`discover-section-${section.id}`}
-          className="type-heading min-w-0 break-words text-foreground"
-        >
-          {section.title}
-        </h2>
-        {status === 'ok' ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-testid={`discover-section-${section.id}-see-all`}
-            onClick={onSeeAll}
-          >
-            See all
-          </Button>
-        ) : null}
-      </div>
+      <SectionHeader
+        id={`discover-section-${section.id}`}
+        title={section.title}
+        action={
+          status === 'ok' ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-testid={`discover-section-${section.id}-see-all`}
+                onClick={onSeeAll}
+              >
+                See all
+              </Button>
+              <RailControls
+                controller={railController}
+                previousLabel={`Previous ${section.title}`}
+                nextLabel={`Next ${section.title}`}
+              />
+            </>
+          ) : undefined
+        }
+      />
 
-      {status === 'loading' ? <LoadingState type="grid" count={6} columns="row" /> : null}
+      {status === 'loading' ? (
+        <div aria-busy="true">
+          <Rail size="cover-md">
+            {Array.from({ length: 4 }, (_, index) => (
+              <RailItem key={index}>
+                <div className="flex flex-col gap-2" aria-hidden="true">
+                  <Skeleton className="aspect-3/4 w-full" />
+                  <Skeleton className="h-4 w-4/5" />
+                </div>
+              </RailItem>
+            ))}
+          </Rail>
+        </div>
+      ) : null}
 
       {status === 'error' ? (
         <ListRow
@@ -261,27 +294,175 @@ function DiscoverSectionPreview({
       ) : null}
 
       {status === 'ok' ? (
-        <div className="@container w-full">
-          <div
-            data-testid={`discover-section-${section.id}`}
-            className={`${BROWSE_GRID_CLASSES} ${BROWSE_ROW_GRID_CLASSES}`}
-          >
-            {section.results.slice(0, 6).map((manga) => (
-              <div key={manga.id} className={coverGridRowCellClass()}>
-                <ResultCard
-                  manga={manga}
-                  onOpen={() => onOpenManga(manga.id)}
-                  inLibrary={libraryMangaIds?.has(manga.id) ?? false}
-                  {...(onResultAction === undefined
-                    ? {}
-                    : { onAction: (action: string) => onResultAction(manga, action) })}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
+        <DiscoverSectionRail
+          section={section}
+          controller={railController}
+          onOpenManga={onOpenManga}
+          {...(onResultAction === undefined ? {} : { onResultAction })}
+          {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+        />
       ) : null}
     </section>
+  );
+}
+
+function DiscoverSectionRail({
+  section,
+  controller,
+  onOpenManga,
+  onResultAction,
+  libraryMangaIds,
+}: {
+  section: DiscoverSection;
+  controller: ReturnType<typeof useRailController>;
+  onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
+}) {
+  return (
+    <div data-testid={`discover-section-${section.id}`}>
+      <Rail controller={controller} size="cover-md" labelledBy={`discover-section-${section.id}`}>
+        {section.results.slice(0, 12).map((manga) => (
+          <RailItem key={manga.id}>
+            <ResultCard
+              manga={manga}
+              density="rail"
+              onOpen={() => onOpenManga(manga.id)}
+              inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+              {...(onResultAction === undefined
+                ? {}
+                : { onAction: (action: string) => onResultAction(manga, action) })}
+            />
+          </RailItem>
+        ))}
+      </Rail>
+    </div>
+  );
+}
+
+function DiscoverSpotlight({
+  manga,
+  sectionTitle,
+  onOpenManga,
+  onResultAction,
+  inLibrary,
+}: {
+  manga: MangaIdentity | undefined;
+  sectionTitle: string;
+  onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  inLibrary: boolean;
+}) {
+  if (manga === undefined) return null;
+  const coverUrl = getMangaCoverUrl(manga);
+  const synopsis = manga.description?.trim();
+  return (
+    <Card data-testid="discover-spotlight" className="relative overflow-hidden">
+      {/* Proposal §3.5: the hero texture sits in the card's top band only, never under text
+          (the cover and copy start below it: pt-4 plus mt-3 clears the 28px band). */}
+      <div aria-hidden="true" className="texture-hero absolute inset-x-0 top-0 h-7" />
+      <CardContent className="relative flex items-start gap-3 pt-4">
+        <div className="mt-3 aspect-3/4 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
+          {coverUrl !== undefined ? (
+            <CachedCoverImage
+              providerId={
+                manga.providerMappings.find(
+                  (mapping) => mapping.id === manga.defaultProviderMappingId,
+                )?.providerId ??
+                manga.providerMappings[0]?.providerId ??
+                'unknown'
+              }
+              mangaId={manga.id}
+              remoteUrl={coverUrl}
+              alt={manga.canonicalTitle}
+              className="size-full object-cover"
+            />
+          ) : (
+            <div className="texture-cover size-full" aria-hidden="true" />
+          )}
+        </div>
+        <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
+          <span className="type-meta text-muted-foreground">Spotlight · {sectionTitle}</span>
+          <CardTitle level={2} className="break-words">
+            {manga.canonicalTitle}
+          </CardTitle>
+          {synopsis === undefined || synopsis === '' ? null : (
+            <p className="line-clamp-3 type-body text-muted-foreground">{synopsis}</p>
+          )}
+          {manga.tags.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {manga.tags.slice(0, 3).map((tag) => (
+                <Badge key={tag.label} as="span" variant="secondary" size="meta">
+                  {tag.label}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-auto flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" onClick={() => onOpenManga(manga.id)}>
+              Open
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={inLibrary}
+              onClick={() => onResultAction?.(manga, 'add-to-library')}
+            >
+              {inLibrary ? 'In library' : 'Add to library'}
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DiscoverAllSectionsFailure({
+  provider,
+  message,
+  details,
+  networkCause,
+  onRetry,
+  onCopyDetails,
+  renderCheckConnection,
+}: {
+  provider: DiscoverProviderFeed;
+  message: string | undefined;
+  details: string | undefined;
+  networkCause: NetworkCause | undefined;
+  onRetry: (() => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
+}) {
+  const { status, copy } = useCopyDetails(onCopyDetails);
+  return (
+    <div role="alert" data-testid="discover-all-sections-error">
+      <ErrorState
+        title={`${provider.providerName} couldn’t load Discover`}
+        message={
+          networkCause === undefined
+            ? (message ?? 'Every section from this provider failed to load. Try again.')
+            : `${message ?? 'Every section from this provider failed to load.'} · Network: ${networkCause}`
+        }
+        {...(onRetry !== undefined ? { onRetry } : {})}
+        {...(onCopyDetails !== undefined && details !== undefined
+          ? {
+              detailsAction: {
+                label: 'Copy details',
+                onClick: () => copy(details),
+                status,
+                fallbackText: details,
+              },
+            }
+          : {})}
+      />
+      {renderCheckConnection !== undefined ? (
+        <div className="mt-3 flex justify-center">
+          {renderCheckConnection(provider.providerId, provider.providerName)}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -441,6 +622,8 @@ function ExpandedResults({
       <VirtualSearchGrid
         results={state.results}
         onOpenManga={onOpenManga}
+        roving
+        gridProps={{ role: 'grid', 'aria-label': `${state.title} titles` }}
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
@@ -499,18 +682,43 @@ function LoadMoreFailure({
 }
 
 /**
- * The provider tab strip and the first section: a heading row over one row of six covers.
- * The strip skeleton has the tab list's 44px height and the browser's gaps, so nothing jumps.
+ * The provider tab strip, the Spotlight card and rail-shaped sections: each skeleton holds the
+ * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
+ * Three section skeletons stand in for the provider's sections; the rest is below the fold.
  */
 function DiscoverLoading() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
       <Skeleton className="h-11 w-48 max-w-full" />
-      <div className="flex flex-col gap-3">
-        <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-          <Skeleton className="h-6 w-40" />
-        </div>
-        <LoadingState type="grid" count={6} columns="row" />
+      <Card aria-hidden="true" className="relative overflow-hidden">
+        <div className="texture-hero absolute inset-x-0 top-0 h-7" />
+        <CardContent className="relative flex items-start gap-3 pt-4">
+          <Skeleton className="mt-3 aspect-3/4 w-30 shrink-0" />
+          <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-7 w-3/4" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="mt-auto h-9 w-40" />
+          </div>
+        </CardContent>
+      </Card>
+      <div className="flex flex-col gap-6" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, sectionIndex) => (
+          <div key={sectionIndex} className="flex flex-col gap-3">
+            <SectionHeaderSkeleton action />
+            <Rail size="cover-md">
+              {Array.from({ length: 4 }, (_, index) => (
+                <RailItem key={index}>
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="aspect-3/4 w-full" />
+                    <Skeleton className="h-4 w-4/5" />
+                  </div>
+                </RailItem>
+              ))}
+            </Rail>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -849,59 +1057,128 @@ function DiscoverProviderBrowser({
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
-
+  const allSectionsFailed =
+    !isExpandedView &&
+    activeProvider.sections.length > 0 &&
+    activeProvider.sections.every((section) => section.status === 'error');
+  const failedSections = allSectionsFailed ? activeProvider.sections : [];
+  const sharedMessage =
+    failedSections.length > 0 &&
+    failedSections.every((section) => section.error?.message === failedSections[0]?.error?.message)
+      ? failedSections[0]?.error?.message
+      : 'Every section from this provider failed to load. Try again.';
+  const sectionRetry = onRetrySection === undefined ? undefined : onRetryAllSections;
+  const sharedDetails = failedSections.every(
+    (section) => section.error?.details === failedSections[0]?.error?.details,
+  )
+    ? failedSections[0]?.error?.details
+    : undefined;
+  const sharedNetworkCause = failedSections.every(
+    (section) => section.error?.networkCause === failedSections[0]?.error?.networkCause,
+  )
+    ? failedSections[0]?.error?.networkCause
+    : undefined;
+  const trendingSection = activeProvider.sections.find((section) =>
+    /trending/i.test(section.title),
+  );
+  const spotlightManga = trendingSection?.results[0];
   return (
     <div ref={browserRef} className="flex flex-col gap-4">
-      <div className="w-full overflow-x-auto">
-        <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
-          <TabsList aria-label="Discover providers" className="h-11">
-            {providers.map((provider) => (
-              <TabsTrigger
-                key={provider.providerId}
-                value={provider.providerId}
-                className="pointer-coarse:min-h-11"
-              >
-                {provider.providerName}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
+        <TabsList
+          aria-label="Discover providers"
+          overflow="scroll"
+          className="h-11"
+          renderOverflow={({ buttonProps }) => (
+            <Menu>
+              <MenuTrigger {...buttonProps} />
+              <MenuContent align="end" aria-label="All providers">
+                {providers.map((provider) => (
+                  <MenuItem
+                    key={provider.providerId}
+                    value={provider.providerId}
+                    onSelect={() => onSelectProvider(provider.providerId)}
+                  >
+                    {provider.providerName}
+                  </MenuItem>
+                ))}
+              </MenuContent>
+            </Menu>
+          )}
+        >
+          {providers.map((provider) => (
+            <TabsTrigger
+              key={provider.providerId}
+              value={provider.providerId}
+              className="pointer-coarse:min-h-11"
+            >
+              {provider.providerName}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      {/* 24px between rails, 12px inside one: the section reads as heading + covers. */}
-      <div role="tabpanel" className="flex flex-col gap-6">
-        {isExpandedView && expandedSectionState !== undefined ? (
-          <DiscoverExpandedSectionView
-            state={expandedSectionState}
-            providerId={activeProvider.providerId}
-            providerName={activeProvider.providerName}
-            onOpenManga={onOpenManga}
-            {...(onResultAction === undefined ? {} : { onResultAction })}
-            {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-            onBackFromSection={onBackFromSection}
-            onRetry={() => onRetryExpandedSection?.()}
-            {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
-            {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
-            {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
-          />
-        ) : (
-          activeProvider.sections.map((section) => (
-            <DiscoverSectionPreview
-              key={section.id}
-              section={section}
-              providerId={activeProvider.providerId}
-              providerName={activeProvider.providerName}
-              onOpenManga={onOpenManga}
-              {...(onResultAction === undefined ? {} : { onResultAction })}
-              {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-              onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
-              onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
-              onCopyDetails={onCopyDetails}
-              renderCheckConnection={renderCheckConnection}
-            />
-          ))
-        )}
-      </div>
+        {/* 24px between rails, 12px inside one: the section reads as heading + covers. */}
+        <TabsContent value={activeProvider.providerId}>
+          <div className="flex flex-col gap-6">
+            {isExpandedView && expandedSectionState !== undefined ? (
+              <DiscoverExpandedSectionView
+                state={expandedSectionState}
+                providerId={activeProvider.providerId}
+                providerName={activeProvider.providerName}
+                onOpenManga={onOpenManga}
+                {...(onResultAction === undefined ? {} : { onResultAction })}
+                {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+                onBackFromSection={onBackFromSection}
+                onRetry={() => onRetryExpandedSection?.()}
+                {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
+                {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
+                {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
+              />
+            ) : allSectionsFailed ? (
+              <DiscoverAllSectionsFailure
+                provider={activeProvider}
+                message={sharedMessage}
+                details={sharedDetails}
+                networkCause={sharedNetworkCause}
+                onRetry={sectionRetry}
+                onCopyDetails={onCopyDetails}
+                renderCheckConnection={renderCheckConnection}
+              />
+            ) : (
+              <>
+                <DiscoverSpotlight
+                  manga={spotlightManga}
+                  sectionTitle={trendingSection?.title ?? 'Trending'}
+                  onOpenManga={onOpenManga}
+                  {...(onResultAction === undefined ? {} : { onResultAction })}
+                  inLibrary={libraryMangaIds?.has(spotlightManga?.id ?? ('' as MangaId)) ?? false}
+                />
+                {activeProvider.sections.map((section) => (
+                  <DiscoverSectionPreview
+                    key={section.id}
+                    section={section}
+                    providerId={activeProvider.providerId}
+                    providerName={activeProvider.providerName}
+                    onOpenManga={onOpenManga}
+                    {...(onResultAction === undefined ? {} : { onResultAction })}
+                    {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+                    onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
+                    onRetry={
+                      onRetrySection === undefined ? undefined : () => onRetrySection(section.id)
+                    }
+                    onCopyDetails={onCopyDetails}
+                    renderCheckConnection={renderCheckConnection}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
+
+  function onRetryAllSections() {
+    for (const section of failedSections) onRetrySection?.(section.id);
+  }
 }

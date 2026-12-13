@@ -3,9 +3,19 @@ import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
 import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@app/design-system';
 import { Check, Download, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 
+/** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
+export interface MangaCardPressButtonProps {
+  readonly tabIndex?: number;
+  readonly 'data-roving-index'?: number;
+  readonly onFocus?: () => void;
+  readonly onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
+}
+
 export interface MangaCardProps {
   manga: MangaIdentity;
   onClick?: () => void;
+  /** Spread on the pressable face when a roving grid owns the card's tab stop. */
+  pressButtonProps?: MangaCardPressButtonProps;
   variant?: 'grid' | 'rail' | 'list' | 'compact';
   coverSlot?: React.ReactNode;
   /** Unread chapter count; omitted or zero renders nothing. */
@@ -328,6 +338,7 @@ interface CardPressAreaProps {
   manga: MangaIdentity;
   density: Density;
   onClick?: () => void;
+  pressButtonProps?: MangaCardPressButtonProps;
   coverSlot?: React.ReactNode;
   unreadCount?: number;
   sourceLabel?: string;
@@ -347,6 +358,7 @@ function CardPressArea({
   manga,
   density,
   onClick,
+  pressButtonProps,
   coverSlot,
   unreadCount,
   sourceLabel,
@@ -369,11 +381,19 @@ function CardPressArea({
     <button
       type="button"
       onClick={onClick}
+      {...(pressButtonProps?.tabIndex !== undefined ? { tabIndex: pressButtonProps.tabIndex } : {})}
+      {...(pressButtonProps?.['data-roving-index'] !== undefined
+        ? { 'data-roving-index': pressButtonProps['data-roving-index'] }
+        : {})}
+      onFocus={pressButtonProps?.onFocus}
       onContextMenu={(event) => {
         event.preventDefault();
         openMenu();
       }}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(event) => {
+        pressButtonProps?.onKeyDown?.(event);
+        handleKeyDown(event);
+      }}
       className={cn(
         'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
         coverDensity && 'min-h-0',
@@ -404,6 +424,7 @@ function CardPressArea({
 export function MangaCard({
   manga,
   onClick,
+  pressButtonProps,
   variant = 'grid',
   coverSlot,
   unreadCount,
@@ -443,6 +464,7 @@ export function MangaCard({
           manga={manga}
           density={variant}
           {...(onClick === undefined ? {} : { onClick })}
+          {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
           {...(coverSlot === undefined ? {} : { coverSlot })}
           {...(unreadCount === undefined ? {} : { unreadCount })}
           {...(sourceLabel === undefined ? {} : { sourceLabel })}

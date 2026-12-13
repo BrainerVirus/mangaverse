@@ -1,6 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type HTMLAttributes } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { BROWSE_GRID_CLASSES } from '@app/design-system';
+import { BROWSE_GRID_CLASSES, useRovingGrid } from '@app/design-system';
 import { ResultCard } from './ResultCard.js';
 import { librarySourceLabel } from '@app/shared';
 import type { MangaId, MangaIdentity } from '@app/shared';
@@ -28,6 +28,9 @@ export interface VirtualSearchGridProps {
   libraryMangaIds?: ReadonlySet<MangaId>;
   /** Registered provider names keyed by provider id; omitted labels print nothing. */
   sourceLabels?: Readonly<Record<string, string>>;
+  readonly gridProps?: HTMLAttributes<HTMLElement>;
+  /** One tab stop for the whole grid, arrow-key roving (the expanded Discover view). */
+  readonly roving?: boolean;
 }
 
 export function VirtualSearchGrid({
@@ -36,6 +39,8 @@ export function VirtualSearchGrid({
   sourceLabels,
   onResultAction,
   libraryMangaIds,
+  gridProps,
+  roving = false,
 }: VirtualSearchGridProps) {
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
@@ -51,7 +56,6 @@ export function VirtualSearchGrid({
     () => estimateSearchRowHeight(containerWidth, columnCount, rowGap),
     [containerWidth, columnCount, rowGap],
   );
-
   const shouldVirtualize =
     results.length >= VIRTUALIZE_MIN_ITEMS && scrollParent !== null && containerWidth > 0;
 
@@ -67,17 +71,32 @@ export function VirtualSearchGrid({
   });
 
   const isVirtualized = shouldVirtualize;
+  // Roving focus (opt-in): the hook always runs, but its props reach the cards only when
+  // `roving` is set, so Search keeps its plain tab walk. A virtualized target scrolls its
+  // row into view first; a plain grid lets the focused card scroll itself into view.
+  const rovingGrid = useRovingGrid<HTMLElement>({
+    containerRef,
+    count: results.length,
+    columns: columnCount,
+    ...(isVirtualized
+      ? {
+          scrollToIndex: (index: number) =>
+            virtualizer.scrollToIndex(Math.floor(index / Math.max(1, columnCount))),
+        }
+      : {}),
+  });
   // No reveal: cards that start hidden leave a frame where the page background shows through
   // between the loading state and the results.
   const fallbackResults = isMeasured ? results : results.slice(0, FALLBACK_CARD_LIMIT);
 
-  const renderCard = (manga: MangaIdentity) => {
+  const renderCard = (manga: MangaIdentity, index: number) => {
     const sourceLabel = librarySourceLabel(manga, sourceLabels);
     return (
       <ResultCard
         key={manga.id}
         manga={manga}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
+        {...(roving ? { pressButtonProps: rovingGrid.getItemProps(index) } : {})}
         onOpen={() => onOpenManga(manga.id)}
         inLibrary={libraryMangaIds?.has(manga.id) ?? false}
         {...(onResultAction === undefined
@@ -98,8 +117,9 @@ export function VirtualSearchGrid({
           aria-label="Search results"
           data-testid="search-results-grid"
           className={BROWSE_GRID_CLASSES}
+          {...gridProps}
         >
-          {fallbackResults.map(renderCard)}
+          {fallbackResults.map((manga, index) => renderCard(manga, index))}
         </section>
       </div>
     );
@@ -107,7 +127,12 @@ export function VirtualSearchGrid({
 
   return (
     <div className="@container">
-      <section ref={containerRef} aria-label="Search results" data-testid="search-results-grid">
+      <section
+        ref={containerRef}
+        aria-label="Search results"
+        data-testid="search-results-grid"
+        {...gridProps}
+      >
         <div
           style={{
             height: `${virtualizer.getTotalSize()}px`,
@@ -135,7 +160,7 @@ export function VirtualSearchGrid({
                   gap: `${rowGap}px`,
                 }}
               >
-                {rowItems.map(renderCard)}
+                {rowItems.map((manga, offset) => renderCard(manga, startIndex + offset))}
               </div>
             );
           })}
