@@ -40,7 +40,10 @@ describe('OnboardingPage', () => {
     render(<OnboardingPage {...baseProps} />);
 
     expect(screen.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    // Proposal §3.5 Onboarding: the header carries a step Progress (supersedes
+    // the earlier no-progressbar assertion; the step list below still marks
+    // the current step, so the position stays legible in text too).
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20');
 
     const steps = within(screen.getByRole('navigation', { name: 'Onboarding steps' })).getAllByRole(
       'listitem',

@@ -1,10 +1,12 @@
 import { useLingui } from '@lingui/react/macro';
+import { useGSAP } from '@gsap/react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
 import {
   Button,
   ErrorState,
   Label,
+  Progress,
   Select,
   SelectContent,
   SelectGroup,
@@ -18,6 +20,7 @@ import {
   PageContainer,
   useStateReducer,
 } from '@app/design-system';
+import { routeEnter, useReducedMotion } from '@app/design-system/motion';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import {
@@ -498,6 +501,32 @@ function OnboardingFrame({
   children: ReactNode;
 }) {
   const { t } = useLingui();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+  // Direction-aware step enter (proposal m17): a forward step arrives from the
+  // inline-end, back from the inline-start, reusing the route settle (m8), which
+  // never hides the step — it starts at opacity .85, so no frame is blank. The
+  // footer and progress stay anchored because only the keyed content moves.
+  const [previousStep, setPreviousStep] = useStateReducer(
+    (_previous: OnboardingStepId, next: OnboardingStepId) => next,
+    step,
+  );
+  if (previousStep !== step) {
+    setPreviousStep(step);
+  }
+  const direction =
+    previousStep === step
+      ? ('none' as const)
+      : ONBOARDING_STEP_IDS.indexOf(step) > ONBOARDING_STEP_IDS.indexOf(previousStep)
+        ? ('forward' as const)
+        : ('back' as const);
+  useGSAP(
+    () => {
+      const node = contentRef.current;
+      if (node !== null) routeEnter(node, { reducedMotion, direction });
+    },
+    { scope: contentRef, dependencies: [step] },
+  );
 
   return (
     // The shell's main stays the page scroller: the in-flow notices must scroll
@@ -510,18 +539,34 @@ function OnboardingFrame({
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         className="flex w-full max-w-2xl flex-1 flex-col"
       >
-        <div className="mb-8 flex shrink-0 items-center justify-between gap-3">
-          <OnboardingStepNav
-            currentStep={progress === undefined ? undefined : step}
-            progress={progress}
-          />
-          {skip}
+        <div className="mb-8 flex shrink-0 flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <OnboardingStepNav
+              currentStep={progress === undefined ? undefined : step}
+              progress={progress}
+            />
+            {skip}
+          </div>
+          {progress === undefined ? null : (
+            <Progress
+              value={(progress.current / progress.total) * 100}
+              size="sm"
+              aria-label={t({ id: 'setup.progressbar', message: `Onboarding progress` })}
+              getValueLabel={() =>
+                t({
+                  id: 'setup.progress',
+                  message: `Step ${progress.current} of ${progress.total}`,
+                })
+              }
+            />
+          )}
         </div>
 
         {/* Replace the step in the same commit as its heading: the new step
             starts at the top and never fades in from blank or double-paints. */}
         <div
           key={step}
+          ref={contentRef}
           data-onboarding-step-content
           className="flex flex-col gap-6 pb-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
@@ -533,7 +578,19 @@ function OnboardingFrame({
           className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-4"
         >
           {back}
-          <div className="ml-auto flex flex-wrap justify-end gap-2">{actions}</div>
+          <span aria-hidden="true" className="flex items-center gap-1.5">
+            {ONBOARDING_STEP_IDS.map((dotStep) => (
+              <span
+                key={dotStep}
+                className={
+                  dotStep === step
+                    ? 'size-2 rounded-full bg-primary'
+                    : 'size-2 rounded-full bg-border'
+                }
+              />
+            ))}
+          </span>
+          <div className="flex flex-wrap justify-end gap-2">{actions}</div>
         </footer>
       </section>
     </PageContainer>
@@ -644,7 +701,7 @@ function LocalizedOnboardingPage({
         !isFirstStep && (
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             className="min-h-11"
             disabled={isSaving}
             onClick={() => {
