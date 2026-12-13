@@ -47,6 +47,7 @@ All notable changes to this project are documented here. The format follows
 - extensions get a two-pane layout on wide screens, one Add source menu, and fuller install previews showing permissions, languages and checksums
 - settings get a two-pane layout on wide screens with live summaries, clearer rows, and retry buttons when something fails to load
 - Discover leads with a featured pick and horizontally scrolling shelves per provider, with one clear retry when everything fails to load
+- manga pages lead with the cover and a clear Continue button that stays within thumb reach, with chapters, about, sources and related in tabs
 - manga covers sit in themed frames with source, status and progress inside the card; long-press and hover menus give quick actions everywhere
 - page changes, navigation pills and loading placeholders now move with subtle, weighty motion that respects reduced-motion settings
 - page padding follows phone/tablet/desktop sizes consistently, and cover grids (with their loading placeholders) line up at every width
