@@ -528,3 +528,233 @@ describe('OPFS snapshot store', () => {
     });
   });
 });
+
+describe('browser data host worker protocol edges', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function attachRaw(fake: FakeDirectory) {
+    type WorkerPort = {
+      postMessage(message: unknown): void;
+      onmessage?: (event: { data: unknown }) => void;
+      start?: () => void;
+    };
+    const scope: {
+      onmessage?: (event: { data: unknown; ports: readonly WorkerPort[] }) => void;
+    } = {};
+    vi.resetModules();
+    vi.stubGlobal('self', scope);
+    vi.stubGlobal('navigator', {
+      storage: { getDirectory: async () => fake.directory },
+    });
+    await import('../browser-data-host/worker.js');
+    const replies: unknown[] = [];
+    const port: WorkerPort = {
+      postMessage(message) {
+        replies.push(message);
+      },
+      onmessage: undefined,
+      start: () => undefined,
+    };
+    scope.onmessage?.({ data: { kind: 'attach' }, ports: [port] });
+    return {
+      scope,
+      port,
+      replies,
+      sendRaw: (data: unknown) => port.onmessage?.({ data }),
+    };
+  }
+
+  it('a call before open is refused as not-open', async () => {
+    const { replies, sendRaw } = await attachRaw(fakeDirectory());
+
+    sendRaw({ id: 1, kind: 'call', method: 'upsertAppSetting', args: ['k', true] });
+
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    expect(replies[0]).toMatchObject({
+      id: 1,
+      flushed: false,
+      result: { ok: false, error: { code: 'data-host.not_open' } },
+    });
+  });
+
+  it('status before open creates the store and reports closed with nothing stored', async () => {
+    const { replies, sendRaw } = await attachRaw(fakeDirectory());
+
+    sendRaw({ id: 1, kind: 'status' });
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    expect(replies[0]).toMatchObject({
+      result: { ok: true, value: { open: false, nativeExists: false } },
+    });
+
+    sendRaw({ id: 2, kind: 'open', snapshot: null });
+    await vi.waitFor(() => expect(replies).toHaveLength(2));
+    expect(replies[1]).toMatchObject({ result: { ok: true, value: { imported: null } } });
+
+    sendRaw({ id: 3, kind: 'status' });
+    await vi.waitFor(() => expect(replies).toHaveLength(3));
+    expect(replies[2]).toMatchObject({
+      result: { ok: true, value: { open: true, nativeExists: false } },
+    });
+  });
+
+  it('flush before open is a no-op success', async () => {
+    const { replies, sendRaw } = await attachRaw(fakeDirectory());
+
+    sendRaw({ id: 1, kind: 'flush' });
+
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    expect(replies[0]).toMatchObject({ result: { ok: true, value: null }, flushed: false });
+  });
+
+  it('malformed messages are refused with the malformed code and no execution', async () => {
+    const { replies, sendRaw } = await attachRaw(fakeDirectory());
+
+    sendRaw(null);
+    sendRaw('junk');
+    sendRaw({ kind: 'call' });
+    sendRaw({ id: 'x', kind: 'call' });
+
+    await vi.waitFor(() => expect(replies).toHaveLength(4));
+    for (const reply of replies) {
+      expect(reply).toMatchObject({
+        id: -1,
+        flushed: false,
+        result: { ok: false, error: { code: 'data-host.malformed_message' } },
+      });
+    }
+  });
+
+  it('scope messages without a transferable port attach nothing and never throw', async () => {
+    const { scope } = await attachRaw(fakeDirectory());
+
+    expect(() => scope.onmessage?.({ data: { kind: 'attach' }, ports: [] })).not.toThrow();
+    expect(() => scope.onmessage?.({ data: null, ports: [] })).not.toThrow();
+    expect(() => scope.onmessage?.({ data: { kind: 'other' }, ports: [] })).not.toThrow();
+  });
+
+  it('an unknown procedure is refused by name after open', async () => {
+    const { send } = await attachWorker(fakeDirectory());
+
+    const reply = await send({ id: 2, kind: 'call', method: 'nopeProcedure', args: [] });
+
+    expect(reply.result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'data-host.unknown_procedure',
+        message: 'No procedure named nopeProcedure.',
+      },
+    });
+  });
+
+  it('arguments that fail the procedure schema are refused as invalid input', async () => {
+    const { send } = await attachWorker(fakeDirectory());
+
+    const reply = await send({ id: 2, kind: 'call', method: 'upsertAppSetting', args: [] });
+
+    expect(reply.result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'data-host.invalid_input',
+        message: 'Rejected arguments for upsertAppSetting.',
+      },
+    });
+  });
+
+  it('a procedure failure keeps its message and coded cause detail', async () => {
+    const { send } = await attachWorker(fakeDirectory());
+    const hostile = {
+      toJSON(): never {
+        throw Object.assign(new Error('coded boom'), { code: 'x.y' });
+      },
+    };
+
+    const reply = await send({
+      id: 2,
+      kind: 'call',
+      method: 'upsertAppSetting',
+      args: ['k', hostile],
+    });
+
+    expect(reply.result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'data-host.procedure_failed',
+        message: 'coded boom',
+        details: { cause: 'x.y' },
+      },
+    });
+  });
+
+  it('opening twice reuses the live session and ignores the second snapshot', async () => {
+    const { send } = await attachWorker(fakeDirectory());
+
+    const written = await send({
+      id: 2,
+      kind: 'call',
+      method: 'upsertAppSetting',
+      args: ['kept', 'value'],
+    });
+    expect(written.result.ok).toBe(true);
+
+    const reopened = await send({ id: 3, kind: 'open', snapshot: new Uint8Array([9, 9, 9]) });
+    expect(reopened.result).toEqual({ ok: true, value: { imported: null } });
+
+    const read = await send({ id: 4, kind: 'call', method: 'getAppSetting', args: ['kept'] });
+    expect(read.result).toEqual({ ok: true, value: 'value' });
+  });
+
+  it('when OPFS is unavailable, opening without a snapshot fails as procedure_failed and with one as import_failed', async () => {
+    const scope: { onmessage?: (event: { data: unknown; ports: readonly unknown[] }) => void } = {};
+    vi.resetModules();
+    vi.stubGlobal('self', scope);
+    vi.stubGlobal('navigator', {
+      storage: {
+        getDirectory: async () => {
+          throw new Error('denied');
+        },
+      },
+    });
+    await import('../browser-data-host/worker.js');
+    const replies: unknown[] = [];
+    const port = {
+      postMessage: (message: unknown) => replies.push(message),
+      onmessage: undefined as ((event: { data: unknown }) => void) | undefined,
+      start: () => undefined,
+    };
+    scope.onmessage?.({ data: { kind: 'attach' }, ports: [port] });
+
+    port.onmessage?.({ data: { id: 1, kind: 'open', snapshot: null } });
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    expect(replies[0]).toMatchObject({
+      result: {
+        ok: false,
+        error: { code: 'data-host.procedure_failed', message: 'OPFS is not available.' },
+      },
+    });
+
+    port.onmessage?.({ data: { id: 2, kind: 'open', snapshot: new Uint8Array([1]) } });
+    await vi.waitFor(() => expect(replies).toHaveLength(2));
+    expect(replies[1]).toMatchObject({
+      result: { ok: false, error: { code: 'data-host.import_failed' } },
+    });
+  });
+
+  it('Given another store cleared both slots, When this store writes stale, Then refresh resets it to empty', async () => {
+    const fake = fakeDirectory();
+    const first = await open(fake);
+    await first!.write(new Uint8Array([1]), 0);
+    const second = await open(fake);
+    await second!.clear();
+
+    // Stale expected version forces a refresh; both slots are now invalid.
+    expect(await first!.write(new Uint8Array([2]), 0)).toBeNull();
+    expect(first!.hasSnapshot()).toBe(false);
+    expect(await first?.read()).toBeUndefined();
+    expect(await first!.write(new Uint8Array([3]), 0)).toEqual({
+      bytes: new Uint8Array([3]),
+      version: 1,
+    });
+  });
+});
