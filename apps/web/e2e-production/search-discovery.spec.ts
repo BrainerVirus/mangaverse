@@ -121,7 +121,8 @@ for (const viewport of VIEWPORTS) {
 
     await setLanguageEnglish(page, viewport.label);
     await page.getByRole('button', { name: 'Save search' }).click();
-    const dialog = page.getByRole('dialog');
+    // Named: the closed filter sheet's dialog stays mounted (inert) beside this one.
+    const dialog = page.getByRole('dialog', { name: 'Save this search' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Saved search name').fill('Berserk in English');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
