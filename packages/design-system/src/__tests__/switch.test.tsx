@@ -38,16 +38,18 @@ describe('Switch', () => {
     const control = screen.getByRole('switch', { name: 'Motion' });
     // The inside is drawn 40x20 for every pointer; the theme's edge sits outside it.
     expect(control).toHaveClass('box-content', 'h-5', 'w-10');
-    // Coarse: an invisible `after` layer. It is positioned against the 40x20 padding box, so
-    // 44x44 needs 2px across and 12px down (measured in Chromium: 44x44). The old 10px inset
-    // measured 40px tall.
+    // Coarse: an invisible `after` layer against the 40x20 padding box: 4px across (48 wide,
+    // covering the theme edge outside the box up to 4px; Hanko Pop's 3px track is 46 wide) and
+    // 12px down (44 tall). 2px across left a dead rim on the Hanko track (44 < 46); the old
+    // 10px vertical inset measured 40px tall.
     expect(control).toHaveClass(
       'relative',
       'pointer-coarse:after:absolute',
-      'pointer-coarse:after:-inset-x-0.5',
+      'pointer-coarse:after:-inset-x-1',
       'pointer-coarse:after:-inset-y-3',
     );
     expect(control).not.toHaveClass('pointer-coarse:after:-inset-y-2.5');
+    expect(control).not.toHaveClass('pointer-coarse:after:-inset-x-0.5');
     // Fine: no layer at all, so the target is the drawn track and nothing nearby is covered.
     expect(control.className).not.toMatch(/(?:^|\s)after:/);
     // The layer only enlarges the target; it never stretches the track with a min size.
