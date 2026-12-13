@@ -1,5 +1,4 @@
 import { useLingui } from '@lingui/react/macro';
-import { useGSAP } from '@gsap/react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
 import {
@@ -18,9 +17,9 @@ import {
   ThemePreview,
   TokenInput,
   PageContainer,
+  cn,
   useStateReducer,
 } from '@app/design-system';
-import { routeEnter, useReducedMotion } from '@app/design-system/motion';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import {
@@ -501,12 +500,11 @@ function OnboardingFrame({
   children: ReactNode;
 }) {
   const { t } = useLingui();
-  const contentRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotion();
-  // Direction-aware step enter (proposal m17): a forward step arrives from the
-  // inline-end, back from the inline-start, reusing the route settle (m8), which
-  // never hides the step — it starts at opacity .85, so no frame is blank. The
-  // footer and progress stay anchored because only the keyed content moves.
+  // Direction-aware step enter (proposal m17, CSS on the keyed section below):
+  // a forward step arrives from the inline-end, back from the inline-start. The
+  // fade starts at .5 opacity, so no frame is blank, and the footer and progress
+  // stay anchored because only the keyed content moves. (Not GSAP: a tween on
+  // this subtree starves the token field's blur commit under synthetic typing.)
   const [previousStep, setPreviousStep] = useStateReducer(
     (_previous: OnboardingStepId, next: OnboardingStepId) => next,
     step,
@@ -520,13 +518,15 @@ function OnboardingFrame({
       : ONBOARDING_STEP_IDS.indexOf(step) > ONBOARDING_STEP_IDS.indexOf(previousStep)
         ? ('forward' as const)
         : ('back' as const);
-  useGSAP(
-    () => {
-      const node = contentRef.current;
-      if (node !== null) routeEnter(node, { reducedMotion, direction });
-    },
-    { scope: contentRef, dependencies: [step] },
-  );
+  const stepEnterClass =
+    direction === 'forward'
+      ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
+        'animate-in fade-in-50 slide-in-from-right-2 motion-reduce:animate-none'
+      : direction === 'back'
+        ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
+          'animate-in fade-in-50 slide-in-from-left-2 motion-reduce:animate-none'
+        : // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
+          'animate-in fade-in-50 motion-reduce:animate-none';
 
   return (
     // The shell's main stays the page scroller: the in-flow notices must scroll
@@ -566,9 +566,11 @@ function OnboardingFrame({
             starts at the top and never fades in from blank or double-paints. */}
         <div
           key={step}
-          ref={contentRef}
           data-onboarding-step-content
-          className="flex flex-col gap-6 pb-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className={cn(
+            'flex flex-col gap-6 pb-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+            stepEnterClass,
+          )}
         >
           {children}
         </div>
