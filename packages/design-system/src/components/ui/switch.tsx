@@ -39,14 +39,19 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     // UI SDK's form value is a string. The public button keeps its broader native
     // value type; only the engine call narrows it for the SDK.
     const stringValue = value === undefined ? undefined : String(value);
-    // The track is drawn 44x24. A coarse pointer gets a 44x44 target from an invisible `after`
-    // layer, the Checkbox/Radio mechanism. The layer is positioned against the padding box,
-    // which the 2px border shrinks to 40x20, so the insets are 2px across (40 + 2 * 2) and
-    // 12px down (20 + 2 * 12). The base layer's coarse floor skips `[role="switch"]`, so the
-    // drawn track keeps its size. A fine pointer has no layer.
+    // The track's inside is drawn 40x20 (`box-content`), and the theme's edge (DESIGN.md §2.6,
+    // `--edge` at `--edge-width`) sits outside it, so the thumb's travel never depends on the edge
+    // weight: Hanko Pop draws 46x26, the soft themes 42x22. A coarse pointer gets a 44x44 target
+    // from an invisible `after` layer, the Checkbox/Radio mechanism. The layer is positioned
+    // against the 40x20 padding box, so the insets are 2px across (40 + 2 * 2) and 12px down
+    // (20 + 2 * 12). The base layer's coarse floor skips `[role="switch"]`, so the drawn track
+    // keeps its size. A fine pointer has no layer.
+    // m1: pressing squashes the thumb 2px wide (`scale-x-90` of 20px) in `press` linear time and
+    // releases over `micro` on `ease-ink-out`; the slide uses the same release curve. Reduced
+    // motion keeps the end state and drops the squash. The shadow step swaps instantly.
     const thumbClassName = cn(
-      'pointer-events-none block size-5 rounded-full shadow-md ring-0 transition-transform motion-reduce:transition-none',
-      checked ? 'translate-x-5 bg-primary-foreground' : 'translate-x-0 bg-background',
+      'pointer-events-none block size-5 rounded-full border border-edge ring-0 transition-transform duration-micro ease-ink-out group-enabled:group-active:scale-x-90 group-enabled:group-active:duration-press group-enabled:group-active:ease-linear motion-reduce:transition-none motion-reduce:group-active:scale-x-100',
+      checked ? 'translate-x-5 bg-primary-foreground' : 'translate-x-0 bg-surface shadow-sm',
     );
 
     return (
@@ -63,8 +68,8 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         {...(style !== undefined ? { style } : {})}
         ref={ref}
         className={cn(
-          'peer relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-badge border-2 border-ring transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-x-0.5 pointer-coarse:after:-inset-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
-          checked ? 'bg-primary' : 'bg-muted-foreground',
+          'peer group relative box-content inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-badge edge transition-colors duration-micro ease-ink-out motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-x-0.5 pointer-coarse:after:-inset-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
+          checked ? 'bg-primary' : 'bg-muted',
           className,
         )}
         onClick={onClick}
