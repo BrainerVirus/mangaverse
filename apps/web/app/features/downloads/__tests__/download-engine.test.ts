@@ -396,3 +396,474 @@ describe('download engine', () => {
     expect(store.peakFetches()).toBeLessThanOrEqual(4);
   });
 });
+
+const CHAPTER_2_ID = toChapterId('chapter-2');
+
+function chapterFor(
+  id: typeof CHAPTER_ID,
+  pageCount: number,
+  overrides: Partial<Chapter> = {},
+): Chapter {
+  return { ...chapter(pageCount), id, title: `Title ${id}`, ...overrides };
+}
+
+function sourceFor(id: typeof CHAPTER_ID, pageCount: number, overrides: Partial<Chapter> = {}) {
+  return { chapter: chapterFor(id, pageCount, overrides), providerId: PROVIDER_ID };
+}
+
+async function waitForChapterStatus(
+  db: Parameters<typeof getDownload>[0],
+  chapterId: typeof CHAPTER_ID,
+  status: string,
+): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      expect((await getDownload(db, chapterId))?.status).toBe(status);
+    },
+    { timeout: 5_000, interval: 10 },
+  );
+}
+
+function gatedAdapter() {
+  let release!: () => void;
+  const gate = {
+    wait: new Promise<void>((resolve) => (release = resolve)),
+    release: () => release(),
+  };
+  return { gate, store: createAdapter({ gateFetches: () => gate }) };
+}
+
+describe('download engine queue guards', () => {
+  it('Given an unknown chapter, When enqueueing, Then it rejects and stores nothing', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => undefined,
+      loadChapter: async () => undefined,
+    });
+
+    await expect(engine.enqueue(CHAPTER_ID)).rejects.toThrow('Chapter not found.');
+    expect(await getDownload(db, CHAPTER_ID)).toBeUndefined();
+  });
+
+  it('Given a chapter with no provider anywhere, When enqueueing, Then it rejects with the no-provider message', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const bare = { chapter: chapterFor(CHAPTER_ID, 3, { providerId: undefined }), providerId: '' };
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => bare,
+      loadChapter: async () => bare,
+    });
+
+    await expect(engine.enqueue(CHAPTER_ID)).rejects.toThrow(
+      'This chapter has no provider to download from.',
+    );
+    expect(await getDownload(db, CHAPTER_ID)).toBeUndefined();
+  });
+
+  it('Given a chapter whose own providerId is blank, When enqueueing, Then the source provider is used', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const source = sourceFor(CHAPTER_ID, 3, { providerId: '' as never });
+    const { engine } = engineFor(db, store.adapter, source);
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'complete');
+
+    expect((await getDownload(db, CHAPTER_ID))?.providerId).toBe('mangadex');
+    expect(store.fetches()).toBe(3);
+  });
+
+  it('Given the same chapter enqueued twice while downloading, Then it runs once', async () => {
+    const { db } = await createSqlJsHarness();
+    const { gate, store } = gatedAdapter();
+    const { engine } = engineFor(db, store.adapter, sourceFor(CHAPTER_ID, 6));
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(store.fetches()).toBeGreaterThan(0));
+    await engine.enqueue(CHAPTER_ID);
+    gate.release();
+    await waitForStatus(db, 'complete');
+
+    expect((await getDownload(db, CHAPTER_ID))?.attempts).toBe(1);
+    expect(store.fetches()).toBe(6);
+  });
+
+  it('Given a completed download, When retried, Then attempts increment but cached pages are not refetched', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const { engine } = engineFor(db, store.adapter, sourceFor(CHAPTER_ID, 4));
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'complete');
+    expect(store.fetches()).toBe(4);
+
+    await engine.retry(CHAPTER_ID);
+    await vi.waitFor(
+      async () => {
+        expect((await getDownload(db, CHAPTER_ID))?.attempts).toBe(2);
+      },
+      { timeout: 5_000, interval: 10 },
+    );
+
+    expect((await getDownload(db, CHAPTER_ID))?.status).toBe('complete');
+    expect(store.fetches()).toBe(4);
+  });
+
+  it('Given an unknown chapter, When cancelling, Then it resolves without side effects', async () => {
+    const { db } = await createSqlJsHarness();
+    const onChanged = vi.fn<() => void>();
+    const engine = createDownloadEngine({
+      db,
+      adapter: createAdapter().adapter,
+      readChapter: async () => undefined,
+      loadChapter: async () => undefined,
+      onChanged,
+    });
+
+    await expect(engine.cancel(CHAPTER_ID)).resolves.toBeUndefined();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('Given an unknown chapter, When removing, Then zero pages and bytes are reported', async () => {
+    const { db } = await createSqlJsHarness();
+    const { engine } = engineFor(db, createAdapter().adapter, sourceFor(CHAPTER_ID, 3));
+
+    await expect(engine.remove(CHAPTER_ID)).resolves.toEqual({ removedPages: 0, removedBytes: 0 });
+  });
+});
+
+describe('download engine run failures', () => {
+  it('Given the chapter vanishes before its run, When loading, Then the row fails as chapter-missing', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => sourceFor(CHAPTER_ID, 6),
+      loadChapter: async () => undefined,
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'failed');
+
+    const row = await getDownload(db, CHAPTER_ID);
+    expect(row).toMatchObject({ status: 'failed', lastErrorCode: 'chapter-missing', pageCount: 6 });
+    expect(store.fetches()).toBe(0);
+  });
+
+  it('Given a chapter with no pages, When it runs, Then it fails as no-pages', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => sourceFor(CHAPTER_ID, 6),
+      loadChapter: async () => sourceFor(CHAPTER_ID, 0),
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'failed');
+
+    expect(await getDownload(db, CHAPTER_ID)).toMatchObject({
+      status: 'failed',
+      lastErrorCode: 'no-pages',
+      pageCount: 0,
+      completedPages: 0,
+      failedPageIndexes: [],
+    });
+  });
+
+  it('Given a run whose provider disappears, When it runs, Then it fails as no-provider with every page failed', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => sourceFor(CHAPTER_ID, 3),
+      loadChapter: async () => ({
+        chapter: chapterFor(CHAPTER_ID, 3, { providerId: undefined }),
+        providerId: '',
+      }),
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'failed');
+
+    expect(await getDownload(db, CHAPTER_ID)).toMatchObject({
+      status: 'failed',
+      lastErrorCode: 'no-provider',
+      pageCount: 3,
+      failedPageIndexes: [0, 1, 2],
+    });
+    expect(store.fetches()).toBe(0);
+  });
+
+  it('Given the page loader throws, When the run fails, Then the row is marked download-failed without progress', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => sourceFor(CHAPTER_ID, 6),
+      loadChapter: async () => {
+        throw new Error('provider exploded');
+      },
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'failed');
+
+    expect(await getDownload(db, CHAPTER_ID)).toMatchObject({
+      status: 'failed',
+      lastErrorCode: 'download-failed',
+      completedPages: 0,
+    });
+  });
+
+  it('Given a resumed row with progress, When the loader throws, Then the row becomes partial and keeps its pages', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    await upsertDownload(db, {
+      chapterId: CHAPTER_ID,
+      mangaId: MANGA_ID,
+      providerId: PROVIDER_ID,
+      status: 'queued',
+      pageCount: 6,
+      completedPages: 3,
+      attempts: 1,
+    });
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => sourceFor(CHAPTER_ID, 6),
+      loadChapter: async () => {
+        throw new Error('provider exploded');
+      },
+    });
+
+    engine.start();
+    await waitForStatus(db, 'partial');
+
+    expect(await getDownload(db, CHAPTER_ID)).toMatchObject({
+      status: 'partial',
+      lastErrorCode: 'download-failed',
+      completedPages: 3,
+    });
+  });
+
+  it('Given a cancel lands while the loader is gated, When the loader then throws, Then the cancel is preserved', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let started = false;
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => sourceFor(CHAPTER_ID, 6),
+      loadChapter: async () => {
+        started = true;
+        await gate;
+        throw new Error('provider exploded');
+      },
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(started).toBe(true));
+    const cancelling = engine.cancel(CHAPTER_ID);
+    release();
+    await cancelling;
+    await vi.waitFor(() => expect(started).toBe(true));
+
+    // Give the pump a turn to (not) overwrite the cancellation.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await getDownload(db, CHAPTER_ID)).toMatchObject({
+      status: 'cancelled',
+      lastErrorCode: 'user-cancelled',
+    });
+  });
+
+  it('Given a cancel lands between load and start-marking, When marking starts, Then the cancel wins and nothing is fetched', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const source = sourceFor(CHAPTER_ID, 6);
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => source,
+      loadChapter: async () => {
+        // The cancel lands exactly in the window the engine guards against:
+        // after the queue read, before the downloading write.
+        await upsertDownload(db, {
+          chapterId: CHAPTER_ID,
+          mangaId: MANGA_ID,
+          providerId: PROVIDER_ID,
+          status: 'cancelled',
+          pageCount: 6,
+          completedPages: 0,
+          attempts: 1,
+          lastErrorCode: 'user-cancelled',
+        });
+        return source;
+      },
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(
+      async () => {
+        expect(engine.getSnapshot().active).toBeNull();
+        expect(engine.getSnapshot().revision).toBeGreaterThan(0);
+      },
+      { timeout: 5_000, interval: 10 },
+    );
+
+    expect(await getDownload(db, CHAPTER_ID)).toMatchObject({
+      status: 'cancelled',
+      attempts: 1,
+    });
+    expect(store.fetches()).toBe(0);
+  });
+});
+
+describe('download engine queue and snapshot', () => {
+  it('Given a second chapter queued mid-download, When the first finishes, Then the second runs next', async () => {
+    const { db } = await createSqlJsHarness();
+    const { gate, store } = gatedAdapter();
+    const byId = new Map<string, ReturnType<typeof sourceFor>>([
+      [CHAPTER_ID, sourceFor(CHAPTER_ID, 4)],
+      [CHAPTER_2_ID, sourceFor(CHAPTER_2_ID, 3)],
+    ]);
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async (id) => byId.get(id),
+      loadChapter: async (id) => byId.get(id),
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(store.fetches()).toBeGreaterThan(0));
+    await engine.enqueue(CHAPTER_2_ID);
+    gate.release();
+
+    await waitForChapterStatus(db, CHAPTER_ID, 'complete');
+    await waitForChapterStatus(db, CHAPTER_2_ID, 'complete');
+
+    expect(store.fetches()).toBe(7);
+    expect(store.peakFetches()).toBeLessThanOrEqual(4);
+  });
+
+  it('Given a queued second chapter, When it is cancelled, Then it never runs after the first completes', async () => {
+    const { db } = await createSqlJsHarness();
+    const { gate, store } = gatedAdapter();
+    const byId = new Map<string, ReturnType<typeof sourceFor>>([
+      [CHAPTER_ID, sourceFor(CHAPTER_ID, 4)],
+      [CHAPTER_2_ID, sourceFor(CHAPTER_2_ID, 3)],
+    ]);
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async (id) => byId.get(id),
+      loadChapter: async (id) => byId.get(id),
+    });
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(store.fetches()).toBeGreaterThan(0));
+    await engine.enqueue(CHAPTER_2_ID);
+    await engine.cancel(CHAPTER_2_ID);
+    gate.release();
+
+    await waitForChapterStatus(db, CHAPTER_ID, 'complete');
+    expect((await getDownload(db, CHAPTER_2_ID))?.status).toBe('cancelled');
+    expect(store.fetches()).toBe(4);
+  });
+
+  it('Given a gated download, When reading the snapshot, Then live progress shows until completion clears it', async () => {
+    const { db } = await createSqlJsHarness();
+    const { gate, store } = gatedAdapter();
+    const { engine } = engineFor(db, store.adapter, sourceFor(CHAPTER_ID, 6));
+
+    expect(engine.getSnapshot()).toEqual({ revision: 0, active: null });
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(store.fetches()).toBeGreaterThan(0));
+    const mid = engine.getSnapshot();
+    expect(mid.active).toMatchObject({
+      chapterId: CHAPTER_ID,
+      status: 'downloading',
+      pageCount: 6,
+    });
+    expect(mid.revision).toBeGreaterThan(0);
+
+    gate.release();
+    await waitForStatus(db, 'complete');
+
+    const done = engine.getSnapshot();
+    expect(done.active).toBeNull();
+    expect(done.revision).toBeGreaterThan(mid.revision);
+  });
+
+  it('Given a subscriber, When subscribing it starts the engine, and after unsubscribe it hears nothing more', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const { engine } = engineFor(db, store.adapter, sourceFor(CHAPTER_ID, 4));
+    const listener = vi.fn<() => void>();
+
+    const unsubscribe = engine.subscribe(listener);
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'complete');
+    expect(listener.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+    unsubscribe();
+    const callsAfterUnsubscribe = listener.mock.calls.length;
+    await engine.retry(CHAPTER_ID);
+    await vi.waitFor(
+      async () => {
+        expect((await getDownload(db, CHAPTER_ID))?.attempts).toBe(2);
+      },
+      { timeout: 5_000, interval: 10 },
+    );
+    expect(listener).toHaveBeenCalledTimes(callsAfterUnsubscribe);
+  });
+
+  it('Given start called twice, When resuming, Then the download runs only once', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter();
+    const { engine } = engineFor(db, store.adapter, sourceFor(CHAPTER_ID, 4));
+
+    engine.start();
+    engine.start();
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'complete');
+
+    expect(store.fetches()).toBe(4);
+    expect((await getDownload(db, CHAPTER_ID))?.attempts).toBe(1);
+  });
+
+  it('Given a download in flight, When removing it, Then the run stops and the row and blobs are gone', async () => {
+    const { db } = await createSqlJsHarness();
+    const { gate, store } = gatedAdapter();
+    const { engine } = engineFor(db, store.adapter, sourceFor(CHAPTER_ID, 6));
+
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(store.fetches()).toBeGreaterThan(0));
+    const removing = engine.remove(CHAPTER_ID);
+    gate.release();
+    const result = await removing;
+
+    expect(result.removedPages).toBeGreaterThanOrEqual(0);
+    expect(result.removedPages).toBeLessThanOrEqual(6);
+    expect(await getDownload(db, CHAPTER_ID)).toBeUndefined();
+    expect(store.blobs()).toBe(0);
+    expect(
+      await listCachedChapterPageIndexes(db, {
+        providerId: 'mangadex',
+        mangaId: 'manga-1',
+        chapterId: 'chapter-1',
+      }),
+    ).toEqual([]);
+  });
+});
