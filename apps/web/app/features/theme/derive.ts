@@ -5,7 +5,8 @@ import {
   getOklchLightness,
   mapToSrgbGamut,
   mixCssColors,
-  toHexColor,
+  oklchToSrgbHexAtHue,
+  toOklchTriple,
   withOklchLightness,
 } from './color.js';
 import type { ThemeAppearance, ThemeCssVariable, ThemeCssVariables } from './tokens.js';
@@ -151,21 +152,23 @@ function relativeLuminanceOrder(a: string, b: string): 'darker' | 'lighter' {
   return (contrastRatio(a, WHITE) ?? 0) >= (contrastRatio(b, WHITE) ?? 0) ? 'darker' : 'lighter';
 }
 
+/**
+ * A constant-hue search: lightness steps at the source hue and chroma; where a step falls
+ * outside sRGB, chroma shrinks at that same hue and lightness until it fits, so the hue never
+ * moves (per-channel clipping is what bends a gamut-edge yellow toward orange).
+ */
 function walkLightness(
   color: string,
   track: string,
   direction: 'darker' | 'lighter',
 ): string | undefined {
-  const lightness = getOklchLightness(color);
-  if (lightness === undefined) return undefined;
+  const source = toOklchTriple(color);
+  if (source === undefined) return undefined;
   for (let step = 1; step <= PROGRESS_FILL_STEPS; step += 1) {
-    const next = withOklchLightness(
-      color,
-      lightness + (direction === 'darker' ? -1 : 1) * step * PROGRESS_FILL_STEP,
-    );
-    const mapped = next === undefined ? undefined : mapToSrgbGamut(next);
-    const hex = mapped === undefined ? undefined : toHexColor(mapped);
-    if (hex !== undefined && (contrastRatio(hex, track) ?? 0) >= PROGRESS_FILL_CONTRAST) {
+    const lightness = source.l + (direction === 'darker' ? -1 : 1) * step * PROGRESS_FILL_STEP;
+    if (lightness < 0 || lightness > 1) break;
+    const hex = oklchToSrgbHexAtHue(lightness, source.c, source.h);
+    if ((contrastRatio(hex, track) ?? 0) >= PROGRESS_FILL_CONTRAST) {
       return hex;
     }
   }
@@ -174,8 +177,8 @@ function walkLightness(
 
 /**
  * The determinate progress fill (`--progress-fill`): the theme's primary while it clears 3.1:1
- * against the `--muted` track, else the same hue with the smallest OKLCH lightness step away
- * from the track that does (gamut-mapped to sRGB). It derives from the final `--primary` and
+ * against the `--muted` track, else the same OKLCH hue at the smallest lightness step away from
+ * the track that does (chroma reduced at that hue when sRGB cannot show it). It derives from the final `--primary` and
  * `--muted`, so a custom theme, or an override of either, gets a passing fill too.
  */
 export function progressFillColor(primary: string, track: string): string {

@@ -102,17 +102,42 @@ describe('derived geometry and material for themes stored before them', () => {
     expect(THEME_MATERIAL_VARIABLES.filter((key) => key.includes('stage'))).toEqual([]);
   });
 
+  /** The circular OKLCH hue distance in degrees. */
+  const hueDelta = (a: string, b: string) => {
+    const hue = (value: string) => converter('oklch')(value)?.h ?? 0;
+    const delta = Math.abs(hue(a) - hue(b)) % 360;
+    return Math.min(delta, 360 - delta);
+  };
+
   it.each(THEME_PRESET_IDS)(
-    '%s derives a progress fill that clears 3:1 on its muted track in both appearances',
+    '%s derives a progress fill that clears its muted track, keeping a passing primary byte for byte and a walked one on its hue',
     (themeId) => {
       for (const appearance of ['light', 'dark'] as const) {
         const definition = getBuiltInThemeDefinition(themeId);
         const colors = buildThemeCssVariablesForDefinition(definition, appearance);
+        const primary = colors['--primary'];
         const fill = buildThemeMaterialVariables(definition, appearance)['--progress-fill'];
-        expect(contrastRatio(fill, colors['--muted'])).toBeGreaterThanOrEqual(3);
+        if ((contrastRatio(primary, colors['--muted']) ?? 0) >= 3.1) {
+          expect(fill).toBe(primary);
+        } else {
+          expect(contrastRatio(fill, colors['--muted'])).toBeGreaterThanOrEqual(3.1);
+          // Constant-hue search: chroma gives way at the gamut edge, the hue never does.
+          expect(hueDelta(fill, primary)).toBeLessThanOrEqual(1);
+        }
       }
     },
   );
+
+  it('walks a gamut-edge yellow at its own hue instead of clipping it toward orange', () => {
+    // Mecha Draft light: #ffb21a (hue 76.5) on its pale track. Per-channel clipping gave #ac6400
+    // (hue 63.5); the constant-hue search reduces chroma instead.
+    const definition = getBuiltInThemeDefinition('mecha-draft');
+    const colors = buildThemeCssVariablesForDefinition(definition, 'light');
+    const fill = buildThemeMaterialVariables(definition, 'light')['--progress-fill'];
+    expect(fill).not.toBe('#ac6400');
+    expect(hueDelta(fill, colors['--primary'])).toBeLessThanOrEqual(1);
+    expect(contrastRatio(fill, colors['--muted'])).toBeGreaterThanOrEqual(3.1);
+  });
 
   it('keeps a passing primary as the progress fill and walks a pale one, hue kept, for a custom theme', () => {
     const hanko = getBuiltInThemeDefinition('hanko-pop');
@@ -132,8 +157,7 @@ describe('derived geometry and material for themes stored before them', () => {
     const fill = buildThemeMaterialVariables(pale, 'light')['--progress-fill'];
     expect(contrastRatio(fill, '#f4f4f5')).toBeGreaterThanOrEqual(3.1);
     expect(fill).not.toBe('#ffd1dc');
-    const hue = (value: string) => converter('oklch')(value)?.h ?? 0;
-    expect(Math.abs(hue(fill) - hue('#ffd1dc'))).toBeLessThan(3);
+    expect(hueDelta(fill, '#ffd1dc')).toBeLessThanOrEqual(1);
   });
 
   it('formats glass tints as rgb with alpha, whatever the tint notation', () => {
