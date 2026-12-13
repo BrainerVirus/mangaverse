@@ -177,7 +177,7 @@ export function toOklchTriple(value: string): OklchTriple | undefined {
     return undefined;
   }
   const oklch = toOklchColor(color);
-  return { l: oklch.l, c: oklch.c ?? 0, h: oklch.h ?? 0 };
+  return { l: oklch.l, c: oklch.c, h: oklch.h ?? 0 };
 }
 
 function srgbChannels(l: number, c: number, h: number): Rgb {
@@ -198,10 +198,8 @@ export function oklchToSrgbHexAtHue(l: number, chroma: number, h: number): strin
     srgbChannels(lightness, c, h).every(
       (channel) => channel >= -GAMUT_EPSILON && channel <= 1 + GAMUT_EPSILON,
     );
-  let best = 0;
-  if (fits(chroma)) {
-    best = chroma;
-  } else {
+  const largestFittingChroma = (): number => {
+    if (fits(chroma)) return chroma;
     let low = 0;
     let high = chroma;
     for (let step = 0; step < CHROMA_SEARCH_STEPS; step += 1) {
@@ -209,9 +207,9 @@ export function oklchToSrgbHexAtHue(l: number, chroma: number, h: number): strin
       if (fits(mid)) low = mid;
       else high = mid;
     }
-    best = low;
-  }
-  const [r, g, b] = srgbChannels(lightness, best, h);
+    return low;
+  };
+  const [r, g, b] = srgbChannels(lightness, largestFittingChroma(), h);
   return formatHexRgb([clampChannel(r), clampChannel(g), clampChannel(b)]);
 }
 

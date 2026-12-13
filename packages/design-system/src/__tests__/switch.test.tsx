@@ -74,9 +74,7 @@ describe('Switch', () => {
     // Regression guard: two stacked group variants (`group-enabled:group-active:`) compile to
     // two nested `.group` ancestors, which the switch (one group) never has.
     const classes = thumb?.className.split(/\s+/) ?? [];
-    for (const name of classes) {
-      expect(name.match(/(?:^|:)group-/g)?.length ?? 0, name).toBeLessThanOrEqual(1);
-    }
+    expect(classes.filter((name) => (name.match(/(?:^|:)group-/g)?.length ?? 0) > 1)).toEqual([]);
     // Reduced motion (OS or in-app): the squash is behind `motion-safe:` and the slide snaps.
     expect(thumb).toHaveClass('motion-reduce:transition-none');
     expect(classes.filter((name) => name.includes('scale-x-90'))).toEqual([

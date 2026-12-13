@@ -112,19 +112,19 @@ describe('derived geometry and material for themes stored before them', () => {
   it.each(THEME_PRESET_IDS)(
     '%s derives a progress fill that clears its muted track, keeping a passing primary byte for byte and a walked one on its hue',
     (themeId) => {
-      for (const appearance of ['light', 'dark'] as const) {
+      const failures = (['light', 'dark'] as const).flatMap((appearance) => {
         const definition = getBuiltInThemeDefinition(themeId);
         const colors = buildThemeCssVariablesForDefinition(definition, appearance);
         const primary = colors['--primary'];
         const fill = buildThemeMaterialVariables(definition, appearance)['--progress-fill'];
-        if ((contrastRatio(primary, colors['--muted']) ?? 0) >= 3.1) {
-          expect(fill).toBe(primary);
-        } else {
-          expect(contrastRatio(fill, colors['--muted'])).toBeGreaterThanOrEqual(3.1);
-          // Constant-hue search: chroma gives way at the gamut edge, the hue never does.
-          expect(hueDelta(fill, primary)).toBeLessThanOrEqual(1);
-        }
-      }
+        const passing = (contrastRatio(primary, colors['--muted']) ?? 0) >= 3.1;
+        const ratio = contrastRatio(fill, colors['--muted']) ?? 0;
+        // A passing primary is kept byte for byte; a walked one clears 3.1:1 on its own hue
+        // (constant-hue search: chroma gives way at the gamut edge, the hue never does).
+        const ok = passing ? fill === primary : ratio >= 3.1 && hueDelta(fill, primary) <= 1;
+        return ok ? [] : [`${appearance}: ${primary} -> ${fill} (${ratio.toFixed(2)}:1)`];
+      });
+      expect(failures).toEqual([]);
     },
   );
 
