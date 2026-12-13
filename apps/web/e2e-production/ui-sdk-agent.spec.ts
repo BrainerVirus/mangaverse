@@ -418,12 +418,10 @@ test('Given the Diagnostics event log, When an agent selects a filter tab, Then 
   await expect(section.getByRole('tabpanel')).toHaveCount(1);
   await expect(section.getByRole('tabpanel', { name: 'Errors' })).toBeVisible();
   await sitsOn(errors);
-  // The pill slides on a change, 200 ms on transform and width only.
+  // The pill slides on a change, 220 ms on translate only (M1 indicator; width snaps).
   await expect(pill).toHaveAttribute('data-activation-direction', 'right');
-  expect(await pill.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.2s');
-  expect(await pill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe(
-    'translate, width',
-  );
+  expect(await pill.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.22s');
+  expect(await pill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('translate');
 
   // The pointer path changes the same control.
   const timing = list.getByRole('tab', { name: 'Reader timing', exact: true });
