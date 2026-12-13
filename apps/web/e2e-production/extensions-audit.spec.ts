@@ -161,7 +161,7 @@ test.describe('shared dialog spacing', () => {
     quickOnboarding,
   }) => {
     await page.goto('/backup');
-    const exportButton = page.getByRole('button', { name: 'Export backup', exact: true }).last();
+    const exportButton = page.getByRole('button', { name: 'Create backup', exact: true }).last();
     await expect(exportButton).toBeEnabled({ timeout: 20_000 });
 
     const downloadPromise = page.waitForEvent('download');
@@ -170,11 +170,11 @@ test.describe('shared dialog spacing', () => {
     const backupPath = await download.path();
     expect(backupPath).not.toBeNull();
 
-    await page.getByLabel('Choose backup file').setInputFiles(backupPath!);
-    await expect(page.getByRole('button', { name: 'Restore backup' })).toBeEnabled({
+    await page.locator('input[type="file"]').setInputFiles(backupPath!);
+    await expect(page.getByRole('button', { name: /^Restore \d+ titles?$/ })).toBeEnabled({
       timeout: 20_000,
     });
-    await page.getByRole('button', { name: 'Restore backup' }).click();
+    await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
 
     // DESIGN.md §7.4: a destructive confirmation is an alertdialog that opens on Cancel.
     const dialog = page.getByRole('alertdialog', { name: 'Replace local data?' });
@@ -185,7 +185,7 @@ test.describe('shared dialog spacing', () => {
       .locator('xpath=../..');
     expect(await surface.evaluate((element) => getComputedStyle(element).rowGap)).toBe('16px');
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Confirm restore' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^Restore \d+ titles?$/ })).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
   });
 });

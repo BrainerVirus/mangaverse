@@ -45,7 +45,7 @@ test('Given a backup exported before a settings edit, When restored, Then app se
   await page.goto('/backup');
   const downloadDone = page.waitForEvent('download');
   // The collapsible section header is also a button named after its title.
-  await page.getByRole('button', { name: 'Export backup' }).last().click();
+  await page.getByRole('button', { name: 'Create backup' }).last().click();
   const backupJson = await readFile(await (await downloadDone).path(), 'utf8');
 
   // Edit after the export, so the restore has something to roll back.
@@ -56,14 +56,14 @@ test('Given a backup exported before a settings edit, When restored, Then app se
   await waitForNewPing(page, beforeEdit);
 
   await page.goto('/backup');
-  await page.getByLabel('Choose backup file').setInputFiles({
+  await page.locator('input[type="file"]').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(backupJson),
   });
   await expect(page.getByText('Valid backup')).toBeVisible();
-  await page.getByRole('button', { name: 'Restore backup' }).click();
-  await page.getByRole('button', { name: 'Confirm restore' }).click();
+  await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 20_000 });
 
   // No document reload: only the restore's settings invalidation makes the

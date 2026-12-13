@@ -168,14 +168,14 @@ async function migrateToTarget(page: Page): Promise<void> {
 async function exportBackup(page: Page): Promise<BackupDocument> {
   await page.goto('/backup');
   const downloadDone = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).last().click();
+  await page.getByRole('button', { name: 'Create backup' }).last().click();
   const json = readFileSync(await (await downloadDone).path(), 'utf8');
   return JSON.parse(json) as BackupDocument;
 }
 
 async function restoreBackup(page: Page, backup: BackupDocument): Promise<void> {
   await page.goto('/backup');
-  await page.getByLabel('Choose backup file').setInputFiles({
+  await page.locator('input[type="file"]').setInputFiles({
     name: 'backup-complete.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup)),
@@ -188,8 +188,8 @@ async function restoreBackup(page: Page, backup: BackupDocument): Promise<void> 
   await expect(contents).toContainText('Reading history');
   await expect(contents).toContainText('Migration history');
 
-  await page.getByRole('button', { name: 'Restore backup' }).click();
-  await page.getByRole('button', { name: 'Confirm restore' }).click();
+  await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
 }

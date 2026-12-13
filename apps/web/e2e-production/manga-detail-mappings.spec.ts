@@ -55,7 +55,7 @@ async function mockMappingFeeds(page: Page): Promise<void> {
 async function exportWithSecondMapping(page: Page): Promise<string> {
   await page.goto('/backup');
   const downloadDone = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).last().click();
+  await page.getByRole('button', { name: 'Create backup' }).last().click();
   const backup = JSON.parse(await readFile(await (await downloadDone).path(), 'utf8')) as {
     mangaIdentities: { id: string; providerMappings: Record<string, string>[] }[];
     library: { mangaId: string; activeProviderMappingId?: string; unreadCount: number }[];
@@ -78,14 +78,14 @@ async function exportWithSecondMapping(page: Page): Promise<string> {
 
 async function restore(page: Page, document: string): Promise<void> {
   await page.goto('/backup');
-  await page.getByLabel('Choose backup file').setInputFiles({
+  await page.locator('input[type="file"]').setInputFiles({
     name: 'two-mappings.json',
     mimeType: 'application/json',
     buffer: Buffer.from(document),
   });
   await expect(page.getByText('Valid backup')).toBeVisible();
-  await page.getByRole('button', { name: 'Restore backup' }).click();
-  await page.getByRole('button', { name: 'Confirm restore' }).click();
+  await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 20_000 });
 }
 
