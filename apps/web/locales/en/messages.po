@@ -629,3 +629,8 @@ msgstr "e.g. Living-room laptop"
 msgid "sync.devices.save"
 msgstr "Save name"
 
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.show"
+msgstr "Show signed-in devices"
+

@@ -49,6 +49,42 @@ export function SyncDevicesPanel(props: SyncDevicesPanelProps) {
 
 function LocalizedSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
   const { t } = useLingui();
+  // Listing sessions is an explicit settings action, not a mount side effect:
+  // this section also renders on the landing, and an automatic query would
+  // spend a token refresh (and a server round-trip) on every paint of a
+  // signed-in visitor whose token is near expiry. The query lives in the
+  // child below, which mounts only after the user asks to see the list.
+  const [shown, dispatchShown] = useStateReducer(
+    (_previous: boolean, _next: boolean) => true,
+    false,
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="type-heading text-foreground">
+        {t({ id: 'sync.devices.title', message: `Signed-in devices` })}
+      </h3>
+      <p className="type-body text-muted-foreground">
+        {t({
+          id: 'sync.devices.hint',
+          message: `Revoking a session blocks it from MangaVerse sync and services with its current or a refreshed sign-in. It does not erase downloads on that device, revoke your email, or delete your account. If an email inbox is compromised, disable the account instead.`,
+        })}
+      </p>
+      {!shown ? (
+        <div className="flex">
+          <Button variant="outline" onClick={() => dispatchShown(true)}>
+            {t({ id: 'sync.devices.show', message: `Show signed-in devices` })}
+          </Button>
+        </div>
+      ) : (
+        <ShownSyncDevicesPanel db={db} config={config} />
+      )}
+    </div>
+  );
+}
+
+function ShownSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
+  const { t } = useLingui();
   const queryClient = useQueryClient();
   const [confirmRef, dispatchConfirm] = useStateReducer(
     (_previous: string | null, next: string | null) => next,
@@ -94,17 +130,7 @@ function LocalizedSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <h3 className="type-heading text-foreground">
-        {t({ id: 'sync.devices.title', message: `Signed-in devices` })}
-      </h3>
-      <p className="type-body text-muted-foreground">
-        {t({
-          id: 'sync.devices.hint',
-          message: `Revoking a session blocks it from MangaVerse sync and services with its current or a refreshed sign-in. It does not erase downloads on that device, revoke your email, or delete your account. If an email inbox is compromised, disable the account instead.`,
-        })}
-      </p>
-
+    <>
       {sessionsQuery.isLoading ? (
         <p className="type-body text-muted-foreground">
           {t({ id: 'sync.devices.loading', message: `Loading signed-in devices…` })}
@@ -212,6 +238,6 @@ function LocalizedSyncDevicesPanel({ db, config }: SyncDevicesPanelProps) {
           </Button>
         </form>
       ) : null}
-    </div>
+    </>
   );
 }
