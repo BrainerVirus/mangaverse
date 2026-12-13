@@ -22,6 +22,53 @@ test('Given the sidebar, When Settings is chosen, Then the settings page opens',
   await expect(page).toHaveURL(/\/settings$/, { timeout: 20_000 });
 });
 
+/**
+ * m8: the route settle never delays navigation. The destination is interactive from the first
+ * frame (the enter starts at opacity .85, never hidden), so its heading is visible almost at
+ * once — a settle awaited by the navigation would blow this budget even though it runs 140ms.
+ */
+test('Given a tab navigation, Then the destination is interactive before the enter settles', async ({
+  page,
+  quickOnboarding,
+}) => {
+  const startedAt = Date.now();
+  await page
+    .locator('aside:not([data-tablet-rail])')
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible({
+    timeout: 5_000,
+  });
+  expect(Date.now() - startedAt).toBeLessThan(3_000);
+  await expect(page).toHaveURL(/\/settings$/);
+  // Interactivity is not gated on the tween: a control on the new page answers at once.
+  await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeEnabled();
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('Given reduced motion, When a tab navigation runs, Then the destination opens at once', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page
+      .locator('aside:not([data-tablet-rail])')
+      .getByRole('link', { name: 'Settings', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/settings$/, { timeout: 5_000 });
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible({
+      timeout: 5_000,
+    });
+    // No enter transform is left behind on the outlet.
+    const transform = await page
+      .locator('#main-content div.min-h-full')
+      .first()
+      .evaluate((element) => (element as HTMLElement).style.transform);
+    expect(transform).toBe('');
+  });
+});
+
 test('Given the sidebar, Then it lists Browse and Manage and none of the Settings hub tools', async ({
   page,
   quickOnboarding,

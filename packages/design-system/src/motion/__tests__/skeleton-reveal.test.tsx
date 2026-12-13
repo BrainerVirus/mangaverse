@@ -20,14 +20,20 @@ describe('skeleton reveal', () => {
     setInAppReducedMotionPreference(false);
   });
 
-  it('fades content up from half-drawn, never from nothing', () => {
+  it('settles content in from half-drawn, a few px low, never from nothing (m11)', () => {
     const fromTo = vi.spyOn(gsap, 'fromTo');
     const target = document.createElement('div');
     skeletonReveal(target);
     expect(fromTo).toHaveBeenCalledWith(
       target,
-      { opacity: 0.5 },
-      expect.objectContaining({ opacity: 1, duration: 0.14, clearProps: 'opacity' }),
+      { opacity: 0.5, y: 4 },
+      expect.objectContaining({
+        opacity: 1,
+        y: 0,
+        duration: 0.14,
+        ease: 'power3.out',
+        clearProps: 'opacity,transform',
+      }),
     );
   });
 

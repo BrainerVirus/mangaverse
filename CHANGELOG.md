@@ -41,6 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- page changes, navigation pills and loading placeholders now move with subtle, weighty motion that respects reduced-motion settings
 - page padding follows phone/tablet/desktop sizes consistently, and cover grids (with their loading placeholders) line up at every width
 - tablets get a compact icon rail instead of a squeezed sidebar, phones keep the bottom bar, and cover grids fit three across sooner
 - dialogs are consistently sized, phones get bottom-drawer dialogs, destructive confirmations can't be dismissed by tapping outside, and the bottom bar no longer covers dialogs

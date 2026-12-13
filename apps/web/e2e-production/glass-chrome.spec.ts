@@ -396,19 +396,28 @@ async function expectActiveTabIndicator(page: Page, theme: 'light' | 'dark'): Pr
     const nav = element.querySelector('nav')!;
     const cells = [...nav.querySelectorAll<HTMLElement>('a, button')];
     const activeCell = nav.querySelector<HTMLElement>('a[aria-current="page"]')!;
-    const indicator = activeCell.querySelector<HTMLElement>('[data-tab-indicator]');
+    // One pill glides between the tabs (m3); it is measured onto the active cell's box.
+    const indicator = nav.querySelector<HTMLElement>('[data-tab-indicator]');
+    const anchor = activeCell.querySelector<HTMLElement>('span[aria-hidden="true"]');
     const box = (node: Element | null) => {
       const rect = node?.getBoundingClientRect();
-      return rect === undefined ? null : { width: rect.width, height: rect.height };
+      return rect === undefined
+        ? null
+        : { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     };
     return {
       labelSizes: cells.map((cell) =>
         Number.parseFloat(getComputedStyle(cell.querySelector('span:last-child')!).fontSize),
       ),
-      pillBoxes: cells.map((cell) => box(cell.querySelector('span[aria-hidden="true"]'))),
+      pillBoxes: cells.map((cell) => {
+        const rect = box(cell.querySelector('span[aria-hidden="true"]'));
+        return rect === null ? null : { width: rect.width, height: rect.height };
+      }),
       indicators: nav.querySelectorAll('[data-tab-indicator]').length,
+      indicatorBox: box(indicator),
+      anchorBox: box(anchor),
       label: getComputedStyle(activeCell).color,
-      icon: indicator === null ? null : getComputedStyle(indicator.querySelector('svg')!).color,
+      icon: getComputedStyle(activeCell.querySelector('svg')!).color,
       edge: indicator === null ? null : getComputedStyle(indicator).borderTopColor,
       edgeWidth:
         indicator === null ? 0 : Number.parseFloat(getComputedStyle(indicator).borderTopWidth),
@@ -417,6 +426,20 @@ async function expectActiveTabIndicator(page: Page, theme: 'light' | 'dark'): Pr
   });
 
   expect(measured.indicators, `${theme} indicators`).toBe(1);
+  // The gliding pill sits exactly on the active tab's box once settled.
+  const { indicatorBox, anchorBox } = measured;
+  expect(indicatorBox, `${theme} indicator measured`).not.toBeNull();
+  expect(anchorBox, `${theme} anchor measured`).not.toBeNull();
+  expect(Math.abs(indicatorBox!.x - anchorBox!.x), `${theme} indicator x`).toBeLessThanOrEqual(1);
+  expect(Math.abs(indicatorBox!.y - anchorBox!.y), `${theme} indicator y`).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(indicatorBox!.width - anchorBox!.width),
+    `${theme} indicator width`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(indicatorBox!.height - anchorBox!.height),
+    `${theme} indicator height`,
+  ).toBeLessThanOrEqual(1);
   expect(Math.min(...measured.labelSizes), `${theme} smallest tab label`).toBeGreaterThanOrEqual(
     12,
   );

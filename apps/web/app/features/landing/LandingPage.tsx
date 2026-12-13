@@ -1,5 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
+import { useGSAP } from '@gsap/react';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { landingRise, useReducedMotion } from '@app/design-system/motion';
 import {
   AmbientBackdrop,
   Button,
@@ -49,12 +51,28 @@ export function LandingPage() {
   // Kept across the sign-in toggle: the gate hands this back after verification,
   // so a visitor sent here from a deep link returns to it.
   const redirect = indexRoute.useSearch({ select: (search) => search.redirect });
+  const stackRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+  // The preference as it was at mount: the rise is a first-paint gesture, so a later
+  // setting change must never replay it (or animate a page that mounted reduced).
+  const mountReducedMotion = useRef(reducedMotion);
+
+  // First paint only (m18): the hero blocks rise in where they stand; the sign-in
+  // toggle swaps the second block in place without replaying the rise.
+  useGSAP(
+    () => {
+      const stack = stackRef.current;
+      if (stack)
+        landingRise(Array.from(stack.children), { reducedMotion: mountReducedMotion.current });
+    },
+    { scope: stackRef, dependencies: [] },
+  );
 
   return (
     <main className="relative isolate flex min-h-dvh items-center justify-center">
       <AmbientBackdrop />
       <PageContainer variant="read">
-        <div className="relative flex flex-col gap-6">
+        <div ref={stackRef} className="relative flex flex-col gap-6">
           <PageHeader
             title="MangaVerse"
             description="Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it."

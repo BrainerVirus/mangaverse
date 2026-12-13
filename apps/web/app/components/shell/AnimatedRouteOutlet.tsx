@@ -7,6 +7,7 @@ import {
   useReducedMotion,
   type RouteTransitionVariant,
 } from '@app/design-system/motion';
+import { navDirection } from './nav-items.js';
 
 interface AnimatedRouteOutletProps {
   children: ReactNode;
@@ -27,15 +28,22 @@ export function AnimatedRouteOutlet({
   // The first page is already on screen when the app mounts; sliding it in would
   // move the first paint (and shift the heading) for no navigation.
   const firstRender = useRef(true);
+  // The last page that was on screen, so the settle can travel along the nav order (m8).
+  const previousPathname = useRef<string | undefined>(undefined);
 
   useGSAP(
     () => {
+      const direction =
+        previousPathname.current === undefined || pathname === undefined
+          ? 'none'
+          : navDirection(previousPathname.current, pathname);
+      previousPathname.current = pathname;
       if (firstRender.current) {
         firstRender.current = false;
         return;
       }
-      if (!ref.current) return;
-      routeEnter(ref.current, { reducedMotion, variant });
+      if (!ref.current || pathname === undefined) return;
+      routeEnter(ref.current, { reducedMotion, variant, direction });
     },
     // A new page reverts the previous enter first, so two tweens never fight over the outlet.
     { scope: ref, dependencies: [pathname, reducedMotion, variant], revertOnUpdate: true },

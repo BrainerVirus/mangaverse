@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNavActive, mobileTabs, sidebarNavGroups } from '../nav-items.js';
+import { isNavActive, mobileTabs, navDirection, sidebarNavGroups } from '../nav-items.js';
 
 const settings = mobileTabs.find((item) => item.to === '/settings');
 const extensions = sidebarNavGroups.flatMap((g) => g.items).find((i) => i.to === '/extensions');
@@ -27,5 +27,26 @@ describe('isNavActive', () => {
     const advanced = { to: '/advanced' };
     expect(isNavActive('/advanced', advanced)).toBe(true);
     expect(isNavActive('/advanced/diagnostics', advanced)).toBe(false);
+  });
+});
+
+describe('navDirection', () => {
+  it('reads deeper into the tab order as forward and back toward its start as back', () => {
+    expect(navDirection('/discover', '/library')).toBe('forward');
+    expect(navDirection('/library', '/search')).toBe('forward');
+    expect(navDirection('/settings', '/discover')).toBe('back');
+    expect(navDirection('/search', '/library')).toBe('back');
+  });
+
+  it('has no direction within one tab or outside the tab order', () => {
+    expect(navDirection('/library', '/library/manga-1')).toBe('none');
+    expect(navDirection('/reader/chapter-1', '/library')).toBe('none');
+    expect(navDirection('/library', '/reader/chapter-1')).toBe('none');
+    expect(navDirection('/', '/library')).toBe('none');
+  });
+
+  it('reads hub pages through their tab, so a Settings hub page still travels', () => {
+    expect(navDirection('/search', '/backup')).toBe('forward');
+    expect(navDirection('/backup', '/library')).toBe('back');
   });
 });

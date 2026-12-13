@@ -15,6 +15,7 @@ import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';
 import { isNavActive, sidebarNavGroups } from './nav-items.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
+import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
 
 const railItems = sidebarNavGroups.flatMap((group) => group.items);
@@ -38,6 +39,12 @@ export function TabletRail() {
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setNavSheetOpen, 'tablet-rail.nav-sheet');
+  // One pill glides between the rail items (m3); it lands fresh whenever the rail remounts.
+  const activeIndex = railItems.findIndex((item) => isNavActive(currentPath, item));
+  const { containerRef, indicatorRef, bindItem } = usePillGlide<HTMLUListElement>(
+    activeIndex,
+    sidebarOpen,
+  );
 
   if (!sidebarOpen) return null;
 
@@ -77,12 +84,19 @@ export function TabletRail() {
           </Tooltip>
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col px-0.5 py-3">
-          <ul className="flex flex-col gap-1">
-            {railItems.map((item) => {
+          <ul ref={containerRef} className="relative flex flex-col gap-1">
+            {/* The single current pill (m3): it glides to the active item's box. */}
+            <span
+              aria-hidden="true"
+              data-rail-indicator=""
+              ref={indicatorRef}
+              className="pointer-events-none absolute top-0 left-0 rounded-badge edge bg-primary-soft"
+            />
+            {railItems.map((item, index) => {
               const { label, to, icon: Icon } = item;
               const active = isNavActive(currentPath, item);
               return (
-                <li key={to}>
+                <li key={to} className="relative">
                   <Link
                     to={to}
                     aria-current={active ? 'page' : undefined}
@@ -94,11 +108,8 @@ export function TabletRail() {
                         : 'text-muted-foreground hover:text-sidebar-foreground',
                     )}
                   >
-                    <span
-                      aria-hidden="true"
-                      data-rail-indicator={active ? '' : undefined}
-                      className={cn(RAIL_PILL_CLASS, active && 'edge bg-primary-soft')}
-                    >
+                    {/* The measure target for the gliding pill; the fill lives on it. */}
+                    <span aria-hidden="true" ref={bindItem(index)} className={RAIL_PILL_CLASS}>
                       <Icon className="size-5" />
                     </span>
                     <span className="max-w-full truncate">{label}</span>

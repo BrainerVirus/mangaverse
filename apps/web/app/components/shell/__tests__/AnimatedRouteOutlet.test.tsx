@@ -18,7 +18,10 @@ vi.mock('@tanstack/react-router', () => ({
     select([{ pathname: '/' }, { pathname: router.shown }]),
 }));
 
-const motion = vi.hoisted(() => ({ enters: 0 }));
+const motion = vi.hoisted(() => ({
+  enters: 0,
+  directions: [] as Array<unknown>,
+}));
 
 vi.mock('@app/design-system/motion', async (importOriginal) => {
   const actual = await importOriginal<typeof Motion>();
@@ -27,6 +30,7 @@ vi.mock('@app/design-system/motion', async (importOriginal) => {
     useReducedMotion: () => false,
     routeEnter: (...args: Parameters<typeof actual.routeEnter>) => {
       motion.enters += 1;
+      motion.directions.push(args[1]?.direction);
       return actual.routeEnter(...args);
     },
   };
@@ -39,6 +43,7 @@ afterEach(() => {
   router.pathname = '/library';
   router.shown = '/library';
   motion.enters = 0;
+  motion.directions = [];
 });
 
 function outletOf(container: HTMLElement): HTMLElement {
@@ -81,5 +86,24 @@ describe('AnimatedRouteOutlet', () => {
     expect(motion.enters).toBe(1);
     rerender(<AnimatedRouteOutlet>Reader</AnimatedRouteOutlet>);
     expect(motion.enters).toBe(1);
+  });
+
+  it('Given tab navigations, Then the settle travels along the nav order (m8)', () => {
+    const { rerender } = render(<AnimatedRouteOutlet>Library</AnimatedRouteOutlet>);
+
+    // Back toward the start of the order.
+    router.shown = '/discover';
+    rerender(<AnimatedRouteOutlet>Discover</AnimatedRouteOutlet>);
+    expect(motion.directions).toEqual(['back']);
+
+    // Forward into the order.
+    router.shown = '/search';
+    rerender(<AnimatedRouteOutlet>Search</AnimatedRouteOutlet>);
+    expect(motion.directions).toEqual(['back', 'forward']);
+
+    // Outside the tab order there is no direction to travel.
+    router.shown = '/reader/chapter-1';
+    rerender(<AnimatedRouteOutlet>Reader</AnimatedRouteOutlet>);
+    expect(motion.directions).toEqual(['back', 'forward', 'none']);
   });
 });

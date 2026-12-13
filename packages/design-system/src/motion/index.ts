@@ -58,9 +58,12 @@ export {
 export {
   routeEnter,
   routeExit,
+  type RouteDirection,
   type RouteTransitionOptions,
   type RouteTransitionVariant,
 } from './route-transitions/route-enter-exit.js';
+export { landingRise, type LandingRiseOptions } from './shell/landing-rise.js';
+export { pillGlide, type PillGlideOptions, type PillRect } from './shell/pill-glide.js';
 export {
   commandPaletteEnter,
   commandPaletteExit,

@@ -23,6 +23,7 @@ import {
   TokenInput,
   useStateReducer,
 } from '@app/design-system';
+import { useSkeletonReveal } from '@app/design-system/motion';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
@@ -760,6 +761,8 @@ export function SearchPage({
   // With a prompt no provider can answer, so a count would only contradict the
   // sign-in ask.
   const showCount = providerShowCount && !sessionGated;
+  // Settled results fade up where the skeleton grid stood (m11); the header never moves.
+  const revealRef = useSkeletonReveal(isLoading);
 
   return (
     <PageContainer>
@@ -807,25 +810,27 @@ export function SearchPage({
         ) : null}
 
         {!isLoading && !isError ? (
-          <SettledSearch
-            providers={providers}
-            filters={filters}
-            explicitContent={explicitContent}
-            hasQuery={hasQuery}
-            pendingStatuses={pendingStatuses}
-            failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
-            sessionPrompt={sessionPrompt}
-            onSignIn={onSignIn}
-            onViewStateChange={onViewStateChange}
-            onOpenManga={onOpenManga}
-            onBrowseProviders={onBrowseProviders}
-            onRetryProvider={onRetryProvider}
-            onCopyDetails={onCopyDetails}
-            renderCheckConnection={renderCheckConnection}
-            dnsSuggestion={dnsSuggestion}
-            viewState={viewState}
-            data={data}
-          />
+          <div ref={revealRef} className="flex flex-col gap-4">
+            <SettledSearch
+              providers={providers}
+              filters={filters}
+              explicitContent={explicitContent}
+              hasQuery={hasQuery}
+              pendingStatuses={pendingStatuses}
+              failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
+              sessionPrompt={sessionPrompt}
+              onSignIn={onSignIn}
+              onViewStateChange={onViewStateChange}
+              onOpenManga={onOpenManga}
+              onBrowseProviders={onBrowseProviders}
+              onRetryProvider={onRetryProvider}
+              onCopyDetails={onCopyDetails}
+              renderCheckConnection={renderCheckConnection}
+              dnsSuggestion={dnsSuggestion}
+              viewState={viewState}
+              data={data}
+            />
+          </div>
         ) : null}
       </section>
     </PageContainer>
