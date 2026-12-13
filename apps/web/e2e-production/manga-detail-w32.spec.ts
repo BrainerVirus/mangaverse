@@ -49,6 +49,17 @@ test('Given a phone viewport, When the detail page loads, Then the first chapter
   expect(box).not.toBeNull();
   // 1.5 screens at 390x844 from the document top.
   expect(top).toBeLessThan(1.5 * 844);
+  if (process.env.W32_EVIDENCE_DIR !== undefined) {
+    await mkdir(process.env.W32_EVIDENCE_DIR, { recursive: true });
+    await writeFile(
+      join(process.env.W32_EVIDENCE_DIR, 'first-row.json'),
+      JSON.stringify(
+        { firstChapterRowTopPx: top, limitPx: 1.5 * 844, viewportHeight: 844 },
+        null,
+        2,
+      ),
+    );
+  }
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth + 1);
 });
 
