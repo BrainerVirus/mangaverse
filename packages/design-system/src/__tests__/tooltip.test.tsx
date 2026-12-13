@@ -23,6 +23,22 @@ function isOpen(tooltip: HTMLElement): boolean {
 }
 
 describe('Tooltip', () => {
+  it('Given a placement and the reader tone, When hovered, Then the bubble opens on that side in stage glass', async () => {
+    const user = userEvent.setup();
+    render(
+      <Tooltip content="Next page" side="top" tone="reader">
+        <Button aria-label="Next page">n</Button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Next page' });
+    await user.hover(button);
+    const bubble = tooltipFor(button);
+    await waitFor(() => expect(isOpen(bubble)).toBe(true));
+    expect(bubble).toHaveAttribute('data-side', 'top');
+    expect(bubble).toHaveClass('glass-stage', 'text-stage-foreground', 'pointer-coarse:hidden');
+    expect(bubble).not.toHaveClass('bg-popover');
+  });
+
   it('keeps the child button as the trigger, with its own name, and never nests a control', () => {
     render(
       <Tooltip content="Toggle Sidebar">

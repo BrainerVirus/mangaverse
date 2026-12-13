@@ -20,7 +20,7 @@ const meta = {
     disabled: { control: 'boolean' },
     readOnly: { control: 'boolean' },
     step: { control: 'number' },
-    valueTone: { control: 'inline-radio', options: ['default', 'glass'] },
+    valueTone: { control: 'inline-radio', options: ['default', 'glass', 'stage'] },
   },
   decorators: [
     (Story) => (
@@ -66,6 +66,11 @@ export const Variants: Story = {
       <GlassSurface level="regular" tone="reader">
         <div className="p-4">
           <Slider {...args} format={px} label="Page width" valueTone="glass" defaultValue={18} />
+        </div>
+      </GlassSurface>
+      <GlassSurface level="stage" tone="reader">
+        <div className="p-4">
+          <Slider {...args} format={px} label="Strip gap" valueTone="stage" defaultValue={8} />
         </div>
       </GlassSurface>
     </>

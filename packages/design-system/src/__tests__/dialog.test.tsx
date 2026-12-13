@@ -286,6 +286,27 @@ describe('Dialog behavior', () => {
     expect(dialog).toHaveAttribute('aria-modal', 'true');
   });
 
+  it('Given the reader tone, When the dialog renders, Then the panel is stage glass with opacity-only presence and no theme texture', async () => {
+    render(
+      <Dialog open>
+        <DialogContent tone="reader" data-testid="reader-panel">
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription>Press ? again to close.</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+    const panel = await screen.findByTestId('reader-panel');
+    const surface = panel.querySelector<HTMLElement>('[data-glass-tier]');
+    expect(surface).not.toBeNull();
+    expect(surface).toHaveAttribute('data-glass-tier', 'stage');
+    expect(surface).toHaveAttribute('data-glass-tone', 'reader');
+    // §7.6: reader dialogs use opacity only — no rise or scale travel.
+    expect(surface!.className).not.toContain('zoom-in-97');
+    expect(surface!.className).not.toContain('slide-in-from-bottom-2');
+    expect(panel.querySelector('[data-overlay-texture]')).toBeNull();
+    expect(screen.getByText('Press ? again to close.')).toHaveClass('text-stage-muted-foreground');
+  });
+
   it('Given an open dialog, When it renders, Then it sits inline in a body portal, outside the top layer', async () => {
     render(
       <Dialog open>

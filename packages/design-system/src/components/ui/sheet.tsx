@@ -298,7 +298,12 @@ interface SheetContentProps extends Omit<
   'ref' | 'onCloseAutoFocus' | 'onEscapeKeyDown'
 > {
   side?: keyof typeof sideClasses;
-  surface?: 'default' | 'glass';
+  /**
+   * `glass` is the GSAP-driven path the reader settings sheet uses. `reader`
+   * is the same path on the dark stage tier (§7.6): stage glass, never the
+   * app theme or its texture.
+   */
+  surface?: 'default' | 'glass' | 'reader';
   /**
    * Radix's close-focus hook, kept for the public API: `preventDefault` means
    * "leave focus where it is" (or where the handler put it); otherwise focus
@@ -337,7 +342,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             'data-open:duration-300 data-closed:duration-200 data-closed:fill-mode-forwards',
             'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
             sideClasses[side],
-            surface === 'glass' &&
+            surface !== 'default' &&
               // GSAP drives this path: the duration utilities above leave a
               // 300ms transition-all that would chase every tween frame.
               'border-0 bg-transparent p-0 shadow-none transition-none data-open:animate-none data-closed:animate-none',
@@ -353,12 +358,17 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           {...(onCloseAutoFocus !== undefined ? { onCloseAutoFocus } : {})}
           {...(onEscapeKeyDown !== undefined ? { onEscapeKeyDown } : {})}
         >
-          {surface === 'glass' ? (
+          {surface !== 'default' ? (
             <GlassPanel
-              level="thick"
+              level={surface === 'reader' ? 'stage' : 'thick'}
+              {...(surface === 'reader' ? { tone: 'reader' as const } : {})}
               padding="md"
               edge={false}
-              className={cn('min-h-full w-full shrink-0 rounded-none', sideEdges[side])}
+              className={cn(
+                'min-h-full w-full shrink-0 rounded-none',
+                sideEdges[side],
+                surface === 'reader' && 'text-stage-foreground',
+              )}
             >
               {children}
               <div aria-hidden="true" className="safe-area-bottom" />
@@ -386,6 +396,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                 buttonSizes.icon,
                 'absolute top-4 right-4 text-muted-foreground',
                 surface === 'glass' && 'text-foreground',
+                surface === 'reader' &&
+                  'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground',
               )}
               aria-label="Close"
             >

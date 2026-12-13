@@ -344,10 +344,14 @@ const PHONE_QUERY = '(max-width: 599.98px)';
 interface DialogSurfacePolicy {
   /** The close button sits at top-end, so the header leaves it room. */
   readonly closeButton: boolean;
+  /** The reader stage tone: stage ink instead of the app glass ink. */
+  readonly reader: boolean;
 }
 
-const SURFACE_PLAIN: DialogSurfacePolicy = { closeButton: false };
-const SURFACE_WITH_CLOSE: DialogSurfacePolicy = { closeButton: true };
+const SURFACE_PLAIN: DialogSurfacePolicy = { closeButton: false, reader: false };
+const SURFACE_WITH_CLOSE: DialogSurfacePolicy = { closeButton: true, reader: false };
+const SURFACE_READER: DialogSurfacePolicy = { closeButton: false, reader: true };
+const SURFACE_READER_WITH_CLOSE: DialogSurfacePolicy = { closeButton: true, reader: true };
 
 const DialogSurfaceContext = React.createContext<DialogSurfacePolicy>(SURFACE_PLAIN);
 
@@ -475,10 +479,13 @@ function dialogLayout({
   drawer,
   size,
   alert,
+  reader,
 }: {
   drawer: boolean;
   size: DialogSize | undefined;
   alert: boolean;
+  /** Reader dialogs fade only (§7.6): no rise, no scale, like an alertdialog. */
+  reader: boolean;
 }): DialogLayout {
   if (drawer) {
     return {
@@ -492,7 +499,7 @@ function dialogLayout({
         'edge flex min-h-0 w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-glass rounded-b-none border-b-0 px-6 pb-6',
     };
   }
-  const presence = cn(PANEL_PRESENCE, !alert && PANEL_TRAVEL);
+  const presence = cn(PANEL_PRESENCE, !alert && !reader && PANEL_TRAVEL);
   if (size !== undefined) {
     return {
       positioner: 'pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4',
@@ -512,7 +519,7 @@ function dialogLayout({
 }
 
 /** The top-end close (X) button: ghost, 40px (44px on a coarse pointer). */
-function DialogCloseButton({ label }: { label: string }) {
+function DialogCloseButton({ label, reader }: { label: string; reader: boolean }) {
   return (
     <UiSdkDialogClose
       aria-label={label}
@@ -520,7 +527,10 @@ function DialogCloseButton({ label }: { label: string }) {
       className={cn(
         buttonVariants.ghost,
         buttonSizes.icon,
-        'absolute end-3 top-3 text-muted-foreground',
+        'absolute end-3 top-3',
+        reader
+          ? 'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'
+          : 'text-muted-foreground',
       )}
     >
       <X aria-hidden="true" />
@@ -547,10 +557,17 @@ interface DialogContentProps extends Omit<
   closeButton?: boolean;
   /** The close button's accessible name. */
   closeLabel?: string;
+  /**
+   * `reader` paints the dark stage tier (§7.6): stage glass and ink, no theme
+   * texture, and opacity-only presence. Reader dialogs only; the app shell
+   * never uses it.
+   */
+  tone?: 'default' | 'reader';
 }
 
 interface ResolvedDialogContent {
   readonly drawer: boolean;
+  readonly reader: boolean;
   readonly showClose: boolean;
   readonly layout: DialogLayout;
   /** Role, initial focus and the state attributes for the dialog element. */
@@ -570,6 +587,7 @@ function resolveDialogContent({
   size,
   closeButton,
   initialFocus,
+  tone,
 }: {
   presentation: DialogPresentation;
   phone: boolean;
@@ -577,9 +595,12 @@ function resolveDialogContent({
   size: DialogSize | undefined;
   closeButton: boolean | undefined;
   initialFocus: BehaviorDialogFocusTarget | undefined;
+  tone: 'default' | 'reader' | undefined;
 }): ResolvedDialogContent {
   const alert = role === 'alertdialog';
-  const drawer = presentation === 'auto' && phone && !alert && size !== 'sm';
+  const reader = tone === 'reader';
+  // A reader dialog never becomes a phone drawer: it fades in place (§7.6).
+  const drawer = presentation === 'auto' && phone && !alert && !reader && size !== 'sm';
   const initial = initialFocus ?? (alert ? ALERT_INITIAL_FOCUS : undefined);
   const contentProps: Record<string, unknown> = {};
   if (role !== undefined) contentProps['role'] = role;
@@ -588,8 +609,9 @@ function resolveDialogContent({
   if (size !== undefined) contentProps['data-size'] = size;
   return {
     drawer,
+    reader,
     showClose: !alert && (closeButton ?? size !== undefined),
-    layout: dialogLayout({ drawer, size, alert }),
+    layout: dialogLayout({ drawer, size, alert, reader }),
     contentProps,
     surfaceProps: drawer ? { 'data-drawer-panel': '' } : {},
   };
@@ -605,7 +627,17 @@ function resolveDialogContent({
  */
 const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
   (
-    { className, children, size, closeButton, closeLabel = 'Close', role, initialFocus, ...props },
+    {
+      className,
+      children,
+      size,
+      closeButton,
+      closeLabel = 'Close',
+      role,
+      initialFocus,
+      tone,
+      ...props
+    },
     ref,
   ) => {
     const root = React.use(DialogRootContext);
@@ -625,8 +657,17 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
       size,
       closeButton,
       initialFocus,
+      tone,
     });
     const showClose = resolved.showClose;
+    const reader = resolved.reader;
+    const surfacePolicy = reader
+      ? showClose
+        ? SURFACE_READER_WITH_CLOSE
+        : SURFACE_READER
+      : showClose
+        ? SURFACE_WITH_CLOSE
+        : SURFACE_PLAIN;
 
     return (
       <BehaviorDialogContent
@@ -641,17 +682,17 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
       >
         {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
         <GlassSurface
-          level="thick"
+          level={reader ? 'stage' : 'thick'}
+          {...(reader ? { tone: 'reader' as const, elevation: 4 as const } : {})}
           edge={false}
           {...resolved.surfaceProps}
-          className={cn(resolved.layout.surface, className)}
+          className={cn(resolved.layout.surface, className, reader && 'text-stage-foreground')}
         >
-          <OverlayTexture />
+          {/* §2.6: textures never paint the reader stage. */}
+          {reader ? null : <OverlayTexture />}
           {resolved.drawer ? <DrawerHandle /> : null}
-          <DialogSurfaceContext value={showClose ? SURFACE_WITH_CLOSE : SURFACE_PLAIN}>
-            {children}
-          </DialogSurfaceContext>
-          {showClose ? <DialogCloseButton label={closeLabel} /> : null}
+          <DialogSurfaceContext value={surfacePolicy}>{children}</DialogSurfaceContext>
+          {showClose ? <DialogCloseButton label={closeLabel} reader={reader} /> : null}
           {resolved.drawer ? <div aria-hidden="true" className="safe-area-bottom -mt-4" /> : null}
         </GlassSurface>
       </BehaviorDialogContent>
@@ -743,13 +784,20 @@ const DialogTitle = React.forwardRef<HTMLHeadingElement, BehaviorDialogTitleProp
 DialogTitle.displayName = 'DialogTitle';
 
 const DialogDescription = React.forwardRef<HTMLParagraphElement, BehaviorDialogDescriptionProps>(
-  ({ className, ...props }, ref) => (
-    <BehaviorDialogDescription
-      ref={ref}
-      className={cn('type-body text-glass-muted-foreground', className)}
-      {...props}
-    />
-  ),
+  ({ className, ...props }, ref) => {
+    const { reader } = React.use(DialogSurfaceContext);
+    return (
+      <BehaviorDialogDescription
+        ref={ref}
+        className={cn(
+          'type-body',
+          reader ? 'text-stage-muted-foreground' : 'text-glass-muted-foreground',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 DialogDescription.displayName = 'DialogDescription';
 
