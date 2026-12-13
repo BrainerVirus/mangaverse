@@ -73,6 +73,18 @@ export {
 } from './components/ui/select.js';
 export { Slider } from './components/ui/slider.js';
 export { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs.js';
+export type { ScrollTabsOverflowState } from './components/ui/tabs.js';
+export { Rail, RailItem, RailControls } from './components/rail.js';
+export type { RailProps, RailItemProps, RailControlsProps, RailSize } from './components/rail.js';
+export { createRailController, useRailController } from './components/rail-controller.js';
+export type { RailController, RailSnapshot } from './components/rail-controller.js';
+export { ChipGroup, Chip } from './components/chip-group.js';
+export type { ChipGroupProps, ChipProps, ChipTriState } from './components/chip-group.js';
+export { SectionHeader, SectionHeaderSkeleton } from './components/section-header.js';
+export type {
+  SectionHeaderProps,
+  SectionHeaderSkeletonProps,
+} from './components/section-header.js';
 export { Alert, AlertTitle, AlertDescription } from './components/ui/alert.js';
 export { Separator } from './components/ui/separator.js';
 export { Tooltip } from './components/ui/tooltip.js';

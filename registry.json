@@ -434,6 +434,10 @@
       },
       "dependencies": [
         "@ui-sdk/react"
+      ],
+      "registryDependencies": [
+        "button",
+        "scroll-edge-cue"
       ]
     },
     {
@@ -1330,6 +1334,104 @@
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "scroll-edge-cue",
+      "title": "Scroll Edge Cue",
+      "description": "Shared inline-edge fade mask and edge observer for horizontal scrollers.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/scroll-edge-cue.ts",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "a210d0d4",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/scroll-edge-cue.ts",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "rail",
+      "title": "Rail",
+      "description": "Horizontal snap list with fade edge cues and paging controls.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/rail.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/rail-controller.ts",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "button",
+        "scroll-edge-cue"
+      ],
+      "meta": {
+        "version": "a210d0d4",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/rail.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react",
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "chip-group",
+      "title": "Chip Group",
+      "description": "Filter chips with one tab stop: single, multiple or tri-state selection.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/chip-group.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "scroll-edge-cue"
+      ],
+      "meta": {
+        "version": "a210d0d4",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/chip-group.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "@ui-sdk/react",
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "section-header",
+      "title": "Section Header",
+      "description": "Section heading row with count, trailing action and skeleton twin.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/section-header.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "skeleton"
+      ],
+      "meta": {
+        "version": "a210d0d4",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/section-header.tsx",
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"

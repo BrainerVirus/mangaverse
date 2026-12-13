@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- horizontal cover rails with paging controls, overflowing tab strips for many providers, and filter chip groups with single or multiple selection
 - themed form-field kit with error wiring, settings rows, save-status announcements, navigation lists and fact lists for settings and detail screens
 - themed dropdown and context menus with keyboard support, a phone action sheet variant, and keyboard-shortcut key hints
 - app language following your system or a chosen language (English and Spanish in this release), with dates, numbers and lists formatted for your locale
