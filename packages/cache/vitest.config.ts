@@ -6,7 +6,15 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json-summary'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/*.d.ts', '**/__tests__/**', '**/*.test.{ts,tsx}', '**/*.stories.{ts,tsx}', '**/stories/**', '**/e2e*/**', '**/dist/**'],
+      exclude: [
+        '**/*.d.ts',
+        '**/__tests__/**',
+        '**/*.test.{ts,tsx}',
+        '**/*.stories.{ts,tsx}',
+        '**/stories/**',
+        '**/e2e*/**',
+        '**/dist/**',
+      ],
       thresholds: { statements: 80, branches: 70, functions: 85, lines: 85 },
     },
 
