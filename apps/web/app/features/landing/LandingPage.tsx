@@ -53,15 +53,19 @@ export function LandingPage() {
   const redirect = indexRoute.useSearch({ select: (search) => search.redirect });
   const stackRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  // The preference as it was at mount: the rise is a first-paint gesture, so a later
+  // setting change must never replay it (or animate a page that mounted reduced).
+  const mountReducedMotion = useRef(reducedMotion);
 
   // First paint only (m18): the hero blocks rise in where they stand; the sign-in
   // toggle swaps the second block in place without replaying the rise.
   useGSAP(
     () => {
       const stack = stackRef.current;
-      if (stack) landingRise(Array.from(stack.children), { reducedMotion });
+      if (stack)
+        landingRise(Array.from(stack.children), { reducedMotion: mountReducedMotion.current });
     },
-    { scope: stackRef, dependencies: [reducedMotion] },
+    { scope: stackRef, dependencies: [] },
   );
 
   return (
