@@ -1,0 +1,298 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type SessionListener = (signal: { signedIn: boolean; passCompleted: boolean }) => void;
+
+const CONFIG = { serverUrl: 'https://sync.example' } as never;
+const GATEWAY = { url: 'https://gateway.example' } as never;
+const ACCESS = { token: 'gateway-token' } as never;
+
+const mocks = vi.hoisted(() => ({
+  readSyncConfig: vi.fn<() => unknown>(),
+  readGatewayAccess: vi.fn<(...args: never[]) => unknown>(),
+  runSyncNow: vi.fn<(...args: never[]) => Promise<{ kind: string }>>(),
+  hasDesktopBridge: vi.fn<() => boolean>(),
+  readGatewayConfig: vi.fn<() => unknown>(),
+  connectGatewayAccess: vi.fn<(access: (() => unknown) | undefined) => void>(),
+  subscribe: vi.fn<(listener: SessionListener) => () => void>(),
+  sessionListener: undefined as SessionListener | undefined,
+  unsubscribeSession: vi.fn<() => void>(),
+}));
+
+vi.mock('@/features/sync', () => ({
+  readSyncConfig: mocks.readSyncConfig,
+  readGatewayAccess: mocks.readGatewayAccess,
+  runSyncNow: mocks.runSyncNow,
+  syncQueryKeys: { all: ['sync'] },
+}));
+
+vi.mock('@/features/diagnostics/create-app-platform-adapter', () => ({
+  hasDesktopBridge: mocks.hasDesktopBridge,
+}));
+
+vi.mock('../gateway-routing.js', () => ({
+  connectGatewayAccess: mocks.connectGatewayAccess,
+  readGatewayConfig: mocks.readGatewayConfig,
+}));
+
+vi.mock('../sync-session-signal.js', () => ({
+  subscribeSyncSessionChanged: mocks.subscribe,
+}));
+
+import { readGatewayAccessFor, startSyncScheduler } from '../sync-scheduler.js';
+import { SYNC_INTERVAL_MS } from '../sync-scheduler-core.js';
+
+const db = { handle: 'fake-db' } as never;
+
+function stubVisibility(state: string) {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state,
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  mocks.readSyncConfig.mockReset().mockReturnValue(CONFIG);
+  mocks.readGatewayAccess.mockReset().mockReturnValue(ACCESS);
+  mocks.runSyncNow.mockReset().mockResolvedValue({ kind: 'synced' });
+  mocks.hasDesktopBridge.mockReset().mockReturnValue(false);
+  mocks.readGatewayConfig.mockReset().mockReturnValue(null);
+  mocks.connectGatewayAccess.mockReset();
+  mocks.unsubscribeSession.mockReset();
+  mocks.sessionListener = undefined;
+  mocks.subscribe.mockReset().mockImplementation((listener: SessionListener) => {
+    mocks.sessionListener = listener;
+    return mocks.unsubscribeSession;
+  });
+  stubVisibility('visible');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('startSyncScheduler', () => {
+  it('Given no sync configuration, When starting, Then the disposer is a no-op and nothing runs', async () => {
+    mocks.readSyncConfig.mockReturnValue(null);
+    const client = new QueryClient();
+
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 2);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(mocks.runSyncNow).not.toHaveBeenCalled();
+    expect(mocks.subscribe).not.toHaveBeenCalled();
+    expect(() => dispose()).not.toThrow();
+  });
+
+  it('Given a config, When starting, Then a pass runs immediately and sync queries invalidate', async () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
+
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mocks.runSyncNow).toHaveBeenCalledWith(db, CONFIG);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['sync'] });
+    expect(mocks.subscribe).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+
+  it('Given a completed first pass, When the window comes online, Then a coalesced pass runs', async () => {
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+
+    // Inside the post-pass cooldown the trigger is covered by the pass just run.
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(11_000);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  it('Given visibility toggling, When the document becomes visible, Then a pass runs; hidden does nothing', async () => {
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await vi.advanceTimersByTimeAsync(16_000);
+    stubVisibility('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+
+    stubVisibility('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  it('Given disposal, When events fire later, Then listeners are removed and no pass runs', async () => {
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+    dispose();
+
+    expect(mocks.unsubscribeSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(16_000);
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 2);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the session signs out, When the signal arrives, Then the scheduler pauses until sign-in', async () => {
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+
+    mocks.sessionListener?.({ signedIn: false, passCompleted: false });
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 2);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+
+    mocks.sessionListener?.({ signedIn: true, passCompleted: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  it('Given sign-in announces its own completed pass, Then resume waits a full cadence', async () => {
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    mocks.sessionListener?.({ signedIn: false, passCompleted: false });
+    mocks.sessionListener?.({ signedIn: true, passCompleted: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS - 1);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  it('Given a pass rejects, Then queries are not invalidated and the retry follows the backoff', async () => {
+    mocks.runSyncNow
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValue({ kind: 'synced' });
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(invalidate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['sync'] });
+    dispose();
+  });
+
+  it('Given a pass outcome kind, Then that kind drives the cadence (signed-out parks the scheduler)', async () => {
+    mocks.runSyncNow.mockResolvedValue({ kind: 'signed-out' });
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 3);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+});
+
+describe('gateway wiring', () => {
+  it('Given a web gateway config and no desktop bridge, When starting, Then gateway access is connected for this db', async () => {
+    mocks.readGatewayConfig.mockReturnValue(GATEWAY);
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+
+    expect(mocks.connectGatewayAccess).toHaveBeenCalledTimes(1);
+    const reader = mocks.connectGatewayAccess.mock.calls[0]?.[0];
+    expect(reader).toBeTypeOf('function');
+    expect(reader?.()).toBe(ACCESS);
+    expect(mocks.readGatewayAccess).toHaveBeenCalledWith(db, CONFIG);
+
+    dispose();
+    expect(mocks.connectGatewayAccess).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('Given the desktop bridge, When starting, Then no gateway access is connected even with a config', async () => {
+    mocks.hasDesktopBridge.mockReturnValue(true);
+    mocks.readGatewayConfig.mockReturnValue(GATEWAY);
+    const client = new QueryClient();
+
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mocks.connectGatewayAccess).not.toHaveBeenCalled();
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+    expect(mocks.connectGatewayAccess).not.toHaveBeenCalled();
+  });
+
+  it('readGatewayAccessFor delegates to the sync feature reader for the given handle', () => {
+    expect(readGatewayAccessFor(db, CONFIG)).toBe(ACCESS);
+    expect(mocks.readGatewayAccess).toHaveBeenCalledWith(db, CONFIG);
+  });
+});
+
+describe('web locks', () => {
+  it('Given navigator.locks, When a pass runs, Then it holds the shared sync-pass lock', async () => {
+    const request = vi.fn<
+      (
+        _name: string,
+        _options: unknown,
+        callback: (lock: unknown) => Promise<unknown>,
+      ) => Promise<unknown>
+    >(async (_name: string, _options: unknown, callback: (lock: unknown) => Promise<unknown>) =>
+      callback({ name: 'held' }),
+    );
+    Object.defineProperty(window.navigator, 'locks', {
+      configurable: true,
+      value: { request },
+    });
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(request).toHaveBeenCalledWith(
+      'mangaverse.sync-pass',
+      { mode: 'exclusive', ifAvailable: true },
+      expect.any(Function),
+    );
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+
+  it('Given a locks object without a request function, When starting, Then passes run without locks', async () => {
+    Object.defineProperty(window.navigator, 'locks', {
+      configurable: true,
+      value: { request: 'not-a-function' },
+    });
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+});

@@ -3,7 +3,12 @@
 // which read only the rows they name.
 import type { DataHostChangeEvent, RowChange } from '@app/db/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHostListCollection, type HostListOptions } from '../host-collections.js';
+import { createLiveQueryCollection, eq } from '@tanstack/db';
+import {
+  createHostListCollection,
+  createWindowedCollection,
+  type HostListOptions,
+} from '../host-collections.js';
 
 interface Row {
   readonly id: string;
@@ -21,6 +26,9 @@ function feed() {
     },
     emit: (...changes: RowChange[]) => {
       for (const listener of listeners) listener({ kind: 'changes', changes });
+    },
+    emitEvent: (event: DataHostChangeEvent) => {
+      for (const listener of listeners) listener(event);
     },
   };
 }
@@ -412,5 +420,390 @@ describe('host list without readers', () => {
 
     await list.cleanup();
     expect(removed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('host list failure and coalescing', () => {
+  const entryChange = (key: string): RowChange => ({
+    table: 'library_entries',
+    key,
+    op: 'update',
+  });
+  const otherTable: RowChange = { table: 'manga_identities', key: 'manga-a', op: 'update' };
+
+  it('refetch before the first sync resolves without loading anything', async () => {
+    const changes = feed();
+    const load = vi.fn<() => Promise<Row[]>>(async () => rows);
+    ids += 1;
+    const list = createHostListCollection<Row>({
+      id: `host-list-${ids}`,
+      load,
+      keyOf: (row) => row.id,
+      tables: ['library_entries'],
+      subscribe: changes.subscribe,
+    });
+
+    await expect(list.utils.refetch()).resolves.toBeUndefined();
+    expect(load).not.toHaveBeenCalled();
+
+    await list.preload();
+    expect(list.size).toBe(3);
+  });
+
+  it('a failed first load fails the collection, and a later change reloads it whole', async () => {
+    const changes = feed();
+    const load = vi
+      .fn<() => Promise<Row[]>>()
+      .mockRejectedValueOnce(new Error('load exploded'))
+      .mockResolvedValue(rows);
+    ids += 1;
+    const list = createHostListCollection<Row>({
+      id: `host-list-${ids}`,
+      load,
+      keyOf: (row) => row.id,
+      tables: ['library_entries', 'manga_identities'],
+      subscribe: changes.subscribe,
+    });
+
+    const failure = await list.preload().then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(failure).toMatchObject({ message: 'load exploded' });
+    expect(list.size).toBe(0);
+
+    changes.emit(otherTable);
+    await vi.waitFor(() => expect(list.size).toBe(3));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed reload after ready keeps the rows on screen and the next change recovers', async () => {
+    const { list, host, load, emit } = await listOf(rows);
+    load.mockRejectedValueOnce(new Error('reload exploded'));
+    host.set('a', { id: 'a', label: 'Alpha 2' });
+    emit(otherTable);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(list.get('a')?.value.label).toBe('Alpha');
+    expect(list.size).toBe(3);
+
+    emit(otherTable);
+    await vi.waitFor(() => expect(list.get('a')?.value.label).toBe('Alpha 2'));
+  });
+
+  it('refetch in the same turn as a change returns the already-queued reload instead of loading twice', async () => {
+    const { list, host, load, emit } = await listOf(rows);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    load.mockImplementationOnce(async () => {
+      const snapshot = [...host.values()];
+      await gate;
+      return snapshot;
+    });
+    host.set('a', { id: 'a', label: 'Alpha 2' });
+    emit(otherTable);
+
+    // Same turn: the change's reload is queued but has not started, so both
+    // refetches coalesce onto it instead of queueing further reads.
+    const first = list.utils.refetch();
+    const second = list.utils.refetch();
+    expect(second).toBe(first);
+    release();
+    await first;
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(list.get('a')?.value.label).toBe('Alpha 2');
+  });
+
+  it('a patch that resolves after the collection stops writes nothing', async () => {
+    const { list, host, refreshRow, emit } = await listOf(rows);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    refreshRow.mockImplementationOnce(async () => {
+      await gate;
+      return { id: 'b', label: 'Beta 2' };
+    });
+    host.set('b', { id: 'b', label: 'Beta 2' });
+    emit(entryChange('b'));
+    await vi.waitFor(() => expect(refreshRow).toHaveBeenCalledTimes(1));
+
+    await list.cleanup();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    // The stopped patch wrote nothing before teardown emptied the collection.
+    expect(list.get('b')?.value.label).not.toBe('Beta 2');
+  });
+
+  it('row changes arriving in the same turn batch into one patch read', async () => {
+    const { list, host, load, refreshRow, emit } = await listOf(rows);
+    host.set('b', { id: 'b', label: 'Beta 2' });
+    host.set('c', { id: 'c', label: 'Gamma 2' });
+
+    emit(entryChange('b'));
+    emit(entryChange('c'));
+
+    await vi.waitFor(() => expect(list.get('c')?.value.label).toBe('Gamma 2'));
+    expect(refreshRow.mock.calls.map(([key]) => key)).toEqual(['b', 'c']);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('a change for a row that is neither held nor readable patches nothing and reloads nothing', async () => {
+    const { list, load, refreshRow, emit } = await listOf(rows);
+
+    emit(entryChange('ghost'));
+    await vi.waitFor(() => expect(refreshRow).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(refreshRow.mock.calls.map(([key]) => key)).toEqual(['ghost']);
+    expect(load).not.toHaveBeenCalled();
+    expect(list.size).toBe(3);
+  });
+
+  it('a change outside the list tables is ignored entirely', async () => {
+    const { load, refreshRow, emit } = await listOf(rows);
+
+    emit({ table: 'chapter_read_state', key: 'chapter-1', op: 'update' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(load).not.toHaveBeenCalled();
+    expect(refreshRow).not.toHaveBeenCalled();
+  });
+
+  it('a resync event reloads the list whole', async () => {
+    const changes = feed();
+    const host = new Map(rows.map((row) => [row.id, row]));
+    const load = vi.fn<() => Promise<Row[]>>(async () => [...host.values()]);
+    ids += 1;
+    const list = createHostListCollection<Row>({
+      id: `host-list-${ids}`,
+      load,
+      keyOf: (row) => row.id,
+      tables: ['library_entries', 'manga_identities'],
+      subscribe: changes.subscribe,
+    });
+    await list.preload();
+    load.mockClear();
+
+    host.set('a', { id: 'a', label: 'Alpha 2' });
+    changes.emitEvent({ kind: 'resync' });
+
+    await vi.waitFor(() => expect(list.get('a')?.value.label).toBe('Alpha 2'));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+interface ChapterRow {
+  readonly id: string;
+  readonly mangaId: string;
+  readonly index: number;
+  readonly label: string;
+}
+
+function windowFeed() {
+  const listeners = new Set<(event: DataHostChangeEvent) => void>();
+  return {
+    subscribe: (listener: (event: DataHostChangeEvent) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    emit: (...changes: RowChange[]) => {
+      for (const listener of listeners) listener({ kind: 'changes', changes });
+    },
+    resync: () => {
+      for (const listener of listeners) listener({ kind: 'resync' });
+    },
+  };
+}
+
+describe('windowed host collection', () => {
+  const chapterRows: ChapterRow[] = [
+    ...Array.from({ length: 5 }, (_, index) => ({
+      id: `r${index}`,
+      mangaId: 'm1',
+      index,
+      label: `Row ${index}`,
+    })),
+    { id: 'x0', mangaId: 'm2', index: 0, label: 'Other' },
+  ];
+
+  function windowed(rows: ChapterRow[], maxWindow = 3) {
+    const changes = windowFeed();
+    const host = new Map(rows.map((row) => [row.id, row]));
+    const loadWindow = vi.fn<
+      (request: {
+        parent: string;
+        limit: number;
+        after?: number;
+        exact?: number;
+      }) => Promise<unknown>
+    >(async (request: { parent: string; limit: number; after?: number; exact?: number }) => {
+      const mine = rows
+        .filter((row) => row.mangaId === request.parent)
+        .filter((row) => host.has(row.id))
+        .map((row) => host.get(row.id)!)
+        .sort((left, right) => left.index - right.index);
+      if (request.exact !== undefined) return mine.filter((row) => row.index === request.exact);
+      const after =
+        request.after === undefined ? mine : mine.filter((row) => row.index > request.after!);
+      return after.slice(0, request.limit);
+    });
+    const loadKeys = vi.fn<(keys: readonly string[]) => Promise<unknown>>(
+      async (keys: readonly string[]) =>
+        keys.flatMap((key) => {
+          const row = host.get(key);
+          return row === undefined ? [] : [row];
+        }),
+    );
+    ids += 1;
+    const collection = createWindowedCollection<ChapterRow>({
+      id: `host-window-${ids}`,
+      orderField: 'index',
+      parentField: 'mangaId',
+      maxWindow,
+      keyOf: (row) => row.id,
+      loadWindow,
+      loadKeys,
+      table: 'chapters',
+      subscribe: changes.subscribe,
+    });
+    return { collection, host, loadWindow, loadKeys, emit: changes.emit, resync: changes.resync };
+  }
+
+  function pageOf(collection: ReturnType<typeof createWindowedCollection<ChapterRow>>, limit = 2) {
+    return createLiveQueryCollection((q) =>
+      q
+        .from({ c: collection })
+        .where(({ c }) => eq(c.mangaId, 'm1'))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(limit),
+    );
+  }
+
+  it('loads one bounded window of one parent on demand', async () => {
+    const { collection, loadWindow } = windowed(chapterRows);
+    const page = pageOf(collection);
+
+    await page.preload();
+
+    expect(page.toArray.map((row) => row.id)).toEqual(['r0', 'r1']);
+    expect(loadWindow).toHaveBeenCalledWith({ parent: 'm1', limit: 2 });
+    expect(collection.size).toBeLessThanOrEqual(3);
+  });
+
+  it('a limit above the window maximum is refused before any load', async () => {
+    const { collection, loadWindow } = windowed(chapterRows, 3);
+    const page = pageOf(collection, 10);
+
+    const failure = await page.preload().then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(failure).toMatchObject({ code: 'data-host.unbounded_load' });
+    expect(loadWindow).not.toHaveBeenCalled();
+    expect(collection.size).toBe(0);
+  });
+
+  it('a held row update patches in place without reloading the window', async () => {
+    const { collection, host, loadWindow, loadKeys, emit } = windowed(chapterRows);
+    const page = pageOf(collection);
+    await page.preload();
+    loadWindow.mockClear();
+
+    host.set('r1', { id: 'r1', mangaId: 'm1', index: 1, label: 'Row 1 updated' });
+    emit({ table: 'chapters', key: 'r1', op: 'update' });
+
+    await vi.waitFor(() => expect(collection.get('r1')?.label).toBe('Row 1 updated'));
+    expect(loadKeys).toHaveBeenCalledWith(['r1']);
+    expect(loadWindow).not.toHaveBeenCalled();
+  });
+
+  it('deleting a held row removes it and reloads the window edge', async () => {
+    const { collection, host, loadWindow, emit } = windowed(chapterRows);
+    const page = pageOf(collection);
+    await page.preload();
+    loadWindow.mockClear();
+
+    host.delete('r1');
+    emit({ table: 'chapters', key: 'r1', op: 'delete' });
+
+    await vi.waitFor(() => expect(page.toArray.map((row) => row.id)).toEqual(['r0', 'r2']));
+    expect(loadWindow).toHaveBeenCalled();
+  });
+
+  it('an insert outside the window invalidates the loaded subsets', async () => {
+    const { collection, host, loadWindow, loadKeys, emit } = windowed(chapterRows);
+    const page = pageOf(collection);
+    await page.preload();
+    loadWindow.mockClear();
+
+    host.set('r9', { id: 'r9', mangaId: 'm1', index: 9, label: 'Row 9' });
+    emit({ table: 'chapters', key: 'r9', op: 'insert' });
+
+    await vi.waitFor(() => expect(loadWindow).toHaveBeenCalled());
+    expect(loadKeys).toHaveBeenCalledWith([]);
+    expect(page.toArray.map((row) => row.id)).toEqual(['r0', 'r1']);
+    expect(collection.has('r9')).toBe(false);
+  });
+
+  it('a change to another table is ignored', async () => {
+    const { collection, loadWindow, loadKeys, emit } = windowed(chapterRows);
+    const page = pageOf(collection);
+    await page.preload();
+    loadWindow.mockClear();
+    loadKeys.mockClear();
+
+    emit({ table: 'manga_identities', key: 'm1', op: 'update' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(loadKeys).not.toHaveBeenCalled();
+    expect(loadWindow).not.toHaveBeenCalled();
+  });
+
+  it('a resync invalidates the loaded window so it reloads', async () => {
+    const { collection, loadWindow, resync } = windowed(chapterRows);
+    const page = pageOf(collection);
+    await page.preload();
+    loadWindow.mockClear();
+
+    resync();
+
+    await vi.waitFor(() => expect(loadWindow).toHaveBeenCalled());
+    expect(page.toArray.map((row) => row.id)).toEqual(['r0', 'r1']);
+  });
+
+  it('a failed key reload keeps the held row and a later change recovers it', async () => {
+    const { collection, host, loadKeys, emit } = windowed(chapterRows);
+    const page = pageOf(collection);
+    await page.preload();
+    loadKeys.mockRejectedValueOnce(new Error('keys exploded'));
+
+    host.set('r1', { id: 'r1', mangaId: 'm1', index: 1, label: 'Row 1 updated' });
+    emit({ table: 'chapters', key: 'r1', op: 'update' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(collection.get('r1')?.label).toBe('Row 1');
+
+    emit({ table: 'chapters', key: 'r1', op: 'update' });
+    await vi.waitFor(() => expect(collection.get('r1')?.label).toBe('Row 1 updated'));
+  });
+
+  it('a window load that finishes after cleanup writes nothing', async () => {
+    const { collection, loadWindow } = windowed(chapterRows);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    loadWindow.mockImplementation(async () => {
+      await gate;
+      return chapterRows.slice(0, 2);
+    });
+    const page = pageOf(collection);
+
+    const loading = page.preload().catch(() => undefined);
+    await vi.waitFor(() => expect(loadWindow).toHaveBeenCalledTimes(1));
+    await collection.cleanup();
+    release();
+    await loading;
+
+    expect(collection.size).toBe(0);
   });
 });

@@ -276,6 +276,128 @@ describe('JSON import and export', () => {
     );
   });
 
+  it('Given a JSON array at the root, Then the diagnostic falls back to the start of the text', () => {
+    const diagnostics = diagnosticsFor('[1, 2]');
+
+    expect(diagnostics.length).toBeGreaterThan(0);
+    expect(diagnostics[0]).toMatchObject({ path: '', line: 1, column: 1, from: 0, to: 0 });
+  });
+
+  it('Given unknown geometry and material keys, Then each path names its accepted key list', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as Record<string, unknown>;
+    parsed['geometry'] = { bogus: 1 };
+    const light = parsed['light'] as Record<string, unknown>;
+    light['material'] = { bogus: '#ffffff' };
+    light['bogusAppearanceKey'] = true;
+    const dark = parsed['dark'] as Record<string, unknown>;
+    dark['bogusAppearanceKey'] = true;
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+    const byPath = new Map(diagnostics.map((diagnostic) => [diagnostic.path, diagnostic]));
+
+    expect(byPath.get('geometry.bogus')?.message).toContain(
+      'Accepted keys: radius, edgeWidth, texture.',
+    );
+    expect(byPath.get('light.material.bogus')?.message).toContain(
+      'Accepted keys: surface, surfaceRaised, primarySoft, edge, glassMutedForeground, glass, elevation.',
+    );
+    expect(byPath.get('light.bogusAppearanceKey')?.message).toContain(
+      'Accepted keys: seeds, overrides, material.',
+    );
+    expect(byPath.get('dark.bogusAppearanceKey')?.message).toContain(
+      'Accepted keys: seeds, overrides, material.',
+    );
+    // Unknown-key diagnostics underline the offending key token itself.
+    const geometry = byPath.get('geometry.bogus')!;
+    expect(text.slice(geometry.from, geometry.to)).toBe('"bogus"');
+  });
+
+  it('Given a deleted seed, Then the diagnostic climbs to the seeds object span', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as {
+      light: { seeds: Record<string, string> };
+    };
+    const [missingSeed] = Object.keys(parsed.light.seeds);
+    delete parsed.light.seeds[missingSeed!];
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+    const diagnostic = diagnostics.find((entry) => entry.path === `light.seeds.${missingSeed}`);
+
+    expect(diagnostic).toBeDefined();
+    // The missing key has no span of its own: the parent object is marked instead.
+    expect(text.slice(diagnostic!.from, diagnostic!.to)).toMatch(/^\{/);
+  });
+
+  it('Given non-object seeds and appearance, Then the hint asks for an object of color values', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as Record<string, unknown>;
+    parsed['light'] = { ...(parsed['light'] as Record<string, unknown>), seeds: '#ffffff' };
+    parsed['dark'] = 'nope';
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+    const byPath = new Map(diagnostics.map((diagnostic) => [diagnostic.path, diagnostic]));
+
+    expect(byPath.get('light.seeds')?.message).toContain('Accepted: an object of color values.');
+    expect(byPath.get('dark')?.message).toContain('Accepted: an object of color values.');
+  });
+
+  it('Given an invalid seed color, Then the CSS Color 4 hint is attached', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as {
+      light: { seeds: Record<string, string> };
+    };
+    const [seed] = Object.keys(parsed.light.seeds);
+    parsed.light.seeds[seed!] = 'nope';
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+    const diagnostic = diagnostics.find((entry) => entry.path === `light.seeds.${seed}`);
+
+    expect(diagnostic?.message).toContain('CSS Color 4');
+    expect(diagnostic?.message).toContain('Accepted: any CSS Color 4 value');
+    expect(text.slice(diagnostic!.from, diagnostic!.to)).toBe('"nope"');
+  });
+
+  it('Given a wrong schemaVersion and an empty name, Then each hint names what is accepted', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as Record<string, unknown>;
+    parsed['schemaVersion'] = 2;
+    parsed['name'] = '';
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+    const byPath = new Map(diagnostics.map((diagnostic) => [diagnostic.path, diagnostic]));
+
+    expect(byPath.get('schemaVersion')?.message).toContain('Accepted: 1.');
+    expect(byPath.get('name')?.message).toContain('Accepted: a non-empty theme name.');
+  });
+
+  it('Given a numeric id, Then only the schema diagnostic appears (no custom-id import rule)', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as Record<string, unknown>;
+    parsed['id'] = 42;
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+
+    expect(diagnostics.map((diagnostic) => diagnostic.path)).toContain('id');
+    expect(
+      diagnostics.some((diagnostic) => diagnostic.message.includes('cannot be imported')),
+    ).toBe(false);
+    expect(diagnostics.some((diagnostic) => diagnostic.message.includes('custom:<id>'))).toBe(true);
+  });
+
+  it('Given a wrongly typed basedOn, Then no accepted-keys hint is invented', () => {
+    const parsed = JSON.parse(exportThemeJson(customDefinition())) as Record<string, unknown>;
+    parsed['basedOn'] = 42;
+    const text = JSON.stringify(parsed, null, 2);
+
+    const diagnostics = diagnosticsFor(text);
+    const diagnostic = diagnostics.find((entry) => entry.path === 'basedOn');
+
+    expect(diagnostic).toBeDefined();
+    expect(diagnostic?.message).toContain('basedOn: ');
+    expect(diagnostic?.message).not.toContain('Accepted:');
+  });
+
   it('Given an invalid definition, Then CSS export refuses instead of injecting CSS', () => {
     const definition = customDefinition();
     const invalid = {

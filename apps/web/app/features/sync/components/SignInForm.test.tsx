@@ -219,4 +219,38 @@ describe('SignInForm', () => {
     expect(screen.getByLabelText('One-time code')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
   });
+
+  it('shows every known server failure verbatim and passes unknown ones through untouched', () => {
+    const known = [
+      'Enter your email address.',
+      'Could not reach the sync service. Check your connection.',
+      'Too many sign-in emails were requested. Wait up to an hour and try again.',
+      'Too many attempts. Wait a moment and try again.',
+      'That code is not valid or has expired. Request a new code.',
+      'Enter your email and the code you were sent.',
+      'The sync service returned an unexpected sign-in response.',
+      'This account is not set up for sync. Ask the project owner to provision it.',
+      'Something entirely new from the server.',
+    ];
+    for (const message of known) {
+      render(<SignInForm {...codeStepProps()} codeSent error={message} />);
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      cleanup();
+    }
+  });
+
+  it('rewrites HTTP status failures with the actual status code', () => {
+    const { rerender } = render(
+      <SignInForm {...codeStepProps()} codeSent error="Sign-in failed (HTTP 403)." />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-in failed (HTTP 403).');
+
+    rerender(
+      <SignInForm {...codeStepProps()} codeSent error="Could not send a code (HTTP 500)." />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not send a code (HTTP 500).');
+
+    rerender(<SignInForm {...codeStepProps()} codeSent error="Sign-in failed (HTTP 4030)." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-in failed (HTTP 4030).');
+  });
 });

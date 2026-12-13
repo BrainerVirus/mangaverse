@@ -163,6 +163,19 @@ describe('guided text contrast level', () => {
     expect(readTextContrast(next.light.seeds)).toBeLessThan(6);
   });
 
+  it('an unparseable foreground leaves the definition untouched', () => {
+    const broken = definition({ light: { foreground: 'not-a-color', background: '#ffffff' } });
+
+    expect(withTextContrast(broken, 'light', 4.5)).toBe(broken);
+  });
+
+  it('a level the pair can never reach leaves the definition untouched', () => {
+    // Against a mid-gray canvas neither pure white nor pure black reaches 7:1.
+    const stuck = definition({ light: { foreground: '#888888', background: '#777777' } });
+
+    expect(withTextContrast(stuck, 'light', 7)).toBe(stuck);
+  });
+
   it('clamps the level to the plain-language band and keeps the hue', () => {
     const tinted = definition({ light: { foreground: '#7a2020', background: '#ffffff' } });
     const next = withTextContrast(tinted, 'light', 21);
@@ -271,6 +284,13 @@ describe('guided contrast fixes', () => {
     expect(pair(failing, 'dark', 'text').passes).toBe(false);
     const fix = fixContrastPair(failing, 'dark', 'text');
     expect(pair(fix!.definition, 'dark', 'text').passes).toBe(true);
+  });
+
+  it('offers no fix when the pair seeds are not colors at all', () => {
+    const broken = definition({ light: { foreground: 'nope', accent: 'also-nope' } });
+
+    expect(fixContrastPair(broken, 'light', 'muted')).toBeUndefined();
+    expect(fixContrastPair(broken, 'light', 'text')).toBeUndefined();
   });
 
   it('only moves the seed the pair depends on', () => {

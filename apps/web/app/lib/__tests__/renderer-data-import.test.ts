@@ -180,6 +180,45 @@ describe('moveRendererBlobs', () => {
       expect.arrayContaining([PAGE_KEY, COVER_KEY, CUSTOM_COVER_KEY]),
     );
   });
+
+  it('fails when the store accepts a write but keeps nothing under the target key', async () => {
+    const idb = seededIdb();
+    const deps: BlobMoveDeps = {
+      ...idb.deps,
+      // The put happened, the file is simply not there when verified.
+      verifyBlob: async () => ok(undefined),
+    };
+
+    await expect(moveRendererBlobs(deps)).rejects.toThrow(/did not keep the moved image/);
+    expect([...idb.records.keys()]).toEqual(
+      expect.arrayContaining([PAGE_KEY, COVER_KEY, CUSTOM_COVER_KEY]),
+    );
+  });
+
+  it('fails when verification itself errors, naming the image that did not move', async () => {
+    const idb = seededIdb();
+    const deps: BlobMoveDeps = {
+      ...idb.deps,
+      verifyBlob: async () =>
+        err(createAppError({ code: 'platform.verify', message: 'verify blew up' })),
+    };
+
+    await expect(moveRendererBlobs(deps)).rejects.toThrow(/did not keep the moved image/);
+  });
+
+  it('fails when the stored byte count disagrees even though the digest matches', async () => {
+    const idb = seededIdb();
+    const deps: BlobMoveDeps = {
+      ...idb.deps,
+      verifyBlob: async (key) => {
+        const verified = await idb.deps.verifyBlob(key);
+        if (!verified.ok || verified.value === undefined) return verified;
+        return ok({ sha256: verified.value.sha256, byteSize: verified.value.byteSize + 1 });
+      },
+    };
+
+    await expect(moveRendererBlobs(deps)).rejects.toThrow(/does not match its source/);
+  });
 });
 
 describe('runRendererDataImport', () => {
@@ -297,6 +336,156 @@ describe('runRendererDataImport', () => {
     expect(outcome.status).toBe('failed');
     expect(state.reports).toEqual([]);
     expect(state.opens).toEqual([]);
+  });
+
+  it('fails at the marker step before moving anything when the marker cannot be read', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    const state = harness(idb);
+    const deps: RendererImportDeps = {
+      ...state.deps,
+      markerState: async () =>
+        err(createAppError({ code: 'marker.read', message: 'marker unreadable' })),
+    };
+
+    const outcome = await runRendererDataImport(deps);
+
+    expect(outcome.status).toBe('failed');
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('marker');
+    expect(failure.message).toBe('marker unreadable');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(false);
+    expect((outcome as { openResult: unknown }).openResult).toBeNull();
+    expect(idb.putCalls).toEqual([]);
+    expect(state.opens).toEqual([]);
+    expect(getRendererImportState().phase).toBe('failed');
+  });
+
+  it('wraps an unexpected blob-move failure in the blob step with the fallback message', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    const state = harness(idb);
+    const deps: RendererImportDeps = {
+      ...state.deps,
+      blobs: {
+        ...idb.deps,
+        listKeys: async () => {
+          throw new Error('zzz');
+        },
+      },
+    };
+
+    const outcome = await runRendererDataImport(deps);
+
+    expect(outcome.status).toBe('failed');
+    const failure = (outcome as { failure: { step: string; message: string; cause?: unknown } })
+      .failure;
+    expect(failure.step).toBe('blob');
+    expect(failure.message).toBe('The cached images did not move.');
+    expect(failure.cause).toBeInstanceOf(Error);
+    expect(state.opens).toEqual([]);
+    expect(state.reports).toEqual([]);
+  });
+
+  it('fails at the pointer step after opening when the rewrite rejects', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    const state = harness(idb);
+    state.openImported = false;
+    const deps: RendererImportDeps = {
+      ...state.deps,
+      rewritePointers: async () => {
+        throw new Error('zzz');
+      },
+    };
+
+    const outcome = await runRendererDataImport(deps);
+
+    expect(outcome.status).toBe('failed');
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('pointer');
+    expect(failure.message).toBe('The cache pointers could not be rewritten.');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(true);
+    expect((outcome as { openResult?: { ok: boolean } }).openResult?.ok).toBe(true);
+    expect(state.reports).toEqual([]);
+    expect(getRendererImportState().phase).toBe('failed');
+  });
+
+  it('fails at the marker step after opening when completion cannot be recorded', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    const state = harness(idb);
+    const deps: RendererImportDeps = {
+      ...state.deps,
+      recordComplete: async () =>
+        err(createAppError({ code: 'marker.write', message: 'marker write refused' })),
+    };
+
+    const outcome = await runRendererDataImport(deps);
+
+    expect(outcome.status).toBe('failed');
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('marker');
+    expect(failure.message).toBe('marker write refused');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(true);
+    expect(state.opens).toHaveLength(1);
+    expect(getRendererImportState().errorMessage).toBe('marker write refused');
+  });
+
+  it('does not re-verify a stored cover that this same pass just moved and verified', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    const verifyBlob = vi.fn<BlobMoveDeps['verifyBlob']>(idb.deps.verifyBlob);
+    const state = harness({
+      ...idb,
+      deps: { ...idb.deps, verifyBlob },
+    });
+    // The store listing after the move names the covers moved seconds ago.
+    state.storedKeys = [`page:${COVER_KEY}`, `page:${CUSTOM_COVER_KEY}`];
+
+    const outcome = await runRendererDataImport(state.deps);
+
+    expect(outcome.status).toBe('complete');
+    // One verification per moved blob (3), none again for the just-moved covers.
+    expect(verifyBlob.mock.calls.map(([key]) => key)).toEqual([
+      PAGE_KEY,
+      `page:${COVER_KEY}`,
+      `page:${CUSTOM_COVER_KEY}`,
+    ]);
+    // And the merged rewrites stay one per cover row.
+    expect(state.opens[0]?.rewrites).toHaveLength(2);
+  });
+
+  it('wraps an unexpected stored-cover verification throw in the blob step', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    idb.records.delete(COVER_KEY);
+    idb.records.delete(CUSTOM_COVER_KEY);
+    idb.written.set(`page:${COVER_KEY}`, bytes(9));
+    const state = harness(idb);
+    state.completed = true;
+    state.storedKeys = [`page:${COVER_KEY}`];
+    const deps: RendererImportDeps = {
+      ...state.deps,
+      force: true,
+      blobs: {
+        ...idb.deps,
+        verifyBlob: async (key) => {
+          if (key.startsWith('page:cover:')) throw new Error('zzz');
+          return idb.deps.verifyBlob(key);
+        },
+      },
+    };
+
+    const outcome = await runRendererDataImport(deps);
+
+    expect(outcome.status).toBe('failed');
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('blob');
+    expect(failure.message).toBe('The stored covers could not be verified.');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(false);
+    expect(state.opens).toEqual([]);
+    expect(state.reports).toEqual([]);
   });
 
   it('a user retry after a failure completes and records the marker once', async () => {
@@ -521,5 +710,17 @@ describe('renderer import state', () => {
     resetRendererImportState();
     expect(getRendererImportState().phase).toBe('idle');
     unsubscribe();
+  });
+
+  it('reset is a no-op once the import completed', async () => {
+    resetRendererImportState();
+    const idb = seededIdb();
+    await runRendererDataImport(harness(idb).deps);
+    expect(getRendererImportState().phase).toBe('complete');
+
+    resetRendererImportState();
+
+    expect(getRendererImportState().phase).toBe('complete');
+    expect(getRendererImportState().report).not.toBeNull();
   });
 });

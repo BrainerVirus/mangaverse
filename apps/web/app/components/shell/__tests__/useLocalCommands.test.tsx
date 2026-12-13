@@ -1,0 +1,186 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  db: { id: 'fake-db' } as unknown,
+  dbStatus: 'ready' as string,
+  navigate: vi.fn<(...args: never[]) => Promise<void>>(),
+  fetchExtensionsPage: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  recentFetch: vi.fn<() => Promise<unknown>>(),
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mocks.navigate,
+}));
+
+vi.mock('../../../providers/local-db-provider.js', () => ({
+  useLocalDb: () => mocks.db,
+  useLocalDbStatus: () => mocks.dbStatus,
+}));
+
+vi.mock('@app/extensions', () => ({
+  extensionsQueryKeys: { page: () => ['extensions', 'page'] },
+  fetchExtensionsPage: mocks.fetchExtensionsPage,
+}));
+
+vi.mock('../../../queries/library-query-options.js', () => ({
+  recentLibraryQueryOptions: () => ({ queryKey: ['recent'], queryFn: mocks.recentFetch }),
+}));
+
+import {
+  buildProviderCommands,
+  buildRecentCommands,
+  useLocalCommands,
+} from '../useLocalCommands.js';
+import { readerSessionState } from '../../../lib/navigation-history.js';
+import { toChapterId, toMangaId } from '@app/shared';
+
+function item(id: string, title: string, lastReadChapterId?: string) {
+  return {
+    manga: { id: toMangaId(id), canonicalTitle: title },
+    entry:
+      lastReadChapterId === undefined ? {} : { lastReadChapterId: toChapterId(lastReadChapterId) },
+  } as never;
+}
+
+function setup(enabled: boolean) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { readonly children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(() => useLocalCommands(enabled), { wrapper });
+}
+
+beforeEach(() => {
+  mocks.db = { id: 'fake-db' };
+  mocks.dbStatus = 'ready';
+  mocks.navigate.mockReset().mockResolvedValue(undefined);
+  mocks.fetchExtensionsPage.mockReset().mockResolvedValue({ providers: [] });
+  mocks.recentFetch.mockReset().mockResolvedValue([]);
+});
+
+describe('buildRecentCommands', () => {
+  it('empty history yields no commands', () => {
+    expect(buildRecentCommands([], vi.fn(), vi.fn())).toEqual([]);
+  });
+
+  it('a latest title without a read chapter yields open commands only', () => {
+    const openManga = vi.fn<(...args: never[]) => unknown>();
+    const commands = buildRecentCommands([item('m1', 'Solo', undefined)], openManga, vi.fn());
+
+    expect(commands.map((c) => c.id)).toEqual(['recent-manga:m1']);
+    commands[0]?.handler();
+    expect(openManga).toHaveBeenCalledWith(toMangaId('m1'));
+  });
+});
+
+describe('buildProviderCommands', () => {
+  it('caps the group at five providers', () => {
+    const providers = Array.from({ length: 7 }, (_, i) => ({
+      id: `p${i}`,
+      name: `P${i}`,
+    })) as never;
+
+    const commands = buildProviderCommands(providers, vi.fn());
+
+    expect(commands).toHaveLength(5);
+    expect(commands.map((c) => c.id)).toEqual([
+      'provider:p0',
+      'provider:p1',
+      'provider:p2',
+      'provider:p3',
+      'provider:p4',
+    ]);
+  });
+});
+
+describe('useLocalCommands', () => {
+  it('Given the palette is closed, Then no local query runs and no commands are offered', async () => {
+    const { result } = setup(false);
+    await waitFor(() => expect(result.current).toEqual([]));
+
+    expect(mocks.recentFetch).not.toHaveBeenCalled();
+    expect(mocks.fetchExtensionsPage).not.toHaveBeenCalled();
+  });
+
+  it('Given the db is not ready or absent, Then no local query runs', async () => {
+    mocks.dbStatus = 'loading';
+    const loading = setup(true);
+    expect(loading.result.current).toEqual([]);
+
+    mocks.dbStatus = 'ready';
+    mocks.db = null;
+    const noDb = setup(true);
+    expect(noDb.result.current).toEqual([]);
+    expect(mocks.recentFetch).not.toHaveBeenCalled();
+    expect(mocks.fetchExtensionsPage).not.toHaveBeenCalled();
+  });
+
+  it('builds continue-reading, recent and provider commands whose handlers navigate', async () => {
+    mocks.recentFetch.mockResolvedValue([
+      item('m1', 'Solo Leveling', 'ch-9'),
+      item('m2', 'Frieren', undefined),
+    ]);
+    mocks.fetchExtensionsPage.mockResolvedValue({
+      providers: [
+        { id: 'mangadex', name: 'MangaDex' },
+        { id: 'other', name: 'Other' },
+      ],
+    });
+    const { result } = setup(true);
+
+    await waitFor(() => expect(result.current).toHaveLength(5));
+    const commands = result.current;
+    expect(commands.map((c) => [c.id, c.label, c.section])).toEqual([
+      ['recent-continue', 'Continue reading Solo Leveling', 'Recent'],
+      ['recent-manga:m1', 'Open Solo Leveling', 'Recent'],
+      ['recent-manga:m2', 'Open Frieren', 'Recent'],
+      ['provider:mangadex', 'Open MangaDex', 'Extensions'],
+      ['provider:other', 'Open Other', 'Extensions'],
+    ]);
+
+    commands[0]?.handler();
+    expect(mocks.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: '/reader/$chapterId',
+        params: { chapterId: toChapterId('ch-9') },
+      }),
+    );
+    const readerCall = mocks.navigate.mock.calls.at(-1)?.[0] as {
+      state: (previous: Record<string, unknown>) => Record<string, unknown>;
+    };
+    expect(readerCall.state({ tab: 'keep-me' })).toEqual({ tab: 'keep-me', ...readerSessionState });
+
+    commands[1]?.handler();
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/manga/$id',
+      params: { id: toMangaId('m1') },
+    });
+
+    commands[3]?.handler();
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/extensions/$providerId',
+      params: { providerId: 'mangadex' },
+    });
+  });
+
+  it('Given no providers loaded yet, Then only recent commands show', async () => {
+    mocks.recentFetch.mockResolvedValue([item('m1', 'Solo', 'ch-1')]);
+    let release!: (value: unknown) => void;
+    mocks.fetchExtensionsPage.mockImplementation(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    const { result } = setup(true);
+
+    await waitFor(() => expect(result.current.length).toBeGreaterThan(0));
+    expect(result.current.every((c) => c.section === 'Recent')).toBe(true);
+
+    release({ providers: [{ id: 'p1', name: 'P1' }] });
+    await waitFor(() => expect(result.current.some((c) => c.section === 'Extensions')).toBe(true));
+  });
+});

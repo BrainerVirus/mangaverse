@@ -28,9 +28,12 @@ import {
   gateFor,
   getBindingForChapterId,
   getBindingForMangaId,
+  getBundledProviderManifest,
   getProviderBinding,
+  listProviderBindings,
   registerInstalledRecipeProviders,
   resolveInstalledProvider,
+  resolveInstalledProviderFrom,
 } from '../provider-registry.js';
 
 const db = { id: 'fake-db' } as never;
@@ -228,6 +231,139 @@ describe('resolveInstalledProvider', () => {
   it('Given an unknown provider id, When resolving, Then null is returned', async () => {
     listInstalledExtensionsMock.mockResolvedValue([entry(true)]);
     expect(await resolveInstalledProvider(db, 'not-installed')).toBeNull();
+  });
+});
+
+describe('bundled manifest and binding listing', () => {
+  beforeEach(() => {
+    delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
+  });
+
+  it('the bundled manifest resolves only for mangadex', () => {
+    expect(getBundledProviderManifest('mangadex')).toBe(MANGADEX_MANIFEST);
+    expect(getBundledProviderManifest('comick-recipe')).toBeUndefined();
+  });
+
+  it('on the web the listing is the bundled provider only', () => {
+    expect(listProviderBindings().map((binding) => binding.providerId)).toEqual(['mangadex']);
+  });
+
+  it('on desktop with a registered recipe the listing includes the recipe after the bundled one', async () => {
+    useDesktopBridge();
+    await registerInstalledRecipeProviders({} as never, [await recipeEntry()]);
+
+    expect(listProviderBindings().map((binding) => binding.providerId)).toEqual([
+      'mangadex',
+      'comick-recipe',
+    ]);
+  });
+
+  it('a recipe that fails validation registers no binding', async () => {
+    useDesktopBridge();
+    const good = await recipeEntry();
+    const bad = {
+      ...good,
+      id: toExtensionInstallId('bad-recipe'),
+      manifest: {
+        ...good.manifest,
+        id: toProviderId('bad-recipe'),
+        recipe: { bogus: true },
+      },
+    };
+
+    await registerInstalledRecipeProviders({} as never, [bad as never]);
+
+    expect(getProviderBinding('bad-recipe')).toBeNull();
+    expect(listProviderBindings().map((binding) => binding.providerId)).toEqual(['mangadex']);
+  });
+});
+
+describe('resolveInstalledProviderFrom with recipes', () => {
+  beforeEach(() => {
+    delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
+  });
+
+  it('resolves the registered recipe contract for the exact installed entry', async () => {
+    useDesktopBridge();
+    const entry = await recipeEntry();
+    await registerInstalledRecipeProviders({} as never, [entry]);
+
+    const provider = resolveInstalledProviderFrom([entry], 'comick-recipe');
+
+    expect(provider).not.toBeNull();
+    expect(String(provider?.manifest.id)).toBe('comick-recipe');
+    expect(typeof provider?.search).toBe('function');
+  });
+
+  it('a tampered checksum resolves nothing', async () => {
+    useDesktopBridge();
+    const entry = await recipeEntry();
+    await registerInstalledRecipeProviders({} as never, [entry]);
+
+    expect(
+      resolveInstalledProviderFrom([{ ...entry, checksum: 'tampered' }], 'comick-recipe'),
+    ).toBeNull();
+  });
+
+  it('a tampered manifest resolves nothing', async () => {
+    useDesktopBridge();
+    const entry = await recipeEntry();
+    await registerInstalledRecipeProviders({} as never, [entry]);
+
+    const tampered = { ...entry, manifest: { ...entry.manifest, name: 'Changed' } };
+    expect(resolveInstalledProviderFrom([tampered], 'comick-recipe')).toBeNull();
+  });
+
+  it('an enabled entry with no binding resolves nothing', async () => {
+    const ghost = {
+      ...(await recipeEntry()),
+      id: toExtensionInstallId('ghost'),
+      manifest: { ...(await recipeEntry()).manifest, id: toProviderId('ghost') },
+    };
+
+    expect(resolveInstalledProviderFrom([ghost as never], 'ghost')).toBeNull();
+  });
+
+  it('the recipe fetch guard rejects once the desktop bridge is gone', async () => {
+    useDesktopBridge();
+    await registerInstalledRecipeProviders({} as never, [await recipeEntry()]);
+    const binding = getProviderBinding('comick-recipe');
+    if (binding === null) throw new Error('recipe binding missing');
+    const provider = binding.createProvider();
+
+    delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
+    // The engine normalizes the guard's rejection into its typed failure shape.
+    await expect(
+      provider.search(
+        { manifest: provider.manifest, providerId: 'comick-recipe', settings: {} } as never,
+        { query: 'solo leveling', limit: 1 },
+      ),
+    ).rejects.toMatchObject({
+      code: expect.any(String),
+      message: expect.stringContaining('Recipe request failed'),
+    });
+  });
+
+  it('the recipe fetch guard rejects after the binding state is replaced', async () => {
+    useDesktopBridge();
+    const first = await recipeEntry();
+    await registerInstalledRecipeProviders({} as never, [first]);
+    const binding = getProviderBinding('comick-recipe');
+    if (binding === null) throw new Error('recipe binding missing');
+    const provider = binding.createProvider();
+
+    // Re-registering (even the same entry) replaces the state object the
+    // first provider captured, so its fetches must now refuse.
+    await registerInstalledRecipeProviders({} as never, [first]);
+    await expect(
+      provider.search(
+        { manifest: provider.manifest, providerId: 'comick-recipe', settings: {} } as never,
+        { query: 'solo leveling', limit: 1 },
+      ),
+    ).rejects.toMatchObject({
+      code: expect.any(String),
+      message: expect.stringContaining('Recipe request failed'),
+    });
   });
 });
 

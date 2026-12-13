@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   addLibraryEntry,
+  createLibraryCategory,
   createMangaIdentityWithInitialMapping,
+  getLibraryEntryForManga,
   getMangaIdentity,
   refreshLibraryUnreadCount,
   setLibraryEntriesStatus,
@@ -553,5 +555,93 @@ describe('library list paging', () => {
     await Promise.all([sorted.items.preload(), sorted.total.preload()]);
     expect(sorted.items.size).toBe(200);
     expect(sorted.total.get('total')?.value.total).toBe(450);
+  });
+
+  it('stops extending the window once the page cap is reached', async () => {
+    const { windows, databasePath } = await hostWithWindows();
+    const [a] = windows;
+    seedTitlesAt(databasePath, 450);
+    const changes = (listener: Parameters<Parameters<typeof libraryCollections>[2]>[0]) =>
+      a.onChange(listener);
+    const view = libraryCollections(a.handle, DEFAULT_LIBRARY_VIEW_STATE, changes);
+    await view.items.preload();
+    expect(view.items.size).toBe(200);
+
+    // 200 a page to the 5,000 cap is 25 extensions; extra calls are no-ops.
+    for (let call = 0; call < 30; call += 1) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each extension must land before the next is counted
+      await view.loadMore();
+    }
+
+    expect(view.items.size).toBe(450);
+    await expect(view.loadMore()).resolves.toBeUndefined();
+    expect(view.items.size).toBe(450);
+  }, 30_000);
+});
+
+describe('library collections sharing and favorite edits', () => {
+  it('the same db and view return the cached collections; a new view shares categories and providers', async () => {
+    const { windows } = await hostWithWindows();
+    const [a] = windows;
+    const { entryId } = await seedTitle(a.handle, 'Shared');
+    const created = await createLibraryCategory(a.handle, { name: 'Action' });
+    if (!created.ok) throw new Error(created.error.message);
+    const changes = (listener: Parameters<Parameters<typeof libraryCollections>[2]>[0]) =>
+      a.onChange(listener);
+
+    const first = libraryCollections(a.handle, DEFAULT_LIBRARY_VIEW_STATE, changes);
+    expect(libraryCollections(a.handle, DEFAULT_LIBRARY_VIEW_STATE, changes)).toBe(first);
+
+    const second = libraryCollections(
+      a.handle,
+      { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { favoritesOnly: true } },
+      changes,
+    );
+    expect(second).not.toBe(first);
+    expect(second.items).not.toBe(first.items);
+    expect(second.categories).toBe(first.categories);
+    expect(second.providers).toBe(first.providers);
+
+    await first.categories.preload();
+    expect([...first.categories.values()].map((row) => row.value.name)).toEqual(['Action']);
+
+    await first.providers.preload();
+    expect([...first.providers.values()].map((row) => String(row.value.id))).toEqual(['mangadex']);
+    expect(entryId).toBeTypeOf('string');
+  });
+
+  it('a favorite edit applies at once, persists, and reaches the other window', async () => {
+    const { windows } = await hostWithWindows();
+    const [a, b] = windows;
+    const { entryId, mangaId } = await seedTitle(a.handle, 'Fav');
+    const first = itemsOf(a);
+    const second = itemsOf(b);
+    await Promise.all([first.preload(), second.preload()]);
+    expect(first.get(entryId)?.value.entry.favorite).toBe(false);
+
+    const saved = editEntriesOptimistically(first, [entryId], { field: 'favorite', value: true });
+    expect(first.get(entryId)?.value.entry.favorite).toBe(true);
+    await saved;
+
+    await expect.poll(() => second.get(entryId)?.value.entry.favorite).toBe(true);
+    expect((await getLibraryEntryForManga(a.handle, mangaId))?.favorite).toBe(true);
+  });
+
+  it('editing an entry the window does not hold rejects with the typed missing-entry error', async () => {
+    const { windows } = await hostWithWindows();
+    const [a] = windows;
+    await seedTitle(a.handle, 'Held');
+    const items = itemsOf(a);
+    await items.preload();
+
+    const saved = editEntriesOptimistically(items, [toLibraryEntryId('entry-not-held')], {
+      field: 'status',
+      value: 'completed',
+    });
+
+    await expect(saved).rejects.toMatchObject({
+      code: 'db.library.entry_missing',
+      message: 'Library entry not found.',
+    });
   });
 });

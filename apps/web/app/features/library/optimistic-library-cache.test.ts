@@ -127,6 +127,231 @@ describe('optimistic library organization', () => {
     expect(detailOf(queryClient)?.libraryEntry?.status).toBe('completed');
   });
 
+  it('adds with the planned defaults: empty categories, zero unread, matching timestamps', () => {
+    const queryClient = detailClient();
+
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+
+    const entry = detailOf(queryClient)?.libraryEntry;
+    expect(entry).toMatchObject({
+      status: 'planned',
+      favorite: false,
+      categoryIds: [],
+      unreadCount: 0,
+    });
+    expect(entry?.addedAt).toBe(entry?.updatedAt);
+    expect(Number.isNaN(Date.parse(entry!.addedAt!))).toBe(false);
+  });
+
+  it('only patches the detail query for the requested manga', () => {
+    const queryClient = detailClient();
+    const otherId = toMangaId('manga-2');
+    queryClient.setQueryData(libraryQueryKeys.detail(otherId), {
+      ...detailData,
+      manga: { ...manga, id: otherId },
+    });
+
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+    optimisticallyRemoveMangaFromLibrary(queryClient, otherId);
+
+    expect(detailOf(queryClient)?.libraryEntry?.mangaId).toBe(mangaId);
+    expect(
+      queryClient.getQueryData<MangaDetailData>(libraryQueryKeys.detail(otherId))?.libraryEntry,
+    ).toBeUndefined();
+  });
+
+  it('skips detail queries whose data is undefined instead of inventing an entry', () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(libraryQueryKeys.detail(mangaId), undefined);
+
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+    optimisticallyRemoveMangaFromLibrary(queryClient, mangaId);
+    optimisticallySetMangaFavorite(queryClient, mangaId, true);
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entries_favorite',
+      entryIds: [entryIdFor(mangaId)],
+      favorite: true,
+    });
+
+    expect(detailOf(queryClient)).toBeUndefined();
+  });
+
+  it('favorite on a detail without an entry changes nothing', () => {
+    const queryClient = detailClient();
+
+    optimisticallySetMangaFavorite(queryClient, mangaId, true);
+
+    expect(detailOf(queryClient)?.libraryEntry).toBeUndefined();
+  });
+
+  it('set_entry_categories replaces (not merges) the entry categories', () => {
+    const queryClient = detailClient();
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'add_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [toCategoryId('a'), toCategoryId('b')],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [toCategoryId('c')],
+    });
+
+    expect(detailOf(queryClient)?.libraryEntry?.categoryIds).toEqual([toCategoryId('c')]);
+  });
+
+  it('add_entry_categories dedupes against categories already on the entry', () => {
+    const queryClient = detailClient();
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [toCategoryId('a')],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'add_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [toCategoryId('a'), toCategoryId('b')],
+    });
+
+    expect(detailOf(queryClient)?.libraryEntry?.categoryIds).toEqual([
+      toCategoryId('a'),
+      toCategoryId('b'),
+    ]);
+  });
+
+  it('remove_entry_categories drops only the named categories', () => {
+    const queryClient = detailClient();
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [toCategoryId('a'), toCategoryId('b'), toCategoryId('c')],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'remove_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [toCategoryId('b'), toCategoryId('missing')],
+    });
+
+    expect(detailOf(queryClient)?.libraryEntry?.categoryIds).toEqual([
+      toCategoryId('a'),
+      toCategoryId('c'),
+    ]);
+  });
+
+  it('set_entries_favorite patches only targeted entries', () => {
+    const queryClient = detailClient();
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entries_favorite',
+      entryIds: [toLibraryEntryId('someone-else')],
+      favorite: true,
+    });
+    expect(detailOf(queryClient)?.libraryEntry?.favorite).toBe(false);
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entries_favorite',
+      entryIds: [entryIdFor(mangaId)],
+      favorite: true,
+    });
+    expect(detailOf(queryClient)?.libraryEntry?.favorite).toBe(true);
+  });
+
+  it('renames a category with a trimmed non-empty color, and drops the color when none is given', () => {
+    const queryClient = new QueryClient();
+    const colored = toCategoryId('colored');
+    const plain = toCategoryId('plain');
+    queryClient.setQueryData(libraryQueryKeys.detail(mangaId), {
+      ...detailData,
+      categories: [
+        { id: colored, name: 'Old', color: '#111111' },
+        { id: plain, name: 'Keep', color: '#222222' },
+      ],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'rename_category',
+      categoryId: colored,
+      name: '  New Name  ',
+      color: '  #333333  ',
+    });
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'rename_category',
+      categoryId: plain,
+      name: 'Renamed Plain',
+      color: '   ',
+    });
+
+    const categories = detailOf(queryClient)?.categories ?? [];
+    expect(categories.find((c) => c.id === colored)).toEqual({
+      id: colored,
+      name: 'New Name',
+      color: '#333333',
+    });
+    const renamedPlain = categories.find((c) => c.id === plain);
+    expect(renamedPlain?.name).toBe('Renamed Plain');
+    expect(renamedPlain).not.toHaveProperty('color');
+  });
+
+  it('deletes a category from the detail categories', () => {
+    const queryClient = new QueryClient();
+    const gone = toCategoryId('gone');
+    const kept = toCategoryId('kept');
+    queryClient.setQueryData(libraryQueryKeys.detail(mangaId), {
+      ...detailData,
+      categories: [
+        { id: gone, name: 'Gone' },
+        { id: kept, name: 'Kept' },
+      ],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'delete_category',
+      categoryId: gone,
+    });
+
+    expect(detailOf(queryClient)?.categories).toEqual([{ id: kept, name: 'Kept' }]);
+  });
+
+  it('reorder assigns indices to listed categories, keeps unlisted sortIndex, then sorts', () => {
+    const queryClient = new QueryClient();
+    const a = toCategoryId('a');
+    const b = toCategoryId('b');
+    const c = toCategoryId('c');
+    const d = toCategoryId('d');
+    queryClient.setQueryData(libraryQueryKeys.detail(mangaId), {
+      ...detailData,
+      categories: [
+        { id: a, name: 'A', sortIndex: 0 },
+        { id: b, name: 'B', sortIndex: 1 },
+        { id: c, name: 'C', sortIndex: 2 },
+        { id: d, name: 'D', sortIndex: 9 },
+      ],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'reorder_categories',
+      categoryIds: [c, a, b],
+    });
+
+    // C first (0), then A (1), B (2); unlisted D keeps its 9 and stays last.
+    expect((detailOf(queryClient)?.categories ?? []).map((category) => category.id)).toEqual([
+      c,
+      a,
+      b,
+      d,
+    ]);
+    expect(
+      detailOf(queryClient)?.categories?.find((category) => category.id === d)?.sortIndex,
+    ).toBe(9);
+  });
+
   it('patches pinned category state on the detail categories', () => {
     const queryClient = new QueryClient();
     const categoryId = toCategoryId('category-1');

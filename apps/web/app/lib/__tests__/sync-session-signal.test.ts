@@ -97,4 +97,63 @@ describe('sync session signal across tabs', () => {
     schedulerA.dispose();
     schedulerB.dispose();
   });
+
+  it('ignores malformed cross-tab payloads instead of flipping the session on garbage', async () => {
+    vi.resetModules();
+    const signalA = await import('../sync-session-signal.js');
+    signalA.subscribeSyncSessionChanged(() => undefined);
+
+    vi.resetModules();
+    const signalB = await import('../sync-session-signal.js');
+    const listener = vi.fn<(...args: never[]) => unknown>();
+    signalB.subscribeSyncSessionChanged(listener);
+
+    // Raw posts from A's channel reach B's onmessage handler with junk data.
+    const channelA = FakeBroadcastChannel.instances[0]!;
+    channelA.postMessage('signed-in-ish');
+    channelA.postMessage(null);
+    channelA.postMessage(42);
+    channelA.postMessage({});
+    channelA.postMessage({ signedIn: 'yes' });
+    channelA.postMessage({ signedIn: 1 });
+
+    expect(listener).not.toHaveBeenCalled();
+
+    // A well-formed payload still lands, with passCompleted forced to false
+    // across tabs (only the announcing tab knows its pass completed).
+    channelA.postMessage({ signedIn: true, passCompleted: true });
+    expect(listener).toHaveBeenCalledWith({ signedIn: true, passCompleted: false });
+  });
+
+  it('still works locally when BroadcastChannel does not exist', async () => {
+    Object.defineProperty(globalThis, 'BroadcastChannel', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+    vi.resetModules();
+    const signal = await import('../sync-session-signal.js');
+    const listener = vi.fn<(...args: never[]) => unknown>();
+    const unsubscribe = signal.subscribeSyncSessionChanged(listener);
+
+    signal.notifySyncSessionChanged(false);
+    expect(listener).toHaveBeenCalledWith({ signedIn: false, passCompleted: false });
+
+    unsubscribe();
+    signal.notifySyncSessionChanged(true, true);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays local when there is no window at all', async () => {
+    vi.stubGlobal('window', undefined);
+    vi.resetModules();
+    const signal = await import('../sync-session-signal.js');
+    const listener = vi.fn<(...args: never[]) => unknown>();
+    signal.subscribeSyncSessionChanged(listener);
+
+    signal.notifySyncSessionChanged(true);
+
+    expect(listener).toHaveBeenCalledWith({ signedIn: true, passCompleted: false });
+    vi.unstubAllGlobals();
+  });
 });

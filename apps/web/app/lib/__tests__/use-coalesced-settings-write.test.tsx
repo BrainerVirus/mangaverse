@@ -251,10 +251,16 @@ function MixedProbe({
   );
 }
 
+let scopedWriter: ReturnType<typeof useScopedCoalescedSettingsWrite<Scope, string>> | undefined;
+let plainWriter: ReturnType<typeof useCoalescedSettingsWrite<number>> | undefined;
+
 function ScopedProbe({ write }: { readonly write: (scope: Scope, value: string) => void }) {
   const writer = useScopedCoalescedSettingsWrite(write);
+  const captureWriter = (element: HTMLDivElement | null) => {
+    if (element !== null) scopedWriter = writer;
+  };
   return (
-    <>
+    <div ref={captureWriter}>
       <button
         type="button"
         data-testid="schedule-title"
@@ -278,7 +284,7 @@ function ScopedProbe({ write }: { readonly write: (scope: Scope, value: string) 
       <button type="button" data-testid="flush" onClick={() => writer.flush()}>
         flush
       </button>
-    </>
+    </div>
   );
 }
 
@@ -451,6 +457,48 @@ describe('useScopedCoalescedSettingsWrite', () => {
     ]);
   });
 
+  it('Given one scope flushed by name, When flushed, Then only that scope writes and the other stays pending', () => {
+    vi.useFakeTimers();
+    const write = vi.fn<(scope: Scope, value: string) => void>();
+    mountScoped(write);
+
+    clickScoped('schedule-title');
+    clickScoped('schedule-global');
+    expect(scopedWriter?.hasPending()).toBe(true);
+    expect(scopedWriter?.hasPending('title')).toBe(true);
+
+    act(() => scopedWriter?.flush('title'));
+    expect(write.mock.calls).toEqual([['title', 'title-value']]);
+    expect(scopedWriter?.hasPending('title')).toBe(false);
+    expect(scopedWriter?.hasPending('global')).toBe(true);
+    expect(scopedWriter?.hasPending()).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(SETTINGS_WRITE_DELAY_MS);
+    });
+    expect(write.mock.calls).toEqual([
+      ['title', 'title-value'],
+      ['global', 'global-value'],
+    ]);
+    expect(scopedWriter?.hasPending()).toBe(false);
+  });
+
+  it('Given pending scopes, When cancelling all of them, Then nothing writes', () => {
+    vi.useFakeTimers();
+    const write = vi.fn<(scope: Scope, value: string) => void>();
+    mountScoped(write);
+
+    clickScoped('schedule-title');
+    clickScoped('schedule-global');
+    act(() => scopedWriter?.cancel());
+    expect(scopedWriter?.hasPending()).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(SETTINGS_WRITE_DELAY_MS * 2);
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('Given both scopes queued, When flushed, Then each writes once', () => {
     vi.useFakeTimers();
     const write = vi.fn<(scope: Scope, value: string) => void>();
@@ -468,5 +516,93 @@ describe('useScopedCoalescedSettingsWrite', () => {
       vi.advanceTimersByTime(SETTINGS_WRITE_DELAY_MS);
     });
     expect(write).toHaveBeenCalledTimes(2);
+  });
+});
+
+function PlainWriterProbe({ write }: { readonly write: (value: number) => void }) {
+  const writer = useCoalescedSettingsWrite(write);
+  const captureWriter = (element: HTMLButtonElement | null) => {
+    if (element !== null) plainWriter = writer;
+  };
+  return (
+    <button
+      ref={captureWriter}
+      type="button"
+      aria-label="Schedule a write"
+      data-testid="plain-schedule"
+      onClick={() => writer.schedule(7)}
+    />
+  );
+}
+
+describe('plain writer cancel and pending state', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    plainWriter = undefined;
+    vi.useRealTimers();
+  });
+
+  function mountPlain(write: (value: number) => void) {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(<PlainWriterProbe write={write} />));
+  }
+
+  function clickPlain() {
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[data-testid="plain-schedule"]')?.click(),
+    );
+  }
+
+  it('Given a scheduled write, When cancelled, Then it never lands and pending reads false', () => {
+    vi.useFakeTimers();
+    const write = vi.fn<(value: number) => void>();
+    mountPlain(write);
+    clickPlain();
+    expect(plainWriter?.hasPending()).toBe(true);
+
+    act(() => plainWriter?.cancel());
+    expect(plainWriter?.hasPending()).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(SETTINGS_WRITE_DELAY_MS * 2);
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('Given nothing pending, When flushing or cancelling, Then nothing writes and nothing throws', () => {
+    vi.useFakeTimers();
+    const write = vi.fn<(value: number) => void>();
+    mountPlain(write);
+
+    expect(() => plainWriter?.flush()).not.toThrow();
+    expect(() => plainWriter?.cancel()).not.toThrow();
+    expect(plainWriter?.hasPending()).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(SETTINGS_WRITE_DELAY_MS);
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('Given a cancelled write, When scheduling again, Then the new value still lands', () => {
+    vi.useFakeTimers();
+    const write = vi.fn<(value: number) => void>();
+    mountPlain(write);
+    clickPlain();
+    act(() => plainWriter?.cancel());
+    clickPlain();
+
+    act(() => {
+      vi.advanceTimersByTime(SETTINGS_WRITE_DELAY_MS);
+    });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith(7);
+    expect(plainWriter?.hasPending()).toBe(false);
   });
 });
