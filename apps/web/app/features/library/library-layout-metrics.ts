@@ -57,7 +57,9 @@ export function estimateGridRowHeight(
 }
 
 function estimateListRowHeight(): number {
-  return 96;
+  // Measured list row box ~132px (144px pitch including the 12px row gap);
+  // the old 96px estimate sat 36px under and caused a settle jump on scroll.
+  return 132;
 }
 
 function estimateCompactRowHeight(): number {
