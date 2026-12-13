@@ -52,3 +52,7 @@ package-lock.json
 
 # Vitest JSON reports written by cross-platform.yml
 .reports/
+
+# coverage output (test-coverage-tooling baseline artifacts)
+coverage/
+coverage-host/
