@@ -78,7 +78,9 @@ export const PhoneSheet: Story = {
     await expect(sheet).toBeVisible();
     await expect(screen.queryByRole('menu')).toBeNull();
     const row = within(sheet).getByRole('button', { name: 'Download unread' });
-    await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(56);
+    // Rows are min-h-14 (56px) by construction; wait until the sheet's entry
+    // animation settles, with sub-pixel tolerance for the measured rect.
+    await waitFor(() => expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(55.5));
     await expect(within(sheet).getByRole('button', { name: 'Share' })).toHaveAttribute(
       'aria-disabled',
       'true',
