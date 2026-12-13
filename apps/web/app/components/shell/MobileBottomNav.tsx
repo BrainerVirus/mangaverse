@@ -12,15 +12,17 @@ import {
 } from '@app/design-system';
 import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
+import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
 
 /**
  * One tab cell: a 56px column whose icon pill and 12px label fit the bar's
  * `h-14` row (DESIGN.md §4 keeps text on glass at 12px or more). The focus
- * ring is inset so the bar's edges never clip it.
+ * ring is inset so the bar's edges never clip it. `relative` keeps the cell
+ * (its icon and focus ring) above the gliding pill behind it.
  */
 const TAB_CLASS =
-  'flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+  'relative flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 /** The icon's pill: the same box on every tab, so marking one active never shifts it. */
 const TAB_INDICATOR_CLASS = 'flex h-7 w-12 shrink-0 items-center justify-center rounded-badge';
@@ -31,6 +33,9 @@ export function MobileBottomNav() {
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
+  // One pill glides between the tabs (m3); pages in the More sheet have no current tab.
+  const activeIndex = mobileTabs.findIndex((item) => isNavActive(currentPath, item));
+  const { containerRef, indicatorRef, bindItem } = usePillGlide<HTMLDivElement>(activeIndex);
 
   return (
     <>
@@ -67,9 +72,16 @@ export function MobileBottomNav() {
       >
         <nav ref={dropPickOnUnmount} aria-label="Primary" className="h-full safe-area-bottom">
           {/* Equal-width tabs: five `flex-1 basis-0` items share the bar, so the
-              longest label truncates instead of pushing the row past 320px. */}
-          <div className="safe-area-x flex h-14 items-stretch">
-            {mobileTabs.map((item) => {
+              longest label truncates instead of pushing the row past 320px. The
+              single pill behind the cells glides to the current tab (m3). */}
+          <div ref={containerRef} className="safe-area-x relative flex h-14 items-stretch">
+            <span
+              aria-hidden="true"
+              data-tab-indicator=""
+              ref={indicatorRef}
+              className="pointer-events-none absolute top-0 left-0 rounded-badge edge bg-accent"
+            />
+            {mobileTabs.map((item, index) => {
               const { label, to, icon: Icon } = item;
               const isActive = isNavActive(currentPath, item);
               return (
@@ -86,17 +98,16 @@ export function MobileBottomNav() {
                     isActive ? 'font-semibold text-foreground' : 'text-glass-muted-foreground',
                   )}
                 >
-                  {/* The active tab is marked by shape, not only ink: the theme's
-                      `--edge` outlines a selection-filled pill around the icon. The
-                      edge token holds 3:1 against the theme's surfaces, where the
-                      `--accent` fill alone would not (DESIGN.md §2.6). */}
+                  {/* The active tab is marked by shape, not only ink: the gliding pill
+                      behind the cells carries the theme's `--edge` outline around the
+                      icon. The edge token holds 3:1 against the theme's surfaces, where
+                      the `--accent` fill alone would not (DESIGN.md §2.6). This box is
+                      only the measure target and the icon's ink; the fill lives on the
+                      pill. */}
                   <span
                     aria-hidden="true"
-                    data-tab-indicator={isActive ? '' : undefined}
-                    className={cn(
-                      TAB_INDICATOR_CLASS,
-                      isActive && 'edge bg-accent text-accent-foreground',
-                    )}
+                    ref={bindItem(index)}
+                    className={cn(TAB_INDICATOR_CLASS, isActive && 'text-accent-foreground')}
                   >
                     <Icon className="size-5" />
                   </span>
@@ -108,7 +119,7 @@ export function MobileBottomNav() {
             <button
               type="button"
               aria-label="Open navigation menu"
-              className="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta text-glass-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="relative flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta text-glass-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={() => changeOpen(true)}
             >
               <span aria-hidden="true" className={TAB_INDICATOR_CLASS}>

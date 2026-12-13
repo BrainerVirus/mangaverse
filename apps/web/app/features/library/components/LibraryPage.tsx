@@ -1,6 +1,7 @@
 import { formatters } from '@/i18n/formatters';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyState, ErrorState, PageContainer, PageHeader } from '@app/design-system';
+import { useSkeletonReveal } from '@app/design-system/motion';
 import {
   type ChapterId,
   type LibraryEntryId,
@@ -271,6 +272,8 @@ export function LibraryPage({
 }: LibraryPageProps) {
   const { items, itemCount, categories, providers } = libraryViewOf(data);
   const regionLoading = isRegionLoading({ isLoading, isError, isOverviewLoading, itemCount });
+  // The collection settles in where its skeleton stood (m11); the header never moves.
+  const revealRef = useSkeletonReveal(regionLoading);
   const filtersActive = hasLibraryFilters(viewState.filter);
   const selection = useLibrarySelection(items);
   const [migrationError, setMigrationError] = useState<string | null>(null);
@@ -367,7 +370,7 @@ export function LibraryPage({
         />
 
         {itemCount > 0 && !regionLoading && !isError ? (
-          <>
+          <div ref={revealRef} className="flex flex-col gap-6">
             {overview !== undefined ? (
               <>
                 <ContinueReadingSection
@@ -409,7 +412,7 @@ export function LibraryPage({
               {...(sourceLabels === undefined ? {} : { sourceLabels })}
             />
             <LibraryPaginator loaded={items.length} total={itemCount} onLoadMore={onLoadMore} />
-          </>
+          </div>
         ) : null}
       </section>
     </PageContainer>

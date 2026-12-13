@@ -64,6 +64,23 @@ function matchesPrefix(currentPath: string, prefix: string): boolean {
   return currentPath === prefix || currentPath.startsWith(prefix + '/');
 }
 
+/** The sidebar order a route transition travels along (proposal m8). */
+const NAV_ORDER: readonly NavItem[] = sidebarNavGroups.flatMap((group) => group.items);
+
+export type TabDirection = 'forward' | 'back' | 'none';
+
+/**
+ * Which way a navigation moves through the tab order: deeper into the order is forward, back
+ * toward its start is back. Pages outside the tab order (a detail, the reader) and moves within
+ * one tab have no direction, so their settle is directionless.
+ */
+export function navDirection(fromPath: string, toPath: string): TabDirection {
+  const fromIndex = NAV_ORDER.findIndex((item) => isNavActive(fromPath, item));
+  const toIndex = NAV_ORDER.findIndex((item) => isNavActive(toPath, item));
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return 'none';
+  return toIndex > fromIndex ? 'forward' : 'back';
+}
+
 /**
  * The Advanced hub is only current on itself: each tool below it has its own entry. Items with
  * `activeFor` also stay current on the pages their hub links to.
