@@ -20,6 +20,17 @@ vi.mock('@app/design-system', () => ({
     return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
   },
   cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
+  useRovingGrid: ({ containerRef }: { containerRef?: React.RefObject<HTMLElement | null> }) => ({
+    activeIndex: 0,
+    containerRef: containerRef ?? { current: null },
+    getItemProps: (index: number) => ({
+      tabIndex: index === 0 ? (0 as const) : (-1 as const),
+      'data-roving-index': index,
+      onFocus: () => {},
+      onKeyDown: () => {},
+    }),
+    focusIndex: () => {},
+  }),
   notify: {
     success: vi.fn<(...args: unknown[]) => void>(),
     failure: vi.fn<(...args: unknown[]) => void>(),
@@ -47,13 +58,27 @@ vi.mock('./ResultCard.js', () => ({
     manga,
     onOpen,
     sourceLabel,
+    pressButtonProps,
   }: {
     manga: { canonicalTitle: string };
     onOpen: () => void;
     sourceLabel?: string;
+    pressButtonProps?: {
+      tabIndex?: number;
+      'data-roving-index'?: number;
+    };
   }) => (
     <>
-      <button type="button" onClick={onOpen}>
+      <button
+        type="button"
+        onClick={onOpen}
+        {...(pressButtonProps?.tabIndex !== undefined
+          ? { tabIndex: pressButtonProps.tabIndex }
+          : {})}
+        {...(pressButtonProps?.['data-roving-index'] !== undefined
+          ? { 'data-roving-index': pressButtonProps['data-roving-index'] }
+          : {})}
+      >
         {manga.canonicalTitle}
       </button>
       {sourceLabel !== undefined ? <p>{sourceLabel}</p> : null}
@@ -275,5 +300,36 @@ describe('VirtualSearchGrid', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Title 1' }));
     expect(onOpenManga).toHaveBeenCalledWith('1');
+  });
+
+  it('Given roving, Then only the first card is a tab stop and every card carries its roving index', () => {
+    render(
+      <div style={{ width: 1200, height: 600, overflow: 'auto' }}>
+        <VirtualSearchGrid
+          results={createResults(3)}
+          onOpenManga={vi.fn<(mangaId: string) => void>()}
+          roving
+        />
+      </div>,
+    );
+
+    const cards = screen.getAllByRole('button', { name: /^Title \d+$/ });
+    expect(cards.map((card) => card.getAttribute('data-roving-index'))).toEqual(['0', '1', '2']);
+    expect(cards.map((card) => card.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it('Given no roving, Then cards keep their plain tab stops', () => {
+    render(
+      <div style={{ width: 1200, height: 600, overflow: 'auto' }}>
+        <VirtualSearchGrid
+          results={createResults(2)}
+          onOpenManga={vi.fn<(mangaId: string) => void>()}
+        />
+      </div>,
+    );
+
+    const cards = screen.getAllByRole('button', { name: /^Title \d+$/ });
+    expect(cards.map((card) => card.getAttribute('data-roving-index'))).toEqual([null, null]);
+    expect(cards.map((card) => card.tabIndex)).toEqual([0, 0]);
   });
 });
