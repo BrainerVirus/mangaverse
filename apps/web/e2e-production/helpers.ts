@@ -368,6 +368,9 @@ function signInJson(route: Route, body: unknown, status = 200) {
 
 /** Serves the app's own email-code sign-in plus the empty sync pass that follows it. */
 export async function mockSupabaseSignIn(page: Page): Promise<void> {
+  // Persistent profiles and manually created mobile contexts bypass the
+  // automatic fixture. Install the same broker before navigating either one.
+  await ensureAuthBroker(page.context());
   await page.route(
     (url) => url.hostname === SUPABASE_HOST,
     (route) => {
@@ -446,6 +449,8 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
   await waitForPingQuiet(page);
 }
 
+const routedContexts = new WeakSet<BrowserContext>();
+
 /** Real broker, synthetic upstream. Manually launched contexts need this too. */
 export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof fetch) {
   await context.route('**/api/auth/*', async (route) => {
@@ -464,6 +469,25 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
     if (reply.headers.has('set-cookie'))
       headers['set-cookie'] = reply.headers.getSetCookie().join('\n');
     await route.fulfill({ status: reply.status, headers, body: await reply.text() });
+  });
+  routedContexts.add(context);
+}
+
+async function ensureAuthBroker(context: BrowserContext) {
+  if (routedContexts.has(context)) return;
+  await routeAuthBroker(context, async (url, init) => {
+    if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    if (body.token && body.token !== '123456') return Response.json({}, { status: 401 });
+    return Response.json({
+      access_token: 'e2e-access',
+      refresh_token: 'fixture-cookie',
+      expires_in: 3600,
+      user: {
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        email: body.email ?? E2E_ACCOUNT_EMAIL,
+      },
+    });
   });
 }
 
@@ -492,20 +516,7 @@ export const test = base.extend<{
 }>({
   authBroker: [
     async ({ context }, use) => {
-      await routeAuthBroker(context, async (url, init) => {
-        if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
-        const body = JSON.parse(String(init?.body ?? '{}'));
-        if (body.token && body.token !== '123456') return Response.json({}, { status: 401 });
-        return Response.json({
-          access_token: 'e2e-access',
-          refresh_token: 'fixture-cookie',
-          expires_in: 3600,
-          user: {
-            id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
-            email: body.email ?? E2E_ACCOUNT_EMAIL,
-          },
-        });
-      });
+      await ensureAuthBroker(context);
       await use();
     },
     { auto: true },

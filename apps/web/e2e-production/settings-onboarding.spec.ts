@@ -72,9 +72,11 @@ async function continueSteps(page: Page, times: number): Promise<void> {
   await continueSteps(page, times - 1);
 }
 
+const ROUTING_COOKIE = 'mangaverse_onboarding';
+
 async function onboardingCookie(page: Page): Promise<string | undefined> {
   const cookies = await page.context().cookies();
-  return cookies.find((cookie) => cookie.name === 'mangaverse_onboarding')?.value;
+  return cookies.find((cookie) => cookie.name === ROUTING_COOKIE)?.value;
 }
 
 async function openReplayFromSettings(page: Page): Promise<void> {
@@ -233,9 +235,9 @@ test('Given an onboarded phone whose routing cookie is gone, When /library loads
   page,
   durableOnboarding,
 }) => {
-  // Cookies blocked or cleared: the server cannot know setup finished, so it
-  // renders the welcome; the database must then settle on the app for good.
-  await page.context().clearCookies();
+  // Remove only the server's setup hint, not the signed-in broker session.
+  await page.context().clearCookies({ name: ROUTING_COOKIE });
+  expect(await onboardingCookie(page)).toBeUndefined();
   await installFrameSampler(page);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
@@ -250,7 +252,7 @@ test('Given an onboarded phone whose routing cookie is gone, When /library loads
   expect(welcomeRuns).toBeLessThanOrEqual(1);
   expect(frames.at(-1)?.welcomeOutsideSetup).toBe(false);
   expect(frames.some((frame) => frame.path.startsWith('/onboarding'))).toBe(false);
-  await expect(page).toHaveURL(/\/library/);
+  await expect(page).toHaveURL(/\/library$/);
   expect(await onboardingCookie(page)).toBe('done');
 });
 
