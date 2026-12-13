@@ -381,7 +381,7 @@ function SaveSearchDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setOpen} presentation="auto">
       <Button
         type="button"
         variant="outline"
@@ -391,7 +391,7 @@ function SaveSearchDialog({
       >
         Save search
       </Button>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Save this search</DialogTitle>
           <DialogDescription>
@@ -410,7 +410,7 @@ function SaveSearchDialog({
             }}
           />
         </div>
-        <DialogFooter className="mt-6">
+        <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
             Cancel
           </Button>

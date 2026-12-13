@@ -113,8 +113,14 @@ function UninstallProviderDialog({
   onConfirm: () => void;
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && isUpdating) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
           <DialogTitle>Uninstall {providerName}?</DialogTitle>
           <DialogDescription>
@@ -337,7 +343,7 @@ function UpdateSection({
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={onConfirmOpenChange}>
-        <DialogContent>
+        <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>
               Update {providerName} to v{available?.version}?

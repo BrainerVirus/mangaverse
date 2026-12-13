@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ConfirmRemoveFromLibraryDialog } from './ConfirmRemoveFromLibraryDialog.js';
 
 describe('ConfirmRemoveFromLibraryDialog', () => {
@@ -21,5 +21,39 @@ describe('ConfirmRemoveFromLibraryDialog', () => {
     expect(dialog).toHaveAccessibleDescription(
       'Its reading progress and favorite are removed from this device. You can add the title back at any time.',
     );
+  });
+
+  it('Given the removal is running, Then Cancel is disabled and Escape keeps the decision open', () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    render(
+      <ConfirmRemoveFromLibraryDialog
+        open
+        isRemoving
+        mangaTitle="Berserk"
+        onOpenChange={onOpenChange}
+        onConfirm={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Keep in library' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Removing…' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('Given it is idle, Then Escape cancels it and no close button is shown', () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    render(
+      <ConfirmRemoveFromLibraryDialog
+        open
+        mangaTitle="Berserk"
+        onOpenChange={onOpenChange}
+        onConfirm={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

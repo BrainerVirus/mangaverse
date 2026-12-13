@@ -28,10 +28,10 @@ export function SyncDeleteDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onCancel();
+        if (!next && !isDeleting) onCancel();
       }}
     >
-      <DialogContent role="alertdialog">
+      <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
           <DialogTitle>Delete my sync data?</DialogTitle>
           <DialogDescription>
@@ -73,7 +73,7 @@ export function SyncRemoveDialog({ open, onCancel, onConfirm }: SyncRemoveDialog
         if (!next) onCancel();
       }}
     >
-      <DialogContent role="alertdialog">
+      <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
           <DialogTitle>Remove local data?</DialogTitle>
           <DialogDescription>

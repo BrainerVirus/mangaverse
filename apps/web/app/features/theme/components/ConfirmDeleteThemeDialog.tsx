@@ -1,12 +1,4 @@
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@app/design-system';
+import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog.js';
 
 export interface ConfirmDeleteThemeDialogProps {
   readonly open: boolean;
@@ -25,24 +17,16 @@ export function ConfirmDeleteThemeDialog({
   onConfirm,
 }: ConfirmDeleteThemeDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="alertdialog">
-        <DialogHeader>
-          <DialogTitle>Delete “{themeName}”?</DialogTitle>
-          <DialogDescription>
-            The custom theme is removed from this device. The selection falls back to the default
-            theme.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Keep theme
-          </Button>
-          <Button variant="destructive" disabled={isDeleting} onClick={onConfirm}>
-            {isDeleting ? 'Deleting…' : 'Delete theme'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDestructiveDialog
+      open={open}
+      title={<>Delete “{themeName}”?</>}
+      description="The custom theme is removed from this device. The selection falls back to the default theme."
+      cancelLabel="Keep theme"
+      actionLabel="Delete theme"
+      pendingLabel="Deleting…"
+      isPending={isDeleting}
+      onOpenChange={onOpenChange}
+      onConfirm={onConfirm}
+    />
   );
 }

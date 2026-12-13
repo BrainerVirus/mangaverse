@@ -60,8 +60,8 @@ export function MangaCustomCoverDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Custom cover</DialogTitle>
           <DialogDescription>
@@ -69,7 +69,7 @@ export function MangaCustomCoverDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 grid gap-2">
+        <div className="grid gap-2">
           <Label htmlFor="custom-cover-url">Cover image URL</Label>
           <Input
             id="custom-cover-url"
@@ -89,7 +89,7 @@ export function MangaCustomCoverDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="mt-6">
+        <DialogFooter>
           {hasCustomCover ? (
             <Button type="button" variant="ghost" disabled={isSaving} onClick={() => run(onReset)}>
               Reset to provider cover

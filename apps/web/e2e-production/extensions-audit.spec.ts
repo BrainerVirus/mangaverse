@@ -176,8 +176,10 @@ test.describe('shared dialog spacing', () => {
     });
     await page.getByRole('button', { name: 'Restore backup' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Replace local data?' });
+    // DESIGN.md §7.4: a destructive confirmation is an alertdialog that opens on Cancel.
+    const dialog = page.getByRole('alertdialog', { name: 'Replace local data?' });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     const surface = dialog
       .getByRole('heading', { name: 'Replace local data?' })
       .locator('xpath=../..');
@@ -258,11 +260,15 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
 
   const uninstallButton = page.getByRole('button', { name: 'Uninstall', exact: true });
   await uninstallButton.click();
-  const dialog = page.getByRole('dialog', { name: 'Uninstall MangaDex?' });
+  const dialog = page.getByRole('alertdialog', { name: 'Uninstall MangaDex?' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('removes the provider record and its saved settings');
   await expect(dialog).toContainText('library, manga entries, and reading progress stay');
   await expect(page).toHaveURL(/\/extensions\/mangadex/);
+  // DESIGN.md §7.4: no close button, and an outside press never dismisses the decision.
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+  await page.mouse.click(8, 8);
+  await expect(dialog).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).not.toBeVisible();

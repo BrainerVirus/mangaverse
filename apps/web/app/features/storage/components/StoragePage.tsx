@@ -136,8 +136,14 @@ function ClearDialog({
   onConfirm: () => void;
 }) {
   return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent>
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        // DESIGN.md §7.4: the decision stays open while the clear runs.
+        if (!open && !isClearing) onCancel();
+      }}
+    >
+      <DialogContent role="alertdialog" size="sm">
         {target !== null ? (
           <>
             <DialogHeader>
@@ -145,11 +151,11 @@ function ClearDialog({
               <DialogDescription>{CLEAR_COPY[target].description}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={onCancel}>
+              <Button variant="outline" disabled={isClearing} onClick={onCancel}>
                 Cancel
               </Button>
               <Button variant="destructive" disabled={isClearing} onClick={onConfirm}>
-                {isClearing ? 'Clearing…' : 'Clear'}
+                {isClearing ? 'Clearing…' : CLEAR_COPY[target].label}
               </Button>
             </DialogFooter>
           </>

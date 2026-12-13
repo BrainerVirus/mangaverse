@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -226,8 +227,8 @@ export function RegistryImportDialog({
   const [fileError, setFileError] = useState<string | null>(null);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" data-testid="registry-import-dialog">
+    <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
+      <DialogContent size="lg" data-testid="registry-import-dialog">
         <DialogHeader>
           <DialogTitle>Import registry or extensions</DialogTitle>
           <DialogDescription>
@@ -236,83 +237,82 @@ export function RegistryImportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div
-          data-testid="registry-import-body"
-          className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1.5 scroll-p-2"
-        >
-          {errorMessage !== null ? (
-            <Alert variant="destructive">
-              <AlertTitle>Import failed</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          ) : null}
-          {fileError !== null ? (
-            <Alert variant="destructive">
-              <AlertTitle>Could not read file</AlertTitle>
-              <AlertDescription>{fileError}</AlertDescription>
-            </Alert>
-          ) : null}
+        <DialogBody data-testid="registry-import-body">
+          <div className="flex flex-col gap-4 py-1.5">
+            {errorMessage !== null ? (
+              <Alert variant="destructive">
+                <AlertTitle>Import failed</AlertTitle>
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            ) : null}
+            {fileError !== null ? (
+              <Alert variant="destructive">
+                <AlertTitle>Could not read file</AlertTitle>
+                <AlertDescription>{fileError}</AlertDescription>
+              </Alert>
+            ) : null}
 
-          <div className="grid gap-2">
-            <Label htmlFor="registry-json">Registry or extension JSON</Label>
-            <textarea
-              id="registry-json"
-              value={jsonText}
-              onChange={(event) => onJsonTextChange(event.target.value)}
-              spellCheck={false}
-              placeholder={
-                '{"name":"My registry","registryUrl":"https://example.com/index.json","entries":[]}'
-              }
-              className="min-h-32 w-full rounded-control border border-border bg-background px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="registry-file">JSON file</Label>
-            <Input
-              id="registry-file"
-              type="file"
-              accept=".json,application/json"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file === undefined) return;
-                setFileError(null);
-                void file
-                  .text()
-                  .then(onJsonTextChange)
-                  .catch(() => setFileError('The selected file could not be read as text.'));
-              }}
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="registry-url">Document URL</Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                id="registry-url"
-                type="url"
-                className="min-w-48 flex-1"
-                placeholder="https://example.com/registry.json"
-                value={url}
-                onChange={(event) => onUrlChange(event.target.value)}
-                disabled={isLoading}
+            <div className="grid gap-2">
+              <Label htmlFor="registry-json">Registry or extension JSON</Label>
+              <textarea
+                id="registry-json"
+                value={jsonText}
+                onChange={(event) => onJsonTextChange(event.target.value)}
+                spellCheck={false}
+                placeholder={
+                  '{"name":"My registry","registryUrl":"https://example.com/index.json","entries":[]}'
+                }
+                className="min-h-32 w-full rounded-control border border-border bg-background px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onPreviewUrl}
-                disabled={isLoading || url.trim().length === 0}
-              >
-                {isLoading ? 'Loading…' : 'Load'}
-              </Button>
             </div>
-          </div>
 
-          {preview?.kind === 'registry' ? <RegistryPreview preview={preview} /> : null}
-          {preview?.kind === 'extension-list' ? (
-            <ExtensionListPreview preview={preview} preparation={preparation} />
-          ) : null}
-        </div>
+            <div className="grid gap-2">
+              <Label htmlFor="registry-file">JSON file</Label>
+              <Input
+                id="registry-file"
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file === undefined) return;
+                  setFileError(null);
+                  void file
+                    .text()
+                    .then(onJsonTextChange)
+                    .catch(() => setFileError('The selected file could not be read as text.'));
+                }}
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="registry-url">Document URL</Label>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="registry-url"
+                  type="url"
+                  className="min-w-48 flex-1"
+                  placeholder="https://example.com/registry.json"
+                  value={url}
+                  onChange={(event) => onUrlChange(event.target.value)}
+                  disabled={isLoading}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onPreviewUrl}
+                  disabled={isLoading || url.trim().length === 0}
+                >
+                  {isLoading ? 'Loading…' : 'Load'}
+                </Button>
+              </div>
+            </div>
+
+            {preview?.kind === 'registry' ? <RegistryPreview preview={preview} /> : null}
+            {preview?.kind === 'extension-list' ? (
+              <ExtensionListPreview preview={preview} preparation={preparation} />
+            ) : null}
+          </div>
+        </DialogBody>
 
         <ImportFooter
           preview={preview}

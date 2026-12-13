@@ -62,8 +62,9 @@ export function UploadPreviewDialog({
       onOpenChange={(open) => {
         if (!open && !isSubmitting) onCancel();
       }}
+      presentation="auto"
     >
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>
             {secondAccount ? 'Sign in with a different account' : 'Upload this device’s library?'}

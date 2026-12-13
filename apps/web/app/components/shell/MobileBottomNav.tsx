@@ -55,12 +55,15 @@ export function MobileBottomNav() {
           which cn does not merge away, so the bar tags itself and the theme's
           unlayered `[data-mobile-bottom-nav]` rule squares the corners and draws
           the top hairline. It is anchored to the shell, whose height is the small
-          viewport, so Safari's bottom bar cannot cover it (#485). */}
+          viewport, so Safari's bottom bar cannot cover it (#485). It sits on the chrome
+          plane (z-40, as the desktop sidebar): every modal layer is z-50 and portals ahead
+          of the app root in the body, so an equal z-index let the bar paint over a dialog's
+          scrim and over the footer of a phone drawer. */}
       <GlassSurface
         level="thick"
         edge={false}
         data-mobile-bottom-nav=""
-        className="absolute bottom-0 left-0 right-0 z-50 min-h-14 tablet:hidden"
+        className="absolute bottom-0 left-0 right-0 z-40 min-h-14 tablet:hidden"
       >
         <nav ref={dropPickOnUnmount} aria-label="Primary" className="h-full safe-area-bottom">
           {/* Equal-width tabs: five `flex-1 basis-0` items share the bar, so the
