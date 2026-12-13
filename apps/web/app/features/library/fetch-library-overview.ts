@@ -9,7 +9,7 @@ import type {
 } from '@app/shared';
 import type { LibraryItem } from './types.js';
 
-export const CONTINUE_READING_LIMIT = 6;
+export const CONTINUE_READING_LIMIT = 10;
 export const RECENTLY_UPDATED_LIMIT = 8;
 
 export interface LibraryChapterRef {

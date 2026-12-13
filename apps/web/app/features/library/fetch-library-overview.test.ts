@@ -281,7 +281,7 @@ describe('fetchLibraryOverview', () => {
     seedOverviewLibrary(raw, 120, 10);
 
     // The whole-library path passed every manga id (chunked at 500) to its chapters
-    // query. A bounded overview asks for at most both shelves (14 entries).
+    // query. A bounded overview asks for at most both shelves (18 entries).
     const statements: { readonly sql: string; readonly params: readonly SqlValue[] }[] = [];
     const prepare = raw.prepare.bind(raw);
     raw.prepare = ((sql: string) => {

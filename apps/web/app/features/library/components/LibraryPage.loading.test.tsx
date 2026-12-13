@@ -86,7 +86,7 @@ describe('LibraryPage while the library loads', () => {
 
     const panel = screen.getByRole('region', { name: 'Library updates' });
     expect(within(panel).getByRole('button', { name: 'Check for updates' })).toBeDisabled();
-    expect(screen.getByRole('heading', { level: 2, name: 'Continue reading' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Up next' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Recently updated' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Select titles' })).toBeDisabled();
   });
