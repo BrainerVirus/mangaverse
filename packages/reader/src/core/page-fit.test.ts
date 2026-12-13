@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePageFit, resolveStripPageFit } from './page-fit.js';
+import {
+  READER_CHROME_INSETS,
+  READER_PHONE_CHROME_INSETS,
+  resolvePageFit,
+  resolvePagedFitInput,
+  resolveReaderChromeInsets,
+  resolveStripPageFit,
+} from './page-fit.js';
 
 const area = {
   availableWidth: 900,
@@ -182,5 +189,29 @@ describe('resolveStripPageFit', () => {
       '600x1000:cover',
       '800x1200:none',
     ]);
+  });
+});
+
+describe('resolveReaderChromeInsets', () => {
+  it('Given a phone width, When resolved, Then the 112px bottom chrome band is reserved', () => {
+    expect(resolveReaderChromeInsets(390)).toBe(READER_PHONE_CHROME_INSETS);
+    expect(READER_PHONE_CHROME_INSETS.bottom).toBe(112);
+  });
+
+  it('Given a desktop width, When resolved, Then the top bar band is reserved', () => {
+    expect(resolveReaderChromeInsets(768)).toBe(READER_CHROME_INSETS);
+    expect(resolveReaderChromeInsets(1440)).toBe(READER_CHROME_INSETS);
+  });
+
+  it('Given phone insets, When the paged fit input resolves, Then the height is the viewport minus both bands', () => {
+    const input = resolvePagedFitInput({
+      viewport: { width: 390, height: 844 },
+      fitMode: 'contain',
+      pageCount: 1,
+      insets: READER_PHONE_CHROME_INSETS,
+    });
+
+    expect(input.availableHeight).toBe(844 - 64 - 112);
+    expect(input.availableWidth).toBe(390);
   });
 });

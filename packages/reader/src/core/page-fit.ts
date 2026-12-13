@@ -9,6 +9,23 @@ import type { ReaderOverlayInsets, ReaderViewport } from './types.js';
 export const READER_CHROME_INSETS: ReaderOverlayInsets = { top: 96, right: 0, bottom: 48, left: 0 };
 
 /**
+ * The phone class (< `md`, DESIGN.md §7.6): the chrome anchors to the bottom in
+ * two rows totalling 112px plus the safe inset, so the fit and tap zones reserve
+ * that band at the bottom and only the hidden-chrome exit pill at the top.
+ */
+export const READER_PHONE_CHROME_INSETS: ReaderOverlayInsets = {
+  top: 64,
+  right: 0,
+  bottom: 112,
+  left: 0,
+};
+
+/** The overlay insets for a viewport width; the boundary is the chrome's `md` split. */
+export function resolveReaderChromeInsets(viewportWidth: number): ReaderOverlayInsets {
+  return viewportWidth < 768 ? READER_PHONE_CHROME_INSETS : READER_CHROME_INSETS;
+}
+
+/**
  * The paged view's fit input for a surface. Loaded pages and the placeholder
  * shown before they arrive both size from it, so the two boxes are one.
  */
@@ -17,11 +34,14 @@ export function resolvePagedFitInput(input: {
   readonly fitMode: ResolvedFitMode;
   readonly pageCount: number;
   readonly naturalSize?: { readonly width: number; readonly height: number } | undefined;
+  /** The chrome band for this viewport; the `md` geometry when absent. */
+  readonly insets?: ReaderOverlayInsets;
 }): PageFitInput {
+  const insets = input.insets ?? READER_CHROME_INSETS;
   return {
     fitMode: input.fitMode,
-    availableWidth: input.viewport.width - READER_CHROME_INSETS.left - READER_CHROME_INSETS.right,
-    availableHeight: input.viewport.height - READER_CHROME_INSETS.top - READER_CHROME_INSETS.bottom,
+    availableWidth: input.viewport.width - insets.left - insets.right,
+    availableHeight: input.viewport.height - insets.top - insets.bottom,
     pageCount: input.pageCount,
     naturalSize: input.naturalSize,
   };

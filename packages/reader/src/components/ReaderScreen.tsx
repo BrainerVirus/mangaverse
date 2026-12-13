@@ -14,7 +14,7 @@ import type { ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
-import { READER_CHROME_INSETS, resolvePagedFitInput } from '../core/page-fit.js';
+import { resolvePagedFitInput, resolveReaderChromeInsets } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { withPagedDirectionOnLeavingStrip } from '../core/reader-settings-change.js';
 import { ReaderOverlays } from './ReaderOverlays.js';
@@ -465,12 +465,16 @@ function ReaderReadyView({
   // Zoom lives in a ref between gestures: pointer frames write the layer style
   // directly and only the gesture's final value becomes React state.
   const zoom = useReaderZoom({ readerState, setReaderState });
+  // The chrome band follows the viewport class (phone bottom rows vs the `md`
+  // top bars); it is the same whether the chrome shows, so a toggle never
+  // resizes the page under the finger.
+  const chromeInsets = resolveReaderChromeInsets(viewport.width);
   const { handleZoomPointerDown, handleZoomPointerMove, handleZoomPointerUp, handlePointerUp } =
     useReaderGestures({
       sessionInput,
       readerState,
       surface,
-      overlayInsets: READER_CHROME_INSETS,
+      overlayInsets: chromeInsets,
       navigate,
       onToggleChrome,
       zoom,
@@ -579,6 +583,7 @@ function ReaderReadyView({
     fitMode: readerState.settings.fitMode,
     pageCount: visiblePages.length,
     naturalSize: resolveNaturalSize(data.chapter.pages[readerState.activePageIndex]),
+    insets: chromeInsets,
   });
 
   return (
@@ -596,7 +601,7 @@ function ReaderReadyView({
         reducedMotion={reducedMotion}
         fitInput={fitInput}
         visiblePages={visiblePages}
-        overlayInsets={READER_CHROME_INSETS}
+        overlayInsets={chromeInsets}
         containerRef={containerRef}
         scrollHandleRef={scrollHandleRef}
         verticalTargetRef={verticalTargetRef}
