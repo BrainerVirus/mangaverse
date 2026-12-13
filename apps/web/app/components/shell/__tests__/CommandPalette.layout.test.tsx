@@ -80,4 +80,20 @@ describe('CommandPalette across layouts', () => {
     });
     expect(palette()).not.toBeNull();
   });
+
+  it('Given the palette open, Then an Esc chip beside the field closes it for a pointer, outside the tab order', async () => {
+    await renderPalette();
+    await act(async () => {
+      useCommandPaletteStore.getState().open();
+    });
+
+    const chip = screen.getByRole('button', { name: 'Close command palette' });
+    expect(chip).toHaveTextContent('Esc');
+    expect(chip).toHaveAttribute('tabindex', '-1');
+
+    await act(async () => {
+      chip.click();
+    });
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false);
+  });
 });

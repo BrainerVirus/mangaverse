@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import {
+  Button,
   Command,
   CommandDialog,
   CommandInput,
@@ -10,6 +11,7 @@ import {
   CommandGroup,
   CommandGroupLabel,
   CommandItem,
+  Kbd,
 } from '@app/design-system';
 import {
   commandPaletteEnter,
@@ -268,6 +270,18 @@ export function CommandPalette() {
       >
         <div className="flex items-center border-b border-border px-3">
           <CommandInput placeholder="Search commands…" aria-label="Search commands" />
+          {/* Proposal §3.4: a visible close affordance for a pointer. Keyboard users have
+              Escape, which the chip names, so it stays out of the tab order. */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            tabIndex={-1}
+            aria-label="Close command palette"
+            onClick={close}
+          >
+            <Kbd>Esc</Kbd>
+          </Button>
         </div>
         <CommandEmpty>No commands found.</CommandEmpty>
         <CommandList aria-label="Commands">
