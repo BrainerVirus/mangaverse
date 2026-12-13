@@ -340,7 +340,14 @@ test('Given bundled MangaDex and a signed-in session, When Discover gets a direc
       timeout: 30_000,
     })
     .toMatchObject({ method: 'GET', authorization: 'Bearer e2e-access' });
-  await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+  await expect(
+    popular
+      .locator('[data-manga-card]')
+      .filter({ hasText: 'Kuro no Shoukanshi' })
+      .first()
+      .locator('button')
+      .first(),
+  ).toBeVisible({
     timeout: 20_000,
   });
 });
@@ -395,7 +402,14 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
 
     const popular = page.getByTestId('discover-section-popular');
-    await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+    await expect(
+      popular
+        .locator('[data-manga-card]')
+        .filter({ hasText: 'Kuro no Shoukanshi' })
+        .first()
+        .locator('button')
+        .first(),
+    ).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.getByTestId('discover-section-popular-error')).toHaveCount(0);
@@ -559,7 +573,11 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(
         page
           .getByTestId('discover-section-popular')
-          .getByRole('button', { name: 'Kuro no Shoukanshi' }),
+          .locator('[data-manga-card]')
+          .filter({ hasText: 'Kuro no Shoukanshi' })
+          .first()
+          .locator('button')
+          .first(),
       ).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(2_000);
       await expect(errorRails(page)).toHaveCount(0);
@@ -613,7 +631,11 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(
         page
           .getByTestId('discover-section-popular')
-          .getByRole('button', { name: 'Kuro no Shoukanshi' }),
+          .locator('[data-manga-card]')
+          .filter({ hasText: 'Kuro no Shoukanshi' })
+          .first()
+          .locator('button')
+          .first(),
       ).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(2_000);
       await expect(errorRails(page)).toHaveCount(0);
@@ -741,7 +763,11 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(
         page
           .getByTestId('discover-section-popular')
-          .getByRole('button', { name: 'Kuro no Shoukanshi' }),
+          .locator('[data-manga-card]')
+          .filter({ hasText: 'Kuro no Shoukanshi' })
+          .first()
+          .locator('button')
+          .first(),
       ).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(2_000);
       await expect(errorRails(page)).toHaveCount(0);

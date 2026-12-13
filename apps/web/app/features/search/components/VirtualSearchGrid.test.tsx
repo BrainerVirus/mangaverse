@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type React from 'react';
 import type {
   MangaId,
   MangaIdentity,
@@ -19,19 +20,40 @@ vi.mock('@app/design-system', () => ({
     return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
   },
   cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
+  notify: {
+    success: vi.fn<(...args: unknown[]) => void>(),
+    failure: vi.fn<(...args: unknown[]) => void>(),
+    message: vi.fn<(...args: unknown[]) => void>(),
+  },
+  Card: ({ children, className }: { children?: React.ReactNode; className?: string }) => (
+    <div className={className}>{children}</div>
+  ),
+  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button {...props}>{children}</button>
+  ),
+  Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
+  Progress: () => null,
+  ActionMenu: () => null,
 }));
-vi.mock('@/components/manga/manga-card.js', () => ({
-  MangaCard: ({
+vi.mock('@/providers/local-db-provider.js', () => ({
+  useLocalDb: () => null,
+  useLocalDbStatus: () => 'idle',
+}));
+vi.mock('@/queries/library-mutation-options.js', () => ({
+  createAddToLibraryMutationOptions: vi.fn<(...args: unknown[]) => unknown>(),
+}));
+vi.mock('./ResultCard.js', () => ({
+  ResultCard: ({
     manga,
-    onClick,
+    onOpen,
     sourceLabel,
   }: {
     manga: { canonicalTitle: string };
-    onClick?: () => void;
+    onOpen: () => void;
     sourceLabel?: string;
   }) => (
     <>
-      <button type="button" onClick={onClick}>
+      <button type="button" onClick={onOpen}>
         {manga.canonicalTitle}
       </button>
       {sourceLabel !== undefined ? <p>{sourceLabel}</p> : null}

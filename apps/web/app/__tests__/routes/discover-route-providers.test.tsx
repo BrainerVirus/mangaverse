@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createFeedback } from '../../lib/feedback.js';
 import type { ProviderContract } from '@app/extensions-sdk';
+import type * as LibraryModule from '@/features/library';
 import type * as SettingsModule from '@/features/settings';
 import type { ExtensionInstallMetadata } from '@app/shared';
 import type { ProviderAppBinding } from '../../lib/provider-registry.js';
@@ -40,6 +41,11 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
   useRouter: () => ({ history: { canGoBack: () => false } }),
 }));
+
+vi.mock('@/features/library', async (importOriginal) => {
+  const actual = await importOriginal<typeof LibraryModule>();
+  return { ...actual, fetchLibraryMangaIds: async () => [] };
+});
 
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();

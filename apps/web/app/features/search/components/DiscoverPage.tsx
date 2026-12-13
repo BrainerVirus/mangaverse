@@ -20,7 +20,7 @@ import {
   TabsTrigger,
 } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
-import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
+import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { AppErrorKind, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
@@ -106,6 +106,10 @@ export interface DiscoverPageProps {
   onSignIn?: () => void;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Card overflow actions (add to library, open source); omitted leaves them inert. */
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  /** Library membership for result-card badges. */
+  libraryMangaIds?: ReadonlySet<MangaId>;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection?: () => void;
@@ -178,6 +182,8 @@ function DiscoverSectionPreview({
   onRetry,
   onCopyDetails,
   renderCheckConnection,
+  onResultAction,
+  libraryMangaIds,
 }: {
   section: DiscoverSection;
   providerId: string;
@@ -187,6 +193,8 @@ function DiscoverSectionPreview({
   onRetry: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
   // The cards take the skeleton's slots at full opacity: a reveal from nothing left a frame where
@@ -260,7 +268,14 @@ function DiscoverSectionPreview({
           >
             {section.results.slice(0, 6).map((manga) => (
               <div key={manga.id} className={coverGridRowCellClass()}>
-                <CachedMangaCard manga={manga} onClick={() => onOpenManga(manga.id)} />
+                <ResultCard
+                  manga={manga}
+                  onOpen={() => onOpenManga(manga.id)}
+                  inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+                  {...(onResultAction === undefined
+                    ? {}
+                    : { onAction: (action: string) => onResultAction(manga, action) })}
+                />
               </div>
             ))}
           </div>
@@ -280,6 +295,8 @@ function DiscoverExpandedSectionView({
   onRetry,
   onCopyDetails,
   renderCheckConnection,
+  onResultAction,
+  libraryMangaIds,
 }: {
   state: DiscoverExpandedSectionState;
   providerId: string;
@@ -290,6 +307,8 @@ function DiscoverExpandedSectionView({
   onRetry: () => void;
   onCopyDetails?: (text: string) => Promise<boolean>;
   renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   const hasInitialFailure = state.error !== undefined && state.results.length === 0;
 
@@ -320,6 +339,8 @@ function DiscoverExpandedSectionView({
           onLoadMoreSection={onLoadMoreSection}
           onRetry={onRetry}
           {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
+          {...(onResultAction === undefined ? {} : { onResultAction })}
+          {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         />
       )}
     </div>
@@ -381,6 +402,8 @@ function ExpandedResults({
   onLoadMoreSection,
   onRetry,
   renderCheckConnection,
+  onResultAction,
+  libraryMangaIds,
 }: {
   state: DiscoverExpandedSectionState;
   providerId: string;
@@ -389,6 +412,8 @@ function ExpandedResults({
   onLoadMoreSection: (() => void) | undefined;
   onRetry: () => void;
   renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const canLoadMore =
@@ -413,7 +438,12 @@ function ExpandedResults({
 
   return (
     <>
-      <VirtualSearchGrid results={state.results} onOpenManga={onOpenManga} />
+      <VirtualSearchGrid
+        results={state.results}
+        onOpenManga={onOpenManga}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+      />
       {state.isFetchingNextPage ? <LoadingState type="grid" count={6} /> : null}
       {state.nextPageError !== undefined ? (
         <LoadMoreFailure
@@ -500,6 +530,8 @@ export function DiscoverPage({
   onSignIn,
   onSelectProvider,
   onOpenManga,
+  onResultAction,
+  libraryMangaIds,
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
@@ -580,6 +612,8 @@ export function DiscoverPage({
               expandedSectionState={expandedSectionState}
               onSelectProvider={onSelectProvider}
               onOpenManga={onOpenManga}
+              {...(onResultAction === undefined ? {} : { onResultAction })}
+              {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
               onSeeAllSection={onSeeAllSection}
               onBackFromSection={onBackFromSection}
               onLoadMoreSection={onLoadMoreSection}
@@ -719,6 +753,8 @@ function DiscoverBrowserSurface({
   expandedSectionState,
   onSelectProvider,
   onOpenManga,
+  onResultAction,
+  libraryMangaIds,
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
@@ -735,6 +771,10 @@ function DiscoverBrowserSurface({
   expandedSectionState: DiscoverExpandedSectionState | undefined;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Card overflow actions (add to library, open source); omitted leaves them inert. */
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  /** Library membership for result-card badges. */
+  libraryMangaIds?: ReadonlySet<MangaId>;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
@@ -753,6 +793,8 @@ function DiscoverBrowserSurface({
       expandedSectionState={expandedSectionState}
       onSelectProvider={onSelectProvider}
       onOpenManga={onOpenManga}
+      {...(onResultAction === undefined ? {} : { onResultAction })}
+      {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       onSeeAllSection={onSeeAllSection}
       onBackFromSection={onBackFromSection}
       onLoadMoreSection={onLoadMoreSection}
@@ -777,6 +819,8 @@ function DiscoverProviderBrowser({
   expandedSectionState,
   onSelectProvider,
   onOpenManga,
+  onResultAction,
+  libraryMangaIds,
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
@@ -792,6 +836,10 @@ function DiscoverProviderBrowser({
   expandedSectionState: DiscoverExpandedSectionState | undefined;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Card overflow actions (add to library, open source); omitted leaves them inert. */
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  /** Library membership for result-card badges. */
+  libraryMangaIds?: ReadonlySet<MangaId>;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
@@ -828,6 +876,8 @@ function DiscoverProviderBrowser({
             providerId={activeProvider.providerId}
             providerName={activeProvider.providerName}
             onOpenManga={onOpenManga}
+            {...(onResultAction === undefined ? {} : { onResultAction })}
+            {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
             onBackFromSection={onBackFromSection}
             onRetry={() => onRetryExpandedSection?.()}
             {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
@@ -842,6 +892,8 @@ function DiscoverProviderBrowser({
               providerId={activeProvider.providerId}
               providerName={activeProvider.providerName}
               onOpenManga={onOpenManga}
+              {...(onResultAction === undefined ? {} : { onResultAction })}
+              {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
               onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
               onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
               onCopyDetails={onCopyDetails}

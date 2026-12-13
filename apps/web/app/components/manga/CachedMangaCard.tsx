@@ -3,18 +3,21 @@ import { cn } from '@app/design-system';
 
 import { CachedMangaCardCover } from './CachedCoverImage.js';
 import { useCoverCacheContext } from '@app/cache';
+import { getMangaCoverUrl } from '@app/shared';
 
 export function CachedMangaCard(props: MangaCardProps) {
   const context = useCoverCacheContext();
   const { manga, variant = 'grid' } = props;
-  const isGrid = variant === 'grid';
+  const isGrid = variant === 'grid' || variant === 'rail';
   const isCompact = variant === 'compact';
+  const hasCover = getMangaCoverUrl(manga) !== undefined;
 
   const coverSlot = (
     <div
+      data-cached-cover
       className={cn(
         'overflow-hidden rounded-control bg-muted',
-        isGrid ? 'min-h-0 w-full flex-1' : 'h-20 w-14 shrink-0',
+        isGrid ? 'h-full min-h-0 w-full' : 'h-20 w-14 shrink-0',
         isCompact && 'h-16 w-12',
       )}
     >
@@ -22,10 +25,10 @@ export function CachedMangaCard(props: MangaCardProps) {
         <CachedMangaCardCover manga={manga} className="h-full w-full object-cover" />
       ) : (
         // Static, like the cached cover's own placeholder: the slot never pulses.
-        <div className="h-full w-full bg-muted" aria-hidden />
+        <div data-cover-placeholder className="texture-cover h-full w-full bg-muted" aria-hidden />
       )}
     </div>
   );
 
-  return <MangaCard {...props} coverSlot={coverSlot} />;
+  return <MangaCard {...props} {...(hasCover ? { coverSlot } : {})} />;
 }

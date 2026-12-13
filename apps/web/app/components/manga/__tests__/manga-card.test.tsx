@@ -70,7 +70,7 @@ describe('MangaCard', () => {
     });
     render(<MangaCard manga={manga} />);
 
-    const img = screen.getByRole('img') as HTMLImageElement;
+    const img = document.querySelector('[data-manga-cover] img') as HTMLImageElement;
     expect(img.src).toBe('https://example.com/cover.jpg');
   });
 
@@ -81,7 +81,7 @@ describe('MangaCard', () => {
 
     render(<MangaCard manga={manga} onClick={onClick} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Test Manga' }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
@@ -92,7 +92,7 @@ describe('MangaCard', () => {
 
     render(<MangaCard manga={manga} onClick={onClick} />);
 
-    const card = screen.getByRole('button');
+    const card = screen.getByRole('button', { name: 'Test Manga' });
     card.focus();
     await user.keyboard('{Enter}');
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -105,7 +105,7 @@ describe('MangaCard', () => {
 
     render(<MangaCard manga={manga} onClick={onClick} />);
 
-    const card = screen.getByRole('button');
+    const card = screen.getByRole('button', { name: 'Test Manga' });
     card.focus();
     await user.keyboard(' ');
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -115,22 +115,37 @@ describe('MangaCard', () => {
     const manga = createMockManga();
     const { container } = render(<MangaCard manga={manga} variant="grid" />);
 
-    const button = container.querySelector('button');
-    expect(button).toHaveClass('aspect-3/4');
+    expect(container.querySelector('[data-manga-card]')).toHaveClass(
+      'rounded-box',
+      'border-edge',
+      'bg-card',
+      'shadow-sm',
+    );
+    expect(container.querySelector('[data-manga-cover]')).toHaveAttribute(
+      'data-flip-id',
+      'test-id',
+    );
+    expect(container.querySelector('[data-manga-cover]')).toHaveClass('aspect-3/4');
+    expect(
+      container.querySelector('[data-manga-card] > div > button')?.firstElementChild,
+    ).toHaveClass('relative');
   });
 
   it.each(['grid', 'list', 'compact'] as const)(
     'Given the %s variant, When it is hovered or focused, Then script never moves or scales the card',
     async (variant) => {
       const user = userEvent.setup();
-      render(<MangaCard manga={createMockManga()} variant={variant} unreadCount={2} />);
+      const rendered = render(
+        <MangaCard manga={createMockManga()} variant={variant} unreadCount={2} />,
+      );
 
-      const card = screen.getByRole('button');
+      const card = rendered.container.querySelector<HTMLButtonElement>('[data-manga-card] button');
+      if (card === null) throw new Error('card button missing');
       await user.hover(card);
       // The lift used to write an inline transform on the button (GSAP y -2, scale 1.02), which
       // moved the card by 4px and re-rastered the cover at fractional pixels.
       expect(card.getAttribute('style')).toBeNull();
-      expect(card.className).not.toMatch(
+      expect(rendered.container.querySelector('[data-manga-card]')?.className).not.toMatch(
         /(^|\s)(hover:|group-hover:|focus:|focus-visible:)?-?(scale|translate)-/,
       );
 
@@ -140,17 +155,14 @@ describe('MangaCard', () => {
     },
   );
 
-  it('Given the grid variant, Then the cover sits in a matte inside the border and the title plate buries its bottom edge', () => {
+  it('Given the grid variant, Then the cover is inset and the title remains in the frame', () => {
     const { container } = render(<MangaCard manga={createMockManga()} variant="grid" />);
 
     // The cover must not touch the 1px border: a rounded clip against a border at a fractional
     // device pixel leaks the art into the border ring (Windows 125/150%).
-    expect(container.querySelector('button')).toHaveClass('p-0.5');
-    expect(container.querySelector('[data-card-plate]')).toHaveClass(
-      'bottom-0',
-      'left-0',
-      'right-0',
-    );
+    expect(container.querySelector('[data-manga-card] > div')).toHaveClass('p-1.5');
+    expect(container.querySelector('[data-manga-cover]')).toHaveClass('rounded-control');
+    expect(container.querySelector('[data-card-plate]')).toBeNull();
   });
 
   it('Given an unread count, Then the card shows a badge and hides zero', () => {
@@ -162,12 +174,11 @@ describe('MangaCard', () => {
     expect(screen.queryByText('0 unread')).toBeNull();
   });
 
-  it('Given the grid variant, Then the title and source sit on a card-toned plate over the art', () => {
-    const { container } = render(<MangaCard manga={createMockManga()} variant="grid" />);
-
-    const plate = container.querySelector('[data-card-plate]');
-    expect(plate).not.toBeNull();
-    expect(plate).toHaveClass('from-card', 'via-card', 'to-transparent');
+  it('Given the grid variant, Then the source and title sit inside the card below the cover', () => {
+    render(<MangaCard manga={createMockManga()} variant="grid" sourceLabel="MangaDex" />);
+    expect(screen.getByText('Test Manga')).toBeInTheDocument();
+    expect(screen.getByText('MangaDex')).toBeInTheDocument();
+    expect(screen.getByText('Test Manga').closest('[data-manga-card]')).not.toBeNull();
   });
 
   it('Given list and compact variants, Then no overlay plate is added over the cover', () => {
@@ -183,17 +194,14 @@ describe('MangaCard', () => {
     const manga = createMockManga();
     const { container } = render(<MangaCard manga={manga} variant="list" />);
 
-    const button = container.querySelector('button');
-    expect(button).toHaveClass('flex');
-    expect(button).toHaveClass('gap-4');
+    expect(container.querySelector('[data-manga-card] > div')).toHaveClass('flex-row', 'gap-3');
   });
 
   it('renders compact variant correctly', () => {
     const manga = createMockManga();
     const { container } = render(<MangaCard manga={manga} variant="compact" />);
 
-    const button = container.querySelector('button');
-    expect(button).toHaveClass('flex-row');
+    expect(container.querySelector('[data-manga-card] > div')).toHaveClass('flex-row');
   });
 
   it('Given a source label, Then the list variant shows the provider display name', () => {
@@ -254,9 +262,9 @@ describe('MangaCard', () => {
   it('is a native button, so Tab, Enter and Space work without extra wiring', () => {
     const onClick = vi.fn<() => void>();
     const manga = createMockManga();
-    const { container } = render(<MangaCard manga={manga} onClick={onClick} />);
+    render(<MangaCard manga={manga} onClick={onClick} />);
 
-    const element = container.querySelector('button');
+    const element = screen.getByRole('button', { name: 'Test Manga' });
     expect(element?.tagName).toBe('BUTTON');
     expect(element?.getAttribute('type')).toBe('button');
     // The button is tabbable by default; a manual tabIndex and key handlers
@@ -265,7 +273,7 @@ describe('MangaCard', () => {
   });
 
   it.each(['list', 'compact'] as const)(
-    'Given the %s variant, Then the unread and rating stamps sit in the text column instead of over the title',
+    'Given the %s variant, Then unread and rating badges remain legible in card metadata',
     (variant) => {
       render(
         <MangaCard
@@ -275,16 +283,12 @@ describe('MangaCard', () => {
         />,
       );
 
-      const card = screen.getByRole('button');
-      expect(card).toHaveClass('flex', 'text-start');
-      for (const stamp of [screen.getByText('4 unread'), screen.getByText('Suggestive')]) {
-        expect(stamp.className).not.toMatch(/(^| )absolute( |$)/);
-        expect(stamp.parentElement?.className).not.toMatch(/(^| )absolute( |$)/);
-      }
+      expect(screen.getByText('4 unread')).toBeInTheDocument();
+      expect(screen.getByText('Suggestive')).toBeInTheDocument();
     },
   );
 
-  it('Given the grid variant, Then the unread and rating stamps share one wrapping row on the cover', () => {
+  it('Given the grid variant, Then unread stamps overlay the cover and rating is in the meta row', () => {
     render(
       <MangaCard
         manga={createMockManga({ contentRating: 'suggestive' })}
@@ -295,9 +299,9 @@ describe('MangaCard', () => {
 
     const unread = screen.getByText('4 unread');
     const rating = screen.getByText('Suggestive');
-    expect(unread.parentElement).toBe(rating.parentElement);
-    expect(unread.parentElement).toHaveClass('absolute', 'flex-wrap');
+    expect(unread.closest('.pointer-events-none')).toHaveClass('absolute');
+    expect(rating.closest('[data-manga-cover]')).toBeNull();
     // The library lays its selection checkbox over the same corner; the row must not take the tap.
-    expect(unread.parentElement).toHaveClass('pointer-events-none');
+    expect(unread.closest('.pointer-events-none')).toBeInTheDocument();
   });
 });

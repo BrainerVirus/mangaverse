@@ -648,7 +648,7 @@ describe('MangaDetailPage', () => {
     );
 
     expect(screen.getByRole('region', { name: 'Recommendations' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Related Title/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Related Title' }));
     expect(onOpenRelatedManga).toHaveBeenCalledWith(toMangaId('related-1'));
 
     view.rerender(

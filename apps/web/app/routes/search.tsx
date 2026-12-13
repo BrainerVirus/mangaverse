@@ -12,7 +12,9 @@ import {
   useProviderSessionPrompt,
   type ProviderSessionFailure,
   type SearchFilters,
+  type SearchPageProps,
   type SearchProviderResult,
+  type SearchProviderStatus,
   type SearchViewState,
 } from '@/features/search';
 import { removeSavedSearch, upsertSavedSearch } from '@/data/search-repository';
@@ -25,7 +27,7 @@ import {
   settingsQueryKeys,
 } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
-import type { DnsResolver, MangaIdentity } from '@app/shared';
+import { toLibraryEntryId, type DnsResolver, type MangaId, type MangaIdentity } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
@@ -47,6 +49,9 @@ import {
 } from '../queries/search-recents.js';
 import type { SearchProviderInfo } from '../queries/provider-query-options.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
+import { createAddToLibraryMutationOptions } from '../queries/library-mutation-options.js';
+import { libraryMangaIdsQueryOptions } from '../queries/library-query-options.js';
+import { runSourceAction } from '../lib/manga-source.js';
 import type { LocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createFileRoute('/search')({
@@ -306,6 +311,86 @@ function SearchRoute() {
   );
 }
 
+/** Card overflow: open the source page, or add the title to the library. */
+function runSearchResultAction(
+  manga: MangaIdentity,
+  action: string,
+  db: LocalDataHandle | null,
+  queryClient: QueryClient,
+): void {
+  if (runSourceAction(manga, action)) return;
+  if (action === 'add-to-library' && db !== null) {
+    const mutation = queryClient
+      .getMutationCache()
+      .build(queryClient, createAddToLibraryMutationOptions(db, queryClient, manga.id));
+    void mutation.execute(toLibraryEntryId(globalThis.crypto.randomUUID()));
+  }
+}
+
+interface SearchRouteViewProps extends Omit<
+  SearchPageProps,
+  | 'sessionPrompt'
+  | 'libraryMangaIds'
+  | 'onRetry'
+  | 'renderCheckConnection'
+  | 'dnsSuggestion'
+  | 'onRetryProvider'
+  | 'providerStatuses'
+  | 'onCopyDetails'
+> {
+  readonly onRetryProvider: (providerId: string) => void;
+  readonly providerStatuses: readonly SearchProviderStatus[];
+  readonly sessionPrompt: ProviderSessionFailure | undefined;
+  readonly libraryMangaIds: ReadonlySet<MangaId> | undefined;
+  readonly dbStatus: LocalDbStatus;
+  readonly onRetryDb: () => void;
+  readonly dnsResolver: DnsResolver | undefined;
+  readonly db: LocalDataHandle | null;
+  readonly onOpenDnsSettings: () => void;
+}
+
+/** The search page with its conditional props resolved in one place. */
+function SearchRouteView({
+  sessionPrompt,
+  libraryMangaIds,
+  dbStatus,
+  onRetryDb,
+  dnsResolver,
+  db,
+  onOpenDnsSettings,
+  onRetryProvider,
+  providerStatuses,
+  ...pageProps
+}: SearchRouteViewProps) {
+  return (
+    <SearchPage
+      {...pageProps}
+      {...(sessionPrompt === undefined ? {} : { sessionPrompt })}
+      {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+      providerStatuses={providerStatuses}
+      onRetryProvider={onRetryProvider}
+      onCopyDetails={copyText}
+      renderCheckConnection={(providerId, providerName) => (
+        <CheckConnection
+          providerId={providerId}
+          providerName={providerName}
+          dnsAvailable={desktopDns() !== undefined}
+          onOpenDns={onOpenDnsSettings}
+        />
+      )}
+      dnsSuggestion={
+        <SearchDnsSuggestion
+          statuses={providerStatuses}
+          db={db}
+          resolver={dnsResolver}
+          onRetryProvider={onRetryProvider}
+        />
+      }
+      {...(dbStatus === 'error' ? { onRetry: onRetryDb } : {})}
+    />
+  );
+}
+
 function SearchRouteContent({ initialViewState }: { readonly initialViewState: SearchViewState }) {
   const navigate = useNavigate({ from: '/search' });
   const queryClient = useQueryClient();
@@ -388,6 +473,10 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     enabled: dbReady,
   });
   const savedSearches = savedSearchesQuery.data ?? [];
+  const libraryMangaIdsQuery = useQuery({
+    ...libraryMangaIdsQueryOptions(db!),
+    enabled: dbReady,
+  });
 
   const data = mergeSearchPageData(localQuery.data, providerResults, {
     filters: deferredViewState.filters,
@@ -452,7 +541,7 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   };
 
   return (
-    <SearchPage
+    <SearchRouteView
       data={data}
       isLoading={dbStatus === 'loading' || localQuery.isLoading || account.pending}
       isError={dbStatus === 'error' || localQuery.isError}
@@ -461,35 +550,24 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       savedSearches={savedSearches}
       showProviderErrors={showProviderErrors}
       explicitContent={explicitContent}
-      {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
+      sessionPrompt={sessionPrompt}
       sessionPending={account.pending}
+      libraryMangaIds={libraryMangaIdsQuery.data}
+      dbStatus={dbStatus}
+      onRetryDb={retryDb}
+      dnsResolver={appSettingsQuery.data?.settings.dnsResolver}
+      db={db}
+      onOpenDnsSettings={() => void navigate({ to: '/settings/app' })}
       onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
       onRetryProvider={handleRetryProvider}
-      onCopyDetails={copyText}
-      renderCheckConnection={(providerId, providerName) => (
-        <CheckConnection
-          providerId={providerId}
-          providerName={providerName}
-          dnsAvailable={desktopDns() !== undefined}
-          onOpenDns={() => void navigate({ to: '/settings/app' })}
-        />
-      )}
-      dnsSuggestion={
-        <SearchDnsSuggestion
-          statuses={providerStatuses}
-          db={db}
-          resolver={appSettingsQuery.data?.settings.dnsResolver}
-          onRetryProvider={handleRetryProvider}
-        />
-      }
       onSaveSearch={(name) => void handleSaveSearch(name)}
       onApplySavedSearch={handleApplySavedSearch}
       onDeleteSavedSearch={(id) => void handleDeleteSavedSearch(id)}
       viewState={effectiveViewState}
       onViewStateChange={handleViewStateChange}
       onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+      onResultAction={(manga, action) => runSearchResultAction(manga, action, db, queryClient)}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
-      {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
     />
   );
 }

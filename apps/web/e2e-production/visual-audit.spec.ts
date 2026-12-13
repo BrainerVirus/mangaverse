@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('Given a library card over dark art, Then its title and source sit on a card-toned plate', async ({
+test('Given a library card over dark art, Then its title and source sit inside the frame below the cover', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -24,27 +24,35 @@ test('Given a library card over dark art, Then its title and source sit on a car
   await waitForPingQuiet(page);
 
   await page.goto('/library');
-  const plate = page.locator('[data-card-plate]').first();
-  await expect(plate).toBeVisible({ timeout: 20_000 });
+  const frame = page.locator('[data-library-card] [data-manga-card]').first();
+  await expect(frame).toBeVisible({ timeout: 20_000 });
+  // Frame v2: no title plate over the art; the cover slot holds no text at all.
+  await expect(page.locator('[data-card-plate]')).toHaveCount(0);
+  const cover = frame.locator('[data-manga-cover]');
+  await expect(cover.getByText(TITLE)).toHaveCount(0);
 
-  const paint = await plate.evaluate((element) => {
+  const paint = await frame.evaluate((element) => {
     const styles = getComputedStyle(element);
-    return { backgroundImage: styles.backgroundImage, color: styles.color };
+    return { backgroundColor: styles.backgroundColor };
   });
-  expect(paint.backgroundImage).toContain('linear-gradient');
-  // The plate is painted in the theme's own card token: white on the default light preset.
-  expect(paint.backgroundImage).toContain('rgb(255, 255, 255)');
+  // The frame is painted in the theme's own card token: white on the default light preset.
+  expect(paint.backgroundColor).toBe('rgb(255, 255, 255)');
 
-  const source = plate.locator('p');
-  const sourcePaint = await source.evaluate((element) => {
+  const title = frame.getByText(TITLE);
+  const layout = await title.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const styles = getComputedStyle(element);
-    return { width: rect.width, height: rect.height, color: styles.color };
+    return { top: rect.top, width: rect.width, height: rect.height, color: styles.color };
   });
-  // The source line is readable: a laid-out box with an opaque, themed colour.
-  expect(sourcePaint.width, JSON.stringify(sourcePaint)).toBeGreaterThan(0);
-  expect(sourcePaint.height, JSON.stringify(sourcePaint)).toBeGreaterThan(0);
-  expect(sourcePaint.color).not.toBe('rgba(0, 0, 0, 0)');
+  const coverBox = await cover.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { bottom: rect.bottom, height: rect.height };
+  });
+  // The title sits below the cover box, inside the frame (frame padding is 6px).
+  expect(layout.top).toBeGreaterThanOrEqual(coverBox.bottom);
+  expect(layout.width, JSON.stringify(layout)).toBeGreaterThan(0);
+  expect(layout.height, JSON.stringify(layout)).toBeGreaterThan(0);
+  expect(layout.color).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('Given a library card, When it opens and Back is pressed, Then the library returns', async ({
@@ -60,7 +68,7 @@ test('Given a library card, When it opens and Back is pressed, Then the library 
   await waitForPingQuiet(page);
 
   await page.goto('/library');
-  const card = page.locator('[data-library-card] button').first();
+  const card = page.locator('[data-library-card] [data-manga-card] button').first();
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.click();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });

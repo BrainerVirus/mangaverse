@@ -1,5 +1,5 @@
 import { formatters } from '@/i18n/formatters';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 import { EmptyState, ErrorState, PageContainer, PageHeader } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import {
@@ -9,6 +9,7 @@ import {
   type LibraryLayoutMode,
   type LibraryViewState,
   type MangaId,
+  type MangaIdentity,
   type ProviderId,
 } from '@app/shared';
 import type { LibraryItem, LibraryPageData, LibraryOrganizationAction } from '../types.js';
@@ -55,6 +56,8 @@ export interface LibraryPageProps {
   viewState: LibraryViewState;
   onViewStateChange: (next: LibraryViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Card overflow actions (remove from library, open source); omitted leaves them inert. */
+  onCardAction?: (manga: MangaIdentity, action: string) => void;
   onBrowse?: () => void;
   onRetry?: () => void;
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
@@ -251,6 +254,173 @@ function useFilterChangeHandlers(
   return { handleViewStateChange, handleFilterChange };
 }
 
+/**
+ * Escape leaves selection mode from anywhere: the "Select titles" trigger is
+ * replaced by the bulk bar, so focus falls back to <body> and a section-level
+ * handler would never see the key. A dialog opened from the bar owns its own
+ * Escape, so an event inside one is skipped.
+ */
+function useEscapeExitSelectionMode(enabled: boolean, onExit: () => void): void {
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: Escape is a window-level dismissal; the page subtree is not the focus owner once the trigger unmounts.
+  useEffect(() => {
+    if (!enabled) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"],[role="alertdialog"]') !== null
+      ) {
+        return;
+      }
+      onExit();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [enabled, onExit]);
+}
+
+interface LibraryToolbarRegionProps {
+  readonly isLoading: boolean;
+  readonly itemCount: number;
+  readonly filtersActive: boolean;
+  readonly viewState: LibraryViewState;
+  readonly categories: LibraryPageData['categories'];
+  readonly providers: readonly ProviderId[];
+  readonly onViewStateChange: (next: LibraryViewState) => void;
+  readonly onFilterChange: (filter: LibraryFilter) => void;
+  readonly onOrganize?: ((action: LibraryOrganizationAction) => Promise<void>) | undefined;
+  readonly sourceLabels?: Readonly<Record<string, string>> | undefined;
+}
+
+/**
+ * The toolbar stays out of an empty, unfiltered library's way. Loading keeps it
+ * mounted so a sort or filter change never unmounts an open sheet.
+ */
+function LibraryToolbarRegion({
+  isLoading,
+  itemCount,
+  filtersActive,
+  viewState,
+  categories,
+  providers,
+  onViewStateChange,
+  onFilterChange,
+  onOrganize,
+  sourceLabels,
+}: LibraryToolbarRegionProps) {
+  const showToolbar = isLoading || itemCount > 0 || filtersActive;
+  if (!showToolbar) return null;
+  return (
+    <LibraryToolbar
+      viewState={viewState}
+      categories={categories}
+      providers={providers}
+      onViewStateChange={onViewStateChange}
+      onFilterChange={onFilterChange}
+      {...(onOrganize === undefined ? {} : { onOrganize })}
+      {...(sourceLabels === undefined ? {} : { providerLabels: sourceLabels })}
+    />
+  );
+}
+
+type LibrarySelection = ReturnType<typeof useLibrarySelection>;
+
+interface LibraryCollectionProps {
+  readonly items: readonly LibraryItem[];
+  readonly itemCount: number;
+  readonly regionLoading: boolean;
+  readonly isError: boolean;
+  readonly layout: LibraryViewState['layout'];
+  readonly overview: LibraryOverviewData | undefined;
+  readonly filtersActive: boolean;
+  readonly selection: LibrarySelection;
+  readonly categories: LibraryPageData['categories'];
+  readonly migrationError: string | null;
+  readonly revealRef: RefObject<HTMLDivElement | null>;
+  readonly onOpenManga: (mangaId: MangaId) => void;
+  readonly onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
+  readonly onCardAction?: ((manga: MangaIdentity, action: string) => void) | undefined;
+  readonly onOrganize: ((action: LibraryOrganizationAction) => Promise<void>) | undefined;
+  readonly onToggleSelectionMode: () => void;
+  readonly onClearSelection: () => void;
+  readonly onMigrateSelected: () => void;
+  readonly onLoadMore?: (() => Promise<void>) | undefined;
+  readonly sourceLabels?: Readonly<Record<string, string>> | undefined;
+}
+
+/** The settled collection: overview shelves, bulk bar and the virtual grid. */
+function LibraryCollection({
+  items,
+  itemCount,
+  regionLoading,
+  isError,
+  layout,
+  overview,
+  filtersActive,
+  selection,
+  categories,
+  migrationError,
+  revealRef,
+  onOpenManga,
+  onOpenChapter,
+  onCardAction,
+  onOrganize,
+  onToggleSelectionMode,
+  onClearSelection,
+  onMigrateSelected,
+  onLoadMore,
+  sourceLabels,
+}: LibraryCollectionProps) {
+  if (itemCount === 0 || regionLoading || isError) return null;
+  return (
+    <div ref={revealRef} className="flex flex-col gap-6">
+      {overview !== undefined ? (
+        <>
+          <ContinueReadingSection
+            items={overview.continueReading}
+            onResume={(chapterId) => onOpenChapter?.(chapterId)}
+            showEmpty={!filtersActive}
+          />
+          <RecentlyUpdatedSection items={overview.recentlyUpdated} onOpenManga={onOpenManga} />
+        </>
+      ) : null}
+      <BulkEditBar
+        selectionMode={selection.selectionMode}
+        selectedEntryIds={selection.selectedEntryIds}
+        visibleCount={itemCount}
+        loadedCount={items.length}
+        allVisibleSelected={selection.allVisibleSelected}
+        categories={categories}
+        onToggleSelectionMode={onToggleSelectionMode}
+        onSelectAllLoaded={selection.selectAllVisible}
+        onClearSelection={onClearSelection}
+        onOrganize={onOrganize ?? NOOP_ORGANIZE}
+        onMigrateSelected={onMigrateSelected}
+      />
+      {migrationError !== null ? (
+        <p role="alert" className="text-sm break-words text-destructive">
+          {migrationError}
+        </p>
+      ) : null}
+      <VirtualLibraryGrid
+        items={items}
+        layout={layout}
+        onOpenManga={onOpenManga}
+        {...(onCardAction === undefined ? {} : { onCardAction })}
+        selectionMode={selection.selectionMode}
+        selectedIds={selection.selectedIds}
+        onToggleSelected={selection.toggleSelected}
+        {...(sourceLabels === undefined ? {} : { sourceLabels })}
+      />
+      <LibraryPaginator
+        loaded={items.length}
+        total={itemCount}
+        {...(onLoadMore === undefined ? {} : { onLoadMore })}
+      />
+    </div>
+  );
+}
+
 export function LibraryPage({
   data,
   isLoading,
@@ -258,6 +428,7 @@ export function LibraryPage({
   viewState,
   onViewStateChange,
   onOpenManga,
+  onCardAction,
   onBrowse,
   onRetry,
   onOrganize,
@@ -286,8 +457,6 @@ export function LibraryPage({
     setMigrationError(null);
     selection.toggleSelectionMode();
   };
-  const selectionMode = selection.selectionMode;
-  const exitSelectionMode = selection.toggleSelectionMode;
   const migrateSelected = () =>
     handOffMigrationSelection({
       items,
@@ -302,31 +471,11 @@ export function LibraryPage({
     onViewStateChange,
     clearSelection,
   );
-  // An empty, unfiltered library has nothing to filter, so the controls stay out of the way.
-  // Loading keeps it mounted so a sort or filter change never unmounts an open sheet.
-  const showToolbar = isLoading || itemCount > 0 || filtersActive;
 
-  // Escape leaves selection mode from anywhere: the "Select titles" trigger is
-  // replaced by the bulk bar, so focus falls back to <body> and a section-level
-  // handler would never see the key. A dialog opened from the bar owns its own
-  // Escape, so an event inside one is skipped.
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: Escape is a window-level dismissal; the page subtree is not the focus owner once the trigger unmounts.
-  useEffect(() => {
-    if (!selectionMode) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (
-        event.target instanceof Element &&
-        event.target.closest('[role="dialog"],[role="alertdialog"]') !== null
-      ) {
-        return;
-      }
-      setMigrationError(null);
-      exitSelectionMode();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectionMode, exitSelectionMode]);
+  useEscapeExitSelectionMode(selection.selectionMode, () => {
+    setMigrationError(null);
+    selection.toggleSelectionMode();
+  });
 
   return (
     <PageContainer>
@@ -337,17 +486,18 @@ export function LibraryPage({
           {...headerCount(isLoading, itemCount)}
         />
 
-        {showToolbar ? (
-          <LibraryToolbar
-            viewState={viewState}
-            categories={categories}
-            providers={providers}
-            onViewStateChange={handleViewStateChange}
-            onFilterChange={handleFilterChange}
-            {...(onOrganize === undefined ? {} : { onOrganize })}
-            {...(sourceLabels === undefined ? {} : { providerLabels: sourceLabels })}
-          />
-        ) : null}
+        <LibraryToolbarRegion
+          isLoading={isLoading}
+          itemCount={itemCount}
+          filtersActive={filtersActive}
+          viewState={viewState}
+          categories={categories}
+          providers={providers}
+          onViewStateChange={handleViewStateChange}
+          onFilterChange={handleFilterChange}
+          {...(onOrganize === undefined ? {} : { onOrganize })}
+          {...(sourceLabels === undefined ? {} : { sourceLabels })}
+        />
 
         <LibraryStatus
           isLoading={regionLoading}
@@ -369,51 +519,28 @@ export function LibraryPage({
           providerLabels={sourceLabels}
         />
 
-        {itemCount > 0 && !regionLoading && !isError ? (
-          <div ref={revealRef} className="flex flex-col gap-6">
-            {overview !== undefined ? (
-              <>
-                <ContinueReadingSection
-                  items={overview.continueReading}
-                  onResume={(chapterId) => onOpenChapter?.(chapterId)}
-                  showEmpty={!filtersActive}
-                />
-                <RecentlyUpdatedSection
-                  items={overview.recentlyUpdated}
-                  onOpenManga={onOpenManga}
-                />
-              </>
-            ) : null}
-            <BulkEditBar
-              selectionMode={selection.selectionMode}
-              selectedEntryIds={selection.selectedEntryIds}
-              visibleCount={itemCount}
-              loadedCount={items.length}
-              allVisibleSelected={selection.allVisibleSelected}
-              categories={categories}
-              onToggleSelectionMode={toggleSelectionMode}
-              onSelectAllLoaded={selection.selectAllVisible}
-              onClearSelection={clearSelection}
-              onOrganize={onOrganize ?? NOOP_ORGANIZE}
-              onMigrateSelected={migrateSelected}
-            />
-            {migrationError !== null ? (
-              <p role="alert" className="text-sm break-words text-destructive">
-                {migrationError}
-              </p>
-            ) : null}
-            <VirtualLibraryGrid
-              items={items}
-              layout={viewState.layout}
-              onOpenManga={onOpenManga}
-              selectionMode={selection.selectionMode}
-              selectedIds={selection.selectedIds}
-              onToggleSelected={selection.toggleSelected}
-              {...(sourceLabels === undefined ? {} : { sourceLabels })}
-            />
-            <LibraryPaginator loaded={items.length} total={itemCount} onLoadMore={onLoadMore} />
-          </div>
-        ) : null}
+        <LibraryCollection
+          items={items}
+          itemCount={itemCount}
+          regionLoading={regionLoading}
+          isError={isError}
+          layout={viewState.layout}
+          overview={overview}
+          filtersActive={filtersActive}
+          selection={selection}
+          categories={categories}
+          migrationError={migrationError}
+          revealRef={revealRef}
+          onOpenManga={onOpenManga}
+          {...(onOpenChapter === undefined ? {} : { onOpenChapter })}
+          {...(onCardAction === undefined ? {} : { onCardAction })}
+          onOrganize={onOrganize}
+          onToggleSelectionMode={toggleSelectionMode}
+          onClearSelection={clearSelection}
+          onMigrateSelected={migrateSelected}
+          {...(onLoadMore === undefined ? {} : { onLoadMore })}
+          {...(sourceLabels === undefined ? {} : { sourceLabels })}
+        />
       </section>
     </PageContainer>
   );

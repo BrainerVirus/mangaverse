@@ -27,9 +27,9 @@ import { useSkeletonReveal } from '@app/design-system/motion';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
-import type { ContentRating, MangaId } from '@app/shared';
+import type { ContentRating, MangaId, MangaIdentity } from '@app/shared';
 import { AlertTriangle, Search } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ProviderSessionFailure } from '../session-state.js';
 import type { SearchFilters, SearchPageData, SearchSort, SearchViewState } from '../types.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -78,6 +78,9 @@ export interface SearchPageProps {
   viewState: SearchViewState;
   onViewStateChange: (next: SearchViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  /** Library membership for result-card badges; omitted renders no badge. */
+  libraryMangaIds?: ReadonlySet<MangaId>;
   onBrowseProviders?: () => void;
   onRetry?: () => void;
 }
@@ -538,6 +541,8 @@ interface SettledSearchProps {
   readonly onSignIn: (() => void) | undefined;
   readonly onViewStateChange: (next: SearchViewState) => void;
   readonly onOpenManga: (mangaId: MangaId) => void;
+  readonly onResultAction: ((manga: MangaIdentity, action: string) => void) | undefined;
+  readonly libraryMangaIds: ReadonlySet<MangaId> | undefined;
   readonly onBrowseProviders: (() => void) | undefined;
   readonly onRetryProvider: ((providerId: string) => void) | undefined;
   readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -560,6 +565,8 @@ function SettledSearch({
   onSignIn,
   onViewStateChange,
   onOpenManga,
+  onResultAction,
+  libraryMangaIds,
   onBrowseProviders,
   onRetryProvider,
   onCopyDetails,
@@ -613,6 +620,8 @@ function SettledSearch({
         filtersActive={hasActiveFilters(filters)}
         onViewStateChange={onViewStateChange}
         onOpenManga={onOpenManga}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         onBrowseProviders={onBrowseProviders}
         onResetFilters={() => setFilters({})}
         sourceLabels={sourceLabels}
@@ -712,6 +721,78 @@ function SearchHeading({
   );
 }
 
+/** The query field (keeps at least 16rem; Save wraps below it on a phone) and its save action. */
+function SearchQueryRow({
+  query,
+  hasQuery,
+  onSaveSearch,
+  onQueryChange,
+}: {
+  readonly query: string;
+  readonly hasQuery: boolean;
+  readonly onSaveSearch: SearchPageProps['onSaveSearch'];
+  readonly onQueryChange: (query: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-64 flex-1">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          shape="pill"
+          type="search"
+          ref={focusOnMount}
+          placeholder="Search manga…"
+          aria-label="Search manga"
+          data-testid="search-input"
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          className="h-11 pl-9"
+        />
+      </div>
+      {hasQuery ? <SaveSearchDialog canSave={hasQuery} onSave={onSaveSearch} /> : null}
+    </div>
+  );
+}
+
+interface SearchSettledRegionProps extends SettledSearchProps {
+  readonly isLoading: boolean;
+  readonly isError: boolean;
+  readonly onRetry: (() => void) | undefined;
+  readonly revealRef: RefObject<HTMLDivElement | null>;
+}
+
+/** Loading, error and settled states; only a query has results to wait for. */
+function SearchSettledRegion({
+  isLoading,
+  isError,
+  onRetry,
+  revealRef,
+  ...settled
+}: SearchSettledRegionProps) {
+  return (
+    <>
+      {isLoading && settled.hasQuery ? <LoadingState type="grid" columns="browse" /> : null}
+
+      {isError ? (
+        <ErrorState
+          title="Could not load search"
+          message="Local data failed to load. Try again in a moment."
+          {...(onRetry !== undefined ? { onRetry } : {})}
+        />
+      ) : null}
+
+      {!isLoading && !isError ? (
+        <div ref={revealRef} className="flex flex-col gap-4">
+          <SettledSearch {...settled} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function SearchPage({
   data,
   isLoading,
@@ -733,16 +814,16 @@ export function SearchPage({
   viewState,
   onViewStateChange,
   onOpenManga,
+  onResultAction,
+  libraryMangaIds,
   onBrowseProviders,
   onRetry,
   onCopyDetails,
   renderCheckConnection,
   dnsSuggestion,
 }: SearchPageProps) {
-  const results = data?.results ?? [];
   const filters = viewState.filters ?? {};
   const hasQuery = viewState.query.trim().length > 0;
-  const resultCount = results.length;
   const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
 
   const {
@@ -767,30 +848,14 @@ export function SearchPage({
   return (
     <PageContainer>
       <section aria-label="Search" className="flex flex-col gap-4">
-        <SearchHeading showCount={showCount} resultCount={resultCount} />
+        <SearchHeading showCount={showCount} resultCount={data?.results.length ?? 0} />
 
-        {/* The query row: the field keeps at least 16rem, so on a phone Save search wraps
-            below it rather than squeezing the field. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-64 flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              shape="pill"
-              type="search"
-              ref={focusOnMount}
-              placeholder="Search manga…"
-              aria-label="Search manga"
-              data-testid="search-input"
-              value={viewState.query}
-              onChange={(event) => onViewStateChange({ ...viewState, query: event.target.value })}
-              className="h-11 pl-9"
-            />
-          </div>
-          {hasQuery ? <SaveSearchDialog canSave={hasQuery} onSave={onSaveSearch} /> : null}
-        </div>
+        <SearchQueryRow
+          query={viewState.query}
+          hasQuery={hasQuery}
+          onSaveSearch={onSaveSearch}
+          onQueryChange={(query) => onViewStateChange({ ...viewState, query })}
+        />
 
         <SavedSearches
           savedSearches={savedSearches}
@@ -798,40 +863,31 @@ export function SearchPage({
           onDelete={onDeleteSavedSearch}
         />
 
-        {/* Only a query has results to wait for; an empty one shows nothing to replace. */}
-        {isLoading && hasQuery ? <LoadingState type="grid" columns="browse" /> : null}
-
-        {isError ? (
-          <ErrorState
-            title="Could not load search"
-            message="Local data failed to load. Try again in a moment."
-            {...(onRetry !== undefined ? { onRetry } : {})}
-          />
-        ) : null}
-
-        {!isLoading && !isError ? (
-          <div ref={revealRef} className="flex flex-col gap-4">
-            <SettledSearch
-              providers={providers}
-              filters={filters}
-              explicitContent={explicitContent}
-              hasQuery={hasQuery}
-              pendingStatuses={pendingStatuses}
-              failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
-              sessionPrompt={sessionPrompt}
-              onSignIn={onSignIn}
-              onViewStateChange={onViewStateChange}
-              onOpenManga={onOpenManga}
-              onBrowseProviders={onBrowseProviders}
-              onRetryProvider={onRetryProvider}
-              onCopyDetails={onCopyDetails}
-              renderCheckConnection={renderCheckConnection}
-              dnsSuggestion={dnsSuggestion}
-              viewState={viewState}
-              data={data}
-            />
-          </div>
-        ) : null}
+        <SearchSettledRegion
+          isLoading={isLoading}
+          isError={isError}
+          onRetry={onRetry}
+          revealRef={revealRef}
+          providers={providers}
+          filters={filters}
+          explicitContent={explicitContent}
+          hasQuery={hasQuery}
+          pendingStatuses={pendingStatuses}
+          failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
+          sessionPrompt={sessionPrompt}
+          onSignIn={onSignIn}
+          onViewStateChange={onViewStateChange}
+          onOpenManga={onOpenManga}
+          onResultAction={onResultAction}
+          libraryMangaIds={libraryMangaIds}
+          onBrowseProviders={onBrowseProviders}
+          onRetryProvider={onRetryProvider}
+          onCopyDetails={onCopyDetails}
+          renderCheckConnection={renderCheckConnection}
+          dnsSuggestion={dnsSuggestion}
+          viewState={viewState}
+          data={data}
+        />
       </section>
     </PageContainer>
   );
@@ -1027,16 +1083,26 @@ function ResultGrid({
   pendingStatuses,
   onOpenManga,
   sourceLabels,
+  onResultAction,
+  libraryMangaIds,
 }: {
   results: SearchPageData['results'];
   pendingStatuses: readonly SearchProviderStatus[];
   onOpenManga: (mangaId: MangaId) => void;
   sourceLabels: Readonly<Record<string, string>>;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   return (
     <>
       {pendingStatuses.length > 0 ? <ProviderPending /> : null}
-      <VirtualSearchGrid results={results} onOpenManga={onOpenManga} sourceLabels={sourceLabels} />
+      <VirtualSearchGrid
+        results={results}
+        onOpenManga={onOpenManga}
+        sourceLabels={sourceLabels}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+      />
     </>
   );
 }
@@ -1049,6 +1115,8 @@ function QueryResults({
   onResetFilters,
   filtersActive,
   sourceLabels,
+  onResultAction,
+  libraryMangaIds,
 }: {
   results: SearchPageData['results'];
   pendingStatuses: readonly SearchProviderStatus[];
@@ -1057,6 +1125,8 @@ function QueryResults({
   onResetFilters: () => void;
   filtersActive: boolean;
   sourceLabels: Readonly<Record<string, string>>;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   if (results.length > 0) {
     return (
@@ -1065,6 +1135,8 @@ function QueryResults({
         pendingStatuses={pendingStatuses}
         onOpenManga={onOpenManga}
         sourceLabels={sourceLabels}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
     );
   }
@@ -1097,6 +1169,8 @@ function SearchResults({
   onBrowseProviders,
   onResetFilters,
   sourceLabels,
+  onResultAction,
+  libraryMangaIds,
 }: {
   hasQuery: boolean;
   results: SearchPageData['results'];
@@ -1109,6 +1183,8 @@ function SearchResults({
   onBrowseProviders: (() => void) | undefined;
   onResetFilters: () => void;
   sourceLabels: Readonly<Record<string, string>>;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   if (!hasQuery) {
     return recentSearches.length > 0 ? (
@@ -1132,6 +1208,8 @@ function SearchResults({
       onResetFilters={onResetFilters}
       filtersActive={filtersActive}
       sourceLabels={sourceLabels}
+      {...(onResultAction === undefined ? {} : { onResultAction })}
+      {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
     />
   );
 }

@@ -30,6 +30,8 @@ export interface VirtualLibraryGridProps {
   items: readonly LibraryItem[];
   layout: LibraryLayoutMode;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Card overflow actions; omitted leaves them inert. */
+  onCardAction?: (manga: MangaIdentity, action: string) => void;
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<LibraryEntryId>;
   onToggleSelected?: (entryId: LibraryEntryId) => void;
@@ -45,12 +47,8 @@ interface LibraryCardProps {
   selected: boolean;
   sourceLabel: string | undefined;
   onOpenManga: (mangaId: MangaId) => void;
+  onCardAction: ((manga: MangaIdentity, action: string) => void) | undefined;
   onToggleSelected: ((entryId: LibraryEntryId) => void) | undefined;
-}
-
-function cardProgress(entry: LibraryEntry): string | undefined {
-  if (entry.progressPercent === undefined) return undefined;
-  return `${Math.round(Math.min(100, Math.max(0, entry.progressPercent)))}% read`;
 }
 
 /** Cards read the entry's display fields; the entry id only keys the list. */
@@ -62,11 +60,11 @@ const LibraryCard = memo(function LibraryCard({
   selected,
   sourceLabel,
   onOpenManga,
+  onCardAction,
   onToggleSelected,
 }: LibraryCardProps) {
   const entryId = entry.id;
   const toggle = () => onToggleSelected?.(entryId);
-  const progress = cardProgress(entry);
   const checkboxId = useId();
   return (
     <div data-library-card className="relative">
@@ -87,18 +85,18 @@ const LibraryCard = memo(function LibraryCard({
         manga={manga}
         variant={variant}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
+        statusLabel={libraryStatusLabel(entry.status)}
+        {...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent })}
+        showOverflow={!selectionMode}
+        libraryItem
         // The unread badge shares the top-left corner with the selection
         // checkbox; in selection mode the checkbox owns it.
         {...(selectionMode ? {} : { unreadCount: entry.unreadCount })}
         onClick={selectionMode ? toggle : () => onOpenManga(manga.id)}
+        {...(onCardAction === undefined
+          ? {}
+          : { onAction: (action: string) => onCardAction(manga, action) })}
       />
-      <div
-        data-library-card-meta
-        className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground"
-      >
-        <span>{libraryStatusLabel(entry.status)}</span>
-        {progress !== undefined ? <span>{progress}</span> : null}
-      </div>
     </div>
   );
 });
@@ -107,6 +105,7 @@ export function VirtualLibraryGrid({
   items,
   layout,
   onOpenManga,
+  onCardAction,
   selectionMode = false,
   selectedIds,
   onToggleSelected,
@@ -173,6 +172,7 @@ export function VirtualLibraryGrid({
               selected={selectedIds?.has(entry.id) ?? false}
               sourceLabel={librarySourceLabel(manga, sourceLabels)}
               onOpenManga={onOpenManga}
+              onCardAction={onCardAction}
               onToggleSelected={onToggleSelected}
             />
           ))}
@@ -227,6 +227,7 @@ export function VirtualLibraryGrid({
                     selected={selectedIds?.has(entry.id) ?? false}
                     sourceLabel={librarySourceLabel(manga, sourceLabels)}
                     onOpenManga={onOpenManga}
+                    onCardAction={onCardAction}
                     onToggleSelected={onToggleSelected}
                   />
                 ))}

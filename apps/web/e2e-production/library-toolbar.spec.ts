@@ -271,7 +271,7 @@ test('Given a library card, When hovered, Then it never lifts or shifts', async 
 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/library');
-  const card = page.locator('[data-library-card] button').first();
+  const card = page.locator('[data-library-card] [data-manga-card] button').first();
   await expect(card).toBeVisible({ timeout: 20_000 });
 
   const identity = /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/;

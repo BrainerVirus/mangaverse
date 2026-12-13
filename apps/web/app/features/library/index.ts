@@ -35,6 +35,7 @@ export {
 } from './chapter-list.js';
 export {
   fetchLibraryItems,
+  fetchLibraryMangaIds,
   fetchLibraryPage,
   fetchLibraryTotal,
   LIBRARY_PAGE_SIZE,

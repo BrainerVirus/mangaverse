@@ -39,11 +39,19 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
 
   await page.goto('/library');
   // The recent-updates row also names the title; target the shelf card itself.
-  const card = page.locator('[data-library-card]').filter({ hasText: TITLE }).first();
-  await expect(card.getByRole('button')).toBeVisible({ timeout: 20_000 });
+  const card = page
+    .locator('[data-library-card] [data-manga-card]')
+    .filter({ hasText: TITLE })
+    .first();
+  await expect(card.getByRole('button').first()).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await expect(
-    page.locator('[data-library-card]').filter({ hasText: TITLE }).first().getByRole('button'),
+    page
+      .locator('[data-library-card] [data-manga-card]')
+      .filter({ hasText: TITLE })
+      .first()
+      .getByRole('button')
+      .first(),
   ).toBeVisible({ timeout: 20_000 });
 
   await page.goto(MANGA_PATH);

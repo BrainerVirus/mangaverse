@@ -151,7 +151,7 @@ const statusOf = (page: Page, title: string) =>
   page
     .locator('[data-library-card]')
     .filter({ hasText: title })
-    .locator('[data-library-card-meta] span')
+    .locator('[data-manga-card-status]')
     .first();
 
 /** Records every status text a card shows, so a flicker back to the old value is caught. */
@@ -165,7 +165,7 @@ async function watchStatus(page: Page, title: string): Promise<() => Promise<str
         const card = [...document.querySelectorAll('[data-library-card]')].find((node) =>
           node.textContent?.includes(watched),
         );
-        const text = card?.querySelector('[data-library-card-meta] span')?.textContent ?? '';
+        const text = card?.querySelector('[data-manga-card-status]')?.textContent ?? '';
         if (trail.at(-1) !== text) trail.push(text);
       };
       read();

@@ -85,6 +85,17 @@ export async function fetchLibraryTotal(
   return page.total;
 }
 
+/**
+ * Every manga id in the library, for membership badges on search/discover results.
+ * One local read; the library mutations invalidate it with the rest of `library`.
+ */
+export async function fetchLibraryMangaIds(
+  db: LocalDataHandle,
+): Promise<readonly LibraryEntry['mangaId'][]> {
+  const { listLibraryEntries } = await import('@/data/library-repository');
+  return (await listLibraryEntries(db)).map((entry) => entry.mangaId);
+}
+
 export async function fetchLibraryPage(
   db: LocalDataHandle,
   viewState: LibraryViewState,
