@@ -142,7 +142,21 @@ test.describe('touch targets', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto('/extensions');
-    const source = page.getByRole('link', { name: 'Source' }).first();
+    // Master-detail (proposal §3.5): the phone list row is icon, name, version,
+    // health badge and switch — no Source link. It is presented in the provider
+    // detail, reached by tapping the row, so open the detail first.
+    const row = page
+      .getByRole('navigation', { name: 'Installed providers' })
+      .getByRole('button', { name: /MangaDex/ });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.click();
+    await expect(page).toHaveURL((url) => url.pathname === '/extensions/mangadex', {
+      timeout: 30_000,
+    });
+    await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const source = page.getByRole('link', { name: 'View source' });
     await expect(source).toBeVisible({ timeout: 30_000 });
     expect(rounded((await source.boundingBox())?.height)).toBeGreaterThanOrEqual(44);
     expect(mockMangaDex.count).toBeGreaterThanOrEqual(0);
