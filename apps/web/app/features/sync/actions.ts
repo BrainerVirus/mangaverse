@@ -4,16 +4,22 @@ import {
   completeSyncSignIn,
   deleteSyncData,
   isLocalSyncHandle,
+  listSyncSessions,
   readSyncGatewayAccess,
   removeLocalSyncDataProcedure,
+  renameSyncSession,
   requestSyncSignInCode,
   restoreSyncAfterGenerationStop,
+  revokeSyncSessionByRef,
   runSyncPass,
   signOutSyncProcedure,
   type DbSyncRunOutcome,
   type SyncPendingSignIn,
   type SyncRequestCodeResult,
   type SyncServiceConfig,
+  type SyncSessionActionResult,
+  type SyncSessionInfo,
+  type SyncSessionsResult,
   type SyncSignInChoice,
   type SyncSignInResult,
   type SyncStartSignInResult,
@@ -42,6 +48,10 @@ export type RequestCodeResult = SyncRequestCodeResult;
 export type SignInChoice = SyncSignInChoice;
 
 export type SignInResult = SyncSignInResult;
+
+export type SessionInfo = SyncSessionInfo;
+export type SessionsResult = SyncSessionsResult;
+export type SessionActionResult = SyncSessionActionResult;
 
 /**
  * A host handle cannot carry a function across the port, so only the public values cross.
@@ -138,6 +148,45 @@ export async function runSyncNow(
   );
   if (outcome.kind === 'signed-out') resetGatewayAccessToken();
   return outcome;
+}
+
+/** This account's signed-in sessions, via the restricted server operations. */
+export async function readSyncSessions(db: unknown, config: SyncConfig): Promise<SessionsResult> {
+  return listSyncSessions(
+    db as Parameters<typeof listSyncSessions>[0],
+    operationConfig(db, config),
+  );
+}
+
+/** Revokes one session by opaque reference; revoking this one also signs out here. */
+export async function revokeSyncSession(
+  db: unknown,
+  config: SyncConfig,
+  sessionRef: string,
+): Promise<SessionActionResult> {
+  const result = await revokeSyncSessionByRef(
+    db as Parameters<typeof revokeSyncSessionByRef>[0],
+    operationConfig(db, config),
+    sessionRef,
+  );
+  if (result.kind === 'done') {
+    resetGatewayAccessToken();
+    notifySyncSessionChanged(false);
+  }
+  return result;
+}
+
+/** Renames this device's session label. */
+export async function renameCurrentSyncSession(
+  db: unknown,
+  config: SyncConfig,
+  label: string,
+): Promise<SessionActionResult> {
+  return renameSyncSession(
+    db as Parameters<typeof renameSyncSession>[0],
+    operationConfig(db, config),
+    label,
+  );
 }
 
 /** Deletes the server copy, clears this device's outbox and accepts the new generation. */

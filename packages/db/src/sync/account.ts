@@ -199,6 +199,18 @@ export function writeKnownAccount(db: AppDrizzleDb, account: KnownAccount, now =
   writeValue(db, KNOWN_ACCOUNT_KEY, account, now);
 }
 
+const SESSION_LABEL_KEY = 'session-device-label';
+
+/** The user-chosen name for this install's sessions (S5); display-only, never authority. */
+export function readSessionLabel(db: AppDrizzleDb): string | undefined {
+  const label = readValue<string>(db, SESSION_LABEL_KEY);
+  return typeof label === 'string' && label.length > 0 ? label : undefined;
+}
+
+export function writeSessionLabel(db: AppDrizzleDb, label: string, now = Date.now()): void {
+  writeValue(db, SESSION_LABEL_KEY, label, now);
+}
+
 /**
  * A device id that survives sign-out and account switches, so the hybrid clock has one
  * tiebreak identity per device. Falls back to the active session and then a new UUID.

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { broker } from '../../server/auth-broker.js';
 import { browserAuthStore } from '../lib/browser-data-host/auth-store.js';
 import worker from '../../server/pages-worker.js';
@@ -374,4 +374,70 @@ it('serializes two clients and fences a stale snapshot across offline logout and
   expect(await b.refresh?.(session)).toMatchObject({ ok: false, code: 'session-expired' });
   expect(calls).toEqual(['refresh', 'refresh', 'logout', 'logout']);
   expect(state).toEqual({ active: null, pending: [] });
+});
+
+describe('session revocation (S5)', () => {
+  function jwt(payload: Record<string, unknown>): string {
+    const segment = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    return `${segment({ alg: 'ES256', typ: 'JWT' })}.${segment(payload)}.sig`;
+  }
+
+  async function brokerRefresh(state: { status: string; failState?: boolean }) {
+    const access = jwt({ sub: 'user-1', session_id: 'sess-b-0002', role: 'authenticated' });
+    const response = await broker(
+      new Request(`${origin}/api/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          Origin: origin,
+          'X-MangaVerse-CSRF': '1',
+          'Content-Type': 'application/json',
+          Cookie: `__Host-mv-${slot}-1=refresh-b`,
+        },
+        body: JSON.stringify({ slot }),
+      }),
+      {
+        url: 'https://project.test',
+        anonKey: 'public',
+        fetchImpl: async (url) => {
+          const target = String(url);
+          if (target.includes('rpc/session_state')) {
+            if (state.failState === true) throw new TypeError('fetch failed');
+            return Response.json({ status: state.status, required: false });
+          }
+          if (target.includes('accounts')) return Response.json([{ generation: 1 }]);
+          return Response.json({
+            user: { id: 'user-1', email: 'a@test' },
+            access_token: access,
+            refresh_token: 'refresh-b-2',
+            expires_in: 3600,
+          });
+        },
+      },
+    );
+    return { response, body: (await response.json()) as { ok?: boolean; code?: string } };
+  }
+
+  it('refuses to issue a refreshed token for a revoked session and clears the cookie', async () => {
+    const { response, body } = await brokerRefresh({ status: 'revoked' });
+    expect(body).toMatchObject({ ok: false, code: 'session-expired' });
+    const clearing = response.headers
+      .getSetCookie()
+      .filter((header) => header.includes('Max-Age=0'));
+    expect(clearing.length).toBeGreaterThan(0);
+    expect(JSON.stringify(body)).not.toContain('sess-b-0002');
+  });
+
+  it('fails closed without clearing the cookie when session state is unreadable', async () => {
+    const { response, body } = await brokerRefresh({ status: 'active', failState: true });
+    expect(body).toMatchObject({ ok: false, code: 'server-error' });
+    const clearing = response.headers
+      .getSetCookie()
+      .filter((header) => header.includes('Max-Age=0'));
+    expect(clearing).toHaveLength(0);
+  });
+
+  it('issues the refreshed token for an active session', async () => {
+    const { body } = await brokerRefresh({ status: 'active' });
+    expect(body.ok).toBe(true);
+  });
 });

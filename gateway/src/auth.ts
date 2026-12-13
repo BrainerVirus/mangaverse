@@ -16,6 +16,16 @@
  * read for up to `ACCOUNT_CACHE_MS` (30 s); list the user in KV `disabled-users`
  * before deleting it for an immediate cut (#500, FU11).
  *
+ * Per-session revocation (S5): the positive cache is keyed by
+ * `(issuer, sub, sid)` — never by user alone — so revoking one session denies
+ * only that session within the same ≤30 s bound, and a denial is cached only
+ * for `NEGATIVE_CACHE_MS` (5 s). On a cache miss the gateway asks
+ * `sync.session_state()` with the caller's own token: a definitive `revoked`
+ * (or a missing/unregistered claim once the server cutover requires
+ * registration) is `403 session_revoked`; any verifier outage or malformed
+ * answer is `503 auth_unavailable` — never fail-open. The KV
+ * `disabled-sessions` list (`sub:sid` entries) is the emergency kill.
+ *
  * Disabled users: a banned account keeps a validly signed token until it
  * expires (the JWT layer cannot see the ban), and the anon key cannot read the
  * admin API. The owner therefore revokes within ~90 s with the KV `disabled-users`
@@ -38,11 +48,16 @@ export interface AuthDeps {
 }
 
 export type AuthOutcome =
-  | { readonly ok: true; readonly userId: string }
+  | { readonly ok: true; readonly userId: string; readonly sessionId?: string }
   | {
       readonly ok: false;
       readonly status: 401 | 403 | 502 | 503;
-      readonly error: 'unauthenticated' | 'not_invited' | 'auth_unavailable' | 'not_configured';
+      readonly error:
+        | 'unauthenticated'
+        | 'not_invited'
+        | 'session_revoked'
+        | 'auth_unavailable'
+        | 'not_configured';
       /** Internal stage for the log; never sent to the client. */
       readonly reason: string;
     };
@@ -59,6 +74,8 @@ interface JwksSnapshot {
 
 /** How long a verified token's account marker is trusted before PostgREST is asked again. */
 const ACCOUNT_CACHE_MS = 30_000;
+/** How long a denial (revoked / not invited / unregistered) is trusted before re-asking. */
+const NEGATIVE_CACHE_MS = 5_000;
 /** How long the project's JWKS is cached; Supabase rotates signing keys rarely. */
 const JWKS_CACHE_MS = 5 * 60_000;
 /** Tolerated clock difference on `nbf`; `exp` is enforced exactly. */
@@ -97,6 +114,8 @@ interface TokenHeader {
 
 interface TokenPayload {
   readonly sub?: unknown;
+  readonly session_id?: unknown;
+  readonly sid?: unknown;
   readonly exp?: unknown;
   readonly nbf?: unknown;
   readonly iss?: unknown;
@@ -133,7 +152,12 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
   // than JWKS_CACHE_MS the key is dropped and re-imported from a fresh JWKS (rotation or
   // compromise revocation takes effect within one TTL instead of the isolate's lifetime).
   const keyCache = new Map<string, { readonly key: CryptoKey; readonly at: number }>();
-  const accountCache = new Map<string, { readonly at: number; readonly invited: boolean }>();
+  // Keyed by (issuer, sub, sid): one session's admission never admits another
+  // session of the same user, and a revocation lands within ACCOUNT_CACHE_MS.
+  const accountCache = new Map<
+    string,
+    { readonly at: number; readonly decision: 'allow' | 'revoked' | 'not_invited' }
+  >();
 
   const unauthenticated = (reason: string): AuthOutcome => ({
     ok: false,
@@ -219,14 +243,108 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
     }
   }
 
-  async function isInvited(userId: string, token: string): Promise<AuthOutcome> {
-    const now = deps.now();
-    const cached = accountCache.get(userId);
-    if (cached !== undefined && now - cached.at < ACCOUNT_CACHE_MS) {
-      return cached.invited
-        ? { ok: true, userId }
-        : { ok: false, status: 403, error: 'not_invited', reason: 'account_missing_cached' };
+  function cacheDecision(
+    key: string,
+    now: number,
+    decision: 'allow' | 'revoked' | 'not_invited',
+  ): void {
+    accountCache.set(key, { at: now, decision });
+    if (accountCache.size > 10_000) {
+      for (const entry of accountCache.keys()) {
+        if (accountCache.size <= 5_000) break;
+        accountCache.delete(entry);
+      }
     }
+  }
+
+  async function authorizeSession(
+    userId: string,
+    sessionId: string | undefined,
+    token: string,
+  ): Promise<AuthOutcome> {
+    const now = deps.now();
+    const key = `${issuer}|${userId}|${sessionId ?? ''}`;
+    const allowed: AuthOutcome =
+      sessionId === undefined ? { ok: true, userId } : { ok: true, userId, sessionId };
+    const cached = accountCache.get(key);
+    if (cached !== undefined) {
+      const ttl = cached.decision === 'allow' ? ACCOUNT_CACHE_MS : NEGATIVE_CACHE_MS;
+      if (now - cached.at < ttl) {
+        if (cached.decision === 'allow') return allowed;
+        return cached.decision === 'revoked'
+          ? { ok: false, status: 403, error: 'session_revoked', reason: 'session_revoked_cached' }
+          : { ok: false, status: 403, error: 'not_invited', reason: 'account_missing_cached' };
+      }
+    }
+
+    // Session state first: definitive revocation (and post-cutover
+    // registration) is decided server-side from the verified claims this
+    // token carries. Any failure to obtain that answer refuses closed.
+    let stateResponse: Response;
+    try {
+      stateResponse = await deps.fetchImpl(`${base}/rest/v1/rpc/session_state`, {
+        method: 'POST',
+        headers: {
+          apikey: anonKey,
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'accept-profile': 'sync',
+          // PostgREST selects the schema for a POST RPC from Content-Profile;
+          // without it the call lands in `public` and 404s (PGRST202).
+          'content-profile': 'sync',
+        },
+        body: '{}',
+      });
+    } catch {
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'session_state_fetch' };
+    }
+    if (stateResponse.status === 401 || stateResponse.status === 403) {
+      accountCache.delete(key);
+      return unauthenticated('supabase_rejected');
+    }
+    if (!stateResponse.ok) {
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'session_state_status' };
+    }
+    let stateBody: unknown;
+    try {
+      stateBody = await stateResponse.json();
+    } catch {
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'session_state_body' };
+    }
+    const status =
+      stateBody !== null && typeof stateBody === 'object' && 'status' in stateBody
+        ? (stateBody as { status?: unknown }).status
+        : undefined;
+    const required =
+      stateBody !== null && typeof stateBody === 'object' && 'required' in stateBody
+        ? (stateBody as { required?: unknown }).required === true
+        : false;
+    if (status === 'revoked') {
+      cacheDecision(key, now, 'revoked');
+      return { ok: false, status: 403, error: 'session_revoked', reason: 'session_revoked' };
+    }
+    if (status === 'no_account' || status === 'denied') {
+      cacheDecision(key, now, 'not_invited');
+      return { ok: false, status: 403, error: 'not_invited', reason: 'account_missing' };
+    }
+    const sessionKnown =
+      status === 'active' ||
+      status === 'unregistered_compat' ||
+      status === 'unregistered' ||
+      status === 'missing_claim';
+    if (!sessionKnown) {
+      return { ok: false, status: 503, error: 'auth_unavailable', reason: 'session_state_shape' };
+    }
+    if (required && status !== 'active') {
+      cacheDecision(key, now, 'revoked');
+      return {
+        ok: false,
+        status: 403,
+        error: 'session_revoked',
+        reason: 'session_not_registered',
+      };
+    }
+
     let response: Response;
     try {
       response = await deps.fetchImpl(`${base}/rest/v1/accounts?select=user_id&limit=1`, {
@@ -241,7 +359,7 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
     }
     if (response.status === 401 || response.status === 403) {
       // PostgREST refused the token (bad signature or expired); it never checks the user.
-      accountCache.delete(userId);
+      accountCache.delete(key);
       return unauthenticated('supabase_rejected');
     }
     if (!response.ok) {
@@ -254,15 +372,9 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
       return { ok: false, status: 503, error: 'auth_unavailable', reason: 'account_body' };
     }
     const invited = Array.isArray(rows) && rows.length > 0;
-    accountCache.set(userId, { at: now, invited });
-    if (accountCache.size > 10_000) {
-      for (const key of accountCache.keys()) {
-        if (accountCache.size <= 5_000) break;
-        accountCache.delete(key);
-      }
-    }
+    cacheDecision(key, now, invited ? 'allow' : 'not_invited');
     return invited
-      ? { ok: true, userId }
+      ? allowed
       : { ok: false, status: 403, error: 'not_invited', reason: 'account_missing' };
   }
 
@@ -312,7 +424,13 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
     }
     if (!valid) return unauthenticated('signature');
 
-    return isInvited(payload.sub, token);
+    const sessionId =
+      typeof payload.session_id === 'string' && payload.session_id.length > 0
+        ? payload.session_id
+        : typeof payload.sid === 'string' && payload.sid.length > 0
+          ? payload.sid
+          : undefined;
+    return authorizeSession(payload.sub, sessionId, token);
   }
 
   return { verify };

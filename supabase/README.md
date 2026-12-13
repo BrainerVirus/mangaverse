@@ -68,19 +68,57 @@ account columns, but not on `generation`, and `sync.delete_my_data()` is its onl
 
 ## RPCs
 
-| Signature                                           | Access              | Behavior                                                                                                                                            |
-| --------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sync.pull(p_cursor bigint, p_limit int)`           | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                                                    |
-| `sync.push(p_records jsonb, p_generation bigint)`   | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`; a batch over 8 MiB is rejected with `SG002`. |
-| `sync.delete_my_data()`                             | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. Security definer; the only generation writer. |
-| `sync.redeem_invite(p_code text)`                   | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                                          |
-| `sync.mint_invite(p_created_by uuid, p_expires_in)` | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                                             |
-| `sync.purge_tombstones(p_retention interval)`       | service role / psql | Deletes tombstones older than 180 days (default).                                                                                                   |
+| Signature                                                 | Access              | Behavior                                                                                                                                                                                         |
+| --------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sync.pull(p_cursor bigint, p_limit int)`                 | authenticated       | Returns `{ cursor, has_more, records, setting_fields }` for the caller, ordered by `server_seq`.                                                                                                 |
+| `sync.push(p_records jsonb, p_generation bigint)`         | authenticated       | Merges by `(hlc, device_id)` at the caller's current generation; returns `{ accepted, rejected, server_time }`. Older HLCs are rejected as `stale`; a batch over 8 MiB is rejected with `SG002`. |
+| `sync.delete_my_data()`                                   | authenticated       | Deletes the caller’s rows and devices, increments `generation`, returns `{ generation }`. Security definer; the only generation writer.                                                          |
+| `sync.redeem_invite(p_code text)`                         | authenticated       | Dormant. Validates hash, expiry and one use; creates `sync.accounts`; returns `{ invite_id, generation }`.                                                                                       |
+| `sync.mint_invite(p_created_by uuid, p_expires_in)`       | service role / psql | Dormant. Returns a plaintext invite code once and stores only its hash.                                                                                                                          |
+| `sync.purge_tombstones(p_retention interval)`             | service role / psql | Deletes tombstones older than 180 days (default).                                                                                                                                                |
+| `sync.register_session(p_device_id, p_label, p_platform)` | authenticated       | Registers/heartbeats the caller's verified session bound to one device. Checks marker + revocation deny-list even at registration.                                                               |
+| `sync.list_sessions()`                                    | authenticated       | Lists only the caller's sessions (bounded label/platform/last-seen/status, opaque `session_ref`). A revoked caller is refused.                                                                   |
+| `sync.revoke_session(p_session_id text)`                  | authenticated       | Revokes one of the caller's sessions by opaque reference; writes immutable history with server time. Idempotent.                                                                                 |
+| `sync.session_state()`                                    | authenticated       | `{ status, required }` for the caller's own verified session — the broker/gateway read. Revoked is definitive; outages must fail closed.                                                         |
+| `sync.set_session_access_required(p_required)`            | service role        | Flips the S5 cutover flag (see below).                                                                                                                                                           |
+| `sync.purge_revoked_sessions(p_before)`                   | service role        | Only way revocation history dies; refuses a cutoff inside the 30-day retention floor.                                                                                                            |
 
 `pull`/`push` are security invoker, so RLS and the explicit `auth.uid()` checks both
 apply. `delete_my_data`, `redeem_invite` and the owner helpers are security definer with
 `set search_path = ''` and their own authorization checks; `delete_my_data` runs as the
 owner because `generation` is not a client-updatable column.
+
+### Per-session access (S5) and the cutover
+
+`sync.session_access` binds a verified `(user_id, session_id)` — derived from the JWT
+claims `auth.uid()` + `auth.jwt()->>'session_id'` (`sid` accepted as the same signed
+claim), never from parameters or a client-supplied device id — to one `device_id`.
+`sync.session_revocations` is immutable append-only history (a trigger refuses
+UPDATE/DELETE outside the retention purge) kept apart from `sync.devices` and sync
+rows, so `delete_my_data`, marker disable/re-enable and device cleanup cannot
+resurrect a revoked session. Neither table grants the client any DML; there are no
+direct-access policies. Every privileged surface checks the session: the RLS policies
+on accounts/devices/records/setting_fields (plus device binding on writes), `pull`,
+`push`, `delete_my_data`, `redeem_invite`, the refresh broker/desktop vault seam
+(`refreshAuthSession` refuses a revoked refreshed token and fails closed on an
+unreadable state), and the gateway (positive cache keyed by `(issuer, sub, sid)`,
+≤30 s positive / 5 s negative, `503` on verifier outage, KV `disabled-sessions`
+emergency kill).
+
+Revoking means: that session — old JWT or refreshed JWT with the same session id —
+is blocked from MangaVerse services. It does not wipe downloads, revoke the email
+inbox, or delete the Supabase Auth session; this schema never edits `auth.*`.
+
+Cutover runs in two phases. The migration ships in the registration phase
+(`sync.session_cutover.required = false`): revoked registered sessions are denied,
+while claimless/unregistered sessions are tolerated so stale clients keep working.
+Verify hosted JWTs actually carry a stable `session_id` across refresh first — without
+it, keep the flag off and use account-marker disable as the coarse control; never
+substitute a client-supplied id. Once clients register on sign-in/sync, flip with
+`select sync.set_session_access_required(true);` (service role): missing or
+unregistered claims are then refused everywhere privileged, and stale clients must
+upgrade or sign in again (a fresh OTP registers a new session). Flip back with
+`false` to roll back to the registration phase.
 
 ### Push input
 

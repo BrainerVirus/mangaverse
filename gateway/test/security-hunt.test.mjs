@@ -285,6 +285,8 @@ test("GW-JWT-27 a signing key removed from the JWKS stops verifying after the TT
       jwksFetches += 1;
       return new Response(JSON.stringify({ keys: jwks }));
     }
+    if (url.includes("/rest/v1/rpc/session_state"))
+      return new Response(JSON.stringify({ status: "active", required: false }));
     if (url.includes("/rest/v1/accounts"))
       return new Response(JSON.stringify([{ user_id: USER_ID }]));
     return new Response("ok");
