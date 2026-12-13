@@ -1,30 +1,13 @@
-/**
- * Content-column widths (not the viewport). Covers go to three columns at 600px, so a 768px tablet
- * (about 637px of content beside the 72px rail) shows three; `CONTENT_GRID_CLASSES` matches.
- */
-const BREAKPOINTS = {
-  cover3: 600,
-  md: 768,
-  lg: 1024,
-  xl: 1280,
-} as const;
+import { getBrowseGridColumnCount } from '@app/design-system';
 
+/**
+ * Content-column widths (not the viewport). The named browse role applies 148px phone or 168px
+ * tablet/desktop minimum tracks in both the search virtualizer and design-system CSS.
+ */
 const GRID_GAP = 16;
 
-export function getSearchColumnCount(width: number): number {
-  if (width >= BREAKPOINTS.xl) {
-    return 6;
-  }
-  if (width >= BREAKPOINTS.lg) {
-    return 5;
-  }
-  if (width >= BREAKPOINTS.md) {
-    return 4;
-  }
-  if (width >= BREAKPOINTS.cover3) {
-    return 3;
-  }
-  return 2;
+export function getSearchColumnCount(width: number, tabletOrDesktop = true): number {
+  return getBrowseGridColumnCount(width, tabletOrDesktop);
 }
 
 export function getSearchRowGap(): number {

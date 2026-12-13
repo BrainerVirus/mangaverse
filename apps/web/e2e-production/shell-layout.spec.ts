@@ -179,6 +179,120 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 
+test('Given responsive grids, Then the named-role track formula matches skeleton and final geometry', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedLibrary(page, 8);
+  const measurements: Array<{
+    width: number;
+    surface: string;
+    expected: number;
+    loaded: number;
+    roleGeometry?: {
+      browse: number;
+      browseSkeleton: number;
+      related: number;
+      relatedSkeleton: number;
+    };
+  }> = [];
+
+  for (const width of [390, 768, 1024, 1280] as const) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/library');
+    const libraryGrid = page.locator('section[aria-label="Library titles"]');
+    await expect(libraryGrid.locator('[data-library-card]').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    const libraryLoaded = await gridColumns(page, 'section[aria-label="Library titles"]');
+    const libraryExpected = await libraryGrid.evaluate((element) => {
+      const min = window.innerWidth >= 600 ? 168 : 148;
+      return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
+    });
+    expect(libraryLoaded).toBe(libraryExpected);
+    const roleGeometry = await libraryGrid.evaluate((element) => {
+      const fixture = document.createElement('div');
+      fixture.style.containerType = 'inline-size';
+      fixture.style.width = `${element.clientWidth}px`;
+      fixture.style.position = 'fixed';
+      fixture.style.visibility = 'hidden';
+      document.body.append(fixture);
+      const tracks = (classes: string) => {
+        const grid = document.createElement('div');
+        grid.className = `grid gap-4 ${classes}`;
+        for (let index = 0; index < 16; index += 1) grid.append(document.createElement('i'));
+        fixture.append(grid);
+        const columns = getComputedStyle(grid)
+          .gridTemplateColumns.split(' ')
+          .filter(Boolean).length;
+        grid.remove();
+        return columns;
+      };
+      const result = {
+        browseLoaded: tracks('cover-grid-browse'),
+        browseSkeleton: tracks('cover-grid-browse cover-grid-browse-skeleton'),
+        relatedLoaded: tracks('cover-grid-related'),
+        relatedSkeleton: tracks('cover-grid-related cover-grid-related-skeleton'),
+      };
+      fixture.remove();
+      return result;
+    });
+    expect(roleGeometry.browseSkeleton).toBe(roleGeometry.browseLoaded);
+    expect(roleGeometry.relatedSkeleton).toBe(roleGeometry.relatedLoaded);
+    expect(roleGeometry.relatedLoaded).toBeLessThanOrEqual(6);
+    measurements.push({
+      width,
+      surface: 'skeleton/final role tracks',
+      expected: roleGeometry.browseLoaded,
+      loaded: roleGeometry.browseLoaded,
+      roleGeometry: {
+        browse: roleGeometry.browseLoaded,
+        browseSkeleton: roleGeometry.browseSkeleton,
+        related: roleGeometry.relatedLoaded,
+        relatedSkeleton: roleGeometry.relatedSkeleton,
+      },
+    });
+    measurements.push({
+      width,
+      surface: 'Library',
+      expected: libraryExpected,
+      loaded: libraryLoaded,
+    });
+
+    await page.goto('/search');
+    const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+    await expect(searchbox).toBeVisible({ timeout: 30_000 });
+    let loadedSearchGrid = false;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await searchbox.fill('berserk');
+      try {
+        await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 6_000 });
+        loadedSearchGrid = true;
+        break;
+      } catch {
+        await searchbox.fill('');
+      }
+    }
+    expect(loadedSearchGrid).toBe(true);
+    const searchGrid = page.getByTestId('search-results-grid');
+    await expect(searchGrid.locator('button').first()).toBeVisible({ timeout: 30_000 });
+    const searchLoaded = await gridColumns(page, '[data-testid="search-results-grid"]');
+    const searchExpected = await searchGrid.evaluate((element) => {
+      const min = window.innerWidth >= 600 ? 168 : 148;
+      return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
+    });
+    expect(searchLoaded).toBe(searchExpected);
+    measurements.push({ width, surface: 'Search', expected: searchExpected, loaded: searchLoaded });
+  }
+
+  test
+    .info()
+    .annotations.push({ type: 'grid-geometry', description: JSON.stringify(measurements) });
+  expect(mockMangaDex.count).toBeGreaterThan(0);
+});
+
 test('Given the detail page at 390px, Then the title and description use the full content width', async ({
   page,
   quickOnboarding,
@@ -384,7 +498,7 @@ async function gridColumns(page: Page, selector: string): Promise<number> {
     });
 }
 
-test('Given a 768px tablet, Then the Library, Search and Discover cover grids show three columns', async ({
+test('Given a 768px tablet, Then the Library, Search and Discover cover grids use the tablet role', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -416,18 +530,20 @@ test('Given a 768px tablet, Then the Library, Search and Discover cover grids sh
 
   // Discover's rows (or their placeholders) use the same container-width grid classes.
   await page.goto('/discover');
-  const discoverGrid = page.locator(
-    '[data-testid^="discover-section-"].grid, main .\\@container > .grid',
-  );
+  const discoverGrid = page.locator('[data-testid^="discover-section-"].cover-grid-browse');
   await expect(discoverGrid.first()).toBeVisible({ timeout: 30_000 });
   const discover = await discoverGrid.first().evaluate((element) => ({
     columns: getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length,
     width: element.clientWidth,
   }));
-  expect(discover.columns).toBe(3);
+  const expectedDiscoverColumns = await discoverGrid.first().evaluate((element) => {
+    const min = window.innerWidth >= 600 ? 168 : 148;
+    return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
+  });
+  expect(discover.columns).toBe(expectedDiscoverColumns);
   test.info().annotations.push({
     type: 'grid-768',
-    description: `library ${libraryWidth}px wide, discover ${discover.width}px wide: 3 columns each`,
+    description: `library ${libraryWidth}px wide, discover ${discover.width}px wide: ${discover.columns} columns each`,
   });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

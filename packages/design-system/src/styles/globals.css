@@ -136,6 +136,193 @@
   --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
+/* UX W2.2: cover columns are named roles, measured from their content container. The same
+   thresholds control tracks and placeholder cells, so pending and loaded states cannot disagree.
+   Phone tracks use 148px covers; tablet/desktop tracks use 168px covers (DESIGN.md §6). */
+@layer utilities {
+  .cover-grid-browse,
+  .cover-grid-related {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  .cover-grid-browse-skeleton > :nth-child(n + 3),
+  .cover-grid-related-skeleton > :nth-child(n + 3),
+  .cover-grid-browse-row > :nth-child(n + 2) {
+    display: none;
+  }
+
+  @container (min-width: 312px) {
+    .cover-grid-browse,
+    .cover-grid-related {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 3):nth-child(-n + 4),
+    .cover-grid-related-skeleton > :nth-child(n + 3):nth-child(-n + 4),
+    .cover-grid-browse-row > :nth-child(n + 2):nth-child(-n + 2) {
+      display: block;
+    }
+  }
+  @container (min-width: 476px) {
+    .cover-grid-browse,
+    .cover-grid-related {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 5):nth-child(-n + 6),
+    .cover-grid-related-skeleton > :nth-child(n + 5):nth-child(-n + 6),
+    .cover-grid-browse-row > :nth-child(n + 3):nth-child(-n + 3) {
+      display: block;
+    }
+  }
+  @container (min-width: 640px) {
+    .cover-grid-browse,
+    .cover-grid-related {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 7):nth-child(-n + 8),
+    .cover-grid-related-skeleton > :nth-child(n + 7):nth-child(-n + 8),
+    .cover-grid-browse-row > :nth-child(n + 4):nth-child(-n + 4) {
+      display: block;
+    }
+  }
+  @container (min-width: 804px) {
+    .cover-grid-browse,
+    .cover-grid-related {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 9):nth-child(-n + 10),
+    .cover-grid-related-skeleton > :nth-child(n + 9):nth-child(-n + 10),
+    .cover-grid-browse-row > :nth-child(n + 5):nth-child(-n + 5) {
+      display: block;
+    }
+  }
+  @container (min-width: 968px) {
+    .cover-grid-browse,
+    .cover-grid-related {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 11):nth-child(-n + 12),
+    .cover-grid-related-skeleton > :nth-child(n + 11):nth-child(-n + 12),
+    .cover-grid-browse-row > :nth-child(n + 6):nth-child(-n + 6) {
+      display: block;
+    }
+  }
+  @container (min-width: 1132px) {
+    .cover-grid-browse {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
+    .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
+      display: block;
+    }
+  }
+  @container (min-width: 1296px) {
+    .cover-grid-browse {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16) {
+      display: block;
+    }
+  }
+
+  @media (min-width: 600px) {
+    .cover-grid-browse,
+    .cover-grid-related {
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+    .cover-grid-browse-skeleton > :nth-child(n + 3),
+    .cover-grid-related-skeleton > :nth-child(n + 3),
+    .cover-grid-browse-row > :nth-child(n + 2) {
+      display: none;
+    }
+    @container (min-width: 352px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 3):nth-child(-n + 4),
+      .cover-grid-related-skeleton > :nth-child(n + 3):nth-child(-n + 4),
+      .cover-grid-browse-row > :nth-child(n + 2):nth-child(-n + 2) {
+        display: block;
+      }
+    }
+    @container (min-width: 536px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 5):nth-child(-n + 6),
+      .cover-grid-related-skeleton > :nth-child(n + 5):nth-child(-n + 6),
+      .cover-grid-browse-row > :nth-child(n + 3):nth-child(-n + 3) {
+        display: block;
+      }
+    }
+    @container (min-width: 720px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 7):nth-child(-n + 8),
+      .cover-grid-related-skeleton > :nth-child(n + 7):nth-child(-n + 8),
+      .cover-grid-browse-row > :nth-child(n + 4):nth-child(-n + 4) {
+        display: block;
+      }
+    }
+    @container (min-width: 904px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 9):nth-child(-n + 10),
+      .cover-grid-related-skeleton > :nth-child(n + 9):nth-child(-n + 10),
+      .cover-grid-browse-row > :nth-child(n + 5):nth-child(-n + 5) {
+        display: block;
+      }
+    }
+    @container (min-width: 1088px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 11):nth-child(-n + 12),
+      .cover-grid-related-skeleton > :nth-child(n + 11):nth-child(-n + 12),
+      .cover-grid-browse-row > :nth-child(n + 6):nth-child(-n + 6) {
+        display: block;
+      }
+    }
+    @container (min-width: 1272px) {
+      .cover-grid-browse {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
+      .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
+        display: block;
+      }
+    }
+    @container (min-width: 1456px) {
+      .cover-grid-browse {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+      .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16) {
+        display: block;
+      }
+    }
+  }
+
+  /* Related role never grows past the six-cover ceiling at larger desktop widths. */
+  @container (min-width: 1132px) {
+    .cover-grid-related {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 600px) {
+    @container (min-width: 1088px) {
+      .cover-grid-related {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+    }
+  }
+}
+
 :root,
 .light {
   /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme

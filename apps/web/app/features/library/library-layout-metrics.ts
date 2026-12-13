@@ -1,24 +1,25 @@
 import type { LibraryLayoutMode } from '@app/shared';
+import { getBrowseGridColumnCount } from '@app/design-system';
 
 /**
- * Content-column widths (not the viewport). Covers go to three columns at 600px, so a 768px tablet
- * (about 637px of content beside the 72px rail) shows three; `CONTENT_GRID_CLASSES` matches.
+ * Content-column widths (not the viewport). The named browse role applies 148px phone or 168px
+ * tablet/desktop minimum tracks in both the library virtualizer and design-system CSS.
  */
 const BREAKPOINTS = {
-  cover3: 600,
   sm: 640,
-  md: 768,
-  lg: 1024,
-  xl: 1280,
 } as const;
 
-export function getColumnCount(layout: LibraryLayoutMode, width: number): number {
+export function getColumnCount(
+  layout: LibraryLayoutMode,
+  width: number,
+  tabletOrDesktop = true,
+): number {
   if (layout === 'list') {
     return 1;
   }
 
   if (layout === 'compact') {
-    if (width >= BREAKPOINTS.lg) {
+    if (width >= 1024) {
       return 3;
     }
     if (width >= BREAKPOINTS.sm) {
@@ -27,19 +28,7 @@ export function getColumnCount(layout: LibraryLayoutMode, width: number): number
     return 1;
   }
 
-  if (width >= BREAKPOINTS.xl) {
-    return 6;
-  }
-  if (width >= BREAKPOINTS.lg) {
-    return 5;
-  }
-  if (width >= BREAKPOINTS.md) {
-    return 4;
-  }
-  if (width >= BREAKPOINTS.cover3) {
-    return 3;
-  }
-  return 2;
+  return getBrowseGridColumnCount(width, tabletOrDesktop);
 }
 
 export function getRowGap(layout: LibraryLayoutMode): number {
@@ -63,7 +52,8 @@ export function estimateGridRowHeight(
   }
 
   const itemWidth = (containerWidth - gap * (columnCount - 1)) / columnCount;
-  return Math.ceil(itemWidth * (4 / 3));
+  // Grid-mode library cards have the 3:4 cover plus the 16px status line and 4px top gap.
+  return Math.ceil(itemWidth * (4 / 3) + 20);
 }
 
 function estimateListRowHeight(): number {
@@ -71,7 +61,9 @@ function estimateListRowHeight(): number {
 }
 
 function estimateCompactRowHeight(): number {
-  return 72;
+  // Measured compact card: 80px content (64px cover + 16px padding), 2px card edge,
+  // 4px status gap and a 16px status line. Ceiling prevents the first scroll settle gap.
+  return 102;
 }
 
 export function estimateRowHeight(

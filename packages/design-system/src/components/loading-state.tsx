@@ -2,8 +2,14 @@ import { useId } from 'react';
 import { StateFrame } from './state-frame.js';
 import { Skeleton } from './ui/skeleton.js';
 import { Card, CardContent, CardHeader } from './ui/card.js';
-import { CONTENT_GRID_CLASSES, contentRowCellClass, VIEWPORT_4_CLASSES } from './loading-grid.js';
-const COLUMN_CLASSES = CONTENT_GRID_CLASSES;
+import {
+  BROWSE_GRID_CLASSES,
+  BROWSE_ROW_GRID_CLASSES,
+  BROWSE_SKELETON_GRID_CLASSES,
+  RELATED_GRID_CLASSES,
+  RELATED_SKELETON_GRID_CLASSES,
+  coverGridRowCellClass,
+} from './loading-grid.js';
 
 type LoadingStateType = 'grid' | 'list' | 'detail' | 'sections';
 
@@ -11,12 +17,11 @@ export interface LoadingStateProps {
   type: LoadingStateType;
   count?: number;
   /**
-   * `grid` only, with `count`: the columns of the grid that replaces the placeholder. `content`
-   * follows the content column's width (the library and search grids); `row` is one row of that
-   * same grid (the discover rows: as many covers as the columns); `viewport-4` follows the
-   * viewport, as the related-titles CSS grid does.
+   * `grid` only, with `count`: the columns of the grid that replaces the placeholder. `browse`
+   * follows the browse cover role; `related` follows the related role; `row` is one
+   * browse-role row (Discover).
    */
-  columns?: 'content' | 'row' | 'viewport-4';
+  columns?: 'browse' | 'related' | 'row';
   /** `grid` only: reserve the one-line caption a library card carries under its cover. */
   caption?: boolean;
   /** `sections` only: placeholder rows inside each card. */
@@ -24,24 +29,8 @@ export interface LoadingStateProps {
 }
 
 /**
- * Two complete rows at every column count: a cell is shown only from the width at which the
- * second row still needs it (2 columns: 4 cells ... 6 columns: 12 cells).
+ * Placeholder counts align to two rows at the widest supported browse-role column count.
  */
-const CELL_VISIBILITY = [
-  '',
-  '',
-  '',
-  '',
-  'hidden @min-[600px]:block',
-  'hidden @min-[600px]:block',
-  'hidden @min-[768px]:block',
-  'hidden @min-[768px]:block',
-  'hidden @min-[1024px]:block',
-  'hidden @min-[1024px]:block',
-  'hidden @min-[1280px]:block',
-  'hidden @min-[1280px]:block',
-] as const;
-
 function DetailSkeleton() {
   return (
     <div className="flex flex-col gap-6 md:flex-row">
@@ -87,21 +76,28 @@ function GridSkeleton({
   baseId,
 }: {
   count: number | undefined;
-  columns: 'content' | 'row' | 'viewport-4';
+  columns: 'browse' | 'related' | 'row';
   caption: boolean;
   baseId: string;
 }) {
   const explicit = count !== undefined && count > 0;
-  const cells = explicit ? count : CELL_VISIBILITY.length;
-  const gridClass = explicit && columns === 'viewport-4' ? VIEWPORT_4_CLASSES : COLUMN_CLASSES;
-  const cellClass = (i: number): string | undefined => {
-    if (!explicit) return CELL_VISIBILITY[i];
-    return columns === 'row' ? contentRowCellClass(i) : undefined;
-  };
+  const cells = explicit ? count : 16;
+  const role = columns === 'related' ? 'related' : 'browse';
+  const gridClass = explicit
+    ? columns === 'row'
+      ? BROWSE_ROW_GRID_CLASSES
+      : role === 'related'
+        ? RELATED_GRID_CLASSES
+        : BROWSE_GRID_CLASSES
+    : role === 'related'
+      ? RELATED_SKELETON_GRID_CLASSES
+      : BROWSE_SKELETON_GRID_CLASSES;
+  const cellClass = (): string | undefined =>
+    columns === 'row' ? coverGridRowCellClass() : undefined;
   return (
     <div className={gridClass}>
       {Array.from({ length: cells }).map((_, i) => {
-        const className = cellClass(i);
+        const className = cellClass();
         return (
           <GridCell
             key={`${baseId}-${i}`}
@@ -160,7 +156,7 @@ function SectionsSkeleton({
 export function LoadingState({
   type,
   count,
-  columns = 'content',
+  columns = 'browse',
   caption = false,
   rows = 2,
 }: LoadingStateProps) {

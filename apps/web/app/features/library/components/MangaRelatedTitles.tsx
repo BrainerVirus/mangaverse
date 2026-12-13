@@ -1,8 +1,6 @@
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
-import { EmptyNote, ErrorState, LoadingState } from '@app/design-system';
+import { EmptyNote, ErrorState, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
-
-const RELATED_GRID_CLASSES = 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4';
 
 export interface MangaRelatedTitlesProps {
   readonly heading: string;
@@ -26,7 +24,7 @@ export function MangaRelatedTitles({
       <h2 className="type-heading">{heading}</h2>
 
       {isLoading ? (
-        <LoadingState type="grid" count={4} columns="viewport-4" />
+        <LoadingState type="grid" count={4} columns="related" />
       ) : error !== undefined ? (
         <ErrorState
           title={`Could not load ${heading.toLowerCase()}`}
@@ -36,10 +34,12 @@ export function MangaRelatedTitles({
       ) : items === undefined ? null : items.length === 0 ? (
         <EmptyNote>No {heading.toLowerCase()} from this provider.</EmptyNote>
       ) : (
-        <div className={RELATED_GRID_CLASSES}>
-          {items.map((manga) => (
-            <CachedMangaCard key={manga.id} manga={manga} onClick={() => onOpenManga(manga.id)} />
-          ))}
+        <div className="@container w-full">
+          <div className={RELATED_GRID_CLASSES}>
+            {items.map((manga) => (
+              <CachedMangaCard key={manga.id} manga={manga} onClick={() => onOpenManga(manga.id)} />
+            ))}
+          </div>
         </div>
       )}
     </section>

@@ -7,14 +7,11 @@ import {
 } from './search-layout-metrics.js';
 
 describe('search layout metrics', () => {
-  it('derives responsive column counts for search grids', () => {
-    expect(getSearchColumnCount(400)).toBe(2);
-    expect(getSearchColumnCount(599)).toBe(2);
-    expect(getSearchColumnCount(637)).toBe(3);
-    expect(getSearchColumnCount(700)).toBe(3);
-    expect(getSearchColumnCount(900)).toBe(4);
-    expect(getSearchColumnCount(1100)).toBe(5);
-    expect(getSearchColumnCount(1400)).toBe(6);
+  it('derives browse columns from content width and the named cover-width role', () => {
+    expect(getSearchColumnCount(390, false)).toBe(2);
+    expect(getSearchColumnCount(768, true)).toBe(4);
+    expect(getSearchColumnCount(1000, true)).toBe(5);
+    expect(getSearchColumnCount(1600, true)).toBe(8);
   });
 
   it('computes row counts from item totals', () => {
@@ -26,6 +23,7 @@ describe('search layout metrics', () => {
 
   it('estimates row height from container width', () => {
     const height = estimateSearchRowHeight(1200, 6, 16);
-    expect(height).toBeGreaterThan(0);
+    const itemWidth = (1200 - 16 * 5) / 6;
+    expect(height).toBe(Math.ceil(itemWidth * (4 / 3)));
   });
 });

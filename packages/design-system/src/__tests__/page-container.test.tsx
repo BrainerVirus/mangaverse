@@ -7,15 +7,33 @@ describe('PageContainer', () => {
     const { container } = render(<PageContainer>content</PageContainer>);
     const frame = container.firstElementChild as HTMLElement;
     expect(frame).toHaveAttribute('data-page-container', 'wide');
-    expect(frame).toHaveClass('max-w-400', 'px-6', 'py-6', 'lg:px-8', 'lg:py-8');
+    // DESIGN.md §4/§6: gutters follow the 600/1100 screen classes, not Tailwind's lg edge.
+    expect(frame).toHaveClass(
+      'max-w-400',
+      'px-4',
+      'py-4',
+      'tablet:px-6',
+      'tablet:py-6',
+      'desktop:px-8',
+      'desktop:py-8',
+    );
     expect(frame).not.toHaveClass('mx-auto');
   });
 
   it('narrows the read variant to 768px, left-aligned, so titles share one left edge', () => {
     const { container } = render(<PageContainer variant="read">content</PageContainer>);
     const frame = container.firstElementChild as HTMLElement;
-    expect(frame).toHaveClass('max-w-3xl', 'px-6', 'lg:px-8');
+    expect(frame).toHaveClass('max-w-3xl', 'px-4', 'tablet:px-6', 'desktop:px-8');
     expect(frame).not.toHaveClass('mx-auto');
+  });
+
+  it('centers a read column only when requested', () => {
+    const { container } = render(
+      <PageContainer variant="read" align="center">
+        content
+      </PageContainer>,
+    );
+    expect(container.firstElementChild).toHaveClass('max-w-3xl', 'mx-auto');
   });
 
   it('lets a caller narrow the column further', () => {

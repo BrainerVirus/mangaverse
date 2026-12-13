@@ -98,7 +98,7 @@ function RowSkeleton({ layout }: { readonly layout: 'list' | 'compact' }) {
 }
 
 function TitlesSkeleton({ layout }: { readonly layout: LibraryLayoutMode }) {
-  if (layout === 'grid') return <LoadingState type="grid" caption />;
+  if (layout === 'grid') return <LoadingState type="grid" caption columns="browse" />;
   if (layout === 'list') {
     return (
       <div className="flex flex-col gap-3">
