@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
+import { EyeOff, ShieldAlert } from 'lucide-react';
 import { expect, within } from 'storybook/test';
 import { Badge } from '../src/index.js';
 import { keysOf } from './keys-of.js';
 
+/** The stamp variants drive the controls; `caution` (glyph required by type) has its own stories. */
+type StampBadgeProps = Exclude<ComponentProps<typeof Badge>, { variant: 'caution' }>;
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>['variant']>;
 type BadgeSize = NonNullable<ComponentProps<typeof Badge>['size']>;
 
@@ -14,6 +17,7 @@ const VARIANTS: Record<BadgeVariant, true> = {
   outline: true,
   secondary: true,
   destructive: true,
+  caution: true,
 };
 const SIZES: Record<BadgeSize, true> = { default: true, meta: true };
 const variants = keysOf(VARIANTS);
@@ -28,7 +32,7 @@ const meta = {
     size: { control: 'inline-radio', options: sizes },
     as: { control: 'inline-radio', options: ['div', 'span'] },
   },
-} satisfies Meta<typeof Badge>;
+} satisfies Meta<StampBadgeProps>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -42,11 +46,23 @@ export const Variants: Story = {
     <div className="flex flex-col gap-3">
       {sizes.map((size) => (
         <div key={size} className="flex flex-wrap items-center gap-2">
-          {variants.map((variant) => (
-            <Badge key={variant} {...args} size={size} variant={variant}>
-              {variant} · {size}
-            </Badge>
-          ))}
+          {variants.map((variant) =>
+            variant === 'caution' ? (
+              <Badge
+                key={variant}
+                {...args}
+                size={size}
+                variant={variant}
+                icon={<EyeOff aria-hidden="true" />}
+              >
+                {variant} · {size}
+              </Badge>
+            ) : (
+              <Badge key={variant} {...args} size={size} variant={variant}>
+                {variant} · {size}
+              </Badge>
+            ),
+          )}
         </div>
       ))}
     </div>
@@ -68,9 +84,52 @@ export const States: Story = {
       <Badge variant="outline">EN</Badge>
       <Badge variant="destructive">Source offline</Badge>
       <Badge>New chapter</Badge>
+      <Badge variant="caution" icon={<EyeOff aria-hidden="true" />}>
+        Suggestive
+      </Badge>
     </div>
   ),
 };
+
+/**
+ * `caution` beside the primary stamp: a content rating is an ink outline on the surface with a
+ * leading glyph, so it never reads as the "unread" stamp and never relies on colour alone.
+ */
+export const Caution: Story = {
+  render: () => (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge>3 unread</Badge>
+        <Badge variant="caution" icon={<EyeOff aria-hidden="true" />}>
+          Suggestive
+        </Badge>
+        <Badge variant="caution" icon={<ShieldAlert aria-hidden="true" />}>
+          Erotica
+        </Badge>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge size="meta">3 unread</Badge>
+        <Badge size="meta" variant="caution" icon={<EyeOff aria-hidden="true" />}>
+          Suggestive
+        </Badge>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [rating] = canvas.getAllByText('Suggestive');
+    const [unread] = canvas.getAllByText('3 unread');
+    if (rating === undefined || unread === undefined) throw new Error('missing badges');
+    // The rating no longer shares the unread stamp's fill, and its glyph leads the text.
+    await expect(getComputedStyle(rating).backgroundColor).not.toBe(
+      getComputedStyle(unread).backgroundColor,
+    );
+    await expect(rating.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  },
+};
+
+/** `caution` under the dark token set. */
+export const CautionDark: Story = { ...Caution, globals: { theme: 'dark' } };
 
 /**
  * `as="span"` keeps a badge valid inside phrasing content such as a `<button>` (a `div` there is

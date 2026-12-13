@@ -1,12 +1,29 @@
 import * as React from 'react';
 import { cn } from '@design-system/lib/cn.js';
 
-interface BadgeProps extends React.HTMLAttributes<HTMLElement> {
+interface BadgeBaseProps extends React.HTMLAttributes<HTMLElement> {
   /** `span` for phrasing contexts such as inside a `<button>`; styles are identical. */
   as?: 'div' | 'span';
-  variant?: 'default' | 'outline' | 'secondary' | 'destructive';
   size?: 'default' | 'meta';
 }
+
+interface StampBadgeProps extends BadgeBaseProps {
+  variant?: 'default' | 'outline' | 'secondary' | 'destructive';
+  /** An optional leading glyph, drawn at the badge's text size. Mark it `aria-hidden`. */
+  icon?: React.ReactNode;
+}
+
+interface CautionBadgeProps extends BadgeBaseProps {
+  /**
+   * `caution` is a content flag (a "Suggestive" rating): an ink outline on the surface, never
+   * the primary stamp that marks unread or new, and never colour alone (DESIGN.md §7.3).
+   */
+  variant: 'caution';
+  /** Required: the glyph (`EyeOff`, `ShieldAlert`) that carries the warning without colour. */
+  icon: React.ReactNode;
+}
+
+type BadgeProps = StampBadgeProps | CautionBadgeProps;
 
 /**
  * DESIGN.md §2.6: a badge is a stamp. It is framed by the theme's edge (`--edge` at
@@ -14,21 +31,39 @@ interface BadgeProps extends React.HTMLAttributes<HTMLElement> {
  * rule, Sumi a square 1.5px seal, and the soft themes a quiet outline.
  */
 const Badge = React.forwardRef<HTMLElement, BadgeProps>(
-  ({ as: Component = 'div', className, size = 'default', variant = 'default', ...props }, ref) =>
-    React.createElement(Component, {
-      ref,
-      className: cn(
-        'inline-flex items-center rounded-badge border-(length:--edge-width) border-edge px-2.5 py-0.5 transition-colors',
-        size === 'meta' ? 'type-meta' : 'text-xs font-semibold',
-        {
-          'bg-primary text-primary-foreground': variant === 'default',
-          'bg-secondary text-secondary-foreground': variant === 'secondary',
-          'bg-destructive text-destructive-foreground': variant === 'destructive',
-        },
-        className,
-      ),
-      ...props,
-    }),
+  (
+    {
+      as: Component = 'div',
+      className,
+      size = 'default',
+      variant = 'default',
+      icon,
+      children,
+      ...props
+    },
+    ref,
+  ) =>
+    React.createElement(
+      Component,
+      {
+        ref,
+        className: cn(
+          'inline-flex items-center rounded-badge border-(length:--edge-width) border-edge px-2.5 py-0.5 transition-colors',
+          size === 'meta' ? 'type-meta' : 'text-xs font-semibold',
+          icon !== undefined && 'gap-1 [&>svg]:size-3.5 [&>svg]:shrink-0',
+          {
+            'bg-primary text-primary-foreground': variant === 'default',
+            'bg-secondary text-secondary-foreground': variant === 'secondary',
+            'bg-destructive text-destructive-foreground': variant === 'destructive',
+            'bg-surface text-foreground': variant === 'caution',
+          },
+          className,
+        ),
+        ...props,
+      },
+      icon,
+      children,
+    ),
 );
 Badge.displayName = 'Badge';
 

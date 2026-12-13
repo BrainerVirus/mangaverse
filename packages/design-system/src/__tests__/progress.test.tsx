@@ -88,6 +88,41 @@ describe('Progress', () => {
     rerender(<Progress value={10} aria-label="Shelf" />);
     expect(track()).toHaveClass('h-2');
   });
+
+  it('draws xs as a 4px badge-radius track on the muted trough with a primary fill, named by aria-label', () => {
+    const { container } = render(<Progress value={40} size="xs" aria-label="Chapters read" />);
+    expect(screen.getByRole('progressbar', { name: 'Chapters read' })).toHaveAttribute(
+      'aria-valuenow',
+      '40',
+    );
+    expect(container.querySelector('[data-slot="progress-track"]')).toHaveClass(
+      'h-1',
+      'rounded-badge',
+      'bg-muted',
+    );
+    const indicator = container.querySelector('[data-slot="progress-indicator"]');
+    expect(indicator).toHaveClass('rounded-badge', 'bg-primary');
+    // No header: the visible label and value belong to the bigger sizes.
+    expect(container.querySelector('[data-slot="progress-label"]')).toBeNull();
+  });
+
+  it('paints the ink tone with the foreground fill', () => {
+    const { container } = render(
+      <Progress value={40} size="xs" tone="ink" aria-label="Chapters read" />,
+    );
+    const indicator = container.querySelector('[data-slot="progress-indicator"]');
+    expect(indicator).toHaveClass('bg-foreground');
+    expect(indicator).not.toHaveClass('bg-primary');
+  });
+
+  it('requires an accessible name on xs by type', () => {
+    // @ts-expect-error -- xs has no visible label, so it must carry aria-label or aria-labelledby.
+    render(<Progress value={40} size="xs" />);
+    // @ts-expect-error -- xs has no header for a visible label.
+    render(<Progress value={40} size="xs" aria-label="Read" label="Read" />);
+    // The type errors above are the assertion (typecheck covers this file); both still render.
+    expect(screen.getAllByRole('progressbar')).toHaveLength(2);
+  });
 });
 
 describe('Meter', () => {
