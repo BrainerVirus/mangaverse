@@ -10,6 +10,7 @@ export {
   type SettingsNavItem,
 } from './components/SettingsIndexPage.js';
 export { formatReaderSetting } from './components/reader-setting-controls.js';
+export { toggleSaveState } from './toggle-save-state.js';
 export { fetchAppSettings } from './fetch-app-settings.js';
 export { fetchReaderSettings } from './fetch-reader-settings.js';
 export { saveAppSettings } from './save-app-settings.js';

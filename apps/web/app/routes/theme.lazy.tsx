@@ -92,7 +92,6 @@ function ThemeRoute() {
         if (dbStatus === 'error') retryLocalDb();
         else void queryClient.invalidateQueries({ queryKey: themeQueryKeys.settings() });
       }}
-      onRetrySave={() => setThemeSettings(settings)}
       isSaving={isSaving || duplicateMutation.isPending}
       customThemes={customThemes}
       areCustomThemesLoading={isLoadingCustomThemes}

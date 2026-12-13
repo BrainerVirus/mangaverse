@@ -7,7 +7,6 @@ import {
   Button,
   ErrorState,
   LoadingState,
-  SaveStatus,
   DividedList,
   SettingsSection,
   SettingRow,
@@ -31,7 +30,6 @@ export interface ThemeCustomizationPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly onRetryLoad?: () => void;
-  readonly onRetrySave?: () => void;
   readonly isSaving?: boolean;
   readonly customThemes?: readonly ThemeDefinition[];
   readonly areCustomThemesLoading?: boolean;
@@ -273,7 +271,6 @@ function AppearanceSection({
   appearanceLocked,
   isSaving,
   onChange,
-  onRetrySave,
 }: {
   settings: ThemeSettings;
   previewDark: boolean;
@@ -281,27 +278,18 @@ function AppearanceSection({
   appearanceLocked: boolean;
   isSaving: boolean;
   onChange: (next: ThemeSettings) => void;
-  onRetrySave?: () => void;
 }) {
   const description = usesSystemAppearance
     ? 'System preset follows your device preference automatically.'
     : appearanceLocked
       ? 'This preset uses a fixed appearance mode.'
       : 'Toggle dark surfaces for the selected preset.';
+  // Instant toggle: it applies on tap and persists in the background, so it carries no
+  // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles).
   return (
     <SettingsSection title="Appearance">
       <DividedList>
-        <SettingRow
-          as="li"
-          label="Dark mode"
-          description={description}
-          status={
-            <SaveStatus
-              state={isSaving ? 'saving' : 'idle'}
-              {...(onRetrySave !== undefined ? { onRetry: onRetrySave } : {})}
-            />
-          }
-        >
+        <SettingRow as="li" label="Dark mode" description={description}>
           <Switch
             id="theme-dark-mode"
             checked={previewDark}
@@ -351,7 +339,6 @@ export function ThemeCustomizationPage({
   isLoading,
   isError,
   onRetryLoad,
-  onRetrySave,
   isSaving = false,
   customThemes = NO_THEMES,
   areCustomThemesLoading = false,
@@ -425,7 +412,6 @@ export function ThemeCustomizationPage({
           appearanceLocked={appearanceLocked}
           isSaving={isSaving}
           onChange={onChange}
-          {...(onRetrySave !== undefined ? { onRetrySave } : {})}
         />
 
         <ThemeSection

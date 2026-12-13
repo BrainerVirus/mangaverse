@@ -15,6 +15,7 @@ import {
   fetchAppSettings,
   saveAppSettings,
   settingsQueryKeys,
+  toggleSaveState,
 } from '@/features/settings';
 import { saveFeedback } from '../lib/feedback.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -29,20 +30,6 @@ type AppSettingsEdit = {
   settings: AppSettings;
   field: 'cache' | 'dns' | undefined;
 };
-
-/** Toggle/select commits share one write; cache and DNS rows report their own field state. */
-function toggleSaveState(mutation: {
-  isPending: boolean;
-  isError: boolean;
-  isSuccess: boolean;
-  variables: AppSettingsEdit | undefined;
-}): 'saving' | 'error' | 'saved' | 'idle' {
-  const field = mutation.variables?.field;
-  if (field === 'cache' || field === 'dns') return 'idle';
-  if (mutation.isPending) return 'saving';
-  if (mutation.isError) return 'error';
-  return mutation.isSuccess ? 'saved' : 'idle';
-}
 
 function SettingsAppRoute() {
   const queryClient = useQueryClient();
@@ -126,7 +113,11 @@ function SettingsAppRoute() {
       onChange={handleChange}
       onInteractionEnd={() => settingsWriter.flush()}
       cacheSaveError={saveMutation.error?.name === 'CacheLimitSaveError'}
-      saveState={toggleSaveState(saveMutation)}
+      saveState={toggleSaveState({
+        isError: saveMutation.isError,
+        isSuccess: saveMutation.isSuccess,
+        field: saveMutation.variables?.field,
+      })}
       onRetrySave={() => {
         if (latestEdit.current !== null) saveMutation.mutate(latestEdit.current);
       }}
