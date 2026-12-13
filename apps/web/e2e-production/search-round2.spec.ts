@@ -436,9 +436,13 @@ for (const engine of ENGINES) {
 
         await searchbox.pressSequentially('kuro', { delay: 15 });
         await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
+        // On a phone the filters live in the bottom sheet behind the Filters button
+        // (W3.5); open it, make the rapid edit, and close it before clearing the search.
+        await page.getByRole('button', { name: /Filters/ }).click();
         const language = page.getByLabel('Language filter');
         await language.pressSequentially('en', { delay: 15 });
         await language.fill('');
+        await page.getByRole('button', { name: /Show \d+ results?/ }).click();
         await searchbox.fill('');
         await waitForClearedSearch(page);
         await searchbox.pressSequentially('solo', { delay: 15 });
