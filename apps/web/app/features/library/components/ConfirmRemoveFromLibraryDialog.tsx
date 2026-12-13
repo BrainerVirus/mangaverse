@@ -1,12 +1,4 @@
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@app/design-system';
+import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog.js';
 
 export interface ConfirmRemoveFromLibraryDialogProps {
   readonly open: boolean;
@@ -25,31 +17,16 @@ export function ConfirmRemoveFromLibraryDialog({
   onConfirm,
 }: ConfirmRemoveFromLibraryDialogProps) {
   return (
-    <Dialog
+    <ConfirmDestructiveDialog
       open={open}
-      onOpenChange={(next) => {
-        // DESIGN.md §7.4: the decision stays open while the removal runs.
-        if (!next && isRemoving) return;
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent role="alertdialog" size="sm">
-        <DialogHeader>
-          <DialogTitle>Remove “{mangaTitle}” from your library?</DialogTitle>
-          <DialogDescription>
-            Its reading progress and favorite are removed from this device. You can add the title
-            back at any time.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" disabled={isRemoving} onClick={() => onOpenChange(false)}>
-            Keep in library
-          </Button>
-          <Button variant="destructive" disabled={isRemoving} onClick={onConfirm}>
-            {isRemoving ? 'Removing…' : 'Remove title'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      title={<>Remove “{mangaTitle}” from your library?</>}
+      description="Its reading progress and favorite are removed from this device. You can add the title back at any time."
+      cancelLabel="Keep in library"
+      actionLabel="Remove title"
+      pendingLabel="Removing…"
+      isPending={isRemoving}
+      onOpenChange={onOpenChange}
+      onConfirm={onConfirm}
+    />
   );
 }

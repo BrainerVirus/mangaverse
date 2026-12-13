@@ -130,7 +130,9 @@ describe('StoragePage downloads', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Clear provider cache' });
     expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus(),
+    );
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear provider cache' }));
     expect(handlers.onClear).toHaveBeenCalledWith('provider_cache');

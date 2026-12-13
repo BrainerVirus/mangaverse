@@ -59,6 +59,55 @@ function DeleteCategoryPrompt({ name, onCancel, onConfirm }: DeleteCategoryPromp
   );
 }
 
+interface NewCategoryFieldsProps {
+  readonly name: string;
+  readonly color: string;
+  onNameChange: (name: string) => void;
+  onColorChange: (color: string) => void;
+  onCreate: () => void;
+}
+
+function NewCategoryFields({
+  name,
+  color,
+  onNameChange,
+  onColorChange,
+  onCreate,
+}: NewCategoryFieldsProps) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <div className="flex flex-1 flex-col gap-1.5">
+        <Label htmlFor="new-category-name">New category</Label>
+        <Input
+          id="new-category-name"
+          value={name}
+          placeholder="Favorites, To read…"
+          onChange={(event) => onNameChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              onCreate();
+            }
+          }}
+        />
+      </div>
+      <div className="flex w-28 flex-col gap-1.5">
+        <Label htmlFor="new-category-color">Color</Label>
+        <Input
+          id="new-category-color"
+          value={color}
+          placeholder="#e879f9"
+          onChange={(event) => onColorChange(event.target.value)}
+        />
+      </div>
+      <Button type="button" onClick={onCreate}>
+        <Plus aria-hidden className="size-4" />
+        Add
+      </Button>
+    </div>
+  );
+}
+
 export function CategoryManagerDialog({
   open,
   categories,
@@ -170,36 +219,13 @@ export function CategoryManagerDialog({
         </DialogHeader>
 
         <DialogBody>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="flex flex-1 flex-col gap-1.5">
-              <Label htmlFor="new-category-name">New category</Label>
-              <Input
-                id="new-category-name"
-                value={name}
-                placeholder="Favorites, To read…"
-                onChange={(event) => setName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    void createCategory();
-                  }
-                }}
-              />
-            </div>
-            <div className="flex w-28 flex-col gap-1.5">
-              <Label htmlFor="new-category-color">Color</Label>
-              <Input
-                id="new-category-color"
-                value={color}
-                placeholder="#e879f9"
-                onChange={(event) => setColor(event.target.value)}
-              />
-            </div>
-            <Button type="button" onClick={() => void createCategory()}>
-              <Plus aria-hidden className="size-4" />
-              Add
-            </Button>
-          </div>
+          <NewCategoryFields
+            name={name}
+            color={color}
+            onNameChange={setName}
+            onColorChange={setColor}
+            onCreate={() => void createCategory()}
+          />
 
           {formError !== undefined ? (
             <p role="alert" className="text-sm text-destructive">
