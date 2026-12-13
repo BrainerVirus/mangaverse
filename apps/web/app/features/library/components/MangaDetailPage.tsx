@@ -411,6 +411,45 @@ function MangaSummaryHeader({
   );
 }
 
+function hasMangaFacts(
+  manga: MangaIdentity,
+  authors: string | undefined,
+  artists: string | undefined,
+  sourceName: string | undefined,
+): boolean {
+  return (
+    authors !== undefined ||
+    artists !== undefined ||
+    sourceName !== undefined ||
+    (manga.trackingLinks !== undefined && manga.trackingLinks.length > 0)
+  );
+}
+
+/** The people/source/tracking fact rows of the About tab. */
+function MangaFactRows({
+  manga,
+  authors,
+  artists,
+  sourceName,
+}: {
+  manga: MangaIdentity;
+  authors: string | undefined;
+  artists: string | undefined;
+  sourceName: string | undefined;
+}) {
+  if (!hasMangaFacts(manga, authors, artists, sourceName)) return null;
+  return (
+    <FactList aria-label="Manga facts">
+      {authors !== undefined ? <DesignFact term="Author">{authors}</DesignFact> : null}
+      {artists !== undefined ? <DesignFact term="Artist">{artists}</DesignFact> : null}
+      {sourceName !== undefined ? <DesignFact term="Source">{sourceName}</DesignFact> : null}
+      {manga.trackingLinks !== undefined && manga.trackingLinks.length > 0 ? (
+        <TrackingLinks links={manga.trackingLinks} />
+      ) : null}
+    </FactList>
+  );
+}
+
 /** The About tab's facts: people, source, tracking, then the full synopsis and tags. */
 function MangaFacts({
   manga,
@@ -429,24 +468,10 @@ function MangaFacts({
       : providerDisplayName(activeMapping.providerId, providerLabels);
   const description =
     manga.description === undefined ? '' : toReadableDescription(manga.description);
-  const hasFacts =
-    authors !== undefined ||
-    artists !== undefined ||
-    sourceName !== undefined ||
-    (manga.trackingLinks !== undefined && manga.trackingLinks.length > 0);
 
   return (
     <>
-      {hasFacts ? (
-        <FactList aria-label="Manga facts">
-          {authors !== undefined ? <DesignFact term="Author">{authors}</DesignFact> : null}
-          {artists !== undefined ? <DesignFact term="Artist">{artists}</DesignFact> : null}
-          {sourceName !== undefined ? <DesignFact term="Source">{sourceName}</DesignFact> : null}
-          {manga.trackingLinks !== undefined && manga.trackingLinks.length > 0 ? (
-            <TrackingLinks links={manga.trackingLinks} />
-          ) : null}
-        </FactList>
-      ) : null}
+      <MangaFactRows manga={manga} authors={authors} artists={artists} sourceName={sourceName} />
 
       {description.length > 0 ? (
         <ExpandableText>
@@ -773,54 +798,16 @@ function DetailTabs({
         <MangaChaptersHost props={props} view={view} />
       </TabsContent>
       <TabsContent value="about" className="min-w-0">
-        <div className="flex flex-col gap-6">
-          <MangaFacts
-            manga={view.data.manga}
-            activeMapping={view.activeMapping}
-            providerLabels={props.providerLabels}
-          />
-          {view.data.libraryEntry !== undefined && props.onStatusChange !== undefined ? (
-            <LibraryStatusPicker
-              status={view.data.libraryEntry.status}
-              disabled={props.isLibraryActionPending ?? false}
-              onChange={props.onStatusChange}
-            />
-          ) : null}
-          {view.data.libraryEntry !== undefined && props.onCategoriesChange !== undefined ? (
-            <CategoryEditor
-              categories={view.data.categories ?? []}
-              selectedCategoryIds={view.data.libraryEntry.categoryIds}
-              disabled={props.isLibraryActionPending ?? false}
-              onChange={props.onCategoriesChange}
-            />
-          ) : null}
-        </div>
+        <AboutPanel props={props} view={view} />
       </TabsContent>
       <TabsContent value="sources" className="min-w-0">
-        <div className="flex flex-col gap-6">
-          <MangaProvidersHost
-            props={props}
-            view={view}
-            selectProvider={selectProvider}
-            canUnmerge={canUnmerge}
-            onRequestUnmerge={onRequestUnmerge}
-          />
-          {props.duplicates !== undefined ? (
-            <MangaDuplicatesSection
-              currentMangaId={props.mangaId}
-              {...(props.providerLabels === undefined
-                ? {}
-                : { providerLabels: props.providerLabels })}
-              state={props.duplicates}
-              isPending={props.isMergePending ?? false}
-              {...(props.loadMergePreview === undefined
-                ? {}
-                : { loadPreview: props.loadMergePreview })}
-              {...(props.onMerge === undefined ? {} : { onMerge: props.onMerge })}
-              {...(props.onMerged === undefined ? {} : { onMerged: props.onMerged })}
-            />
-          ) : null}
-        </div>
+        <SourcesPanel
+          props={props}
+          view={view}
+          selectProvider={selectProvider}
+          canUnmerge={canUnmerge}
+          onRequestUnmerge={onRequestUnmerge}
+        />
       </TabsContent>
       <TabsContent value="related" className="min-w-0">
         <div className="flex flex-col gap-6">
@@ -832,6 +819,74 @@ function DetailTabs({
         </div>
       </TabsContent>
     </Tabs>
+  );
+}
+
+function AboutPanel({ props, view }: DetailHostProps) {
+  const entry = view.data.libraryEntry;
+  return (
+    <div className="flex flex-col gap-6">
+      <MangaFacts
+        manga={view.data.manga}
+        activeMapping={view.activeMapping}
+        providerLabels={props.providerLabels}
+      />
+      {entry !== undefined && props.onStatusChange !== undefined ? (
+        <LibraryStatusPicker
+          status={entry.status}
+          disabled={props.isLibraryActionPending ?? false}
+          onChange={props.onStatusChange}
+        />
+      ) : null}
+      {entry !== undefined && props.onCategoriesChange !== undefined ? (
+        <CategoryEditor
+          categories={view.data.categories ?? []}
+          selectedCategoryIds={entry.categoryIds}
+          disabled={props.isLibraryActionPending ?? false}
+          onChange={props.onCategoriesChange}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function DuplicatesHost({ props }: { readonly props: MangaDetailPageProps }) {
+  if (props.duplicates === undefined) return null;
+  return (
+    <MangaDuplicatesSection
+      currentMangaId={props.mangaId}
+      {...(props.providerLabels === undefined ? {} : { providerLabels: props.providerLabels })}
+      state={props.duplicates}
+      isPending={props.isMergePending ?? false}
+      {...(props.loadMergePreview === undefined ? {} : { loadPreview: props.loadMergePreview })}
+      {...(props.onMerge === undefined ? {} : { onMerge: props.onMerge })}
+      {...(props.onMerged === undefined ? {} : { onMerged: props.onMerged })}
+    />
+  );
+}
+
+function SourcesPanel({
+  props,
+  view,
+  selectProvider,
+  canUnmerge,
+  onRequestUnmerge,
+}: DetailHostProps & {
+  readonly selectProvider: (mappingId: ProviderMappingId) => Promise<void>;
+  readonly canUnmerge: boolean;
+  onRequestUnmerge: (mappingId: ProviderMappingId) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <MangaProvidersHost
+        props={props}
+        view={view}
+        selectProvider={selectProvider}
+        canUnmerge={canUnmerge}
+        onRequestUnmerge={onRequestUnmerge}
+      />
+      <DuplicatesHost props={props} />
+    </div>
   );
 }
 
@@ -963,6 +1018,280 @@ function stickyDownloadAction(
   );
 }
 
+/**
+ * One overflow menu (proposal §3.5 exact set): Favorite, Reading status, Migrate, Provider
+ * settings, Reader settings, Custom cover, Remove from library. Add to library (and
+ * Favorite once in the library) stay visible beside Continue instead of hiding in here.
+ */
+function buildDetailMenuItems(
+  props: MangaDetailPageProps,
+  view: MangaDetailView,
+): readonly ActionMenuEntry[] {
+  const entry = view.data.libraryEntry;
+  const isLibraryPending = props.isLibraryActionPending ?? false;
+  const items: ActionMenuEntry[] = [];
+  if (entry !== undefined && props.onToggleFavorite !== undefined) {
+    items.push({
+      value: 'favorite',
+      label: entry.favorite ? 'Remove favorite' : 'Favorite',
+      icon: <Heart className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />,
+      disabled: isLibraryPending,
+    });
+  }
+  if (entry !== undefined && props.onStatusChange !== undefined) {
+    items.push({ type: 'separator' });
+    for (const option of LIBRARY_STATUS_OPTIONS) {
+      items.push({
+        value: `status:${option.value}`,
+        label: option.label,
+        ...(option.value === entry.status ? { icon: <Check className="size-4" /> } : {}),
+        disabled: isLibraryPending,
+      });
+    }
+  }
+  if (props.onOpenMigration !== undefined) {
+    items.push({
+      value: 'migrate',
+      label: 'Migrate',
+      icon: <ArrowRightLeft className="size-4" />,
+      ...(view.activeMapping === undefined ? { disabled: true } : {}),
+    });
+  }
+  if (view.activeMapping !== undefined && props.onOpenProviderSettings !== undefined) {
+    items.push({
+      value: 'provider-settings',
+      label: 'Provider settings',
+      icon: <Settings className="size-4" />,
+    });
+  }
+  if (props.onOpenReaderSettings !== undefined) {
+    items.push({
+      value: 'reader-settings',
+      label: 'Reader settings',
+      icon: <SlidersHorizontal className="size-4" />,
+    });
+  }
+  if (props.onSetCoverImageUrl !== undefined) {
+    items.push({
+      value: 'custom-cover',
+      label: view.customCoverUrl === undefined ? 'Custom cover' : 'Change cover',
+      icon: <Image className="size-4" />,
+      disabled: props.isCoverActionPending ?? false,
+    });
+  }
+  if (entry !== undefined && props.onRemoveFromLibrary !== undefined) {
+    items.push({ type: 'separator' });
+    items.push({
+      value: 'remove',
+      label: 'Remove from library',
+      icon: <Trash2 className="size-4" />,
+      destructive: true,
+      disabled: isLibraryPending,
+    });
+  }
+  return items;
+}
+
+function runDetailMenuAction(
+  action: string,
+  deps: {
+    readonly props: MangaDetailPageProps;
+    readonly view: MangaDetailView;
+    readonly onOpenCustomCover: () => void;
+    readonly onRequestRemove: () => void;
+  },
+): void {
+  const { props, view } = deps;
+  if (action === 'favorite') props.onToggleFavorite?.();
+  else if (action.startsWith('status:')) {
+    props.onStatusChange?.(action.slice('status:'.length) as LibraryStatus);
+  } else if (action === 'migrate') {
+    if (view.activeMapping !== undefined) props.onOpenMigration?.(view.activeMapping.providerId);
+  } else if (action === 'provider-settings') {
+    if (view.activeMapping !== undefined)
+      props.onOpenProviderSettings?.(view.activeMapping.providerId);
+  } else if (action === 'reader-settings') props.onOpenReaderSettings?.();
+  else if (action === 'custom-cover') deps.onOpenCustomCover();
+  else if (action === 'remove') deps.onRequestRemove();
+}
+
+/** The hero reading action; its wrapper div is the sticky CTA's sentinel. */
+function ContinueAction({
+  chapter,
+  isContinue,
+  onOpenChapter,
+  setNode,
+}: {
+  readonly chapter: Chapter | undefined;
+  readonly isContinue: boolean;
+  readonly onOpenChapter: (chapterId: ChapterId) => void;
+  readonly setNode: (node: HTMLDivElement | null) => void;
+}) {
+  if (chapter === undefined) return null;
+  return (
+    <div ref={setNode} data-detail-reading-action="" className="flex min-w-0 flex-1 @2xl:flex-none">
+      <Button
+        type="button"
+        className="w-full @2xl:w-auto"
+        onClick={() => onOpenChapter(chapter.id)}
+      >
+        <Play aria-hidden className="size-4" />
+        {isContinue ? `Continue Ch. ${chapter.index}` : 'Start reading'}
+      </Button>
+    </div>
+  );
+}
+
+/** Add to library before entry, the Favorite toggle after — always visible beside Continue. */
+function LibraryToggleAction({
+  entry,
+  onAddToLibrary,
+  onToggleFavorite,
+  disabled,
+}: {
+  readonly entry: LibraryEntry | undefined;
+  readonly onAddToLibrary: (() => void) | undefined;
+  readonly onToggleFavorite: (() => void) | undefined;
+  readonly disabled: boolean;
+}) {
+  if (entry === undefined) {
+    if (onAddToLibrary === undefined) return null;
+    return (
+      <Button type="button" variant="outline" disabled={disabled} onClick={onAddToLibrary}>
+        <Library aria-hidden className="size-4" />
+        Add to library
+      </Button>
+    );
+  }
+  if (onToggleFavorite === undefined) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={disabled}
+      aria-pressed={entry.favorite}
+      onClick={onToggleFavorite}
+    >
+      <Heart aria-hidden className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />
+      {entry.favorite ? 'Favorited' : 'Favorite'}
+    </Button>
+  );
+}
+
+function DetailOverflowMenu({
+  items,
+  title,
+  onAction,
+}: {
+  readonly items: readonly ActionMenuEntry[];
+  readonly title: string;
+  readonly onAction: (action: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <ActionMenu
+      items={items}
+      label={`Actions for ${title}`}
+      description={`Manage ${title}.`}
+      onAction={onAction}
+      trigger={
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={`More actions for ${title}`}
+        >
+          <MoreHorizontal aria-hidden />
+        </Button>
+      }
+    />
+  );
+}
+
+/** Continue + library toggle + overflow in one row; also the cover morph's following row. */
+function DetailPrimaryActions({
+  props,
+  view,
+  menuItems,
+  onMenuAction,
+  setHeroCtaNode,
+}: {
+  readonly props: MangaDetailPageProps;
+  readonly view: MangaDetailView;
+  readonly menuItems: readonly ActionMenuEntry[];
+  readonly onMenuAction: (action: string) => void;
+  readonly setHeroCtaNode: (node: HTMLDivElement | null) => void;
+}) {
+  return (
+    <div
+      data-detail-actions=""
+      data-cover-morph-follow=""
+      className="flex flex-wrap items-center gap-2"
+    >
+      <ContinueAction
+        chapter={view.continueChapter}
+        isContinue={view.lastReadChapter !== undefined}
+        onOpenChapter={props.onOpenChapter}
+        setNode={setHeroCtaNode}
+      />
+      <LibraryToggleAction
+        entry={view.data.libraryEntry}
+        onAddToLibrary={props.onAddToLibrary}
+        onToggleFavorite={props.onToggleFavorite}
+        disabled={props.isLibraryActionPending ?? false}
+      />
+      {props.onOpenMigration !== undefined && view.activeMapping === undefined ? (
+        <p className="sr-only">{MIGRATION_UNAVAILABLE_REASON}</p>
+      ) : null}
+      <DetailOverflowMenu
+        items={menuItems}
+        title={view.data.manga.canonicalTitle}
+        onAction={onMenuAction}
+      />
+    </div>
+  );
+}
+
+/** The sticky continuation (m15): rises when the hero action scrolls off, inert while closed. */
+function StickyContinueCta({
+  props,
+  view,
+  open,
+}: {
+  readonly props: MangaDetailPageProps;
+  readonly view: MangaDetailView;
+  readonly open: boolean;
+}) {
+  const chapter = view.continueChapter;
+  if (chapter === undefined) return null;
+  const isContinue = view.lastReadChapter !== undefined;
+  return (
+    <ActionBar
+      label="Continue reading"
+      placement="bottom-floating"
+      open={open}
+      data-detail-sticky-cta
+    >
+      <ActionBarGroup label="Continue reading" className="flex-1">
+        <ActionBarButton
+          variant="default"
+          className="flex-1"
+          onClick={() => props.onOpenChapter(chapter.id)}
+        >
+          <Play aria-hidden className="size-4" />
+          {isContinue ? `Continue · Ch. ${chapter.index}` : `Start reading · Ch. ${chapter.index}`}
+        </ActionBarButton>
+        {stickyDownloadAction(
+          chapter,
+          props.downloads,
+          props.onDownloadCommand,
+          props.isDownloadPending ?? false,
+        )}
+      </ActionBarGroup>
+    </ActionBar>
+  );
+}
+
 function MangaDetailContent(props: MangaDetailPageProps & { readonly data: MangaDetailData }) {
   const [viewedMappingId, setViewedMappingId] = useStateReducer<
     ProviderMappingId | null,
@@ -1001,8 +1330,6 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   });
   const view = buildMangaDetailView(props.data, viewedMappingId);
   const { manga, libraryEntry } = view.data;
-  const inLibrary = libraryEntry !== undefined;
-  const isContinue = view.lastReadChapter !== undefined;
   const isLibraryPending = props.isLibraryActionPending ?? false;
 
   // The cover morph (m7): plays the press captured on the card into the hero cover.
@@ -1046,83 +1373,14 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     { dependencies: [heroCtaNode, continueChapterId] },
   );
 
-  // One overflow menu (proposal §3.5 exact set): Favorite, Reading status, Migrate, Provider
-  // settings, Reader settings, Custom cover, Remove from library. Add to library (and
-  // Favorite once in the library) stay visible beside Continue instead of hiding in here.
-  const menuItems: ActionMenuEntry[] = [];
-  if (inLibrary && props.onToggleFavorite !== undefined) {
-    menuItems.push({
-      value: 'favorite',
-      label: libraryEntry.favorite ? 'Remove favorite' : 'Favorite',
-      icon: <Heart className={`size-4 ${libraryEntry.favorite ? 'fill-current' : ''}`} />,
-      disabled: isLibraryPending,
+  const menuItems = buildDetailMenuItems(props, view);
+  const runMenuAction = (action: string): void =>
+    runDetailMenuAction(action, {
+      props,
+      view,
+      onOpenCustomCover: () => setCoverDialogOpen(true),
+      onRequestRemove: () => setConfirmingDetailRemove(true),
     });
-  }
-  if (inLibrary && props.onStatusChange !== undefined) {
-    menuItems.push({ type: 'separator' });
-    for (const option of LIBRARY_STATUS_OPTIONS) {
-      menuItems.push({
-        value: `status:${option.value}`,
-        label: option.label,
-        ...(option.value === libraryEntry.status ? { icon: <Check className="size-4" /> } : {}),
-        disabled: isLibraryPending,
-      });
-    }
-  }
-  if (props.onOpenMigration !== undefined) {
-    menuItems.push({
-      value: 'migrate',
-      label: 'Migrate',
-      icon: <ArrowRightLeft className="size-4" />,
-      ...(view.activeMapping === undefined ? { disabled: true } : {}),
-    });
-  }
-  if (view.activeMapping !== undefined && props.onOpenProviderSettings !== undefined) {
-    menuItems.push({
-      value: 'provider-settings',
-      label: 'Provider settings',
-      icon: <Settings className="size-4" />,
-    });
-  }
-  if (props.onOpenReaderSettings !== undefined) {
-    menuItems.push({
-      value: 'reader-settings',
-      label: 'Reader settings',
-      icon: <SlidersHorizontal className="size-4" />,
-    });
-  }
-  if (props.onSetCoverImageUrl !== undefined) {
-    menuItems.push({
-      value: 'custom-cover',
-      label: view.customCoverUrl === undefined ? 'Custom cover' : 'Change cover',
-      icon: <Image className="size-4" />,
-      disabled: props.isCoverActionPending ?? false,
-    });
-  }
-  if (inLibrary && props.onRemoveFromLibrary !== undefined) {
-    menuItems.push({ type: 'separator' });
-    menuItems.push({
-      value: 'remove',
-      label: 'Remove from library',
-      icon: <Trash2 className="size-4" />,
-      destructive: true,
-      disabled: isLibraryPending,
-    });
-  }
-  const runMenuAction = (action: string) => {
-    if (action === 'favorite') props.onToggleFavorite?.();
-    else if (action.startsWith('status:')) {
-      const status = action.slice('status:'.length) as LibraryStatus;
-      props.onStatusChange?.(status);
-    } else if (action === 'migrate') {
-      if (view.activeMapping !== undefined) props.onOpenMigration?.(view.activeMapping.providerId);
-    } else if (action === 'provider-settings') {
-      if (view.activeMapping !== undefined)
-        props.onOpenProviderSettings?.(view.activeMapping.providerId);
-    } else if (action === 'reader-settings') props.onOpenReaderSettings?.();
-    else if (action === 'custom-cover') setCoverDialogOpen(true);
-    else if (action === 'remove') setConfirmingDetailRemove(true);
-  };
 
   const description =
     manga.description === undefined ? '' : toReadableDescription(manga.description);
@@ -1136,75 +1394,13 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     >
       <MangaDetailHeader view={view} providerLabels={props.providerLabels} onBack={props.onBack} />
 
-      <div
-        data-detail-actions=""
-        data-cover-morph-follow=""
-        className="flex flex-wrap items-center gap-2"
-      >
-        {continueChapter !== undefined ? (
-          <div
-            ref={setHeroCtaNode}
-            data-detail-reading-action=""
-            className="flex min-w-0 flex-1 @2xl:flex-none"
-          >
-            <Button
-              type="button"
-              className="w-full @2xl:w-auto"
-              onClick={() => props.onOpenChapter(continueChapter.id)}
-            >
-              <Play aria-hidden className="size-4" />
-              {isContinue ? `Continue Ch. ${continueChapter.index}` : 'Start reading'}
-            </Button>
-          </div>
-        ) : null}
-        {!inLibrary && props.onAddToLibrary !== undefined ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isLibraryPending}
-            onClick={props.onAddToLibrary}
-          >
-            <Library aria-hidden className="size-4" />
-            Add to library
-          </Button>
-        ) : null}
-        {inLibrary && props.onToggleFavorite !== undefined ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isLibraryPending}
-            aria-pressed={libraryEntry.favorite}
-            onClick={props.onToggleFavorite}
-          >
-            <Heart
-              aria-hidden
-              className={`size-4 ${libraryEntry.favorite ? 'fill-current' : ''}`}
-            />
-            {libraryEntry.favorite ? 'Favorited' : 'Favorite'}
-          </Button>
-        ) : null}
-        {props.onOpenMigration !== undefined && view.activeMapping === undefined ? (
-          <p className="sr-only">{MIGRATION_UNAVAILABLE_REASON}</p>
-        ) : null}
-        {menuItems.length === 0 ? null : (
-          <ActionMenu
-            items={menuItems}
-            label={`Actions for ${manga.canonicalTitle}`}
-            description={`Manage ${manga.canonicalTitle}.`}
-            onAction={runMenuAction}
-            trigger={
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={`More actions for ${manga.canonicalTitle}`}
-              >
-                <MoreHorizontal aria-hidden />
-              </Button>
-            }
-          />
-        )}
-      </div>
+      <DetailPrimaryActions
+        props={props}
+        view={view}
+        menuItems={menuItems}
+        onMenuAction={runMenuAction}
+        setHeroCtaNode={setHeroCtaNode}
+      />
 
       {description.length > 0 ? (
         <ExpandableText collapsedRem={4.5}>
@@ -1237,33 +1433,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
         }}
       />
 
-      {continueChapter !== undefined ? (
-        <ActionBar
-          label="Continue reading"
-          placement="bottom-floating"
-          open={showStickyCta}
-          data-detail-sticky-cta
-        >
-          <ActionBarGroup label="Continue reading" className="flex-1">
-            <ActionBarButton
-              variant="default"
-              className="flex-1"
-              onClick={() => props.onOpenChapter(continueChapter.id)}
-            >
-              <Play aria-hidden className="size-4" />
-              {isContinue
-                ? `Continue · Ch. ${continueChapter.index}`
-                : `Start reading · Ch. ${continueChapter.index}`}
-            </ActionBarButton>
-            {stickyDownloadAction(
-              continueChapter,
-              props.downloads,
-              props.onDownloadCommand,
-              props.isDownloadPending ?? false,
-            )}
-          </ActionBarGroup>
-        </ActionBar>
-      ) : null}
+      <StickyContinueCta props={props} view={view} open={showStickyCta} />
 
       <MangaDialogsHost
         props={props}
