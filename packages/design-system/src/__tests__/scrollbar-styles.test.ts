@@ -37,9 +37,9 @@ describe('scrollbar recipe', () => {
     );
   });
 
-  it('reserves the page gutter only on md+, so a short page cannot shift a long one', () => {
+  it('reserves the page gutter only from the tablet class (600px), so a short page cannot shift a long one', () => {
     expect(css).toMatch(
-      /@media \(width >= 48rem\)\s*\{\s*\[data-app-shell\] > main\s*\{\s*scrollbar-gutter:\s*stable;/,
+      /@media \(width >= 37\.5rem\)\s*\{\s*\[data-app-shell\] > main\s*\{\s*scrollbar-gutter:\s*stable;/,
     );
     expect(css).not.toMatch(/html\s*\{[^}]*scrollbar-gutter:\s*stable/);
   });
