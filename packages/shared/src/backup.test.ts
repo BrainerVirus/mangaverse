@@ -702,3 +702,70 @@ describe('dedupeBackupLibrary', () => {
     expect(result.merges).toEqual([]);
   });
 });
+
+describe('backup schema refinements', () => {
+  it('rejects theme settings naming neither themeId nor the legacy presetId', () => {
+    const res = validateBackupDocument({ ...minimalValidBackup, themeSettings: { dark: true } });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.issues).toContainEqual(
+      expect.objectContaining({
+        path: 'themeSettings',
+        message: 'themeSettings: themeId is required.',
+      }),
+    );
+  });
+
+  it('prefers an explicit themeId over presetId when both are carried', () => {
+    const res = validateBackupDocument({
+      ...minimalValidBackup,
+      themeSettings: { themeId: 'custom:ocean', presetId: 'default', dark: true },
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.themeSettings).toEqual({ themeId: 'custom:ocean', dark: true });
+  });
+
+  it('rejects a themes section that is not an array, at the themes path', () => {
+    for (const themes of ['ocean', { id: 'custom:ocean' }, 42, null]) {
+      const res = validateBackupDocument({ ...minimalValidBackup, themes });
+      expect(res.ok).toBe(false);
+      if (res.ok) continue;
+      expect(res.issues.map((issue) => issue.path)).toContain('themes');
+    }
+  });
+
+  it('rejects a javascript: extension source URL instead of trusting the file', () => {
+    const res = validateBackupDocument({
+      ...minimalValidBackup,
+      installedExtensions: [
+        { ...minimalValidBackup.installedExtensions[0], sourceUrl: 'javascript:alert(1)' },
+      ],
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.issues.map((issue) => issue.path)).toContain('installedExtensions.0.sourceUrl');
+  });
+
+  it('rejects a backup with no reader settings section', () => {
+    const { readerSettings: _omitted, ...withoutReaderSettings } = minimalValidBackup;
+    const res = validateBackupDocument(withoutReaderSettings);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.issues.map((issue) => issue.path)).toContain('readerSettings');
+  });
+
+  it('rejects a manga identity with a non-boolean merged flag and an unknown status', () => {
+    const res = validateBackupDocument({
+      ...minimalValidBackup,
+      mangaIdentities: [
+        { ...minimalValidBackup.mangaIdentities[0], merged: 'yes', status: 'archived' },
+      ],
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.issues.map((issue) => issue.path)).toEqual(
+      expect.arrayContaining(['mangaIdentities.0.merged', 'mangaIdentities.0.status']),
+    );
+  });
+});

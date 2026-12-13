@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   getAllTitles,
+  getAlternativeTitles,
   getCanonicalTitle,
   getDefaultProviderMapping,
   getMangaCoverUrl,
+  getPrimaryProviderMapping,
+  humanizeProviderId,
+  mangaStatusLabel,
+  providerDisplayName,
   toMangaId,
   toProviderId,
   toProviderMappingId,
   toProviderMangaId,
   type MangaIdentity,
+  type MangaStatus,
 } from './manga';
 
 describe('manga identity', () => {
@@ -118,5 +124,109 @@ describe('manga identity', () => {
         userOverrides: { coverImageUrl: 'https://example.com/custom.jpg' },
       }),
     ).toBe('https://example.com/custom.jpg');
+    // An override object without a cover still falls back to provider art.
+    expect(getMangaCoverUrl({ ...identity, userOverrides: { title: 'Renamed' } })).toBe(
+      'https://example.com/provider.jpg',
+    );
+    const { coverImageUrl: _omitted, ...withoutCover } = identity;
+    expect(getMangaCoverUrl(withoutCover)).toBeUndefined();
+  });
+
+  it('getAlternativeTitles maps values only', () => {
+    const identity: MangaIdentity = {
+      id: toMangaId('m1'),
+      canonicalTitle: 'Canon',
+      alternativeTitles: [{ value: 'Alt1' }, { value: 'Alt2', locale: 'ja' }],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'ongoing',
+      contentRating: 'safe',
+      merged: false,
+      defaultProviderMappingId: toProviderMappingId('map-a'),
+      providerMappings: [],
+    };
+    expect(getAlternativeTitles(identity)).toEqual(['Alt1', 'Alt2']);
+    expect(getAlternativeTitles({ ...identity, alternativeTitles: [] })).toEqual([]);
+  });
+});
+
+describe('primary provider mapping', () => {
+  const mapping = (id: string, providerId: string) => ({
+    id: toProviderMappingId(id),
+    providerId: toProviderId(providerId),
+    providerMangaId: toProviderMangaId(`pm-${id}`),
+  });
+
+  const identityWith = (defaultId: string, mappings: MangaIdentity['providerMappings']) =>
+    ({
+      id: toMangaId('m1'),
+      canonicalTitle: 'Canon',
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'ongoing',
+      contentRating: 'safe',
+      merged: false,
+      defaultProviderMappingId: toProviderMappingId(defaultId),
+      providerMappings: mappings,
+    }) satisfies MangaIdentity;
+
+  it('prefers the default mapping even when it is not first', () => {
+    const identity = identityWith('map-b', [mapping('map-a', 'p1'), mapping('map-b', 'p2')]);
+    expect(getPrimaryProviderMapping(identity)?.id).toBe(toProviderMappingId('map-b'));
+  });
+
+  it('falls back to the first attached mapping when the default is missing', () => {
+    const identity = identityWith('missing', [mapping('map-a', 'p1'), mapping('map-b', 'p2')]);
+    expect(getPrimaryProviderMapping(identity)?.id).toBe(toProviderMappingId('map-a'));
+  });
+
+  it('is undefined when no mapping is attached', () => {
+    expect(getPrimaryProviderMapping(identityWith('map-a', []))).toBeUndefined();
+  });
+});
+
+describe('providerDisplayName', () => {
+  it.each([
+    ['mangadex', { mangadex: 'MangaDex' }, 'MangaDex'],
+    ['mangadex', { mangadex: '  MangaDex  ' }, 'MangaDex'],
+    ['mangadex', undefined, undefined],
+    ['mangadex', {}, undefined],
+    ['mangadex', { other: 'Other' }, undefined],
+    ['mangadex', { mangadex: '   ' }, undefined],
+    ['mangadex', { mangadex: '' }, undefined],
+  ] as const)('providerDisplayName(%j, %j) -> %j', (providerId, labels, expected) => {
+    expect(providerDisplayName(providerId, labels)).toBe(expected);
+  });
+});
+
+describe('humanizeProviderId', () => {
+  it.each([
+    ['mangadex', 'Mangadex'],
+    ['my-provider', 'My Provider'],
+    ['my_provider-thing here', 'My Provider Thing Here'],
+    ['--lead--trail--', 'Lead Trail'],
+    ['provider2', 'Provider2'],
+    ['myPROVIDER', 'MyPROVIDER'],
+    ['', ''],
+    ['---', '---'],
+    ['___', '___'],
+  ] as const)('humanizeProviderId(%j) -> %j', (providerId, expected) => {
+    expect(humanizeProviderId(providerId)).toBe(expected);
+  });
+});
+
+describe('mangaStatusLabel', () => {
+  it.each(['ongoing', 'completed', 'hiatus', 'cancelled'] as const)(
+    'labels the supplied status %s verbatim',
+    (status: MangaStatus) => {
+      expect(mangaStatusLabel(status)).toBe(status);
+    },
+  );
+
+  it('gives unknown no badge', () => {
+    expect(mangaStatusLabel('unknown')).toBeUndefined();
   });
 });
