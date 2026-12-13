@@ -100,7 +100,7 @@ for (const viewport of [
       const measuredEstimate = layout === 'Compact' ? 102 : 96;
       test.info().annotations.push({
         type: `row-height-${layout.toLowerCase()}`,
-        description: `viewport ${viewport.width}px: previous estimate ${previousEstimate}px, target estimate ${measuredEstimate}px, measured row box ${atTop.rowBoxHeight}px, row pitch ${atTop.rowHeight}px`,
+        description: `viewport ${viewport.width}px: previous estimate ${previousEstimate}px, configured estimate ${measuredEstimate}px, measured row box ${atTop.rowBoxHeight}px, row pitch ${atTop.rowHeight}px`,
       });
       expect(atTop.rowBoxHeight).toBeGreaterThan(0);
       if (layout === 'Compact') {
