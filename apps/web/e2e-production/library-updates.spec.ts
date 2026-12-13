@@ -144,12 +144,12 @@ test('Given two titles and one failing provider, When updates are checked, Then 
   await addTitleToLibrary(page, MANGA_PATH, TITLE);
   await mockNewChapter(page);
 
-  // Reading one title makes "Continue reading" real; the other stays unread.
+  // Reading one title makes "Up next" real; the other stays unread.
   await readFirstChapter(page, MANGA_PATH);
   secondFails = true;
 
   await page.goto('/library');
-  await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
+  await expect(page.getByRole('region', { name: 'Up next' })).toContainText(TITLE);
 
   await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
 
@@ -209,7 +209,7 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
   await readFirstChapter(page, MANGA_PATH);
 
   await page.goto('/library');
-  await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
+  await expect(page.getByRole('region', { name: 'Up next' })).toContainText(TITLE);
   await expect(page.getByRole('region', { name: 'Recently updated' })).toContainText(SECOND_TITLE);
   await expectNoHorizontalOverflow(page);
 
@@ -232,7 +232,7 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
 
   // The resume tile opens the reader on the chapter that was last read.
   await page.goto('/library');
-  const continueSection = page.getByRole('region', { name: 'Continue reading' });
+  const continueSection = page.getByRole('region', { name: 'Up next' });
   await expect(continueSection).toContainText(TITLE);
   await continueSection.getByRole('button').first().click();
   await expect(page).toHaveURL(/\/reader\/dev-md-ch-/);

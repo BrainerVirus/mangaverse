@@ -1,12 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import {
-  closeLibraryFilters,
-  openLibraryFilters,
-  stubCapableHardware,
-  test,
-  waitForPingQuiet,
-} from './helpers.js';
+import { stubCapableHardware, test, waitForPingQuiet } from './helpers.js';
 
 const MANGA_PATH = '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031';
 
@@ -184,16 +178,12 @@ test('Given a populated library, When the content column is narrow, Then the too
   expect(Math.abs((pillBox?.x ?? 0) - (gridBox?.x ?? 0))).toBeLessThanOrEqual(0.5);
   expect(Math.abs((pillBox?.width ?? 0) - (gridBox?.width ?? 0))).toBeLessThanOrEqual(0.5);
 
-  // A non-default sort activates the Filters count; the badge carries the theme's primary.
-  await openLibraryFilters(page);
-  await page.getByLabel('Sort library').click();
-  await page.getByRole('option', { name: 'Title · A–Z' }).click();
-  await closeLibraryFilters(page);
+  // The sort lives in the toolbar row now, so changing it does not light the Filters count
+  // (the badge counts only what the sheet owns: status, provider, favorites).
+  await page.getByRole('button', { name: 'Sort library' }).click();
+  await page.getByRole('menuitemradio', { name: 'Title · A–Z' }).click();
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
-  const filterCount = page.getByLabel('1 active');
-  await expect(filterCount).toBeVisible();
-  await expect(filterCount).toHaveCSS('background-color', 'rgb(200, 38, 27)');
-  await expect(filterCount).toHaveCSS('color', 'rgb(255, 250, 240)');
+  await expect(page.getByLabel('1 active')).toHaveCount(0);
 
   // The heading is its own flex item: without `min-w-0`/`break-words` a 58-char
   // unbreakable title keeps its min-content width and widens the document.
@@ -289,7 +279,7 @@ test('Given a library card, When hovered, Then it never lifts or shifts', async 
   expect(hovered).toMatch(identity);
 });
 
-test('Given full glass and reading progress, When the library renders, Then the bar blurs and Continue reading shows progress and a play control', async ({
+test('Given full glass and reading progress, When the library renders, Then the bar blurs and Up next shows progress and a Continue control', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -326,10 +316,11 @@ test('Given full glass and reading progress, When the library renders, Then the 
   await expect(unreadBadge).toHaveCSS('background-color', 'rgb(200, 38, 27)');
   await expect(unreadBadge).toHaveCSS('color', 'rgb(255, 250, 240)');
 
+  // The ContinueCard progress is the design-system Progress `xs` bar (4px track), not a
+  // native progress element, so there is no accent-color to measure.
   const progress = page.getByRole('progressbar', { name: /reading progress/ }).first();
   await expect(progress).toBeVisible();
-  await expect(progress).toHaveCSS('accent-color', 'rgb(200, 38, 27)');
-  await expect(progress).toHaveCSS('height', '6px');
+  await expect(progress).toHaveCSS('height', '4px');
   const resume = page.getByRole('button', { name: /^Resume / }).first();
   await expect(resume).toBeVisible();
   await expect(resume).toHaveCSS('border-radius', '14px');
