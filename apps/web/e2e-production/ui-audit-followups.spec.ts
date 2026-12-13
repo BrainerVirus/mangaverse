@@ -87,13 +87,12 @@ for (const width of [768, 1024]) {
 
     // Back is a row above the content, not a column beside it.
     expect(geometry.backBottom).toBeLessThanOrEqual(geometry.titleTop);
-    if (width === 768) {
-      // One column: the title owns the full content width.
-      expect(geometry.titleWidth).toBeGreaterThanOrEqual(geometry.contentWidth - 1);
-    } else {
-      // The cover sits beside the summary, which keeps well over half the column.
-      expect(geometry.titleWidth).toBeGreaterThan(geometry.contentWidth * 0.6);
-    }
+    // Since the tablet rail (W2.1), 768px yields a 648px content column that
+    // crosses the hero's @2xl two-column threshold: cover beside summary at
+    // both widths. The summary column keeps a legible width (not full-width,
+    // not collapsed) — the old relative-width pins encoded the 220px sidebar.
+    expect(geometry.titleWidth).toBeGreaterThanOrEqual(250);
+    expect(geometry.titleWidth).toBeLessThan(geometry.contentWidth);
     expect(mockMangaDex.count).toBeGreaterThan(0);
   });
 }

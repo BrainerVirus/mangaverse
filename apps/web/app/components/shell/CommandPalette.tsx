@@ -172,7 +172,8 @@ export function CommandPalette() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useBuiltInCommands();
-  const isDesktop = deviceLayout === 'desktop' || runtime === 'electron';
+  // The palette has a trigger on the tablet rail and the desktop rail; phones have none.
+  const isDesktop = deviceLayout !== 'mobile' || runtime === 'electron';
   const localCommands = useLocalCommands(isDesktop && isOpen);
 
   // Opening must paint the panel in the same commit as `isOpen` flips true; an
@@ -186,7 +187,7 @@ export function CommandPalette() {
     setRendered(false);
   }
 
-  // The panel leaving while the layout is no longer desktop means the palette went with its
+  // The panel leaving once the layout is a phone means the palette went with its
   // trigger. Closing the request then keeps a hidden `isOpen` from popping the palette back
   // when the window widens, and from eating the next Cmd+K on the phone (round-2 retest).
   const attachPanel = useCallback(
@@ -194,7 +195,7 @@ export function CommandPalette() {
       panelRef.current = node;
       return () => {
         panelRef.current = null;
-        if (runtime !== 'electron' && useLayoutStore.getState().deviceLayout !== 'desktop') {
+        if (runtime !== 'electron' && useLayoutStore.getState().deviceLayout === 'mobile') {
           useCommandPaletteStore.getState().close();
         }
       };

@@ -9,6 +9,8 @@ import {
 describe('search layout metrics', () => {
   it('derives responsive column counts for search grids', () => {
     expect(getSearchColumnCount(400)).toBe(2);
+    expect(getSearchColumnCount(599)).toBe(2);
+    expect(getSearchColumnCount(637)).toBe(3);
     expect(getSearchColumnCount(700)).toBe(3);
     expect(getSearchColumnCount(900)).toBe(4);
     expect(getSearchColumnCount(1100)).toBe(5);

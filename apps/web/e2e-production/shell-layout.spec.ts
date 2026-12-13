@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, seedLibrary, test } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -242,5 +242,192 @@ test('Given the detail page at 1440px, Then no empty box sits under the cover', 
   // stretching to the summary's height with `bg-muted` showing underneath.
   expect(Math.abs(cover.boxHeight - cover.imageHeight)).toBeLessThanOrEqual(3);
   expect(cover.boxRight).toBeLessThan(cover.titleLeft);
+  expect(mockMangaDex.count).toBeGreaterThan(0);
+});
+
+/** DESIGN.md §6 screen classes: which navigation shows at a width. */
+const SCREEN_CLASSES = [
+  { width: 390, shell: 'phone' },
+  { width: 599, shell: 'phone' },
+  { width: 600, shell: 'tablet' },
+  { width: 768, shell: 'tablet' },
+  { width: 834, shell: 'tablet' },
+  { width: 1024, shell: 'tablet' },
+  { width: 1099, shell: 'tablet' },
+  { width: 1100, shell: 'desktop' },
+  { width: 1280, shell: 'desktop' },
+] as const;
+
+interface ShellGeometry {
+  bottomBar: boolean;
+  tabletRail: number | null;
+  desktopRail: boolean;
+  mainPaddingBottom: number;
+}
+
+function readShell(page: Page): Promise<ShellGeometry> {
+  return page.evaluate(() => {
+    const shown = (element: Element | null) =>
+      element !== null && (element as HTMLElement).getBoundingClientRect().width > 0;
+    const rail = document.querySelector('[data-tablet-rail]');
+    const main = document.querySelector('main#main-content') as HTMLElement;
+    return {
+      bottomBar: shown(document.querySelector('[data-mobile-bottom-nav]')),
+      tabletRail: shown(rail) ? Math.round(rail!.getBoundingClientRect().width) : null,
+      desktopRail: shown(
+        document.querySelector('[data-app-shell] > aside:not([data-tablet-rail])'),
+      ),
+      mainPaddingBottom: Number.parseFloat(getComputedStyle(main).paddingBottom),
+    };
+  });
+}
+
+for (const { width, shell } of SCREEN_CLASSES) {
+  test(`Given a ${width}px window, Then the ${shell} navigation is the only one shown`, async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const geometry = await readShell(page);
+    expect(geometry.bottomBar).toBe(shell === 'phone');
+    expect(geometry.tabletRail).toBe(shell === 'tablet' ? 72 : null);
+    expect(geometry.desktopRail).toBe(shell === 'desktop');
+    // Only the phone's bottom bar needs `main` to reserve its 56px (plus the safe inset).
+    if (shell === 'phone') expect(geometry.mainPaddingBottom).toBeGreaterThanOrEqual(56);
+    else expect(geometry.mainPaddingBottom).toBe(0);
+    // One "Main" navigation in the accessibility tree at every class.
+    const mains = page.getByRole('navigation', { name: 'Main' });
+    await expect(mains).toHaveCount(shell === 'phone' ? 0 : 1);
+  });
+}
+
+test.describe('tablet rail', () => {
+  test.use({ viewport: { width: 834, height: 1112 } });
+
+  test('Given the compact rail, When Expand opens the full navigation, Then it overlays the page, Escape closes it and focus returns to Expand', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    const mainBox = async () =>
+      page.locator('main#main-content').evaluate((main) => {
+        const rect = main.getBoundingClientRect();
+        return { left: rect.left, width: rect.width };
+      });
+    const before = await mainBox();
+
+    const expand = page.getByRole('button', { name: 'Expand navigation' });
+    await expand.click();
+    const dialog = page.getByRole('dialog', { name: 'MangaVerse' });
+    await expect(dialog).toBeVisible();
+    await expect(expand).toHaveAttribute('aria-expanded', 'true');
+    // An overlay: the content column does not move or shrink.
+    expect(await mainBox()).toEqual(before);
+    for (const label of ['Discover', 'Library', 'Search', 'Extensions', 'Settings']) {
+      await expect(dialog.getByRole('link', { name: label })).toBeVisible();
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(expand).toBeFocused();
+
+    // A pick closes the sheet and then routes.
+    await expand.click();
+    await page
+      .getByRole('dialog', { name: 'MangaVerse' })
+      .getByRole('link', { name: 'Extensions' })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Extensions' }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('Given the compact rail, When a destination is chosen, Then it routes and is marked current', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.goto('/settings');
+    const rail = page.getByRole('navigation', { name: 'Main' });
+    await rail.getByRole('link', { name: 'Library' }).click();
+    await expect(page.getByRole('heading', { name: 'Library' }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(rail.getByRole('link', { name: 'Library' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});
+
+/** The column count of a cover grid: the grid itself, or its first virtualized row. */
+async function gridColumns(page: Page, selector: string): Promise<number> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const grid =
+        getComputedStyle(element).display === 'grid'
+          ? element
+          : (element.querySelector('[data-index="0"]') ?? element);
+      return getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    });
+}
+
+test('Given a 768px tablet, Then the Library, Search and Discover cover grids show three columns', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedLibrary(page, 8);
+
+  await page.goto('/library');
+  const library = page.locator('section[aria-label="Library titles"]');
+  await expect(library.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
+  const libraryWidth = await library.evaluate((element) => element.clientWidth);
+  expect(await gridColumns(page, 'section[aria-label="Library titles"]')).toBe(3);
+
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await searchbox.fill('berserk');
+    try {
+      await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 6_000 });
+      break;
+    } catch {
+      await searchbox.fill('');
+    }
+  }
+  expect(await gridColumns(page, '[data-testid="search-results-grid"]')).toBe(3);
+
+  // Discover's rows (or their placeholders) use the same container-width grid classes.
+  await page.goto('/discover');
+  const discoverGrid = page.locator(
+    '[data-testid^="discover-section-"].grid, main .\\@container > .grid',
+  );
+  await expect(discoverGrid.first()).toBeVisible({ timeout: 30_000 });
+  const discover = await discoverGrid.first().evaluate((element) => ({
+    columns: getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length,
+    width: element.clientWidth,
+  }));
+  expect(discover.columns).toBe(3);
+  test.info().annotations.push({
+    type: 'grid-768',
+    description: `library ${libraryWidth}px wide, discover ${discover.width}px wide: 3 columns each`,
+  });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

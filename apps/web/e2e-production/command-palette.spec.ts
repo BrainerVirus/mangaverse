@@ -228,7 +228,7 @@ interface ShellProbe {
 
 const SHELL_CHROME = {
   bottomNav: '[data-mobile-bottom-nav]',
-  sidebar: 'aside',
+  sidebar: 'aside:not([data-tablet-rail])',
   shell: '[data-app-shell]',
   main: '#main-content',
 } as const;

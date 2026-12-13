@@ -1,0 +1,153 @@
+import { Link, useRouterState } from '@tanstack/react-router';
+import { Moon, PanelLeftOpen, Sun } from 'lucide-react';
+import {
+  Button,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  Tooltip,
+  cn,
+} from '@app/design-system';
+import { useLayoutStore } from '@/stores/useLayoutStore.js';
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
+import { useTheme } from '@/providers/theme-provider.js';
+import { isNavActive, sidebarNavGroups } from './nav-items.js';
+import { SheetNavLinks } from './SheetNavLinks.js';
+import { useSheetNavigation } from './use-sheet-navigation.js';
+
+const railItems = sidebarNavGroups.flatMap((group) => group.items);
+
+/** The icon's pill: the same box on every item, so marking one active never shifts it. */
+const RAIL_PILL_CLASS = 'flex h-8 w-12 shrink-0 items-center justify-center rounded-badge';
+
+/**
+ * The tablet class's navigation (DESIGN.md §6, 600–1099px): a 72px compact rail with every
+ * sidebar destination as an icon over its label, the command palette, and an Expand control that
+ * opens the full navigation as a left overlay sheet. The sheet never pushes content, closes on
+ * Escape, the scrim or a pick, and returns focus to Expand. Hidden on phones (the bottom bar) and
+ * on desktop (`DesktopSidebar`); `sidebarOpen` (Cmd/Ctrl+B) hides it like the desktop rail.
+ */
+export function TabletRail() {
+  const sidebarOpen = useLayoutStore((s) => s.sidebarOpen);
+  const navSheetOpen = useLayoutStore((s) => s.navSheetOpen);
+  const setNavSheetOpen = useLayoutStore((s) => s.setNavSheetOpen);
+  const openCommandPalette = useCommandPaletteStore((s) => s.open);
+  const { theme, setTheme } = useTheme();
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
+  const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
+    useSheetNavigation(setNavSheetOpen, 'tablet-rail.nav-sheet');
+
+  if (!sidebarOpen) return null;
+
+  return (
+    <>
+      <aside
+        ref={dropPickOnUnmount}
+        data-tablet-rail=""
+        className="relative z-40 hidden h-full w-18 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground tablet:flex desktop:hidden"
+      >
+        <div className="flex flex-col items-center gap-1 px-2 pt-3">
+          <Tooltip content="Expand navigation">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Expand navigation"
+              aria-haspopup="dialog"
+              aria-expanded={navSheetOpen}
+              onClick={() => changeOpen(true)}
+            >
+              <PanelLeftOpen />
+            </Button>
+          </Tooltip>
+          <Tooltip content="Command palette (⌘K)">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Open command palette"
+              onClick={openCommandPalette}
+            >
+              <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-control border border-sidebar-border bg-sidebar-accent px-1 font-mono type-micro text-sidebar-accent-foreground">
+                ⌘K
+              </kbd>
+            </Button>
+          </Tooltip>
+        </div>
+        <nav aria-label="Main" className="flex flex-1 flex-col px-0.5 py-3">
+          <ul className="flex flex-col gap-1">
+            {railItems.map((item) => {
+              const { label, to, icon: Icon } = item;
+              const active = isNavActive(currentPath, item);
+              return (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      // One rail cell: the icon's pill over a `type-micro` label, a 56px row.
+                      'flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-control py-1 type-micro transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                      active
+                        ? 'font-semibold text-sidebar-foreground'
+                        : 'text-muted-foreground hover:text-sidebar-foreground',
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      data-rail-indicator={active ? '' : undefined}
+                      className={cn(RAIL_PILL_CLASS, active && 'edge bg-primary-soft')}
+                    >
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="max-w-full truncate">{label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </aside>
+
+      <Sheet
+        open={navSheetOpen}
+        onOpenChange={changeOpen}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        <SheetContent side="left">
+          <SheetHeader>
+            <SheetTitle>MangaVerse</SheetTitle>
+            <SheetDescription>Every destination in the app.</SheetDescription>
+          </SheetHeader>
+          {sidebarNavGroups.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              <p aria-hidden="true" className="type-micro uppercase text-muted-foreground">
+                {group.label}
+              </p>
+              <SheetNavLinks
+                items={group.items}
+                currentPath={currentPath}
+                onNavigate={closeThenNavigate}
+              />
+            </div>
+          ))}
+          {/* A row like the links above (the same inset and fill), not a padded ghost button. */}
+          <div className="-mx-3 flex flex-col">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+              suppressHydrationWarning
+              className="flex min-h-11 items-center gap-3 rounded-control px-3 py-2 type-label text-foreground transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <span suppressHydrationWarning className="inline-flex shrink-0">
+                {theme === 'light' ? <Moon className="size-5" /> : <Sun className="size-5" />}
+              </span>
+              {theme === 'light' ? 'Dark mode' : 'Light mode'}
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}

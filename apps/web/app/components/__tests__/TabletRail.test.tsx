@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { useLayoutStore } from '@/stores/useLayoutStore.js';
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
+import { ThemeProvider } from '@/providers/theme-provider.js';
+
+/**
+ * DESIGN.md §6 tablet class: the 72px compact rail and its full-navigation overlay sheet. The
+ * screen-class gating is CSS (`tablet:flex desktop:hidden`), proven at real widths by the
+ * production E2E (`shell-layout.spec.ts`); this pins the rail's content and the sheet's flow.
+ */
+const router = { state: { location: { pathname: '/library' } } };
+const navigate = vi.fn<(options: { to: string }) => Promise<void>>(() => Promise.resolve());
+const sheet: { onOpenChangeComplete?: (open: boolean) => void } = {};
+
+vi.mock('../../lib/app-feedback.js', () => ({
+  feedback: { onFailure: vi.fn<(error: unknown) => void>() },
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  useRouterState: (opts: { select: (state: typeof router.state) => unknown }) =>
+    opts.select(router.state),
+  useRouter: () => router,
+  useNavigate: () => navigate,
+  Link: ({
+    children,
+    to,
+    ...props
+  }: { to: string; children: ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock('@app/design-system', () => ({
+  Button: ({ children, ...props }: { children: ReactNode }) => (
+    <button {...props}>{children}</button>
+  ),
+  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+  Sheet: ({
+    children,
+    open,
+    onOpenChangeComplete,
+  }: {
+    children: ReactNode;
+    open: boolean;
+    onOpenChangeComplete?: (open: boolean) => void;
+  }) => {
+    sheet.onOpenChangeComplete = onOpenChangeComplete;
+    return open ? (
+      <dialog open aria-label="Navigation">
+        {children}
+      </dialog>
+    ) : null;
+  },
+  SheetContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SheetHeader: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SheetTitle: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SheetDescription: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
+}));
+
+const { TabletRail } = await import('../shell/TabletRail.js');
+
+function renderRail() {
+  return render(
+    <ThemeProvider>
+      <TabletRail />
+    </ThemeProvider>,
+  );
+}
+
+describe('TabletRail', () => {
+  beforeEach(() => {
+    useLayoutStore.setState({ sidebarOpen: true, navSheetOpen: false });
+    useCommandPaletteStore.setState({ isOpen: false });
+    router.state.location.pathname = '/library';
+    navigate.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('Given the tablet class, Then the rail shows only between 600px and 1099px', () => {
+    const { container } = renderRail();
+    const rail = container.querySelector('[data-tablet-rail]');
+    expect(rail).toHaveClass('hidden', 'tablet:flex', 'desktop:hidden', 'w-18');
+  });
+
+  it('Given the rail, Then every sidebar destination is a labelled link in order and the current one is marked', () => {
+    renderRail();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Discover',
+      'Library',
+      'Search',
+      'Extensions',
+      'Settings',
+    ]);
+    expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Search' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('Given the command palette button, When pressed, Then the palette opens', () => {
+    renderRail();
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+  });
+
+  it('Given Expand, When pressed, Then the full navigation opens as an overlay and a pick routes once it has closed', () => {
+    vi.useFakeTimers();
+    renderRail();
+    const expand = screen.getByRole('button', { name: 'Expand navigation' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(expand);
+    expect(useLayoutStore.getState().navSheetOpen).toBe(true);
+    const dialog = screen.getByRole('dialog', { name: 'Navigation' });
+    expect(expand).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Extensions' }));
+    // The sheet closes first; the route waits for its exit.
+    expect(useLayoutStore.getState().navSheetOpen).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    act(() => {
+      sheet.onOpenChangeComplete?.(false);
+    });
+    expect(navigate).toHaveBeenCalledWith({ to: '/extensions' });
+    vi.useRealTimers();
+  });
+
+  it('Given the sidebar toggled off (Cmd/Ctrl+B), Then the rail hides like the desktop rail', () => {
+    useLayoutStore.setState({ sidebarOpen: false });
+    const { container } = renderRail();
+    expect(container.querySelector('[data-tablet-rail]')).toBeNull();
+  });
+});

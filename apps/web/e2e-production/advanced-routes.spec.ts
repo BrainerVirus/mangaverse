@@ -63,7 +63,7 @@ test('Given the hub, When a tool is chosen, Then it opens and the sidebar does n
     timeout: 30_000,
   });
 
-  const sidebar = page.locator('aside');
+  const sidebar = page.locator('aside:not([data-tablet-rail])');
   await Promise.all(
     ['Advanced', 'Theme editor', 'Diagnostics', 'Migration'].map((name) =>
       expect(sidebar.getByRole('link', { name, exact: true })).toHaveCount(0),

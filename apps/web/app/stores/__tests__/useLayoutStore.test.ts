@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useLayoutStore } from '../useLayoutStore';
+import { detectDeviceLayout, useLayoutStore } from '../useLayoutStore';
 
 describe('useLayoutStore', () => {
   beforeEach(() => {
@@ -95,6 +95,24 @@ describe('useLayoutStore', () => {
       useLayoutStore.setState({ readerChromeVisible: false });
       useLayoutStore.getState().setReaderChrome(true);
       expect(useLayoutStore.getState().readerChromeVisible).toBe(true);
+    });
+  });
+
+  describe('detectDeviceLayout', () => {
+    // DESIGN.md §6: phone below 600px, tablet 600-1099px, desktop from 1100px.
+    it.each([
+      [390, 'mobile'],
+      [599, 'mobile'],
+      [600, 'tablet'],
+      [768, 'tablet'],
+      [1024, 'tablet'],
+      [1099, 'tablet'],
+      [1100, 'desktop'],
+      [1440, 'desktop'],
+    ] as const)('maps a %ipx window to %s', (width, layout) => {
+      vi.stubGlobal('innerWidth', width);
+      expect(detectDeviceLayout()).toBe(layout);
+      vi.unstubAllGlobals();
     });
   });
 });

@@ -90,7 +90,7 @@ export function DesktopSidebar() {
       onMouseLeave={handleMouseLeave}
       className={cn(
         // oxlint-disable-next-line shadcn/no-arbitrary-values -- The sidebar deliberately animates width, not all changing properties.
-        'relative z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out max-md:hidden',
+        'relative z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out max-desktop:hidden',
         visuallyExpanded ? 'w-55' : 'w-13',
       )}
     >
