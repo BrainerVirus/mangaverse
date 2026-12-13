@@ -600,7 +600,7 @@ async function gridColumns(page: Page, selector: string): Promise<number> {
     });
 }
 
-test('Given a 768px tablet, Then the Library, Search and Discover cover grids use the tablet role', async ({
+test('Given a 768px tablet, Then the Library and Search grids use the tablet role and Discover rails hold one sized row', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -630,22 +630,47 @@ test('Given a 768px tablet, Then the Library, Search and Discover cover grids us
   }
   expect(await gridColumns(page, '[data-testid="search-results-grid"]')).toBe(3);
 
-  // Discover's rows (or their placeholders) use the same container-width grid classes.
-  await page.goto('/discover');
-  const discoverGrid = page.locator('[data-testid^="discover-section-"].cover-grid-browse');
-  await expect(discoverGrid.first()).toBeVisible({ timeout: 30_000 });
-  const discover = await discoverGrid.first().evaluate((element) => ({
-    columns: getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length,
-    width: element.clientWidth,
-  }));
-  const expectedDiscoverColumns = await discoverGrid.first().evaluate((element) => {
-    const min = window.innerWidth >= 600 ? 168 : 148;
-    return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
+  // Discover sections are rails, not cover grids (W3.4): one horizontal row of
+  // cover-md items (148px, the Rail cover-md size) at every width. Hold the
+  // provider responses so the loading skeleton is measured in the same slots
+  // the loaded cards land in (skeleton parity), then release and re-measure.
+  let holding = true;
+  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    if (holding) await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.fallback();
   });
-  expect(discover.columns).toBe(expectedDiscoverColumns);
+  await page.goto('/discover');
+  const railItems = page.locator(
+    'section[aria-labelledby^="discover-section-"] [data-slot="rail-item"]',
+  );
+  await expect(railItems.first()).toBeVisible({ timeout: 30_000 });
+  const firstTwoItems = () =>
+    railItems.first().evaluate((first) => {
+      const box = first.getBoundingClientRect();
+      const secondTop = first.nextElementSibling?.getBoundingClientRect().top ?? -1;
+      return { width: box.width, height: box.height, top: box.top, secondTop };
+    });
+  const skeleton = await firstTwoItems();
+  // The skeleton rail holds four placeholders on one line at the cover-md size.
+  expect(Math.abs(skeleton.secondTop - skeleton.top)).toBeLessThanOrEqual(1);
+  expect(Math.round(skeleton.width)).toBeGreaterThanOrEqual(146);
+  expect(Math.round(skeleton.width)).toBeLessThanOrEqual(150);
+  holding = false;
+  await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  const discover = await firstTwoItems();
+  // cover-md face: 148px wide (w-37), taller than wide (3:4 cover plus meta).
+  // (The fixture serves one manga per section, so the one-row proof above rides
+  // on the four skeleton placeholders in the same rail slots.)
+  expect(Math.round(discover.width)).toBeGreaterThanOrEqual(146);
+  expect(Math.round(discover.width)).toBeLessThanOrEqual(150);
+  expect(discover.height).toBeGreaterThan(discover.width);
+  // Skeleton parity: placeholders took the same slots the cards landed in.
+  expect(Math.abs(Math.round(skeleton.width) - Math.round(discover.width))).toBeLessThanOrEqual(2);
   test.info().annotations.push({
     type: 'grid-768',
-    description: `library ${libraryWidth}px wide, discover ${discover.width}px wide: ${discover.columns} columns each`,
+    description: `library ${libraryWidth}px wide, discover rail item ${Math.round(discover.width)}px wide in one row`,
   });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
