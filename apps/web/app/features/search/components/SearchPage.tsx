@@ -164,48 +164,97 @@ function hasActiveFilters(filters: SearchFilters | undefined): boolean {
 }
 
 /**
- * The language picker list (proposal N12): every code the platform knows, named in English,
- * with the code itself matched as a keyword and shown as the meta token — so nobody has to
- * know that English is `en` to filter by it, and a code is never silently accepted as text.
+ * The language picker list (proposal N12): the codes providers actually publish under,
+ * named in English with `Intl.DisplayNames`, the code itself matched as a keyword and
+ * shown as the meta token — so nobody has to know that English is `en` to filter by it,
+ * and a code is never silently accepted as text. A restored code outside this list still
+ * shows in the field (see LanguageFilterField); it just is not offered for picking.
+ * (Enumerating the platform's languages with `Intl.supportedValuesOf` is not safe here:
+ * some runtimes throw a RangeError for the 'language' key at module load.)
  */
-const FALLBACK_LANGUAGE_CODES = [
+const LANGUAGE_CODES = [
   'en',
   'es',
+  'es-419',
   'fr',
   'de',
   'it',
   'pt',
+  'pt-BR',
   'ja',
   'ko',
   'ru',
+  'zh',
   'zh-Hans',
   'zh-Hant',
+  'zh-TW',
+  'ar',
+  'hi',
+  'id',
+  'th',
+  'vi',
+  'tr',
+  'pl',
+  'nl',
+  'uk',
+  'he',
+  'fa',
+  'bn',
+  'ta',
+  'te',
+  'ml',
+  'mr',
+  'gu',
+  'pa',
+  'ur',
+  'ms',
+  'tl',
+  'sv',
+  'da',
+  'nb',
+  'fi',
+  'cs',
+  'sk',
+  'hu',
+  'ro',
+  'bg',
+  'hr',
+  'sr',
+  'sl',
+  'et',
+  'lv',
+  'lt',
+  'el',
+  'ca',
+  'eu',
+  'gl',
+  'cy',
+  'ga',
+  'is',
+  'mt',
+  'sq',
+  'mk',
+  'bs',
+  'az',
+  'ka',
+  'hy',
+  'kk',
+  'uz',
+  'mn',
 ] as const;
 
-const LANGUAGE_CODE_SHAPE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
-
 function buildLanguageOptions(): readonly ComboboxOption[] {
-  // The shipped TS lib has no 'language' overload for supportedValuesOf yet.
-  const supportedValuesOf = (Intl as { supportedValuesOf?: (key: string) => readonly string[] })
-    .supportedValuesOf;
-  const codes =
-    typeof supportedValuesOf === 'function'
-      ? supportedValuesOf.call(Intl, 'language')
-      : FALLBACK_LANGUAGE_CODES;
   const names =
     typeof Intl.DisplayNames === 'function'
       ? new Intl.DisplayNames(['en'], { type: 'language' })
       : undefined;
-  return codes
-    .filter((code) => LANGUAGE_CODE_SHAPE.test(code))
-    .map((code) => ({
-      value: code,
-      // DisplayNames throws RangeError only on malformed tags; the shape filter above
-      // keeps every code it is handed well-formed.
-      label: names?.of(code) ?? code,
-      keywords: [code],
-      meta: code,
-    }));
+  return LANGUAGE_CODES.map((code) => ({
+    value: code,
+    // Every code above is a well-formed BCP 47 tag, the only input DisplayNames refuses.
+    label: names?.of(code) ?? code,
+    keywords: [code],
+    meta: code,
+  }));
 }
 
 const LANGUAGE_OPTIONS: readonly ComboboxOption[] = buildLanguageOptions();
