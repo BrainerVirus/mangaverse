@@ -6,9 +6,22 @@ export default defineConfig({
     fsModuleCache: false,
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
-      include: ['packages/**/src/**/*.ts'],
-      exclude: ['packages/**/src/**/*.d.ts'],
+      reporter: ['text', 'json-summary'],
+      include: [
+        'packages/**/src/**/*.{ts,tsx}',
+        'apps/web/app/**/*.{ts,tsx}',
+        'apps/desktop/src/**/*.{ts,tsx}',
+      ],
+      exclude: [
+        '**/*.d.ts',
+        '**/__tests__/**',
+        '**/*.test.{ts,tsx}',
+        '**/*.stories.{ts,tsx}',
+        '**/stories/**',
+        '**/e2e*/**',
+        '**/dist/**',
+        '**/node_modules/**',
+      ],
     },
   },
 });
