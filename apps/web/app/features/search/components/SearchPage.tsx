@@ -340,6 +340,11 @@ function LanguageFilterField({ value, onChange }: LanguageFilterFieldProps) {
     return [...LANGUAGE_OPTIONS, { value, label: value, keywords: [value], meta: value }];
   }, [value]);
 
+  // Clearing the error on every query change would also clear it for the engine's
+  // restore-to-selected-label event after a refusal (when a language was already
+  // chosen), so that one event is ignored: only real typing (or a pick) clears it.
+  const selectedLabel = value !== undefined ? languageLabel(value) : '';
+
   return (
     <Field invalid={rejected !== null}>
       <FieldLabel>Language</FieldLabel>
@@ -348,7 +353,9 @@ function LanguageFilterField({ value, onChange }: LanguageFilterFieldProps) {
         value={value ?? null}
         invalid={rejected !== null}
         onValueChange={(next) => onChange(next ?? undefined)}
-        onQueryChange={() => setRejected(null)}
+        onQueryChange={(next) => {
+          if (next !== rejected && next !== selectedLabel) setRejected(null);
+        }}
         onUnknownValue={(text) => setRejected(text)}
       >
         <ComboboxInput aria-label="Language filter" placeholder="Any language" />

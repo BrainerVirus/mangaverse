@@ -839,6 +839,35 @@ describe('SearchPage searching and session surfaces', () => {
     expect(onViewStateChange).not.toHaveBeenCalled();
   });
 
+  it('Given a chosen language, When unknown text replaces it, Then the refusal stays named', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk', filters: { language: 'en' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const input = screen.getByRole('combobox', { name: 'Language' });
+    expect(input).toHaveValue('English');
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, 'xx-YY{Enter}');
+
+    expect(await screen.findByText(/“xx-YY” isn't a language we know/)).toBeVisible();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // Clearing the chosen language may commit `undefined`; the refused text never commits.
+    expect(onViewStateChange.mock.calls.some(([next]) => next.filters?.language === 'xx-YY')).toBe(
+      false,
+    );
+  });
+
   it('Given three sources, When one answers and one fails, Then the tally names both', () => {
     render(
       <SearchPage
