@@ -72,6 +72,8 @@ interface Boxes {
   readonly boxes: readonly (readonly number[])[];
   readonly transforms: readonly string[];
   readonly boxShadows: readonly string[];
+  /** The shell scroller's offset, so a focus scroll is not mistaken for card movement. */
+  readonly scrollTop: number;
 }
 
 /** Every element's box and transform: a card or a neighbour that moves shows up here. */
@@ -89,10 +91,16 @@ async function measure(locator: Locator, extra?: Locator): Promise<Boxes> {
   const rows = await locator.evaluateAll(read);
   const more = extra ? await extra.evaluateAll(read) : [];
   const all = [...rows, ...more];
+  const scrollTop = await locator
+    .first()
+    .evaluate(() =>
+      Math.round((document.querySelector('main')?.scrollTop ?? window.scrollY) * 100),
+    );
   return {
     boxes: all.map((row) => row.box),
     transforms: all.map((row) => row.transform),
     boxShadows: all.map((row) => row.shadow),
+    scrollTop: scrollTop / 100,
   };
 }
 
@@ -100,9 +108,16 @@ function expectSameBoxes(actual: Boxes, expected: Boxes, label: string): void {
   expect(actual.boxes.length, `${label}: same elements`).toBe(expected.boxes.length);
   actual.boxes.forEach((box, index) => {
     box.forEach((value, axis) => {
+      // Tab focus scrolls the shell scroller to reveal the card; compare document-relative
+      // boxes (viewport y plus the scroller offset) so that reveal is not a movement.
       // GSAP's lift moved the card by 2px and grew it by 1.02x: anything under 0.01px is rounding.
+      const actualValue = axis === 1 ? value + actual.scrollTop : value;
+      const expectedValue =
+        axis === 1
+          ? (expected.boxes[index]?.[axis] ?? Number.NaN) + expected.scrollTop
+          : (expected.boxes[index]?.[axis] ?? Number.NaN);
       expect(
-        Math.abs(value - (expected.boxes[index]?.[axis] ?? Number.NaN)),
+        Math.abs(actualValue - expectedValue),
         `${label}: element ${index} box[${axis}]`,
       ).toBeLessThan(0.01);
     });
