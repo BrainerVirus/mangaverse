@@ -45,16 +45,12 @@
   "apps/web/app/features/library/components/LibraryPage.tsx": {
     "no-use-state": 3
   },
-  "apps/web/app/features/library/components/MangaChapterList.tsx": {
-    "no-use-state": 3
-  },
   "apps/web/app/features/library/components/MangaCustomCoverDialog.tsx": {
     "no-try-catch": 1,
     "no-use-state": 2
   },
   "apps/web/app/features/library/components/MangaDetailPage.tsx": {
-    "no-try-catch": 2,
-    "no-use-state": 5
+    "no-try-catch": 2
   },
   "apps/web/app/features/library/components/MangaIdentityMerge.tsx": {
     "no-try-catch": 3,

@@ -1,11 +1,10 @@
 import {
   useCallback,
   useRef,
-  useState,
   type CSSProperties,
   type Key,
   type KeyboardEvent,
-  type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import type { VirtualItem } from '@tanstack/react-virtual';
@@ -13,27 +12,40 @@ import {
   Check,
   CheckCheck,
   Download,
+  MoreHorizontal,
   Play,
   RotateCcw,
   Trash2,
   Undo2,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import {
   Badge,
   Button,
+  ActionMenu,
+  type ActionMenuEntry,
   EmptyState,
   EmptyNote,
   ErrorState,
   LoadingState,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   cn,
+  useStateReducer,
 } from '@app/design-system';
+import { useGSAP } from '@gsap/react';
+import {
+  captureFlipReflow,
+  flipReflowChangeCount,
+  playFlipReflow,
+  useReducedMotion,
+  FLIP_REFLOW_MAX_CHANGES,
+} from '@app/design-system/motion';
+import { formatters } from '@/i18n/formatters';
 import type { Chapter, ChapterId, ChapterReadState, ProviderMappingId } from '@app/shared';
 import type {
   ChapterDownloadState,
@@ -227,108 +239,112 @@ function downloadPresentation(
   }
 }
 
+function chapterDateLabel(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
+}
+
 /** A bare provider volume number (`3`) reads as a volume; a labelled one is kept as given. */
 function volumeLabel(volume: string): string {
   return /^\d+(\.\d+)?$/.test(volume.trim()) ? `Vol. ${volume.trim()}` : volume;
 }
 
 /** The icon that says what a download command does; a paused download resumes with Play. */
-function downloadIcon(command: DownloadCommand, label: string): LucideIcon {
-  if (command === 'download') return Download;
-  if (command === 'cancel') return X;
-  if (command === 'remove') return Trash2;
-  return label === 'Resume' ? Play : RotateCcw;
+function downloadCommandIcon(command: DownloadCommand, label: string): ReactNode {
+  switch (command) {
+    case 'download':
+      return <Download className="size-4" />;
+    case 'cancel':
+      return <X className="size-4" />;
+    case 'remove':
+      return <Trash2 className="size-4" />;
+    case 'retry':
+      return label === 'Resume' ? <Play className="size-4" /> : <RotateCcw className="size-4" />;
+  }
 }
 
-/**
- * A row action: an icon, plus its label once the list is wide enough (`@2xl`, the list is a
- * container). The label stays on `title` and `aria-label` so the narrow icon-only form is
- * still named for hover, keyboard and assistive technology.
- */
-function RowAction({
-  icon: Icon,
-  label,
-  ...props
-}: ComponentProps<typeof Button> & { readonly icon: LucideIcon; readonly label: string }) {
-  return (
-    <Button type="button" size="sm" variant="ghost" title={label} {...props}>
-      <Icon aria-hidden className="size-4" />
-      <span className="hidden @2xl:inline">{label}</span>
-    </Button>
-  );
-}
-
-/** The download buttons that fit the row's status. */
-function DownloadActions({
-  chapter,
-  presentation,
-  disabled,
-  onDownloadCommand,
-}: {
-  readonly chapter: Chapter;
-  readonly presentation: DownloadPresentation | undefined;
-  readonly disabled: boolean;
-  onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
-}) {
-  if (onDownloadCommand === undefined || presentation === undefined) return null;
-  return presentation.commands.map((action) => (
-    <RowAction
-      key={action.command}
-      icon={downloadIcon(action.command, action.label)}
-      label={action.label}
-      disabled={disabled}
-      aria-label={
-        action.command === 'download'
-          ? `Download chapter ${chapter.index}`
-          : `${action.label} download: chapter ${chapter.index}`
-      }
-      aria-describedby={`chapter-title-${chapter.id}`}
-      onClick={() => onDownloadCommand(chapter.id, action.command)}
-    />
-  ));
-}
+/** One overflow stop for every action on a chapter row. */
 
 /** Mark this chapter read or unread, and mark everything before it read. */
-function ReadActions({
+function ChapterActions({
   chapter,
   isFirst,
   isRead,
   isPending,
+  isDownloadPending,
+  presentation,
   onSetChapterRead,
   onMarkPreviousRead,
+  onDownloadCommand,
   run,
 }: {
   readonly chapter: Chapter;
   readonly isFirst: boolean;
   readonly isRead: boolean;
   readonly isPending: boolean;
+  readonly isDownloadPending: boolean;
+  readonly presentation: DownloadPresentation | undefined;
   onSetChapterRead: ((chapterId: ChapterId, read: boolean) => Promise<void> | void) | undefined;
   onMarkPreviousRead: ((chapterId: ChapterId) => Promise<void> | void) | undefined;
+  onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
   run: (action: () => Promise<void> | void) => void;
 }) {
+  const actions: ActionMenuEntry[] = [];
+  if (onSetChapterRead !== undefined) {
+    actions.push({
+      value: 'toggle-read',
+      label: isRead ? 'Mark unread' : 'Mark read',
+      icon: isRead ? <Undo2 className="size-4" /> : <Check className="size-4" />,
+      disabled: isPending,
+    });
+  }
+  if (onMarkPreviousRead !== undefined && !isFirst) {
+    actions.push({
+      value: 'mark-previous-read',
+      label: 'Mark previous read',
+      icon: <CheckCheck className="size-4" />,
+      disabled: isPending,
+    });
+  }
+  if (onDownloadCommand !== undefined && presentation !== undefined) {
+    if (actions.length > 0) actions.push({ type: 'separator' });
+    for (const action of presentation.commands) {
+      actions.push({
+        value: `download:${action.command}`,
+        label: action.label,
+        icon: downloadCommandIcon(action.command, action.label),
+        disabled: isDownloadPending,
+      });
+    }
+  }
+  if (actions.length === 0) return null;
+
   return (
-    <>
-      {onSetChapterRead !== undefined ? (
-        <RowAction
-          icon={isRead ? Undo2 : Check}
-          label={isRead ? 'Mark unread' : 'Mark read'}
-          disabled={isPending}
-          aria-label={`${isRead ? 'Mark unread' : 'Mark read'}: chapter ${chapter.index}`}
+    <ActionMenu
+      items={actions}
+      label={`Chapter ${chapter.index} actions`}
+      description={`Actions for ${chapter.title}.`}
+      onAction={(value) => {
+        if (value === 'toggle-read') {
+          if (onSetChapterRead !== undefined) run(() => onSetChapterRead(chapter.id, !isRead));
+        } else if (value === 'mark-previous-read') {
+          if (onMarkPreviousRead !== undefined) run(() => onMarkPreviousRead(chapter.id));
+        } else if (value.startsWith('download:') && onDownloadCommand !== undefined) {
+          onDownloadCommand(chapter.id, value.slice('download:'.length) as DownloadCommand);
+        }
+      }}
+      trigger={
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={`More actions for chapter ${chapter.index}`}
           aria-describedby={`chapter-title-${chapter.id}`}
-          onClick={() => run(() => onSetChapterRead(chapter.id, !isRead))}
-        />
-      ) : null}
-      {onMarkPreviousRead !== undefined && !isFirst ? (
-        <RowAction
-          icon={CheckCheck}
-          label="Read previous"
-          disabled={isPending}
-          aria-label={`Mark previous chapters read: chapter ${chapter.index}`}
-          aria-describedby={`chapter-title-${chapter.id}`}
-          onClick={() => run(() => onMarkPreviousRead(chapter.id))}
-        />
-      ) : null}
-    </>
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+        </Button>
+      }
+    />
   );
 }
 
@@ -356,12 +372,22 @@ function ChapterRowContent({
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
         onClick={() => onOpenChapter(chapter.id)}
       >
+        {/* Leading status glyph (proposal §2.4): a read check or the unread dot. The
+            Read/Unread badge in the meta row carries the same state as text. */}
+        {isRead ? (
+          <Check aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
+        )}
         <span className="min-w-0">
           <span id={`chapter-title-${chapter.id}`} className="block truncate font-medium">
             {chapter.title}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume)}</span> : null}
+            {chapter.publishedAt !== undefined ? (
+              <time dateTime={chapter.publishedAt}>{chapterDateLabel(chapter.publishedAt)}</time>
+            ) : null}
             {/* Read state is a word (and a check when read), never only a fill change. */}
             <Badge as="span" variant={isRead ? 'secondary' : 'outline'}>
               {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
@@ -381,19 +407,16 @@ function ChapterRowContent({
         </span>
       </button>
 
-      <DownloadActions
-        chapter={chapter}
-        presentation={presentation}
-        disabled={isDownloadPending}
-        onDownloadCommand={onDownloadCommand}
-      />
-      <ReadActions
+      <ChapterActions
         chapter={chapter}
         isFirst={isFirst}
         isRead={isRead}
         isPending={isPending}
+        isDownloadPending={isDownloadPending}
+        presentation={presentation}
         onSetChapterRead={onSetChapterRead}
         onMarkPreviousRead={onMarkPreviousRead}
+        onDownloadCommand={onDownloadCommand}
         run={run}
       />
     </>
@@ -518,7 +541,7 @@ function ChapterRows({
       aria-label="Chapters"
       data-virtualized={isVirtualized ? '' : undefined}
       className={cn(
-        '@container overflow-hidden rounded-box border border-border bg-card',
+        '@container overflow-hidden rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm',
         // Windowed rows are absolutely positioned inside the list; the list
         // keeps the full scroll height from the virtualizer's total size.
         isVirtualized ? 'relative' : 'divide-y divide-border',
@@ -537,7 +560,7 @@ function ChapterRows({
           aria-posinset={position + 1}
           onKeyDown={(event) => chapterRowKeyDown(event, position, totalCount, onFocusRow)}
           className={cn(
-            'flex items-center gap-2 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
+            'flex min-h-11 items-center gap-2 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
             isVirtualized && 'border-t border-border',
           )}
         >
@@ -607,9 +630,15 @@ export function MangaChapterList({
   onMarkPreviousRead,
   onDownloadCommand,
 }: MangaChapterListProps) {
-  const [sort, setSort] = useState<ChapterSort>('number');
-  const [filter, setFilter] = useState<ChapterFilter>('all');
-  const [error, setError] = useState<string | undefined>();
+  const [sort, setSort] = useStateReducer<ChapterSort, ChapterSort>((_, next) => next, 'number');
+  const [filter, setFilter] = useStateReducer<ChapterFilter, ChapterFilter>(
+    (_, next) => next,
+    'all',
+  );
+  const [error, setError] = useStateReducer<string | undefined, string | undefined>(
+    (_, next) => next,
+    undefined,
+  );
 
   const mappingChapters = chaptersForMapping(chapters, mappingId);
   const readIds = readChapterIds(readStates);
@@ -692,6 +721,93 @@ export function MangaChapterList({
     });
   }
 
+  // Bounded Flip reflow (m9): capture the in-viewport rows before a filter/sort commit
+  // (never for a windowed list — its rows own their transform — and never past 40 changed
+  // items), then slide them to their new slots after it. Past the bound the list snaps and
+  // the summary line is the one cue.
+  const reducedMotion = useReducedMotion();
+  const flipStateRef = useRef<ReturnType<typeof captureFlipReflow>>(null);
+
+  function captureReflow(next: readonly Chapter[]): void {
+    flipStateRef.current = null;
+    if (isVirtualized) return;
+    const changed = flipReflowChangeCount(
+      visibleChapters.map((chapter) => chapter.id),
+      next.map((chapter) => chapter.id),
+    );
+    if (changed > FLIP_REFLOW_MAX_CHANGES) return;
+    const container = containerRef.current;
+    if (container === null) return;
+    const viewportRows = Array.from(
+      container.querySelectorAll<HTMLElement>('li[data-position]'),
+    ).filter((row) => {
+      const rect = row.getBoundingClientRect();
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    });
+    flipStateRef.current = captureFlipReflow(viewportRows);
+  }
+
+  function applyFilter(next: ChapterFilter): void {
+    captureReflow(selectChapters(chapters, { mappingId, sort, filter: next, readIds }));
+    setFilter(next);
+  }
+
+  function applySort(next: ChapterSort): void {
+    captureReflow(selectChapters(chapters, { mappingId, sort: next, filter, readIds }));
+    setSort(next);
+  }
+
+  useGSAP(
+    () => {
+      const state = flipStateRef.current;
+      flipStateRef.current = null;
+      if (state === null || isVirtualized) return;
+      const container = containerRef.current;
+      if (container === null) return;
+      const rows = Array.from(container.querySelectorAll<HTMLElement>('li[data-position]'));
+      if (rows.length > 0) playFlipReflow(state, rows, { reducedMotion });
+    },
+    { dependencies: [filter, sort, reducedMotion] },
+  );
+
+  // The toolbar's Download menu (proposal §2.4): the unread chapters that still need a
+  // download command, in the list's current order.
+  const downloadableUnread = selectChapters(chapters, {
+    mappingId,
+    sort,
+    filter: 'all',
+    readIds,
+  }).flatMap((chapter) => {
+    if (readIds.has(chapter.id)) return [];
+    const presentation = downloadPresentation(downloaded.get(chapter.id));
+    const command = presentation?.commands.find(
+      (entry) => entry.command === 'download' || entry.command === 'retry',
+    );
+    return command === undefined ? [] : [{ chapter, command: command.command }];
+  });
+  const downloadMenuItems: ActionMenuEntry[] =
+    onDownloadCommand === undefined
+      ? []
+      : [
+          {
+            value: 'next-5-unread',
+            label: 'Next 5 unread',
+            disabled: downloadableUnread.length === 0,
+          },
+          {
+            value: 'all-unread',
+            label: 'All unread',
+            disabled: downloadableUnread.length === 0,
+          },
+        ];
+
+  function runDownloadMenuAction(action: string): void {
+    if (onDownloadCommand === undefined) return;
+    const targets =
+      action === 'next-5-unread' ? downloadableUnread.slice(0, 5) : downloadableUnread;
+    for (const { chapter, command } of targets) onDownloadCommand(chapter.id, command);
+  }
+
   return (
     <section aria-label="Chapters" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -704,24 +820,13 @@ export function MangaChapterList({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <fieldset
-            aria-label="Filter chapters"
-            className="m-0 flex min-w-0 items-center gap-1 rounded-control border border-border p-1"
-          >
-            {FILTER_OPTIONS.map((option) => (
-              <Button
-                key={option.value}
-                type="button"
-                size="sm"
-                variant={filter === option.value ? 'default' : 'ghost'}
-                aria-pressed={filter === option.value}
-                onClick={() => setFilter(option.value)}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </fieldset>
-          <Select value={sort} onValueChange={(value) => setSort(value as ChapterSort)}>
+          <SegmentedControl
+            label="Filter chapters"
+            value={filter}
+            options={FILTER_OPTIONS}
+            onChange={applyFilter}
+          />
+          <Select value={sort} onValueChange={(value) => applySort(value as ChapterSort)}>
             <SelectTrigger aria-label="Sort chapters" className="w-36">
               <SelectValue />
             </SelectTrigger>
@@ -733,6 +838,20 @@ export function MangaChapterList({
               ))}
             </SelectContent>
           </Select>
+          {downloadMenuItems.length > 0 ? (
+            <ActionMenu
+              items={downloadMenuItems}
+              label="Download chapters"
+              description="Download unread chapters for offline reading."
+              onAction={runDownloadMenuAction}
+              trigger={
+                <Button type="button" variant="outline" size="sm" aria-label="Download chapters">
+                  <Download aria-hidden className="size-4" />
+                  Download…
+                </Button>
+              }
+            />
+          ) : null}
         </div>
       </div>
 

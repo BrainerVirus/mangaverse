@@ -329,7 +329,10 @@ describe('manga detail while the title loads', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     const header = container.querySelector('[data-detail-header]');
     expect(header?.querySelector('.aspect-3\\/4')).not.toBeNull();
-    expect(header?.className).toContain('@5xl:flex-row');
+    // The loaded hero is side-by-side at every width (112px cover on a phone), so the
+    // skeleton is too: a flex row whose cover box carries the phone width.
+    expect(header?.className).toContain('flex-row');
+    expect(header?.querySelector('[data-detail-cover]')?.className).toContain('w-28');
     // Back sits in the summary column's page-header row, as it does once the title loads;
     // a cell of its own moved it around until then.
     expect(header?.querySelector('[data-page-header]')).toContainElement(
