@@ -442,6 +442,8 @@ for (const engine of ENGINES) {
         const language = page.getByRole('combobox', { name: 'Language', exact: true });
         await language.pressSequentially('en', { delay: 15 });
         await language.fill('');
+        // Close the combobox list first: on WebKit it covers the sheet's footer button.
+        await page.keyboard.press('Escape');
         await page.getByRole('button', { name: /Show \d+ results?/ }).click();
         await searchbox.fill('');
         await waitForClearedSearch(page);
