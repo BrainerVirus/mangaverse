@@ -186,7 +186,7 @@ describe('geometry and material through validation and backup', () => {
   });
 
   it('round-trips geometry and material through the shared shape and the app schema', () => {
-    const shape = parseThemeDefinitionShape(JSON.parse(JSON.stringify(withGeometry())));
+    const shape = parseThemeDefinitionShape(structuredClone(withGeometry()));
     expect(shape.ok).toBe(true);
     if (!shape.ok) return;
     expect(shape.value.geometry).toEqual(withGeometry().geometry);

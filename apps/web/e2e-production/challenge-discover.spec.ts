@@ -38,7 +38,7 @@ test('Given the fixture provider, When Discover renders every section and one ex
   }
   await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: TITLE }).first()).toBeVisible({
+  await expect(page.locator('[data-manga-card]').filter({ hasText: TITLE }).first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -80,14 +80,22 @@ test('Given the fixture provider, When a search result opens the detail page and
   for (let attempt = 0; attempt < 5; attempt += 1) {
     await searchbox.fill('berserk');
     try {
-      await expect(page.getByRole('button', { name: TITLE })).toBeVisible({ timeout: 6_000 });
+      await expect(
+        page.locator('[data-manga-card]').filter({ hasText: TITLE }).first(),
+      ).toBeVisible({ timeout: 6_000 });
       break;
     } catch {
       await searchbox.fill('');
     }
   }
   await page.screenshot({ path: artifactPath(testInfo, 'search-results-390.png'), fullPage: true });
-  await page.getByRole('button', { name: TITLE }).click();
+  await page
+    .locator('[data-manga-card]')
+    .filter({ hasText: TITLE })
+    .first()
+    .locator('button')
+    .first()
+    .click();
 
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`), { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });

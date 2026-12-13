@@ -224,6 +224,8 @@ async function expectCalmCard(
   extra?: Locator,
 ): Promise<void> {
   const card = cards.nth(index);
+  // The frame carries the resting/hover shadow; the focusable card button lives inside it.
+  const focusable = card.locator('button').first();
   await card.scrollIntoViewIfNeeded();
   await page.mouse.move(1, 1);
   await page.waitForTimeout(300);
@@ -244,8 +246,10 @@ async function expectCalmCard(
     rest.boxShadows[index],
   );
 
-  await keyboardFocus(page, card);
-  await expect.poll(() => card.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+  await keyboardFocus(page, focusable);
+  await expect
+    .poll(() => focusable.evaluate((element) => element.matches(':focus-visible')))
+    .toBe(true);
   await page.waitForTimeout(300);
   const focus = await measure(cards, extra);
   expectNoLeak(await leaks(page, card, grid), `${label} focus`);
@@ -270,7 +274,9 @@ for (const run of RUNS) {
       await page.goto('/search');
       const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
       await expect(searchbox).toBeVisible({ timeout: 30_000 });
-      const cards = page.getByRole('button', { name: /Geometry Title/ });
+      // Frame locators, not buttons: every card also carries an overflow button whose
+      // accessible name contains the title, which doubled a role-based count.
+      const cards = page.locator('[data-manga-card]');
       for (let attempt = 0; attempt < 5; attempt += 1) {
         await searchbox.fill('berserk');
         try {
@@ -312,10 +318,9 @@ for (const run of RUNS) {
       await waitForPingQuiet(page);
 
       await page.goto('/library');
-      const cards = page.locator('[data-library-card] button');
+      const cards = page.locator('[data-library-card] [data-manga-card]');
       await expect(cards.first()).toBeVisible({ timeout: 20_000 });
-      const meta = page.locator('[data-library-card-meta]');
-      // The saved title carries a content rating above safe: its badge sits on the cover's corner.
+      // The saved title carries a content rating above safe: its caution badge sits in the meta row.
       await expect(page.getByText('Suggestive')).toBeVisible();
 
       for (const layout of ['Grid', 'List', 'Compact'] as const) {
@@ -332,7 +337,6 @@ for (const run of RUNS) {
           0,
           `library-${layout}`,
           layout === 'Grid',
-          meta,
         );
       }
     });
