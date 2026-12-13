@@ -97,7 +97,7 @@ for (const viewport of [
       expect(atTop.firstCardVisible).toBe(true);
       expect(atTop.actualIndex).toBeLessThanOrEqual(1);
       const previousEstimate = layout === 'Compact' ? 72 : 96;
-      const measuredEstimate = layout === 'Compact' ? 102 : 96;
+      const measuredEstimate = layout === 'Compact' ? 102 : 132;
       test.info().annotations.push({
         type: `row-height-${layout.toLowerCase()}`,
         description: `viewport ${viewport.width}px: previous estimate ${previousEstimate}px, configured estimate ${measuredEstimate}px, measured row box ${atTop.rowBoxHeight}px, row pitch ${atTop.rowHeight}px`,

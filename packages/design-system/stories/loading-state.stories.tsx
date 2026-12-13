@@ -4,10 +4,10 @@ import { expect } from 'storybook/test';
 import {
   BROWSE_GRID_CLASSES,
   BROWSE_ROW_GRID_CLASSES,
-  RELATED_GRID_CLASSES,
   LoadingState,
   Skeleton,
   coverGridRowCellClass,
+  getBrowseGridColumnCount,
 } from '../src/index.js';
 import { keysOf } from './keys-of.js';
 
@@ -86,7 +86,7 @@ export const States: Story = {
 export const GridContract: Story = {
   render: () => (
     <output aria-label="Loading" className="block @container">
-      <div className={`${RELATED_GRID_CLASSES} ${BROWSE_GRID_CLASSES} ${BROWSE_ROW_GRID_CLASSES}`}>
+      <div className={`${BROWSE_GRID_CLASSES} ${BROWSE_ROW_GRID_CLASSES}`}>
         {CELL_INDEXES.map((index) => (
           <div key={index} className={coverGridRowCellClass()}>
             <Skeleton className="aspect-3/4 w-full rounded-box" />
@@ -96,11 +96,20 @@ export const GridContract: Story = {
     </output>
   ),
   play: async ({ canvasElement }) => {
-    // Past the six column steps every cell is hidden, so the row cannot wrap.
+    // Browse role only (related is covered by the LoadingState variants): cells
+    // past the role's column count at this container width are hidden, so the
+    // visible row cannot wrap. Expected count comes from the shared role math
+    // measured against the actual container, not a fixed number.
     await expect(coverGridRowCellClass()).toBe('cover-grid-row-cell');
+    const container = canvasElement.querySelector<HTMLElement>('output');
+    const expected = Math.min(
+      CELL_INDEXES.length,
+      getBrowseGridColumnCount(container?.clientWidth ?? 0, window.innerWidth >= 600),
+    );
     const cells = Array.from(canvasElement.querySelectorAll<HTMLElement>('.aspect-3\\/4'));
     const visible = cells.filter((cell) => cell.getBoundingClientRect().width > 0);
     const tops = new Set(visible.map((cell) => Math.round(cell.getBoundingClientRect().top)));
+    await expect(visible.length).toBe(expected);
     await expect(tops.size).toBe(1);
   },
 };
