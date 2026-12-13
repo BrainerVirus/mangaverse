@@ -25,7 +25,11 @@ import {
   libraryOverviewQueryOptions,
   libraryUpdateReportQueryOptions,
 } from '../queries/library-query-options.js';
-import { createLibraryOrganizationMutationOptions } from '../queries/library-mutation-options.js';
+import {
+  createLibraryOrganizationMutationOptions,
+  createRemoveFromLibraryMutationOptions,
+} from '../queries/library-mutation-options.js';
+import { runSourceAction } from '../lib/manga-source.js';
 import { feedback } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { createLibraryUpdateProviderResolver } from '../lib/library-update-provider.js';
@@ -222,6 +226,15 @@ function LibraryRouteContent({
       viewState={viewState}
       onViewStateChange={updateViewState}
       onOpenManga={openManga}
+      onCardAction={(manga, action) => {
+        if (runSourceAction(manga, action)) return;
+        if (action === 'remove-from-library' && db !== null) {
+          const mutation = queryClient
+            .getMutationCache()
+            .build(queryClient, createRemoveFromLibraryMutationOptions(db, queryClient, manga.id));
+          void mutation.execute(undefined);
+        }
+      }}
       onOpenChapter={openChapter}
       {...(overview.data === undefined ? {} : { overview: overview.data })}
       isOverviewLoading={isOverviewLoading}

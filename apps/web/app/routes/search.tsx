@@ -25,7 +25,7 @@ import {
   settingsQueryKeys,
 } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
-import type { DnsResolver, MangaIdentity } from '@app/shared';
+import { toLibraryEntryId, type DnsResolver, type MangaIdentity } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
@@ -47,6 +47,9 @@ import {
 } from '../queries/search-recents.js';
 import type { SearchProviderInfo } from '../queries/provider-query-options.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
+import { createAddToLibraryMutationOptions } from '../queries/library-mutation-options.js';
+import { libraryMangaIdsQueryOptions } from '../queries/library-query-options.js';
+import { runSourceAction } from '../lib/manga-source.js';
 import type { LocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createFileRoute('/search')({
@@ -388,6 +391,10 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     enabled: dbReady,
   });
   const savedSearches = savedSearchesQuery.data ?? [];
+  const libraryMangaIdsQuery = useQuery({
+    ...libraryMangaIdsQueryOptions(db!),
+    enabled: dbReady,
+  });
 
   const data = mergeSearchPageData(localQuery.data, providerResults, {
     filters: deferredViewState.filters,
@@ -488,6 +495,18 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       viewState={effectiveViewState}
       onViewStateChange={handleViewStateChange}
       onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+      {...(libraryMangaIdsQuery.data === undefined
+        ? {}
+        : { libraryMangaIds: libraryMangaIdsQuery.data })}
+      onResultAction={(manga, action) => {
+        if (runSourceAction(manga, action)) return;
+        if (action === 'add-to-library' && db !== null) {
+          const mutation = queryClient
+            .getMutationCache()
+            .build(queryClient, createAddToLibraryMutationOptions(db, queryClient, manga.id));
+          void mutation.execute(toLibraryEntryId(globalThis.crypto.randomUUID()));
+        }
+      }}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
       {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
     />

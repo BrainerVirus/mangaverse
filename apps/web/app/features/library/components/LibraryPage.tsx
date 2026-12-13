@@ -9,6 +9,7 @@ import {
   type LibraryLayoutMode,
   type LibraryViewState,
   type MangaId,
+  type MangaIdentity,
   type ProviderId,
 } from '@app/shared';
 import type { LibraryItem, LibraryPageData, LibraryOrganizationAction } from '../types.js';
@@ -55,6 +56,8 @@ export interface LibraryPageProps {
   viewState: LibraryViewState;
   onViewStateChange: (next: LibraryViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Card overflow actions (remove from library, open source); omitted leaves them inert. */
+  onCardAction?: (manga: MangaIdentity, action: string) => void;
   onBrowse?: () => void;
   onRetry?: () => void;
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
@@ -258,6 +261,7 @@ export function LibraryPage({
   viewState,
   onViewStateChange,
   onOpenManga,
+  onCardAction,
   onBrowse,
   onRetry,
   onOrganize,
@@ -406,6 +410,7 @@ export function LibraryPage({
               items={items}
               layout={viewState.layout}
               onOpenManga={onOpenManga}
+              {...(onCardAction === undefined ? {} : { onCardAction })}
               selectionMode={selection.selectionMode}
               selectedIds={selection.selectedIds}
               onToggleSelected={selection.toggleSelected}

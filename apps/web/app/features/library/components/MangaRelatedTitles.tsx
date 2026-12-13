@@ -37,7 +37,13 @@ export function MangaRelatedTitles({
         <div className="@container w-full">
           <div className={RELATED_GRID_CLASSES}>
             {items.map((manga) => (
-              <CachedMangaCard key={manga.id} manga={manga} onClick={() => onOpenManga(manga.id)} />
+              <CachedMangaCard
+                key={manga.id}
+                manga={manga}
+                variant="rail"
+                showOverflow={false}
+                onClick={() => onOpenManga(manga.id)}
+              />
             ))}
           </div>
         </div>

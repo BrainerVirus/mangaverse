@@ -1,9 +1,13 @@
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
-import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
+import { toLibraryEntryId } from '@app/shared';
+import { createAddToLibraryMutationOptions } from '../queries/library-mutation-options.js';
+import { libraryMangaIdsQueryOptions } from '../queries/library-query-options.js';
+import { runSourceAction } from '../lib/manga-source.js';
 import type { DnsResolver, MangaIdentity } from '@app/shared';
 import { CloudflareDnsSuggestion, desktopDns } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
@@ -588,6 +592,11 @@ function DiscoverRoute() {
   const dbStatus = useLocalDbStatus();
   const dbError = useLocalDbError();
   const retryDb = useLocalDbRetry();
+  const queryClient = useQueryClient();
+  const libraryMangaIdsQuery = useQuery({
+    ...libraryMangaIdsQueryOptions(db!),
+    enabled: db !== null,
+  });
   const feed = useDiscoverFeed(db, dbStatus, search.provider, search.section);
 
   const failure = resolveDiscoverFailure(dbStatus, dbError, feed.providersError);
@@ -649,6 +658,18 @@ function DiscoverRoute() {
         void navigate({ search: { provider: providerId } });
       }}
       onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+      {...(libraryMangaIdsQuery.data === undefined
+        ? {}
+        : { libraryMangaIds: libraryMangaIdsQuery.data })}
+      onResultAction={(manga, action) => {
+        if (runSourceAction(manga, action)) return;
+        if (action === 'add-to-library' && db !== null) {
+          const mutation = queryClient
+            .getMutationCache()
+            .build(queryClient, createAddToLibraryMutationOptions(db, queryClient, manga.id));
+          void mutation.execute(toLibraryEntryId(globalThis.crypto.randomUUID()));
+        }
+      }}
       onSeeAllSection={(providerId, sectionId) => {
         const state =
           search.section === undefined ? { navigationOpener: 'discover-feed' as const } : {};

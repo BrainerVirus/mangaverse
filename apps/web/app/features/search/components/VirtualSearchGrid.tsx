@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { BROWSE_GRID_CLASSES } from '@app/design-system';
-import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
+import { ResultCard } from './ResultCard.js';
 import { librarySourceLabel } from '@app/shared';
 import type { MangaId, MangaIdentity } from '@app/shared';
 import { useContainerWidth } from '../hooks/use-container-width.js';
@@ -23,11 +23,20 @@ const FALLBACK_CARD_LIMIT = 48;
 export interface VirtualSearchGridProps {
   results: readonly MangaIdentity[];
   onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  /** Library membership for the "In library" badge; omitted renders no badge. */
+  libraryMangaIds?: ReadonlySet<MangaId>;
   /** Registered provider names keyed by provider id; omitted labels print nothing. */
   sourceLabels?: Readonly<Record<string, string>>;
 }
 
-export function VirtualSearchGrid({ results, onOpenManga, sourceLabels }: VirtualSearchGridProps) {
+export function VirtualSearchGrid({
+  results,
+  onOpenManga,
+  sourceLabels,
+  onResultAction,
+  libraryMangaIds,
+}: VirtualSearchGridProps) {
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
   const containerWidth = useContainerWidth(containerRef);
@@ -65,11 +74,15 @@ export function VirtualSearchGrid({ results, onOpenManga, sourceLabels }: Virtua
   const renderCard = (manga: MangaIdentity) => {
     const sourceLabel = librarySourceLabel(manga, sourceLabels);
     return (
-      <CachedMangaCard
+      <ResultCard
         key={manga.id}
         manga={manga}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
-        onClick={() => onOpenManga(manga.id)}
+        onOpen={() => onOpenManga(manga.id)}
+        inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+        {...(onResultAction === undefined
+          ? {}
+          : { onAction: (action: string) => onResultAction(manga, action) })}
       />
     );
   };
