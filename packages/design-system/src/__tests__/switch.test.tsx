@@ -10,9 +10,13 @@ describe('Switch', () => {
 
     const control = screen.getByRole('switch', { name: 'Motion' });
     expect(control).toHaveAttribute('aria-checked', 'false');
-    expect(control).toHaveClass('bg-muted-foreground');
-    expect(control).toHaveClass('border-ring');
+    // The off fill is the quiet trough; the theme's control edge (pinned at 3:1 against
+    // `--muted` by the theme contrast suite) carries the boundary.
+    expect(control).toHaveClass('bg-muted', 'edge');
+    expect(control).not.toHaveClass('border-ring');
     expect(control).not.toHaveClass('bg-input');
+    const thumb = control.querySelector('[data-slot="switch-thumb"]');
+    expect(thumb).toHaveClass('bg-surface', 'border-edge', 'shadow-sm');
   });
 
   it('keeps a visible rim and uses on-primary ink for the checked thumb', () => {
@@ -20,10 +24,10 @@ describe('Switch', () => {
 
     const control = screen.getByRole('switch', { name: 'Motion' });
     expect(control).toHaveAttribute('aria-checked', 'true');
-    expect(control).toHaveClass('bg-primary');
-    expect(control).toHaveClass('border-ring');
+    expect(control).toHaveClass('bg-primary', 'edge');
     const thumb = control.querySelector('[data-slot="switch-thumb"]');
-    expect(thumb).toHaveClass('bg-primary-foreground');
+    expect(thumb).toHaveClass('bg-primary-foreground', 'border-edge');
+    expect(thumb).not.toHaveClass('shadow-sm');
     // The thumb slides between ends; reduced motion shows the end state at once.
     expect(thumb).toHaveClass('motion-reduce:transition-none');
   });
@@ -32,23 +36,52 @@ describe('Switch', () => {
     render(<Switch aria-label="Motion" checked={false} onCheckedChange={() => {}} />);
 
     const control = screen.getByRole('switch', { name: 'Motion' });
-    // Drawn 44x24 for every pointer.
-    expect(control).toHaveClass('h-6', 'w-11');
-    // Coarse: an invisible `after` layer. It is positioned against the padding box, which the
-    // 2px border shrinks to 40x20, so 44x44 needs 2px across and 12px down (measured in
-    // Chromium: 44x44). The old 10px inset measured 40px tall.
+    // The inside is drawn 40x20 for every pointer; the theme's edge sits outside it.
+    expect(control).toHaveClass('box-content', 'h-5', 'w-10');
+    // Coarse: an invisible `after` layer against the 40x20 padding box: 4px across (48 wide,
+    // covering the theme edge outside the box up to 4px; Hanko Pop's 3px track is 46 wide) and
+    // 12px down (44 tall). 2px across left a dead rim on the Hanko track (44 < 46); the old
+    // 10px vertical inset measured 40px tall.
     expect(control).toHaveClass(
       'relative',
       'pointer-coarse:after:absolute',
-      'pointer-coarse:after:-inset-x-0.5',
+      'pointer-coarse:after:-inset-x-1',
       'pointer-coarse:after:-inset-y-3',
     );
-    expect(control).toHaveClass('border-2');
     expect(control).not.toHaveClass('pointer-coarse:after:-inset-y-2.5');
+    expect(control).not.toHaveClass('pointer-coarse:after:-inset-x-0.5');
     // Fine: no layer at all, so the target is the drawn track and nothing nearby is covered.
     expect(control.className).not.toMatch(/(?:^|\s)after:/);
     // The layer only enlarges the target; it never stretches the track with a min size.
     expect(control.className).not.toMatch(/pointer-coarse:min-[hw]-/);
+  });
+
+  it('squashes the thumb 2px on press with the m1 press timing, and only while enabled', () => {
+    render(<Switch aria-label="Motion" checked={false} onCheckedChange={() => {}} />);
+
+    const control = screen.getByRole('switch', { name: 'Motion' });
+    expect(control).toHaveClass('group');
+    const thumb = control.querySelector('[data-slot="switch-thumb"]');
+    // 20px thumb x .9 = 18px: the 2px squash, a transform, so the track never reflows. The
+    // press is ONE condition on the ONE group (the track): active and not disabled in any form.
+    const pressed = 'group-[:active:not(:disabled,[aria-disabled=true],[data-disabled])]';
+    expect(thumb).toHaveClass(
+      'transition-transform',
+      'duration-micro',
+      'ease-ink-out',
+      `motion-safe:${pressed}:scale-x-90`,
+      `motion-safe:${pressed}:duration-press`,
+      `motion-safe:${pressed}:ease-linear`,
+    );
+    // Regression guard: two stacked group variants (`group-enabled:group-active:`) compile to
+    // two nested `.group` ancestors, which the switch (one group) never has.
+    const classes = thumb?.className.split(/\s+/) ?? [];
+    expect(classes.filter((name) => (name.match(/(?:^|:)group-/g)?.length ?? 0) > 1)).toEqual([]);
+    // Reduced motion (OS or in-app): the squash is behind `motion-safe:` and the slide snaps.
+    expect(thumb).toHaveClass('motion-reduce:transition-none');
+    expect(classes.filter((name) => name.includes('scale-x-90'))).toEqual([
+      `motion-safe:${pressed}:scale-x-90`,
+    ]);
   });
 
   it('flips the checked state once per click and ignores clicks while disabled', () => {

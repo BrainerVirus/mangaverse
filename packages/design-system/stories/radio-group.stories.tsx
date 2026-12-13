@@ -192,6 +192,8 @@ export const ChoiceCardKeyboard: Story = {
     await expect(paged).toHaveFocus();
     await userEvent.keyboard(' ');
     await expect(paged).toHaveAttribute('aria-checked', 'true');
+    // Checked is never colour alone: the radio stamps a check glyph.
+    await expect(paged.querySelector('[data-slot="radio-indicator"] svg')).not.toBeNull();
     await userEvent.keyboard('{ArrowRight}');
     await expect(canvas.getByRole('radio', { name: /Webtoon/ })).toHaveAttribute(
       'aria-checked',

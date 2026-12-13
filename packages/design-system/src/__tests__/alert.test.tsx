@@ -57,7 +57,34 @@ describe('Alert', () => {
     const alert = document.querySelector('[data-alert]');
     // A transparent default made the sticky shell notice unreadable over content (#485).
     expect(alert?.className).toContain('bg-surface');
-    expect(alert?.className).toContain('border-border');
+    // Its frame is the theme's control edge at the edge width, not the quiet divider.
+    expect(alert?.className).toContain('border-edge');
+    expect(alert?.className).toContain('border-(length:--edge-width)');
+    expect(alert?.className).not.toContain('border-border');
+  });
+
+  it('Given variant info, Then it paints exactly the default notice', () => {
+    const { container } = render(
+      <>
+        <Alert variant="info">Info</Alert>
+        <Alert>Default</Alert>
+      </>,
+    );
+    const [info, fallback] = container.querySelectorAll('[data-alert]');
+    expect(info?.className).toBe(fallback?.className);
+  });
+
+  it('Given density compact, Then it tightens the padding and the icon gutter and shrinks the title', () => {
+    render(
+      <Alert variant="destructive" density="compact">
+        <svg aria-hidden="true" />
+        <AlertTitle>Couldn’t load this row</AlertTitle>
+      </Alert>,
+    );
+    const alert = document.querySelector('[data-alert]');
+    expect(alert).toHaveClass('p-3', '[&>svg]:top-3', '[&>svg]:left-3', '[&>svg~*]:pl-7');
+    expect(alert).toHaveClass('[&_[data-alert-title]]:type-label');
+    expect(alert).not.toHaveClass('p-4');
   });
 
   it('Given an alert title, Then it is a level-3 heading that does not skip levels', () => {

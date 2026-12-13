@@ -9,7 +9,12 @@ import {
 } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
+import { converter } from 'culori';
+
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
+import { contrastRatio } from './color.js';
+import { buildThemeCssVariablesForDefinition } from './derive.js';
+import { THEME_PRESET_IDS } from './presets.js';
 import { LEGACY_THEME_GEOMETRY, LEGACY_THEME_MATERIAL } from './geometry.js';
 import {
   buildThemeMaterialVariables,
@@ -95,6 +100,64 @@ describe('derived geometry and material for themes stored before them', () => {
     const variables = buildThemeMaterialVariables(getBuiltInThemeDefinition('neon-yatai'), 'dark');
     expect(Object.keys(variables).sort()).toEqual([...THEME_MATERIAL_VARIABLES].sort());
     expect(THEME_MATERIAL_VARIABLES.filter((key) => key.includes('stage'))).toEqual([]);
+  });
+
+  /** The circular OKLCH hue distance in degrees. */
+  const hueDelta = (a: string, b: string) => {
+    const hue = (value: string) => converter('oklch')(value)?.h ?? 0;
+    const delta = Math.abs(hue(a) - hue(b)) % 360;
+    return Math.min(delta, 360 - delta);
+  };
+
+  it.each(THEME_PRESET_IDS)(
+    '%s derives a progress fill that clears its muted track, keeping a passing primary byte for byte and a walked one on its hue',
+    (themeId) => {
+      const failures = (['light', 'dark'] as const).flatMap((appearance) => {
+        const definition = getBuiltInThemeDefinition(themeId);
+        const colors = buildThemeCssVariablesForDefinition(definition, appearance);
+        const primary = colors['--primary'];
+        const fill = buildThemeMaterialVariables(definition, appearance)['--progress-fill'];
+        const passing = (contrastRatio(primary, colors['--muted']) ?? 0) >= 3.1;
+        const ratio = contrastRatio(fill, colors['--muted']) ?? 0;
+        // A passing primary is kept byte for byte; a walked one clears 3.1:1 on its own hue
+        // (constant-hue search: chroma gives way at the gamut edge, the hue never does).
+        const ok = passing ? fill === primary : ratio >= 3.1 && hueDelta(fill, primary) <= 1;
+        return ok ? [] : [`${appearance}: ${primary} -> ${fill} (${ratio.toFixed(2)}:1)`];
+      });
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it('walks a gamut-edge yellow at its own hue instead of clipping it toward orange', () => {
+    // Mecha Draft light: #ffb21a (hue 76.5) on its pale track. Per-channel clipping gave #ac6400
+    // (hue 63.5); the constant-hue search reduces chroma instead.
+    const definition = getBuiltInThemeDefinition('mecha-draft');
+    const colors = buildThemeCssVariablesForDefinition(definition, 'light');
+    const fill = buildThemeMaterialVariables(definition, 'light')['--progress-fill'];
+    expect(fill).not.toBe('#ac6400');
+    expect(hueDelta(fill, colors['--primary'])).toBeLessThanOrEqual(1);
+    expect(contrastRatio(fill, colors['--muted'])).toBeGreaterThanOrEqual(3.1);
+  });
+
+  it('keeps a passing primary as the progress fill and walks a pale one, hue kept, for a custom theme', () => {
+    const hanko = getBuiltInThemeDefinition('hanko-pop');
+    expect(buildThemeMaterialVariables(hanko, 'light')['--progress-fill']).toBe(
+      buildThemeCssVariablesForDefinition(hanko, 'light')['--primary'],
+    );
+
+    // A custom theme with a pale primary on a pale track: the theme layer still paints a
+    // passing fill, so no consumer has to special-case it.
+    const pale: ThemeDefinition = {
+      ...storedBeforeGeometry(),
+      light: {
+        ...storedBeforeGeometry().light,
+        seeds: { ...storedBeforeGeometry().light.seeds, primary: '#ffd1dc', accent: '#f4f4f5' },
+      },
+    };
+    const fill = buildThemeMaterialVariables(pale, 'light')['--progress-fill'];
+    expect(contrastRatio(fill, '#f4f4f5')).toBeGreaterThanOrEqual(3.1);
+    expect(fill).not.toBe('#ffd1dc');
+    expect(hueDelta(fill, '#ffd1dc')).toBeLessThanOrEqual(1);
   });
 
   it('formats glass tints as rgb with alpha, whatever the tint notation', () => {

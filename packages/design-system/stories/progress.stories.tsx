@@ -1,8 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useId, type ComponentProps } from 'react';
 import { expect, within } from 'storybook/test';
 import { Meter } from '../src/components/ui/meter.js';
 import { Progress } from '../src/components/ui/progress.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';
+
+/** The labelled sizes drive the controls; `xs` (name required by type) has its own stories. */
+type LabelledProgressProps = Exclude<ComponentProps<typeof Progress>, { size: 'xs' }>;
 
 const meta = {
   title: 'Primitives/Progress',
@@ -11,6 +15,7 @@ const meta = {
   argTypes: {
     value: { control: { type: 'number', min: 0, max: 100 } },
     size: { control: 'select', options: ['sm', 'md'] },
+    tone: { control: 'inline-radio', options: ['primary', 'ink'] },
     showValue: { control: 'boolean' },
   },
   decorators: [
@@ -20,7 +25,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof Progress>;
+} satisfies Meta<LabelledProgressProps>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -70,6 +75,54 @@ export const Variants: Story = {
     await expect(canvas.getByRole('progressbar', { name: 'Bare bar' })).toBeInTheDocument();
   },
 };
+
+/** A card meta row: the visible chapter count names the bar beside it. */
+function MetaRow() {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2 type-meta text-muted-foreground">
+      <span id={id} className="shrink-0">
+        Ch. 12 of 34
+      </span>
+      <Progress value={12} max={34} size="xs" aria-labelledby={id} />
+    </div>
+  );
+}
+
+/**
+ * `xs`: the 4px card meta-row bar (badge radius, muted trough, no header), in both tones. It has
+ * no visible label, so `aria-label` or `aria-labelledby` is required by type.
+ */
+export const ExtraSmall: Story = {
+  render: () => (
+    <>
+      <Progress value={0} size="xs" aria-label="Unread series" />
+      <Progress value={35} size="xs" aria-label="Chapters read" />
+      <Progress value={35} size="xs" tone="ink" aria-label="Chapters read, ink" />
+      <Progress value={100} size="xs" aria-label="Finished series" />
+      <MetaRow />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const read = canvas.getByRole('progressbar', { name: 'Chapters read' });
+    const track = read.querySelector<HTMLElement>('[data-slot="progress-track"]');
+    // 4px track, whatever the theme's density.
+    await expect(track?.getBoundingClientRect().height).toBe(4);
+    await expect(canvas.getByRole('progressbar', { name: 'Ch. 12 of 34' })).toHaveAttribute(
+      'aria-valuenow',
+      '12',
+    );
+    // The ink tone is a different fill from the primary one.
+    const ink = canvas.getByRole('progressbar', { name: 'Chapters read, ink' });
+    await expect(getComputedStyle(indicatorOf(ink)).backgroundColor).not.toBe(
+      getComputedStyle(indicatorOf(read)).backgroundColor,
+    );
+  },
+};
+
+/** `xs` under the dark token set. */
+export const ExtraSmallDark: Story = { ...ExtraSmall, globals: { theme: 'dark' } };
 
 /** Indeterminate, under way and complete: each state is on every part. */
 export const States: Story = {

@@ -164,6 +164,55 @@ export function mapToSrgbGamut(value: string): string | undefined {
   return formatOklch(oklch.l, oklch.c ?? 0, oklch.h ?? 0);
 }
 
+export interface OklchTriple {
+  readonly l: number;
+  readonly c: number;
+  readonly h: number;
+}
+
+/** The OKLCH lightness, chroma and hue of any accepted color (hue 0 for a neutral). */
+export function toOklchTriple(value: string): OklchTriple | undefined {
+  const color = parseThemeColor(value);
+  if (color === undefined) {
+    return undefined;
+  }
+  const oklch = toOklchColor(color);
+  return { l: oklch.l, c: oklch.c, h: oklch.h ?? 0 };
+}
+
+function srgbChannels(l: number, c: number, h: number): Rgb {
+  const rgb = toRgbColor({ mode: 'oklch', l, c, h });
+  return [rgb.r, rgb.g, rgb.b];
+}
+
+const CHROMA_SEARCH_STEPS = 24;
+
+/**
+ * `#rrggbb` for an OKLCH lightness and hue, keeping as much of `chroma` as sRGB can show at
+ * that lightness: an out-of-gamut colour loses chroma at the same hue and lightness (binary
+ * search) instead of being clipped per channel, which is what shifts a hue.
+ */
+export function oklchToSrgbHexAtHue(l: number, chroma: number, h: number): string {
+  const lightness = Math.min(1, Math.max(0, l));
+  const fits = (c: number) =>
+    srgbChannels(lightness, c, h).every(
+      (channel) => channel >= -GAMUT_EPSILON && channel <= 1 + GAMUT_EPSILON,
+    );
+  const largestFittingChroma = (): number => {
+    if (fits(chroma)) return chroma;
+    let low = 0;
+    let high = chroma;
+    for (let step = 0; step < CHROMA_SEARCH_STEPS; step += 1) {
+      const mid = (low + high) / 2;
+      if (fits(mid)) low = mid;
+      else high = mid;
+    }
+    return low;
+  };
+  const [r, g, b] = srgbChannels(lightness, largestFittingChroma(), h);
+  return formatHexRgb([clampChannel(r), clampChannel(g), clampChannel(b)]);
+}
+
 /** Returns the color with a replaced OKLCH lightness, preserving chroma and hue. */
 export function withOklchLightness(value: string, lightness: number): string | undefined {
   const color = parseThemeColor(value);

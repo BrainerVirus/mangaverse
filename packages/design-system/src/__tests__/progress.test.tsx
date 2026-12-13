@@ -88,6 +88,54 @@ describe('Progress', () => {
     rerender(<Progress value={10} aria-label="Shelf" />);
     expect(track()).toHaveClass('h-2');
   });
+
+  it('draws xs as a 4px badge-radius track on the muted trough with the progress fill, named by aria-label', () => {
+    const { container } = render(<Progress value={40} size="xs" aria-label="Chapters read" />);
+    expect(screen.getByRole('progressbar', { name: 'Chapters read' })).toHaveAttribute(
+      'aria-valuenow',
+      '40',
+    );
+    expect(container.querySelector('[data-slot="progress-track"]')).toHaveClass(
+      'h-1',
+      'rounded-badge',
+      'bg-muted',
+    );
+    const indicator = container.querySelector('[data-slot="progress-indicator"]');
+    // `--progress-fill` is the primary the theme layer walks to 3:1 on `--muted`.
+    expect(indicator).toHaveClass('rounded-badge', 'bg-progress-fill');
+    expect(indicator).not.toHaveClass('bg-primary');
+    // No header: the visible label and value belong to the bigger sizes.
+    expect(container.querySelector('[data-slot="progress-label"]')).toBeNull();
+  });
+
+  it('paints the ink tone with the foreground fill', () => {
+    const { container } = render(
+      <Progress value={40} size="xs" tone="ink" aria-label="Chapters read" />,
+    );
+    const indicator = container.querySelector('[data-slot="progress-indicator"]');
+    expect(indicator).toHaveClass('bg-foreground');
+    expect(indicator).not.toHaveClass('bg-progress-fill');
+  });
+
+  it('paints every size with the same contrast-safe fill on the muted track', () => {
+    for (const size of ['sm', 'md'] as const) {
+      const { container, unmount } = render(<Progress value={40} size={size} aria-label="Bar" />);
+      expect(container.querySelector('[data-slot="progress-track"]')).toHaveClass('bg-muted');
+      expect(container.querySelector('[data-slot="progress-indicator"]')).toHaveClass(
+        'bg-progress-fill',
+      );
+      unmount();
+    }
+  });
+
+  it('requires an accessible name on xs by type', () => {
+    // @ts-expect-error -- xs has no visible label, so it must carry aria-label or aria-labelledby.
+    render(<Progress value={40} size="xs" />);
+    // @ts-expect-error -- xs has no header for a visible label.
+    render(<Progress value={40} size="xs" aria-label="Read" label="Read" />);
+    // The type errors above are the assertion (typecheck covers this file); both still render.
+    expect(screen.getAllByRole('progressbar')).toHaveLength(2);
+  });
 });
 
 describe('Meter', () => {

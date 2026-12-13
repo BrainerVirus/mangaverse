@@ -173,6 +173,37 @@ export const States: Story = {
   },
 };
 
+/**
+ * Idle and drag-over side by side: the zone rests on the theme's dashed edge; while a drag is
+ * over it, the canvas texture shows and the edge takes the primary colour. The play leaves the
+ * second zone mid-drag so the capture shows it.
+ */
+export const DragOver: Story = {
+  render: (args) => (
+    <div className="flex flex-col gap-8">
+      <LabelledFileInput {...args} label="Idle" />
+      <LabelledFileInput {...args} label="Dragging over" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const zones = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-input-dropzone"]'),
+    ];
+    const [idle, over] = zones;
+    if (idle === undefined || over === undefined) throw new Error('missing zones');
+    await expect(getComputedStyle(idle).borderTopStyle).toBe('dashed');
+    await expect(getComputedStyle(idle).backgroundImage).toBe('none');
+    const covers = [file('cover-01.png', 1536, 'image/png')];
+    drag(over, 'dragenter', covers);
+    drag(over, 'dragover', covers);
+    await waitFor(() => expect(over).toHaveAttribute('data-drag-accept'));
+    await expect(over).toHaveTextContent('Release to add');
+  },
+};
+
+/** Drag-over under the dark token set. */
+export const DragOverDark: Story = { ...DragOver, globals: { theme: 'dark' } };
+
 /** The variant set under the dark token set. */
 export const Dark: Story = {
   ...States,

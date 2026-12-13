@@ -263,7 +263,7 @@ test('Given the mobile More sheet, When Tab runs past the last item, Then focus 
 test.describe('touch targets', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('Given a coarse pointer, Then a switch keeps its 44x24 track while real buttons keep the 44px floor', async ({
+  test('Given a coarse pointer, Then a switch keeps its drawn track inside a 44px hit layer while real buttons keep the 44px floor', async ({
     page,
     quickOnboarding,
   }) => {
@@ -284,14 +284,39 @@ test.describe('touch targets', () => {
       );
       const toggleRect = toggle?.getBoundingClientRect();
       const buttonRect = button?.getBoundingClientRect();
+      const px = (value: string | undefined) => Number.parseFloat(value ?? '0') || 0;
+      const style = toggle === undefined ? undefined : getComputedStyle(toggle);
+      const after = toggle === undefined ? undefined : getComputedStyle(toggle, '::after');
+      // The `::after` hit layer is positioned against the padding box (client size).
+      const inner = { width: toggle?.clientWidth ?? 0, height: toggle?.clientHeight ?? 0 };
       return {
         toggle: { width: toggleRect?.width ?? 0, height: toggleRect?.height ?? 0 },
+        inner,
+        border: {
+          x: px(style?.borderLeftWidth) + px(style?.borderRightWidth),
+          y: px(style?.borderTopWidth) + px(style?.borderBottomWidth),
+        },
+        hit: {
+          width: inner.width - px(after?.left) - px(after?.right),
+          height: inner.height - px(after?.top) - px(after?.bottom),
+        },
         button: { width: buttonRect?.width ?? 0, height: buttonRect?.height ?? 0 },
       };
     });
 
-    expect(sizes.toggle.height).toBeCloseTo(24, 0);
-    expect(sizes.toggle.width).toBeCloseTo(44, 0);
+    // The track's inside is a fixed 40x20 (`box-content`, constant thumb travel) and the
+    // theme's edge sits outside it, so the drawn size is 40 + 2 x edge by 20 + 2 x edge, read
+    // from the computed border widths. This run paints the default theme, Hanko Pop, whose 3px
+    // edge measures 46x26 (20 + 3 + 3 tall).
+    expect(sizes.inner.width).toBeCloseTo(40, 0);
+    expect(sizes.inner.height).toBeCloseTo(20, 0);
+    expect(sizes.toggle.width).toBeCloseTo(sizes.inner.width + sizes.border.x, 0);
+    expect(sizes.toggle.height).toBeCloseTo(sizes.inner.height + sizes.border.y, 0);
+    expect(sizes.toggle.height).toBeCloseTo(26, 0);
+    expect(sizes.toggle.width).toBeCloseTo(46, 0);
+    // The coarse hit layer (48x44) clears 44px and covers the whole drawn track on both axes.
+    expect(sizes.hit.width).toBeGreaterThanOrEqual(Math.max(44, sizes.toggle.width));
+    expect(sizes.hit.height).toBeGreaterThanOrEqual(Math.max(44, sizes.toggle.height));
     expect(sizes.button.height).toBeGreaterThanOrEqual(44);
   });
 });

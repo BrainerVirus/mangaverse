@@ -46,6 +46,25 @@ describe('Textarea', () => {
     expect(field).not.toHaveClass('resize-y');
   });
 
+  it('draws the mono variant for JSON: code type, a taller floor, and no spellcheck or autocorrect', () => {
+    const { rerender } = render(<Textarea aria-label="Manifest" variant="mono" />);
+    const field = screen.getByRole('textbox', { name: 'Manifest' });
+    expect(field).toHaveClass('type-code', 'min-h-48', 'max-h-60', 'edge', 'bg-surface');
+    expect(field).not.toHaveClass('min-h-20');
+    expect(field).not.toHaveClass('text-sm');
+    expect(field).toHaveAttribute('spellcheck', 'false');
+    expect(field).toHaveAttribute('autocorrect', 'off');
+    expect(field).toHaveAttribute('autocapitalize', 'off');
+
+    // A caller can still turn spellcheck back on.
+    rerender(<Textarea aria-label="Manifest" variant="mono" spellCheck />);
+    expect(field).toHaveAttribute('spellcheck', 'true');
+
+    rerender(<Textarea aria-label="Manifest" />);
+    expect(field).toHaveClass('min-h-20', 'text-sm');
+    expect(field).not.toHaveAttribute('spellcheck');
+  });
+
   it('runs onSubmit on Enter with submitShortcut="enter"; Shift+Enter adds a line', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(value: string) => void>();

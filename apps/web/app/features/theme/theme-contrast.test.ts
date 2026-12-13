@@ -103,6 +103,9 @@ function themePairs(themeId: string, appearance: ThemeAppearance): readonly Pair
     graphic('edge / muted (trough)', m['--edge'], v['--muted']),
     graphic('edge / accent (fill)', m['--edge'], v['--accent']),
     graphic('edge / sidebar', m['--edge'], v['--sidebar']),
+    // Progress: the determinate fill against its `--muted` track (every size and the ink tone).
+    graphic('progress-fill / muted (track)', m['--progress-fill'], v['--muted']),
+    graphic('foreground (ink tone) / muted (track)', v['--foreground'], v['--muted']),
     graphic('destructive / background', v['--destructive'], v['--background']),
   ];
 

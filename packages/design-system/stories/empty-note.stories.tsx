@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { EmptyNote } from '../src/index.js';
+import { Button, EmptyNote } from '../src/index.js';
 
 const meta = {
   title: 'Feedback/EmptyNote',
@@ -37,16 +37,44 @@ export const States: Story = {
   ),
 };
 
+/** With an optional action at the end of the line: a muted fill, no border, one cue. */
+export const WithAction: Story = {
+  render: () => (
+    <div className="flex max-w-xl flex-col gap-4">
+      <EmptyNote
+        action={
+          <Button size="sm" variant="secondary">
+            Show all chapters
+          </Button>
+        }
+      >
+        No unread chapters.
+      </EmptyNote>
+      <EmptyNote>This shelf is empty.</EmptyNote>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const action = canvas.getByRole('button', { name: 'Show all chapters' });
+    await expect(action.closest('p')).toHaveTextContent('No unread chapters.');
+    const note = canvas.getByText('This shelf is empty.');
+    await expect(getComputedStyle(note).borderTopWidth).toBe('0px');
+  },
+};
+
 /** The note under the dark token set. */
 export const Dark: Story = { ...States, globals: { theme: 'dark' } };
 
-/** The low-end glass profile: the note is outlined only, so nothing changes. */
+/** The action note under the dark token set. */
+export const WithActionDark: Story = { ...WithAction, globals: { theme: 'dark' } };
+
+/** The low-end glass profile: the note is a solid muted fill, so nothing changes. */
 export const CheapGlass: Story = { ...States, globals: { glass: 'cheap' } };
 
 /** Reduced transparency in the dark theme. */
 export const SolidDark: Story = { ...States, globals: { theme: 'dark', glass: 'solid' } };
 
-/** A long note in a 390px column wraps inside its outline. */
+/** A long note in a 390px column wraps inside its fill. */
 export const Overflow: Story = {
   globals: { viewport: { value: 'mobile390' } },
   args: {

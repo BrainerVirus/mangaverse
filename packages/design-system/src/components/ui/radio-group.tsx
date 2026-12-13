@@ -25,6 +25,9 @@ type UiSdkRadioProps = React.ComponentProps<typeof UiSdkRadio>;
 
 interface RadioProps extends Omit<UiSdkRadioProps, 'children' | 'className'> {
   className?: string;
+  /** `dot` (default) scales a dot in; `check` fills the ring and stamps a check glyph, the
+   * `RadioCard` cue that never relies on colour alone (DESIGN.md §3.5). */
+  indicator?: 'dot' | 'check';
 }
 
 // Drawn at 20px; a coarse pointer gets its 44px target from the invisible `after` layer rather
@@ -37,11 +40,33 @@ const radioClassName =
 const indicatorClassName =
   'block size-2.5 rounded-full border border-edge bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
+// A small token, so it may land with the `stamp` overshoot (DESIGN.md §5, at most 6%).
+const checkIndicatorClassName =
+  'flex size-full items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-micro ease-stamp motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
+
 /** A radio drawn as a ring with a dot; wrap it and its text in a `<label>` to name it. */
-function Radio({ className, ...props }: RadioProps) {
+function Radio({ className, indicator = 'dot', ...props }: RadioProps) {
   return (
     <UiSdkRadio {...props} className={cn(radioClassName, className)}>
-      <RadioIndicator className={indicatorClassName} />
+      {indicator === 'check' ? (
+        <RadioIndicator className={checkIndicatorClassName}>
+          {/* lucide's `check` path, inline so the registry item keeps no icon dependency. */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-3"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </RadioIndicator>
+      ) : (
+        <RadioIndicator className={indicatorClassName} />
+      )}
     </UiSdkRadio>
   );
 }
@@ -56,18 +81,21 @@ interface RadioCardProps {
 
 /**
  * A choice card: the whole label is the target, and the card follows the radio inside it
- * through `:has()` (checked border, focus ring), so it needs no extra state.
+ * through `:has()` (checked fill, focus ring), so it needs no extra state. It rests as an
+ * interactive surface (the theme's edge and ink offset); on a fine pointer hover steps the
+ * offset up; checked takes the soft primary fill, the raised offset and a check glyph in the
+ * radio, so selection never rests on colour alone. Shadow steps swap instantly.
  */
 function RadioCard({ value, disabled, className, children }: RadioCardProps) {
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-center gap-3 rounded-box border border-border bg-card p-4 text-card-foreground transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 has-data-checked:border-primary has-data-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
+        'flex cursor-pointer items-center gap-3 rounded-box edge bg-card p-4 text-card-foreground shadow-sm transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 not-has-data-disabled:pointer-fine:hover:shadow-md has-data-checked:bg-primary-soft has-data-checked:text-foreground has-data-checked:shadow-md has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
         className,
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">{children}</span>
-      <Radio value={value} {...(disabled !== undefined ? { disabled } : {})} />
+      <Radio value={value} indicator="check" {...(disabled !== undefined ? { disabled } : {})} />
     </label>
   );
 }

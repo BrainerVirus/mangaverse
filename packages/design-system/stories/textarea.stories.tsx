@@ -25,6 +25,7 @@ const meta = {
   args: { label: 'Notes', placeholder: 'Why are you adding this source?', onKeyDown: fn() },
   argTypes: {
     autoResize: { control: 'boolean' },
+    variant: { control: 'inline-radio', options: ['default', 'mono'] },
     submitShortcut: { control: 'select', options: [undefined, 'enter', 'mod+enter'] },
     disabled: { control: 'boolean' },
     readOnly: { control: 'boolean' },
@@ -53,6 +54,60 @@ export const Variants: Story = {
     </div>
   ),
 };
+
+const MANIFEST = `{
+  "id": "example-source",
+  "name": "Example Source",
+  "version": "1.2.0",
+  "languages": ["en"]
+}`;
+
+/**
+ * `variant="mono"` for JSON: code type, a 192px floor and no spellcheck, so a manifest is not
+ * underlined word by word.
+ */
+export const Mono: Story = {
+  args: { label: 'Recipe JSON', variant: 'mono', defaultValue: MANIFEST, placeholder: '{ … }' },
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByRole('textbox', { name: 'Recipe JSON' });
+    await expect(field).toHaveAttribute('spellcheck', 'false');
+    await expect(field.getBoundingClientRect().height).toBeGreaterThanOrEqual(192);
+    await expect(getComputedStyle(field).fontFamily).toMatch(/mono/i);
+  },
+};
+
+/** Invalid JSON: the field is marked invalid and names the problem and the fix below it. */
+export const MonoInvalid: Story = {
+  render: () => <InvalidJson />,
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByRole('textbox', { name: 'Registry JSON' });
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAccessibleDescription(/Line 3/);
+  },
+};
+
+function InvalidJson() {
+  const id = React.useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className="flex max-w-md flex-col gap-2">
+      <Label htmlFor={id}>Registry JSON</Label>
+      <Textarea
+        id={id}
+        variant="mono"
+        aria-invalid="true"
+        aria-describedby={errorId}
+        defaultValue={'{\n  "sources": [\n    { "id": "example", }\n  ]\n}'}
+      />
+      <p id={errorId} className="type-meta text-destructive">
+        Line 3: a trailing comma before the closing brace. Remove the comma and try again.
+      </p>
+    </div>
+  );
+}
+
+/** Mono under the dark token set. */
+export const MonoDark: Story = { ...Mono, globals: { theme: 'dark' } };
 
 /** Filled, disabled, read-only and required. */
 export const States: Story = {

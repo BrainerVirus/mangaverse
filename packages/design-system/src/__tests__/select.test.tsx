@@ -86,6 +86,13 @@ describe('Select', () => {
     cleanup();
   });
 
+  it('keeps the 40px trigger on a fine pointer and lifts it to 44px on a coarse one', () => {
+    render(<Harness />);
+
+    const trigger = screen.getByRole('combobox', { name: 'Source provider' });
+    expect(trigger).toHaveClass('h-10', 'pointer-coarse:min-h-11');
+  });
+
   it('shows the selected item text, not the raw value', () => {
     render(<Harness />);
 

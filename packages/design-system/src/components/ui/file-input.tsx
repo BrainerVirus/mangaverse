@@ -163,7 +163,9 @@ function FileInput({
       className={cn('flex w-full min-w-0 flex-col gap-3', className)}
     >
       {variant === 'dropzone' ? (
-        <FileInputDropzone className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-box border-2 border-dashed border-border bg-muted/40 px-4 py-8 text-center transition-colors data-dragging:border-primary data-drag-accept:border-primary data-drag-accept:bg-primary/10 data-drag-reject:border-destructive data-drag-reject:bg-destructive/10 data-disabled:cursor-not-allowed data-disabled:border-solid motion-reduce:transition-none">
+        // The drop zone is an interactive boundary, so it takes the theme's edge (DESIGN.md §2.6),
+        // dashed; the canvas texture appears only while a drag is over it.
+        <FileInputDropzone className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-box border-(length:--edge-width) border-dashed border-edge bg-muted/40 px-4 py-8 text-center transition-colors duration-quick ease-ink-out data-dragging:border-primary data-dragging:texture-canvas data-drag-accept:border-primary data-drag-accept:bg-primary/10 data-drag-reject:border-destructive data-drag-reject:bg-destructive/10 data-disabled:cursor-not-allowed data-disabled:border-solid motion-reduce:transition-none">
           {(state) => (
             <>
               <Upload aria-hidden="true" className="size-6 text-muted-foreground" />
@@ -201,7 +203,7 @@ function FileInput({
                 <span className="shrink-0 tabular-nums text-muted-foreground">
                   {formatFileSize(file.size)}
                 </span>
-                <FileInputItemRemove className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50 motion-reduce:transition-none">
+                <FileInputItemRemove className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center text-muted-foreground press-soft hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50 motion-reduce:transition-none">
                   <X aria-hidden="true" className="size-4" />
                 </FileInputItemRemove>
               </>

@@ -127,7 +127,20 @@ describe('RadioCard', () => {
     const paper = screen.getByRole('radio', { name: /Warm paper/ });
     expect(paper).toHaveAttribute('aria-checked', 'true');
     expect(onValueChange.mock.calls.at(-1)?.[0]).toBe('paper');
-    expect(paper.closest('label')).toHaveClass('has-data-checked:border-primary');
+    // Rest: an interactive surface (edge + ink offset); checked: soft fill, raised offset and a
+    // check glyph in the radio, so the choice never rests on colour alone.
+    const card = paper.closest('label');
+    expect(card).toHaveClass(
+      'edge',
+      'shadow-sm',
+      'has-data-checked:bg-primary-soft',
+      'has-data-checked:shadow-md',
+      'not-has-data-disabled:pointer-fine:hover:shadow-md',
+    );
+    expect(card).not.toHaveClass('border-border');
+    const glyph = paper.querySelector('[data-slot="radio-indicator"] svg');
+    expect(glyph).not.toBeNull();
+    expect(glyph).toHaveAttribute('aria-hidden', 'true');
 
     await user.click(screen.getByText('Ink'));
     expect(screen.getByRole('radio', { name: 'Ink' })).toHaveAttribute('aria-checked', 'false');

@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '../src/index.js';
 import { keysOf } from './keys-of.js';
 
 type AlertVariant = NonNullable<ComponentProps<typeof Alert>['variant']>;
-const VARIANTS: Record<AlertVariant, true> = { default: true, destructive: true };
+const VARIANTS: Record<AlertVariant, true> = { default: true, info: true, destructive: true };
 const variants = keysOf(VARIANTS);
 
 const meta = {
@@ -33,7 +33,7 @@ type Story = StoryObj<typeof meta>;
 /** An informational notice with its icon gutter. */
 export const Default: Story = {};
 
-/** Both variants: the solid content surface and the destructive tint. */
+/** Every variant: the solid content surface on the theme's edge (`info` is its alias) and the destructive tint. */
 export const Variants: Story = {
   render: (args) => (
     <div className="flex max-w-lg flex-col gap-4">
@@ -82,6 +82,46 @@ export const States: Story = {
 
 /** Both variants under the dark token set. */
 export const Dark: Story = { ...Variants, globals: { theme: 'dark' } };
+
+/**
+ * `density="compact"` for an in-rail or in-row error: every variant at both densities, with a
+ * Retry. The compact frame is tighter and its title label-sized; the icon gutter stays aligned.
+ */
+export const Compact: Story = {
+  render: (args) => (
+    <div className="flex max-w-lg flex-col gap-4">
+      {variants.map((variant) => (
+        <Alert key={variant} {...args} variant={variant} density="compact">
+          <AlertTriangle aria-hidden />
+          <AlertTitle>Couldn’t load Trending ({variant})</AlertTitle>
+          <AlertDescription>The source didn’t answer in time.</AlertDescription>
+        </Alert>
+      ))}
+      {variants.map((variant) => (
+        <Alert key={`${variant}-default`} {...args} variant={variant}>
+          <AlertTriangle aria-hidden />
+          <AlertTitle>Couldn’t load Trending ({variant}, default)</AlertTitle>
+          <AlertDescription>The source didn’t answer in time.</AlertDescription>
+        </Alert>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const alerts = [...canvasElement.querySelectorAll<HTMLElement>('[data-alert]')];
+    const compact = alerts.slice(0, variants.length);
+    const roomy = alerts.slice(variants.length);
+    for (const [i, alert] of compact.entries()) {
+      const other = roomy[i];
+      if (other === undefined) throw new Error('missing default alert');
+      await expect(alert.getBoundingClientRect().height).toBeLessThan(
+        other.getBoundingClientRect().height,
+      );
+    }
+  },
+};
+
+/** Compact alerts under the dark token set. */
+export const CompactDark: Story = { ...Compact, globals: { theme: 'dark' } };
 
 /** The low-end glass profile: the alert is a solid surface, so nothing changes. */
 export const CheapGlass: Story = { ...Variants, globals: { glass: 'cheap' } };
