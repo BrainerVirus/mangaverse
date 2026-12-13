@@ -553,3 +553,31 @@ export const NestedSelectFocusReturn: Story = {
     await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
+
+/**
+ * A scrim press dismisses at once, with no exit, so the page takes input straight away (DESIGN.md
+ * §5): while a press-dismissed dialog is still exiting, the engine eats presses over its scrim.
+ * Reopening right after the scrim press opens the dialog again; Escape still exits with motion.
+ */
+export const ScrimDismissThenReopen: Story = {
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Rename category' });
+    await userEvent.click(trigger);
+    await screen.findByRole('dialog', { name: 'Rename category' });
+    const scrim = document.querySelector<HTMLElement>('[data-slot="dialog-backdrop"]')!;
+    await userEvent.click(scrim, { pointerEventsCheck: 0 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // No exit plays: the scrim is gone well inside the 140ms exit it would otherwise run.
+    await waitFor(
+      () => expect(document.querySelector('[data-slot="dialog-backdrop"]')).toBeNull(),
+      {
+        timeout: 100,
+      },
+    );
+    await userEvent.click(trigger);
+    await expect(await screen.findByRole('dialog', { name: 'Rename category' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};

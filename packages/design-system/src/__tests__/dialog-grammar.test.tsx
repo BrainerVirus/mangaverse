@@ -206,6 +206,34 @@ describe('Alertdialog defaults (DESIGN.md §7.4 destructive rule)', () => {
   });
 });
 
+describe('Press dismissal (DESIGN.md §5: input never waits for motion)', () => {
+  it('Given an open dialog, When the scrim is pressed, Then the dialog and scrim are marked to leave without an exit', async () => {
+    const user = userEvent.setup();
+    render(<SizedForm size="md" />);
+    await user.click(screen.getByRole('button', { name: 'Save search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save search' });
+    const backdrop = scrim();
+    expect(dialog).not.toHaveAttribute('data-press-dismissed');
+
+    await user.click(backdrop);
+
+    expect(dialog).toHaveAttribute('data-press-dismissed');
+    expect(backdrop).toHaveAttribute('data-press-dismissed');
+    expect(dialog).toHaveClass('data-closed:data-press-dismissed:animate-none!');
+  });
+
+  it('Given an open dialog, When Escape closes it, Then it keeps its exit motion', async () => {
+    const user = userEvent.setup();
+    render(<SizedForm size="md" />);
+    await user.click(screen.getByRole('button', { name: 'Save search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save search' });
+
+    await user.keyboard('{Escape}');
+
+    expect(dialog).not.toHaveAttribute('data-press-dismissed');
+  });
+});
+
 describe('Dialog sizes and the close button (proposal §3.4)', () => {
   it.each([
     ['sm', 'max-w-100'],

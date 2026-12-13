@@ -56,11 +56,25 @@ function resolveFocusTarget(
  */
 type DialogPresentation = 'dialog' | 'auto';
 
+/**
+ * A dialog dismissed by an outside press leaves at once, with no exit motion. While a layer closed
+ * by a press is still exiting, the engine consumes every press over its backdrop (so the second
+ * press of a double-click cannot fall through to the page), which would make the page ignore
+ * input for as long as the exit plays; DESIGN.md §5 says input never waits for motion. The mark
+ * goes on the dialog element and its scrim just before they close; both unmount with it, so the
+ * next open starts clean. Escape, Close and programmatic closes keep the exit.
+ */
+function markPressDismissed(...nodes: (HTMLElement | null)[]): void {
+  for (const node of nodes) node?.setAttribute('data-press-dismissed', '');
+}
+
 /** What the root tells its content: the presentation, and a way to close from inside. */
 interface DialogRootPolicy {
   readonly presentation: DialogPresentation;
   /** Receives the rendered content element; the root reads its role on a dismissal. */
   readonly setContent: (node: HTMLElement | null) => void;
+  /** Receives the rendered scrim, which a press dismissal marks with the content. */
+  readonly setScrim: (node: HTMLElement | null) => void;
   /** Closes the dialog as a dismissal (the drawer drag). Present only for `auto`. */
   readonly close: (() => void) | undefined;
 }
@@ -91,16 +105,21 @@ function BehaviorDialog({
     () => (presentation === 'auto' ? createDialogController() : undefined),
     [presentation],
   );
+  const scrim = React.useRef<HTMLElement | null>(null);
   const setContent = React.useCallback((node: HTMLElement | null) => {
     content.current = node;
+  }, []);
+  const setScrim = React.useCallback((node: HTMLElement | null) => {
+    scrim.current = node;
   }, []);
   const policy = React.useMemo<DialogRootPolicy>(
     () => ({
       presentation,
       setContent,
+      setScrim,
       close: controller === undefined ? undefined : () => controller.close(),
     }),
-    [presentation, setContent, controller],
+    [presentation, setContent, setScrim, controller],
   );
   return (
     <UiSdkDialog
@@ -118,6 +137,8 @@ function BehaviorDialog({
           details.cancel();
           return;
         }
+        if (!next && details.reason === 'outside-press')
+          markPressDismissed(content.current, scrim.current);
         onOpenChange?.(next);
       }}
     >
@@ -163,6 +184,8 @@ interface BehaviorDialogContentProps extends Omit<
 > {
   /** Classes for the full-screen scrim behind the dialog. */
   readonly backdropClassName?: string | undefined;
+  /** A ref to the scrim element. */
+  readonly backdropRef?: React.Ref<HTMLDivElement> | undefined;
   /** Classes for the non-interactive layer that centers the dialog over the scrim. */
   readonly positionerClassName?: string | undefined;
   /** Where focus goes when the dialog opens; the first focusable element by default. */
@@ -176,6 +199,7 @@ interface BehaviorDialogContentProps extends Omit<
 /** The scrim and the dialog itself, portaled to the end of the document body. */
 function BehaviorDialogContent({
   backdropClassName,
+  backdropRef,
   positionerClassName,
   initialFocus,
   finalFocus,
@@ -209,6 +233,7 @@ function BehaviorDialogContent({
   return createPortal(
     <>
       <UiSdkDialogBackdrop
+        {...(backdropRef !== undefined ? { ref: backdropRef } : {})}
         {...(backdropClassName !== undefined ? { className: backdropClassName } : {})}
       />
       <div className={positionerClassName}>
@@ -326,12 +351,25 @@ const SURFACE_WITH_CLOSE: DialogSurfacePolicy = { closeButton: true };
 
 const DialogSurfaceContext = React.createContext<DialogSurfacePolicy>(SURFACE_PLAIN);
 
+/**
+ * A press-dismissed dialog (see `markPressDismissed`): hidden, with no exit animation and no
+ * transition, as soon as it closes, so the engine unmounts it within the frame. The `duration-*`
+ * exit utilities leave `transition-property` at `all`, so without `transition-none` the hide
+ * itself would become a 140ms visibility transition the engine waits on. On the dialog element and the
+ * scrim; `PANEL_PRESS_DISMISSED` reaches the glass panel's own exit through the group.
+ */
+const PRESS_DISMISSED =
+  'data-closed:data-press-dismissed:invisible data-closed:data-press-dismissed:animate-none! data-closed:data-press-dismissed:transition-none!';
+const PANEL_PRESS_DISMISSED =
+  'group-data-closed/dialog:group-data-press-dismissed/dialog:animate-none! group-data-closed/dialog:group-data-press-dismissed/dialog:transition-none!';
+
 /** The scrim fades with the panel: `standard` in with `settle`, `quick` out with `decisive`. */
 const BACKDROP = cn(
   'fixed inset-0 z-50 glass-scrim',
   'data-open:animate-in data-open:fade-in-0 data-open:duration-standard data-open:ease-settle',
   'data-closed:animate-out data-closed:fade-out-0 data-closed:duration-quick data-closed:ease-decisive data-closed:fill-mode-forwards',
   'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
+  PRESS_DISMISSED,
 );
 
 /*
@@ -345,6 +383,7 @@ const BACKDROP = cn(
  * the engine unmounts it. Reduced motion (OS or in-app) drops the keyframes.
  */
 const PANEL_PRESENCE = cn(
+  PANEL_PRESS_DISMISSED,
   'group-data-open/dialog:animate-in group-data-open/dialog:fade-in-0 group-data-open/dialog:duration-standard group-data-open/dialog:ease-settle',
   'group-data-closed/dialog:animate-out group-data-closed/dialog:fade-out-0 group-data-closed/dialog:duration-quick group-data-closed/dialog:ease-decisive group-data-closed/dialog:fill-mode-forwards',
   'motion-reduce:group-data-open/dialog:animate-none motion-reduce:group-data-closed/dialog:animate-none',
@@ -446,6 +485,7 @@ function dialogLayout({
       positioner: 'pointer-events-none fixed inset-0 z-50 flex items-end justify-center',
       content: cn(
         'group/dialog pointer-events-auto flex max-h-23/25 w-full flex-col outline-none',
+        PRESS_DISMISSED,
         DRAWER_PRESENCE,
       ),
       surface:
@@ -458,6 +498,7 @@ function dialogLayout({
       positioner: 'pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4',
       content: cn(
         'group/dialog pointer-events-auto flex max-h-full w-full flex-col outline-none',
+        PRESS_DISMISSED,
         SIZE_WIDTHS[size],
       ),
       surface: cn('edge flex min-h-0 w-full flex-col gap-4 overflow-y-auto p-6', presence),
@@ -465,7 +506,7 @@ function dialogLayout({
   }
   return {
     positioner: 'pointer-events-none fixed inset-0 z-50 flex items-center justify-center',
-    content: 'group/dialog pointer-events-auto outline-none',
+    content: cn('group/dialog pointer-events-auto outline-none', PRESS_DISMISSED),
     surface: cn('edge flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6', presence),
   };
 }
@@ -489,7 +530,7 @@ function DialogCloseButton({ label }: { label: string }) {
 
 interface DialogContentProps extends Omit<
   BehaviorDialogContentProps,
-  'className' | 'backdropClassName' | 'positionerClassName'
+  'className' | 'backdropClassName' | 'backdropRef' | 'positionerClassName'
 > {
   className?: string;
   /**
@@ -593,6 +634,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
         {...resolved.contentProps}
         ref={contentRef}
         backdropClassName={BACKDROP}
+        {...(root !== null ? { backdropRef: root.setScrim } : {})}
         positionerClassName={resolved.layout.positioner}
         className={resolved.layout.content}
         aria-modal="true"
