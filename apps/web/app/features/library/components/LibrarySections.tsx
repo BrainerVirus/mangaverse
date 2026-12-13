@@ -138,7 +138,7 @@ export interface LibraryUpdatesControl {
 }
 
 /** The latest unread chapter per entry, for the digest's "Read Ch. …" actions. */
-export interface DigestChapterRef {
+interface DigestChapterRef {
   readonly chapterId: ChapterId;
   readonly chapterTitle: string;
 }
