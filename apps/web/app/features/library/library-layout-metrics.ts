@@ -52,8 +52,10 @@ export function estimateGridRowHeight(
   }
 
   const itemWidth = (containerWidth - gap * (columnCount - 1)) / columnCount;
-  // Grid-mode library cards have the 3:4 cover plus the 16px status line and 4px top gap.
-  return Math.ceil(itemWidth * (4 / 3) + 20);
+  // Frame v2: the cover is inset by the 6px frame matte on each side, and the title (≤2 lines),
+  // meta row, progress and frame padding sit below it inside the card (~76px). The virtualizer
+  // measures the real row on mount; this only needs to land close enough to avoid a settle jump.
+  return Math.ceil(((itemWidth - 12) * 4) / 3 + 76);
 }
 
 function estimateListRowHeight(): number {

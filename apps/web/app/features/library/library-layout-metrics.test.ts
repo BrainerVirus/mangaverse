@@ -38,7 +38,7 @@ describe('library layout metrics', () => {
     const height = estimateGridRowHeight(1200, 6, gap);
     const itemWidth = (1200 - gap * 5) / 6;
 
-    expect(height).toBe(Math.ceil(itemWidth * (4 / 3) + 20));
+    expect(height).toBe(Math.ceil(((itemWidth - 12) * 4) / 3 + 76));
   });
 
   it('returns stable row height estimates per layout', () => {
@@ -46,11 +46,11 @@ describe('library layout metrics', () => {
     expect(estimateRowHeight('compact', 800, 2, getRowGap('compact'))).toBe(102);
   });
 
-  it('estimates the library grid row with the status line below each card', () => {
+  it('estimates the library grid row with in-frame metadata headroom', () => {
     const width = 390;
     const columns = getColumnCount('grid', width, false);
     const rowHeight = estimateRowHeight('grid', width, columns, getRowGap('grid'));
     const cardWidth = (width - getRowGap('grid') * (columns - 1)) / columns;
-    expect(rowHeight).toBe(Math.ceil((cardWidth * 4) / 3 + 20));
+    expect(rowHeight).toBe(Math.ceil(((cardWidth - 12) * 4) / 3 + 76));
   });
 });

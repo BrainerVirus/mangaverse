@@ -24,6 +24,6 @@ describe('search layout metrics', () => {
   it('estimates row height from container width', () => {
     const height = estimateSearchRowHeight(1200, 6, 16);
     const itemWidth = (1200 - 16 * 5) / 6;
-    expect(height).toBe(Math.ceil(itemWidth * (4 / 3)));
+    expect(height).toBe(Math.ceil(((itemWidth - 12) * 4) / 3 + 76));
   });
 });
