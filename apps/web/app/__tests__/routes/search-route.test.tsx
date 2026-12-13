@@ -114,6 +114,11 @@ class ResizeObserverMock {
 }
 vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 
+// The language combobox scrolls its highlighted option into view; jsdom has no layout.
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 const SearchRoute = Route.options.component;
 
 if (SearchRoute === undefined) {
@@ -200,6 +205,18 @@ describe('/search route', () => {
   function setInputValue(input: HTMLInputElement, value: string) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  /**
+   * The language filter is a combobox (W3.5): typing only queries the list, Enter commits
+   * the highlighted language. The displayed text is the language's name, never its code.
+   */
+  function commitLanguage(name: string) {
+    const input = inputByLabel('Language filter');
+    setInputValue(input, name);
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
   }
 
   async function setProviders(providers: SearchProviderInfo[]) {
@@ -313,7 +330,7 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
 
-    await act(async () => setInputValue(inputByLabel('Language filter'), 'en'));
+    await act(async () => commitLanguage('English'));
 
     await vi.waitFor(() =>
       expect(mocks.navigate).toHaveBeenCalledWith(
@@ -330,7 +347,9 @@ describe('/search route', () => {
     remount();
 
     expect(inputByLabel('Search manga').value).toBe('naruto');
-    await vi.waitFor(() => expect(inputByLabel('Language filter').value).toBe('en'));
+    // The combobox displays the language's name; the committed code stays `en` (asserted
+    // through the fetch filters below).
+    await vi.waitFor(() => expect(inputByLabel('Language filter').value).toBe('English'));
     await vi.waitFor(() => expect(buttonByText('Local naruto')).toBeDefined());
     expect(
       mocks.fetchSearchPage.mock.calls.some(
@@ -807,7 +826,7 @@ describe('/search route', () => {
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
     const providerCalls = mocks.fetchProviderSearchIdentities.mock.calls.length;
 
-    await act(async () => setInputValue(inputByLabel('Language filter'), 'en'));
+    await act(async () => commitLanguage('English'));
 
     await vi.waitFor(() =>
       expect(mocks.fetchSearchPage).toHaveBeenCalledWith(
@@ -841,7 +860,8 @@ describe('/search route', () => {
 
     const searchInput = container.querySelector<HTMLInputElement>('input[type="search"]');
     expect(searchInput?.value).toBe('berserk');
-    expect(inputByLabel('Language filter').value).toBe('en');
+    // Displayed as the language's name; the saved code underneath is still `en`.
+    expect(inputByLabel('Language filter').value).toBe('English');
 
     await act(async () => {
       container

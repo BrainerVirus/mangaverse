@@ -9,6 +9,28 @@ import type { MangaIdentity } from '@app/shared';
 import { SearchPage } from './SearchPage.js';
 import type { SearchPageData, SearchViewState } from '../types.js';
 
+// The grid's m10 stagger starts cards at autoAlpha 0 (`visibility: hidden`), which role
+// queries cannot see until GSAP ticks — jsdom never ticks it here. The library grid test
+// stubs the same hook out; the skeleton reveal above the grid stays real.
+vi.mock('@app/design-system/motion', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/design-system/motion')>();
+  return { ...actual, useGridStaggerReveal: () => ({ current: null }) };
+});
+
+// jsdom has no ResizeObserver; the shared setup stubs one, but the hero-input describe
+// unstubs globals per test, so re-stub here (the page and grid measure their containers).
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+
+// The combobox engine scrolls the highlighted option into view; jsdom has no layout.
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 function makeIdentity(title: string): MangaIdentity {
   return {
     id: `manga-${title}` as MangaIdentity['id'],
@@ -38,9 +60,12 @@ function makeData(query: string, titles: readonly string[] = []): SearchPageData
  * region for rejected tags, so those are left out.
  */
 function pageStatuses(): HTMLElement[] {
-  return screen
-    .queryAllByRole('status')
-    .filter((region) => region.closest('[aria-label="Search filters"]') === null);
+  return screen.queryAllByRole('status').filter(
+    (region) =>
+      region.closest('[aria-label="Search filters"]') === null &&
+      // The SDK's own announcer (mounted by the language combobox) is not a page status.
+      region.getAttribute('data-ui-sdk-announcer') === null,
+  );
 }
 
 function pageStatus(): HTMLElement {
@@ -505,6 +530,8 @@ describe('SearchPage', () => {
 
     afterEach(() => {
       vi.unstubAllGlobals();
+      // The unstub also drops the ResizeObserver stub the page/grid measurement needs.
+      vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     });
 
     it('puts a focused, 44px search field under the title', () => {
@@ -699,6 +726,232 @@ describe('SearchPage searching and session surfaces', () => {
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a wide column, Then the sticky bar holds the field and no Filters button is needed', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const bar = screen.getByTestId('search-bar');
+    expect(bar).toHaveAttribute('data-glass-tier', 'regular');
+    expect(bar).toContainElement(screen.getByRole('searchbox', { name: 'Search manga' }));
+    // jsdom measures no width, so the page takes the wide inline-column presentation.
+    expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Search filters' })).toBeInTheDocument();
+  });
+
+  it('Given every filter active, When a summary chip is removed, Then only that filter drops', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    const filters = {
+      providerId: 'prov-a',
+      language: 'en',
+      includedTags: ['action'],
+      excludedTags: ['drama'],
+      contentRating: 'safe' as const,
+      sort: 'title' as const,
+    };
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        viewState={{ query: 'berserk', filters }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Remove provider filter Provider A' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove language filter English' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove included tag action' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove excluded tag drama' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove content rating filter Safe' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove sort filter Title' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Remove language filter English' }));
+    expect(onViewStateChange).toHaveBeenLastCalledWith({
+      query: 'berserk',
+      filters: { ...filters, language: undefined },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(onViewStateChange).toHaveBeenLastCalledWith({ query: 'berserk', filters: {} });
+  });
+
+  it('Given the language combobox, When a name is typed and entered, Then the code commits', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const input = screen.getByRole('combobox', { name: 'Language' });
+    await user.type(input, 'jap');
+    expect(await screen.findByRole('option', { name: /Japanese/ })).toBeVisible();
+    await user.keyboard('{Enter}');
+
+    expect(onViewStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ language: 'ja' }) }),
+    );
+    expect(input).toHaveValue('Japanese');
+  });
+
+  it('Given the language combobox, When an unknown code is entered, Then it is refused by name', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const input = screen.getByRole('combobox', { name: 'Language' });
+    await user.type(input, 'xx-YY{Enter}');
+
+    expect(await screen.findByText(/“xx-YY” isn't a language we know/)).toBeVisible();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(onViewStateChange).not.toHaveBeenCalled();
+  });
+
+  it('Given three sources, When one answers and one fails, Then the tally names both', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk', ['Local Berserk'])}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          { providerId: 'prov-a', label: 'Provider A', pending: false },
+          { providerId: 'prov-b', label: 'Provider B', pending: false },
+          {
+            providerId: 'prov-c',
+            label: 'Provider C',
+            pending: false,
+            failure: {
+              kind: 'provider-unavailable',
+              message: 'The source had a problem.',
+              details: 'Cause: server error · Code: provider-unavailable',
+            },
+          },
+        ]}
+        onRetryProvider={() => {}}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(pageStatus()).toHaveTextContent('2 of 3 sources answered · Provider C failed');
+    expect(pageStatus()).toHaveTextContent('Provider search unavailable');
+  });
+
+  it('Given sources still answering, Then the pending line carries the tally', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk', ['Local Berserk'])}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          { providerId: 'prov-a', label: 'Provider A', pending: false },
+          { providerId: 'prov-b', label: 'Provider B', pending: true },
+          { providerId: 'prov-c', label: 'Provider C', pending: true },
+        ]}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(pageStatus()).toHaveTextContent('Searching providers…');
+    expect(screen.getByText('1 of 3 sources answered')).toBeInTheDocument();
+  });
+
+  it('Given a query, When Escape is pressed in the field, Then the query clears and filters stay', () => {
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk', filters: { language: 'en' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search manga' }), { key: 'Escape' });
+
+    expect(onViewStateChange).toHaveBeenCalledWith({
+      query: '',
+      filters: { language: 'en' },
+    });
+  });
+
+  it('Given results, When ArrowDown is pressed in the field, Then focus lands in the grid', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk', ['Local Berserk', 'Second Berserk'])}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const input = screen.getByRole('searchbox', { name: 'Search manga' });
+    input.focus();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+
+    expect(screen.getByRole('button', { name: 'Local Berserk' })).toHaveFocus();
+  });
+
+  it('Given a provider-scoped empty search, When Search all sources is chosen, Then only the provider drops', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        viewState={{ query: 'berserk', filters: { providerId: 'prov-a', language: 'en' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    // The empty state fades in (autoAlpha), so its button is only role-visible once it settles.
+    await user.click(await screen.findByRole('button', { name: 'Search all sources' }));
+
+    expect(onViewStateChange).toHaveBeenLastCalledWith({
+      query: 'berserk',
+      filters: { providerId: undefined, language: 'en' },
+    });
   });
 
   it('Given the account read is settling, Then a refusal waits as pending with no zero count', () => {

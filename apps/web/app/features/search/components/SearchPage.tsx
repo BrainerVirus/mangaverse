@@ -7,12 +7,21 @@ import {
   PageHeader,
   Button,
   Badge,
+  Chip,
+  ChipGroup,
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  GlassSurface,
   Label,
   ListRow,
   Select,
@@ -20,16 +29,31 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
   TokenInput,
   useStateReducer,
+  type ComboboxOption,
 } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ContentRating, MangaId, MangaIdentity } from '@app/shared';
-import { AlertTriangle, Search } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { AlertTriangle, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { useContainerWidth } from '../hooks/use-container-width.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import type { SearchFilters, SearchPageData, SearchSort, SearchViewState } from '../types.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -139,6 +163,68 @@ function hasActiveFilters(filters: SearchFilters | undefined): boolean {
   );
 }
 
+/**
+ * The language picker list (proposal N12): every code the platform knows, named in English,
+ * with the code itself matched as a keyword and shown as the meta token — so nobody has to
+ * know that English is `en` to filter by it, and a code is never silently accepted as text.
+ */
+const FALLBACK_LANGUAGE_CODES = [
+  'en',
+  'es',
+  'fr',
+  'de',
+  'it',
+  'pt',
+  'ja',
+  'ko',
+  'ru',
+  'zh-Hans',
+  'zh-Hant',
+] as const;
+
+function buildLanguageOptions(): readonly ComboboxOption[] {
+  let codes: readonly string[] = FALLBACK_LANGUAGE_CODES;
+  try {
+    codes = Intl.supportedValuesOf('language');
+  } catch {
+    // Keep the fallback list where the platform cannot enumerate its languages.
+  }
+  let names: Intl.DisplayNames | undefined;
+  try {
+    names = new Intl.DisplayNames(['en'], { type: 'language' });
+  } catch {
+    names = undefined;
+  }
+  return codes.map((code) => {
+    let label = code;
+    try {
+      label = names?.of(code) ?? code;
+    } catch {
+      label = code;
+    }
+    return { value: code, label, keywords: [code], meta: code };
+  });
+}
+
+const LANGUAGE_OPTIONS: readonly ComboboxOption[] = buildLanguageOptions();
+
+function languageLabel(code: string): string {
+  return LANGUAGE_OPTIONS.find((option) => option.value === code)?.label ?? code;
+}
+
+/** How many individual filters are on — the count the Filters button and summary chips show. */
+function countActiveFilters(filters: SearchFilters | undefined): number {
+  if (filters === undefined) return 0;
+  return (
+    (filters.providerId !== undefined ? 1 : 0) +
+    (filters.language !== undefined ? 1 : 0) +
+    (filters.includedTags?.length ?? 0) +
+    (filters.excludedTags?.length ?? 0) +
+    (filters.contentRating !== undefined ? 1 : 0) +
+    (filters.sort !== undefined && filters.sort !== 'relevance' ? 1 : 0)
+  );
+}
+
 function ProviderFilter({
   providers,
   selectedProviderId,
@@ -148,31 +234,75 @@ function ProviderFilter({
   selectedProviderId: string | undefined;
   onSelect: (providerId: string | undefined) => void;
 }) {
+  // One tab stop for the whole row. The group toggles, the page keeps a single choice:
+  // pressing another provider replaces the pressed one, pressing it again (or All) clears.
+  const selected =
+    selectedProviderId !== undefined &&
+    providers.some((provider) => provider.providerId === selectedProviderId)
+      ? [selectedProviderId]
+      : [];
   return (
-    <section aria-label="Providers" className="flex flex-wrap items-center gap-2">
+    <section aria-label="Providers" className="flex flex-col gap-1.5">
       <span className="type-label text-muted-foreground">Providers</span>
-      <Button
-        type="button"
-        size="sm"
-        variant={selectedProviderId === undefined ? 'default' : 'outline'}
-        aria-pressed={selectedProviderId === undefined}
-        onClick={() => onSelect(undefined)}
+      <ChipGroup
+        label="Providers"
+        selection="multiple"
+        all={{ label: 'All providers' }}
+        value={selected}
+        onValueChange={(next) => {
+          const picked = next.find((value) => value !== selectedProviderId);
+          onSelect(picked ?? next[0]);
+        }}
       >
-        All providers
-      </Button>
-      {providers.map((provider) => (
-        <Button
-          key={provider.providerId}
-          type="button"
-          size="sm"
-          variant={selectedProviderId === provider.providerId ? 'default' : 'outline'}
-          aria-pressed={selectedProviderId === provider.providerId}
-          onClick={() => onSelect(provider.providerId)}
-        >
-          {provider.label}
-        </Button>
-      ))}
+        {providers.map((provider) => (
+          <Chip key={provider.providerId} value={provider.providerId}>
+            {provider.label}
+          </Chip>
+        ))}
+      </ChipGroup>
     </section>
+  );
+}
+
+interface LanguageFilterFieldProps {
+  readonly value: string | undefined;
+  readonly onChange: (next: string | undefined) => void;
+}
+
+/**
+ * The language filter as a combobox: names and codes both match, Enter takes the highlighted
+ * language, and unknown text is refused with a field error instead of silently matching
+ * nothing. Clearing happens through the active-filter chips or Reset, like every filter.
+ */
+function LanguageFilterField({ value, onChange }: LanguageFilterFieldProps) {
+  const [rejected, setRejected] = useState<string | null>(null);
+  // A restored filter whose code the platform list somehow lacks still shows (as its code)
+  // instead of vanishing from the field.
+  const options = useMemo(() => {
+    if (value === undefined || LANGUAGE_OPTIONS.some((option) => option.value === value)) {
+      return LANGUAGE_OPTIONS;
+    }
+    return [...LANGUAGE_OPTIONS, { value, label: value, keywords: [value], meta: value }];
+  }, [value]);
+
+  return (
+    <Field invalid={rejected !== null}>
+      <FieldLabel>Language</FieldLabel>
+      <Combobox
+        items={options}
+        value={value ?? null}
+        invalid={rejected !== null}
+        onValueChange={(next) => onChange(next ?? undefined)}
+        onQueryChange={() => setRejected(null)}
+        onUnknownValue={(text) => setRejected(text)}
+      >
+        <ComboboxInput aria-label="Language filter" placeholder="Any language" />
+        <ComboboxContent emptyMessage="No language matches" />
+      </Combobox>
+      <FieldError>
+        {rejected === null ? '' : `“${rejected}” isn't a language we know. Pick one from the list.`}
+      </FieldError>
+    </Field>
   );
 }
 
@@ -264,103 +394,269 @@ function TagFilterField({
   );
 }
 
-function FilterBar({
+interface FilterFieldsProps {
+  readonly providers: readonly SearchProviderOption[];
+  readonly filters: SearchFilters;
+  readonly explicitContent: boolean;
+  readonly hasQuery: boolean;
+  readonly onChange: (next: SearchFilters) => void;
+}
+
+/**
+ * Every filter as one stack, shared by the wide inline column and the phone sheet. The
+ * provider chips are reachable before a query (they scope every search); the rest narrow a
+ * query that exists.
+ */
+function FilterFields({
+  providers,
   filters,
   explicitContent,
+  hasQuery,
   onChange,
-}: {
-  filters: SearchFilters;
-  explicitContent: boolean;
-  onChange: (next: SearchFilters) => void;
-}) {
+}: FilterFieldsProps) {
   const patch = (next: Partial<SearchFilters>) => onChange({ ...filters, ...next });
 
-  // Two columns from the narrowest phone: five stacked fields pushed every result below the
-  // fold at 390px.
   return (
-    <section aria-label="Search filters" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-      <div className="grid gap-1.5">
-        <Label htmlFor="search-sort">Sort</Label>
-        <Select
-          value={filters.sort ?? 'relevance'}
-          onValueChange={(value) => patch({ sort: toSort(value) })}
-        >
-          <SelectTrigger id="search-sort" aria-label="Sort results">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SORT_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="grid gap-1.5">
-        <Label htmlFor="search-language">Language</Label>
-        <Input
-          id="search-language"
-          aria-label="Language filter"
-          placeholder="e.g. en"
-          value={filters.language ?? ''}
-          onChange={(event) => {
-            const value = event.target.value.trim();
-            patch({ language: value.length === 0 ? undefined : value });
-          }}
+    <div className="flex flex-col gap-4">
+      {providers.length > 0 ? (
+        <ProviderFilter
+          providers={providers}
+          selectedProviderId={filters.providerId}
+          onSelect={(providerId) => patch({ providerId })}
         />
-      </div>
+      ) : null}
 
-      <TagFilterField
-        id="search-included-tags"
-        label="Included tags"
-        ariaLabel="Included tags"
-        placeholder="action, comedy"
-        tags={filters.includedTags ?? []}
-        onChange={(includedTags) => patch({ includedTags })}
-      />
+      {hasQuery ? (
+        <>
+          <div className="grid gap-1.5">
+            <Label htmlFor="search-sort">Sort</Label>
+            <Select
+              value={filters.sort ?? 'relevance'}
+              onValueChange={(value) => patch({ sort: toSort(value) })}
+            >
+              <SelectTrigger id="search-sort" aria-label="Sort results">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-      <TagFilterField
-        id="search-excluded-tags"
-        label="Excluded tags"
-        ariaLabel="Excluded tags"
-        placeholder="drama"
-        tags={filters.excludedTags ?? []}
-        onChange={(excludedTags) => patch({ excludedTags })}
-      />
+          <LanguageFilterField
+            value={filters.language}
+            onChange={(language) => patch({ language })}
+          />
 
-      <div className="grid gap-1.5">
-        <Label htmlFor="search-rating">Content rating</Label>
-        <Select
-          value={filters.contentRating ?? 'any'}
-          onValueChange={(value) => patch({ contentRating: toContentRating(value) })}
+          <TagFilterField
+            id="search-included-tags"
+            label="Included tags"
+            ariaLabel="Included tags"
+            placeholder="action, comedy"
+            tags={filters.includedTags ?? []}
+            onChange={(includedTags) => patch({ includedTags })}
+          />
+
+          <TagFilterField
+            id="search-excluded-tags"
+            label="Excluded tags"
+            ariaLabel="Excluded tags"
+            placeholder="drama"
+            tags={filters.excludedTags ?? []}
+            onChange={(excludedTags) => patch({ excludedTags })}
+          />
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="search-rating">Content rating</Label>
+            <Select
+              value={filters.contentRating ?? 'any'}
+              onValueChange={(value) => patch({ contentRating: toContentRating(value) })}
+            >
+              <SelectTrigger id="search-rating" aria-label="Content rating">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">Any</SelectItem>
+                {RATING_OPTIONS.filter(
+                  (option) =>
+                    explicitContent || (option.value !== 'mature' && option.value !== 'explicit'),
+                ).map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+interface ActiveFilterChip {
+  readonly key: string;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly glyph?: 'include' | 'exclude' | undefined;
+  readonly onRemove: () => void;
+}
+
+/** One removable chip per active filter, so what is narrowing the results is always on screen. */
+function buildActiveFilterChips(
+  filters: SearchFilters,
+  providers: readonly SearchProviderOption[],
+  setFilters: (next: SearchFilters) => void,
+): ActiveFilterChip[] {
+  const chips: ActiveFilterChip[] = [];
+  const patch = (next: Partial<SearchFilters>) => setFilters({ ...filters, ...next });
+
+  if (filters.providerId !== undefined) {
+    const label =
+      providers.find((provider) => provider.providerId === filters.providerId)?.label ??
+      filters.providerId;
+    chips.push({
+      key: 'provider',
+      label,
+      ariaLabel: `Remove provider filter ${label}`,
+      onRemove: () => patch({ providerId: undefined }),
+    });
+  }
+  if (filters.language !== undefined) {
+    const label = languageLabel(filters.language);
+    chips.push({
+      key: 'language',
+      label,
+      ariaLabel: `Remove language filter ${label}`,
+      onRemove: () => patch({ language: undefined }),
+    });
+  }
+  for (const tag of filters.includedTags ?? []) {
+    chips.push({
+      key: `include-${tag}`,
+      label: tag,
+      ariaLabel: `Remove included tag ${tag}`,
+      glyph: 'include',
+      onRemove: () =>
+        patch({
+          includedTags: (filters.includedTags ?? []).filter((candidate) => candidate !== tag),
+        }),
+    });
+  }
+  for (const tag of filters.excludedTags ?? []) {
+    chips.push({
+      key: `exclude-${tag}`,
+      label: tag,
+      ariaLabel: `Remove excluded tag ${tag}`,
+      glyph: 'exclude',
+      onRemove: () =>
+        patch({
+          excludedTags: (filters.excludedTags ?? []).filter((candidate) => candidate !== tag),
+        }),
+    });
+  }
+  if (filters.contentRating !== undefined) {
+    const label =
+      RATING_OPTIONS.find((option) => option.value === filters.contentRating)?.label ??
+      filters.contentRating;
+    chips.push({
+      key: 'rating',
+      label,
+      ariaLabel: `Remove content rating filter ${label}`,
+      onRemove: () => patch({ contentRating: undefined }),
+    });
+  }
+  if (filters.sort !== undefined && filters.sort !== 'relevance') {
+    const label =
+      SORT_OPTIONS.find((option) => option.value === filters.sort)?.label ?? filters.sort;
+    chips.push({
+      key: 'sort',
+      label,
+      ariaLabel: `Remove sort filter ${label}`,
+      onRemove: () => patch({ sort: undefined }),
+    });
+  }
+  return chips;
+}
+
+/** The active filters as removable chips, with one Clear all — the summary above the results. */
+function ActiveFilterSummary({
+  chips,
+  onClearAll,
+}: {
+  readonly chips: readonly ActiveFilterChip[];
+  readonly onClearAll: () => void;
+}) {
+  if (chips.length === 0) return null;
+  return (
+    <section aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+      <span className="type-label text-muted-foreground">Filters</span>
+      {chips.map((chip) => (
+        <Button
+          key={chip.key}
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={chip.ariaLabel}
+          onClick={chip.onRemove}
         >
-          <SelectTrigger id="search-rating" aria-label="Content rating">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="any">Any</SelectItem>
-            {RATING_OPTIONS.filter(
-              (option) =>
-                explicitContent || (option.value !== 'mature' && option.value !== 'explicit'),
-            ).map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+          {chip.glyph === 'include' ? (
+            <Plus aria-hidden="true" className="size-4" />
+          ) : chip.glyph === 'exclude' ? (
+            <Minus aria-hidden="true" className="size-4" />
+          ) : null}
+          <span className="max-w-40 truncate">{chip.label}</span>
+          <X aria-hidden="true" className="size-4" />
+        </Button>
+      ))}
+      <Button type="button" variant="ghost" size="sm" onClick={onClearAll}>
+        Clear all
+      </Button>
+    </section>
+  );
+}
 
-      {hasActiveFilters(filters) ? (
-        <div className="flex items-end">
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange({})}>
-            Reset filters
+interface FiltersSheetProps extends FilterFieldsProps {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly resultCount: number;
+}
+
+/** The narrow-screen filters: a bottom sheet over the same fields, applied as they change. */
+function FiltersSheet({
+  open,
+  onOpenChange,
+  resultCount,
+  filters,
+  onChange,
+  ...fields
+}: FiltersSheetProps) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom">
+        <SheetHeader>
+          <SheetTitle>Filters</SheetTitle>
+          <SheetDescription>
+            Narrow results across your library and your enabled providers.
+          </SheetDescription>
+        </SheetHeader>
+        <FilterFields filters={filters} onChange={onChange} {...fields} />
+        <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2">
+          {hasActiveFilters(filters) ? (
+            <Button type="button" variant="ghost" onClick={() => onChange({})}>
+              Reset filters
+            </Button>
+          ) : null}
+          <Button type="button" className="ml-auto" onClick={() => onOpenChange(false)}>
+            {`Show ${resultCount} ${resultCount === 1 ? 'result' : 'results'}`}
           </Button>
         </div>
-      ) : null}
-    </section>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -483,6 +779,8 @@ interface SettledSearchNoticesProps {
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
   readonly hasResults: boolean;
+  /** One-line answer tally ("2 of 3 sources answered · X failed"), when there is one. */
+  readonly providerSummary?: string | undefined;
   readonly dnsSuggestion: ReactNode;
   readonly onRetryProvider: ((providerId: string) => void) | undefined;
   readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -503,6 +801,7 @@ function SettledSearchNotices({
   pendingStatuses,
   failedStatuses,
   hasResults,
+  providerSummary,
   dnsSuggestion,
   onRetryProvider,
   onCopyDetails,
@@ -516,7 +815,13 @@ function SettledSearchNotices({
   const providerFailed = hasQuery && failedStatuses.length > 0 && pendingStatuses.length === 0;
   if (!providerFailed) return null;
 
-  const retryProps = { failedStatuses, onRetryProvider, onCopyDetails, renderCheckConnection };
+  const retryProps = {
+    failedStatuses,
+    onRetryProvider,
+    onCopyDetails,
+    renderCheckConnection,
+    ...(providerSummary === undefined ? {} : { providerSummary }),
+  };
   return (
     <>
       {/* Above the filters, so a phone sees the failure without scrolling past them. */}
@@ -534,6 +839,10 @@ interface SettledSearchProps {
   readonly providers: readonly SearchProviderOption[];
   readonly filters: SearchFilters;
   readonly explicitContent: boolean;
+  /** Inline filter column instead of the phone sheet (a wide enough content column). */
+  readonly wideFilters: boolean;
+  /** One-line answer tally for the provider notices; omitted for a single source. */
+  readonly providerSummary?: string | undefined;
   readonly hasQuery: boolean;
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
@@ -558,6 +867,8 @@ function SettledSearch({
   providers,
   filters,
   explicitContent,
+  wideFilters,
+  providerSummary,
   hasQuery,
   pendingStatuses,
   failedStatuses,
@@ -583,6 +894,19 @@ function SettledSearch({
   }, [providers]);
 
   const hasResults = (data?.results.length ?? 0) > 0;
+  const filterChips = buildActiveFilterChips(filters, providers, setFilters);
+  // A provider-scoped empty search offers the wider net first ("Search all sources");
+  // any other filtered empty search offers the reset.
+  const emptyAction =
+    filters.providerId !== undefined
+      ? {
+          label: 'Search all sources',
+          onClick: () => setFilters({ ...filters, providerId: undefined }),
+        }
+      : hasActiveFilters(filters)
+        ? { label: 'Reset filters', onClick: () => setFilters({}) }
+        : undefined;
+  const showFilterColumn = wideFilters && (providers.length > 0 || hasQuery);
 
   return (
     <>
@@ -593,39 +917,46 @@ function SettledSearch({
         pendingStatuses={pendingStatuses}
         failedStatuses={failedStatuses}
         hasResults={hasResults}
+        {...(providerSummary === undefined ? {} : { providerSummary })}
         dnsSuggestion={dnsSuggestion}
         onRetryProvider={onRetryProvider}
         onCopyDetails={onCopyDetails}
         renderCheckConnection={renderCheckConnection}
       />
 
-      {providers.length > 0 ? (
-        <ProviderFilter
-          providers={providers}
-          selectedProviderId={filters.providerId}
-          onSelect={(providerId) => setFilters({ ...filters, providerId })}
-        />
-      ) : null}
+      <ActiveFilterSummary chips={filterChips} onClearAll={() => setFilters({})} />
 
-      {hasQuery ? (
-        <FilterBar filters={filters} explicitContent={explicitContent} onChange={setFilters} />
-      ) : null}
+      <div className={wideFilters ? 'flex items-start gap-6' : undefined}>
+        {showFilterColumn ? (
+          <section aria-label="Search filters" className="sticky top-20 w-66 shrink-0">
+            <FilterFields
+              providers={providers}
+              filters={filters}
+              explicitContent={explicitContent}
+              hasQuery={hasQuery}
+              onChange={setFilters}
+            />
+          </section>
+        ) : null}
 
-      <SearchResults
-        hasQuery={hasQuery}
-        results={data?.results ?? []}
-        recentSearches={data?.recentSearches ?? []}
-        pendingStatuses={pendingStatuses}
-        failedStatuses={failedStatuses}
-        filtersActive={hasActiveFilters(filters)}
-        onViewStateChange={onViewStateChange}
-        onOpenManga={onOpenManga}
-        {...(onResultAction === undefined ? {} : { onResultAction })}
-        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-        onBrowseProviders={onBrowseProviders}
-        onResetFilters={() => setFilters({})}
-        sourceLabels={sourceLabels}
-      />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <SearchResults
+            hasQuery={hasQuery}
+            results={data?.results ?? []}
+            recentSearches={data?.recentSearches ?? []}
+            pendingStatuses={pendingStatuses}
+            failedStatuses={failedStatuses}
+            {...(emptyAction === undefined ? {} : { emptyAction })}
+            {...(providerSummary === undefined ? {} : { providerSummary })}
+            onViewStateChange={onViewStateChange}
+            onOpenManga={onOpenManga}
+            {...(onResultAction === undefined ? {} : { onResultAction })}
+            {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+            onBrowseProviders={onBrowseProviders}
+            sourceLabels={sourceLabels}
+          />
+        </div>
+      </div>
     </>
   );
 }
@@ -695,9 +1026,18 @@ function deriveSearchStatuses({
   const failedStatuses = statuses.filter(
     (status) => !status.pending && status.failure !== undefined,
   );
+  const answeredCount = statuses.filter(
+    (status) => !status.pending && status.failure === undefined,
+  ).length;
   const searching = hasQuery && !isError && (isLoading || pendingStatuses.length > 0);
   const showCount = hasQuery && !searching;
-  return { pendingStatuses, failedStatuses, showCount };
+  return {
+    pendingStatuses,
+    failedStatuses,
+    answeredCount,
+    statusCount: statuses.length,
+    showCount,
+  };
 }
 
 const MAX_RECENT_SEARCHES = 8;
@@ -721,37 +1061,83 @@ function SearchHeading({
   );
 }
 
-/** The query field (keeps at least 16rem; Save wraps below it on a phone) and its save action. */
+interface SearchQueryRowProps {
+  readonly query: string;
+  readonly hasQuery: boolean;
+  readonly onSaveSearch: SearchPageProps['onSaveSearch'];
+  readonly onQueryChange: (query: string) => void;
+  /** Opens the phone filter sheet; omitted where the filters sit in an inline column. */
+  readonly onOpenFilters?: (() => void) | undefined;
+  readonly activeFilterCount: number;
+  /** Moves focus into the results grid; returns false when there is nowhere to land. */
+  readonly onFocusFirstResult?: (() => boolean) | undefined;
+}
+
+/**
+ * The sticky search bar: the query field, the narrow-screen Filters button with its active
+ * count, and Save search. Enter (or ↓) moves into the results; Escape clears the query.
+ * Typing itself searches as before — Enter never waits on a submit.
+ */
 function SearchQueryRow({
   query,
   hasQuery,
   onSaveSearch,
   onQueryChange,
-}: {
-  readonly query: string;
-  readonly hasQuery: boolean;
-  readonly onSaveSearch: SearchPageProps['onSaveSearch'];
-  readonly onQueryChange: (query: string) => void;
-}) {
+  onOpenFilters,
+  activeFilterCount,
+  onFocusFirstResult,
+}: SearchQueryRowProps) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape') {
+      if (query.length === 0) return;
+      event.preventDefault();
+      onQueryChange('');
+    } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      if (onFocusFirstResult?.() === true) event.preventDefault();
+    }
+  };
+
+  // The glass bar itself is not the sticky wrapper, and the save dialog never sits inside
+  // it: a thick-glass dialog inside regular glass breaks the blur-nesting budget (§2.5).
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-64 flex-1">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          shape="pill"
-          type="search"
-          ref={focusOnMount}
-          placeholder="Search manga…"
-          aria-label="Search manga"
-          data-testid="search-input"
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-          className="h-11 pl-9"
-        />
-      </div>
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2">
+      <GlassSurface level="regular" data-testid="search-bar" className="min-w-0 flex-1 basis-48">
+        <div className="flex items-center gap-2 p-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              shape="pill"
+              type="search"
+              ref={focusOnMount}
+              placeholder="Search manga…"
+              aria-label="Search manga"
+              data-testid="search-input"
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+              onKeyDown={handleKeyDown}
+              className="h-11 pl-9"
+            />
+          </div>
+          {onOpenFilters !== undefined ? (
+            <Button type="button" variant="outline" onClick={onOpenFilters}>
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              Filters
+              {activeFilterCount > 0 ? (
+                <>
+                  {' '}
+                  <Badge as="span" size="meta" aria-label={`${activeFilterCount} active`}>
+                    {activeFilterCount}
+                  </Badge>
+                </>
+              ) : null}
+            </Button>
+          ) : null}
+        </div>
+      </GlassSurface>
       {hasQuery ? <SaveSearchDialog canSave={hasQuery} onSave={onSaveSearch} /> : null}
     </div>
   );
@@ -829,6 +1215,8 @@ export function SearchPage({
   const {
     pendingStatuses,
     failedStatuses,
+    answeredCount,
+    statusCount,
     showCount: providerShowCount,
   } = deriveSearchStatuses({
     providerStatuses,
@@ -845,9 +1233,45 @@ export function SearchPage({
   // Settled results fade up where the skeleton grid stood (m11); the header never moves.
   const revealRef = useSkeletonReveal(isLoading);
 
+  // The filters sit in an inline column once the content column is wide enough to spare
+  // 264px for them; narrower (and unmeasured) they live behind the Filters button. The
+  // measurement also tightens to the results column the grid itself measures.
+  const pageRef = useRef<HTMLElement>(null);
+  const containerWidth = useContainerWidth(pageRef);
+  const wideFilters = containerWidth === 0 || containerWidth >= 840;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = countActiveFilters(filters);
+
+  // One tally line for multi-source searches: who answered, who failed. A single source
+  // needs no tally, and a gated session must not flash one before its prompt.
+  const visibleFailed = showProviderErrors ? failedStatuses : NO_STATUSES;
+  const providerSummary =
+    !hasQuery || sessionGated || statusCount <= 1
+      ? undefined
+      : `${answeredCount} of ${statusCount} sources answered` +
+        (visibleFailed.length > 0
+          ? ` · ${visibleFailed.map((status) => status.label).join(', ')} failed`
+          : '');
+
+  // ↓ / Enter in the query field lands on the grid's active card (its one tab stop), or
+  // on the first mounted card when the active row is scrolled out of the window.
+  const focusFirstResult = useCallback((): boolean => {
+    const grid = pageRef.current?.querySelector<HTMLElement>('[data-testid="search-results-grid"]');
+    if (grid === null || grid === undefined) return false;
+    const target =
+      grid.querySelector<HTMLElement>('[data-roving-index][tabindex="0"]') ??
+      grid.querySelector<HTMLElement>('[data-roving-index]');
+    if (target === null) return false;
+    target.focus();
+    return true;
+  }, []);
+
+  const setPageFilters = (next: SearchFilters) =>
+    onViewStateChange({ ...viewState, filters: next });
+
   return (
     <PageContainer>
-      <section aria-label="Search" className="flex flex-col gap-4">
+      <section ref={pageRef} aria-label="Search" className="flex flex-col gap-4">
         <SearchHeading showCount={showCount} resultCount={data?.results.length ?? 0} />
 
         <SearchQueryRow
@@ -855,6 +1279,9 @@ export function SearchPage({
           hasQuery={hasQuery}
           onSaveSearch={onSaveSearch}
           onQueryChange={(query) => onViewStateChange({ ...viewState, query })}
+          {...(wideFilters ? {} : { onOpenFilters: () => setFiltersOpen(true) })}
+          activeFilterCount={activeFilterCount}
+          onFocusFirstResult={focusFirstResult}
         />
 
         <SavedSearches
@@ -871,9 +1298,11 @@ export function SearchPage({
           providers={providers}
           filters={filters}
           explicitContent={explicitContent}
+          wideFilters={wideFilters}
+          {...(providerSummary === undefined ? {} : { providerSummary })}
           hasQuery={hasQuery}
           pendingStatuses={pendingStatuses}
-          failedStatuses={showProviderErrors ? failedStatuses : NO_STATUSES}
+          failedStatuses={visibleFailed}
           sessionPrompt={sessionPrompt}
           onSignIn={onSignIn}
           onViewStateChange={onViewStateChange}
@@ -888,6 +1317,19 @@ export function SearchPage({
           viewState={viewState}
           data={data}
         />
+
+        {wideFilters ? null : (
+          <FiltersSheet
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            providers={providers}
+            filters={filters}
+            explicitContent={explicitContent}
+            hasQuery={hasQuery}
+            resultCount={data?.results.length ?? 0}
+            onChange={setPageFilters}
+          />
+        )}
       </section>
     </PageContainer>
   );
@@ -895,8 +1337,13 @@ export function SearchPage({
 
 const PROVIDER_ERROR_TITLE = 'Provider search unavailable';
 
-function ProviderPending() {
-  return <output className="text-sm text-muted-foreground">Searching providers…</output>;
+function ProviderPending({ providerSummary }: { readonly providerSummary?: string | undefined }) {
+  return (
+    <output className="text-sm text-muted-foreground">
+      <span>Searching providers…</span>
+      {providerSummary !== undefined ? <span>{` ${providerSummary}`}</span> : null}
+    </output>
+  );
 }
 
 function failureMessageOf(status: SearchProviderStatus): string {
@@ -913,11 +1360,13 @@ function copyDetailsOf(statuses: readonly SearchProviderStatus[]): string {
 
 function ProviderErrorNotice({
   failedStatuses,
+  providerSummary,
   onRetryProvider,
   onCopyDetails,
   renderCheckConnection,
 }: {
   failedStatuses: readonly SearchProviderStatus[];
+  providerSummary?: string | undefined;
   onRetryProvider: ((providerId: string) => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
@@ -928,6 +1377,7 @@ function ProviderErrorNotice({
   return (
     <output className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
       <span className="min-w-0 break-words">
+        {providerSummary !== undefined ? <span>{`${providerSummary}. `}</span> : null}
         {PROVIDER_ERROR_TITLE}.{' '}
         {first === undefined ? 'Provider search failed.' : failureMessageOf(first)}
       </span>
@@ -967,11 +1417,13 @@ function ProviderErrorNotice({
 
 function ProviderUnavailable({
   failedStatuses,
+  providerSummary,
   onRetryProvider,
   onCopyDetails,
   renderCheckConnection,
 }: {
   failedStatuses: readonly SearchProviderStatus[];
+  providerSummary?: string | undefined;
   onRetryProvider: ((providerId: string) => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
@@ -988,6 +1440,7 @@ function ProviderUnavailable({
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <p className="type-label text-foreground">{PROVIDER_ERROR_TITLE}</p>
           <p className="type-meta break-words text-muted-foreground">
+            {providerSummary !== undefined ? <span>{`${providerSummary}. `}</span> : null}
             {soleFailure !== undefined
               ? failureMessageOf(soleFailure)
               : `Local results found no match and ${failedStatuses.length} providers failed.`}
@@ -1081,6 +1534,7 @@ function RecentSearches({
 function ResultGrid({
   results,
   pendingStatuses,
+  providerSummary,
   onOpenManga,
   sourceLabels,
   onResultAction,
@@ -1088,6 +1542,7 @@ function ResultGrid({
 }: {
   results: SearchPageData['results'];
   pendingStatuses: readonly SearchProviderStatus[];
+  providerSummary?: string | undefined;
   onOpenManga: (mangaId: MangaId) => void;
   sourceLabels: Readonly<Record<string, string>>;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -1095,11 +1550,15 @@ function ResultGrid({
 }) {
   return (
     <>
-      {pendingStatuses.length > 0 ? <ProviderPending /> : null}
+      {pendingStatuses.length > 0 ? (
+        <ProviderPending {...(providerSummary === undefined ? {} : { providerSummary })} />
+      ) : null}
       <VirtualSearchGrid
         results={results}
         onOpenManga={onOpenManga}
         sourceLabels={sourceLabels}
+        roving
+        reveal
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
@@ -1111,9 +1570,9 @@ function QueryResults({
   results,
   pendingStatuses,
   failedStatuses,
+  providerSummary,
+  emptyAction,
   onOpenManga,
-  onResetFilters,
-  filtersActive,
   sourceLabels,
   onResultAction,
   libraryMangaIds,
@@ -1121,9 +1580,9 @@ function QueryResults({
   results: SearchPageData['results'];
   pendingStatuses: readonly SearchProviderStatus[];
   failedStatuses: readonly SearchProviderStatus[];
+  providerSummary?: string | undefined;
+  emptyAction?: { label: string; onClick: () => void } | undefined;
   onOpenManga: (mangaId: MangaId) => void;
-  onResetFilters: () => void;
-  filtersActive: boolean;
   sourceLabels: Readonly<Record<string, string>>;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
@@ -1133,6 +1592,7 @@ function QueryResults({
       <ResultGrid
         results={results}
         pendingStatuses={pendingStatuses}
+        {...(providerSummary === undefined ? {} : { providerSummary })}
         onOpenManga={onOpenManga}
         sourceLabels={sourceLabels}
         {...(onResultAction === undefined ? {} : { onResultAction })}
@@ -1144,15 +1604,12 @@ function QueryResults({
   // A provider outage must not read as a genuine zero-result search, and the
   // empty state must wait until the provider settles.
   if (pendingStatuses.length > 0) {
-    return <ProviderPending />;
+    return <ProviderPending {...(providerSummary === undefined ? {} : { providerSummary })} />;
   }
   // The failure already shows above the filters; an empty state would contradict it.
   if (failedStatuses.length > 0) return null;
   return (
-    <EmptyState
-      type="no-results"
-      {...(filtersActive ? { action: { label: 'Reset filters', onClick: onResetFilters } } : {})}
-    />
+    <EmptyState type="no-results" {...(emptyAction === undefined ? {} : { action: emptyAction })} />
   );
 }
 
@@ -1163,11 +1620,11 @@ function SearchResults({
   recentSearches,
   pendingStatuses,
   failedStatuses,
-  filtersActive,
+  providerSummary,
+  emptyAction,
   onViewStateChange,
   onOpenManga,
   onBrowseProviders,
-  onResetFilters,
   sourceLabels,
   onResultAction,
   libraryMangaIds,
@@ -1177,11 +1634,11 @@ function SearchResults({
   recentSearches: SearchPageData['recentSearches'];
   pendingStatuses: readonly SearchProviderStatus[];
   failedStatuses: readonly SearchProviderStatus[];
-  filtersActive: boolean;
+  providerSummary?: string | undefined;
+  emptyAction?: { label: string; onClick: () => void } | undefined;
   onViewStateChange: (next: SearchViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onBrowseProviders: (() => void) | undefined;
-  onResetFilters: () => void;
   sourceLabels: Readonly<Record<string, string>>;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
@@ -1204,9 +1661,9 @@ function SearchResults({
       results={results}
       pendingStatuses={pendingStatuses}
       failedStatuses={failedStatuses}
+      {...(providerSummary === undefined ? {} : { providerSummary })}
+      {...(emptyAction === undefined ? {} : { emptyAction })}
       onOpenManga={onOpenManga}
-      onResetFilters={onResetFilters}
-      filtersActive={filtersActive}
       sourceLabels={sourceLabels}
       {...(onResultAction === undefined ? {} : { onResultAction })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
