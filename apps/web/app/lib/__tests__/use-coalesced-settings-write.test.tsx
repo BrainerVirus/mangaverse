@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, useEffect } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
   SETTINGS_WRITE_DELAY_MS,
@@ -256,11 +256,11 @@ let plainWriter: ReturnType<typeof useCoalescedSettingsWrite<number>> | undefine
 
 function ScopedProbe({ write }: { readonly write: (scope: Scope, value: string) => void }) {
   const writer = useScopedCoalescedSettingsWrite(write);
-  useEffect(() => {
-    scopedWriter = writer;
-  });
+  const captureWriter = (element: HTMLDivElement | null) => {
+    if (element !== null) scopedWriter = writer;
+  };
   return (
-    <>
+    <div ref={captureWriter}>
       <button
         type="button"
         data-testid="schedule-title"
@@ -284,7 +284,7 @@ function ScopedProbe({ write }: { readonly write: (scope: Scope, value: string) 
       <button type="button" data-testid="flush" onClick={() => writer.flush()}>
         flush
       </button>
-    </>
+    </div>
   );
 }
 
@@ -521,11 +521,12 @@ describe('useScopedCoalescedSettingsWrite', () => {
 
 function PlainWriterProbe({ write }: { readonly write: (value: number) => void }) {
   const writer = useCoalescedSettingsWrite(write);
-  useEffect(() => {
-    plainWriter = writer;
-  });
+  const captureWriter = (element: HTMLButtonElement | null) => {
+    if (element !== null) plainWriter = writer;
+  };
   return (
     <button
+      ref={captureWriter}
       type="button"
       aria-label="Schedule a write"
       data-testid="plain-schedule"
