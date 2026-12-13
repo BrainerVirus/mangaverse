@@ -289,11 +289,12 @@ for (const engine of ENGINES) {
         expect(optionCount).toBeGreaterThan(0);
         // A clear selected state, exposed to assistive tech.
         await expect(options.first()).toHaveAttribute('aria-selected', 'true');
-        // >= 44px touch targets on a coarse pointer.
+        // >= 44px touch targets on a coarse pointer. Compare rounded: CI
+        // containers measure a 44px target as 43.99999 (sub-pixel epsilon).
         const heights = await options.evaluateAll((elements) =>
           elements.map((element) => element.getBoundingClientRect().height),
         );
-        for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+        for (const height of heights) expect(Math.round(height)).toBeGreaterThanOrEqual(44);
 
         await expectCoverRails(page);
 
