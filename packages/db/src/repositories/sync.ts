@@ -33,8 +33,9 @@ export async function completeSyncSignIn(
   config: SyncServiceConfig | null,
   choice: operations.SyncSignInChoice,
   now?: number,
+  previewId?: string,
 ) {
-  return operations.completeSyncSignIn(db, config, choice, now);
+  return operations.completeSyncSignIn(db, config, choice, now, previewId);
 }
 
 export async function runSyncPass(
@@ -65,8 +66,8 @@ export async function readSyncGatewayAccess(
   return operations.readGatewayAccess(db, config, now);
 }
 
-export async function signOutSync(db: AppDrizzleDb) {
-  await operations.signOutSync(db);
+export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string }) {
+  await operations.signOutSync(db, scope);
 }
 
 export async function removeLocalSyncData(db: AppDrizzleDb) {

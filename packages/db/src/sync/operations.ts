@@ -90,6 +90,7 @@ export type SyncSignInMode = 'first' | 'second-account' | 'same-account';
 
 /** A completed auth step waiting for the preview/second-account choice. Never persisted. */
 export interface SyncPendingSignIn {
+  readonly previewId: string;
   readonly mode: SyncSignInMode;
   readonly email: string;
   readonly generation: number;
@@ -121,6 +122,7 @@ export type SyncDeleteOutcome =
   | { readonly kind: 'error'; readonly message: string };
 
 interface PendingSignInState {
+  readonly previewId: string;
   readonly auth: SyncAuthSession;
   readonly generation: number;
   readonly mode: SyncSignInMode;
@@ -135,6 +137,12 @@ interface PendingSignInState {
  */
 const pendingSignIns = new WeakMap<AppDrizzleDb, PendingSignInState>();
 const attempts = new WeakMap<AppDrizzleDb, symbol>();
+
+async function retirePreview(db: AppDrizzleDb, auth: SyncAuthSession) {
+  const store = sessionStore(db);
+  if (auth.slot) await store?.cancelPreview?.(auth.slot);
+  else await store?.revoke?.(auth);
+}
 
 function restCredentials(
   db: AppDrizzleDb,
@@ -273,8 +281,8 @@ export async function requestSyncSignInCode(
 }
 
 /**
- * Verifies the emailed one-time code, then describes what signing in would do. Nothing is
- * persisted until the user confirms the preview; the token waits in this module's memory.
+ * Verifies the code without activating sync. Access stays in memory; the browser
+ * broker can already hold an unconfirmed refresh cookie at this point.
  */
 export async function beginSyncSignIn(
   db: AppDrizzleDb,
@@ -282,15 +290,21 @@ export async function beginSyncSignIn(
   input: { readonly email: string; readonly code: string },
 ): Promise<SyncStartSignInResult> {
   const service = effectiveConfig(config);
+  const previous = pendingSignIns.get(db);
   pendingSignIns.delete(db);
   const attempt = Symbol();
   attempts.set(db, attempt);
+  if (previous && !previous.auth.slot) await retirePreview(db, previous.auth);
+  if (attempts.get(db) !== attempt) return { kind: 'error', message: 'The sync session changed.' };
   if (service === null) {
     return { kind: 'error', message: 'Sync is not configured in this build.' };
   }
   const signed = await (sessionStore(db)?.verify?.(input) ??
     verifySignInCode(authConfig(service), input));
-  if (attempts.get(db) !== attempt) return { kind: 'error', message: 'The sync session changed.' };
+  if (attempts.get(db) !== attempt) {
+    if (signed.ok) await retirePreview(db, signed.value.session);
+    return { kind: 'error', message: 'The sync session changed.' };
+  }
   if (!signed.ok) return { kind: 'error', message: signed.message };
 
   const known = readKnownAccount(db);
@@ -301,7 +315,9 @@ export async function beginSyncSignIn(
         ? 'same-account'
         : 'second-account';
 
+  const previewId = crypto.randomUUID();
   pendingSignIns.set(db, {
+    previewId,
     auth: signed.value.session,
     generation: signed.value.generation,
     mode,
@@ -312,6 +328,7 @@ export async function beginSyncSignIn(
   return {
     kind: 'ready',
     pending: {
+      previewId,
       mode,
       email: signed.value.session.email,
       generation: signed.value.generation,
@@ -332,8 +349,11 @@ export async function completeSyncSignIn(
   config: SyncServiceConfig | null,
   choice: SyncSignInChoice,
   now = Date.now(),
+  previewId?: string,
 ): Promise<SyncSignInResult> {
   const pending = pendingSignIns.get(db);
+  if (previewId !== undefined && pending?.previewId !== previewId)
+    return { kind: 'error', message: 'The sync session changed.' };
   pendingSignIns.delete(db);
   if (pending === undefined) {
     return { kind: 'error', message: 'That sign-in expired. Request a new code and try again.' };
@@ -454,10 +474,13 @@ export async function deleteSyncData(
  * Signing out keeps the library and this account's outbox rows; it only drops the tokens
  * and the active session, so a later sign-in as the same account resumes where it stopped.
  */
-export async function signOutSync(db: AppDrizzleDb): Promise<void> {
+export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string }): Promise<void> {
+  const pending = pendingSignIns.get(db);
+  if (scope && pending?.previewId !== scope.previewId) return;
   attempts.delete(db);
   pendingSignIns.delete(db);
-  await forgetSession(db);
+  if (pending) await retirePreview(db, pending.auth);
+  if (!scope) await forgetSession(db);
 }
 
 /**

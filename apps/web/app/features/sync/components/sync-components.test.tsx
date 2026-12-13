@@ -14,6 +14,7 @@ afterEach(() => {
 });
 
 const PENDING: PendingSignIn = {
+  previewId: crypto.randomUUID(),
   email: 'reader@example.test',
   generation: 0,
   mode: 'first',

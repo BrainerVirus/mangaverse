@@ -278,4 +278,12 @@ test('Given an account with a long address on a phone, When the upload preview o
         .map((button) => button.textContent),
     );
   expect(overflow).toEqual([]);
+  const refreshCookies = async () =>
+    (await page.context().cookies()).filter((cookie) => cookie.name.startsWith('__Host-mv-'));
+  expect(await refreshCookies()).toHaveLength(1);
+  const logout = page.waitForResponse('**/api/auth/logout');
+  await preview.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(preview).toBeHidden();
+  expect(await (await logout).json()).toMatchObject({ ok: true });
+  await expect.poll(refreshCookies).toHaveLength(0);
 });

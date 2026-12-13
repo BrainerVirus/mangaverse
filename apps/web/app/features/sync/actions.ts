@@ -100,7 +100,7 @@ export async function startSignIn(
 export async function completeSignIn(
   db: unknown,
   config: SyncConfig,
-  _pending: PendingSignIn,
+  pending: PendingSignIn,
   choice: SignInChoice,
   now = Date.now(),
 ): Promise<SignInResult> {
@@ -109,6 +109,7 @@ export async function completeSignIn(
     operationConfig(db, config),
     choice,
     now,
+    pending.previewId,
   );
   // A lookup may still be waiting for the previous account's token.
   if (result.kind === 'signed-in') {
@@ -159,6 +160,10 @@ export function signOut(db: unknown): void {
   resetGatewayAccessToken();
   // Stop the timer now; a periodic pass must not outlive the session it was scheduled for.
   notifySyncSessionChanged(false);
+}
+
+export function cancelSignIn(db: LocalDataHandle, pending: PendingSignIn) {
+  return signOutSyncProcedure(db, { previewId: pending.previewId });
 }
 
 /**

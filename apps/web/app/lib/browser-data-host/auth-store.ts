@@ -32,7 +32,12 @@ const failure = z.object({
   ]),
   message: z.string(),
 });
-type State = { active: string | null; pending: string[] };
+const epochs = z.object({
+  active: z.uuid().nullable(),
+  pending: z.array(z.uuid()),
+  preview: z.uuid().optional(),
+});
+type State = z.infer<typeof epochs>;
 
 /** Kept outside snapshot CAS so a stale sql.js working copy cannot undo logout.
  * Only random slot names, never access or refresh credentials. */
@@ -48,12 +53,7 @@ async function state(next?: State): Promise<State> {
     const store = tx.objectStore('epochs');
     const request = next ? store.put(next, 'current') : store.get('current');
     tx.oncomplete = () =>
-      resolve(
-        next ??
-          z
-            .object({ active: z.uuid().nullable(), pending: z.array(z.uuid()) })
-            .safeParse(request.result).data ?? { active: null, pending: [] },
-      );
+      resolve(next ?? epochs.safeParse(request.result).data ?? { active: null, pending: [] });
     tx.onabort = () => reject(new Error('Could not persist session state.'));
     db.close();
   });
@@ -112,7 +112,7 @@ async function exclusive<T>(run: () => Promise<T>): Promise<T> {
 export function browserAuthStore(persist = state, send = post, lock = exclusive): AuthSessionStore {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('mv-auth');
   const invalidated = new Set<string>();
-  const previews = new Map<string, string | null>();
+  let preview: { slot: string; previous: string | null } | undefined;
   if (channel)
     channel.onmessage = ({ data }: MessageEvent<unknown>) => {
       if (typeof data === 'string') invalidated.add(data);
@@ -135,6 +135,15 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
     }
     return true;
   }
+  // Caller owns the same cross-tab lock as save/refresh. Never interpret
+  // a stale preview dismissal as a request to sign out the active account.
+  async function retirePreview(current: State, slot: string) {
+    if (preview?.slot === slot) preview = undefined;
+    if (current.preview !== slot || current.active === slot) return;
+    await persist({ active: current.active, pending: [...new Set([...current.pending, slot])] });
+    invalidated.add(slot);
+    channel?.postMessage(slot);
+  }
   if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
     self.addEventListener('online', () => {
       void lock(drain).catch(() => false);
@@ -145,16 +154,26 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
     slot: string,
     input?: { email: string; code: string },
   ): Promise<AuthFailure | { ok: true; value: SignedInAuth }> {
+    if (input) {
+      const current = await persist();
+      if (current.preview) await retirePreview(current, current.preview);
+    }
     if (!(await drain())) return unavailable;
-    if (!input && (await persist()).active !== slot) return expired;
+    const current = await persist();
+    if (!input && current.active !== slot) return expired;
+    // Record the slot before a response can install a cookie, including when
+    // the owner dies after headers arrive but before the body is parsed.
+    if (input) await persist({ ...current, preview: slot });
     const result = await send(input ? 'verify' : 'refresh', slot, input);
     const parsed = signed.safeParse(result);
-    if (!parsed.success) return failure.safeParse(result).data ?? unavailable;
-    if (parsed.data.value.session.slot !== slot) return expired;
-    if (input) {
-      previews.clear();
-      previews.set(slot, (await persist()).active);
+    if (!parsed.success || parsed.data.value.session.slot !== slot) {
+      if (input) {
+        await retirePreview(await persist(), slot);
+        await drain();
+      }
+      return failure.safeParse(result).data ?? unavailable;
     }
+    if (input) preview = { slot, previous: current.active };
     return {
       ok: true,
       value: {
@@ -165,6 +184,11 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
   }
   return {
     kind: 'browser',
+    cancelPreview: async (slot) =>
+      lock(async () => {
+        await retirePreview(await persist(), slot);
+        await drain();
+      }),
     valid: (slot) => !invalidated.has(slot),
     read: async (_, slot) =>
       lock(async () => {
@@ -177,8 +201,9 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
         const current = await persist();
         if (current.active === slot) return true;
         if (
-          previews.get(slot) !== current.active ||
-          !previews.delete(slot) ||
+          current.preview !== slot ||
+          preview?.slot !== slot ||
+          preview.previous !== current.active ||
           invalidated.has(slot)
         )
           return false;
@@ -188,6 +213,7 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
             ? [...new Set([...current.pending, current.active])]
             : current.pending,
         });
+        preview = undefined;
         if (current.active) channel?.postMessage(current.active);
         return true;
       }),
@@ -195,6 +221,7 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
       lock(async () => {
         const current = await persist();
         await persist({
+          ...current,
           active: current.active === slot ? null : current.active,
           pending: [...new Set([...current.pending, slot])],
         });

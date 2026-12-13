@@ -7,6 +7,148 @@ import worker from '../../server/pages-worker.js';
 const origin = 'https://reader.test';
 const slot = crypto.randomUUID();
 const subject = 'invite';
+function previewHarness() {
+  type State = { active: string | null; pending: string[]; preview?: string };
+  let state: State = { active: slot, pending: [] };
+  const persist = async (next?: State) => {
+    state = next ?? state;
+    return state;
+  };
+  const cookies = new Map<string, string>();
+  const revoked = new Set<string>();
+  const calls: string[] = [];
+  let online = true;
+  let serial = 0;
+  const send = async (path: string, id: string, input?: { email: string; code: string }) => {
+    calls.push(path);
+    if (!online) return null;
+    const response = await broker(
+      new Request(`${origin}/api/auth/${path}`, {
+        method: 'POST',
+        headers: {
+          Origin: origin,
+          'X-MangaVerse-CSRF': '1',
+          'Content-Type': 'application/json',
+          Cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join('; '),
+        },
+        body: JSON.stringify({ slot: id, ...input }),
+      }),
+      {
+        url: 'https://project.test',
+        anonKey: 'public',
+        fetchImpl: async (url, init) => {
+          if (String(url).includes('accounts')) return Response.json([{ generation: 1 }]);
+          if (String(url).includes('logout')) {
+            revoked.add(new Headers(init?.headers).get('Authorization') ?? '');
+            return Response.json({});
+          }
+          const token = String(url).includes('verify')
+            ? `session-${++serial}`
+            : JSON.parse(String(init?.body)).refresh_token;
+          if (revoked.has(`Bearer ${token}`)) return Response.json({}, { status: 401 });
+          return Response.json({
+            user: { id: subject, email: 'a@test' },
+            access_token: token,
+            refresh_token: token,
+            expires_in: 3600,
+          });
+        },
+      },
+    );
+    for (const header of response.headers.getSetCookie()) {
+      const [name, value] = header.split(';')[0]!.split('=');
+      if (value) cookies.set(name!, value);
+      else cookies.delete(name!);
+    }
+    return response.json();
+  };
+  const open = () => browserAuthStore(persist, send, async (run) => run());
+  const store = open();
+  async function verify() {
+    const result = await store.verify?.({ email: 'a@test', code: '123456' });
+    if (!result?.ok || !result.value.session.slot) throw new Error('Expected preview');
+    return result.value.session.slot;
+  }
+  return {
+    store,
+    verify,
+    cookies,
+    revoked,
+    calls,
+    send,
+    open,
+    persist,
+    setOnline: (value: boolean) => {
+      online = value;
+    },
+  };
+}
+
+it('cancel retires only the preview and makes an old cookie unusable even if replayed', async () => {
+  const h = previewHarness();
+  const id = await h.verify();
+  const cookie = [...h.cookies][0]!;
+  await h.store.cancelPreview?.(id);
+  expect(h.cookies.size).toBe(0);
+  expect(h.revoked.has('Bearer session-1')).toBe(true);
+  expect((await h.persist()).active).toBe(slot);
+  expect(await h.store.save(subject, id, '')).toBe(false);
+  h.cookies.set(...cookie);
+  expect(await h.send('refresh', id)).toMatchObject({ code: 'session-expired' });
+});
+
+it('offline cancel durably retires before any refresh on restart', async () => {
+  const h = previewHarness();
+  const id = await h.verify();
+  h.setOnline(false);
+  await h.store.cancelPreview?.(id);
+  expect(await h.persist()).toMatchObject({ active: slot, pending: [id] });
+  h.setOnline(true);
+  const reopened = h.open();
+  expect(await reopened.read(subject, id)).toBeNull();
+  expect(h.calls).toEqual(['verify', 'logout', 'logout']);
+  expect(h.cookies.size).toBe(0);
+  expect((await h.persist()).pending).toEqual([]);
+});
+
+it('re-verification revokes the superseded preview, and a late cancel cannot retire its successor', async () => {
+  const h = previewHarness();
+  const old = await h.verify();
+  const next = await h.verify();
+  expect(h.calls).toEqual(['verify', 'logout', 'verify']);
+  await h.store.cancelPreview?.(old);
+  expect(await h.send('refresh', old)).toMatchObject({ code: 'session-expired' });
+  expect(await h.store.save(subject, next, '')).toBe(true);
+  expect(await h.send('refresh', next)).toMatchObject({ ok: true });
+});
+
+it('blocks offline re-verification and drains its superseded slot before retry', async () => {
+  const h = previewHarness();
+  const old = await h.verify();
+  h.setOnline(false);
+  expect(await h.store.verify?.({ email: 'a@test', code: '123456' })).toMatchObject({ ok: false });
+  expect((await h.persist()).pending).toEqual([old]);
+  expect(await h.store.save(subject, old, '')).toBe(false);
+  h.setOnline(true);
+  await h.verify();
+  expect(h.calls).toEqual(['verify', 'logout', 'logout', 'verify']);
+  expect(h.revoked.has('Bearer session-1')).toBe(true);
+});
+
+it('a different tab can supersede a preview without revoking the confirmed account', async () => {
+  const h = previewHarness();
+  const confirmed = await h.verify();
+  expect(await h.store.save(subject, confirmed, '')).toBe(true);
+  const old = await h.verify();
+  const other = h.open();
+  const next = await other.verify?.({ email: 'a@test', code: '123456' });
+  if (!next?.ok || !next.value.session.slot) throw new Error('Expected replacement');
+  expect(await h.store.save(subject, old, '')).toBe(false);
+  await other.cancelPreview?.(next.value.session.slot);
+  expect(await h.send('refresh', confirmed)).toMatchObject({ ok: true });
+  expect(h.revoked).toEqual(new Set(['Bearer session-2', 'Bearer session-3']));
+});
+
 it('strips both credentials from every asset request', async () => {
   const response = await worker.fetch(
     new Request(`${origin}/index.html`, {

@@ -14,6 +14,7 @@ const MIGRATED = 'auth-migrated-v2';
 type Metadata = Pick<SyncAuthSession, 'userId' | 'email' | 'uploadLocalData'> & { id: string };
 
 export interface AuthSessionStore {
+  cancelPreview?(slot: string): Promise<void>;
   valid?(slot: string): boolean;
   readonly kind: 'browser' | 'desktop';
   read(subject: string, id: string): Promise<string | null>;
