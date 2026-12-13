@@ -533,7 +533,9 @@ function installFrameSampler(): void {
       const cards: CardFrame[] = [];
       document
         .querySelectorAll(
-          '[data-testid^="discover-section-"] button[class*="aspect-3/4"], [data-testid="search-results-grid"] button[class*="aspect-3/4"], [data-testid="discover-expanded-section"] button[class*="aspect-3/4"]',
+          // Frame v2: the 3:4 aspect lives on the cover inside the card frame, not on
+          // the card button (which also carries title/meta), so sample the frames.
+          '[data-testid^="discover-section-"] [data-manga-card], [data-testid="search-results-grid"] [data-manga-card], [data-testid="discover-expanded-section"] [data-manga-card]',
         )
         .forEach((card, index) => {
           const rect = card.getBoundingClientRect();

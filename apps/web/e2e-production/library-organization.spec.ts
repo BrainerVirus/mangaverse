@@ -111,7 +111,7 @@ async function selectSort(page: Page, label: string): Promise<void> {
 }
 
 async function expectCardTitles(page: Page, titles: readonly string[]): Promise<void> {
-  await expect(page.locator('[data-library-card] h3')).toHaveText(titles);
+  await expect(page.locator('[data-library-card] [data-manga-card-title]')).toHaveText(titles);
 }
 
 async function createCategory(page: Page, name: string, pin = true): Promise<void> {

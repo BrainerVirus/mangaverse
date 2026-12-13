@@ -45,7 +45,14 @@ test('Given the search page, When a query runs through the provider, Then result
     }
   }
 
-  const result = page.getByRole('button', { name: 'Kuro no Shoukanshi' });
+  // Frame-scoped: the card button's accessible name now includes its meta row, and the
+  // overflow button's name contains the title too, so a role query matches both.
+  const result = page
+    .locator('[data-manga-card]')
+    .filter({ hasText: 'Kuro no Shoukanshi' })
+    .first()
+    .locator('button')
+    .first();
   await expect(result).toBeVisible({ timeout: 30_000 });
   const image = page.getByTestId('search-results-grid').locator('img').first();
   await expect(image).toBeVisible();
@@ -113,7 +120,14 @@ test('Given an enabled provider, When Discover opens, Then capability sections r
   await expect(page.getByTestId('discover-section-recent')).toBeVisible();
   await expect(page.getByTestId('discover-section-top-rated')).toBeVisible();
   const popular = page.getByTestId('discover-section-popular');
-  await expect(popular.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible();
+  await expect(
+    popular
+      .locator('[data-manga-card]')
+      .filter({ hasText: 'Kuro no Shoukanshi' })
+      .first()
+      .locator('button')
+      .first(),
+  ).toBeVisible();
   const image = popular.locator('img').first();
   await expect
     .poll(async () => image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0), {

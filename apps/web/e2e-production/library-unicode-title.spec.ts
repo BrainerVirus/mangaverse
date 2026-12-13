@@ -89,12 +89,18 @@ test('Given accented titles in the persisted library, When it is reloaded, sorte
   await page.getByRole('option', { name: 'Title · A–Z' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Filters' })).toHaveCount(0);
-  await expect(page.locator('[data-library-card] h3')).toHaveText(['apple', 'Éclair', 'Zebra']);
+  await expect(page.locator('[data-library-card] [data-manga-card-title]')).toHaveText([
+    'apple',
+    'Éclair',
+    'Zebra',
+  ]);
 
   const search = page.getByLabel('Search library');
   for (const query of ['éclair', 'ÉCLAIR']) {
     await search.fill(query);
-    await expect(page.locator('[data-library-card] h3')).toHaveText(['Éclair']);
+    await expect(page.locator('[data-library-card] [data-manga-card-title]')).toHaveText([
+      'Éclair',
+    ]);
   }
   await search.fill('');
   await expect(page.locator('[data-library-card]')).toHaveCount(TITLES.length);
