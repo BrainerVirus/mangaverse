@@ -173,12 +173,11 @@ export function LoadingState({
         <GridSkeleton count={count} columns={columns} caption={caption} baseId={baseId} />
       )}
       {type === 'list' && (
-        <div className="flex flex-col gap-3">
+        // The `DividedList` geometry (DESIGN.md §7.3): rows split by one hairline, no box per
+        // row, flush first and last rows, so the skeleton lands on the final list's lines.
+        <div className="flex flex-col divide-y divide-border">
           {Array.from({ length: actualCount }).map((_, i) => (
-            <div
-              key={`${baseId}-list-${i}`}
-              className="flex gap-4 rounded-box border border-border p-3"
-            >
+            <div key={`${baseId}-list-${i}`} className="flex gap-4 py-3 first:pt-0 last:pb-0">
               <Skeleton className="h-20 w-14 shrink-0 rounded-control texture-cover" />
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-5 w-48 rounded-control" />

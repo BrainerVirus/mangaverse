@@ -94,7 +94,17 @@ describe('LoadingState', () => {
   it('renders 8 list rows when count is omitted', () => {
     const { container } = render(<LoadingState type="list" />);
 
-    expect(container.querySelectorAll('.border-border')).toHaveLength(8);
+    expect(container.querySelector('.divide-y')?.children).toHaveLength(8);
+  });
+
+  it('draws list rows in the DividedList geometry: one hairline between rows, no box per row', () => {
+    const { container } = render(<LoadingState type="list" count={3} />);
+    const list = container.querySelector('.divide-y');
+    expect(list).toHaveClass('flex', 'flex-col', 'divide-border');
+    for (const row of list?.children ?? []) {
+      expect(row).toHaveClass('py-3', 'first:pt-0', 'last:pb-0');
+      expect(row.className).not.toMatch(/(?:^|\s)(?:border|rounded-box)(?:\s|$)/);
+    }
   });
 
   it('renders list skeleton layout when type is list', () => {
