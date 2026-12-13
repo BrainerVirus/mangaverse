@@ -161,9 +161,11 @@ describe('AppSettingsPage preferred languages', () => {
     expect(chips()).toEqual(['en']);
     expect(onChange).not.toHaveBeenCalled();
     expect(onInteractionEnd).toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Not language codes, not added: zzz. Use codes like en or pt-BR.',
-    );
+    expect(
+      screen
+        .getAllByRole('status')
+        .find((status) => status.textContent?.includes('Not language codes')),
+    ).toHaveTextContent('Not language codes, not added: zzz. Use codes like en or pt-BR.');
     expect(editor).toHaveAttribute('aria-invalid', 'true');
   });
 

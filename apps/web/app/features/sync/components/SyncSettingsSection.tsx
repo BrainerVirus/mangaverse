@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { SettingsSection, useStateReducer } from '@app/design-system';
+import { Button, SettingsSection, useStateReducer } from '@app/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
@@ -98,13 +98,22 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
 function UnavailableSection({
   message,
   surface,
+  onRetry,
+  retryLabel,
 }: {
   readonly message: string;
   readonly surface: 'card' | 'plain';
+  readonly onRetry?: () => void;
+  readonly retryLabel?: string;
 }) {
   return (
     <SyncFrame surface={surface}>
       <p className="type-body text-muted-foreground">{message}</p>
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {retryLabel ?? 'Retry'}
+        </Button>
+      ) : null}
     </SyncFrame>
   );
 }
@@ -203,6 +212,16 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
       <UnavailableSection
         surface={surface}
         message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
+      />
+    );
+  }
+  if (overviewQuery.isError) {
+    return (
+      <UnavailableSection
+        surface={surface}
+        message={t({ id: 'sync.loadError', message: `Could not load sync status. Try again.` })}
+        onRetry={() => void overviewQuery.refetch()}
+        retryLabel={t({ id: 'sync.retry', message: `Retry` })}
       />
     );
   }

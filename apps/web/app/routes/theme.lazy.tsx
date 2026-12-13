@@ -11,7 +11,7 @@ import {
 import type { ThemeDefinition } from '@app/shared';
 
 import { failureMessage } from '../lib/app-feedback.js';
-import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
 import { themeSettingsAfterDelete } from '../components/theme/theme-selection.js';
 
@@ -22,6 +22,7 @@ export const Route = createLazyFileRoute('/theme')({
 function ThemeRoute() {
   const dbStatus = useLocalDbStatus();
   const db = useLocalDb();
+  const retryLocalDb = useLocalDbRetry();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const {
@@ -87,6 +88,11 @@ function ThemeRoute() {
       settings={settings}
       isLoading={dbStatus === 'loading'}
       isError={dbStatus === 'error'}
+      onRetryLoad={() => {
+        if (dbStatus === 'error') retryLocalDb();
+        else void queryClient.invalidateQueries({ queryKey: themeQueryKeys.settings() });
+      }}
+      onRetrySave={() => setThemeSettings(settings)}
       isSaving={isSaving || duplicateMutation.isPending}
       customThemes={customThemes}
       areCustomThemesLoading={isLoadingCustomThemes}

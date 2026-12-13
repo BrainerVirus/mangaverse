@@ -24,7 +24,7 @@ import { saveFeedback } from '../lib/feedback.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
 import { QUERY_GC_TIMES } from '../queries/query-timing.js';
 import { useCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
-import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/settings/reader')({
   component: SettingsReaderRoute,
@@ -92,6 +92,7 @@ function SettingsReaderSession({
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const retryLocalDb = useLocalDbRetry();
   const isTitleScoped = title !== undefined;
   const orientation = useSyncExternalStore(
     subscribeToViewport,
@@ -189,6 +190,10 @@ function SettingsReaderSession({
       globalSettings={data?.global}
       isLoading={dbStatus === 'loading' || isLoading}
       isError={dbStatus === 'error' || isError}
+      onRetryLoad={() => {
+        if (dbStatus === 'error') retryLocalDb();
+        else void queryClient.invalidateQueries({ queryKey });
+      }}
       onChange={handleChange}
       onInteractionEnd={() => settingsWriter.flush()}
       {...(chapterData && chapter !== undefined

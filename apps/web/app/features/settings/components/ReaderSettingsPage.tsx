@@ -50,6 +50,7 @@ export interface ReaderSettingsPageProps {
   readonly globalSettings?: ReaderSettings | undefined;
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly onRetryLoad?: () => void;
   readonly onChange: (patch: Partial<ReaderSettings>) => void;
   /** Pointer-up or blur: commit a coalesced edit without waiting for the quiet window. */
   readonly onInteractionEnd?: () => void;
@@ -476,6 +477,7 @@ export function ReaderSettingsPage({
   titleScope,
   chapterContext,
   returnLink,
+  onRetryLoad,
 }: ReaderSettingsPageProps) {
   const reducedMotion = useReducedMotion();
   const titleScoped = titleScope !== undefined;
@@ -505,6 +507,7 @@ export function ReaderSettingsPage({
           <ErrorState
             title="Could not load reader settings"
             message="Local reader preferences failed to load. Try again in a moment."
+            {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
           />
         </section>
       </PageContainer>
@@ -550,12 +553,6 @@ export function ReaderSettingsPage({
                     onChange={onChange}
                     onCommit={onInteractionEnd}
                   />
-                  <p
-                    id={`reader-setting-${key}-description`}
-                    className="text-sm text-muted-foreground"
-                  >
-                    {READER_SETTING_PRESENTATION[key].description}
-                  </p>
                   {titleScoped ? (
                     <SettingValues
                       setting={key}
@@ -564,6 +561,12 @@ export function ReaderSettingsPage({
                       effective={effectiveDisplay(key, settings, presentation, reducedMotion)}
                     />
                   ) : null}
+                  <p
+                    id={`reader-setting-${key}-description`}
+                    className="text-sm text-muted-foreground"
+                  >
+                    {READER_SETTING_PRESENTATION[key].description}
+                  </p>
                 </DividedRow>
               ))}
             </DividedList>

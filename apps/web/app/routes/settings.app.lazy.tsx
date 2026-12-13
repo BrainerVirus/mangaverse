@@ -19,7 +19,7 @@ import {
 import { saveFeedback } from '../lib/feedback.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
-import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/settings/app')({
   component: SettingsAppRoute,
@@ -30,10 +30,25 @@ type AppSettingsEdit = {
   field: 'cache' | 'dns' | undefined;
 };
 
+/** Toggle/select commits share one write; cache and DNS rows report their own field state. */
+function toggleSaveState(mutation: {
+  isPending: boolean;
+  isError: boolean;
+  isSuccess: boolean;
+  variables: AppSettingsEdit | undefined;
+}): 'saving' | 'error' | 'saved' | 'idle' {
+  const field = mutation.variables?.field;
+  if (field === 'cache' || field === 'dns') return 'idle';
+  if (mutation.isPending) return 'saving';
+  if (mutation.isError) return 'error';
+  return mutation.isSuccess ? 'saved' : 'idle';
+}
+
 function SettingsAppRoute() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const retryLocalDb = useLocalDbRetry();
   const latestEdit = useRef<AppSettingsEdit | null>(null);
 
   const { data, isLoading, isError } = useQuery({
@@ -101,12 +116,26 @@ function SettingsAppRoute() {
       settings={data?.settings}
       isLoading={dbStatus === 'loading' || isLoading}
       isError={dbStatus === 'error' || isError}
+      onRetryLoad={() => {
+        if (dbStatus === 'error') retryLocalDb();
+        else void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.app() });
+      }}
       {...(cacheUsageQuery.data !== undefined
         ? { cacheUsageBytes: cacheUsageQuery.data.totalBytes }
         : {})}
       onChange={handleChange}
       onInteractionEnd={() => settingsWriter.flush()}
       cacheSaveError={saveMutation.error?.name === 'CacheLimitSaveError'}
+      saveState={toggleSaveState(saveMutation)}
+      onRetrySave={() => {
+        if (latestEdit.current !== null) saveMutation.mutate(latestEdit.current);
+      }}
+      dnsSaveError={saveMutation.isError && saveMutation.variables?.field === 'dns'}
+      onRetryCacheSave={(settings) => {
+        const edit = { settings, field: 'cache' as const };
+        latestEdit.current = edit;
+        saveMutation.mutate(edit);
+      }}
       dnsEnabled={desktopDns() !== undefined}
       dnsState={dnsState}
       dnsSaving={saveMutation.isPending && saveMutation.variables.field === 'dns'}
