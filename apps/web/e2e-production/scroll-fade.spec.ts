@@ -21,12 +21,14 @@ test('Given a long description, Then it folds behind a fade and Show more grows 
   const height = async () => Math.round((await box.boundingBox())!.height);
 
   await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible();
-  expect(await height()).toBe(120);
+  // The W3.2 hero synopsis clamps to ~3 lines (proposal §3.5): collapsedRem 4.5 × 16px root = 72px,
+  // where the old stacked description used the ExpandableText default of 7.5rem (120px).
+  expect(await height()).toBe(72);
 
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect.poll(height).toBeGreaterThan(300);
   await page.getByRole('button', { name: 'Show less' }).click();
-  await expect.poll(height).toBe(120);
+  await expect.poll(height).toBe(72);
 });
 
 test('Given the main column overflows, Then each edge fades only while content is hidden past it', async ({
