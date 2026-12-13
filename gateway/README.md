@@ -171,11 +171,11 @@ Plan on roughly 50,000 fetches a day on the free plan, not 100,000.
 **Kill switch** (KV namespace bound as `GATEWAY_KV`, read at most every 30 s per
 isolate; free KV allows 100,000 reads a day):
 
-| Key              | Value                                                                                             | Effect                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `disabled-hosts` | JSON array (or newline list) of hosts/wildcards, e.g. `["api.mangadex.org","*.mangadex.network"]` | `404 not_available`, no outbound request |
-| `disabled-users` | JSON array of Supabase user ids (`sub`)                                                           | `404 not_available` for that session     |
-| `disabled-sessions` | JSON array of `sub:session_id` pairs (the S5 emergency per-session kill)                       | `404 not_available` for that session only |
+| Key                 | Value                                                                                             | Effect                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `disabled-hosts`    | JSON array (or newline list) of hosts/wildcards, e.g. `["api.mangadex.org","*.mangadex.network"]` | `404 not_available`, no outbound request  |
+| `disabled-users`    | JSON array of Supabase user ids (`sub`)                                                           | `404 not_available` for that session      |
+| `disabled-sessions` | JSON array of `sub:session_id` pairs (the S5 emergency per-session kill)                          | `404 not_available` for that session only |
 
 A KV read failure keeps the last good snapshot, so an applied takedown is never
 invalidated by a transient KV error; a cold isolate with no successful read yet
