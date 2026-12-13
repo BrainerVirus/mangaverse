@@ -10,7 +10,7 @@ import {
 import { EmptyState, ErrorState, GlassSurface } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { useReducedMotion } from '@app/design-system/motion';
-import type { ReaderSettings } from '@app/shared';
+import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
@@ -506,6 +506,15 @@ function ReaderReadyView({
   });
 
   const settings = data.settings;
+  // The bindings the reader actually honours: the saved set, or the
+  // direction-aware defaults for the resolved reading mode.
+  const effectiveShortcuts =
+    settings.keyboardShortcuts.length > 0
+      ? settings.keyboardShortcuts
+      : defaultKeyboardShortcuts(
+          readerState.settings.readingMode,
+          readerState.settings.navigationDirection,
+        );
   const isScrollMode = readerState.mode === 'scroll';
   const chromeMode = resolveChromeMode(readerState);
   // The paged direction shown before the strip, kept only for this session:
@@ -653,6 +662,7 @@ function ReaderReadyView({
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenChapterActions={() => setChapterActionsOpen(true)}
         onToggleFullscreen={toggleFullscreen}
+        shortcuts={effectiveShortcuts}
         onCloseSettings={() => setSettingsOpen(false)}
         onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
         onResetTitleSettings={

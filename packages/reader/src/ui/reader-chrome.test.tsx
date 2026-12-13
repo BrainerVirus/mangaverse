@@ -114,7 +114,10 @@ describe('ReaderChrome', () => {
   it('displays page badge with correct format', () => {
     render(<ReaderChrome visible={true} currentPage={3} totalPages={20} />);
 
-    expect(screen.getByText('3 / 20')).toBeInTheDocument();
+    // The badge (desktop) and the phone counter carry the same text; one is
+    // CSS-hidden per breakpoint, so jsdom sees both.
+    expect(screen.getByTestId('reader-page-number')).toHaveTextContent('3 / 20');
+    expect(screen.getByTestId('reader-phone-page-count')).toHaveTextContent('3 / 20');
   });
 
   it('Given the page number turned off, When the chrome renders, Then the badge is gone and the rail stays', () => {
@@ -256,14 +259,21 @@ describe('ReaderChrome', () => {
       />,
     );
 
+    // The gradient rises from the phone's bottom chrome and falls from the `md` top bars.
     expect(container.querySelector('[data-testid="reader-chrome-gradient"]')).toHaveClass(
-      'bg-gradient-to-b',
+      'bg-gradient-to-t',
+      'md:bg-gradient-to-b',
       'from-black/85',
       'to-transparent',
     );
 
-    // Phones keep one merged row behind one inset plate; `md` up splits it into two plates.
-    for (const testId of ['reader-chrome-plate-phone', 'reader-chrome-stage']) {
+    // Phones carry two bottom rows, each on its own inset plate (§7.6); `md` up splits
+    // the top bar and the rail row into two plates of their own.
+    for (const testId of [
+      'reader-chrome-plate-phone-rail',
+      'reader-chrome-plate-phone-actions',
+      'reader-chrome-stage',
+    ]) {
       const plate = container.querySelector(`[data-testid="${testId}"]`);
       expect(plate).toHaveAttribute('aria-hidden', 'true');
       const surface = plate?.querySelector('[data-glass-tier]');
@@ -286,12 +296,74 @@ describe('ReaderChrome', () => {
       'hidden',
       'md:block',
     );
-    expect(container.querySelector('[data-testid="reader-chrome-plate-phone"]')).toHaveClass(
-      'md:hidden',
-    );
+    for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
+      expect(container.querySelector(`[data-testid="${testId}"]`)).toHaveClass('md:hidden');
+    }
+    // The phone rail row carries the page counter beside the full-width rail.
+    expect(screen.getByTestId('reader-phone-page-count')).toHaveTextContent('5 / 10');
     expect(container.querySelector('[data-testid="reader-mode-switcher"]')).toHaveAttribute(
       'data-glass-tier',
       'thin',
+    );
+  });
+
+  it('Given phone chapter controls, When clicked, Then chapter navigation and the chapters exit run', async () => {
+    const user = userEvent.setup();
+    const onPreviousChapter = vi.fn<() => void>();
+    const onNextChapter = vi.fn<() => void>();
+    const onClose = vi.fn<() => void>();
+    render(
+      <ReaderChrome
+        visible={true}
+        currentPage={5}
+        totalPages={10}
+        onPreviousChapter={onPreviousChapter}
+        onNextChapter={onNextChapter}
+        onClose={onClose}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Previous chapter' }));
+    await user.click(screen.getByRole('button', { name: 'Next chapter' }));
+    await user.click(screen.getByRole('button', { name: 'Chapters' }));
+    expect(onPreviousChapter).toHaveBeenCalledTimes(1);
+    expect(onNextChapter).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given no chapter handlers, When the phone row renders, Then its chapter controls are disabled', () => {
+    render(<ReaderChrome visible={true} currentPage={1} totalPages={3} />);
+
+    expect(screen.getByRole('button', { name: 'Previous chapter' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next chapter' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Chapters' })).toBeDisabled();
+  });
+
+  it('Given configured shortcuts, When the chrome renders, Then page and chapter buttons carry aria-keyshortcuts', () => {
+    render(
+      <ReaderChrome
+        visible={true}
+        currentPage={5}
+        totalPages={10}
+        shortcuts={[
+          { action: 'nextPage', key: 'ArrowRight' },
+          { action: 'prevChapter', key: 'ArrowLeft', modifiers: ['Shift'] },
+        ]}
+        onPreviousChapter={vi.fn<() => void>()}
+        onNextChapter={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'ArrowRight',
+    );
+    expect(screen.getByRole('button', { name: 'Previous chapter' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Shift+ArrowLeft',
+    );
+    expect(screen.getByRole('button', { name: 'Settings' })).not.toHaveAttribute(
+      'aria-keyshortcuts',
     );
   });
 

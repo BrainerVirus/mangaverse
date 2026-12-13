@@ -10,7 +10,7 @@ import {
 } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { ReaderChrome, readerModes } from '../ui/reader-chrome.js';
-import type { ReaderSettings } from '@app/shared';
+import type { KeyboardShortcut, ReaderSettings } from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import {
   ReaderDiagnosticsPanel,
@@ -42,6 +42,8 @@ export interface ReaderOverlaysProps {
   readonly onOpenSettings: () => void;
   readonly onOpenChapterActions: () => void;
   readonly onToggleFullscreen: () => void;
+  /** The configured bindings (defaults filled in) behind the chrome Kbd hints. */
+  readonly shortcuts: readonly KeyboardShortcut[];
   readonly onCloseSettings: () => void;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
@@ -79,6 +81,7 @@ export function ReaderOverlays({
   onOpenSettings,
   onOpenChapterActions,
   onToggleFullscreen,
+  shortcuts,
   onCloseSettings,
   onChangeSettings,
   onResetTitleSettings,
@@ -115,6 +118,9 @@ export function ReaderOverlays({
         chapterActionsButtonRef={chapterActionsButtonRef}
         settingsButtonRef={settingsButtonRef}
         onToggleFullscreen={onToggleFullscreen}
+        onPreviousChapter={onPreviousChapter}
+        onNextChapter={onNextChapter}
+        shortcuts={shortcuts}
       />
 
       <ReaderSettingsSheet

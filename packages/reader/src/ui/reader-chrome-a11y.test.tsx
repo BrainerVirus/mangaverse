@@ -176,6 +176,10 @@ describe('ReaderChrome Accessibility', () => {
   it('page information is displayed clearly', () => {
     render(<ReaderChrome visible={true} currentPage={7} totalPages={15} />);
 
-    expect(screen.getByText('7 / 15')).toBeInTheDocument();
+    // The desktop badge and the phone counter carry the same text (one is
+    // CSS-hidden per breakpoint); both name the page for assistive tech.
+    expect(screen.getAllByText('7 / 15')).toHaveLength(2);
+    expect(screen.getByTestId('reader-page-number')).toHaveTextContent('7 / 15');
+    expect(screen.getByTestId('reader-phone-page-count')).toHaveTextContent('7 / 15');
   });
 });
