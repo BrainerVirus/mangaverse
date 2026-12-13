@@ -28,7 +28,7 @@ import {
   resolveSourceProviderId,
 } from '../lib/migration-handoff.js';
 import { migrationTargetSearchQueryOptions } from './migration-query-options.js';
-import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -85,6 +85,7 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const retryLocalDb = useLocalDbRetry();
   const {
     requestedMangaIds,
     requestedSourceProviderIds,
@@ -337,6 +338,10 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
   return {
     isLoading: dbStatus === 'loading' || providersQuery.isLoading,
     isError: dbStatus === 'error',
+    onRetryLoad: () => {
+      if (dbStatus === 'error') retryLocalDb();
+      else void providersQuery.refetch();
+    },
     isPreviewing: previewMutation.isPending,
     isApplying: applyMutation.isPending,
     isRollingBack: rollbackMutation.isPending,

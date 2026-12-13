@@ -56,6 +56,7 @@ vi.mock('../../providers/theme-provider.js', () => ({
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => ({ id: 'fake-db' }),
   useLocalDbStatus: () => 'ready',
+  useLocalDbRetry: () => vi.fn<() => void>(),
 }));
 
 const customTheme: ThemeDefinition = {

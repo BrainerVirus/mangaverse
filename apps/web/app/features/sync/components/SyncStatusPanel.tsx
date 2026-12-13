@@ -81,7 +81,6 @@ function LocalizedSyncStatusPanel({
           </dd>
         </DividedRow>
       </DividedList>
-
       {overview.generationStopped ? (
         <Alert>
           <AlertTitle>{t({ id: 'sync.stopped', message: `Sync stopped` })}</AlertTitle>

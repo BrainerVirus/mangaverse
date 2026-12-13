@@ -84,8 +84,12 @@ test.describe('themed scrollbars', () => {
     quickOnboarding,
   }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/settings');
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible({ timeout: 20_000 });
+    // The hub is a two-column wide layout that fits 900px by design (W3.6); App settings is
+    // the long settings surface, so it carries the scroll assertion from here.
+    await page.goto('/settings/app');
+    await expect(page.getByRole('heading', { name: 'App settings' })).toBeVisible({
+      timeout: 20_000,
+    });
 
     const report = await readScrollReport(page);
     expect(report.mainScrolls || report.documentScrolls, 'settings is long enough to scroll').toBe(

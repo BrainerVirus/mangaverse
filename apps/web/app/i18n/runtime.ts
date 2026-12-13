@@ -10,6 +10,16 @@ export function activeLocale() {
   return i18n.locale;
 }
 
+const localeListeners = new Set<() => void>();
+
+/** Subscribe to active-locale changes (including system-driven activations). */
+export function subscribeLocale(callback: () => void): () => void {
+  localeListeners.add(callback);
+  return () => {
+    localeListeners.delete(callback);
+  };
+}
+
 async function catalog(locale: Locale) {
   if (locale === 'es') return import('../../locales/es/messages.po');
   if (locale === 'en-XA' && import.meta.env.DEV) return import('../../locales/en-XA/messages.po');
@@ -32,6 +42,7 @@ export async function activateLocale(locale: Locale) {
   }
   if (resolved !== i18n.locale) {
     i18n.loadAndActivate({ locale: resolved, messages: loaded?.messages ?? messages });
+    for (const listener of localeListeners) listener();
   }
 }
 

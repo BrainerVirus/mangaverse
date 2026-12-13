@@ -23,25 +23,25 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: 'App',
-        description: 'Content filters, performance, and localization.',
+        value: 'Content, storage, and language preferences',
         to: '/settings/app',
         icon: Settings2,
       },
       {
         label: 'Reader',
-        description: 'Default reading mode, layout, and gestures.',
+        value: 'Paged, right-to-left',
         to: '/settings/reader',
         icon: BookOpen,
       },
       {
         label: 'Theme',
-        description: 'Presets, colors, and appearance.',
+        value: 'Hanko Pop, light',
         to: '/theme',
         icon: Palette,
       },
       {
         label: 'Updates',
-        description: 'Check for a new version and restart into it.',
+        value: 'Check for updates',
         to: '/settings/updates',
         icon: RefreshCw,
       },
@@ -52,19 +52,19 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: 'Extensions',
-        description: 'Installed providers and install sources.',
+        value: 'Installed sources and provider settings',
         to: '/extensions',
         icon: Puzzle,
       },
       {
         label: 'Backup & restore',
-        description: 'Export or import your local library and settings.',
+        value: 'Local backup and restore',
         to: '/backup',
         icon: Archive,
       },
       {
         label: 'Storage',
-        description: 'Review usage and clear safe local cache data.',
+        value: 'Usage and cache controls',
         to: '/storage',
         icon: HardDrive,
       },
@@ -75,7 +75,7 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: 'Onboarding',
-        description: 'Replay the first-run setup flow.',
+        value: 'Replay first-run setup',
         to: '/onboarding',
         icon: Play,
       },
@@ -86,25 +86,25 @@ export const SETTINGS_NAV_SECTIONS: readonly {
     items: [
       {
         label: 'Advanced',
-        description: 'All advanced tools in one place.',
+        value: 'Advanced tools and diagnostics',
         to: '/advanced',
         icon: SlidersHorizontal,
       },
       {
         label: 'Theme editor',
-        description: 'Build and edit custom themes.',
+        value: 'Create custom themes',
         to: '/advanced/theme',
         icon: Brush,
       },
       {
         label: 'Diagnostics',
-        description: 'Storage usage, cache health, and troubleshooting.',
+        value: 'Health checks and troubleshooting',
         to: '/advanced/diagnostics',
         icon: Activity,
       },
       {
         label: 'Migration',
-        description: 'Move titles between providers.',
+        value: 'Move titles between providers',
         to: '/advanced/migration',
         icon: ArrowRightLeft,
       },

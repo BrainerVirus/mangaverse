@@ -49,6 +49,7 @@ vi.mock('@app/db', () => ({
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => mocks.db,
   useLocalDbStatus: () => mocks.dbStatus,
+  useLocalDbRetry: () => vi.fn<() => void>(),
 }));
 
 vi.mock('../../lib/provider-registry.js', () => ({

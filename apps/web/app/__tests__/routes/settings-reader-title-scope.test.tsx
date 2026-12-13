@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => ({ id: 'fake-db' }),
   useLocalDbStatus: () => 'ready',
+  useLocalDbRetry: () => vi.fn<() => void>(),
 }));
 
 vi.mock('@app/db', () => ({

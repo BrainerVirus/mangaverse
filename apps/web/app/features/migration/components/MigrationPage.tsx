@@ -49,6 +49,7 @@ import type {
 export interface MigrationPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly onRetryLoad?: () => void;
   readonly isPreviewing?: boolean;
   readonly isApplying?: boolean;
   readonly isRollingBack?: boolean;
@@ -1090,6 +1091,7 @@ function HandoffSection({
 export function MigrationPage({
   isLoading,
   isError,
+  onRetryLoad,
   isPreviewing = false,
   isApplying = false,
   isRollingBack = false,
@@ -1174,6 +1176,7 @@ export function MigrationPage({
           <ErrorState
             title="Migration unavailable"
             message="Local database is not ready. Try again after the app finishes initializing."
+            {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
           />
         </section>
       </PageContainer>

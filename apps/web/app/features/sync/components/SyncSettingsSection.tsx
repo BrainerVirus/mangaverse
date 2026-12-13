@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { SettingsSection, useStateReducer } from '@app/design-system';
+import { Button, SettingsSection, useStateReducer } from '@app/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
@@ -95,16 +95,66 @@ function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
   return null;
 }
 
+interface UnavailableState {
+  readonly message: string;
+  readonly onRetry?: () => void;
+  readonly retryLabel?: string;
+}
+
+/**
+ * Which unavailable note (if any) the section shows before the signed-in/out bodies, in the
+ * original precedence: unconfigured build, database not ready, overview load error (with
+ * Retry), overview loading, overview unavailable on this build. Messages are pre-translated by
+ * the caller so this stays a pure decision over the query/config state.
+ */
+function unavailableState(input: {
+  readonly configured: boolean;
+  readonly dbReady: boolean;
+  readonly isError: boolean;
+  readonly isLoading: boolean;
+  readonly available: boolean;
+  readonly messages: {
+    readonly notConfigured: string;
+    readonly loading: string;
+    readonly loadError: string;
+    readonly unavailable: string;
+    readonly retry: string;
+  };
+  readonly onRetry: () => void;
+}): UnavailableState | null {
+  if (!input.configured) return { message: input.messages.notConfigured };
+  if (!input.dbReady) return { message: input.messages.loading };
+  if (input.isError) {
+    return {
+      message: input.messages.loadError,
+      onRetry: input.onRetry,
+      retryLabel: input.messages.retry,
+    };
+  }
+  if (input.isLoading) return { message: input.messages.loading };
+  if (!input.available) return { message: input.messages.unavailable };
+  return null;
+}
+
 function UnavailableSection({
   message,
   surface,
+  onRetry,
+  retryLabel,
 }: {
   readonly message: string;
   readonly surface: 'card' | 'plain';
+  readonly onRetry?: () => void;
+  readonly retryLabel?: string;
 }) {
   return (
     <SyncFrame surface={surface}>
       <p className="type-body text-muted-foreground">{message}</p>
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {retryLabel ?? 'Retry'}
+        </Button>
+      ) : null}
     </SyncFrame>
   );
 }
@@ -187,44 +237,33 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
     onSettled: refresh,
   });
 
-  if (config === null) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({
-          id: 'sync.notConfigured',
-          message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
-        })}
-      />
-    );
+  const unavailable = unavailableState({
+    configured: config !== null,
+    dbReady: dbReady && db !== null,
+    isError: overviewQuery.isError,
+    isLoading: overviewQuery.isLoading,
+    available: overview.available,
+    messages: {
+      notConfigured: t({
+        id: 'sync.notConfigured',
+        message: `Sync isn’t configured in this build. MangaVerse works fully offline and without an account.`,
+      }),
+      loading: t({ id: 'sync.loading', message: `Sync status loads with your library.` }),
+      loadError: t({ id: 'sync.loadError', message: `Could not load sync status. Try again.` }),
+      unavailable: t({
+        id: 'sync.unavailable',
+        message: `Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected.`,
+      }),
+      retry: t({ id: 'sync.retry', message: `Retry` }),
+    },
+    onRetry: () => void overviewQuery.refetch(),
+  });
+  if (unavailable !== null) {
+    return <UnavailableSection surface={surface} {...unavailable} />;
   }
-  if (!dbReady || db === null) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
-      />
-    );
-  }
-  if (overviewQuery.isLoading) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({ id: 'sync.loading', message: `Sync status loads with your library.` })}
-      />
-    );
-  }
-  if (!overview.available) {
-    return (
-      <UnavailableSection
-        surface={surface}
-        message={t({
-          id: 'sync.unavailable',
-          message: `Sync needs this device’s local database, which this build does not expose yet. Local reading and your library are unaffected.`,
-        })}
-      />
-    );
-  }
+  // Unreachable (the unavailable check above covers both), but it restores the non-null
+  // narrowing for config/db that the early returns used to give the signed-in/out bodies.
+  if (config === null || db === null) return null;
 
   const pending = startMutation.data?.kind === 'ready' ? startMutation.data.pending : null;
 

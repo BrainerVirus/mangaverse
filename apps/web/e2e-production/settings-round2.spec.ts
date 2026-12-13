@@ -173,7 +173,7 @@ async function openSettings(page: Page) {
 
 async function openAppSettings(page: Page) {
   await openSettings(page);
-  await page.getByRole('button', { name: /^App Content/ }).tap();
+  await page.getByRole('button', { name: /^App, Locale/ }).tap();
   await expect(page.getByRole('heading', { name: 'App settings', level: 1 })).toBeVisible();
 }
 
@@ -190,7 +190,7 @@ test('Given Advanced on a phone, when each public tool opens and Back is used, t
   durableOnboarding,
 }, info) => {
   await openSettings(page);
-  await page.getByRole('button', { name: /^Advanced All advanced tools/ }).tap();
+  await page.getByRole('button', { name: /^Advanced, Advanced tools/ }).tap();
   await auditRows(page, info, 'Advanced', '/advanced', 'link', settingsRows.slice(-3));
 });
 

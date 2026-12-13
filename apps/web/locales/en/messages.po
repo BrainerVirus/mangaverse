@@ -440,6 +440,16 @@ msgid "sync.loading"
 msgstr "Sync status loads with your library."
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.loadError"
+msgstr "Could not load sync status. Try again."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx
+msgid "sync.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx:86
 msgid "sync.stopped"
 msgstr "Sync stopped"

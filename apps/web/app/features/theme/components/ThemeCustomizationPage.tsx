@@ -6,8 +6,10 @@ import {
   Badge,
   Button,
   ErrorState,
-  Label,
   LoadingState,
+  DividedList,
+  SettingsSection,
+  SettingRow,
   Switch,
   ThemeOption,
   ThemePreview,
@@ -27,6 +29,7 @@ export interface ThemeCustomizationPageProps {
   readonly settings: ThemeSettings | undefined;
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly onRetryLoad?: () => void;
   readonly isSaving?: boolean;
   readonly customThemes?: readonly ThemeDefinition[];
   readonly areCustomThemesLoading?: boolean;
@@ -261,6 +264,45 @@ function CustomThemesSection({
   );
 }
 
+function AppearanceSection({
+  settings,
+  previewDark,
+  usesSystemAppearance,
+  appearanceLocked,
+  isSaving,
+  onChange,
+}: {
+  settings: ThemeSettings;
+  previewDark: boolean;
+  usesSystemAppearance: boolean;
+  appearanceLocked: boolean;
+  isSaving: boolean;
+  onChange: (next: ThemeSettings) => void;
+}) {
+  const description = usesSystemAppearance
+    ? 'System preset follows your device preference automatically.'
+    : appearanceLocked
+      ? 'This preset uses a fixed appearance mode.'
+      : 'Toggle dark surfaces for the selected preset.';
+  // Instant toggle: it applies on tap and persists in the background, so it carries no
+  // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles).
+  return (
+    <SettingsSection title="Appearance">
+      <DividedList>
+        <SettingRow as="li" label="Dark mode" description={description}>
+          <Switch
+            id="theme-dark-mode"
+            checked={previewDark}
+            disabled={isSaving || usesSystemAppearance || appearanceLocked}
+            aria-label="Dark mode"
+            onClick={() => onChange({ ...settings, dark: !settings.dark })}
+          />
+        </SettingRow>
+      </DividedList>
+    </SettingsSection>
+  );
+}
+
 function ThemeSection({
   title,
   description,
@@ -296,6 +338,7 @@ export function ThemeCustomizationPage({
   settings,
   isLoading,
   isError,
+  onRetryLoad,
   isSaving = false,
   customThemes = NO_THEMES,
   areCustomThemesLoading = false,
@@ -329,6 +372,7 @@ export function ThemeCustomizationPage({
           <ErrorState
             title="Could not load theme settings"
             message="Your local database may be unavailable. Try reloading the page."
+            {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
           />
         </section>
       </PageContainer>
@@ -361,28 +405,14 @@ export function ThemeCustomizationPage({
           </Alert>
         )}
 
-        <ThemeSection title="Appearance">
-          <div className="flex items-start justify-between gap-4">
-            {/* The label wraps its help line, so the text block is the coarse-pointer target. */}
-            <Label htmlFor="theme-dark-mode" className="min-w-0 flex-1 pointer-coarse:min-h-11">
-              <span className="block">Dark mode</span>
-              <span className="mt-1 block type-body text-muted-foreground">
-                {usesSystemAppearance
-                  ? 'System preset follows your device preference automatically.'
-                  : appearanceLocked
-                    ? 'This preset uses a fixed appearance mode.'
-                    : 'Toggle dark surfaces for the selected preset.'}
-              </span>
-            </Label>
-            <Switch
-              id="theme-dark-mode"
-              checked={previewDark}
-              disabled={isSaving || usesSystemAppearance || appearanceLocked}
-              aria-label="Dark mode"
-              onClick={() => onChange({ ...settings, dark: !settings.dark })}
-            />
-          </div>
-        </ThemeSection>
+        <AppearanceSection
+          settings={settings}
+          previewDark={previewDark}
+          usesSystemAppearance={usesSystemAppearance}
+          appearanceLocked={appearanceLocked}
+          isSaving={isSaving}
+          onChange={onChange}
+        />
 
         <ThemeSection
           title="Built-in themes"

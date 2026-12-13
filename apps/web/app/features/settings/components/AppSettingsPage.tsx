@@ -18,6 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
   SettingsSection,
+  SettingRow,
+  SaveStatus,
+  type SaveState,
   Switch,
   TokenInput,
   useStateReducer,
@@ -35,6 +38,12 @@ export interface AppSettingsPageProps {
   readonly settings: AppSettings | undefined;
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly onRetryLoad?: () => void;
+  readonly onRetryCacheSave?: (settings: AppSettings) => void;
+  /** Save feedback for the instant (toggle/select) commits; absent renders no status. */
+  readonly saveState?: SaveState;
+  readonly onRetrySave?: () => void;
+  readonly dnsSaveError?: boolean;
   readonly cacheUsageBytes?: number;
   onChange: (next: AppSettings, field?: 'cache' | 'dns') => void;
   /** Pointer-up or blur: commit a coalesced edit without waiting for the quiet window. */
@@ -54,6 +63,7 @@ function SettingToggleRow({
   checked,
   disabled,
   onCheckedChange,
+  status,
 }: {
   id: string;
   label: string;
@@ -61,29 +71,35 @@ function SettingToggleRow({
   checked: boolean;
   disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
+  status?: ReactNode;
 }) {
   return (
-    <DividedRow className="items-start">
-      {/* The label wraps its help line, so the whole text block toggles the switch: a 44px
-          target on a coarse pointer instead of the 24px track alone. */}
-      <Label htmlFor={id} className="min-w-0 flex-1 pointer-coarse:min-h-11">
-        <span className="block">{label}</span>
-        <span
-          id={`${id}-description`}
-          className="mt-1 block text-sm font-normal text-muted-foreground"
-        >
-          {description}
-        </span>
-      </Label>
+    <SettingRow label={label} description={description} status={status} as="li">
       <Switch
         id={id}
         checked={checked}
         disabled={disabled}
         aria-label={label}
-        aria-describedby={`${id}-description`}
         onCheckedChange={onCheckedChange}
       />
-    </DividedRow>
+    </SettingRow>
+  );
+}
+
+/** The shared save feedback for instant commits; renders nothing until the route reports a state. */
+function ToggleSaveStatus({
+  saveState,
+  onRetry,
+}: {
+  saveState: SaveState | undefined;
+  onRetry?: () => void;
+}) {
+  if (saveState === undefined) return null;
+  return (
+    <SaveStatus
+      state={saveState}
+      {...(saveState === 'error' && onRetry !== undefined ? { onRetry } : {})}
+    />
   );
 }
 
@@ -268,7 +284,12 @@ function LocalizedAppSettingsPage({
   dnsEnabled = false,
   dnsState,
   dnsSaving = false,
+  dnsSaveError = false,
   syncSection,
+  onRetryLoad,
+  onRetryCacheSave,
+  saveState,
+  onRetrySave,
 }: AppSettingsPageProps) {
   const { t } = useLingui();
   const localeOptions = useLocaleOptions(settings?.locale);
@@ -304,6 +325,7 @@ function LocalizedAppSettingsPage({
               id: 'settings.retry',
               message: `Local settings failed to load. Try again in a moment.`,
             })}
+            {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
           />
         </section>
       </PageContainer>
@@ -319,6 +341,13 @@ function LocalizedAppSettingsPage({
     update(patch);
     onInteractionEnd?.();
   };
+  // Instant commits share the route write's feedback: each row announces the same save.
+  const toggleStatus = (
+    <ToggleSaveStatus
+      saveState={saveState}
+      {...(onRetrySave !== undefined ? { onRetry: onRetrySave } : {})}
+    />
+  );
 
   return (
     <PageContainer variant="read">
@@ -340,6 +369,7 @@ function LocalizedAppSettingsPage({
               }
               checked={settings.reduceMotion}
               onCheckedChange={(reduceMotion) => commit({ reduceMotion })}
+              status={toggleStatus}
             />
             <SettingToggleRow
               id="reduce-transparency"
@@ -351,6 +381,7 @@ function LocalizedAppSettingsPage({
               }
               checked={settings.reduceTransparency}
               onCheckedChange={(reduceTransparency) => commit({ reduceTransparency })}
+              status={toggleStatus}
             />
           </DividedList>
         </SettingsSection>
@@ -366,6 +397,7 @@ function LocalizedAppSettingsPage({
               })}
               checked={settings.explicitContent}
               onCheckedChange={(explicitContent) => commit({ explicitContent })}
+              status={toggleStatus}
             />
             <SettingToggleRow
               id="provider-errors"
@@ -376,6 +408,7 @@ function LocalizedAppSettingsPage({
               })}
               checked={settings.showProviderErrors}
               onCheckedChange={(showProviderErrors) => commit({ showProviderErrors })}
+              status={toggleStatus}
             />
           </DividedList>
         </SettingsSection>
@@ -383,28 +416,39 @@ function LocalizedAppSettingsPage({
         {syncSection ?? null}
 
         <SettingsSection title={t({ id: 'settings.storage', message: `Storage` })}>
-          <div className="grid gap-2">
-            <Label htmlFor="image-cache-limit">
-              {t({ id: 'settings.limit', message: `Local cache limit` })}
-            </Label>
-            <CacheLimitField
-              bytes={settings.imageCacheLimitBytes}
-              onChange={(imageCacheLimitBytes) =>
-                onChange({ ...settings, imageCacheLimitBytes }, 'cache')
+          <DividedList>
+            <SettingRow
+              as="li"
+              label={t({ id: 'settings.limit', message: `Local cache limit` })}
+              description={
+                t({
+                  id: 'settings.cacheHelp',
+                  message: `Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: ${limit}`,
+                }) +
+                (cacheUsageBytes !== undefined
+                  ? t({ id: 'settings.used', message: ` · Used: ${used}` })
+                  : '')
               }
-              onInteractionEnd={onInteractionEnd}
-              saveError={cacheSaveError}
-            />
-            <p className="text-sm text-muted-foreground">
-              {t({
-                id: 'settings.cacheHelp',
-                message: `Covers and reader pages are stored locally and reused on later visits. Downloads are never removed automatically, even when the limit is reached. Limit: ${limit}`,
-              })}
-              {cacheUsageBytes !== undefined
-                ? t({ id: 'settings.used', message: ` · Used: ${used}` })
-                : null}
-            </p>
-          </div>
+              status={
+                <SaveStatus
+                  state={cacheSaveError ? 'error' : 'idle'}
+                  {...(cacheSaveError && onRetryCacheSave !== undefined
+                    ? { onRetry: () => onRetryCacheSave(settings) }
+                    : {})}
+                />
+              }
+              invalid={cacheSaveError}
+            >
+              <CacheLimitField
+                bytes={settings.imageCacheLimitBytes}
+                onChange={(imageCacheLimitBytes) =>
+                  onChange({ ...settings, imageCacheLimitBytes }, 'cache')
+                }
+                onInteractionEnd={onInteractionEnd}
+                saveError={cacheSaveError}
+              />
+            </SettingRow>
+          </DividedList>
         </SettingsSection>
 
         {dnsEnabled ? (
@@ -413,6 +457,18 @@ function LocalizedAppSettingsPage({
             saved={settings}
             state={dnsState}
             saving={dnsSaving}
+            saveError={dnsSaveError}
+            onRetryApply={() => {
+              onChange(
+                {
+                  ...settings,
+                  dnsResolver: settings.dnsResolver,
+                  dnsCustomUrl: settings.dnsCustomUrl,
+                },
+                'dns',
+              );
+              onInteractionEnd?.();
+            }}
             onApply={(next) => {
               onChange({ ...settings, ...next }, 'dns');
               onInteractionEnd?.();
@@ -440,8 +496,11 @@ function LocalizedAppSettingsPage({
               </p>
             </DividedRow>
 
-            <DividedRow layout="form">
-              <Label htmlFor="locale">{t({ id: 'settings.locale', message: `Locale` })}</Label>
+            <SettingRow
+              as="li"
+              label={t({ id: 'settings.locale', message: `Locale` })}
+              status={toggleStatus}
+            >
               <Select value={settings.locale} onValueChange={(value) => commit({ locale: value })}>
                 <SelectTrigger
                   id="locale"
@@ -459,7 +518,7 @@ function LocalizedAppSettingsPage({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </DividedRow>
+            </SettingRow>
           </DividedList>
         </SettingsSection>
       </section>
