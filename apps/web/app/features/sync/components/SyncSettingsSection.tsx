@@ -261,6 +261,9 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
   if (unavailable !== null) {
     return <UnavailableSection surface={surface} {...unavailable} />;
   }
+  // Unreachable (the unavailable check above covers both), but it restores the non-null
+  // narrowing for config/db that the early returns used to give the signed-in/out bodies.
+  if (config === null || db === null) return null;
 
   const pending = startMutation.data?.kind === 'ready' ? startMutation.data.pending : null;
 
