@@ -17,6 +17,7 @@ const TONES: Record<Tone, true> = {
   accent: true,
   card: true,
   'accent-solid': true,
+  nav: true,
 };
 const PADDINGS: Record<Padding, true> = { none: true, tight: true, sm: true, md: true, row: true };
 const tones = keysOf(TONES);

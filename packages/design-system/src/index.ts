@@ -140,3 +140,25 @@ export type {
   SegmentedControlProps,
 } from './components/segmented-control.js';
 export type { ThemePreviewProps, ThemeDefinition } from './components/theme-preview.js';
+export {
+  Field,
+  FieldControl,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from './components/ui/field.js';
+export type {
+  FieldControlProps,
+  FieldDescriptionProps,
+  FieldErrorProps,
+  FieldLabelProps,
+  FieldProps,
+} from './components/ui/field.js';
+export { SettingRow } from './components/setting-row.js';
+export type { SettingRowProps } from './components/setting-row.js';
+export { SaveStatus } from './components/save-status.js';
+export type { SaveState, SaveStatusLabels, SaveStatusProps } from './components/save-status.js';
+export { NavList, NavRow } from './components/nav-list.js';
+export type { NavListProps, NavRowProps } from './components/nav-list.js';
+export { Fact, FactList } from './components/fact-list.js';
+export type { FactListProps, FactProps } from './components/fact-list.js';

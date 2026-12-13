@@ -1138,6 +1138,118 @@
       "dependencies": [
         "@ui-sdk/react"
       ]
+    },
+    {
+      "name": "field",
+      "title": "Field",
+      "description": "Label, description and error wiring for one control on UI SDK field.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/field.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "f1c59abe",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/f1c59abe/packages/design-system/src/components/ui/field.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/field.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      },
+      "dependencies": [
+        "@ui-sdk/react",
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "setting-row",
+      "title": "Setting Row",
+      "description": "A setting's label, description, status and control as one field that stacks by container width.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/setting-row.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "f1c59abe",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/f1c59abe/packages/design-system/src/components/setting-row.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "save-status",
+      "title": "Save Status",
+      "description": "Inline saving, saved and error feedback in a polite live region with Retry.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/save-status.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "f1c59abe",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/f1c59abe/packages/design-system/src/components/save-status.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "nav-list",
+      "title": "Nav List",
+      "description": "A card of navigation link rows over a divided list, with aria-current selection.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/nav-list.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "f1c59abe",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/f1c59abe/packages/design-system/src/components/nav-list.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": [
+        "lucide-react"
+      ]
+    },
+    {
+      "name": "fact-list",
+      "title": "Fact List",
+      "description": "Term and value pairs on a description list, in a row or a two-column grid.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/fact-list.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "f1c59abe",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/f1c59abe/packages/design-system/src/components/fact-list.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
     }
   ]
 }

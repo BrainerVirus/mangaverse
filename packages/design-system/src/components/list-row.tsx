@@ -20,6 +20,14 @@ const TONES = {
   // `border border-border` is the hook app tests and the theme preview select the surface by.
   card: 'border border-border bg-card text-card-foreground shadow-sm',
   'accent-solid': 'border-(length:--edge-width) border-edge bg-accent text-accent-foreground',
+  /**
+   * An interactive navigation row (a link, through `asChild`): no border of its own (the list's
+   * hairlines and the container's one outline separate it, §7.3), a 56px floor, `bg-accent` on
+   * hover, an inset focus ring that the row's neighbours cannot clip, and the selected row
+   * (`data-current`, set beside `aria-current`) tinted `--primary-soft` with a heavier title so the
+   * selection never rests on colour alone. It owns its padding: pass `padding="none"`.
+   */
+  nav: 'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-current:bg-(--primary-soft) data-current:font-semibold',
 } as const;
 
 /** `row` holds the 44px touch height (DESIGN §5) for a one-line row; taller content grows it. */
@@ -36,6 +44,11 @@ export interface ListRowProps extends React.HTMLAttributes<HTMLElement> {
   as?: 'div' | 'li' | 'section' | 'dl';
   tone?: keyof typeof TONES;
   padding?: keyof typeof PADDINGS;
+  /**
+   * Render the single child element (a link) as the row instead of a wrapper, with the row's
+   * classes merged before the child's own. The `nav` tone is built for this.
+   */
+  asChild?: boolean;
 }
 
 export function ListRow({
@@ -43,10 +56,16 @@ export function ListRow({
   tone = 'muted',
   padding = 'md',
   className,
+  asChild = false,
+  children,
   ...props
 }: ListRowProps) {
-  return React.createElement(Component, {
-    className: cn('rounded-control', TONES[tone], PADDINGS[padding], className),
-    ...props,
-  });
+  const rowClassName = cn('rounded-control', TONES[tone], PADDINGS[padding], className);
+  if (asChild && React.isValidElement<{ className?: string }>(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      className: cn(rowClassName, children.props.className),
+    });
+  }
+  return React.createElement(Component, { className: rowClassName, ...props }, children);
 }
