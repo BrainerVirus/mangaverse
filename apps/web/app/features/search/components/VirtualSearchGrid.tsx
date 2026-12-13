@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, type HTMLAttributes } from 'react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { BROWSE_GRID_CLASSES, useRovingGrid } from '@app/design-system';
+import { useGridStaggerReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';
 import { librarySourceLabel } from '@app/shared';
 import type { MangaId, MangaIdentity } from '@app/shared';
@@ -29,8 +30,10 @@ export interface VirtualSearchGridProps {
   /** Registered provider names keyed by provider id; omitted labels print nothing. */
   sourceLabels?: Readonly<Record<string, string>>;
   readonly gridProps?: HTMLAttributes<HTMLElement>;
-  /** One tab stop for the whole grid, arrow-key roving (the expanded Discover view). */
+  /** One tab stop for the whole grid, arrow-key roving. Off keeps the plain tab walk. */
   readonly roving?: boolean;
+  /** Stagger-reveal a new result set (m10); off leaves mounting to the caller. */
+  readonly reveal?: boolean;
 }
 
 export function VirtualSearchGrid({
@@ -41,6 +44,7 @@ export function VirtualSearchGrid({
   libraryMangaIds,
   gridProps,
   roving = false,
+  reveal = false,
 }: VirtualSearchGridProps) {
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
@@ -66,8 +70,8 @@ export function VirtualSearchGrid({
   const activeIndexRef = useRef(0);
   // Keep the active row mounted outside the visible window (the useRovingGrid
   // contract): a manual scroll must never unmount the grid's only tab stop or the
-  // element holding focus. Only the roving (expanded Discover) grid pays for the
-  // extra mounted row; Search keeps the default window.
+  // element holding focus. Only a roving grid pays for the extra mounted row; a
+  // plain grid keeps the default window.
   const rangeExtractor = useCallback(
     (range: Parameters<typeof defaultRangeExtractor>[0]) => {
       const indexes = defaultRangeExtractor(range);
@@ -93,8 +97,8 @@ export function VirtualSearchGrid({
 
   const isVirtualized = shouldVirtualize;
   // Roving focus (opt-in): the hook always runs, but its props reach the cards only when
-  // `roving` is set, so Search keeps its plain tab walk. A virtualized target scrolls its
-  // row into view first; a plain grid lets the focused card scroll itself into view.
+  // `roving` is set, so a plain grid keeps its plain tab walk. A virtualized target scrolls
+  // its row into view first; a plain grid lets the focused card scroll itself into view.
   const rovingGrid = useRovingGrid<HTMLElement>({
     containerRef,
     count: results.length,
@@ -109,6 +113,21 @@ export function VirtualSearchGrid({
         }
       : {}),
   });
+  // m10: a new result set rises in on the stagger law. Keyed by the result ids, so scrolling
+  // and virtual recycling never replay it; reduced motion shows every card at once (the hook).
+  const revealKey = useMemo(() => results.map((manga) => manga.id).join('\u0000'), [results]);
+  const revealRef = useGridStaggerReveal(
+    revealKey,
+    reveal && results.length > 0,
+    '[data-manga-card]',
+  );
+  const setSectionRef = useCallback(
+    (node: HTMLElement | null) => {
+      containerRef.current = node;
+      revealRef.current = node;
+    },
+    [revealRef],
+  );
   // No reveal: cards that start hidden leave a frame where the page background shows through
   // between the loading state and the results.
   const fallbackResults = isMeasured ? results : results.slice(0, FALLBACK_CARD_LIMIT);
@@ -137,7 +156,7 @@ export function VirtualSearchGrid({
     return (
       <div className="@container">
         <section
-          ref={containerRef}
+          ref={setSectionRef}
           aria-label="Search results"
           data-testid="search-results-grid"
           className={BROWSE_GRID_CLASSES}
@@ -152,7 +171,7 @@ export function VirtualSearchGrid({
   return (
     <div className="@container">
       <section
-        ref={containerRef}
+        ref={setSectionRef}
         aria-label="Search results"
         data-testid="search-results-grid"
         {...gridProps}

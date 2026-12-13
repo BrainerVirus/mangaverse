@@ -11,7 +11,7 @@ export interface ResultCardProps {
   readonly onAction?: (action: string) => void;
   readonly coverSlot?: React.ReactNode;
   readonly density?: 'grid' | 'rail';
-  /** Roving-grid state for the card's press area (expanded Discover grid). */
+  /** Roving-grid state for the card's press area (a grid that owns the tab stop). */
   readonly pressButtonProps?: MangaCardProps['pressButtonProps'];
 }
 
