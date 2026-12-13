@@ -49,6 +49,7 @@ import { useReaderZoom } from './use-reader-zoom.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
 import type {
   ReaderNavigationAction,
+  ReaderOverlayInsets,
   ReaderPage,
   ReaderProgressEvent,
   ReaderSessionInput,
@@ -94,6 +95,16 @@ function readingModeChangePatch(
 ): Partial<ReaderSettings> {
   if (mode === 'scroll') return { readingMode: 'vertical' };
   return { pageLayout: mode === 'double' ? 'double' : 'single' };
+}
+
+/** The bindings the reader honours: the saved set, or the direction-aware defaults. */
+function resolveEffectiveShortcuts(
+  settings: ReaderSettings,
+  engine: ReaderState['settings'],
+): ReaderSettings['keyboardShortcuts'] {
+  return settings.keyboardShortcuts.length > 0
+    ? settings.keyboardShortcuts
+    : defaultKeyboardShortcuts(engine.readingMode, engine.navigationDirection);
 }
 
 /** One chapter action, one status line: persistence failures must never be silent. */
@@ -412,7 +423,7 @@ function ReaderReadyView({
   const handleOpenShortcuts = useCallback(() => {
     setSettingsOpen(false);
     setShortcutsOpen(true);
-  }, []);
+  }, [setSettingsOpen, setShortcutsOpen]);
   const scrollHandleRef = useRef<ReaderScrollViewHandle | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const pageTransitionLayerRef = useRef<HTMLDivElement | null>(null);
@@ -447,34 +458,7 @@ function ReaderReadyView({
   });
   const offlineNote = useOfflinePagesNote(data, cacheContext, isOffline);
 
-  // Budget clocks: a chapter opens once per chapter, a page turn once per
-  // navigation, and both end on the frame after the page's image loads.
-  const chapterOpenPendingRef = useRef(false);
-  useLayoutEffect(() => {
-    if (data.chapter.pageCount === 0) return;
-    markReaderChapterOpen();
-    chapterOpenPendingRef.current = true;
-  }, [data.chapter.id, data.chapter.pageCount]);
-  const handlePageMetric = useCallback(
-    (metric: {
-      readonly pageIndex: number;
-      readonly status: 'loaded' | 'failed';
-      readonly fromCache: boolean;
-      readonly durationMs: number;
-    }) => {
-      diagnostics.recordPageLoad(metric);
-      if (metric.status !== 'loaded') return;
-      if (!readerState.visiblePageIndexes.includes(metric.pageIndex)) return;
-      requestAnimationFrame(() => {
-        if (chapterOpenPendingRef.current) {
-          chapterOpenPendingRef.current = false;
-          endReaderChapterOpen({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
-        }
-        endReaderPageTurn({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
-      });
-    },
-    [diagnostics, readerState.visiblePageIndexes],
-  );
+  const handlePageMetric = useReaderChapterTiming({ data, readerState, diagnostics });
 
   // Zoom lives in a ref between gestures: pointer frames write the layer style
   // directly and only the gesture's final value becomes React state.
@@ -521,63 +505,17 @@ function ReaderReadyView({
   });
 
   const settings = data.settings;
-  // The bindings the reader actually honours: the saved set, or the
-  // direction-aware defaults for the resolved reading mode.
-  const effectiveShortcuts =
-    settings.keyboardShortcuts.length > 0
-      ? settings.keyboardShortcuts
-      : defaultKeyboardShortcuts(
-          readerState.settings.readingMode,
-          readerState.settings.navigationDirection,
-        );
+  const effectiveShortcuts = resolveEffectiveShortcuts(settings, readerState.settings);
   const isScrollMode = readerState.mode === 'scroll';
   const chromeMode = resolveChromeMode(readerState);
-  // The paged direction shown before the strip, kept only for this session:
-  // leaving the strip through a layout choice returns to it (#224).
-  const lastPagedDirectionRef = useRef<'rtl' | 'ltr' | null>(null);
-  const shownMode = readerState.settings.readingMode;
-  const handleChangeSettings = useCallback<ReaderSettingsChangeHandler>(
-    (patch, scope) => {
-      if (!onChangeSettings) return;
-      if (shownMode !== 'vertical') lastPagedDirectionRef.current = shownMode;
-      // Editing defaults must not turn this title's current layout into
-      // a global reading-direction choice.
-      if (scope === 'global') {
-        onChangeSettings(patch, scope);
-        return;
-      }
-      // A concrete layout is the only change that leaves the strip; Auto keeps
-      // it. Announce the transition instead of switching direction silently.
-      const leavesStrip =
-        shownMode === 'vertical' &&
-        patch.pageLayout !== undefined &&
-        patch.pageLayout !== 'auto' &&
-        patch.readingMode === undefined;
-      const next = withPagedDirectionOnLeavingStrip(patch, {
-        shownMode,
-        lastPagedDirection: lastPagedDirectionRef.current,
-        globalSettings: data.globalSettings,
-        settings: data.settings,
-      });
-      onChangeSettings(next, scope);
-      if (leavesStrip && (next.readingMode === 'rtl' || next.readingMode === 'ltr')) {
-        setStatus(
-          `Page layout starts paged reading, ${PAGED_DIRECTION_LABEL[next.readingMode]}. Strip is still available in Reading mode.`,
-        );
-      }
-    },
-    [data.globalSettings, data.settings, onChangeSettings, shownMode],
-  );
-  const handleResetTitleSettings = useCallback(() => {
-    if (!onResetTitleSettings) return;
-    onResetTitleSettings();
-    setStatus('This title now uses your default settings.');
-  }, [onResetTitleSettings]);
-  const handleModeChange = useCallback(
-    (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
-      handleChangeSettings(readingModeChangePatch(mode), 'title'),
-    [handleChangeSettings],
-  );
+  const { handleChangeSettings, handleResetTitleSettings, handleModeChange } =
+    useReaderSettingsChange({
+      data,
+      readerState,
+      onChangeSettings,
+      onResetTitleSettings,
+      setStatus,
+    });
   const handleMarkRead = useCallback(
     (completed: boolean) =>
       runReaderAction(
@@ -599,16 +537,7 @@ function ReaderReadyView({
     [onMarkPreviousRead, progress.cancelPendingCheckpoint],
   );
 
-  const visiblePages = readerState.visiblePageIndexes
-    .map((index) => data.chapter.pages[index])
-    .filter((page) => page !== undefined);
-  const fitInput = resolvePagedFitInput({
-    viewport,
-    fitMode: readerState.settings.fitMode,
-    pageCount: visiblePages.length,
-    naturalSize: resolveNaturalSize(data.chapter.pages[readerState.activePageIndex]),
-    insets: chromeInsets,
-  });
+  const { visiblePages, fitInput } = resolveVisibleFit(data, readerState, viewport, chromeInsets);
 
   return (
     <>
@@ -697,6 +626,128 @@ function ReaderReadyView({
       />
     </>
   );
+}
+
+/** Budget clocks: a chapter opens once per chapter, a page turn once per
+ * navigation, and both end on the frame after the page's image loads. */
+function useReaderChapterTiming({
+  data,
+  readerState,
+  diagnostics,
+}: {
+  readonly data: ReaderPageData;
+  readonly readerState: ReaderState;
+  readonly diagnostics: ReturnType<typeof useReaderDiagnostics>;
+}) {
+  const chapterOpenPendingRef = useRef(false);
+  useLayoutEffect(() => {
+    if (data.chapter.pageCount === 0) return;
+    markReaderChapterOpen();
+    chapterOpenPendingRef.current = true;
+  }, [data.chapter.id, data.chapter.pageCount]);
+  return useCallback(
+    (metric: {
+      readonly pageIndex: number;
+      readonly status: 'loaded' | 'failed';
+      readonly fromCache: boolean;
+      readonly durationMs: number;
+    }) => {
+      diagnostics.recordPageLoad(metric);
+      if (metric.status !== 'loaded') return;
+      if (!readerState.visiblePageIndexes.includes(metric.pageIndex)) return;
+      requestAnimationFrame(() => {
+        if (chapterOpenPendingRef.current) {
+          chapterOpenPendingRef.current = false;
+          endReaderChapterOpen({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
+        }
+        endReaderPageTurn({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
+      });
+    },
+    [diagnostics, readerState.visiblePageIndexes],
+  );
+}
+
+/** The chrome's quick settings writes, with the strip-exit announcement. */
+function useReaderSettingsChange({
+  data,
+  readerState,
+  onChangeSettings,
+  onResetTitleSettings,
+  setStatus,
+}: {
+  readonly data: ReaderPageData;
+  readonly readerState: ReaderState;
+  readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
+  readonly onResetTitleSettings: (() => void) | undefined;
+  readonly setStatus: (message: string) => void;
+}) {
+  // The paged direction shown before the strip, kept only for this session:
+  // leaving the strip through a layout choice returns to it (#224).
+  const lastPagedDirectionRef = useRef<'rtl' | 'ltr' | null>(null);
+  const shownMode = readerState.settings.readingMode;
+  const handleChangeSettings = useCallback<ReaderSettingsChangeHandler>(
+    (patch, scope) => {
+      if (!onChangeSettings) return;
+      if (shownMode !== 'vertical') lastPagedDirectionRef.current = shownMode;
+      // Editing defaults must not turn this title's current layout into
+      // a global reading-direction choice.
+      if (scope === 'global') {
+        onChangeSettings(patch, scope);
+        return;
+      }
+      // A concrete layout is the only change that leaves the strip; Auto keeps
+      // it. Announce the transition instead of switching direction silently.
+      const leavesStrip =
+        shownMode === 'vertical' &&
+        patch.pageLayout !== undefined &&
+        patch.pageLayout !== 'auto' &&
+        patch.readingMode === undefined;
+      const next = withPagedDirectionOnLeavingStrip(patch, {
+        shownMode,
+        lastPagedDirection: lastPagedDirectionRef.current,
+        globalSettings: data.globalSettings,
+        settings: data.settings,
+      });
+      onChangeSettings(next, scope);
+      if (leavesStrip && (next.readingMode === 'rtl' || next.readingMode === 'ltr')) {
+        setStatus(
+          `Page layout starts paged reading, ${PAGED_DIRECTION_LABEL[next.readingMode]}. Strip is still available in Reading mode.`,
+        );
+      }
+    },
+    [data.globalSettings, data.settings, onChangeSettings, setStatus, shownMode],
+  );
+  const handleResetTitleSettings = useCallback(() => {
+    if (!onResetTitleSettings) return;
+    onResetTitleSettings();
+    setStatus('This title now uses your default settings.');
+  }, [onResetTitleSettings, setStatus]);
+  const handleModeChange = useCallback(
+    (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
+      handleChangeSettings(readingModeChangePatch(mode), 'title'),
+    [handleChangeSettings],
+  );
+  return { handleChangeSettings, handleResetTitleSettings, handleModeChange };
+}
+
+/** The visible pages and the paged fit input for the current viewport band. */
+function resolveVisibleFit(
+  data: ReaderPageData,
+  readerState: ReaderState,
+  viewport: ReaderViewport,
+  chromeInsets: ReaderOverlayInsets,
+) {
+  const visiblePages = readerState.visiblePageIndexes
+    .map((index) => data.chapter.pages[index])
+    .filter((page) => page !== undefined);
+  const fitInput = resolvePagedFitInput({
+    viewport,
+    fitMode: readerState.settings.fitMode,
+    pageCount: visiblePages.length,
+    naturalSize: resolveNaturalSize(data.chapter.pages[readerState.activePageIndex]),
+    insets: chromeInsets,
+  });
+  return { visiblePages, fitInput };
 }
 
 function OfflineNote({ note }: { note: string | null }) {

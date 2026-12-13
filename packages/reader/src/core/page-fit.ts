@@ -21,7 +21,7 @@ export const READER_PHONE_CHROME_INSETS: ReaderOverlayInsets = {
 };
 
 /** The chrome's `md` split: below this width the phone bottom chrome applies. */
-export const READER_PHONE_MAX_WIDTH_PX = 768;
+const READER_PHONE_MAX_WIDTH_PX = 768;
 
 /** Whether a viewport width gets the phone bottom chrome (DESIGN.md §7.6). */
 export function isPhoneViewportWidth(viewportWidth: number): boolean {

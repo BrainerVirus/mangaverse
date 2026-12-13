@@ -1,4 +1,4 @@
-import { useRef, useCallback, type ReactNode, type RefObject } from 'react';
+import { forwardRef, useRef, useCallback, type ReactNode, type RefObject } from 'react';
 import { useGSAP } from '@gsap/react';
 import {
   ChevronsLeft,
@@ -106,15 +106,6 @@ function ariaKeyShortcuts(shortcut: KeyboardShortcut | undefined): string | unde
   return [...(shortcut.modifiers ?? []), shortcut.key].join('+');
 }
 
-/** The configured key for an action as a `Kbd` hint, or `undefined` when unbound. */
-function shortcutHint(
-  shortcuts: readonly KeyboardShortcut[] | undefined,
-  action: KeyboardShortcutAction,
-): string | undefined {
-  const shortcut = shortcutFor(shortcuts, action);
-  return shortcut === undefined ? undefined : formatKeyboardShortcut(shortcut);
-}
-
 /** A stage tooltip face: the label plus its key hint as a `Kbd`. */
 function stageTooltipLabel(label: string, hint: string | undefined): ReactNode {
   if (hint === undefined) return label;
@@ -125,6 +116,68 @@ function stageTooltipLabel(label: string, hint: string | undefined): ReactNode {
     </span>
   );
 }
+
+interface StageIconButtonProps {
+  readonly label: string;
+  /** The bound action whose key the tooltip and `aria-keyshortcuts` carry. */
+  readonly action?: KeyboardShortcutAction | undefined;
+  /** A literal key hint (the `?` help button); wins over `action`. */
+  readonly hint?: string | undefined;
+  readonly shortcuts?: readonly KeyboardShortcut[] | undefined;
+  readonly side?: 'top' | 'bottom' | undefined;
+  readonly className?: string | undefined;
+  readonly tooltipClassName?: string | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly hasPopup?: boolean | undefined;
+  readonly onClick?: (() => void) | undefined;
+  readonly children: ReactNode;
+}
+
+/** One chrome icon button: stage tooltip (fine pointers) with its Kbd hint, scale press. */
+const StageIconButton = forwardRef<HTMLButtonElement, StageIconButtonProps>(
+  function StageIconButton(
+    {
+      label,
+      action,
+      hint,
+      shortcuts,
+      side,
+      className,
+      tooltipClassName,
+      disabled,
+      hasPopup,
+      onClick,
+      children,
+    },
+    ref,
+  ) {
+    const shortcut = action === undefined ? undefined : shortcutFor(shortcuts, action);
+    const hintText =
+      hint ?? (shortcut === undefined ? undefined : formatKeyboardShortcut(shortcut));
+    return (
+      <Tooltip
+        side={side ?? 'top'}
+        tone="reader"
+        {...(tooltipClassName !== undefined ? { className: tooltipClassName } : {})}
+        content={stageTooltipLabel(label, hintText)}
+      >
+        <Button
+          ref={ref}
+          size="icon"
+          variant="ghost"
+          className={cn(STAGE_BUTTON, className)}
+          aria-label={label}
+          aria-keyshortcuts={ariaKeyShortcuts(shortcut)}
+          {...(hasPopup ? { 'aria-haspopup': 'dialog' as const } : {})}
+          {...(disabled !== undefined ? { disabled } : {})}
+          onClick={onClick}
+        >
+          {children}
+        </Button>
+      </Tooltip>
+    );
+  },
+);
 
 export function ReaderChrome({
   visible,
@@ -161,20 +214,6 @@ export function ReaderChrome({
   useModePillMotion({ modeBarRef, modeHighlightRef, modeButtonRefs, mode, reducedMotion, visible });
   useChromeVisibilityMotion(ref, visible, reducedMotion);
 
-  const handlePrevious = useCallback(() => {
-    if (currentPage > 1 && onPageChange) {
-      onPageChange(currentPage - 1);
-    }
-  }, [currentPage, onPageChange]);
-
-  const handleNext = useCallback(() => {
-    if (currentPage < totalPages && onPageChange) {
-      onPageChange(currentPage + 1);
-    } else if (currentPage >= totalPages) {
-      onChapterEnd?.();
-    }
-  }, [currentPage, totalPages, onPageChange, onChapterEnd]);
-
   return (
     <div
       ref={ref}
@@ -207,324 +246,387 @@ export function ReaderChrome({
       <div className="safe-area-x safe-area-bottom relative pb-2 md:safe-area-top md:pb-0">
         {/* `pr-3`: each phone plate's trailing control ends inside its rounded edge, not on it. */}
         <div className="relative flex flex-col gap-2 pr-3 md:items-stretch md:gap-3 md:pr-0">
-          <div
-            data-reader-chrome-row="top"
-            className="contents md:relative md:isolate md:flex md:items-center md:justify-between md:gap-2 md:pr-3 md:pb-1.5"
-          >
-            <div
-              aria-hidden="true"
-              data-testid="reader-chrome-stage"
-              className="pointer-events-none absolute -top-1.5 inset-x-0 bottom-0 -z-10 hidden md:block"
-            >
-              <GlassSurface level="stage" tone="reader" className="h-full w-full" />
-            </div>
-            {/*
-              The back pill carries what is being read; without a way out the title stands alone. It
-              sits at the top of the row, where the pending header and the hidden-chrome exit put it,
-              so it never moves when the chrome toggles.
-            */}
-            <div className="hidden min-w-0 flex-1 items-center gap-2 md:flex md:self-start">
-              {onClose ? (
-                // The round hidden-chrome exit takes this spot in the same commit that hides the
-                // chrome: the pill goes at once instead of fading with the bar, so the two never
-                // paint together.
-                <div className={cn('contents', !visible && 'invisible')}>
-                  <ReaderBackPill
-                    label={readingLabel(seriesTitle, chapterTitle)}
-                    compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
-                    onClick={onClose}
-                  />
-                </div>
-              ) : chapterTitle ? (
-                <span className="min-w-0 truncate text-sm font-medium text-stage-foreground">
-                  {chapterTitle}
-                </span>
-              ) : null}
-              {sourceName ? (
-                <span
-                  className="type-meta hidden min-w-0 truncate text-stage-muted-foreground md:inline"
-                  title={sourceName}
-                  data-testid="reader-source"
-                >
-                  {sourceName}
-                </span>
-              ) : null}
-              {showPageNumber && !phoneLayout ? (
-                <Badge
-                  size="meta"
-                  variant="secondary"
-                  className="shrink-0 whitespace-nowrap border border-glass-edge bg-glass-plate text-stage-foreground"
-                  data-testid="reader-page-number"
-                >
-                  {currentPage} / {totalPages}
-                </Badge>
-              ) : null}
-            </div>
-
-            <div className="relative flex shrink-0 items-center justify-between gap-2 py-1 md:justify-end md:py-0">
-              <div
-                aria-hidden="true"
-                data-testid="reader-chrome-plate-phone-actions"
-                className="pointer-events-none absolute inset-0 -z-10 md:hidden"
-              >
-                <GlassSurface level="stage" tone="reader" className="h-full w-full" />
-              </div>
-              {/* Phone row 2 (§7.6): previous chapter, settings, chapters, actions, next chapter. */}
-              <Tooltip
-                side="top"
-                tone="reader"
-                content={stageTooltipLabel(
-                  'Previous chapter',
-                  shortcutHint(shortcuts, 'prevChapter'),
-                )}
-              >
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className={cn(STAGE_BUTTON, 'md:hidden')}
-                  aria-label="Previous chapter"
-                  aria-keyshortcuts={ariaKeyShortcuts(shortcutFor(shortcuts, 'prevChapter'))}
-                  disabled={!onPreviousChapter}
-                  onClick={onPreviousChapter}
-                >
-                  <ChevronsLeft className="size-5" />
-                </Button>
-              </Tooltip>
-              <Tooltip side="top" tone="reader" content="Settings">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className={STAGE_BUTTON}
-                  aria-label="Settings"
-                  onClick={onOpenSettings}
-                  ref={settingsButtonRef}
-                >
-                  <Settings className="size-5" />
-                </Button>
-              </Tooltip>
-              <Tooltip side="top" tone="reader" content="Chapters">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className={cn(STAGE_BUTTON, 'md:hidden')}
-                  aria-label="Chapters"
-                  disabled={!onClose}
-                  onClick={onClose}
-                >
-                  <List className="size-5" />
-                </Button>
-              </Tooltip>
-              {onOpenChapterActions ? (
-                <Tooltip side="top" tone="reader" content="More reader controls">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className={STAGE_BUTTON}
-                    aria-label="More reader controls"
-                    aria-haspopup="dialog"
-                    onClick={onOpenChapterActions}
-                    ref={chapterActionsButtonRef}
-                  >
-                    <MoreHorizontal className="size-5" />
-                  </Button>
-                </Tooltip>
-              ) : null}
-              {onOpenShortcuts ? (
-                <Tooltip
-                  side="bottom"
-                  tone="reader"
-                  className="max-md:hidden"
-                  content={stageTooltipLabel('Keyboard shortcuts', '?')}
-                >
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className={cn(STAGE_BUTTON, 'hidden md:inline-flex')}
-                    aria-label="Keyboard shortcuts"
-                    onClick={onOpenShortcuts}
-                  >
-                    <Keyboard className="size-5" />
-                  </Button>
-                </Tooltip>
-              ) : null}
-              {onToggleFullscreen ? (
-                <Tooltip
-                  side="bottom"
-                  tone="reader"
-                  className="max-md:hidden"
-                  content={stageTooltipLabel(
-                    'Maximize',
-                    shortcutHint(shortcuts, 'toggleFullscreen'),
-                  )}
-                >
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className={cn(STAGE_BUTTON, 'hidden md:inline-flex')}
-                    aria-label="Maximize"
-                    aria-keyshortcuts={ariaKeyShortcuts(shortcutFor(shortcuts, 'toggleFullscreen'))}
-                    onClick={onToggleFullscreen}
-                  >
-                    <Maximize2 className="size-5" />
-                  </Button>
-                </Tooltip>
-              ) : null}
-              <Tooltip
-                side="top"
-                tone="reader"
-                content={stageTooltipLabel('Next chapter', shortcutHint(shortcuts, 'nextChapter'))}
-              >
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className={cn(STAGE_BUTTON, 'md:hidden')}
-                  aria-label="Next chapter"
-                  aria-keyshortcuts={ariaKeyShortcuts(shortcutFor(shortcuts, 'nextChapter'))}
-                  disabled={!onNextChapter}
-                  onClick={onNextChapter}
-                >
-                  <ChevronsRight className="size-5" />
-                </Button>
-              </Tooltip>
-            </div>
-          </div>
-
-          <div
-            data-reader-chrome-row="rail"
-            className="contents md:relative md:isolate md:flex md:items-center md:justify-between md:gap-2 md:px-3 md:py-1.5"
-          >
-            <div
-              aria-hidden="true"
-              data-testid="reader-chrome-plate-rail"
-              className="pointer-events-none absolute inset-0 -z-10 hidden md:block"
-            >
-              <GlassSurface level="stage" tone="reader" className="h-full w-full" />
-            </div>
-            <Tooltip
-              side="top"
-              tone="reader"
-              className="max-md:hidden"
-              content={stageTooltipLabel('Previous page', shortcutHint(shortcuts, 'prevPage'))}
-            >
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={handlePrevious}
-                disabled={currentPage <= 1}
-                className={cn(STAGE_BUTTON, 'hidden shrink-0 disabled:opacity-30 md:inline-flex')}
-                aria-label="Previous page"
-                aria-keyshortcuts={ariaKeyShortcuts(shortcutFor(shortcuts, 'prevPage'))}
-              >
-                <SkipBack className="size-5" />
-              </Button>
-            </Tooltip>
-
-            {onModeChange && (
-              <div ref={modeBarRef} className="invisible absolute shrink-0 md:visible md:relative">
-                <GlassSurface
-                  level="thin"
-                  plate
-                  className="rounded-full p-1"
-                  data-testid="reader-mode-switcher"
-                >
-                  <ToggleGroup
-                    label="Page layout"
-                    value={mode}
-                    onChange={onModeChange}
-                    className="m-0 flex min-w-0 items-center"
-                  >
-                    <div
-                      ref={modeHighlightRef}
-                      aria-hidden
-                      data-testid="reader-mode-highlight"
-                      className="pointer-events-none absolute top-1 bottom-1 left-0 w-0 rounded-full border border-glass-specular bg-stage-selected opacity-0"
-                    />
-                    {readerModes.map((m) => (
-                      <ToggleGroupItem
-                        key={m.value}
-                        ref={(node) => {
-                          modeButtonRefs.current[m.value] = node;
-                        }}
-                        value={m.value}
-                        className={cn(
-                          // `type-label`: a control name over artwork, never `type-micro` (§4). The
-                          // focus ring sits 2px off the pill (a transparent offset) so it reads on
-                          // the white highlight and on the dark trough alike, in stage ink rather
-                          // than the theme ring. A ring, not an outline: `transition-colors` would
-                          // fade the outline colour in, and focus does not animate (§5).
-                          'relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 py-1 type-label outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-transparent',
-                          mode === m.value
-                            ? 'text-stage-selected-foreground'
-                            : 'text-stage-foreground',
-                        )}
-                      >
-                        {m.label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </GlassSurface>
-              </div>
-            )}
-
-            {/*
-              Phone row 1 (§7.6): the full-width rail with its page counter on its own
-              plate, ordered first so it sits above the actions row. From `md` up the
-              rail keeps its place between the page-turn buttons, with the current and
-              total counts at its ends.
-            */}
-            <div className="relative order-first flex flex-1 items-center gap-3 py-1 md:order-none md:w-auto md:gap-4 md:px-4 md:py-0">
-              <div
-                aria-hidden="true"
-                data-testid="reader-chrome-plate-phone-rail"
-                className="pointer-events-none absolute inset-0 -z-10 md:hidden"
-              >
-                <GlassSurface level="stage" tone="reader" className="h-full w-full" />
-              </div>
-              <span className="type-meta hidden text-stage-muted-foreground tabular-nums md:inline">
-                {currentPage}
-              </span>
-              <ReaderProgressRail
-                value={currentPage}
-                min={1}
-                max={totalPages}
-                onChange={(next) => onPageChange?.(next)}
-                reducedMotion={reducedMotion}
-                {...(renderPagePreview !== undefined ? { renderPreview: renderPagePreview } : {})}
-              />
-              <span className="type-meta hidden text-stage-muted-foreground tabular-nums md:inline">
-                {totalPages}
-              </span>
-              {showPageNumber && phoneLayout ? (
-                <span
-                  className="type-meta shrink-0 text-stage-muted-foreground tabular-nums"
-                  data-testid="reader-phone-page-count"
-                >
-                  {currentPage} / {totalPages}
-                </span>
-              ) : null}
-            </div>
-
-            <Tooltip
-              side="top"
-              tone="reader"
-              className="max-md:hidden"
-              content={stageTooltipLabel('Next page', shortcutHint(shortcuts, 'nextPage'))}
-            >
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={handleNext}
-                disabled={currentPage >= totalPages && !onChapterEnd}
-                className={cn(STAGE_BUTTON, 'hidden shrink-0 disabled:opacity-30 md:inline-flex')}
-                aria-label="Next page"
-                aria-keyshortcuts={ariaKeyShortcuts(shortcutFor(shortcuts, 'nextPage'))}
-              >
-                <SkipForward className="size-5" />
-              </Button>
-            </Tooltip>
-          </div>
+          <ChromeTopRow
+            visible={visible}
+            chapterTitle={chapterTitle}
+            seriesTitle={seriesTitle}
+            sourceName={sourceName}
+            showPageNumber={showPageNumber}
+            phoneLayout={phoneLayout}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onClose={onClose}
+            onOpenSettings={onOpenSettings}
+            onOpenChapterActions={onOpenChapterActions}
+            onOpenShortcuts={onOpenShortcuts}
+            onToggleFullscreen={onToggleFullscreen}
+            onPreviousChapter={onPreviousChapter}
+            onNextChapter={onNextChapter}
+            shortcuts={shortcuts}
+            settingsButtonRef={settingsButtonRef}
+            chapterActionsButtonRef={chapterActionsButtonRef}
+          />
+          <ChromeRailRow
+            currentPage={currentPage}
+            totalPages={totalPages}
+            showPageNumber={showPageNumber}
+            phoneLayout={phoneLayout}
+            onPageChange={onPageChange}
+            onChapterEnd={onChapterEnd}
+            renderPagePreview={renderPagePreview}
+            reducedMotion={reducedMotion}
+            mode={mode}
+            onModeChange={onModeChange}
+            shortcuts={shortcuts}
+            modeBarRef={modeBarRef}
+            modeHighlightRef={modeHighlightRef}
+            modeButtonRefs={modeButtonRefs}
+          />
         </div>
       </div>
+    </div>
+  );
+}
+
+interface ChromeTopRowProps {
+  readonly visible: boolean;
+  readonly chapterTitle: string | undefined;
+  readonly seriesTitle: string | undefined;
+  readonly sourceName: string | undefined;
+  readonly showPageNumber: boolean;
+  readonly phoneLayout: boolean;
+  readonly currentPage: number;
+  readonly totalPages: number;
+  readonly onClose: (() => void) | undefined;
+  readonly onOpenSettings: (() => void) | undefined;
+  readonly onOpenChapterActions: (() => void) | undefined;
+  readonly onOpenShortcuts: (() => void) | undefined;
+  readonly onToggleFullscreen: (() => void) | undefined;
+  readonly onPreviousChapter: (() => void) | undefined;
+  readonly onNextChapter: (() => void) | undefined;
+  readonly shortcuts: readonly KeyboardShortcut[] | undefined;
+  readonly settingsButtonRef: React.Ref<HTMLButtonElement> | undefined;
+  readonly chapterActionsButtonRef: React.Ref<HTMLButtonElement> | undefined;
+}
+
+function ChromeTopRow({
+  visible,
+  chapterTitle,
+  seriesTitle,
+  sourceName,
+  showPageNumber,
+  phoneLayout,
+  currentPage,
+  totalPages,
+  onClose,
+  onOpenSettings,
+  onOpenChapterActions,
+  onOpenShortcuts,
+  onToggleFullscreen,
+  onPreviousChapter,
+  onNextChapter,
+  shortcuts,
+  settingsButtonRef,
+  chapterActionsButtonRef,
+}: ChromeTopRowProps) {
+  return (
+    <div
+      data-reader-chrome-row="top"
+      className="contents md:relative md:isolate md:flex md:items-center md:justify-between md:gap-2 md:pr-3 md:pb-1.5"
+    >
+      <div
+        aria-hidden="true"
+        data-testid="reader-chrome-stage"
+        className="pointer-events-none absolute -top-1.5 inset-x-0 bottom-0 -z-10 hidden md:block"
+      >
+        <GlassSurface level="stage" tone="reader" className="h-full w-full" />
+      </div>
+      {/*
+            The back pill carries what is being read; without a way out the title stands alone. It
+            sits at the top of the row, where the pending header and the hidden-chrome exit put it,
+            so it never moves when the chrome toggles.
+          */}
+      <div className="hidden min-w-0 flex-1 items-center gap-2 md:flex md:self-start">
+        {onClose ? (
+          // The round hidden-chrome exit takes this spot in the same commit that hides the
+          // chrome: the pill goes at once instead of fading with the bar, so the two never
+          // paint together.
+          <div className={cn('contents', !visible && 'invisible')}>
+            <ReaderBackPill
+              label={readingLabel(seriesTitle, chapterTitle)}
+              compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
+              onClick={onClose}
+            />
+          </div>
+        ) : chapterTitle ? (
+          <span className="min-w-0 truncate text-sm font-medium text-stage-foreground">
+            {chapterTitle}
+          </span>
+        ) : null}
+        {sourceName ? (
+          <span
+            className="type-meta hidden min-w-0 truncate text-stage-muted-foreground md:inline"
+            title={sourceName}
+            data-testid="reader-source"
+          >
+            {sourceName}
+          </span>
+        ) : null}
+        {showPageNumber && !phoneLayout ? (
+          <Badge
+            size="meta"
+            variant="secondary"
+            className="shrink-0 whitespace-nowrap border border-glass-edge bg-glass-plate text-stage-foreground"
+            data-testid="reader-page-number"
+          >
+            {currentPage} / {totalPages}
+          </Badge>
+        ) : null}
+      </div>
+
+      <div className="relative flex shrink-0 items-center justify-between gap-2 py-1 md:justify-end md:py-0">
+        <div
+          aria-hidden="true"
+          data-testid="reader-chrome-plate-phone-actions"
+          className="pointer-events-none absolute inset-0 -z-10 md:hidden"
+        >
+          <GlassSurface level="stage" tone="reader" className="h-full w-full" />
+        </div>
+        {/* Phone row 2 (§7.6): previous chapter, settings, chapters, actions, next chapter. */}
+        <StageIconButton
+          label="Previous chapter"
+          action="prevChapter"
+          shortcuts={shortcuts}
+          className="md:hidden"
+          disabled={!onPreviousChapter}
+          onClick={onPreviousChapter}
+        >
+          <ChevronsLeft className="size-5" />
+        </StageIconButton>
+        <StageIconButton label="Settings" onClick={onOpenSettings} ref={settingsButtonRef}>
+          <Settings className="size-5" />
+        </StageIconButton>
+        <StageIconButton
+          label="Chapters"
+          className="md:hidden"
+          disabled={!onClose}
+          onClick={onClose}
+        >
+          <List className="size-5" />
+        </StageIconButton>
+        {onOpenChapterActions ? (
+          <StageIconButton
+            label="More reader controls"
+            hasPopup
+            onClick={onOpenChapterActions}
+            ref={chapterActionsButtonRef}
+          >
+            <MoreHorizontal className="size-5" />
+          </StageIconButton>
+        ) : null}
+        {onOpenShortcuts ? (
+          <StageIconButton
+            label="Keyboard shortcuts"
+            hint="?"
+            side="bottom"
+            tooltipClassName="max-md:hidden"
+            className="hidden md:inline-flex"
+            onClick={onOpenShortcuts}
+          >
+            <Keyboard className="size-5" />
+          </StageIconButton>
+        ) : null}
+        {onToggleFullscreen ? (
+          <StageIconButton
+            label="Maximize"
+            action="toggleFullscreen"
+            shortcuts={shortcuts}
+            side="bottom"
+            tooltipClassName="max-md:hidden"
+            className="hidden md:inline-flex"
+            onClick={onToggleFullscreen}
+          >
+            <Maximize2 className="size-5" />
+          </StageIconButton>
+        ) : null}
+        <StageIconButton
+          label="Next chapter"
+          action="nextChapter"
+          shortcuts={shortcuts}
+          className="md:hidden"
+          disabled={!onNextChapter}
+          onClick={onNextChapter}
+        >
+          <ChevronsRight className="size-5" />
+        </StageIconButton>
+      </div>
+    </div>
+  );
+}
+
+interface ChromeRailRowProps {
+  readonly currentPage: number;
+  readonly totalPages: number;
+  readonly showPageNumber: boolean;
+  readonly phoneLayout: boolean;
+  readonly onPageChange: ((page: number) => void) | undefined;
+  readonly onChapterEnd: (() => void) | undefined;
+  readonly renderPagePreview: ((page: number) => ReactNode) | undefined;
+  readonly mode: ReaderMode | undefined;
+  readonly onModeChange: ((mode: ReaderMode) => void) | undefined;
+  readonly shortcuts: readonly KeyboardShortcut[] | undefined;
+  readonly reducedMotion: boolean;
+  readonly modeBarRef: RefObject<HTMLDivElement | null>;
+  readonly modeHighlightRef: RefObject<HTMLDivElement | null>;
+  readonly modeButtonRefs: RefObject<Record<string, HTMLButtonElement | null>>;
+}
+
+function ChromeRailRow({
+  currentPage,
+  totalPages,
+  showPageNumber,
+  phoneLayout,
+  onPageChange,
+  onChapterEnd,
+  renderPagePreview,
+  reducedMotion,
+  mode = 'single',
+  onModeChange,
+  shortcuts,
+  modeBarRef,
+  modeHighlightRef,
+  modeButtonRefs,
+}: ChromeRailRowProps) {
+  const handlePrevious = useCallback(() => {
+    if (currentPage > 1 && onPageChange) {
+      onPageChange(currentPage - 1);
+    }
+  }, [currentPage, onPageChange]);
+  const handleNext = useCallback(() => {
+    if (currentPage < totalPages && onPageChange) {
+      onPageChange(currentPage + 1);
+    } else if (currentPage >= totalPages) {
+      onChapterEnd?.();
+    }
+  }, [currentPage, totalPages, onPageChange, onChapterEnd]);
+  return (
+    <div
+      data-reader-chrome-row="rail"
+      className="contents md:relative md:isolate md:flex md:items-center md:justify-between md:gap-2 md:px-3 md:py-1.5"
+    >
+      <div
+        aria-hidden="true"
+        data-testid="reader-chrome-plate-rail"
+        className="pointer-events-none absolute inset-0 -z-10 hidden md:block"
+      >
+        <GlassSurface level="stage" tone="reader" className="h-full w-full" />
+      </div>
+      <StageIconButton
+        label="Previous page"
+        action="prevPage"
+        shortcuts={shortcuts}
+        tooltipClassName="max-md:hidden"
+        className="hidden shrink-0 disabled:opacity-30 md:inline-flex"
+        disabled={currentPage <= 1}
+        onClick={handlePrevious}
+      >
+        <SkipBack className="size-5" />
+      </StageIconButton>
+
+      {onModeChange && (
+        <div ref={modeBarRef} className="invisible absolute shrink-0 md:visible md:relative">
+          <GlassSurface
+            level="thin"
+            plate
+            className="rounded-full p-1"
+            data-testid="reader-mode-switcher"
+          >
+            <ToggleGroup
+              label="Page layout"
+              value={mode}
+              onChange={onModeChange}
+              className="m-0 flex min-w-0 items-center"
+            >
+              <div
+                ref={modeHighlightRef}
+                aria-hidden
+                data-testid="reader-mode-highlight"
+                className="pointer-events-none absolute top-1 bottom-1 left-0 w-0 rounded-full border border-glass-specular bg-stage-selected opacity-0"
+              />
+              {readerModes.map((m) => (
+                <ToggleGroupItem
+                  key={m.value}
+                  ref={(node) => {
+                    modeButtonRefs.current[m.value] = node;
+                  }}
+                  value={m.value}
+                  className={cn(
+                    // `type-label`: a control name over artwork, never `type-micro` (§4). The
+                    // focus ring sits 2px off the pill (a transparent offset) so it reads on
+                    // the white highlight and on the dark trough alike, in stage ink rather
+                    // than the theme ring. A ring, not an outline: `transition-colors` would
+                    // fade the outline colour in, and focus does not animate (§5).
+                    'relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 py-1 type-label outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-transparent',
+                    mode === m.value ? 'text-stage-selected-foreground' : 'text-stage-foreground',
+                  )}
+                >
+                  {m.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </GlassSurface>
+        </div>
+      )}
+
+      {/*
+            Phone row 1 (§7.6): the full-width rail with its page counter on its own
+            plate, ordered first so it sits above the actions row. From `md` up the
+            rail keeps its place between the page-turn buttons, with the current and
+            total counts at its ends.
+          */}
+      <div className="relative order-first flex flex-1 items-center gap-3 py-1 md:order-none md:w-auto md:gap-4 md:px-4 md:py-0">
+        <div
+          aria-hidden="true"
+          data-testid="reader-chrome-plate-phone-rail"
+          className="pointer-events-none absolute inset-0 -z-10 md:hidden"
+        >
+          <GlassSurface level="stage" tone="reader" className="h-full w-full" />
+        </div>
+        <span className="type-meta hidden text-stage-muted-foreground tabular-nums md:inline">
+          {currentPage}
+        </span>
+        <ReaderProgressRail
+          value={currentPage}
+          min={1}
+          max={totalPages}
+          onChange={(next) => onPageChange?.(next)}
+          reducedMotion={reducedMotion}
+          {...(renderPagePreview !== undefined ? { renderPreview: renderPagePreview } : {})}
+        />
+        <span className="type-meta hidden text-stage-muted-foreground tabular-nums md:inline">
+          {totalPages}
+        </span>
+        {showPageNumber && phoneLayout ? (
+          <span
+            className="type-meta shrink-0 text-stage-muted-foreground tabular-nums"
+            data-testid="reader-phone-page-count"
+          >
+            {currentPage} / {totalPages}
+          </span>
+        ) : null}
+      </div>
+
+      <StageIconButton
+        label="Next page"
+        action="nextPage"
+        shortcuts={shortcuts}
+        tooltipClassName="max-md:hidden"
+        className="hidden shrink-0 disabled:opacity-30 md:inline-flex"
+        disabled={currentPage >= totalPages && !onChapterEnd}
+        onClick={handleNext}
+      >
+        <SkipForward className="size-5" />
+      </StageIconButton>
     </div>
   );
 }
