@@ -31,9 +31,11 @@ async function installProvider(page: Page): Promise<void> {
   await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 
   await page.goto('/extensions');
-  const card = page.getByTestId('provider-card').filter({ hasText: 'Ops Audit Provider' });
-  await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByRole('button', { name: 'Details', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Installed providers' });
+  await expect(nav.getByRole('button', { name: /Ops Audit Provider/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  await nav.getByRole('button', { name: /Ops Audit Provider/ }).click();
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });

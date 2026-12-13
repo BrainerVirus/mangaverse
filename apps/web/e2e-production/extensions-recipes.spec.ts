@@ -53,7 +53,9 @@ async function openRecipeReview(page: Page, document: string) {
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   // The dialog opens from the URL param before the local database is ready; the
   // Review actions stay disabled until then, so wait for the loaded list first.
-  await expect(page.getByTestId('provider-card').first()).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('navigation', { name: 'Installed providers' }).locator('li').first(),
+  ).toBeVisible({ timeout: 30_000 });
   await dialog.getByLabel('Recipe JSON').fill(document);
   await dialog.getByRole('button', { name: 'Review recipe' }).click();
   return dialog;
@@ -82,6 +84,8 @@ test('Given a web session, When a community recipe is reviewed, Then it is refus
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   await expect(
-    page.getByTestId('provider-card').filter({ hasText: 'Comick (recipe)' }),
+    page
+      .getByRole('navigation', { name: 'Installed providers' })
+      .filter({ hasText: 'Comick (recipe)' }),
   ).toHaveCount(0);
 });

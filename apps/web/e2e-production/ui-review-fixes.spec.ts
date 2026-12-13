@@ -340,7 +340,8 @@ test('Given the install dialog, When its manifest field takes focus, Then the ri
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/extensions');
-  await page.getByRole('button', { name: 'Install provider' }).first().click();
+  await page.getByRole('button', { name: 'Add source' }).click();
+  await page.getByRole('button', { name: 'From a URL' }).click();
 
   const dialog = page.getByTestId('install-provider-dialog');
   await expect(dialog).toBeVisible({ timeout: 20_000 });

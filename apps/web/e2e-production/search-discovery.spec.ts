@@ -177,9 +177,8 @@ for (const viewport of VIEWPORTS) {
 
     // The failure marks the provider unreachable on its own surfaces too, not only here.
     await openExtensions(page);
-    const providerCard = page.getByTestId('provider-card').filter({ hasText: 'MangaDex' });
-    await expect(providerCard.getByText('Unreachable')).toBeVisible({ timeout: 20_000 });
-    await expect(providerCard.getByRole('status', { name: /MangaDex unreachable/ })).toBeVisible();
+    const providerNav = page.getByRole('navigation', { name: 'Installed providers' });
+    await expect(providerNav.getByText(/Unreachable:/)).toBeVisible({ timeout: 20_000 });
     await openSearch(page);
     // The route's URL is the empty search after navigating away; ask again so the
     // provider query is in its failed state with Retry on screen.
@@ -205,7 +204,7 @@ for (const viewport of VIEWPORTS) {
     // A later successful call clears the badge live, on the same session's other surface.
     await openExtensions(page);
     await expect(
-      page.getByTestId('provider-card').filter({ hasText: 'MangaDex' }).getByText('Unreachable'),
+      page.getByRole('navigation', { name: 'Installed providers' }).getByText(/Unreachable:/),
     ).toHaveCount(0);
   });
 }
