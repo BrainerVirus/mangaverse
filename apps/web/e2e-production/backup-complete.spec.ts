@@ -189,7 +189,10 @@ async function restoreBackup(page: Page, backup: BackupDocument): Promise<void> 
   await expect(contents).toContainText('Migration history');
 
   await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Restore \d+ titles?$/ })
+    .click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
 }

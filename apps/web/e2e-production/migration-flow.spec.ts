@@ -384,7 +384,10 @@ async function restoreBackupJson(page: Page, json: string): Promise<void> {
   });
   await expect(page.getByText('Valid backup')).toBeVisible();
   await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Restore \d+ titles?$/ })
+    .click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 20_000 });
 }
 

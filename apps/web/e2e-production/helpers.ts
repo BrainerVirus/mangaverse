@@ -300,7 +300,10 @@ export async function seedLibrary(page: Page, count: number): Promise<void> {
   });
   await expect(page.getByText('Valid backup')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Restore \d+ titles?$/ })
+    .click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 30_000 });
 }
 

@@ -63,7 +63,10 @@ test('Given a backup exported before a settings edit, When restored, Then app se
   });
   await expect(page.getByText('Valid backup')).toBeVisible();
   await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Restore \d+ titles?$/ })
+    .click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 20_000 });
 
   // No document reload: only the restore's settings invalidation makes the
