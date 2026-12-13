@@ -65,6 +65,12 @@ export interface ReaderChromeProps {
   onOpenShortcuts?: (() => void) | undefined;
   /** The configured bindings (defaults filled in) behind the Kbd hints. */
   shortcuts?: readonly KeyboardShortcut[];
+  /**
+   * The phone class (< `md`) from the host's measured viewport. The page
+   * counter is one node whose home moves with the breakpoint (badge in the
+   * top bar, text by the rail), so exactly one counter exists at any width.
+   */
+  phoneLayout?: boolean;
   /** Small page thumbnail for the rail's hover/drag preview. */
   renderPagePreview?: (page: number) => ReactNode;
   /** Ref for the settings button so sheets can restore focus to it on close. */
@@ -138,6 +144,7 @@ export function ReaderChrome({
   onNextChapter,
   onOpenShortcuts,
   shortcuts,
+  phoneLayout = false,
   renderPagePreview,
   settingsButtonRef,
   chapterActionsButtonRef,
@@ -242,7 +249,7 @@ export function ReaderChrome({
                   {sourceName}
                 </span>
               ) : null}
-              {showPageNumber ? (
+              {showPageNumber && !phoneLayout ? (
                 <Badge
                   size="meta"
                   variant="secondary"
@@ -487,9 +494,9 @@ export function ReaderChrome({
               <span className="type-meta hidden text-stage-muted-foreground tabular-nums md:inline">
                 {totalPages}
               </span>
-              {showPageNumber ? (
+              {showPageNumber && phoneLayout ? (
                 <span
-                  className="type-meta shrink-0 text-stage-muted-foreground tabular-nums md:hidden"
+                  className="type-meta shrink-0 text-stage-muted-foreground tabular-nums"
                   data-testid="reader-phone-page-count"
                 >
                   {currentPage} / {totalPages}

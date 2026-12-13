@@ -105,7 +105,13 @@ async function startSampler(page: Page): Promise<void> {
             leaks += 1;
         }
       }
-      const pageNumbers = [...document.querySelectorAll('[data-testid="reader-page-number"]')]
+      // Exactly one counter exists per breakpoint: the badge on desktop, the
+      // rail counter on phones (§7.6).
+      const pageNumbers = [
+        ...document.querySelectorAll(
+          '[data-testid="reader-page-number"], [data-testid="reader-phone-page-count"]',
+        ),
+      ]
         .filter((element) => painted(element))
         .map((element) => element.textContent.trim());
       w.roundTwoFrames!.push({
@@ -562,7 +568,11 @@ for (const { name: engineName, test: engineTest } of engines) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- taps land one after another, as a reader's do
         for (const fy of [0.3, 0.5]) await tap(page, 0.1, fy);
         const expected = 1 + heights.length - 2;
-        await expect(page.getByTestId('reader-page-number')).toHaveText(`${expected} / 37`);
+        await expect(
+          page.locator(
+            '[data-testid="reader-page-number"], [data-testid="reader-phone-page-count"]',
+          ),
+        ).toHaveText(`${expected} / 37`);
         await settle(page, 600);
         const frames = await stopSampler(page);
         expectCleanFrames(frames, 'rapid page taps');

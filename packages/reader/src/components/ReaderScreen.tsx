@@ -14,7 +14,11 @@ import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
-import { resolvePagedFitInput, resolveReaderChromeInsets } from '../core/page-fit.js';
+import {
+  isPhoneViewportWidth,
+  resolvePagedFitInput,
+  resolveReaderChromeInsets,
+} from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { withPagedDirectionOnLeavingStrip } from '../core/reader-settings-change.js';
 import { ReaderOverlays } from './ReaderOverlays.js';
@@ -650,6 +654,7 @@ function ReaderReadyView({
         currentPage={readerState.activePageIndex + 1}
         totalPages={data.chapter.pageCount}
         visible={resolveChromeVisible(settings, chromeVisible)}
+        phoneLayout={isPhoneViewportWidth(viewport.width)}
         mode={chromeMode}
         settingsOpen={settingsOpen}
         shortcutsOpen={shortcutsOpen}

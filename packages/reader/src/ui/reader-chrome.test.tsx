@@ -114,10 +114,17 @@ describe('ReaderChrome', () => {
   it('displays page badge with correct format', () => {
     render(<ReaderChrome visible={true} currentPage={3} totalPages={20} />);
 
-    // The badge (desktop) and the phone counter carry the same text; one is
-    // CSS-hidden per breakpoint, so jsdom sees both.
+    // Exactly one counter exists per breakpoint: the badge here (jsdom is not a
+    // phone viewport), the rail counter on phones.
     expect(screen.getByTestId('reader-page-number')).toHaveTextContent('3 / 20');
-    expect(screen.getByTestId('reader-phone-page-count')).toHaveTextContent('3 / 20');
+    expect(screen.queryByTestId('reader-phone-page-count')).not.toBeInTheDocument();
+  });
+
+  it('Given phone layout, When the chrome renders, Then the counter sits by the rail and the badge is gone', () => {
+    render(<ReaderChrome visible={true} currentPage={5} totalPages={10} phoneLayout />);
+
+    expect(screen.getByTestId('reader-phone-page-count')).toHaveTextContent('5 / 10');
+    expect(screen.queryByTestId('reader-page-number')).not.toBeInTheDocument();
   });
 
   it('Given the page number turned off, When the chrome renders, Then the badge is gone and the rail stays', () => {
@@ -299,8 +306,6 @@ describe('ReaderChrome', () => {
     for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
       expect(container.querySelector(`[data-testid="${testId}"]`)).toHaveClass('md:hidden');
     }
-    // The phone rail row carries the page counter beside the full-width rail.
-    expect(screen.getByTestId('reader-phone-page-count')).toHaveTextContent('5 / 10');
     expect(container.querySelector('[data-testid="reader-mode-switcher"]')).toHaveAttribute(
       'data-glass-tier',
       'thin',

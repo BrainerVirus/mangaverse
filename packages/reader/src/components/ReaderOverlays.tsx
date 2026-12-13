@@ -27,6 +27,8 @@ export interface ReaderOverlaysProps {
   readonly currentPage: number;
   readonly totalPages: number;
   readonly visible: boolean;
+  /** The phone class (< `md`) from the measured viewport; see ReaderChrome. */
+  readonly phoneLayout: boolean;
   readonly mode: 'single' | 'double' | 'scroll';
   readonly settingsOpen: boolean;
   readonly settings: ReaderSettings;
@@ -79,6 +81,7 @@ export function ReaderOverlays({
   chapterActionsOpen,
   shortcutsOpen,
   diagnostics,
+  phoneLayout,
   settingsButtonRef,
   onClose,
   onPageChange,
@@ -106,6 +109,7 @@ export function ReaderOverlays({
     <>
       <ReaderChrome
         visible={visible}
+        phoneLayout={phoneLayout}
         onClose={onClose}
         // With the transition screen off, the last page's Next has nowhere to go.
         onChapterEnd={
