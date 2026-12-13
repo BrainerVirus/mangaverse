@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('Given a title that is still loading, When it arrives, Then Back and the header actions do not move', async ({
+test('Given a title that is still loading, When it arrives, Then Back and the cover do not move', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -21,26 +21,29 @@ test('Given a title that is still loading, When it arrives, Then Back and the he
   await expect(back).toBeVisible({ timeout: 40_000 });
   // The route eases in for a few hundred ms (a transform, not layout): measure once it rests.
   await page.waitForTimeout(800);
-  const header = page.locator('[data-detail-header] [data-page-header]');
   const before = {
     back: await back.boundingBox(),
-    action: await header.locator('[data-detail-actions]').boundingBox(),
+    cover: await page.locator('[data-detail-cover]').boundingBox(),
+    actions: await page.locator('[data-detail-actions]').boundingBox(),
   };
 
   gate.release();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 40_000 });
   const after = {
     back: await back.boundingBox(),
-    action: await page.locator('[data-detail-actions]').boundingBox(),
+    cover: await page.locator('[data-detail-cover]').boundingBox(),
+    actions: await page.locator('[data-detail-actions]').boundingBox(),
   };
 
   // The placeholder is the loaded layout's own boxes: a few pixels of text metrics at most.
+  // (The actions row moved below the header in the W3.2 hero, so its width follows the real
+  // button labels the skeleton cannot know; Back and the cover keep exact parity.)
   expect(Math.abs(after.back!.y - before.back!.y)).toBeLessThan(1);
   expect(Math.abs(after.back!.x - before.back!.x)).toBeLessThan(1);
-  expect(Math.abs(after.action!.y - before.action!.y)).toBeLessThan(2);
-  // The actions block is the row's right-aligned item: its right edge is anchored, while the
-  // left edge moves with the label/icon widths the skeleton cannot know.
-  expect(
-    Math.abs(after.action!.x + after.action!.width - (before.action!.x + before.action!.width)),
-  ).toBeLessThan(4);
+  expect(Math.abs(after.cover!.x - before.cover!.x)).toBeLessThan(2);
+  expect(Math.abs(after.cover!.y - before.cover!.y)).toBeLessThan(2);
+  expect(Math.abs(after.cover!.width - before.cover!.width)).toBeLessThan(2);
+  expect(Math.abs(after.cover!.height - before.cover!.height)).toBeLessThan(2);
+  expect(after.actions).not.toBeNull();
+  expect(Math.abs(after.actions!.y - before.actions!.y)).toBeLessThan(2);
 });

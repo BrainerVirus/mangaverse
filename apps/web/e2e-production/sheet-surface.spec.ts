@@ -191,7 +191,7 @@ test('mobile More and library filters retain their sheet surface and close contr
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await expect(page.getByText('In library', { exact: true })).toBeVisible();
   await page.goto('/library');
   await page.getByRole('button', { name: /filters/i }).click();
   const filters = page.getByRole('dialog', { name: 'Filters' });

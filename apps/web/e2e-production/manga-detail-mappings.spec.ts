@@ -113,11 +113,12 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
 
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-  await expect(providers.locator('li')).toHaveCount(2);
   // The restored active mapping hydrates its own three chapters and badge.
-  await expect(secondRow.getByText('Viewing', { exact: true })).toBeVisible();
   await expect(page.getByTestId('chapter-summary')).toHaveText('3 unread');
   await expect(page.getByRole('region', { name: 'Chapters' }).locator('ol > li')).toHaveCount(3);
+  await page.getByRole('tab', { name: 'Sources' }).click();
+  await expect(providers.locator('li')).toHaveCount(2);
+  await expect(secondRow.getByText('Viewing', { exact: true })).toBeVisible();
 
   await page.goto('/library');
   const libraryTitles = page.getByRole('region', { name: 'Library titles' });
@@ -125,9 +126,11 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
 
   // Switching to the other mapping re-counts from its own chapters.
   await page.goto(MANGA_PATH);
+  await page.getByRole('tab', { name: 'Sources' }).click();
   await expect(sourceRow.getByRole('button', { name: 'View chapters' })).toBeVisible();
   await sourceRow.getByRole('button', { name: 'View chapters' }).click();
   await expect(sourceRow.getByText('Viewing', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Chapters' }).click();
   await expect(page.getByTestId('chapter-summary')).toHaveText('138 unread');
 
   // The long list mounts a window, not 138 rows; the last chapter still comes
@@ -169,6 +172,7 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
 
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Sources' }).click();
 
   await secondRow.getByRole('button', { name: 'Set default' }).click();
   await expect(secondRow.getByText('Default', { exact: true })).toBeVisible();
@@ -177,15 +181,17 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
   await secondRow.getByRole('button', { name: 'Use for chapters' }).click();
   await expect(secondRow.getByText('Chapter source', { exact: true })).toBeVisible();
   await expect(secondRow.getByText('Viewing', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Chapters' }).click();
   await expect(page.getByTestId('chapter-summary')).toHaveText('3 unread');
   await waitForPingQuiet(page);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('chapter-summary')).toHaveText('3 unread');
+  await page.getByRole('tab', { name: 'Sources' }).click();
   await expect(secondRow.getByText('Default', { exact: true })).toBeVisible();
   await expect(secondRow.getByText('Chapter source', { exact: true })).toBeVisible();
   await expect(secondRow.getByText('Viewing', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('chapter-summary')).toHaveText('3 unread');
 
   await page.goto('/library');
   await expect(libraryTitles.getByText('3 unread')).toBeVisible({ timeout: 20_000 });

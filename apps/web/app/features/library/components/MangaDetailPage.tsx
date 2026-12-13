@@ -1047,17 +1047,9 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   );
 
   // One overflow menu (proposal §3.5 exact set): Favorite, Reading status, Migrate, Provider
-  // settings, Reader settings, Custom cover, Remove from library — plus Add to library while
-  // the title is not in the library yet. Add/Favorite also stay visible beside Continue.
+  // settings, Reader settings, Custom cover, Remove from library. Add to library (and
+  // Favorite once in the library) stay visible beside Continue instead of hiding in here.
   const menuItems: ActionMenuEntry[] = [];
-  if (!inLibrary && props.onAddToLibrary !== undefined) {
-    menuItems.push({
-      value: 'add',
-      label: 'Add to library',
-      icon: <Library className="size-4" />,
-      disabled: isLibraryPending,
-    });
-  }
   if (inLibrary && props.onToggleFavorite !== undefined) {
     menuItems.push({
       value: 'favorite',
@@ -1118,8 +1110,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     });
   }
   const runMenuAction = (action: string) => {
-    if (action === 'add') props.onAddToLibrary?.();
-    else if (action === 'favorite') props.onToggleFavorite?.();
+    if (action === 'favorite') props.onToggleFavorite?.();
     else if (action.startsWith('status:')) {
       const status = action.slice('status:'.length) as LibraryStatus;
       props.onStatusChange?.(status);

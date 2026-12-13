@@ -1,6 +1,17 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+
+/** Overflow actions render as a menu on a fine pointer and as sheet rows on a phone. */
+function overflowAction(page: Page, name: string) {
+  return page
+    .getByRole('menuitem', { name, exact: true })
+    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
+}
+
+async function openDetailMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+}
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -23,6 +34,7 @@ for (const width of [390, 1440]) {
     expect(mockMangaDex.count).toBeGreaterThan(0);
 
     // Providers: one attached mapping is both the default and the current view.
+    await page.getByRole('tab', { name: 'Sources' }).click();
     const providers = page.getByRole('region', { name: 'Providers' });
     await expect(providers.getByText('MangaDex', { exact: true })).toBeVisible();
     await expect(providers.getByText('Default', { exact: true })).toBeVisible();
@@ -30,19 +42,30 @@ for (const width of [390, 1440]) {
     await expect(providers.getByText(MANGADEX_APP_MANGA_ID.replace('dev-md-', ''))).toBeVisible();
 
     // Read state: mark the chapter read, then unread, and survive a reload.
-    const markRead = page.getByRole('button', { name: /^Mark read:/ }).first();
-    await markRead.click();
+    // (Read state lives in the chapter row's overflow menu now — two tab stops per row.)
+    await page.getByRole('tab', { name: 'Chapters' }).click();
+    await page
+      .getByRole('button', { name: /^More actions for chapter/ })
+      .first()
+      .click();
+    await overflowAction(page, 'Mark read').click();
     await expect(page.getByTestId('chapter-summary')).toHaveText('All chapters read.');
-    await expect(page.getByRole('button', { name: /^Mark unread:/ }).first()).toBeVisible();
+    await page
+      .getByRole('button', { name: /^More actions for chapter/ })
+      .first()
+      .click();
+    await expect(overflowAction(page, 'Mark unread')).toBeVisible();
+    await page.keyboard.press('Escape');
     await waitForPingQuiet(page);
 
     await page.reload();
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: /^Mark unread:/ }).first()).toBeVisible();
     await page
-      .getByRole('button', { name: /^Mark unread:/ })
+      .getByRole('button', { name: /^More actions for chapter/ })
       .first()
       .click();
+    await expect(overflowAction(page, 'Mark unread')).toBeVisible();
+    await overflowAction(page, 'Mark unread').click();
     await expect(page.getByTestId('chapter-summary')).toContainText('1 unread');
     await waitForPingQuiet(page);
 
@@ -50,8 +73,13 @@ for (const width of [390, 1440]) {
     const detailCover = page.locator(`img[alt="${TITLE}"]`).first();
     await expect(detailCover).toHaveAttribute('src', /^blob:/);
     const providerCoverSrc = await detailCover.getAttribute('src');
-    await page.getByRole('button', { name: 'Custom cover' }).click();
-    const coverDialog = page.getByRole('dialog');
+    await openDetailMenu(page);
+    await overflowAction(page, 'Custom cover').click();
+    // At phone width the overflow is a sheet whose closing dialog lingers a beat beside
+    // the cover dialog: scope to the dialog that holds the cover field.
+    const coverDialog = page
+      .getByRole('dialog')
+      .filter({ has: page.getByLabel('Cover image URL') });
     await expect(coverDialog).toBeVisible();
     await coverDialog.getByLabel('Cover image URL').fill('not-a-url');
     await coverDialog.getByRole('button', { name: 'Save cover' }).click();
@@ -60,7 +88,9 @@ for (const width of [390, 1440]) {
       .getByLabel('Cover image URL')
       .fill('https://uploads.mangadex.org/covers/custom.jpg');
     await coverDialog.getByRole('button', { name: 'Save cover' }).click();
-    await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible();
+    await openDetailMenu(page);
+    await expect(overflowAction(page, 'Change cover')).toBeVisible();
+    await page.keyboard.press('Escape');
     // The custom blob must replace the provider blob, not just sit beside it.
     await expect(detailCover).not.toHaveAttribute('src', providerCoverSrc ?? '');
     await expect(detailCover).toHaveAttribute(
@@ -82,24 +112,31 @@ for (const width of [390, 1440]) {
 
     await page.goto(MANGA_PATH);
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible();
+    await openDetailMenu(page);
+    await expect(overflowAction(page, 'Change cover')).toBeVisible();
+    await page.keyboard.press('Escape');
     await waitForPingQuiet(page);
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+    await openDetailMenu(page);
+    await expect(overflowAction(page, 'Change cover')).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
     const reloadedCover = page.locator(`img[alt="${TITLE}"]`).first();
     await expect(reloadedCover).toHaveAttribute('src', /^blob:/);
     await expect(reloadedCover).toHaveAttribute(
       'data-cover-url',
       'https://uploads.mangadex.org/covers/custom.jpg',
     );
-    await page.getByRole('button', { name: 'Change cover' }).click();
+    await openDetailMenu(page);
+    await overflowAction(page, 'Change cover').click();
     await page.getByRole('button', { name: 'Reset to provider cover' }).click();
-    await expect(page.getByRole('button', { name: 'Custom cover' })).toBeVisible();
+    await openDetailMenu(page);
+    await expect(overflowAction(page, 'Custom cover')).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // Shortcuts carry the context the destination pages need.
-    await page.getByRole('button', { name: 'Migrate' }).click();
+    await openDetailMenu(page);
+    await overflowAction(page, 'Migrate').click();
     await expect(page).toHaveURL(/\/advanced\/migration\?/, { timeout: 20_000 });
     const migrationUrl = new URL(page.url());
     expect(migrationUrl.searchParams.get('ids')).toBe(JSON.stringify([MANGADEX_APP_MANGA_ID]));
@@ -111,12 +148,14 @@ for (const width of [390, 1440]) {
 
     await page.goto(MANGA_PATH);
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Provider settings' }).click();
+    await openDetailMenu(page);
+    await overflowAction(page, 'Provider settings').click();
     await expect(page).toHaveURL(/\/extensions\/mangadex/);
 
     await page.goto(MANGA_PATH);
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Reader settings' }).click();
+    await openDetailMenu(page);
+    await overflowAction(page, 'Reader settings').click();
     await expect(page).toHaveURL(new RegExp(`/settings/reader\\?title=${MANGADEX_APP_MANGA_ID}`));
     await expect(page.getByRole('button', { name: 'Reset title settings' })).toBeVisible();
 

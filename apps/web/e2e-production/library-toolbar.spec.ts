@@ -145,7 +145,7 @@ test('Given a populated library, When the content column is narrow, Then the too
   const addToLibrary = page.getByRole('button', { name: 'Add to library' });
   await expect(addToLibrary).toBeVisible({ timeout: 30_000 });
   await addToLibrary.click();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await expect(page.getByText('In library', { exact: true })).toBeVisible();
   await waitForPingQuiet(page);
 
   await page.goto('/library');
@@ -266,7 +266,7 @@ test('Given a library card, When hovered, Then it never lifts or shifts', async 
 }) => {
   await page.goto(MANGA_PATH);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await expect(page.getByText('In library', { exact: true })).toBeVisible();
   await waitForPingQuiet(page);
 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -300,7 +300,7 @@ test('Given full glass and reading progress, When the library renders, Then the 
 
   await page.goto(MANGA_PATH);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await expect(page.getByText('In library', { exact: true })).toBeVisible();
   await waitForPingQuiet(page);
 
   await page.goto(MANGA_PATH);

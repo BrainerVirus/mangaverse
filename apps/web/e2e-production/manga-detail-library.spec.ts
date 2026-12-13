@@ -1,6 +1,18 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { test, waitForPingQuiet } from './helpers.js';
+
+/** Remove now lives in the hero overflow menu (proposal §3.5) — a menu on a fine pointer,
+ * a bottom sheet of rows on a coarse/phone one. Both presentations share the row marker. */
+async function openDetailMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+}
+
+function overflowAction(page: Page, name: string) {
+  return page
+    .getByRole('menuitem', { name, exact: true })
+    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
+}
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -21,13 +33,17 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
 
   await page.getByRole('button', { name: 'Add to library' }).click();
   await expect(page.getByText('In library')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await openDetailMenu(page);
+  await expect(overflowAction(page, 'Remove from library')).toBeVisible();
+  await page.keyboard.press('Escape');
   await waitForPingQuiet(page);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('In library')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await openDetailMenu(page);
+  await expect(overflowAction(page, 'Remove from library')).toBeVisible();
+  await page.keyboard.press('Escape');
 
   const favorite = page.getByRole('button', { name: 'Favorite', exact: true });
   await favorite.click();
@@ -55,20 +71,23 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
   ).toBeVisible({ timeout: 20_000 });
 
   await page.goto(MANGA_PATH);
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+  await openDetailMenu(page);
+  await expect(overflowAction(page, 'Remove from library')).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Favorited', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
 
-  await page.getByRole('button', { name: 'Remove from library' }).click();
+  await openDetailMenu(page);
+  await overflowAction(page, 'Remove from library').click();
   await expect(page.getByText(`Remove “${TITLE}” from your library?`)).toBeVisible();
   await page.getByRole('button', { name: 'Keep in library' }).click();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await expect(page.getByText('In library', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Remove from library' }).click();
+  await openDetailMenu(page);
+  await overflowAction(page, 'Remove from library').click();
   await page.getByRole('button', { name: 'Remove title' }).click();
   await expect(page.getByRole('button', { name: 'Add to library' })).toBeVisible();
   await waitForPingQuiet(page);
