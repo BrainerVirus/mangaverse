@@ -243,15 +243,16 @@ const LANGUAGE_CODES = [
   'mn',
 ] as const;
 
+const LANGUAGE_NAMES =
+  typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames(['en'], { type: 'language' })
+    : undefined;
+
 function buildLanguageOptions(): readonly ComboboxOption[] {
-  const names =
-    typeof Intl.DisplayNames === 'function'
-      ? new Intl.DisplayNames(['en'], { type: 'language' })
-      : undefined;
   return LANGUAGE_CODES.map((code) => ({
     value: code,
     // Every code above is a well-formed BCP 47 tag, the only input DisplayNames refuses.
-    label: names?.of(code) ?? code,
+    label: LANGUAGE_NAMES?.of(code) ?? code,
     keywords: [code],
     meta: code,
   }));
@@ -1474,6 +1475,103 @@ function ProviderErrorNotice({
   );
 }
 
+/** The copy-outcome line of the provider-unavailable card. */
+function CopyOutcome({ status }: { readonly status: 'idle' | 'copied' | 'failed' }) {
+  if (status === 'copied') return <output>Copied</output>;
+  if (status === 'failed') return <output>Couldn’t copy</output>;
+  return null;
+}
+
+/** Retry, Copy details and the check-connection slot for a single failed provider. */
+function SoleFailureActions({
+  soleFailure,
+  details,
+  copyStatus,
+  onCopy,
+  onRetryProvider,
+  onCopyDetails,
+  renderCheckConnection,
+}: {
+  readonly soleFailure: SearchProviderStatus | undefined;
+  readonly details: string;
+  readonly copyStatus: 'idle' | 'copied' | 'failed';
+  readonly onCopy: (text: string) => void;
+  readonly onRetryProvider: ((providerId: string) => void) | undefined;
+  readonly onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  readonly renderCheckConnection:
+    | ((providerId: string, providerName: string) => ReactNode)
+    | undefined;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {onRetryProvider !== undefined && soleFailure !== undefined ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onRetryProvider(soleFailure.providerId)}
+        >
+          Retry
+        </Button>
+      ) : null}
+      {onCopyDetails !== undefined && details.length > 0 ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => onCopy(details)}>
+          Copy details
+        </Button>
+      ) : null}
+      {/* One failed provider keeps its check beside Retry, the way a Discover row does. */}
+      {renderCheckConnection !== undefined && soleFailure !== undefined
+        ? renderCheckConnection(soleFailure.providerId, soleFailure.label)
+        : null}
+      <CopyOutcome status={copyStatus} />
+    </div>
+  );
+}
+
+/** The per-provider Retry and check-connection rows below the multi-failure card. */
+function MultiFailureActions({
+  failedStatuses,
+  soleFailure,
+  onRetryProvider,
+  renderCheckConnection,
+}: {
+  readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly soleFailure: SearchProviderStatus | undefined;
+  readonly onRetryProvider: ((providerId: string) => void) | undefined;
+  readonly renderCheckConnection:
+    | ((providerId: string, providerName: string) => ReactNode)
+    | undefined;
+}) {
+  return (
+    <>
+      {failedStatuses.length > 1 && onRetryProvider !== undefined ? (
+        <div className="mt-2 flex flex-wrap justify-start gap-2">
+          {failedStatuses.map((status_) => (
+            <Button
+              key={status_.providerId}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onRetryProvider(status_.providerId)}
+            >
+              Retry {status_.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {renderCheckConnection !== undefined && soleFailure === undefined ? (
+        <div className="mt-2 flex flex-wrap justify-start gap-2">
+          {failedStatuses.map((status_) => (
+            <div key={status_.providerId}>
+              {renderCheckConnection(status_.providerId, status_.label)}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function ProviderUnavailable({
   failedStatuses,
   providerSummary,
@@ -1487,7 +1585,6 @@ function ProviderUnavailable({
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
-  const retry = (providerId: string) => () => onRetryProvider?.(providerId);
   const soleFailure = failedStatuses.length === 1 ? failedStatuses[0] : undefined;
   const { status, copy } = useCopyDetails(onCopyDetails);
   const details = copyDetailsOf(failedStatuses);
@@ -1505,54 +1602,22 @@ function ProviderUnavailable({
               : `Local results found no match and ${failedStatuses.length} providers failed.`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {onRetryProvider !== undefined && soleFailure !== undefined ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={retry(soleFailure.providerId)}
-            >
-              Retry
-            </Button>
-          ) : null}
-          {onCopyDetails !== undefined && details.length > 0 ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => copy(details)}>
-              Copy details
-            </Button>
-          ) : null}
-          {/* One failed provider keeps its check beside Retry, the way a Discover row does. */}
-          {renderCheckConnection !== undefined && soleFailure !== undefined
-            ? renderCheckConnection(soleFailure.providerId, soleFailure.label)
-            : null}
-          {status === 'copied' ? <output>Copied</output> : null}
-          {status === 'failed' ? <output>Couldn’t copy</output> : null}
-        </div>
+        <SoleFailureActions
+          soleFailure={soleFailure}
+          details={details}
+          copyStatus={status}
+          onCopy={copy}
+          onRetryProvider={onRetryProvider}
+          onCopyDetails={onCopyDetails}
+          renderCheckConnection={renderCheckConnection}
+        />
       </ListRow>
-      {failedStatuses.length > 1 && onRetryProvider !== undefined ? (
-        <div className="mt-2 flex flex-wrap justify-start gap-2">
-          {failedStatuses.map((status_) => (
-            <Button
-              key={status_.providerId}
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={retry(status_.providerId)}
-            >
-              Retry {status_.label}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {renderCheckConnection !== undefined && soleFailure === undefined ? (
-        <div className="mt-2 flex flex-wrap justify-start gap-2">
-          {failedStatuses.map((status_) => (
-            <div key={status_.providerId}>
-              {renderCheckConnection(status_.providerId, status_.label)}
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <MultiFailureActions
+        failedStatuses={failedStatuses}
+        soleFailure={soleFailure}
+        onRetryProvider={onRetryProvider}
+        renderCheckConnection={renderCheckConnection}
+      />
     </div>
   );
 }
