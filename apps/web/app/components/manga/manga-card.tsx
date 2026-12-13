@@ -493,7 +493,6 @@ export function MangaCard({
   menuItems = DEFAULT_ACTIONS,
   showOverflow = true,
   libraryItem = false,
-  pressButtonProps,
   onShiftClick,
 }: MangaCardProps) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
