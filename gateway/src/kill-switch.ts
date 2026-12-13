@@ -32,6 +32,8 @@ export interface KillSwitchEnv {
 export interface KillSwitchState {
   readonly disabledHosts: readonly string[];
   readonly disabledUsers: readonly string[];
+  /** `sub:sid` pairs (lowercased): the emergency per-session kill (S5). */
+  readonly disabledSessions: readonly string[];
 }
 
 export interface KillSwitch {
@@ -41,6 +43,8 @@ export interface KillSwitch {
   isHostDisabled(state: KillSwitchState, host: string): boolean;
   /** Whether `userId` is disabled exactly. */
   isUserDisabled(state: KillSwitchState, userId: string): boolean;
+  /** Whether the `(userId, sessionId)` pair is disabled exactly. */
+  isSessionDisabled(state: KillSwitchState, userId: string, sessionId: string | undefined): boolean;
 }
 
 function parseList(raw: string | null): readonly string[] {
@@ -73,7 +77,7 @@ export function createKillSwitch(
   env: KillSwitchEnv,
   now: () => number = () => Date.now(),
 ): KillSwitch {
-  let lastGood: KillSwitchState = { disabledHosts: [], disabledUsers: [] };
+  let lastGood: KillSwitchState = { disabledHosts: [], disabledUsers: [], disabledSessions: [] };
   /** When `lastGood` was last read successfully; a failed read never refreshes it. */
   let readAt: number | null = null;
   let readInflight: Promise<KillSwitchState> | null = null;
@@ -83,11 +87,16 @@ export function createKillSwitch(
     if (kv === undefined) return lastGood;
     const startedAt = now();
     try {
-      const [hosts, users] = await Promise.all([
+      const [hosts, users, sessions] = await Promise.all([
         kv.get('disabled-hosts'),
         kv.get('disabled-users'),
+        kv.get('disabled-sessions'),
       ]);
-      lastGood = { disabledHosts: parseList(hosts), disabledUsers: parseList(users) };
+      lastGood = {
+        disabledHosts: parseList(hosts),
+        disabledUsers: parseList(users),
+        disabledSessions: parseList(sessions),
+      };
       readAt = startedAt;
     } catch {
       // Keep the previous snapshot; never invalidate an applied takedown. The next
@@ -112,6 +121,12 @@ export function createKillSwitch(
     },
     isUserDisabled(state, userId) {
       return state.disabledUsers.includes(userId.trim().toLowerCase());
+    },
+    isSessionDisabled(state, userId, sessionId) {
+      if (sessionId === undefined || sessionId.length === 0) return false;
+      return state.disabledSessions.includes(
+        `${userId.trim().toLowerCase()}:${sessionId.trim().toLowerCase()}`,
+      );
     },
   };
 }

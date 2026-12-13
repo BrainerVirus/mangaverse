@@ -32,10 +32,41 @@ export interface SupabaseAuthConfig {
   readonly now?: () => number;
 }
 
+const SESSION_ID_FORMAT = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+/**
+ * The verified `session_id` claim of an access token, decoded locally.
+ *
+ * This is a routing hint only: the signature is verified by Supabase/PostgREST
+ * and by the gateway, and every authorization decision re-derives the claim
+ * server-side from the verified JWT. It is never a credential and never a
+ * substitute for one. Absent on tokens from issuers that do not carry the
+ * claim (and on the fake tokens in unit tests): callers must then not claim
+ * per-session behavior — the server's cutover flag decides the rest.
+ */
+export function decodeSessionId(accessToken: string): string | undefined {
+  const segments = accessToken.split('.');
+  if (segments.length !== 3) return undefined;
+  const payload = segments[1];
+  // The alphabet and length checks keep `atob` from ever rejecting its input
+  // (the same discipline as `@app/shared`'s JWT redaction), so no try/catch is
+  // needed; the claim is then extracted textually, never parsed unguarded.
+  if (payload === undefined || !/^[A-Za-z0-9_-]+={0,2}$/.test(payload)) return undefined;
+  const base64 = payload.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (base64.length % 4 === 1) return undefined;
+  const decoded = atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
+  if (!decoded.startsWith('{')) return undefined;
+  const match = /"(?:session_id|sid)"\s*:\s*"([A-Za-z0-9][A-Za-z0-9._:-]{0,127})"/.exec(decoded);
+  const candidate = match?.[1];
+  return candidate !== undefined && SESSION_ID_FORMAT.test(candidate) ? candidate : undefined;
+}
+
 /** What this device keeps for one signed-in account. */
 export interface SyncAuthSession {
   /** Non-secret handle. Never used as a bearer or refresh credential. */
   readonly slot?: string;
+  /** Verified-claim session id decoded from the access token; see `decodeSessionId`. */
+  readonly sessionId?: string;
   readonly userId: string;
   readonly email: string;
   readonly accessToken: string;
@@ -155,6 +186,7 @@ function parseTokenBody(
   if (!isRecord(user) || typeof user.id !== 'string') return undefined;
   const now = (config.now ?? Date.now)();
   const userEmail = typeof user.email === 'string' ? user.email : email;
+  const sessionId = decodeSessionId(accessToken) ?? previous?.sessionId;
   return {
     userId: user.id,
     email: userEmail,
@@ -162,6 +194,7 @@ function parseTokenBody(
     refreshToken,
     expiresAt: now + expiresIn * 1000,
     uploadLocalData: previous?.uploadLocalData ?? false,
+    ...(sessionId === undefined ? {} : { sessionId }),
   };
 }
 
@@ -198,6 +231,64 @@ export async function readAccountGeneration(
   const first = body[0];
   if (!isRecord(first) || typeof first.generation !== 'number') return undefined;
   return first.generation;
+}
+
+export type SessionAccessRead =
+  | { readonly kind: 'ok'; readonly status: string; readonly required: boolean }
+  | { readonly kind: 'unavailable' };
+
+/**
+ * Reads the caller's own session-access state from `sync.session_state()`.
+ *
+ * A `revoked` answer is definitive and must refuse the token it was read with.
+ * Everything else that goes wrong — transport failure, non-2xx, a malformed
+ * body — is `unavailable`, and callers must fail closed on it (never issue or
+ * use the token, never sign the user out for a transient outage).
+ */
+export async function readSessionAccessState(
+  config: SupabaseAuthConfig,
+  accessToken: string,
+): Promise<SessionAccessRead> {
+  const fetchImpl = config.fetchImpl ?? fetch;
+  const response = await fetchImpl(joinUrl(config.url, '/rest/v1/rpc/session_state'), {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    method: 'POST',
+    headers: authHeaders(accessToken, config.anonKey),
+    body: '{}',
+  }).catch(() => undefined);
+  if (response === undefined || !response.ok) return { kind: 'unavailable' };
+  const body = await readJson(response);
+  if (!isRecord(body) || typeof body.status !== 'string' || body.status.length === 0) {
+    return { kind: 'unavailable' };
+  }
+  return { kind: 'ok', status: body.status, required: body.required === true };
+}
+
+/**
+ * The S5 gate applied to a freshly issued token: revoked refuses as an expired
+ * session (sign in again — a fresh OTP gets a new session id), an unreadable
+ * state refuses as a retryable server error. Tokens with no session claim are
+ * the registration-phase compatibility case and pass here; the server refuses
+ * them once its cutover flag requires registration.
+ */
+async function sessionGate(
+  config: SupabaseAuthConfig,
+  session: SyncAuthSession,
+): Promise<AuthFailure | undefined> {
+  if (session.sessionId === undefined) return undefined;
+  const state = await readSessionAccessState(config, session.accessToken);
+  if (state.kind === 'unavailable') {
+    return failure(
+      'server-error',
+      'Could not verify this sync session. Check your connection and try again.',
+    );
+  }
+  if (state.status === 'revoked') {
+    return failure('session-expired', 'This sync session was revoked. Sign in again.');
+  }
+  return undefined;
 }
 
 /**
@@ -286,6 +377,10 @@ export async function verifySignInCode(
     return failure('server-error', 'The sync service returned an unexpected sign-in response.');
   }
 
+  // The gate runs first: the marker read is itself session-gated, so a revoked
+  // session would otherwise surface as the misleading not-provisioned answer.
+  const refused = await sessionGate(config, session);
+  if (refused !== undefined) return refused;
   const generation = await readAccountGeneration(config, session.accessToken);
   if (generation === undefined) {
     return failure(
@@ -321,6 +416,12 @@ export async function refreshAuthSession(
   if (refreshed === undefined || (session.userId !== '' && refreshed.userId !== session.userId)) {
     return failure('server-error', 'The sync service returned an unexpected token response.');
   }
+  // The broker (web) and the desktop vault both refresh through here, so this
+  // is the single seam that refuses a refreshed token for a revoked session:
+  // `session-expired` signs the device out, anything unverifiable stays a
+  // retryable server error and the fresh token is not handed out.
+  const refused = await sessionGate(config, refreshed);
+  if (refused !== undefined) return refused;
   return { ok: true, value: refreshed };
 }
 

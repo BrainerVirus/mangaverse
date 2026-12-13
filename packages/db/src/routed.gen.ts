@@ -202,6 +202,7 @@ export const listRecentlyReadLibraryEntries = route(
 );
 export const listSavedSearches = route('listSavedSearches', procedures.listSavedSearches);
 export const listSearchHistory = route('listSearchHistory', procedures.listSearchHistory);
+export const listSyncSessions = route('listSyncSessions', procedures.listSyncSessions);
 export const listThemeDefinitions = route('listThemeDefinitions', procedures.listThemeDefinitions);
 export const markIdentityMerged = route('markIdentityMerged', procedures.markIdentityMerged);
 export const markPreviousChaptersCompleted = route(
@@ -250,6 +251,7 @@ export const removeLibraryEntriesFromCategories = route(
 export const removeLibraryEntry = route('removeLibraryEntry', procedures.removeLibraryEntry);
 export const removeLocalSyncData = route('removeLocalSyncData', procedures.removeLocalSyncData);
 export const removeSavedSearch = route('removeSavedSearch', procedures.removeSavedSearch);
+export const renameSyncSession = route('renameSyncSession', procedures.renameSyncSession);
 export const reorderLibraryCategories = route(
   'reorderLibraryCategories',
   procedures.reorderLibraryCategories,
@@ -265,6 +267,10 @@ export const resetTitleReaderSettings = route(
 export const restoreSyncAfterGenerationStop = route(
   'restoreSyncAfterGenerationStop',
   procedures.restoreSyncAfterGenerationStop,
+);
+export const revokeSyncSessionByRef = route(
+  'revokeSyncSessionByRef',
+  procedures.revokeSyncSessionByRef,
 );
 export const rewriteCacheBlobKeys = route('rewriteCacheBlobKeys', procedures.rewriteCacheBlobKeys);
 export const rollbackProviderMigration = route(
@@ -470,6 +476,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listRecentlyReadLibraryEntries',
   'listSavedSearches',
   'listSearchHistory',
+  'listSyncSessions',
   'listThemeDefinitions',
   'markIdentityMerged',
   'markPreviousChaptersCompleted',
@@ -488,10 +495,12 @@ export const ROUTED_PROCEDURE_NAMES = [
   'removeLibraryEntry',
   'removeLocalSyncData',
   'removeSavedSearch',
+  'renameSyncSession',
   'reorderLibraryCategories',
   'requestSyncSignInCode',
   'resetTitleReaderSettings',
   'restoreSyncAfterGenerationStop',
+  'revokeSyncSessionByRef',
   'rewriteCacheBlobKeys',
   'rollbackProviderMigration',
   'runSyncPass',

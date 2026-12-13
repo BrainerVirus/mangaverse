@@ -34,12 +34,14 @@ export async function mintToken(keys, options = {}) {
   const header = { alg: options.alg ?? "ES256", kid: options.kid ?? KID, typ: "JWT" };
   const payload = {
     sub: options.sub ?? USER_ID,
+    session_id: options.session_id ?? options.sid ?? "sess-test-0001",
     role: "authenticated",
     aud: options.aud ?? "authenticated",
     iss: options.iss ?? `${SUPABASE}/auth/v1`,
     iat: options.iat ?? nowSeconds,
     exp: options.exp ?? nowSeconds + 3600,
   };
+  if (options.noSessionId === true) delete payload.session_id;
   const encodedHeader = base64Url(new TextEncoder().encode(JSON.stringify(header)));
   const encodedPayload = base64Url(new TextEncoder().encode(JSON.stringify(payload)));
   const signingInput = `${encodedHeader}.${encodedPayload}`;
@@ -58,6 +60,20 @@ export function createFakeFetch(options) {
     calls.push({ url, method: init?.method ?? "GET", headers: new Headers(init?.headers) });
     if (url === `${SUPABASE}/auth/v1/.well-known/jwks.json`) {
       return new Response(JSON.stringify({ keys: options.jwks }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.startsWith(`${SUPABASE}/rest/v1/rpc/session_state`)) {
+      if (options.sessionState === "unreachable") throw new TypeError("fetch failed");
+      if (typeof options.sessionState === "number") {
+        return new Response(JSON.stringify({ message: "error" }), {
+          status: options.sessionState,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      const status = typeof options.sessionState === "string" ? options.sessionState : "active";
+      return new Response(JSON.stringify({ status, required: options.sessionRequired ?? false }), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
@@ -103,11 +119,14 @@ export function createClock(start = 1_780_000_000_000) {
 export async function createHarness(options) {
   const keys = await createKeys(options.kid ?? KID);
   const clock = options.clock ?? createClock();
-  const fake = createFakeFetch({
+  const fakeOptions = {
     jwks: keys.jwks,
     invited: options.invited,
+    sessionState: options.sessionState,
+    sessionRequired: options.sessionRequired,
     handler: options.handler,
-  });
+  };
+  const fake = createFakeFetch(fakeOptions);
   const logs = [];
   const gateway = createGateway(
     {
@@ -126,7 +145,7 @@ export async function createHarness(options) {
   const baseExp = Math.floor(clock.now() / 1000) + 3600;
   const token = await mintToken(keys, { sub: USER_ID, exp: baseExp });
   const otherToken = await mintToken(keys, { sub: OTHER_USER_ID, exp: baseExp });
-  return { gateway, keys, clock, fake, calls: fake.calls, logs, token, otherToken };
+  return { gateway, keys, clock, fake, fakeOptions, calls: fake.calls, logs, token, otherToken };
 }
 
 export function targetRequest(target, token, init = {}) {

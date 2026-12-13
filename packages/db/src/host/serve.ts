@@ -189,6 +189,9 @@ export function createDataHost(options: {
             'runSyncPass',
             'deleteSyncData',
             'restoreSyncAfterGenerationStop',
+            'listSyncSessions',
+            'revokeSyncSessionByRef',
+            'renameSyncSession',
           ].includes(request.method)
         ) {
           request.args[0] = null;

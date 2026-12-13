@@ -569,8 +569,9 @@ test("community recipe hosts are refused without an upstream request", async () 
 // Edge-case hunt (#500): free-tier quotas and failure diagnostics.
 
 test("the kill switch reads KV at most once per cache window, not on every request", async () => {
-  // Free KV allows 100,000 reads a day; two reads per request would spend it at
-  // 50,000 requests, half the Workers allowance the daily budget is sized for.
+  // Free KV allows 100,000 reads a day; three reads (hosts, users, sessions)
+  // per request would spend it at ~33,000 requests, a third of the Workers
+  // allowance the daily budget is sized for — hence once per window.
   let reads = 0;
   const kv = {
     async get() {
@@ -585,10 +586,10 @@ test("the kill switch reads KV at most once per cache window, not on every reque
       200,
     );
   }
-  assert.equal(reads, 2);
+  assert.equal(reads, 3);
   harness.clock.advance(31_000);
   await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
-  assert.equal(reads, 4);
+  assert.equal(reads, 6);
 });
 
 test("a takedown written to KV applies within the cache window", async () => {

@@ -456,7 +456,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     const userId = authOutcome.userId;
 
     const killState = await killSwitch.read();
-    if (killSwitch.isUserDisabled(killState, userId)) {
+    if (
+      killSwitch.isUserDisabled(killState, userId) ||
+      killSwitch.isSessionDisabled(killState, userId, authOutcome.sessionId)
+    ) {
       return json({ error: 'not_available' }, 404, cors);
     }
 

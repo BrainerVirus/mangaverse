@@ -74,6 +74,13 @@ stop, not this client's rate. Per-user/per-host limits use 429.
    deletion; for an immediate cut, list the user in `disabled-users` (item 4)
    before deleting it. Measured on the local stack by
    `scripts/sync/offboarding.mjs` (part of `pnpm test:sync`).
+   **Revoked sessions (S5)**: admission is also checked against
+   `sync.session_state()` for the token's `(sub, session_id)` pair. The cache key is
+   `(issuer, sub, sid)`, never the user alone: a positive entry lasts at most 30 s,
+   a denial (revoked / not invited / unregistered after the server cutover) only 5 s,
+   so revoking one session refuses it at the gateway within those bounds while the
+   account's other sessions keep working. A verifier outage or malformed answer is
+   `503 auth_unavailable` — never fail-open. `403 session_revoked` is the refusal.
 4. **Disabled users**: a banned account keeps a validly signed token until it
    expires; the anon key cannot read the admin API. The owner therefore revokes
    within about 90 s with the KV `disabled-users` list (below), and a token stops
@@ -168,6 +175,7 @@ isolate; free KV allows 100,000 reads a day):
 | ---------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `disabled-hosts` | JSON array (or newline list) of hosts/wildcards, e.g. `["api.mangadex.org","*.mangadex.network"]` | `404 not_available`, no outbound request |
 | `disabled-users` | JSON array of Supabase user ids (`sub`)                                                           | `404 not_available` for that session     |
+| `disabled-sessions` | JSON array of `sub:session_id` pairs (the S5 emergency per-session kill)                       | `404 not_available` for that session only |
 
 A KV read failure keeps the last good snapshot, so an applied takedown is never
 invalidated by a transient KV error; a cold isolate with no successful read yet

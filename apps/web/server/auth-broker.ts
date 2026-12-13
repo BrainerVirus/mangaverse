@@ -93,6 +93,10 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
   const logout = url.pathname === '/api/auth/logout';
   if (!logout && url.pathname !== '/api/auth/refresh') return reply(null, 404);
   if (!token || (marker && !logout)) return reply(denied);
+  // S5: `refreshAuthSession` refuses a refreshed token whose session the
+  // server reports revoked (`session-expired`, cleared below) and refuses
+  // fail-closed as a retryable server error when the state cannot be read —
+  // the broker never issues an unverified access token.
   const fresh = await refreshAuthSession(config, {
     userId: '',
     email: '',

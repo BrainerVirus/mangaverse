@@ -74,6 +74,32 @@ export async function removeLocalSyncData(db: AppDrizzleDb) {
   await operations.removeLocalSyncData(db);
 }
 
+export async function listSyncSessions(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now?: number,
+) {
+  return operations.listSyncSessions(db, config, now);
+}
+
+export async function revokeSyncSessionByRef(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  sessionRef: string,
+  now?: number,
+) {
+  return operations.revokeSyncSessionByRef(db, config, sessionRef, now);
+}
+
+export async function renameSyncSession(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  label: string,
+  now?: number,
+) {
+  return operations.renameSyncSession(db, config, label, now);
+}
+
 export async function restoreSyncAfterGenerationStop(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,

@@ -12,11 +12,22 @@ import {
   getOrCreateDeviceId,
   readAuthSession,
   readKnownAccount,
+  readSessionLabel,
   persistSession,
   sessionStore,
   writeKnownAccount,
+  writeSessionLabel,
 } from './account.js';
 import { requestSignInCode, verifySignInCode, type SyncAuthSession } from './auth.js';
+import {
+  detectSyncPlatform,
+  listSyncSessions as listRemoteSyncSessions,
+  registerSyncSession,
+  revokeSyncSession as revokeRemoteSyncSession,
+  sanitizeSessionLabel,
+  type SyncSessionInfo,
+} from './session-access.js';
+
 import { createSyncEngine } from './engine.js';
 import {
   authConfig,
@@ -239,6 +250,51 @@ async function expireSession(db: AppDrizzleDb): Promise<SyncRunOutcome> {
   };
 }
 
+/** Session-access heartbeat cadence: sign-in, successful sync, stale foreground. */
+const SESSION_HEARTBEAT_MS = 15 * 60_000;
+const sessionHeartbeats = new WeakMap<AppDrizzleDb, number>();
+
+type SessionRegistration =
+  | { readonly kind: 'skipped' }
+  | { readonly kind: 'registered' }
+  | { readonly kind: 'revoked' }
+  | { readonly kind: 'failed'; readonly message: string };
+
+/**
+ * Registers/heartbeats this install's session with the server (S5). Skipped
+ * entirely when the token carries no session claim — the registration-phase
+ * compatibility case; the server refuses such tokens once its cutover flag
+ * requires registration, and no client id is ever substituted. A revoked
+ * answer ends the local session; any other failure fails the pass closed
+ * rather than syncing under an unverified session.
+ */
+async function ensureSessionRegistered(
+  db: AppDrizzleDb,
+  service: SyncServiceConfig,
+  auth: SyncAuthSession,
+  session: SyncSession,
+  now: number,
+  force: boolean,
+): Promise<SessionRegistration> {
+  if (auth.sessionId === undefined) return { kind: 'skipped' };
+  const last = sessionHeartbeats.get(db);
+  if (!force && last !== undefined && now - last < SESSION_HEARTBEAT_MS) {
+    return { kind: 'skipped' };
+  }
+  const result = await registerSyncSession(authConfig(service), auth.accessToken, {
+    deviceId: session.deviceId,
+    label: readSessionLabel(db) ?? null,
+    platform: detectSyncPlatform(),
+  });
+  if (readAuthSession(db) !== auth) return { kind: 'failed', message: 'The sync session changed.' };
+  if (result.ok) {
+    sessionHeartbeats.set(db, now);
+    return { kind: 'registered' };
+  }
+  if (result.code === 'session-expired') return { kind: 'revoked' };
+  return { kind: 'failed', message: result.message };
+}
+
 export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOverview {
   const auth = readAuthSession(db);
   const session = getSyncSession(db);
@@ -406,6 +462,13 @@ export async function runSyncPass(
     return { kind: 'failed', message: fresh.message };
   }
 
+  // Heartbeat on sign-in (first pass after completeSyncSignIn), on a stale
+  // foreground pass, and after a successful sync below. A revoked session
+  // signs out here; an unverifiable one fails the pass without touching data.
+  const registration = await ensureSessionRegistered(db, service, fresh.value, session, now, false);
+  if (registration.kind === 'revoked') return expireSession(db);
+  if (registration.kind === 'failed') return { kind: 'failed', message: registration.message };
+
   const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
     createSyncEngine({
       db,
@@ -426,6 +489,13 @@ export async function runSyncPass(
   const pending = countPendingOutbox(db, session.accountId);
   if (outcome.stopped !== undefined) return { kind: 'stopped', reason: outcome.stopped, pending };
   writeSyncState(db, session.accountId, { lastSyncedAt: new Date(now).toISOString() }, now);
+  // Successful-sync heartbeat. A transient failure here cannot unsync what
+  // just succeeded, so only a definitive revocation changes the outcome.
+  const current = readAuthSession(db);
+  if (current !== undefined) {
+    const heartbeat = await ensureSessionRegistered(db, service, current, session, now, true);
+    if (heartbeat.kind === 'revoked') return expireSession(db);
+  }
   return { kind: 'synced', pushed: outcome.pushed, pulled: outcome.pulled, pending };
 }
 
@@ -498,6 +568,105 @@ export async function removeLocalSyncData(db: AppDrizzleDb): Promise<void> {
  * Explicit recovery after another device deleted the account's sync data (generation
  * mismatch). Uploading again is the user's choice, never automatic (spec S9/lifecycle).
  */
+export type SyncSessionsResult =
+  | { readonly kind: 'ready'; readonly sessions: readonly SyncSessionInfo[] }
+  | { readonly kind: 'error'; readonly message: string };
+
+export type SyncSessionActionResult =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'error'; readonly message: string };
+
+/** A fresh, session-gated token for the device/session operations below. */
+async function freshForSessionOp(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now: number,
+): Promise<
+  | { readonly ok: true; readonly service: SyncServiceConfig; readonly auth: SyncAuthSession }
+  | { readonly ok: false; readonly message: string }
+> {
+  const service = effectiveConfig(config);
+  if (service === null) return { ok: false, message: 'Sync is not configured in this build.' };
+  const auth = readAuthSession(db);
+  if (auth === undefined) return { ok: false, message: 'Sign in first.' };
+  const fresh = await freshAuthSession(db, service, auth, now);
+  if (!fresh.ok) {
+    if (fresh.code === 'session-expired') await forgetSession(db);
+    return { ok: false, message: fresh.message };
+  }
+  return { ok: true, service, auth: fresh.value };
+}
+
+/** This account's sessions (bounded label/platform/last-seen/status only). */
+export async function listSyncSessions(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  now = Date.now(),
+): Promise<SyncSessionsResult> {
+  const fresh = await freshForSessionOp(db, config, now);
+  if (!fresh.ok) return { kind: 'error', message: fresh.message };
+  const result = await listRemoteSyncSessions(authConfig(fresh.service), fresh.auth.accessToken);
+  if (!result.ok) {
+    if (result.code === 'session-expired') await forgetSession(db);
+    return { kind: 'error', message: result.message };
+  }
+  return { kind: 'ready', sessions: result.value };
+}
+
+/**
+ * Revokes one session by opaque reference. Revoking this device's own session
+ * also forgets it locally; the library and outbox stay, as on sign-out.
+ */
+export async function revokeSyncSessionByRef(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  sessionRef: string,
+  now = Date.now(),
+): Promise<SyncSessionActionResult> {
+  const fresh = await freshForSessionOp(db, config, now);
+  if (!fresh.ok) return { kind: 'error', message: fresh.message };
+  const result = await revokeRemoteSyncSession(
+    authConfig(fresh.service),
+    fresh.auth.accessToken,
+    sessionRef,
+  );
+  if (!result.ok) {
+    if (result.code === 'session-expired') await forgetSession(db);
+    return { kind: 'error', message: result.message };
+  }
+  if (fresh.auth.sessionId !== undefined && fresh.auth.sessionId === sessionRef) {
+    await forgetSession(db);
+  }
+  return { kind: 'done' };
+}
+
+/** Renames this device's session label (stored locally, applied server-side). */
+export async function renameSyncSession(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  label: string,
+  now = Date.now(),
+): Promise<SyncSessionActionResult> {
+  const sanitized = sanitizeSessionLabel(label);
+  if (sanitized === undefined) return { kind: 'error', message: 'Enter a name for this device.' };
+  const fresh = await freshForSessionOp(db, config, now);
+  if (!fresh.ok) return { kind: 'error', message: fresh.message };
+  const session = getSyncSession(db);
+  if (session === undefined) return { kind: 'error', message: 'Sign in first.' };
+  const result = await registerSyncSession(authConfig(fresh.service), fresh.auth.accessToken, {
+    deviceId: session.deviceId,
+    label: sanitized,
+    platform: detectSyncPlatform(),
+  });
+  if (!result.ok) {
+    if (result.code === 'session-expired') await forgetSession(db);
+    return { kind: 'error', message: result.message };
+  }
+  writeSessionLabel(db, sanitized, now);
+  sessionHeartbeats.set(db, now);
+  return { kind: 'done' };
+}
+
 export async function restoreSyncAfterGenerationStop(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
