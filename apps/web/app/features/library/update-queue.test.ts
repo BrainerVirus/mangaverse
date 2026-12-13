@@ -9,12 +9,15 @@ import {
   removeLibraryEntry,
   upsertAppSetting,
   upsertChapterWithPages,
+  upsertMangaIdentity,
   type AppDrizzleDb,
   createSqlJsHarness,
 } from '@/data/testing';
 import {
   toChapterId,
   toChapterPageId,
+  toMangaId,
+  toProviderMappingId,
   type LibraryEntryId,
   type MangaId,
   type ProviderId,
@@ -427,5 +430,177 @@ describe('runLibraryUpdateQueue', () => {
 
     expect(starts).toHaveLength(2);
     expect((starts[1] ?? 0) - (starts[0] ?? 0)).toBeGreaterThanOrEqual(30);
+  });
+
+  it('reads malformed stored reports as no report instead of half-parsing them', async () => {
+    const { db } = await createSqlJsHarness();
+    const malformed: unknown[] = [
+      'junk',
+      { status: 'bogus', items: [] },
+      { status: 'done', items: 'nope' },
+      { status: 'done', items: ['nope'] },
+      {
+        status: 'done',
+        items: [{ entryId: 'e1', mangaId: 'm1', title: 'T', status: 'bogus' }],
+      },
+      {
+        status: 'done',
+        items: [{ entryId: 42, mangaId: 'm1', title: 'T', status: 'done' }],
+      },
+      {
+        status: 'done',
+        items: [{ entryId: 'e1', title: 'T', status: 'done' }],
+      },
+      {
+        status: 'done',
+        items: [{ entryId: 'e1', mangaId: 'm1', title: 42, status: 'done' }],
+      },
+    ];
+
+    for (const value of malformed) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential stored-value fixtures; each read is the assertion
+      await upsertAppSetting(db, LIBRARY_UPDATE_REPORT_KEY, value);
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential stored-value fixtures; each read is the assertion
+      expect(await readLibraryUpdateReport(db)).toBeUndefined();
+    }
+  });
+
+  it('normalizes a stored report: numeric fallbacks, optional fields dropped, stamps kept', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSetting(db, LIBRARY_UPDATE_REPORT_KEY, {
+      status: 'done',
+      startedAt: 42,
+      finishedAt: '2026-01-02T00:00:00.000Z',
+      items: [
+        {
+          entryId: 'entry-a',
+          mangaId: 'manga-a',
+          title: 'Alpha',
+          providerId: 42,
+          status: 'done',
+          newChapterCount: 'many',
+          updatedChapterCount: 2,
+          unreadCount: null,
+          reason: 42,
+        },
+      ],
+    });
+
+    const report = await readLibraryUpdateReport(db);
+
+    expect(report).toEqual({
+      status: 'done',
+      startedAt: '',
+      finishedAt: '2026-01-02T00:00:00.000Z',
+      items: [
+        {
+          entryId: 'entry-a',
+          mangaId: 'manga-a',
+          title: 'Alpha',
+          status: 'done',
+          newChapterCount: 0,
+          updatedChapterCount: 2,
+          unreadCount: 0,
+        },
+      ],
+    });
+  });
+
+  it('a rejecting resolver skips only that provider titles with its message', async () => {
+    const { db } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha Series', 'prov-a');
+    const beta = await addTitle(db, 'Beta Chronicles', 'prov-b');
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: async (providerId) => {
+        if (String(providerId) === 'prov-a') throw new Error('resolver exploded');
+        return { status: 'available', provider: provider(() => [chapter(1)]) };
+      },
+    });
+
+    const byEntry = new Map(report.items.map((item) => [item.entryId, item]));
+    expect(byEntry.get(alpha.entryId)).toMatchObject({
+      status: 'skipped',
+      providerId: 'prov-a',
+      reason: 'resolver exploded',
+    });
+    expect(byEntry.get(beta.entryId)).toMatchObject({ status: 'done' });
+  });
+
+  it('a title whose identity has no mappings is skipped without a provider call', async () => {
+    const { db } = await createSqlJsHarness();
+    const mangaId = toMangaId('manga-nomap');
+    await upsertMangaIdentity(db, {
+      id: mangaId,
+      canonicalTitle: 'No Mapping',
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerMappings: [],
+      defaultProviderMappingId: toProviderMappingId('mapping-gone'),
+      merged: false,
+    });
+    await addLibraryEntry(db, { mangaId, status: 'reading' });
+    const resolveProvider = vi.fn<LibraryUpdateProviderResolver>(async () => ({
+      status: 'unavailable',
+      reason: 'should not be called',
+    }));
+
+    const report = await runLibraryUpdateQueue(db, { resolveProvider });
+
+    expect(report.items[0]).toMatchObject({
+      mangaId,
+      status: 'skipped',
+      reason: 'No provider mapping for this title.',
+    });
+    expect(resolveProvider).not.toHaveBeenCalled();
+  });
+
+  it('a mapping removed mid-run fails that title without persisting its chapters', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Vanishing', 'prov-a');
+    const vanishing: LibraryUpdateProvider = {
+      listChapters: async () => {
+        // The mapping vanishes while the provider call is in flight; the
+        // chapter write that follows must refuse rather than resurrect it.
+        raw.run('DELETE FROM manga_provider_mappings WHERE id = ?', [title.mappingId]);
+        return [chapter(1)];
+      },
+    };
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': vanishing }),
+    });
+
+    expect(report.items[0]).toMatchObject({
+      entryId: title.entryId,
+      status: 'failed',
+      reason: 'Provider mapping not found.',
+    });
+    expect(await listChapterHeadersForMapping(db, title.mappingId)).toEqual([]);
+  });
+
+  it('aborting inside the provider call cancels the item instead of failing it', async () => {
+    const { db } = await createSqlJsHarness();
+    await addTitle(db, 'Aborty', 'prov-a');
+    const controller = new AbortController();
+    const aborting: LibraryUpdateProvider = {
+      listChapters: async () => {
+        controller.abort();
+        throw new Error('aborted boom');
+      },
+    };
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': aborting }),
+      signal: controller.signal,
+    });
+
+    expect(report.status).toBe('cancelled');
+    expect(report.items[0]).toMatchObject({ status: 'cancelled' });
+    expect(report.items[0]).not.toHaveProperty('reason');
   });
 });
