@@ -1,6 +1,6 @@
-import { devices, expect, test, type Page, type TestInfo } from '@playwright/test';
+import { devices, expect, type Page, type TestInfo } from '@playwright/test';
 
-import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn } from './helpers.js';
+import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn, test } from './helpers.js';
 
 test.use({
   viewport: async ({ viewport }, use, info) => {
@@ -242,6 +242,9 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
 }, testInfo) => {
   const email = E2E_ACCOUNT_EMAIL;
   const paths: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/auth/verify')) paths.push('/api/auth/verify');
+  });
   await page.route('**://supabase.e2e.test/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -256,17 +259,6 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
     if (path === '/auth/v1/otp') {
       expect(request.postDataJSON()).toMatchObject({ create_user: false });
       return route.fulfill({ headers, json: {} });
-    }
-    if (path === '/auth/v1/verify') {
-      return route.fulfill({
-        headers,
-        json: {
-          access_token: 'fixture-access',
-          refresh_token: 'fixture-refresh',
-          expires_in: 3600,
-          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email },
-        },
-      });
     }
     if (path === '/rest/v1/accounts') {
       return route.fulfill({ headers, json: [{ generation: 0 }] });
@@ -298,7 +290,8 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await page.getByRole('button', { name: /^App Content filters/ }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(paths).toContain('/auth/v1/otp');
-  expect(paths).toContain('/auth/v1/verify');
+  expect(paths).toContain('/api/auth/verify');
+  expect(paths).not.toContain('/auth/v1/verify');
   expect(paths).not.toContain('/auth/v1/signup');
   await sampleStartup(page);
   await expectReturningStartup(page, testInfo, false, 'rgb(255, 246, 229)');

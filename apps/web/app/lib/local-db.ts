@@ -17,6 +17,8 @@ import {
   resolveWasmAssetUrl,
 } from './local-db-bootstrap.js';
 import { createFlushCoordinator } from './local-db-flush.js';
+import { browserAuthStore } from './browser-data-host/auth-store.js';
+import { readSyncConfig } from '../features/sync/config.js';
 
 // Re-exported because the local-db tests and any interop fix live here historically.
 export { resolveInitSqlJs, resolveWasmAssetUrl };
@@ -62,7 +64,7 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
         const [
           SQL,
           migrations,
-          { openPersistentDatabase },
+          { openPersistentDatabase, configureSyncService },
           { createIndexedDbPersistedBytesStore },
           { createMergingSnapshotStore },
         ] = await Promise.all([
@@ -75,8 +77,10 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
 
         // Another tab's newer snapshot is merged with this tab's rows instead of replacing them.
         const store = createMergingSnapshotStore(createIndexedDbPersistedBytesStore(), SQL);
+        configureSyncService(readSyncConfig());
         fallbackStore = store;
         return openPersistentDatabase({
+          authStore: browserAuthStore(),
           sqlModule: SQL,
           store,
           // Coalesced snapshot writes after every mutation; unload is a fallback,
@@ -228,7 +232,8 @@ async function openDataHost(bridge: DataHostBridge): Promise<AppDrizzleDb | null
   let snapshot: Uint8Array | null = null;
   if (!status.value.open && !status.value.nativeExists) {
     const { createIndexedDbPersistedBytesStore } = await import('./persisted-bytes-idb.js');
-    snapshot = (await createIndexedDbPersistedBytesStore().read())?.bytes ?? null;
+    const { cleanBrowserSnapshot } = await import('@app/db/browser');
+    snapshot = await cleanBrowserSnapshot(createIndexedDbPersistedBytesStore(), loadSqlJs);
   }
 
   const { createRendererImportDeps, runRendererDataImport } =

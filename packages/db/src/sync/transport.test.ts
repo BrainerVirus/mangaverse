@@ -16,6 +16,15 @@ function respond(status: number, body: unknown): typeof fetch {
 }
 
 describe('Supabase sync transport', () => {
+  it('never forwards a server echo of credentials into diagnostics', async () => {
+    const transport = createSupabaseSyncTransport({
+      ...CONFIG,
+      fetchImpl: respond(401, { message: 'Bearer private-token' }),
+    });
+    await expect(transport.push({ records: [], generation: 0 })).rejects.toThrow(
+      'Request refused.',
+    );
+  });
   it('maps SG002 to a typed too-large error instead of a generation mismatch', async () => {
     const transport = createSupabaseSyncTransport({
       ...CONFIG,

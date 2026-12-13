@@ -511,11 +511,16 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   getSyncOverview: z.tuple([flag]),
   requestSyncSignInCode: z.tuple([syncServiceConfig, z.object({ email: text })]),
   beginSyncSignIn: z.tuple([syncServiceConfig, z.object({ email: text, code: text })]),
-  completeSyncSignIn: z.tuple([syncServiceConfig, syncSignInChoice, count.optional()]),
+  completeSyncSignIn: z.tuple([
+    syncServiceConfig,
+    syncSignInChoice,
+    count.optional(),
+    z.uuid().optional(),
+  ]),
   runSyncPass: z.tuple([syncServiceConfig, count.optional()]),
   deleteSyncData: z.tuple([syncServiceConfig, count.optional()]),
   readSyncGatewayAccess: z.tuple([syncServiceConfig, count.optional()]),
-  signOutSync: z.tuple([]),
+  signOutSync: z.tuple([z.strictObject({ previewId: z.uuid() }).optional()]),
   removeLocalSyncData: z.tuple([]),
   restoreSyncAfterGenerationStop: z.tuple([syncServiceConfig, count.optional()]),
 };

@@ -3,7 +3,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppError, err, ok } from '@app/shared';
-import { DataHostError } from '@app/db/browser';
+import { DataHostError, type PersistedBytesStore } from '@app/db/browser';
+import type * as DbBrowserModule from '@app/db/browser';
 
 const mocks = vi.hoisted(() => ({
   readSnapshot: vi.fn<() => Promise<unknown>>(),
@@ -16,6 +17,16 @@ vi.mock('../persisted-bytes-idb.js', () => ({
     clear: vi.fn<() => Promise<unknown>>(async () => undefined),
   }),
 }));
+
+// The legacy-auth scrub loads sql.js, whose WASM does not resolve under Vitest;
+// pass the snapshot through unchanged (scrubbing itself is covered in @app/db).
+vi.mock('@app/db/browser', async (importOriginal) => {
+  const actual = await importOriginal<typeof DbBrowserModule>();
+  return {
+    ...actual,
+    cleanBrowserSnapshot: async (store: PersistedBytesStore) => (await store.read())?.bytes ?? null,
+  };
+});
 
 import {
   BrowserDataHostError,

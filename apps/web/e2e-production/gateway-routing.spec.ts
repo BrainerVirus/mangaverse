@@ -10,8 +10,10 @@ import {
 
 import {
   clickContinue,
+  closeWithTimeout,
   currentPing,
   fixturesDir,
+  routeAuthBroker,
   test,
   TINY_JPEG,
   waitForPingQuiet,
@@ -140,10 +142,6 @@ interface GatewayCall {
   readonly method: string;
 }
 
-function bodyOf(route: Route): Record<string, unknown> {
-  return (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
-}
-
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({
     status,
@@ -160,6 +158,23 @@ async function fakeSupabase(
   expireRefreshes = 1,
 ): Promise<string[]> {
   const refreshes: string[] = [];
+  await routeAuthBroker(page.context(), async (url, init) => {
+    if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    if (String(url).includes('/auth/v1/token')) {
+      if (!/^e2e-refresh(?:-\d+)?$/.test(body.refresh_token))
+        return Response.json({}, { status: 400 });
+      refreshes.push(body.refresh_token);
+    }
+    const attempt = refreshes.length;
+    const suffix = attempt ? `-${attempt}` : '';
+    return Response.json({
+      access_token: `e2e-access${suffix}`,
+      refresh_token: `e2e-refresh${suffix}`,
+      expires_in: expiresImmediately && attempt <= expireRefreshes ? 0 : 3600,
+      user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: body.email ?? EMAIL },
+    });
+  });
   // Requests originate in the Worker when OPFS is active, not in the page.
   await page.context().route(
     (url) => url.hostname === SUPABASE_HOST,
@@ -169,33 +184,6 @@ async function fakeSupabase(
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
       if (url.pathname === '/auth/v1/otp') {
         return json(route, {});
-      }
-      if (url.pathname === '/auth/v1/verify') {
-        const body = bodyOf(route);
-        return json(route, {
-          access_token: 'e2e-access',
-          refresh_token: 'e2e-refresh',
-          expires_in: expiresImmediately ? 0 : 3600,
-          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: String(body.email) },
-        });
-      }
-      if (url.pathname === '/auth/v1/token') {
-        const { refresh_token } = bodyOf(route);
-        if (typeof refresh_token !== 'string' || !/^e2e-refresh(?:-\d+)?$/.test(refresh_token)) {
-          return json(route, {}, 400);
-        }
-        refreshes.push(refresh_token);
-        const attempt = refreshes.length;
-        return json(route, {
-          access_token: `e2e-access-${attempt}`,
-          refresh_token: `e2e-refresh-${attempt}`,
-          // The verify response triggers the normal sign-in sync refresh. Leave
-          // that stored session expired too, so the *next* refresh is owed by
-          // the gateway, not by application boot or the sign-in action. A flow
-          // that finishes setup after sign-in spends one more refresh there.
-          expires_in: expiresImmediately && attempt <= expireRefreshes ? 0 : 3600,
-          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
-        });
       }
       if (url.pathname === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
       if (url.pathname === '/rest/v1/rpc/push') {
@@ -504,7 +492,17 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       });
     }
     const page = await context.newPage();
-    return { browser, page };
+    // The restored settings view can paint before the boot refresh finishes.
+    // Keep the context alive while its broker route reads headers and cookies,
+    // but bound the drain and the close: a handler or browser that never
+    // settles must not stall the test (and the shard) forever. The drain
+    // normally finishes in milliseconds; the held-refresh scenario needs
+    // only its 6s route sleep.
+    const close = async () => {
+      await closeWithTimeout(context.unrouteAll({ behavior: 'wait' }), 15_000);
+      await closeWithTimeout(browser.close(), 15_000);
+    };
+    return { close, page };
   }
 
   /** Covers and images load; every MangaDex API request is refused direct (403). */
@@ -545,14 +543,17 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
-      await fakeSupabase(page);
+      const refreshes = await fakeSupabase(page);
       const gateway = await stubGateway(page);
       const direct = await refuseMangaDexDirect(page);
       await signIn(page);
       await finishOnboarding(page);
       await expectFallbackHost(page);
+      // The full navigation to /onboarding drops in-memory access. The
+      // restored IndexedDB host must rotate once before serving the gateway.
+      expect(refreshes).toEqual(['e2e-refresh']);
 
       await openDiscover(page);
       await expect(
@@ -572,10 +573,11 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
 
       const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
       expect(refused.length).toBeGreaterThan(0);
-      expect(refused.every((call) => call.authorization === 'Bearer e2e-access')).toBe(true);
+      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-1')).toBe(true);
+      expect(refreshes).toEqual(['e2e-refresh']);
       expect(gateway.some((call) => call.target?.includes('title=kuro'))).toBe(true);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -583,7 +585,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       const refreshes = await fakeSupabase(page, true);
       const gateway = await stubGateway(page);
@@ -629,7 +631,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       });
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -644,7 +646,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       const refreshes = await fakeSupabase(page);
       const gateway = await stubGateway(page);
@@ -668,6 +670,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await finishOnboarding(page);
       await expectFallbackHost(page);
 
+      expect(refreshes).toEqual(['e2e-refresh']);
       await openDiscover(page);
       const prompt = page.getByTestId('provider-sign-in-prompt');
       await expect(prompt).toBeVisible({ timeout: 30_000 });
@@ -685,15 +688,15 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       // One gateway attempt per refused target: no retry loop after the typed outcome.
       expect([...perTarget.values()].every((count) => count === 1)).toBe(true);
       expect(gateway.length).toBe(settled);
-      // The refused token was re-read, not refreshed in a loop.
-      expect(refreshes).toEqual([]);
+      // No further rotation after the setup navigation, even on refusal.
+      expect(refreshes).toEqual(['e2e-refresh']);
 
       // The session is kept: the outcome is surfaced, never a silent sign-out.
       await page.goto('/settings/app');
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -707,7 +710,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       // The sign-in refresh and the setup pass's refresh both answer an expired
       // token, so the gateway still owes the next refresh after setup finishes.
@@ -721,7 +724,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
 
       let held = 0;
       await page.route(
-        (url) => url.hostname === SUPABASE_HOST && url.pathname === '/auth/v1/token',
+        (url) => url.pathname === '/api/auth/refresh',
         async (route) => {
           held += 1;
           await new Promise((resolve) => setTimeout(resolve, 6_000));
@@ -730,7 +733,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       );
       await openDiscover(page);
       await expect.poll(() => held, { timeout: 10_000 }).toBeGreaterThan(0);
-      // The other tab's boot refresh is not held, so it rotates the session first.
+      // The other tab's boot refresh must queue behind the first tab.
       const tabB = await page.context().newPage();
       await tabB.goto('/library');
       await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
@@ -750,7 +753,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
         refused.every((call) => /^Bearer e2e-access-[34]$/.test(call.authorization ?? '')),
       ).toBe(true);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -758,7 +761,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       await fakeSupabase(page);
       const gateway = await stubGateway(page);
@@ -778,7 +781,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await page.waitForTimeout(2_000);
       expect(gateway).toHaveLength(0);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 });

@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test as base, type Locator, type Page, type Route } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Route,
+} from '@playwright/test';
+import { broker } from '../server/auth-broker.js';
 
 export const fixturesDir = fileURLToPath(
   new URL('../../../packages/extensions/src/mangadex/fixtures/', import.meta.url),
@@ -360,6 +368,9 @@ function signInJson(route: Route, body: unknown, status = 200) {
 
 /** Serves the app's own email-code sign-in plus the empty sync pass that follows it. */
 export async function mockSupabaseSignIn(page: Page): Promise<void> {
+  // Persistent profiles and manually created mobile contexts bypass the
+  // automatic fixture. Install the same broker before navigating either one.
+  await ensureAuthBroker(page.context());
   await page.route(
     (url) => url.hostname === SUPABASE_HOST,
     (route) => {
@@ -438,7 +449,165 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
   await waitForPingQuiet(page);
 }
 
+const routedContexts = new WeakSet<BrowserContext>();
+
+/**
+ * Settles a close/drain raced promise without letting its failure (or its
+ * never-settling) stall test teardown. A hung browser/context close must
+ * degrade to a leaked process the worker exit reaps, not a shard that burns
+ * its whole job budget with no result.
+ */
+export async function closeWithTimeout(
+  promise: Promise<unknown>,
+  timeoutMs = 10_000,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    promise.then(
+      () => {},
+      () => {},
+    ),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+const isTargetClosedError = (error: unknown): boolean =>
+  error instanceof Error && /target (page|closed)|has been closed/i.test(error.message);
+
+/** Real broker, synthetic upstream. Manually launched contexts need this too. */
+export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof fetch) {
+  // A manual context can start closing between protocol reads. Those reads
+  // then fail with target-closed errors, and the context reads as closed.
+  // Either way the intercepted request must still be settled (abort here):
+  // returning from the handler without fulfill/abort/fallback leaves
+  // Playwright's handled-promise pending forever, and every later
+  // `unrouteAll({ behavior: 'wait' })` drain hangs on that invocation.
+  // Live (non-teardown) errors still throw so the test fails on them.
+  const settleAborted = async (route: Route) => {
+    await route.abort('failed').catch(() => {});
+  };
+  const onTeardownError = async (route: Route, error: unknown): Promise<boolean> => {
+    if (!context.isClosed() && !isTargetClosedError(error)) return false;
+    await settleAborted(route);
+    return true;
+  };
+  await context.route('**/api/auth/*', async (route) => {
+    if (context.isClosed()) {
+      await settleAborted(route);
+      return;
+    }
+    const original = route.request();
+    let requestHeaders: Record<string, string>;
+    try {
+      requestHeaders = await original.allHeaders();
+    } catch (error) {
+      if (await onTeardownError(route, error)) return;
+      throw error;
+    }
+    if (context.isClosed()) {
+      await settleAborted(route);
+      return;
+    }
+    const request = new Request(original.url(), {
+      method: original.method(),
+      headers: requestHeaders,
+      body: original.postData(),
+    });
+    const url = new URL(request.url);
+    // WebKit rejects Secure cookies on HTTP loopback. Adapt only cookies;
+    // the broker must check the actual Origin sent by the app.
+    const webkitLoopback =
+      context.browser()?.browserType().name() === 'webkit' &&
+      url.protocol === 'http:' &&
+      url.hostname === '127.0.0.1' &&
+      new URL(original.frame().url()).origin === url.origin &&
+      request.headers.get('sec-fetch-site') === 'same-origin' &&
+      request.headers.get('sec-fetch-mode') === 'same-origin';
+    if (webkitLoopback) {
+      // WebKit's intercepted request also omits Cookie from allHeaders().
+      let stored;
+      try {
+        stored = await context.cookies(request.url);
+      } catch (error) {
+        if (await onTeardownError(route, error)) return;
+        throw error;
+      }
+      if (context.isClosed()) {
+        await settleAborted(route);
+        return;
+      }
+      const cookies = stored
+        .filter(({ name }) => name.startsWith('test-mv-'))
+        .map(({ name, value }) => `${name.replace(/^test-mv-/, '__Host-mv-')}=${value}`);
+      if (cookies.length) request.headers.set('cookie', cookies.join('; '));
+    }
+    let reply: Response;
+    try {
+      reply = await broker(request, {
+        url: 'http://supabase.e2e.test',
+        anonKey: 'fixture',
+        fetchImpl,
+      });
+    } catch (error) {
+      if (await onTeardownError(route, error)) return;
+      throw error;
+    }
+    const headers = Object.fromEntries(reply.headers);
+    if (reply.headers.has('set-cookie'))
+      headers['set-cookie'] = reply.headers.getSetCookie().join('\n');
+    if (webkitLoopback && headers['set-cookie'])
+      headers['set-cookie'] = headers['set-cookie']
+        .replaceAll('__Host-mv-', 'test-mv-')
+        .replaceAll('; Secure;', ';');
+    try {
+      await route.fulfill({ status: reply.status, headers, body: await reply.text() });
+    } catch (error) {
+      if (await onTeardownError(route, error)) return;
+      throw error;
+    }
+  });
+  routedContexts.add(context);
+}
+
+const brokerInstalls = new WeakMap<BrowserContext, Promise<void>>();
+
+async function ensureAuthBroker(context: BrowserContext) {
+  if (routedContexts.has(context)) return;
+  // One in-flight install per context: the auto fixture and the sign-in
+  // helper can both ask before the first registration lands, and a context
+  // that closes mid-install must not surface a target-closed failure.
+  let install = brokerInstalls.get(context);
+  if (install === undefined) {
+    install = (async () => {
+      try {
+        await routeAuthBroker(context, async (url, init) => {
+          if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
+          const body = JSON.parse(String(init?.body ?? '{}'));
+          if (body.token && body.token !== '123456') return Response.json({}, { status: 401 });
+          return Response.json({
+            access_token: 'e2e-access',
+            refresh_token: 'fixture-cookie',
+            expires_in: 3600,
+            user: {
+              id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+              email: body.email ?? E2E_ACCOUNT_EMAIL,
+            },
+          });
+        });
+      } catch (error) {
+        brokerInstalls.delete(context);
+        if (!context.isClosed() && !isTargetClosedError(error)) throw error;
+      }
+    })();
+    brokerInstalls.set(context, install);
+  }
+  await install;
+}
+
 export const test = base.extend<{
+  authBroker: void;
   /** Recorded MangaDex responses plus the count of API calls they served. */
   mockMangaDex: ApiCalls;
   /** Completes onboarding without a provider and lands on /library. */
@@ -460,6 +629,13 @@ export const test = base.extend<{
   /** Quick onboarding without a controlling service worker. */
   noServiceWorkerOnboarding: void;
 }>({
+  authBroker: [
+    async ({ context }, use) => {
+      await ensureAuthBroker(context);
+      await use();
+    },
+    { auto: true },
+  ],
   mockMangaDex: async ({ page }, use) => {
     const calls: ApiCalls = { count: 0 };
     await mockMangaDexApi(page, calls);

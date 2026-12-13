@@ -102,6 +102,9 @@ async function request<T>(
 ): Promise<T> {
   const fetchImpl = config.fetchImpl ?? fetch;
   const response = await fetchImpl(`${config.restUrl}${path}`, {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
     method,
     headers: makeHeaders(config, 'sync'),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -109,10 +112,10 @@ async function request<T>(
   if (!response.ok) {
     const pushError = path === '/rpc/push' ? await readPushError(response.clone()) : undefined;
     if (pushError?.code === 'SG002') {
-      throw new SyncPushTooLargeError(path, response.status, await response.text());
+      throw new SyncPushTooLargeError(path, response.status, 'Push exceeds 8 MiB.');
     }
     const generation = pushGenerationMismatch(pushError);
-    const detail = await response.text();
+    const detail = 'Request refused.';
     if (generation !== undefined) {
       throw new SyncGenerationMismatch(path, response.status, detail, generation);
     }

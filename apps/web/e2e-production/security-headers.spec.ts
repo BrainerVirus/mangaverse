@@ -52,6 +52,11 @@ test.describe('SEC-WEB-1 web security headers', () => {
       const violations: string[] = [];
       (window as unknown as { __cspViolations: string[] }).__cspViolations = violations;
       document.addEventListener('securitypolicyviolation', (event) => {
+        if (
+          event.disposition === 'report' &&
+          event.violatedDirective === 'require-trusted-types-for'
+        )
+          return;
         violations.push(
           `${event.violatedDirective} blocked ${event.blockedURI || '(inline)'} on ${event.documentURI}`,
         );

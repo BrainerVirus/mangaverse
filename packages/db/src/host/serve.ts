@@ -13,6 +13,7 @@ import { installChangeCapture, type ChangeCapture } from './change-capture.js';
 import { importSnapshot } from './import-snapshot.js';
 import { openNativeDatabase, type NativeDatabase } from './open-native.js';
 import { PROCEDURES } from './procedures.js';
+import { initializeAuth, type AuthSessionStore } from '../sync/account.js';
 import { configureSyncService, type SyncServiceConfig } from '../sync/operations.js';
 
 /** One window's end of its MessagePort, whatever the runtime calls it. */
@@ -74,6 +75,7 @@ function failure(code: string, error: unknown, fallback: string): AppError {
  */
 export function createDataHost(options: {
   readonly databasePath: string;
+  readonly authStore?: AuthSessionStore;
   /**
    * Supabase service config for the sync engine (#459). Production main resolves it from
    * the build-time values; tests inject a stub `fetch`. A renderer call may still pass its
@@ -117,6 +119,11 @@ export function createDataHost(options: {
         ? await importSnapshot(snapshot, databasePath, rewrites)
         : null;
     const opened = openNativeDatabase(databasePath);
+    if (options.authStore)
+      await initializeAuth(opened.db, options.authStore).catch((error: unknown) => {
+        opened.close();
+        throw error;
+      });
     capture = installChangeCapture(opened.client);
     database = opened;
     return ok({ imported });
@@ -171,6 +178,20 @@ export function createDataHost(options: {
         // Native hosts never disclose this web-only credential unless a test opts in.
         if (request.method === 'readSyncGatewayAccess' && options.gatewayTokens !== true) {
           return ok(null);
+        }
+        if (
+          options.authStore &&
+          !options.syncService &&
+          [
+            'requestSyncSignInCode',
+            'beginSyncSignIn',
+            'completeSyncSignIn',
+            'runSyncPass',
+            'deleteSyncData',
+            'restoreSyncAfterGenerationStop',
+          ].includes(request.method)
+        ) {
+          request.args[0] = null;
         }
         // The validated original arguments run, so a schema never silently drops a field.
         return Promise.resolve()

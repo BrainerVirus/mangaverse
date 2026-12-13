@@ -34,6 +34,8 @@ export interface SupabaseAuthConfig {
 
 /** What this device keeps for one signed-in account. */
 export interface SyncAuthSession {
+  /** Non-secret handle. Never used as a bearer or refresh credential. */
+  readonly slot?: string;
   readonly userId: string;
   readonly email: string;
   readonly accessToken: string;
@@ -105,6 +107,9 @@ function authRequest(
 ): Promise<Response | undefined> {
   const fetchImpl = config.fetchImpl ?? fetch;
   return fetchImpl(joinUrl(config.url, path), {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
     method: 'POST',
     headers: {
       apikey: config.anonKey,
@@ -156,7 +161,7 @@ function parseTokenBody(
     accessToken,
     refreshToken,
     expiresAt: now + expiresIn * 1000,
-    uploadLocalData: previous?.uploadLocalData ?? true,
+    uploadLocalData: previous?.uploadLocalData ?? false,
   };
 }
 
@@ -175,12 +180,15 @@ const NEUTRAL_REQUEST_ERRORS = new Set([
 ]);
 
 /** Reads whether the caller already has a sync account, returning its generation. */
-async function readAccountGeneration(
+export async function readAccountGeneration(
   config: SupabaseAuthConfig,
   accessToken: string,
 ): Promise<number | undefined> {
   const fetchImpl = config.fetchImpl ?? fetch;
   const response = await fetchImpl(joinUrl(config.url, '/rest/v1/accounts?select=generation'), {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
     method: 'GET',
     headers: authHeaders(accessToken, config.anonKey),
   }).catch(() => undefined);
@@ -310,7 +318,7 @@ export async function refreshAuthSession(
     return failure('server-error', `Could not refresh the session (HTTP ${response.status}).`);
   }
   const refreshed = parseTokenBody(config, body, session, session.email);
-  if (refreshed === undefined) {
+  if (refreshed === undefined || (session.userId !== '' && refreshed.userId !== session.userId)) {
     return failure('server-error', 'The sync service returned an unexpected token response.');
   }
   return { ok: true, value: refreshed };

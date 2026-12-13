@@ -39,6 +39,9 @@ function json(route: Route, body: unknown, status = 200) {
 
 async function fakeSupabase(page: Page): Promise<FakeSupabase> {
   const state: FakeSupabase = { requests: [] };
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/auth/verify')) state.requests.push('POST /api/auth/verify');
+  });
   let seq = 0;
   await page.route(
     (url) => url.hostname === SUPABASE_HOST,
@@ -177,14 +180,14 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
 
   const section = page.getByRole('region', { name: 'App settings' });
   await expect(section.getByText(EMAIL)).toBeVisible({ timeout: 30_000 });
-  expect(supabase.requests.filter((r) => r === 'POST /auth/v1/verify')).toHaveLength(2);
+  expect(supabase.requests.filter((r) => r === 'POST /api/auth/verify')).toHaveLength(2);
   expect(supabase.requests).toContain('POST /rest/v1/rpc/push');
 
   // The wrong-code attempt must not retry itself while idle.
   await stability.settle(1_500);
   const idle = await stability.watch(15_000);
   stability.expectClean('sync after upload', idle);
-  expect(supabase.requests.filter((r) => r === 'POST /auth/v1/verify')).toHaveLength(2);
+  expect(supabase.requests.filter((r) => r === 'POST /api/auth/verify')).toHaveLength(2);
 
   // Signing out returns the visitor to the landing; signing back in proves the local
   // library survived it.

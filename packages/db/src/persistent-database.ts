@@ -1,5 +1,6 @@
 import type { Database, SqlJsStatic } from 'sql.js';
 import { createDrizzleFromSqlJs } from './client.js';
+import { initializeAuth, type AuthSessionStore } from './sync/account.js';
 import type { AppDrizzleDb } from './adapter.js';
 import {
   migrateDatabaseFromBundled,
@@ -14,7 +15,35 @@ export interface PersistentDatabaseMigrations {
   readonly files: readonly BundledMigrationFile[];
 }
 
+/** Clean an old browser image before handing it to a Worker/utility or
+ * re-exporting a merged image. No token ever leaves the old SQLite handle. */
+export function scrubLegacyAuth(raw: Database): boolean {
+  if (!raw.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_state'").length)
+    return false;
+  if (!raw.exec("SELECT 1 FROM sync_state WHERE key='auth'").length) return false;
+  raw.run('PRAGMA secure_delete=ON');
+  raw.run("DELETE FROM sync_state WHERE key IN ('auth','account','active-auth-v2')");
+  return true;
+}
+
+export async function cleanBrowserSnapshot(
+  store: PersistedBytesStore,
+  load: () => Promise<SqlJsStatic>,
+): Promise<Uint8Array | null> {
+  const snapshot = await store.read();
+  if (!snapshot) return null;
+  const raw = tryOpenStoredDatabase(await load(), snapshot.bytes);
+  if (!raw) return snapshot.bytes;
+  const cleaned = scrubLegacyAuth(raw);
+  const bytes = cleaned ? raw.export() : snapshot.bytes;
+  raw.close();
+  if (cleaned && !(await store.write(bytes, snapshot.version)))
+    throw new Error('The browser snapshot changed during migration.');
+  return bytes;
+}
+
 export interface OpenPersistentDatabaseInput {
+  readonly authStore?: AuthSessionStore;
   readonly store: PersistedBytesStore;
   readonly sqlModule: SqlJsStatic;
   readonly migrations: PersistentDatabaseMigrations;
@@ -162,6 +191,7 @@ export async function openPersistentDatabase(
       session.raw = next;
       session.db = createDrizzleFromSqlJs(next);
       baseVersion = latest.version;
+      if (input.authStore) await initializeAuth(session.db, input.authStore);
     },
     close: () => {
       if (closed) return;
@@ -174,5 +204,11 @@ export async function openPersistentDatabase(
     },
   };
 
+  if (input.authStore) {
+    raw.run('PRAGMA secure_delete = ON');
+    const legacy = raw.exec("SELECT 1 FROM sync_state WHERE key='auth'").length > 0;
+    await initializeAuth(session.db, input.authStore);
+    if (legacy) await session.flush();
+  }
   return session;
 }

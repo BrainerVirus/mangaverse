@@ -5,6 +5,7 @@ import { SettingsSection, useStateReducer } from '@app/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
+  cancelSignIn,
   completeSignIn,
   deleteMySyncData,
   removeLocalSyncData,
@@ -266,6 +267,7 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
           isSubmitting={completeMutation.isPending}
           error={completeMutation.data?.kind === 'error' ? completeMutation.data.message : null}
           onCancel={() => {
+            void cancelSignIn(db, pending).catch(refresh);
             completeMutation.reset();
             startMutation.reset();
           }}

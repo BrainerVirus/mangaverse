@@ -80,6 +80,7 @@ export function buildSecurityHeaders(
   env: SecurityHeaderEnv = {},
 ): Record<string, string> {
   const headers: Record<string, string> = {
+    'Content-Security-Policy-Report-Only': "require-trusted-types-for 'script'",
     'Content-Security-Policy': buildContentSecurityPolicy(env),
     // `frame-ancestors` is the CSP3 control; XFO is the belt-and-braces header
     // that older WebKit/Edge builds still honour.

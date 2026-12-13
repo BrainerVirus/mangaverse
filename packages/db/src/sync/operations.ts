@@ -2,18 +2,18 @@
  * Sync account lifecycle for either process (#459). These are the operations the web
  * feature used to own directly; moving them into `@app/db` lets the same code run on the
  * renderer's sql.js database and inside the Electron data host, where the repositories
- * already enqueue outbox rows. Tokens stay in `sync_state` (or, between a start and its
- * confirmation, in this module's memory) and never travel to a renderer on Electron.
+ * already enqueue outbox rows. Tokens never travel to a renderer on Electron.
  */
 import type { AppDrizzleDb } from '../adapter.js';
 import {
   clearAccountSyncData,
-  clearAuthSession,
+  forgetSession,
   countPendingOutbox,
   getOrCreateDeviceId,
   readAuthSession,
   readKnownAccount,
-  writeAuthSession,
+  persistSession,
+  sessionStore,
   writeKnownAccount,
 } from './account.js';
 import { requestSignInCode, verifySignInCode, type SyncAuthSession } from './auth.js';
@@ -25,13 +25,7 @@ import {
   readGatewaySession,
   type SyncServiceConfig,
 } from './gateway-access.js';
-import {
-  clearSyncSession,
-  getSyncSession,
-  readSyncState,
-  setSyncSession,
-  writeSyncState,
-} from './local-state.js';
+import { getSyncSession, readSyncState, setSyncSession, writeSyncState } from './local-state.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
 import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
 import type { SyncSession, SyncStopReason } from './types.js';
@@ -96,6 +90,7 @@ export type SyncSignInMode = 'first' | 'second-account' | 'same-account';
 
 /** A completed auth step waiting for the preview/second-account choice. Never persisted. */
 export interface SyncPendingSignIn {
+  readonly previewId: string;
   readonly mode: SyncSignInMode;
   readonly email: string;
   readonly generation: number;
@@ -127,6 +122,7 @@ export type SyncDeleteOutcome =
   | { readonly kind: 'error'; readonly message: string };
 
 interface PendingSignInState {
+  readonly previewId: string;
   readonly auth: SyncAuthSession;
   readonly generation: number;
   readonly mode: SyncSignInMode;
@@ -139,14 +135,35 @@ interface PendingSignInState {
  * memory, as before: a host restart between the two steps loses it and the user signs in
  * again. On Electron this is host memory, so the token never reaches the renderer.
  */
-let pendingSignIn: PendingSignInState | null = null;
+const pendingSignIns = new WeakMap<AppDrizzleDb, PendingSignInState>();
+const attempts = new WeakMap<AppDrizzleDb, symbol>();
 
-function restCredentials(config: SyncServiceConfig, auth: SyncAuthSession, session: SyncSession) {
+async function retirePreview(db: AppDrizzleDb, auth: SyncAuthSession) {
+  const store = sessionStore(db);
+  if (auth.slot) await store?.cancelPreview?.(auth.slot);
+  else await store?.revoke?.(auth);
+}
+
+function restCredentials(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig,
+  auth: SyncAuthSession,
+  session: SyncSession,
+) {
+  const ensureCurrent = () => {
+    if (readAuthSession(db) !== auth) throw new Error('The sync session changed.');
+  };
+  const fetchImpl: typeof fetch = async (url, init) => {
+    ensureCurrent();
+    const response = await (config.fetchImpl ?? fetch)(url, init);
+    ensureCurrent();
+    return response;
+  };
   return {
     restUrl: `${config.url.replace(/\/+$/, '')}/rest/v1`,
     anonKey: config.anonKey,
     accessToken: auth.accessToken,
-    ...(config.fetchImpl === undefined ? {} : { fetchImpl: config.fetchImpl }),
+    fetchImpl,
     accountId: session.accountId,
     deviceId: session.deviceId,
     generation: session.expectedGeneration,
@@ -194,6 +211,7 @@ async function withAuthRetry<T>(
   | { readonly kind: 'failed'; readonly message: string }
 > {
   const first = await step(auth).catch((error: unknown) => toError(error));
+  if (readAuthSession(db) !== auth) return { kind: 'failed', message: 'The sync session changed.' };
   if (!isUnauthorized(first)) return { kind: 'done', value: first };
   const renewed = await freshAuthSession(db, service, auth, now, true);
   if (!renewed.ok) {
@@ -202,6 +220,8 @@ async function withAuthRetry<T>(
       : { kind: 'failed', message: renewed.message };
   }
   const second = await step(renewed.value).catch((error: unknown) => toError(error));
+  if (readAuthSession(db) !== renewed.value)
+    return { kind: 'failed', message: 'The sync session changed.' };
   if (isUnauthorized(second)) return { kind: 'expired' };
   return { kind: 'done', value: second };
 }
@@ -210,9 +230,8 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-function expireSession(db: AppDrizzleDb): SyncRunOutcome {
-  clearAuthSession(db);
-  clearSyncSession(db);
+async function expireSession(db: AppDrizzleDb): Promise<SyncRunOutcome> {
+  await forgetSession(db);
   return {
     kind: 'signed-out',
     reason: 'session-expired',
@@ -262,8 +281,8 @@ export async function requestSyncSignInCode(
 }
 
 /**
- * Verifies the emailed one-time code, then describes what signing in would do. Nothing is
- * persisted until the user confirms the preview; the token waits in this module's memory.
+ * Verifies the code without activating sync. Access stays in memory; the browser
+ * broker can already hold an unconfirmed refresh cookie at this point.
  */
 export async function beginSyncSignIn(
   db: AppDrizzleDb,
@@ -271,11 +290,21 @@ export async function beginSyncSignIn(
   input: { readonly email: string; readonly code: string },
 ): Promise<SyncStartSignInResult> {
   const service = effectiveConfig(config);
-  pendingSignIn = null;
+  const previous = pendingSignIns.get(db);
+  pendingSignIns.delete(db);
+  const attempt = Symbol();
+  attempts.set(db, attempt);
+  if (previous && !previous.auth.slot) await retirePreview(db, previous.auth);
+  if (attempts.get(db) !== attempt) return { kind: 'error', message: 'The sync session changed.' };
   if (service === null) {
     return { kind: 'error', message: 'Sync is not configured in this build.' };
   }
-  const signed = await verifySignInCode(authConfig(service), input);
+  const signed = await (sessionStore(db)?.verify?.(input) ??
+    verifySignInCode(authConfig(service), input));
+  if (attempts.get(db) !== attempt) {
+    if (signed.ok) await retirePreview(db, signed.value.session);
+    return { kind: 'error', message: 'The sync session changed.' };
+  }
   if (!signed.ok) return { kind: 'error', message: signed.message };
 
   const known = readKnownAccount(db);
@@ -286,17 +315,20 @@ export async function beginSyncSignIn(
         ? 'same-account'
         : 'second-account';
 
-  pendingSignIn = {
+  const previewId = crypto.randomUUID();
+  pendingSignIns.set(db, {
+    previewId,
     auth: signed.value.session,
     generation: signed.value.generation,
     mode,
     previousEmail: known?.email ?? null,
     previousAccountId: known?.accountId ?? null,
-  };
+  });
 
   return {
     kind: 'ready',
     pending: {
+      previewId,
       mode,
       email: signed.value.session.email,
       generation: signed.value.generation,
@@ -317,20 +349,24 @@ export async function completeSyncSignIn(
   config: SyncServiceConfig | null,
   choice: SyncSignInChoice,
   now = Date.now(),
+  previewId?: string,
 ): Promise<SyncSignInResult> {
-  const pending = pendingSignIn;
-  pendingSignIn = null;
-  if (pending === null) {
+  const pending = pendingSignIns.get(db);
+  if (previewId !== undefined && pending?.previewId !== previewId)
+    return { kind: 'error', message: 'The sync session changed.' };
+  pendingSignIns.delete(db);
+  if (pending === undefined) {
     return { kind: 'error', message: 'That sign-in expired. Request a new code and try again.' };
   }
 
+  const upload = choice === 'upload';
+  if (!(await persistSession(db, { ...pending.auth, uploadLocalData: upload }, now, true)))
+    return { kind: 'error', message: 'The sync session changed.' };
   if (choice === 'remove-previous' && pending.previousAccountId !== null) {
     clearAccountSyncData(db, pending.previousAccountId);
   }
 
-  const upload = choice === 'upload';
   const deviceId = getOrCreateDeviceId(db);
-  writeAuthSession(db, { ...pending.auth, uploadLocalData: upload }, now);
   const session = {
     accountId: pending.auth.userId,
     deviceId,
@@ -373,7 +409,7 @@ export async function runSyncPass(
   const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
     createSyncEngine({
       db,
-      transport: createSupabaseSyncTransport(restCredentials(service, current, session)),
+      transport: createSupabaseSyncTransport(restCredentials(db, service, current, session)),
       session: {
         accountId: session.accountId,
         deviceId: session.deviceId,
@@ -408,14 +444,13 @@ export async function deleteSyncData(
   }
   const fresh = await freshAuthSession(db, service, auth, now);
   if (!fresh.ok) {
-    if (fresh.code === 'session-expired') expireSession(db);
+    if (fresh.code === 'session-expired') await expireSession(db);
     return { kind: 'error', message: fresh.message };
   }
-  if (fresh.value.accessToken !== auth.accessToken) writeAuthSession(db, fresh.value, now);
   const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
     createSyncEngine({
       db,
-      transport: createSupabaseSyncTransport(restCredentials(service, current, session)),
+      transport: createSupabaseSyncTransport(restCredentials(db, service, current, session)),
       session: {
         accountId: session.accountId,
         deviceId: session.deviceId,
@@ -424,7 +459,7 @@ export async function deleteSyncData(
     }).deleteMyData(),
   );
   if (attempt.kind === 'expired') {
-    expireSession(db);
+    await expireSession(db);
     return { kind: 'error', message: 'Your sync session expired. Sign in again.' };
   }
   if (attempt.kind === 'failed') return { kind: 'error', message: attempt.message };
@@ -439,10 +474,13 @@ export async function deleteSyncData(
  * Signing out keeps the library and this account's outbox rows; it only drops the tokens
  * and the active session, so a later sign-in as the same account resumes where it stopped.
  */
-export function signOutSync(db: AppDrizzleDb): void {
-  pendingSignIn = null;
-  clearAuthSession(db);
-  clearSyncSession(db);
+export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string }): Promise<void> {
+  const pending = pendingSignIns.get(db);
+  if (scope && pending?.previewId !== scope.previewId) return;
+  attempts.delete(db);
+  pendingSignIns.delete(db);
+  if (pending) await retirePreview(db, pending.auth);
+  if (!scope) await forgetSession(db);
 }
 
 /**
@@ -450,12 +488,10 @@ export function signOutSync(db: AppDrizzleDb): void {
  * history for the account, then forgets the session. Library rows stay because they are
  * device data, not account rows.
  */
-export function removeLocalSyncData(db: AppDrizzleDb): void {
-  pendingSignIn = null;
+export async function removeLocalSyncData(db: AppDrizzleDb): Promise<void> {
   const accountId = getSyncSession(db)?.accountId ?? readKnownAccount(db)?.accountId;
   if (accountId !== undefined) clearAccountSyncData(db, accountId);
-  clearAuthSession(db);
-  clearSyncSession(db);
+  await signOutSync(db);
 }
 
 /**
@@ -479,7 +515,7 @@ export async function restoreSyncAfterGenerationStop(
   setSyncSession(db, accepted, now);
   // The button promises to send this device's library again, so it does regardless of
   // the earlier keep-local choice; this is the explicit restore the lifecycle requires.
-  writeAuthSession(db, { ...auth, uploadLocalData: true }, now);
+  await persistSession(db, { ...auth, uploadLocalData: true }, now);
   enqueueLocalSnapshot(db, accepted, now);
   return runSyncPass(db, config, now);
 }

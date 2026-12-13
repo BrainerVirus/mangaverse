@@ -170,6 +170,9 @@ export async function importSnapshot(
       if (integrity?.integrity_check !== 'ok') {
         throw new Error('The snapshot failed its integrity check.');
       }
+      source.client.database.exec(
+        "DELETE FROM sync_state WHERE key IN ('auth','active-auth-v2','account')",
+      );
       applyPointerRewrites(source.client.database, rewrites);
       expected = digestDatabase(source.client.database);
     } finally {

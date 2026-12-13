@@ -18,6 +18,7 @@ import {
 } from '@/data/sync-repository';
 import { resolveSyncConfig } from './config.js';
 import {
+  cancelSignIn,
   completeSignIn,
   deleteMySyncData,
   removeLocalSyncData,
@@ -203,6 +204,19 @@ describe('code request', () => {
 });
 
 describe('first sign-in preview', () => {
+  it('cannot approve a replacement with stale consent or upload after cancellation', async () => {
+    const { harness, result } = await readySignIn();
+    const { fetchImpl, calls } = fakeSupabase();
+    const config = { ...CONFIG, fetchImpl };
+    const next = await startSignIn(harness.db, config, { email: 'b@test', code: 'invite-code' });
+    if (next.kind !== 'ready') throw new Error(next.message);
+    expect((await completeSignIn(harness.db, config, result.pending, 'upload')).kind).toBe('error');
+    await cancelSignIn(harness.db, next.pending);
+    expect((await completeSignIn(harness.db, config, next.pending, 'upload')).kind).toBe('error');
+    expect(readAuthSession(harness.db)).toBeUndefined();
+    expect(calls.some(({ url }) => url.endsWith('/rpc/push'))).toBe(false);
+  });
+
   it('counts the local rows before anything uploads', async () => {
     const { harness, result } = await readySignIn();
     expect(result.kind).toBe('ready');

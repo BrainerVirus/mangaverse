@@ -1,5 +1,7 @@
 // Cloudflare Pages deployment of the served, client-rendered web artifact
-// (overhaul/10-web.md W2/W9): static assets only, with the public Supabase config compiled
+// (overhaul/10-web.md W2/W9): static assets plus the advanced-mode _worker.js.
+// The Worker owns /api/auth/*; never deploy the assets without it. Trusted Types
+// is report-only (browser console), pending sink compatibility testing. Public config compiled
 // in by Vite.
 //
 // The artifact is built by the owner command

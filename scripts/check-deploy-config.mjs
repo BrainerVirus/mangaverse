@@ -42,6 +42,7 @@
  */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -229,17 +230,21 @@ export function artifactDefects(profile, config, directory) {
  * Pages reads `_headers` from the output root; `_redirects` gives the client router every
  * deep link.
  */
-export function staticHostingFiles(config) {
-  const connectSources = ["'self'", "https:"];
+export function staticHostingFiles(config, html = "") {
+  const hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map(([, body]) => body.replace(/\r\n?/g, "\n"))
+    .filter(Boolean)
+    .map((body) => `'sha256-${createHash("sha256").update(body).digest("base64")}'`);
+  const connectSources = ["'self'", "https://api.mangadex.org", "https://uploads.mangadex.org"];
   for (const value of [config.supabaseUrl, config.gatewayUrl]) {
     const url = parseHttpUrl(value);
     if (url !== null && !connectSources.includes(url.origin)) connectSources.push(url.origin);
   }
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+    ["script-src 'self' 'wasm-unsafe-eval'", ...new Set(hashes)].join(" "),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
+    `img-src data: blob: ${connectSources.join(" ")}`,
     "font-src 'self' data:",
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self'",
@@ -253,6 +258,7 @@ export function staticHostingFiles(config) {
   const headers = [
     "/*",
     `  Content-Security-Policy: ${csp}`,
+    "  Content-Security-Policy-Report-Only: require-trusted-types-for 'script'",
     "  X-Frame-Options: DENY",
     "  X-Content-Type-Options: nosniff",
     "  Referrer-Policy: no-referrer",
@@ -490,7 +496,7 @@ function main(args) {
       defects.push("--write-static needs a directory");
     } else {
       const directory = resolve(writeStatic);
-      const files = staticHostingFiles(config);
+      const files = staticHostingFiles(config, readFileSync(join(directory, "index.html"), "utf8"));
       for (const [name, contents] of Object.entries(files)) {
         writeFileSync(join(directory, name), contents);
       }

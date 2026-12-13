@@ -1,19 +1,148 @@
 import { eq } from 'drizzle-orm';
 import type { AppDrizzleDb } from '../adapter.js';
 import { syncAcked, syncOutbox, syncPending, syncSettingState, syncState } from '../schema.js';
-import type { SyncAuthSession } from './auth.js';
-import { getSyncSession } from './local-state.js';
+import type { AuthResult, SignedInAuth, SyncAuthSession } from './auth.js';
+import { clearSyncSession, getSyncSession } from './local-state.js';
 
 /**
- * Account bookkeeping (#227): the token session, the last account this device saw, a
- * stable device id, and the per-account rows a local-removal action clears.
- *
- * Everything lives in `sync_state`, the existing bookkeeping table that is itself never
- * synced and never exported in a backup. Tokens therefore stay on the device: spec S8
- * keeps them out of the sync flow, and signing out leaves the local library untouched.
+ * Only metadata goes in sync_state. The live credential belongs to one host handle.
  */
 
 const AUTH_KEY = 'auth';
+const ACTIVE = 'active-auth-v2';
+const MIGRATED = 'auth-migrated-v2';
+type Metadata = Pick<SyncAuthSession, 'userId' | 'email' | 'uploadLocalData'> & { id: string };
+
+export interface AuthSessionStore {
+  cancelPreview?(slot: string): Promise<void>;
+  valid?(slot: string): boolean;
+  readonly kind: 'browser' | 'desktop';
+  read(subject: string, id: string): Promise<string | null>;
+  save(subject: string, id: string, refresh: string): Promise<boolean>;
+  clear(subject: string, id: string): Promise<void>;
+  revoke?(session: SyncAuthSession): Promise<void>;
+  verify?(input: { email: string; code: string }): Promise<AuthResult<SignedInAuth>>;
+  refresh?(session: SyncAuthSession): Promise<AuthResult<SyncAuthSession>>;
+}
+
+// The fallback's stable Proxy forwards `query` to the current Drizzle connection.
+// Keying on the Proxy itself would lose the store and bypass the broker.
+const stores = new WeakMap<object, AuthSessionStore>();
+const live = new WeakMap<object, SyncAuthSession>();
+export function sessionStore(db: AppDrizzleDb) {
+  return stores.get(db.query);
+}
+
+function metadata(session: SyncAuthSession, id: string): Metadata {
+  const { userId, email, uploadLocalData } = session;
+  return { userId, email, uploadLocalData, id };
+}
+
+/** Open before serving any requests. A crash before commit repeats the seal;
+ * after commit only the opaque slot name and the consent survive in SQLite. */
+export async function initializeAuth(db: AppDrizzleDb, store: AuthSessionStore): Promise<void> {
+  live.delete(db.query);
+  stores.set(db.query, store);
+  const legacy = readValue<SyncAuthSession>(db, AUTH_KEY);
+  const subject = getSyncSession(db)?.accountId;
+  if (legacy !== undefined) {
+    const migrate =
+      store.kind === 'desktop' &&
+      !readValue(db, MIGRATED) &&
+      legacy?.userId === subject &&
+      typeof legacy?.refreshToken === 'string';
+    const id = 'legacy';
+    const sealed = migrate && (await store.save(legacy.userId, id, legacy.refreshToken));
+    db.transaction(() => {
+      deleteValue(db, AUTH_KEY);
+      writeValue(db, MIGRATED, true, Date.now());
+      if (sealed) writeValue(db, ACTIVE, metadata(legacy, id), Date.now());
+      else {
+        deleteValue(db, ACTIVE);
+        clearSyncSession(db);
+      }
+    });
+    if (sealed) live.set(db.query, { ...legacy, refreshToken: '', slot: id });
+    return;
+  }
+  const active = readValue<Metadata>(db, ACTIVE);
+  if (!active || active.userId !== subject) {
+    if (subject !== undefined) clearSyncSession(db);
+    return;
+  }
+  const refreshToken = await store.read(subject, active.id);
+  if (refreshToken === null) {
+    deleteValue(db, ACTIVE);
+    clearSyncSession(db);
+    return;
+  }
+  live.set(db.query, {
+    ...active,
+    slot: active.id,
+    refreshToken: '',
+    accessToken: '',
+    expiresAt: 0,
+  });
+}
+
+export async function persistSession(
+  db: AppDrizzleDb,
+  session: SyncAuthSession,
+  now: number,
+  replace = false,
+) {
+  const store = sessionStore(db);
+  const previous = readValue<Metadata>(db, ACTIVE);
+  const before = live.get(db.query);
+  const connection = db.query;
+  const id =
+    store?.kind === 'browser'
+      ? session.slot
+      : !replace && previous
+        ? previous.id
+        : crypto.randomUUID();
+  if (!id) return false;
+  if (store) {
+    if (!replace && previous && !session.refreshToken && store.kind === 'desktop') {
+      writeValue(db, ACTIVE, metadata(session, id), now);
+      live.set(db.query, session);
+      return true;
+    }
+    const saved = await store.save(session.userId, id, session.refreshToken);
+    if (
+      (!saved && store.kind === 'browser') ||
+      db.query !== connection ||
+      live.get(connection) !== before
+    )
+      return false;
+    if (!saved) deleteValue(db, ACTIVE);
+    else if (
+      previous?.id !== id ||
+      previous.userId !== session.userId ||
+      previous.uploadLocalData !== session.uploadLocalData ||
+      previous.email !== session.email
+    ) {
+      writeValue(db, ACTIVE, metadata(session, id), now);
+    }
+    if (previous && (previous.id !== id || !saved)) await store.clear(previous.userId, previous.id);
+    if (live.get(db.query) !== before) return false;
+    if (saved) {
+      live.set(db.query, { ...session, slot: id, refreshToken: '' });
+      return true;
+    }
+  }
+  live.set(db.query, session);
+  return true;
+}
+
+export async function forgetSession(db: AppDrizzleDb) {
+  const session = readAuthSession(db);
+  const active = readValue<Metadata>(db, ACTIVE);
+  clearAuthSession(db);
+  clearSyncSession(db);
+  if (active) await sessionStore(db)?.clear(active.userId, active.id);
+  if (session?.accessToken) await sessionStore(db)?.revoke?.(session);
+}
 const KNOWN_ACCOUNT_KEY = 'known-account';
 const DEVICE_KEY = 'device-id';
 
@@ -42,19 +171,23 @@ function deleteValue(db: AppDrizzleDb, key: string): void {
 }
 
 export function readAuthSession(db: AppDrizzleDb): SyncAuthSession | undefined {
-  return readValue<SyncAuthSession>(db, AUTH_KEY);
+  const session = live.get(db.query);
+  if (session?.slot && sessionStore(db)?.valid?.(session.slot) === false) return undefined;
+  return session;
 }
 
 export function writeAuthSession(
   db: AppDrizzleDb,
   session: SyncAuthSession,
-  now = Date.now(),
+  _now = Date.now(),
 ): void {
-  writeValue(db, AUTH_KEY, session, now);
+  live.set(db.query, session);
 }
 
 /** Drops the tokens only; the local library and the held outbox stay. */
 export function clearAuthSession(db: AppDrizzleDb): void {
+  live.delete(db.query);
+  deleteValue(db, ACTIVE);
   deleteValue(db, AUTH_KEY);
 }
 

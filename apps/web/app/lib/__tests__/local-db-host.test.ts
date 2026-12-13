@@ -41,11 +41,19 @@ const mocks = vi.hoisted(() => ({
   feedbackLog: vi.fn<(...args: never[]) => void>(),
   feedbackOnFailure: vi.fn<(...args: never[]) => void>(),
   failureMessage: vi.fn<(error: unknown, fallback?: string) => string>(),
+  configureSyncService: vi.fn<(...args: never[]) => void>(),
+  // Pass-through scrub: these suites exercise import orchestration, not legacy
+  // auth scrubbing (covered in @app/db). Mirrors the real no-legacy-auth result.
+  cleanBrowserSnapshot: vi.fn<
+    (store: { read: () => Promise<{ bytes: Uint8Array } | null> }) => Promise<Uint8Array | null>
+  >(async (store) => (await store.read())?.bytes ?? null),
 }));
 
 vi.mock('@app/db/browser', () => ({
   openPersistentDatabase: mocks.openPersistent,
   createDataHostClient: mocks.createClient,
+  configureSyncService: mocks.configureSyncService,
+  cleanBrowserSnapshot: mocks.cleanBrowserSnapshot,
   DataHostError: mocks.DataHostError,
   DATA_HOST_ERROR: { importFailed: 'data-host.import_failed' },
 }));

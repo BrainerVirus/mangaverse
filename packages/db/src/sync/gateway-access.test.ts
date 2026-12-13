@@ -143,7 +143,7 @@ describe('readGatewayAccess', () => {
     const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
     const pending = readGatewayAccess(db, service(auth), NOW);
     expect(auth.refreshBodies).toHaveLength(1);
-    signOutSync(db);
+    await signOutSync(db);
 
     expect(await pending).toBeNull();
     expect(readAuthSession(db)).toBeUndefined();

@@ -101,6 +101,8 @@ export {
 } from './data-host-protocol.js';
 export {
   openPersistentDatabase,
+  scrubLegacyAuth,
+  cleanBrowserSnapshot,
   type FlushResult,
   type OpenPersistentDatabaseInput,
   type PersistentDatabase,
@@ -116,3 +118,4 @@ export {
 export { PROCEDURES, PROCEDURE_INPUTS, type ProcedureSpec } from './host/procedures.js';
 
 export * from './routed.gen.js';
+export type { AuthSessionStore } from './sync/account.js';
