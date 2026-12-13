@@ -45,6 +45,8 @@ vi.mock('../local-db-bootstrap.js', () => ({
         tag: '0000_initial',
         hash: 'hash-0000',
         sql: [
+          'CREATE TABLE sync_state (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT);',
+          '--> statement-breakpoint',
           'CREATE TABLE notes (id TEXT PRIMARY KEY, body TEXT NOT NULL, updated_at TEXT);',
           '--> statement-breakpoint',
           'CREATE TABLE note_tags (note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE, tag TEXT NOT NULL, PRIMARY KEY (note_id, tag));',
@@ -108,6 +110,20 @@ function pingOtherTabs(): void {
 }
 
 describe('local-db IndexedDB fallback with two tabs (FU13)', () => {
+  it('clears legacy credentials before the fallback image can be flushed again', async () => {
+    const first = await openTab();
+    await first.run(
+      `INSERT INTO sync_state VALUES ('auth','{"refreshToken":"old-private-credential"}',NULL)`,
+    );
+    await settle();
+    const restarted = await openTab();
+    const session = await restarted.mod.getLocalDbSession();
+    expect(session.raw.exec("SELECT key FROM sync_state WHERE key='auth'")).toEqual([]);
+    expect(shared.snapshot).toBeDefined();
+    expect(
+      new TextDecoder().decode(shared.snapshot?.bytes).includes('old-private-credential'),
+    ).toBe(false);
+  });
   beforeEach(() => {
     shared.snapshot = undefined;
     // Capability stubbing: no OPFS directory, no Web Locks, so every tab takes the fallback.

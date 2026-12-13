@@ -38,6 +38,9 @@ function json(route: Route, body: unknown, status = 200) {
  */
 async function fakeSupabase(page: Page): Promise<FakeSupabase> {
   const state: FakeSupabase = { requests: [], generation: 0, deleted: false };
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/auth/verify')) state.requests.push('POST /api/auth/verify');
+  });
   let seq = 0;
 
   await page.route(
@@ -179,7 +182,7 @@ test('Given a signed-out device, When the invite is accepted from the landing an
   await expect(section.getByText('Just now')).toBeVisible();
   await expect(section.getByText('Nothing waiting')).toBeVisible();
   expect(supabase.requests).toContain('POST /auth/v1/otp');
-  expect(supabase.requests).toContain('POST /auth/v1/verify');
+  expect(supabase.requests).toContain('POST /api/auth/verify');
   expect(supabase.requests).toContain('POST /rest/v1/rpc/push');
   expect(supabase.requests).toContain('POST /rest/v1/rpc/pull');
 

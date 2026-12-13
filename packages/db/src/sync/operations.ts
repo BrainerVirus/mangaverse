@@ -136,12 +136,26 @@ interface PendingSignInState {
 const pendingSignIns = new WeakMap<AppDrizzleDb, PendingSignInState>();
 const attempts = new WeakMap<AppDrizzleDb, symbol>();
 
-function restCredentials(config: SyncServiceConfig, auth: SyncAuthSession, session: SyncSession) {
+function restCredentials(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig,
+  auth: SyncAuthSession,
+  session: SyncSession,
+) {
+  const ensureCurrent = () => {
+    if (readAuthSession(db) !== auth) throw new Error('The sync session changed.');
+  };
+  const fetchImpl: typeof fetch = async (url, init) => {
+    ensureCurrent();
+    const response = await (config.fetchImpl ?? fetch)(url, init);
+    ensureCurrent();
+    return response;
+  };
   return {
     restUrl: `${config.url.replace(/\/+$/, '')}/rest/v1`,
     anonKey: config.anonKey,
     accessToken: auth.accessToken,
-    ...(config.fetchImpl === undefined ? {} : { fetchImpl: config.fetchImpl }),
+    fetchImpl,
     accountId: session.accountId,
     deviceId: session.deviceId,
     generation: session.expectedGeneration,
@@ -375,7 +389,7 @@ export async function runSyncPass(
   const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
     createSyncEngine({
       db,
-      transport: createSupabaseSyncTransport(restCredentials(service, current, session)),
+      transport: createSupabaseSyncTransport(restCredentials(db, service, current, session)),
       session: {
         accountId: session.accountId,
         deviceId: session.deviceId,
@@ -416,7 +430,7 @@ export async function deleteSyncData(
   const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
     createSyncEngine({
       db,
-      transport: createSupabaseSyncTransport(restCredentials(service, current, session)),
+      transport: createSupabaseSyncTransport(restCredentials(db, service, current, session)),
       session: {
         accountId: session.accountId,
         deviceId: session.deviceId,

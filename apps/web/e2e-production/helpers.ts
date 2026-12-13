@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test as base, type Locator, type Page, type Route } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Route,
+} from '@playwright/test';
+import { broker } from '../server/auth-broker.js';
 
 export const fixturesDir = fileURLToPath(
   new URL('../../../packages/extensions/src/mangadex/fixtures/', import.meta.url),
@@ -438,7 +446,29 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
   await waitForPingQuiet(page);
 }
 
+/** Real broker, synthetic upstream. Manually launched contexts need this too. */
+export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof fetch) {
+  await context.route('**/api/auth/*', async (route) => {
+    const original = route.request();
+    const request = new Request(original.url(), {
+      method: original.method(),
+      headers: await original.allHeaders(),
+      body: original.postData(),
+    });
+    const reply = await broker(request, {
+      url: 'http://supabase.e2e.test',
+      anonKey: 'fixture',
+      fetchImpl,
+    });
+    const headers = Object.fromEntries(reply.headers);
+    if (reply.headers.has('set-cookie'))
+      headers['set-cookie'] = reply.headers.getSetCookie().join('\n');
+    await route.fulfill({ status: reply.status, headers, body: await reply.text() });
+  });
+}
+
 export const test = base.extend<{
+  authBroker: void;
   /** Recorded MangaDex responses plus the count of API calls they served. */
   mockMangaDex: ApiCalls;
   /** Completes onboarding without a provider and lands on /library. */
@@ -460,6 +490,26 @@ export const test = base.extend<{
   /** Quick onboarding without a controlling service worker. */
   noServiceWorkerOnboarding: void;
 }>({
+  authBroker: [
+    async ({ context }, use) => {
+      await routeAuthBroker(context, async (url, init) => {
+        if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        if (body.token && body.token !== '123456') return Response.json({}, { status: 401 });
+        return Response.json({
+          access_token: 'e2e-access',
+          refresh_token: 'fixture-cookie',
+          expires_in: 3600,
+          user: {
+            id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+            email: body.email ?? E2E_ACCOUNT_EMAIL,
+          },
+        });
+      });
+      await use();
+    },
+    { auto: true },
+  ],
   mockMangaDex: async ({ page }, use) => {
     const calls: ApiCalls = { count: 0 };
     await mockMangaDexApi(page, calls);

@@ -1,4 +1,5 @@
 import type { PersistedBytesStore, PersistedSnapshot } from '@app/db/browser';
+import { scrubLegacyAuth } from '@app/db/browser';
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
 
 /**
@@ -146,6 +147,7 @@ function mergeInto(base: Database | null, local: Database, remote: Database): Ui
     if (!committed) remote.run('ROLLBACK');
   }
   remote.run('PRAGMA foreign_keys = ON');
+  scrubLegacyAuth(remote);
   return remote.export();
 }
 

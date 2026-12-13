@@ -66,8 +66,7 @@ export function getSyncServiceConfig(): SyncServiceConfig | null {
 
 export function effectiveConfig(config: SyncServiceConfig | null): SyncServiceConfig | null {
   // The host's own URL wins so a renderer cannot point the host's network at an arbitrary
-  // target. On web (sql.js or the browser Worker host) no host config is set, so the
-  // renderer's public build-time config is used.
+  // target. Both browser owners pin the public build-time config at open.
   return hostService ?? config;
 }
 

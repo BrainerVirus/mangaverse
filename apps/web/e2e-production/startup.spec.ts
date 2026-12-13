@@ -242,6 +242,9 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
 }, testInfo) => {
   const email = E2E_ACCOUNT_EMAIL;
   const paths: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/auth/verify')) paths.push('/api/auth/verify');
+  });
   await page.route('**://supabase.e2e.test/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -298,7 +301,8 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await page.getByRole('button', { name: /^App Content filters/ }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(paths).toContain('/auth/v1/otp');
-  expect(paths).toContain('/auth/v1/verify');
+  expect(paths).toContain('/api/auth/verify');
+  expect(paths).not.toContain('/auth/v1/verify');
   expect(paths).not.toContain('/auth/v1/signup');
   await sampleStartup(page);
   await expectReturningStartup(page, testInfo, false, 'rgb(255, 246, 229)');

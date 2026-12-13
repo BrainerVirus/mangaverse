@@ -9,7 +9,8 @@ import type {
   DataHostOpenResult,
   DataHostStatus,
 } from '@app/db/browser';
-import { DATA_HOST_HANDLE } from '@app/db/browser';
+import { DATA_HOST_HANDLE, cleanBrowserSnapshot } from '@app/db/browser';
+import { loadSqlJs } from '../local-db-bootstrap.js';
 import { createAppError, err, type AppError, type AppResult } from '@app/shared';
 import { createIndexedDbPersistedBytesStore } from '../persisted-bytes-idb.js';
 import type {
@@ -415,7 +416,7 @@ async function attemptOwner(
   const status = statusReply.result.value as DataHostStatus;
   let snapshot: Uint8Array | null = null;
   if (!status.open && !status.nativeExists) {
-    snapshot = (await createIndexedDbPersistedBytesStore().read())?.bytes ?? null;
+    snapshot = await cleanBrowserSnapshot(createIndexedDbPersistedBytesStore(), loadSqlJs);
   }
   const opened = await backend.request({ kind: 'open', id: 0, snapshot });
   if (!opened.result.ok) {

@@ -12,6 +12,7 @@ import {
   clickContinue,
   currentPing,
   fixturesDir,
+  routeAuthBroker,
   test,
   TINY_JPEG,
   waitForPingQuiet,
@@ -140,10 +141,6 @@ interface GatewayCall {
   readonly method: string;
 }
 
-function bodyOf(route: Route): Record<string, unknown> {
-  return (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
-}
-
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({
     status,
@@ -160,6 +157,23 @@ async function fakeSupabase(
   expireRefreshes = 1,
 ): Promise<string[]> {
   const refreshes: string[] = [];
+  await routeAuthBroker(page.context(), async (url, init) => {
+    if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    if (String(url).includes('/auth/v1/token')) {
+      if (!/^e2e-refresh(?:-\d+)?$/.test(body.refresh_token))
+        return Response.json({}, { status: 400 });
+      refreshes.push(body.refresh_token);
+    }
+    const attempt = refreshes.length;
+    const suffix = attempt ? `-${attempt}` : '';
+    return Response.json({
+      access_token: `e2e-access${suffix}`,
+      refresh_token: `e2e-refresh${suffix}`,
+      expires_in: expiresImmediately && attempt <= expireRefreshes ? 0 : 3600,
+      user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: body.email ?? EMAIL },
+    });
+  });
   // Requests originate in the Worker when OPFS is active, not in the page.
   await page.context().route(
     (url) => url.hostname === SUPABASE_HOST,
@@ -169,33 +183,6 @@ async function fakeSupabase(
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
       if (url.pathname === '/auth/v1/otp') {
         return json(route, {});
-      }
-      if (url.pathname === '/auth/v1/verify') {
-        const body = bodyOf(route);
-        return json(route, {
-          access_token: 'e2e-access',
-          refresh_token: 'e2e-refresh',
-          expires_in: expiresImmediately ? 0 : 3600,
-          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: String(body.email) },
-        });
-      }
-      if (url.pathname === '/auth/v1/token') {
-        const { refresh_token } = bodyOf(route);
-        if (typeof refresh_token !== 'string' || !/^e2e-refresh(?:-\d+)?$/.test(refresh_token)) {
-          return json(route, {}, 400);
-        }
-        refreshes.push(refresh_token);
-        const attempt = refreshes.length;
-        return json(route, {
-          access_token: `e2e-access-${attempt}`,
-          refresh_token: `e2e-refresh-${attempt}`,
-          // The verify response triggers the normal sign-in sync refresh. Leave
-          // that stored session expired too, so the *next* refresh is owed by
-          // the gateway, not by application boot or the sign-in action. A flow
-          // that finishes setup after sign-in spends one more refresh there.
-          expires_in: expiresImmediately && attempt <= expireRefreshes ? 0 : 3600,
-          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: EMAIL },
-        });
       }
       if (url.pathname === '/rest/v1/accounts') return json(route, [{ generation: 0 }]);
       if (url.pathname === '/rest/v1/rpc/push') {
@@ -721,7 +708,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
 
       let held = 0;
       await page.route(
-        (url) => url.hostname === SUPABASE_HOST && url.pathname === '/auth/v1/token',
+        (url) => url.pathname === '/api/auth/refresh',
         async (route) => {
           held += 1;
           await new Promise((resolve) => setTimeout(resolve, 6_000));
@@ -730,7 +717,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       );
       await openDiscover(page);
       await expect.poll(() => held, { timeout: 10_000 }).toBeGreaterThan(0);
-      // The other tab's boot refresh is not held, so it rotates the session first.
+      // The other tab's boot refresh must queue behind the first tab.
       const tabB = await page.context().newPage();
       await tabB.goto('/library');
       await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);

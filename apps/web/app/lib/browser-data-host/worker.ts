@@ -11,12 +11,15 @@ import {
 } from '@app/shared';
 import {
   DATA_HOST_ERROR,
+  configureSyncService,
   PROCEDURES,
   openPersistentDatabase,
   type PersistentDatabase,
 } from '@app/db/browser';
 import { loadBundledMigrations, loadSqlJs } from '../local-db-bootstrap.js';
 import { createReplyDeduper } from './dedup.js';
+import { browserAuthStore } from './auth-store.js';
+import { readSyncConfig } from '../../features/sync/config.js';
 import { createOpfsPersistedBytesStore, type OpfsBytesStore } from './opfs-bytes-store.js';
 import type {
   BrowserHostEvent,
@@ -88,6 +91,7 @@ async function openDatabase(snapshot: Uint8Array | null): Promise<PersistentData
   if (opening !== null) return opening;
   opening = (async () => {
     const [SQL, migrations] = await Promise.all([loadSqlJs(), loadBundledMigrations()]);
+    configureSyncService(readSyncConfig());
     const openedStore = store ?? (await createOpfsPersistedBytesStore());
     if (openedStore === null) {
       throw new Error('OPFS is not available.');
@@ -100,6 +104,7 @@ async function openDatabase(snapshot: Uint8Array | null): Promise<PersistentData
       if (seeded === null) throw new Error('The initial snapshot could not be written.');
     }
     const database = await openPersistentDatabase({
+      authStore: browserAuthStore(),
       sqlModule: SQL,
       store: openedStore,
       migrations,
@@ -237,7 +242,10 @@ function attach(port: WorkerPort): void {
         return;
       }
       // A relay re-posts until it hears back; execute each id once and reuse the reply.
-      const reply = await deduper.run(request.id, () => executeRequest(request));
+      const reply =
+        request.kind === 'call' && request.method === 'readSyncGatewayAccess'
+          ? await executeRequest(request)
+          : await deduper.run(request.id, () => executeRequest(request));
       port.postMessage(reply);
     });
   };

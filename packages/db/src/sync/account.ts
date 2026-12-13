@@ -64,7 +64,10 @@ export async function initializeAuth(db: AppDrizzleDb, store: AuthSessionStore):
     return;
   }
   const active = readValue<Metadata>(db, ACTIVE);
-  if (!active || active.userId !== subject) return;
+  if (!active || active.userId !== subject) {
+    if (subject !== undefined) clearSyncSession(db);
+    return;
+  }
   const refreshToken = await store.read(subject, active.id);
   if (refreshToken === null) {
     deleteValue(db, ACTIVE);
@@ -88,7 +91,8 @@ export async function persistSession(
 ) {
   const store = sessionStore(db);
   const previous = readValue<Metadata>(db, ACTIVE);
-  const before = readAuthSession(db);
+  const before = live.get(db.query);
+  const connection = db.query;
   const id =
     store?.kind === 'browser'
       ? session.slot
@@ -103,7 +107,12 @@ export async function persistSession(
       return true;
     }
     const saved = await store.save(session.userId, id, session.refreshToken);
-    if ((!saved && store.kind === 'browser') || readAuthSession(db) !== before) return false;
+    if (
+      (!saved && store.kind === 'browser') ||
+      db.query !== connection ||
+      live.get(connection) !== before
+    )
+      return false;
     if (saved) writeValue(db, ACTIVE, metadata(session, id), now);
     else deleteValue(db, ACTIVE);
     if (previous && (previous.id !== id || !saved)) await store.clear(previous.userId, previous.id);

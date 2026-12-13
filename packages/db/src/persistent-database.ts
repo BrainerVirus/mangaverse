@@ -15,6 +15,33 @@ export interface PersistentDatabaseMigrations {
   readonly files: readonly BundledMigrationFile[];
 }
 
+/** Clean an old browser image before handing it to a Worker/utility or
+ * re-exporting a merged image. No token ever leaves the old SQLite handle. */
+export function scrubLegacyAuth(raw: Database): boolean {
+  if (!raw.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_state'").length)
+    return false;
+  if (!raw.exec("SELECT 1 FROM sync_state WHERE key='auth'").length) return false;
+  raw.run('PRAGMA secure_delete=ON');
+  raw.run("DELETE FROM sync_state WHERE key IN ('auth','account','active-auth-v2')");
+  return true;
+}
+
+export async function cleanBrowserSnapshot(
+  store: PersistedBytesStore,
+  load: () => Promise<SqlJsStatic>,
+): Promise<Uint8Array | null> {
+  const snapshot = await store.read();
+  if (!snapshot) return null;
+  const raw = tryOpenStoredDatabase(await load(), snapshot.bytes);
+  if (!raw) return snapshot.bytes;
+  const cleaned = scrubLegacyAuth(raw);
+  const bytes = cleaned ? raw.export() : snapshot.bytes;
+  raw.close();
+  if (cleaned && !(await store.write(bytes, snapshot.version)))
+    throw new Error('The browser snapshot changed during migration.');
+  return bytes;
+}
+
 export interface OpenPersistentDatabaseInput {
   readonly authStore?: AuthSessionStore;
   readonly store: PersistedBytesStore;

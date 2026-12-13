@@ -1,0 +1,16 @@
+import { broker } from './auth-broker.js';
+
+export default {
+  async fetch(request: Request, env: { ASSETS: { fetch(request: Request): Promise<Response> } }) {
+    if (new URL(request.url).pathname.startsWith('/api/auth/')) {
+      return broker(request, {
+        url: import.meta.env.SUPABASE_URL,
+        anonKey: import.meta.env.SUPABASE_ANON_KEY,
+      }).catch(() => new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } }));
+    }
+    const clean = new Request(request);
+    clean.headers.delete('Cookie');
+    clean.headers.delete('Authorization');
+    return env.ASSETS.fetch(clean);
+  },
+};
