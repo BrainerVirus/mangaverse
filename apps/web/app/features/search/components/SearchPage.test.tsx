@@ -6,6 +6,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import type { MangaIdentity } from '@app/shared';
+import type * as MotionModule from '@app/design-system/motion';
 import { SearchPage } from './SearchPage.js';
 import type { SearchPageData, SearchViewState } from '../types.js';
 
@@ -13,7 +14,7 @@ import type { SearchPageData, SearchViewState } from '../types.js';
 // queries cannot see until GSAP ticks — jsdom never ticks it here. The library grid test
 // stubs the same hook out; the skeleton reveal above the grid stays real.
 vi.mock('@app/design-system/motion', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@app/design-system/motion')>();
+  const actual = await importOriginal<typeof MotionModule>();
   return { ...actual, useGridStaggerReveal: () => ({ current: null }) };
 });
 

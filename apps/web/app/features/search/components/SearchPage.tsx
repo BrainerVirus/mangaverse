@@ -182,28 +182,27 @@ const FALLBACK_LANGUAGE_CODES = [
   'zh-Hant',
 ] as const;
 
+const LANGUAGE_CODE_SHAPE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
 function buildLanguageOptions(): readonly ComboboxOption[] {
-  let codes: readonly string[] = FALLBACK_LANGUAGE_CODES;
-  try {
-    codes = Intl.supportedValuesOf('language');
-  } catch {
-    // Keep the fallback list where the platform cannot enumerate its languages.
-  }
-  let names: Intl.DisplayNames | undefined;
-  try {
-    names = new Intl.DisplayNames(['en'], { type: 'language' });
-  } catch {
-    names = undefined;
-  }
-  return codes.map((code) => {
-    let label = code;
-    try {
-      label = names?.of(code) ?? code;
-    } catch {
-      label = code;
-    }
-    return { value: code, label, keywords: [code], meta: code };
-  });
+  const codes =
+    typeof Intl.supportedValuesOf === 'function'
+      ? Intl.supportedValuesOf('language')
+      : FALLBACK_LANGUAGE_CODES;
+  const names =
+    typeof Intl.DisplayNames === 'function'
+      ? new Intl.DisplayNames(['en'], { type: 'language' })
+      : undefined;
+  return codes
+    .filter((code) => LANGUAGE_CODE_SHAPE.test(code))
+    .map((code) => ({
+      value: code,
+      // DisplayNames throws RangeError only on malformed tags; the shape filter above
+      // keeps every code it is handed well-formed.
+      label: names?.of(code) ?? code,
+      keywords: [code],
+      meta: code,
+    }));
 }
 
 const LANGUAGE_OPTIONS: readonly ComboboxOption[] = buildLanguageOptions();
@@ -275,7 +274,10 @@ interface LanguageFilterFieldProps {
  * nothing. Clearing happens through the active-filter chips or Reset, like every filter.
  */
 function LanguageFilterField({ value, onChange }: LanguageFilterFieldProps) {
-  const [rejected, setRejected] = useState<string | null>(null);
+  const [rejected, setRejected] = useStateReducer<string | null, string | null>(
+    (_previous, next) => next,
+    null,
+  );
   // A restored filter whose code the platform list somehow lacks still shows (as its code)
   // instead of vanishing from the field.
   const options = useMemo(() => {
@@ -1239,7 +1241,10 @@ export function SearchPage({
   const pageRef = useRef<HTMLElement>(null);
   const containerWidth = useContainerWidth(pageRef);
   const wideFilters = containerWidth === 0 || containerWidth >= 840;
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useStateReducer<boolean, boolean>(
+    (_previous, next) => next,
+    false,
+  );
   const activeFilterCount = countActiveFilters(filters);
 
   // One tally line for multi-source searches: who answered, who failed. A single source
