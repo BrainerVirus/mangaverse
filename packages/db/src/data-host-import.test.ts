@@ -150,10 +150,11 @@ describe('data host snapshot import', () => {
     const reopened = await second.client.open(await rendererSnapshot());
     expect(reopened).toEqual({ ok: true, value: { imported: null } });
     // The snapshot was not imported a second time: no duplicate category, native row kept.
-    expect((await listLibraryCategories(second.client.handle)).map((c) => c.name).sort()).toEqual([
-      'Imported category',
-      'Written natively',
-    ]);
+    expect(
+      (await listLibraryCategories(second.client.handle))
+        .map((c) => c.name)
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    ).toEqual(['Imported category', 'Written natively']);
   }, 30_000);
 
   it('refuses a non-sqlite snapshot with a typed error and imports nothing', async () => {

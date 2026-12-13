@@ -173,7 +173,9 @@ describe('getChapterRows', () => {
   it('returns rows for the ids it knows and silently skips the rest', async () => {
     const { db, raw, ids } = await seed();
     const rows = await getChapterRows(db, [ids[1]!, toChapterId('missing'), ids[0]!]);
-    expect(rows.map((row) => row.id).sort()).toEqual([...ids].sort());
+    expect(rows.map((row) => row.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(
+      [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
     expect(rows.find((row) => row.id === ids[0])?.title).toBe('Chapter 1');
     expect(await getChapterRows(db, [])).toEqual([]);
     raw.close();
