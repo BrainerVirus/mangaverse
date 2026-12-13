@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- a devices list in sync settings where each sign-in can be revoked individually, taking effect everywhere that session is used
 - themed combobox with typeahead and removable chips, glass popovers, and arrow-key navigation for large cover grids
 - floating action bars for selections and sticky actions, sized dialogs with sticky footers, safer destructive confirmations, and bottom-drawer dialogs on phones
 - horizontal cover rails with paging controls, overflowing tab strips for many providers, and filter chip groups with single or multiple selection
