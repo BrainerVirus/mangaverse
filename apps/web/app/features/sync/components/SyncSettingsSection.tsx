@@ -24,6 +24,7 @@ import { readSyncConfig } from '../config.js';
 import { syncQueryKeys } from '../query-keys.js';
 import { EMPTY_SYNC_OVERVIEW, loadSyncOverview } from '../status.js';
 import { SignInForm } from './SignInForm.js';
+import { SyncDevicesPanel } from './SyncDevicesPanel.js';
 import { SyncDeleteDialog, SyncRemoveDialog } from './SyncConfirmDialogs.js';
 import { SyncStatusPanel } from './SyncStatusPanel.js';
 import { UploadPreviewDialog } from './UploadPreviewDialog.js';
@@ -245,7 +246,9 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
           onRemove={() => dispatchConfirm('remove')}
           onUploadAgain={() => uploadAgainMutation.mutate()}
         />
-      ) : (
+      ) : null}
+      {overview.signedIn ? <SyncDevicesPanel db={db} config={config} /> : null}
+      {!overview.signedIn ? (
         <SignInForm
           isRequesting={requestMutation.isPending}
           isSubmitting={startMutation.isPending}
@@ -259,7 +262,7 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
             setCodeSent(false);
           }}
         />
-      )}
+      ) : null}
 
       {pending !== null ? (
         <UploadPreviewDialog

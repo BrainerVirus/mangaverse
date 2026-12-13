@@ -548,3 +548,84 @@ msgstr "You will review what a provider can access before anything is installed.
 #: app/features/sync/components/SyncStatusPanel.tsx:89
 msgid "sync.deleted"
 msgstr "Your sync data was deleted from another device. Nothing is uploaded unless you choose to send this device’s library again."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.title"
+msgstr "Signed-in devices"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.hint"
+msgstr "Revoking a session blocks it from MangaVerse sync and services with its current or a refreshed sign-in. It does not erase downloads on that device, revoke your email, or delete your account. If an email inbox is compromised, disable the account instead."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.loading"
+msgstr "Loading signed-in devices…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.empty"
+msgstr "No registered sessions yet. This device registers on its next successful sync."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.group"
+msgstr "Sessions on one device"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.unnamed"
+msgstr "Unnamed device"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.this"
+msgstr "This device"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.current"
+msgstr "this session"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.active"
+msgstr "Active"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.revoked"
+msgstr "Revoked"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.confirm"
+msgstr "Confirm revoke"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.revoke"
+msgstr "Revoke"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.rename"
+msgstr "Name this device"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.placeholder"
+msgstr "e.g. Living-room laptop"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx
+msgid "sync.devices.save"
+msgstr "Save name"
+
