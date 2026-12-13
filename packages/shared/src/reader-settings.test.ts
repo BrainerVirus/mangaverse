@@ -430,4 +430,32 @@ describe('reader settings', () => {
       normalizeTitleReaderOverrides({ ...global, readingMode: 'rtl' }, { readingMode: 'auto' }),
     ).toEqual({ readingMode: 'auto' });
   });
+
+  it('Given no overrides, When resolving, Then the global row itself is returned', () => {
+    const global = getDefaultReaderSettings();
+    expect(resolveReaderSettings(global, undefined)).toBe(global);
+  });
+
+  it('Given a non-object stored row, When sanitizing or backup-validating, Then it falls back or fails cleanly', () => {
+    const defaults = getDefaultReaderSettings();
+    expect(sanitizeReaderSettings(null)).toEqual(defaults);
+    expect(sanitizeReaderSettings(undefined)).toEqual(defaults);
+    expect(sanitizeReaderSettings('rtl')).toEqual(defaults);
+    expect(sanitizeReaderSettings([])).toEqual(defaults);
+    expect(validateReaderSettingsForBackup(null).ok).toBe(false);
+    expect(validateReaderSettingsForBackup('row').ok).toBe(false);
+    expect(validateReaderSettingsForBackup([LEGACY_ROW]).ok).toBe(false);
+  });
+
+  it('Given unknown or undefined title overrides, When normalizing, Then they are dropped', () => {
+    const global = getDefaultReaderSettings();
+    const overrides = {
+      readingMode: undefined,
+      preloadAhead: 9,
+      brightness: 0.5,
+      rememberPerTitleOverrides: true,
+    } as unknown as Parameters<typeof normalizeTitleReaderOverrides>[1];
+    expect(normalizeTitleReaderOverrides(global, overrides)).toEqual({ preloadAhead: 9 });
+    expect(normalizeTitleReaderOverrides(global, {})).toEqual({});
+  });
 });

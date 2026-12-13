@@ -5,6 +5,7 @@ import {
   chapterReadStateKey,
   identityKey,
   installedExtensionKey,
+  isSameRecordKey,
   keyParts,
   libraryEntryKey,
   mangaTitleKey,
@@ -35,6 +36,37 @@ describe('stable keys', () => {
       'abc',
       'ch-9',
     ]);
+  });
+
+  it('round-trips components containing separators, colons and empty strings', () => {
+    expect(keyParts(providerMappingKey('', ''))).toEqual(['', '']);
+    expect(keyParts(providerMappingKey('a:b', 'c:d:e'))).toEqual(['a:b', 'c:d:e']);
+    expect(keyParts(chapterReadStateKey('p', 'm:1', 'ch:2'))).toEqual(['p', 'm:1', 'ch:2']);
+    // A component equal to another pair's join never collides.
+    expect(providerMappingKey('ab', 'c')).not.toBe(providerMappingKey('a', 'bc'));
+    expect(mangaTitleKey('id', '', 'T')).toBeDefined();
+    expect(keyParts(mangaTitleKey('id', '', 'T'))).toEqual(['id', '', 'T']);
+  });
+
+  it.each([
+    ['', []],
+    ['no-colon-here', []],
+    ['x:abc', []],
+    ['-1:abc', []],
+    ['1.5:abc', []],
+    ['2:ab3:xyz', ['ab', 'xyz']],
+    ['0:', ['']],
+    ['3:abc', ['abc']],
+    ['5:ab', ['ab']],
+  ] as const)('keyParts(%j) -> %j', (key, expected) => {
+    expect(keyParts(key)).toEqual(expected);
+  });
+
+  it('isSameRecordKey is exact string equality, case included', () => {
+    expect(isSameRecordKey('a:1:b', 'a:1:b')).toBe(true);
+    expect(isSameRecordKey('', '')).toBe(true);
+    expect(isSameRecordKey('a', 'A')).toBe(false);
+    expect(isSameRecordKey('a:1:b', 'a:1:c')).toBe(false);
   });
 
   it('keys memberships, titles, tracking links and settings', () => {

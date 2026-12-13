@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { expectTypeOf } from 'vitest';
 import {
   hasProviderCapability,
+  isProviderDomainPattern,
   providerAllowsHost,
+  providerDomainsAllowHost,
   providerNetworkDomains,
   validateProviderManifest,
+  withoutRecipeFields,
   type ProviderCapabilityMap,
   type ProviderManifest,
 } from './provider';
@@ -373,4 +376,145 @@ describe('provider network domains', () => {
     expect(providerNetworkDomains(res.value)).toEqual([]);
     expect(providerAllowsHost(res.value, 'api.example.org')).toBe(false);
   });
+});
+
+describe('isProviderDomainPattern', () => {
+  it.each([
+    ['api.example.org', true],
+    ['example.org', true],
+    ['a.b', true],
+    ['a-b.example.co.uk', true],
+    ['*.example.org', true],
+    ['*.a.b', true],
+    ['localhost', false],
+    ['*.com', false],
+    ['*', false],
+    ['*.', false],
+    ['', false],
+    ['api..example.org', false],
+    ['.example.org', false],
+    ['example.org.', false],
+    ['-api.example.org', false],
+    ['api-.example.org', false],
+    ['api_ex.example.org', false],
+    ['API.example.org', false],
+    ['api.example.org:443', false],
+    ['https://api.example.org', false],
+  ] as const)('%j -> %s', (value, expected) => {
+    expect(isProviderDomainPattern(value)).toBe(expected);
+  });
+});
+
+describe('providerDomainsAllowHost host hygiene', () => {
+  const domains = ['api.example.org', '*.example.net'];
+
+  it.each([
+    '',
+    '   ',
+    'api.example.org/path',
+    'api.example.org:443',
+    'user@api.example.org',
+    'api .example.org',
+    'api.example.org\t.evil',
+  ])('rejects the malformed host %j before matching', (host) => {
+    expect(providerDomainsAllowHost(domains, host)).toBe(false);
+  });
+
+  it('still accepts a clean host with surrounding space and a trailing dot', () => {
+    expect(providerDomainsAllowHost(domains, '  API.example.org. ')).toBe(true);
+    expect(providerDomainsAllowHost([], 'api.example.org')).toBe(false);
+  });
+});
+
+describe('validateProviderManifest full optional surface', () => {
+  it('keeps every optional field when all of them are supplied', () => {
+    const res = validateProviderManifest({
+      ...validManifestInput,
+      description: 'Demo descriptions.',
+      checksum: 'sha256:abc',
+      signature: 'sig:1',
+      recipe: { id: 'bundled-recipe', steps: [1, 2] },
+      approvedForWeb: true,
+      source: {
+        url: 'https://example.com',
+        homepageUrl: 'https://home.example.com',
+        manifestUrl: 'https://example.com/manifest.json',
+        publisher: 'Demo Org',
+      },
+      compatibility: {
+        minAppVersion: '1.2.0',
+        maxAppVersion: '2.0.0',
+        platforms: ['web', 'desktop', 'mobile'],
+      },
+      network: { domains: ['api.example.org'] },
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error('expected res.ok to be true');
+    expect(res.value).toMatchObject({
+      description: 'Demo descriptions.',
+      checksum: 'sha256:abc',
+      signature: 'sig:1',
+      recipe: { id: 'bundled-recipe', steps: [1, 2] },
+      approvedForWeb: true,
+      source: {
+        homepageUrl: 'https://home.example.com',
+        manifestUrl: 'https://example.com/manifest.json',
+        publisher: 'Demo Org',
+      },
+      compatibility: { minAppVersion: '1.2.0', maxAppVersion: '2.0.0' },
+      network: { domains: ['api.example.org'] },
+    });
+  });
+
+  it('rejects more than 32 declared domains', () => {
+    const domains = Array.from({ length: 33 }, (_unused, index) => `h${index}.example.org`);
+    expect(validateProviderManifest({ ...validManifestInput, network: { domains } }).ok).toBe(
+      false,
+    );
+    const exactly32 = domains.slice(0, 32);
+    expect(
+      validateProviderManifest({ ...validManifestInput, network: { domains: exactly32 } }).ok,
+    ).toBe(true);
+  });
+});
+
+describe('withoutRecipeFields', () => {
+  const manifestWith = (extra: Partial<ProviderManifest>): ProviderManifest => ({
+    id: toProviderId('demo'),
+    name: 'Demo Provider',
+    version: '1.0.0',
+    source: { url: 'https://example.com' },
+    compatibility: { platforms: ['web'] },
+    capabilities: { 'metadata.details': true },
+    permissions: ['network.http'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    ...extra,
+  });
+
+  it('returns a recipe-free manifest by reference when there is nothing to strip', () => {
+    const manifest = manifestWith({});
+    expect(withoutRecipeFields(manifest)).toBe(manifest);
+  });
+
+  const strippableCases: readonly Partial<ProviderManifest>[] = [
+    { recipe: { id: 'r1' } },
+    { approvedForWeb: true },
+    { recipe: { id: 'r1' }, approvedForWeb: false },
+  ];
+
+  it.each(strippableCases)(
+    'strips recipe/approval fields from %j without mutating the input',
+    (extra) => {
+      const manifest = manifestWith(extra);
+      const stripped = withoutRecipeFields(manifest);
+      expect(stripped).not.toBe(manifest);
+      expect(stripped).not.toHaveProperty('recipe');
+      expect(stripped).not.toHaveProperty('approvedForWeb');
+      expect(stripped.id).toBe(manifest.id);
+      expect(stripped.capabilities).toBe(manifest.capabilities);
+      expect(manifest.recipe).toEqual(extra.recipe);
+      expect(manifest.approvedForWeb).toBe(extra.approvedForWeb);
+    },
+  );
 });
