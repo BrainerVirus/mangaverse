@@ -14,9 +14,17 @@ import { humanizeProviderId, providerDisplayName } from '@app/shared';
 import {
   Badge,
   Button,
+  Chip,
+  ChipGroup,
   GlassSurface,
   Input,
   Label,
+  Menu,
+  MenuContent,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -30,7 +38,17 @@ import {
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
-import { Grid3x3, List, Pin, Rows3, Search, SlidersHorizontal, Tags, X } from 'lucide-react';
+import {
+  ArrowUpDown,
+  Grid3x3,
+  List,
+  Pin,
+  Rows3,
+  Search,
+  SlidersHorizontal,
+  Tags,
+  X,
+} from 'lucide-react';
 import type { LibraryLayoutMode } from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE, hasLibraryFilters } from '../view-state.js';
 import type { LibraryOrganizationAction } from '../types.js';
@@ -114,15 +132,13 @@ const overlayReducer = (state: OverlayState, patch: Partial<OverlayState>): Over
   ...patch,
 });
 
-/** Filters the sheet owns; the query and category are already visible in the row. */
+/** Filters the sheet owns; the query, category and sort are already visible in the row. */
 function countActiveFilters(viewState: LibraryViewState): number {
-  const { filter, sort } = viewState;
-  const defaultSort = DEFAULT_LIBRARY_VIEW_STATE.sort;
+  const { filter } = viewState;
   return [
     (filter.statuses?.length ?? 0) > 0,
     (filter.providerIds?.length ?? 0) > 0,
     filter.favoritesOnly === true,
-    sort.key !== defaultSort.key || sort.direction !== defaultSort.direction,
   ].filter(Boolean).length;
 }
 
@@ -156,29 +172,25 @@ interface CategoryTabsProps {
 function CategoryTabs({ categories, activeCategoryId, onSelect, onManage }: CategoryTabsProps) {
   const ordered = [...categories].sort(compareCategories);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        size="sm"
-        variant={activeCategoryId === undefined ? 'default' : 'outline'}
-        aria-pressed={activeCategoryId === undefined}
-        onClick={() => onSelect(undefined)}
+    <div className="flex min-w-0 items-center gap-2">
+      <ChipGroup
+        label="Categories"
+        layout="scroll"
+        selection="single"
+        className="min-w-0 flex-1"
+        value={activeCategoryId ?? null}
+        all={{ label: 'All titles' }}
+        onValueChange={(value) =>
+          onSelect(value === null ? undefined : (value as LibraryCategory['id']))
+        }
       >
-        All titles
-      </Button>
-      {ordered.map((category) => (
-        <Button
-          key={category.id}
-          type="button"
-          size="sm"
-          variant={activeCategoryId === category.id ? 'default' : 'outline'}
-          aria-pressed={activeCategoryId === category.id}
-          onClick={() => onSelect(activeCategoryId === category.id ? undefined : category.id)}
-        >
-          {category.pinned === true ? <Pin aria-hidden className="size-3 fill-current" /> : null}
-          {category.name}
-        </Button>
-      ))}
+        {ordered.map((category) => (
+          <Chip key={category.id} value={category.id}>
+            {category.pinned === true ? <Pin aria-hidden className="size-3 fill-current" /> : null}
+            {category.name}
+          </Chip>
+        ))}
+      </ChipGroup>
       {onManage !== undefined ? (
         <Button
           type="button"
@@ -236,30 +248,23 @@ function FiltersSheet({
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="library-filter-status">Status</Label>
-            <Select
-              value={activeStatus ?? ALL_OPTION}
+            <span className="type-label">Status</span>
+            <ChipGroup
+              label="Filter by status"
+              selection="single"
+              value={activeStatus ?? null}
+              all={{ label: 'All statuses' }}
               onValueChange={(value) => {
                 const status = STATUS_OPTIONS.find((option) => option.value === value);
                 changeFilter({ statuses: status === undefined ? undefined : [status.value] });
               }}
             >
-              <SelectTrigger
-                id="library-filter-status"
-                className="w-full"
-                aria-label="Filter by status"
-              >
-                <SelectValue placeholder="All statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_OPTION}>All statuses</SelectItem>
-                {STATUS_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {STATUS_OPTIONS.map((option) => (
+                <Chip key={option.value} value={option.value}>
+                  {option.label}
+                </Chip>
+              ))}
+            </ChipGroup>
           </div>
 
           {providers.length > 0 ? (
@@ -292,32 +297,6 @@ function FiltersSheet({
               </Select>
             </div>
           ) : null}
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="library-filter-sort">Sort</Label>
-            <Select
-              value={sortValue(viewState.sort)}
-              onValueChange={(value) => {
-                const option = SORT_OPTIONS.find((candidate) => candidate.value === value);
-                if (option === undefined) return;
-                onViewStateChange({
-                  ...viewState,
-                  sort: { key: option.key, direction: option.direction },
-                });
-              }}
-            >
-              <SelectTrigger id="library-filter-sort" className="w-full" aria-label="Sort library">
-                <SelectValue placeholder="Sort" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
 
           <Button
             type="button"
@@ -441,6 +420,35 @@ export function LibraryToolbar({
             }))}
             onChange={(layout) => onViewStateChange({ ...viewState, layout })}
           />
+          <Menu>
+            <MenuTrigger asChild>
+              <Button type="button" variant="outline" aria-label="Sort library">
+                <ArrowUpDown aria-hidden className="size-4" />
+                Sort
+              </Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuRadioGroup
+                name="Sort library"
+                value={sortValue(viewState.sort)}
+                onValueChange={(value) => {
+                  const option = SORT_OPTIONS.find((candidate) => candidate.value === value);
+                  if (option === undefined) return;
+                  onViewStateChange({
+                    ...viewState,
+                    sort: { key: option.key, direction: option.direction },
+                  });
+                }}
+              >
+                <MenuLabel>Sort library</MenuLabel>
+                {SORT_OPTIONS.map((option) => (
+                  <MenuRadioItem key={option.value} value={option.value} closeOnSelect>
+                    {option.label}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuContent>
+          </Menu>
         </div>
       </GlassSurface>
 
