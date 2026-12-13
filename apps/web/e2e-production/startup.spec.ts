@@ -287,7 +287,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
     .getByRole('link', { name: 'Settings', exact: true })
     .filter({ visible: true });
   await settings.click();
-  await page.getByRole('button', { name: /^App Content filters/ }).click();
+  await page.getByRole('button', { name: /^App, Locale/ }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(paths).toContain('/auth/v1/otp');
   expect(paths).toContain('/api/auth/verify');
