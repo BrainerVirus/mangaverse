@@ -482,8 +482,12 @@ function OnboardingStepNav({
   );
 }
 
+/** Which way the current step was entered (proposal m17), owned by the navigation handlers. */
+type StepEnterDirection = 'forward' | 'back' | 'none';
+
 function OnboardingFrame({
   step,
+  direction = 'none',
   sectionRef,
   progress,
   skip,
@@ -492,6 +496,7 @@ function OnboardingFrame({
   children,
 }: {
   step: OnboardingStepId;
+  direction?: StepEnterDirection;
   sectionRef: RefObject<HTMLElement | null>;
   progress?: ReturnType<typeof getOnboardingProgress>;
   skip: ReactNode;
@@ -501,30 +506,18 @@ function OnboardingFrame({
 }) {
   const { t } = useLingui();
   // Direction-aware step enter (proposal m17, CSS on the keyed section below):
-  // a forward step arrives from the inline-end, back from the inline-start. The
-  // fade starts at .5 opacity, so no frame is blank, and the footer and progress
+  // a forward step arrives from the inline-end, back from the inline-start
+  // (the logical tw-animate utilities, so RTL mirrors correctly). The fade
+  // starts at .5 opacity, so no frame is blank, and the footer and progress
   // stay anchored because only the keyed content moves. (Not GSAP: a tween on
   // this subtree starves the token field's blur commit under synthetic typing.)
-  const [previousStep, setPreviousStep] = useStateReducer(
-    (_previous: OnboardingStepId, next: OnboardingStepId) => next,
-    step,
-  );
-  if (previousStep !== step) {
-    setPreviousStep(step);
-  }
-  const direction =
-    previousStep === step
-      ? ('none' as const)
-      : ONBOARDING_STEP_IDS.indexOf(step) > ONBOARDING_STEP_IDS.indexOf(previousStep)
-        ? ('forward' as const)
-        : ('back' as const);
   const stepEnterClass =
     direction === 'forward'
       ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
-        'animate-in fade-in-50 slide-in-from-right-2 motion-reduce:animate-none'
+        'animate-in fade-in-50 slide-in-from-end-2 motion-reduce:animate-none'
       : direction === 'back'
         ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
-          'animate-in fade-in-50 slide-in-from-left-2 motion-reduce:animate-none'
+          'animate-in fade-in-50 slide-in-from-start-2 motion-reduce:animate-none'
         : // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
           'animate-in fade-in-50 motion-reduce:animate-none';
 
@@ -627,6 +620,15 @@ function LocalizedOnboardingPage({
   const { t } = useLingui();
 
   const sectionRef = useRef<HTMLElement>(null);
+  // The step-enter direction is recorded by the navigation handlers themselves
+  // (Next/Back are the only in-flow step transitions; dots and the header list
+  // are not controls), so it survives into the render that commits the new
+  // step. Deriving it from the step prop during render loses it: a sync
+  // re-render before commit would already read as the new step.
+  const [enterDirection, setEnterDirection] = useStateReducer(
+    (_previous: StepEnterDirection, next: StepEnterDirection) => next,
+    'none' as StepEnterDirection,
+  );
   // A step swap must show the new heading at the top instead of leaving the
   // page scrolled to the previous step's end; the shell owns the scroller.
   const keepStepAtTop = () => {
@@ -636,11 +638,22 @@ function LocalizedOnboardingPage({
       section.scrollIntoView({ block: 'start' });
     }
   };
+  const goNext = () => {
+    setEnterDirection('forward');
+    keepStepAtTop();
+    onNext();
+  };
+  const goBack = () => {
+    setEnterDirection('back');
+    keepStepAtTop();
+    onBack();
+  };
 
   if (isLoading) {
     return (
       <OnboardingFrame
         step="welcome"
+        direction={enterDirection}
         sectionRef={sectionRef}
         skip={
           <Button type="button" variant="ghost" disabled>
@@ -690,6 +703,7 @@ function LocalizedOnboardingPage({
   return (
     <OnboardingFrame
       step={state.currentStep}
+      direction={enterDirection}
       sectionRef={sectionRef}
       progress={progress}
       skip={
@@ -706,10 +720,7 @@ function LocalizedOnboardingPage({
             variant="ghost"
             className="min-h-11"
             disabled={isSaving}
-            onClick={() => {
-              keepStepAtTop();
-              onBack();
-            }}
+            onClick={goBack}
           >
             {t({ id: 'setup.back', message: `Back` })}
           </Button>
@@ -737,15 +748,7 @@ function LocalizedOnboardingPage({
             </Button>
           </>
         ) : (
-          <Button
-            type="button"
-            className="min-h-11"
-            disabled={isSaving}
-            onClick={() => {
-              keepStepAtTop();
-              onNext();
-            }}
-          >
+          <Button type="button" className="min-h-11" disabled={isSaving} onClick={goNext}>
             {t({ id: 'setup.next', message: `Continue` })}
           </Button>
         )
