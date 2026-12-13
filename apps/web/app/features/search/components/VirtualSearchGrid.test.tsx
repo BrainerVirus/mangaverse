@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
+import type * as DesignSystem from '@app/design-system';
 import type {
   MangaId,
   MangaIdentity,
@@ -13,39 +14,34 @@ import type {
 } from '@app/shared';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
-vi.mock('@app/design-system', () => ({
-  BROWSE_GRID_CLASSES: 'grid gap-4 cover-grid-browse',
-  getBrowseGridColumnCount: (width: number, tabletOrDesktop: boolean) => {
-    const minCoverWidth = tabletOrDesktop ? 168 : 148;
-    return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
-  },
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
-  useRovingGrid: ({ containerRef }: { containerRef?: React.RefObject<HTMLElement | null> }) => ({
-    activeIndex: 0,
-    containerRef: containerRef ?? { current: null },
-    getItemProps: (index: number) => ({
-      tabIndex: index === 0 ? (0 as const) : (-1 as const),
-      'data-roving-index': index,
-      onFocus: () => {},
-      onKeyDown: () => {},
-    }),
-    focusIndex: () => {},
-  }),
-  notify: {
-    success: vi.fn<(...args: unknown[]) => void>(),
-    failure: vi.fn<(...args: unknown[]) => void>(),
-    message: vi.fn<(...args: unknown[]) => void>(),
-  },
-  Card: ({ children, className }: { children?: React.ReactNode; className?: string }) => (
-    <div className={className}>{children}</div>
-  ),
-  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button {...props}>{children}</button>
-  ),
-  Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-  Progress: () => null,
-  ActionMenu: () => null,
-}));
+vi.mock('@app/design-system', async (importOriginal) => {
+  const actual = await importOriginal<typeof DesignSystem>();
+  return {
+    ...actual,
+    BROWSE_GRID_CLASSES: 'grid gap-4 cover-grid-browse',
+    getBrowseGridColumnCount: (width: number, tabletOrDesktop: boolean) => {
+      const minCoverWidth = tabletOrDesktop ? 168 : 148;
+      return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
+    },
+    cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
+    // The real hook: roving tests exercise actual tab-stop and activation behaviour.
+    useRovingGrid: actual.useRovingGrid,
+    notify: {
+      success: vi.fn<(...args: unknown[]) => void>(),
+      failure: vi.fn<(...args: unknown[]) => void>(),
+      message: vi.fn<(...args: unknown[]) => void>(),
+    },
+    Card: ({ children, className }: { children?: React.ReactNode; className?: string }) => (
+      <div className={className}>{children}</div>
+    ),
+    Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+      <button {...props}>{children}</button>
+    ),
+    Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
+    Progress: () => null,
+    ActionMenu: () => null,
+  };
+});
 vi.mock('@/providers/local-db-provider.js', () => ({
   useLocalDb: () => null,
   useLocalDbStatus: () => 'idle',
@@ -66,6 +62,8 @@ vi.mock('./ResultCard.js', () => ({
     pressButtonProps?: {
       tabIndex?: number;
       'data-roving-index'?: number;
+      onFocus?: () => void;
+      onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
     };
   }) => (
     <>
@@ -77,6 +75,10 @@ vi.mock('./ResultCard.js', () => ({
           : {})}
         {...(pressButtonProps?.['data-roving-index'] !== undefined
           ? { 'data-roving-index': pressButtonProps['data-roving-index'] }
+          : {})}
+        {...(pressButtonProps?.onFocus !== undefined ? { onFocus: pressButtonProps.onFocus } : {})}
+        {...(pressButtonProps?.onKeyDown !== undefined
+          ? { onKeyDown: pressButtonProps.onKeyDown }
           : {})}
       >
         {manga.canonicalTitle}
@@ -316,6 +318,49 @@ describe('VirtualSearchGrid', () => {
     const cards = screen.getAllByRole('button', { name: /^Title \d+$/ });
     expect(cards.map((card) => card.getAttribute('data-roving-index'))).toEqual(['0', '1', '2']);
     expect(cards.map((card) => card.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it('Given roving over 120 results, When a focused card scrolls out of the window, Then its row stays mounted holding the only tab stop', () => {
+    render(
+      <div
+        data-testid="scroller"
+        style={{ width: 1200, height: VIEWPORT_HEIGHT, overflow: 'auto' }}
+      >
+        <VirtualSearchGrid
+          results={createResults(120)}
+          onOpenManga={vi.fn<(mangaId: string) => void>()}
+          roving
+        />
+      </div>,
+    );
+    const scroller = screen.getByTestId('scroller');
+    vi.spyOn(screen.getByTestId('search-results-grid'), 'getBoundingClientRect').mockImplementation(
+      () => ({ top: -scroller.scrollTop }) as DOMRect,
+    );
+
+    // Activate a card in the second row (index 7 at six columns), then manually
+    // scroll the window to the last row: without a rangeExtractor the active row
+    // unmounts, focus drops to the body and the grid loses its only tab stop.
+    const active = screen.getByRole('button', { name: 'Title 8' });
+    active.focus();
+    expect(document.activeElement).toBe(active);
+
+    const rowCount = 120 / COLUMNS;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      value: (rowCount - 1) * (ROW_HEIGHT + 16),
+    });
+    fireEvent.scroll(scroller);
+
+    const stillMounted = screen.getByRole('button', { name: 'Title 8' });
+    expect(stillMounted).toBeInTheDocument();
+    expect(document.activeElement).toBe(stillMounted);
+    const tabStops = screen
+      .getAllByRole('button', { name: /^Title \d+$/ })
+      .filter((card) => card.tabIndex === 0);
+    expect(tabStops.map((card) => card.textContent)).toEqual(['Title 8']);
+    // The window itself mounted: the last row is reachable in the same commit.
+    expect(screen.getByRole('button', { name: 'Title 120' })).toBeInTheDocument();
   });
 
   it('Given no roving, Then cards keep their plain tab stops', () => {

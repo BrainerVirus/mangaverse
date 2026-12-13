@@ -1,5 +1,5 @@
-import { useMemo, useRef, type HTMLAttributes } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useCallback, useMemo, useRef, type HTMLAttributes } from 'react';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { BROWSE_GRID_CLASSES, useRovingGrid } from '@app/design-system';
 import { ResultCard } from './ResultCard.js';
 import { librarySourceLabel } from '@app/shared';
@@ -59,6 +59,26 @@ export function VirtualSearchGrid({
   const shouldVirtualize =
     results.length >= VIRTUALIZE_MIN_ITEMS && scrollParent !== null && containerWidth > 0;
 
+  // The roving hook's active index, mirrored into a ref the virtualizer reads while
+  // windowing: useRovingGrid is called after the virtualizer (it needs its
+  // scrollToIndex), so the extractor cannot read the hook's state directly. The ref
+  // starts at the hook's default (0) and onActiveIndexChange keeps it current.
+  const activeIndexRef = useRef(0);
+  // Keep the active row mounted outside the visible window (the useRovingGrid
+  // contract): a manual scroll must never unmount the grid's only tab stop or the
+  // element holding focus. Only the roving (expanded Discover) grid pays for the
+  // extra mounted row; Search keeps the default window.
+  const rangeExtractor = useCallback(
+    (range: Parameters<typeof defaultRangeExtractor>[0]) => {
+      const indexes = defaultRangeExtractor(range);
+      if (results.length === 0) return indexes;
+      const activeIndex = Math.min(activeIndexRef.current, results.length - 1);
+      const activeRow = Math.floor(activeIndex / Math.max(1, columnCount));
+      return indexes.includes(activeRow) ? indexes : [...indexes, activeRow];
+    },
+    [columnCount, results.length],
+  );
+
   // oxlint-disable-next-line react/incompatible-library, react-hooks-js/incompatible-library -- TanStack Virtual returns imperative measure/getVirtualItems closures; skipping compiler memoization of this grid is the intended, documented behaviour (ruling recorded)
   const virtualizer = useVirtualizer({
     count: rowCount,
@@ -68,6 +88,7 @@ export function VirtualSearchGrid({
     overscan: 3,
     scrollMargin,
     enabled: shouldVirtualize && rowCount > 0,
+    ...(roving ? { rangeExtractor } : {}),
   });
 
   const isVirtualized = shouldVirtualize;
@@ -78,6 +99,9 @@ export function VirtualSearchGrid({
     containerRef,
     count: results.length,
     columns: columnCount,
+    onActiveIndexChange: (index) => {
+      activeIndexRef.current = index;
+    },
     ...(isVirtualized
       ? {
           scrollToIndex: (index: number) =>
