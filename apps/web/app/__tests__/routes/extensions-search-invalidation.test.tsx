@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   confirmExtensionImport:
     vi.fn<(preparation: unknown, deps: unknown) => Promise<AppResult<ExtensionListImportResult>>>(),
   navigate: vi.fn<(options: unknown) => void>(),
-  search: {} as { install?: boolean },
+  search: {} as { install?: boolean; provider?: string },
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -109,18 +109,25 @@ function buttonByText(label: string): HTMLButtonElement | undefined {
   );
 }
 
-function waitForButton(label: string): Promise<HTMLButtonElement> {
+/** Buttons and menu items: the Add source menu renders items, not `<button>`s. */
+function clickableByText(label: string): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find(
+    (element) => element.textContent?.trim() === label,
+  );
+}
+
+function waitForClickable(label: string): Promise<HTMLElement> {
   return vi.waitFor(() => {
-    const button = buttonByText(label);
-    expect(button).toBeDefined();
-    return button!;
+    const element = clickableByText(label);
+    expect(element).toBeDefined();
+    return element!;
   });
 }
 
 async function click(label: string): Promise<void> {
-  const button = await waitForButton(label);
+  const element = await waitForClickable(label);
   await act(async () => {
-    button.click();
+    element.click();
   });
 }
 
@@ -134,12 +141,17 @@ function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, value: str
 }
 
 async function openImportDialog(): Promise<HTMLTextAreaElement> {
-  await click('Import');
+  await openAddSourceAction('Import a registry');
   return vi.waitFor(() => {
     const field = document.getElementById('registry-json');
     expect(field).toBeInstanceOf(HTMLTextAreaElement);
     return field as HTMLTextAreaElement;
   });
+}
+
+async function openAddSourceAction(label: string): Promise<void> {
+  await click('Add source');
+  await click(label);
 }
 
 function stubManifestResponse(): void {
@@ -178,6 +190,10 @@ describe('/extensions route provider list invalidation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: vi.fn<() => void>(),
+      configurable: true,
+    });
     mocks.search = {};
     mocks.fetchExtensionsPage.mockResolvedValue(page);
     mocks.setProviderEnabled.mockResolvedValue({ ok: true, value: undefined });
@@ -214,20 +230,24 @@ describe('/extensions route provider list invalidation', () => {
     });
     container.remove();
     vi.unstubAllGlobals();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: undefined,
+      configurable: true,
+    });
   });
 
   it('Given a provider is disabled, Then the search provider fan-out list is invalidated', async () => {
-    await vi.waitFor(() =>
-      expect(
-        [...container.querySelectorAll('button')].map((button) => button.textContent),
-      ).toContain('Disable'),
-    );
+    const toggle = await vi.waitFor(() => {
+      const element = container.querySelector<HTMLElement>(
+        '[role="switch"][aria-label="Disable Provider A"]',
+      );
+      expect(element).not.toBeNull();
+      return element!;
+    });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await act(async () => {
-      [...container.querySelectorAll('button')]
-        .find((button) => button.textContent?.trim() === 'Disable')
-        ?.click();
+      toggle.click();
     });
 
     await vi.waitFor(() =>

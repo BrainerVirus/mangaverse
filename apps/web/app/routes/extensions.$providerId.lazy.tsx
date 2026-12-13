@@ -57,6 +57,10 @@ function ProviderDetailRoute() {
     enabled: dbStatus === 'ready' && db !== null,
   });
 
+  function retryDetail() {
+    void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.detail(providerId) });
+  }
+
   const activity = useProviderActivity(db, providerId, dbStatus === 'ready');
   const health = useProviderHealth(db, providerId, {
     enabled: dbStatus === 'ready',
@@ -149,10 +153,12 @@ function ProviderDetailRoute() {
 
   return (
     <ProviderDetailPage
+      embedded
       providerId={providerId}
       data={data}
       isLoading={dbStatus === 'loading' || isLoading}
       isError={dbStatus === 'error' || isError}
+      onRetryLoad={retryDetail}
       isUpdating={toggleEnabledMutation.isPending || removeMutation.isPending}
       isSavingSettings={saveSettingsMutation.isPending}
       settingsSaved={saveSettingsMutation.isSuccess && settingsError === null}

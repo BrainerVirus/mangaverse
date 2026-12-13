@@ -9,8 +9,11 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   quickOnboarding,
 }) => {
   await page.goto('/extensions');
-  await expect(page.getByTestId('provider-card').first()).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const providerRow = page
+    .getByRole('navigation', { name: 'Installed providers' })
+    .getByRole('button', { name: /MangaDex/ });
+  await expect(providerRow).toBeVisible({ timeout: 20_000 });
+  await providerRow.click();
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });
@@ -50,7 +53,8 @@ test('Given a registry document, When previewed and imported, Then it is listed 
   quickOnboarding,
 }) => {
   await page.goto('/extensions');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: 'Add source' }).click();
+  await page.getByRole('menuitem', { name: 'Import a registry' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Import registry or extensions' });
   await expect(dialog).toBeVisible();

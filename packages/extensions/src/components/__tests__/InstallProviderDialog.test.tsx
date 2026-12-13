@@ -16,6 +16,7 @@ function preview(
     version: '1.0.0',
     publisher: 'Audit Studio',
     sourceUrl: 'https://example.com/provider',
+    manifestUrl: 'https://example.com/manifest.json',
     domains,
     platforms: ['web'],
     capabilities: { 'discovery.search': true },
@@ -55,6 +56,17 @@ describe('InstallProviderDialog consent metadata', () => {
     renderDialog(preview({ nsfw: true, suggestive: true, violence: true }));
 
     expect(screen.getByText('Audit Studio')).toBeInTheDocument();
+    expect(screen.getByText('Version')).toBeInTheDocument();
+    expect(screen.getByText('https://example.com/provider')).toBeInTheDocument();
+    // The dialog's own field label plus the preview fact.
+    expect(screen.getAllByText('Manifest URL')).toHaveLength(2);
+    expect(screen.getByText('https://example.com/manifest.json')).toBeInTheDocument();
+    expect(screen.getByText('Checksum')).toBeInTheDocument();
+    expect(screen.getAllByText('Not provided')).toHaveLength(2);
+    expect(screen.getByText('Permissions')).toBeInTheDocument();
+    expect(screen.getByText('Capabilities')).toBeInTheDocument();
+    expect(screen.getByText('Languages')).toBeInTheDocument();
+    expect(screen.getByText('Content flags')).toBeInTheDocument();
     expect(screen.getByText('NSFW')).toBeInTheDocument();
     expect(screen.getByText('Suggestive')).toBeInTheDocument();
     expect(screen.getByText('Violence')).toBeInTheDocument();

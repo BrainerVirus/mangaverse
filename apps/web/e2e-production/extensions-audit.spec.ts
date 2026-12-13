@@ -193,14 +193,16 @@ test.describe('shared dialog spacing', () => {
 test.describe('tablet extension internal layout', () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
-  test('Given an expanded rail at 768x1024, Then cards and content-flag tiles do not overflow their containers', async ({
+  test('Given an expanded rail at 768x1024, Then provider rows and content-flag tiles do not overflow their containers', async ({
     page,
     quickOnboarding,
   }) => {
     await page.goto('/extensions');
-    const grid = page.locator('section[aria-label="Installed providers"]');
-    await expect(page.getByTestId('provider-card').first()).toBeVisible({ timeout: 20_000 });
+    const grid = page.getByTestId('extensions-master-detail');
+    const rows = page.getByRole('navigation', { name: 'Installed providers' }).locator('li');
+    await expect(rows.first()).toBeVisible({ timeout: 20_000 });
 
+    // Below the 840px container split the master-detail grid stays one column.
     const columns = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
     expect(columns.split(' ')).toHaveLength(1);
 
@@ -208,30 +210,27 @@ test.describe('tablet extension internal layout', () => {
     await dialog.getByRole('button', { name: 'Confirm install' }).click();
     await expect(dialog).not.toBeVisible({ timeout: 20_000 });
 
-    const cards = page.getByTestId('provider-card');
-    await expect(cards).toHaveCount(2);
+    await expect(rows).toHaveCount(2);
     const gridBox = await grid.boundingBox();
     expect(gridBox).not.toBeNull();
     if (gridBox === null) return;
     await expectNoInternalOverflow(grid);
-    for (const card of await cards.all()) {
-      // A widened card is the first sign the header stopped shrinking; the card
+    for (const row of await rows.all()) {
+      // A widened row is the first sign the name stopped shrinking; the row
       // itself keeps scrollWidth == clientWidth once the grid track grows.
-      const cardBox = await card.boundingBox();
-      expect(cardBox).not.toBeNull();
-      if (cardBox === null) continue;
-      expect(cardBox.width).toBeLessThanOrEqual(gridBox.width + 1);
-      await expectNoInternalOverflow(card);
-      await expectNoInternalOverflow(card.getByTestId('provider-card-header'));
-      await expectNoInternalOverflow(card.getByTestId('provider-card-badges'));
+      const rowBox = await row.boundingBox();
+      expect(rowBox).not.toBeNull();
+      if (rowBox === null) continue;
+      expect(rowBox.width).toBeLessThanOrEqual(gridBox.width + 1);
+      await expectNoInternalOverflow(row);
     }
 
-    const longCard = cards.filter({ hasText: 'Audit Community Provider' });
-    await expect(longCard.getByText(longNameManifest.name, { exact: true })).toBeVisible();
-    await expect(longCard.getByText('Enabled', { exact: true })).toBeVisible();
-    await expect(longCard.getByTestId('provider-card-badges').locator('> *')).toHaveCount(2);
+    const longRow = rows.filter({ hasText: 'Audit Community Provider' });
+    await expect(longRow.getByText(longNameManifest.name, { exact: true })).toBeVisible();
+    await expect(longRow.getByText(/Enabled/)).toBeVisible();
+    await expect(longRow.getByText('Healthy', { exact: true })).toBeVisible();
 
-    await longCard.getByRole('button', { name: 'Details', exact: true }).click();
+    await longRow.getByRole('button', { name: /Audit Community Provider/ }).click();
     await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
       timeout: 20_000,
     });
@@ -248,12 +247,15 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   quickOnboarding,
 }) => {
   await page.goto('/extensions');
-  const grid = page.locator('section[aria-label="Installed providers"]');
-  await expect(page.getByTestId('provider-card').first()).toBeVisible({ timeout: 20_000 });
+  const grid = page.getByTestId('extensions-master-detail');
+  const providerNav = page.getByRole('navigation', { name: 'Installed providers' });
+  await expect(providerNav.getByRole('button', { name: /MangaDex/ })).toBeVisible({
+    timeout: 20_000,
+  });
   const columns = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(columns.split(' ')).toHaveLength(2);
 
-  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await providerNav.getByRole('button', { name: /MangaDex/ }).click();
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });
@@ -278,5 +280,6 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   await uninstallButton.click();
   await page.getByRole('button', { name: 'Uninstall provider' }).click();
   await page.waitForURL((url) => url.pathname === '/extensions', { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Installed providers' })).toHaveCount(0);
+  await expect(page.getByTestId('provider-detail-summary')).toHaveCount(0);
 });

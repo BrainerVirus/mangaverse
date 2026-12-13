@@ -42,6 +42,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- extensions get a two-pane layout on wide screens, one Add source menu, and fuller install previews showing permissions, languages and checksums
 - manga covers sit in themed frames with source, status and progress inside the card; long-press and hover menus give quick actions everywhere
 - page changes, navigation pills and loading placeholders now move with subtle, weighty motion that respects reduced-motion settings
 - page padding follows phone/tablet/desktop sizes consistently, and cover grids (with their loading placeholders) line up at every width

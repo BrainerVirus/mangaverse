@@ -14,6 +14,7 @@ import {
   Input,
   Label,
   ListRow,
+  Textarea,
 } from '@app/design-system';
 import type { ExtensionImportPreview, ExtensionListImportPreparation } from '../core/index.js';
 import type { ExtensionInstallWarning } from '@app/shared';
@@ -254,15 +255,14 @@ export function RegistryImportDialog({
 
             <div className="grid gap-2">
               <Label htmlFor="registry-json">Registry or extension JSON</Label>
-              <textarea
+              <Textarea
                 id="registry-json"
                 value={jsonText}
                 onChange={(event) => onJsonTextChange(event.target.value)}
-                spellCheck={false}
+                variant="mono"
                 placeholder={
                   '{"name":"My registry","registryUrl":"https://example.com/index.json","entries":[]}'
                 }
-                className="min-h-32 w-full rounded-control border border-border bg-background px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               />
             </div>
 

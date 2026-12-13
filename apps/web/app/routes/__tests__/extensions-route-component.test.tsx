@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { err, ok } from '@app/shared';
 import type * as RouterModule from '@tanstack/react-router';
@@ -260,12 +260,14 @@ describe('ExtensionsRoute index', () => {
     await waitFor(() => expect(mocks.fetchExtensionsPage).toHaveBeenCalledWith(DB, 'desktop'));
   });
 
-  it('a child route replaces the page with the outlet', () => {
-    mocks.childMatches = [{ id: 'child' }];
+  it('a provider child route keeps the extensions master page and renders the detail outlet', () => {
+    mocks.childMatches = [{ routeId: '/extensions/$providerId', pathname: '/extensions/demo' }];
     renderRoute();
 
-    expect(screen.getByTestId('extensions-outlet')).toBeVisible();
-    expect(mocks.captured.page).toBeNull();
+    expect(mocks.captured.page?.detailContent).toBeDefined();
+    expect(mocks.captured.page).not.toBeNull();
+    expect(pageProps().hasDetailRoute).toBe(true);
+    expect(pageProps().selectedProviderId).toBe('demo');
   });
 
   it('page open actions navigate to provider, install and recipe intents', async () => {

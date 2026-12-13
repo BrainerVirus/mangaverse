@@ -13,6 +13,7 @@ import {
   Input,
   Label,
   ListRow,
+  Textarea,
 } from '@app/design-system';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import type { RecipeInstallReview } from '../core/index.js';
@@ -59,6 +60,7 @@ function ReviewPanel({ review }: { review: RecipeInstallReview }) {
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <Field label="Source">{review.sourceUrl}</Field>
+        <Field label="Permissions">{review.permissions.join(', ') || 'None declared'}</Field>
         <Field label="Updates">{review.manifestUrl ?? 'Manual (paste or file)'}</Field>
         <Field label="Version">
           {review.previousVersion !== null
@@ -171,13 +173,12 @@ function InstallFields({
     <>
       <div className="grid gap-2">
         <Label htmlFor="recipe-json">Recipe JSON</Label>
-        <textarea
+        <Textarea
           id="recipe-json"
           ref={jsonRef}
           defaultValue=""
-          spellCheck={false}
+          variant="mono"
           placeholder='{"schemaVersion":1,"id":"my-recipe", …}'
-          className="min-h-32 w-full rounded-control border border-border bg-background px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         />
       </div>
 
