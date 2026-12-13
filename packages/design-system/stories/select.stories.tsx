@@ -82,6 +82,32 @@ export const Default: Story = {
   },
 };
 
+/**
+ * DESIGN.md §7.4 (O1a): the trigger is 40px on a fine pointer and at least 44px on a coarse one.
+ * Emulate touch to see the coarse height; the play asserts whichever pointer it runs on.
+ */
+export const CoarsePointer: Story = {
+  render: (args) => (
+    <div className="flex max-w-xs flex-col gap-4">
+      <Select {...args}>
+        <SelectTrigger aria-label="Reading mode">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          <ReadingModeItems />
+        </SelectContent>
+      </Select>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('combobox', { name: 'Reading mode' });
+    const height = trigger.getBoundingClientRect().height;
+    if (window.matchMedia('(pointer: coarse)').matches)
+      await expect(height).toBeGreaterThanOrEqual(44);
+    else await expect(height).toBe(40);
+  },
+};
+
 /** Both placements: `popper` beside the trigger and `item-aligned` over it. */
 export const Variants: Story = {
   render: (args) => (

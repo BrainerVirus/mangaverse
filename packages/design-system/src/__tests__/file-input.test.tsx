@@ -198,6 +198,16 @@ describe('FileInput', () => {
     await waitFor(() => expect(zone).toHaveAttribute('data-drag-reject'));
     expect(zone).toHaveTextContent('These files can’t be added');
     expect(zone.className).toContain('data-drag-reject:border-destructive');
+    // The zone is an interactive boundary: the theme's edge, dashed; the canvas texture only
+    // while a drag is over it.
+    expect(zone).toHaveClass(
+      'border-(length:--edge-width)',
+      'border-dashed',
+      'border-edge',
+      'data-dragging:texture-canvas',
+    );
+    expect(zone).not.toHaveClass('border-border');
+    expect(zone).not.toHaveClass('texture-canvas');
     act(() => {
       fireEvent.dragLeave(zone, { dataTransfer: rejected });
     });

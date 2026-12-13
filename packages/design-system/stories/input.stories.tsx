@@ -83,6 +83,27 @@ export const States: Story = {
   },
 };
 
+/**
+ * DESIGN.md §7.4 (O1a): 40px on a fine pointer, at least 44px on a coarse one. Emulate touch
+ * (DevTools device mode) to see the coarse height; the play asserts whichever pointer it runs on.
+ */
+export const CoarsePointer: Story = {
+  render: (args) => (
+    <div className="flex max-w-sm flex-col gap-4">
+      <LabelledInput {...args} label="Email" type="email" placeholder="you@example.com" />
+      <LabelledInput {...args} label="Search" shape="pill" placeholder="Search titles" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    for (const field of within(canvasElement).getAllByRole('textbox')) {
+      const height = field.getBoundingClientRect().height;
+      if (coarse) await expect(height).toBeGreaterThanOrEqual(44);
+      else await expect(height).toBe(40);
+    }
+  },
+};
+
 /** Tab reaches the field and shows the focus ring; keys reach the consumer's handler. */
 export const KeyboardFocus: Story = {
   play: async ({ args, canvasElement }) => {

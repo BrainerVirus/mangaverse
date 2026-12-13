@@ -14,6 +14,8 @@ const FIELD_TOKENS = [
   'edge',
   'bg-surface',
   'h-10',
+  // DESIGN.md §7.4 (O1a): 40px on a fine pointer, at least 44px on a coarse one.
+  'pointer-coarse:min-h-11',
   'rounded-control',
   'placeholder:text-muted-foreground',
   'focus-visible:outline-none',
