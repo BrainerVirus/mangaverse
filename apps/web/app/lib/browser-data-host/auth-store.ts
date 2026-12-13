@@ -182,7 +182,12 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
           invalidated.has(slot)
         )
           return false;
-        await persist({ ...current, active: slot });
+        await persist({
+          active: slot,
+          pending: current.active
+            ? [...new Set([...current.pending, current.active])]
+            : current.pending,
+        });
         if (current.active) channel?.postMessage(current.active);
         return true;
       }),

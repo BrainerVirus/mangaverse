@@ -11,7 +11,7 @@ vi.mock('sql.js', () => {
 });
 
 vi.mock('@app/db/browser', () => ({
-  configureSyncService: vi.fn(),
+  configureSyncService: vi.fn<() => void>(),
   openPersistentDatabase: async (input: { onMutation?: () => void }) => {
     openCalls.push(input);
     return {

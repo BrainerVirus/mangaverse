@@ -19,6 +19,7 @@ export interface AuthSessionStore {
   read(subject: string, id: string): Promise<string | null>;
   save(subject: string, id: string, refresh: string): Promise<boolean>;
   clear(subject: string, id: string): Promise<void>;
+  revoke?(session: SyncAuthSession): Promise<void>;
   verify?(input: { email: string; code: string }): Promise<AuthResult<SignedInAuth>>;
   refresh?(session: SyncAuthSession): Promise<AuthResult<SyncAuthSession>>;
 }
@@ -113,8 +114,15 @@ export async function persistSession(
       live.get(connection) !== before
     )
       return false;
-    if (saved) writeValue(db, ACTIVE, metadata(session, id), now);
-    else deleteValue(db, ACTIVE);
+    if (!saved) deleteValue(db, ACTIVE);
+    else if (
+      previous?.id !== id ||
+      previous.userId !== session.userId ||
+      previous.uploadLocalData !== session.uploadLocalData ||
+      previous.email !== session.email
+    ) {
+      writeValue(db, ACTIVE, metadata(session, id), now);
+    }
     if (previous && (previous.id !== id || !saved)) await store.clear(previous.userId, previous.id);
     if (live.get(db.query) !== before) return false;
     if (saved) {
@@ -127,10 +135,12 @@ export async function persistSession(
 }
 
 export async function forgetSession(db: AppDrizzleDb) {
+  const session = readAuthSession(db);
   const active = readValue<Metadata>(db, ACTIVE);
   clearAuthSession(db);
   clearSyncSession(db);
   if (active) await sessionStore(db)?.clear(active.userId, active.id);
+  if (session?.accessToken) await sessionStore(db)?.revoke?.(session);
 }
 const KNOWN_ACCOUNT_KEY = 'known-account';
 const DEVICE_KEY = 'device-id';

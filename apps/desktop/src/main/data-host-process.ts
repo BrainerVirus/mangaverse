@@ -79,6 +79,19 @@ const authStore: AuthSessionStore = {
   clear: async (subject, id) => {
     await vault('clear', subject, id);
   },
+  async revoke(session) {
+    if (!syncService) return;
+    // Local erasure above is unconditional. A disconnected host cannot
+    // guarantee remote invalidation and must not retain a token for retry.
+    await fetch(`${syncService.url}/auth/v1/logout?scope=local`, {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+      headers: { apikey: syncService.anonKey, Authorization: `Bearer ${session.accessToken}` },
+    }).catch(() => undefined);
+  },
   async refresh(session) {
     const refreshToken =
       session.refreshToken || (session.slot && (await vault('read', session.userId, session.slot)));

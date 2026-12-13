@@ -129,7 +129,15 @@ export function freshAuthSession(
       if (rotated.userId !== auth.userId || !(await persistSession(db, rotated, now))) {
         return { ok: false, code: 'unreachable', message: 'The sync session changed. Try again.' };
       }
-      return { ok: true, value: readAuthSession(db) ?? rotated };
+      const committed = readAuthSession(db);
+      if (
+        !committed ||
+        committed.accessToken !== rotated.accessToken ||
+        committed.userId !== auth.userId
+      ) {
+        return { ok: false, code: 'unreachable', message: 'The sync session changed. Try again.' };
+      }
+      return { ok: true, value: committed };
     })
     .finally(() => {
       if (refreshes.get(db)?.result === refresh) refreshes.delete(db);
