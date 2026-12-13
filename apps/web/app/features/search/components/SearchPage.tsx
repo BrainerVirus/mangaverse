@@ -796,7 +796,7 @@ export function SearchPage({
         />
 
         {/* Only a query has results to wait for; an empty one shows nothing to replace. */}
-        {isLoading && hasQuery ? <LoadingState type="grid" /> : null}
+        {isLoading && hasQuery ? <LoadingState type="grid" columns="browse" /> : null}
 
         {isError ? (
           <ErrorState

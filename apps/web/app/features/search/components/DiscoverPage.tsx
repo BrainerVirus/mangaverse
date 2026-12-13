@@ -5,8 +5,9 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  CONTENT_GRID_CLASSES,
-  contentRowCellClass,
+  BROWSE_GRID_CLASSES,
+  BROWSE_ROW_GRID_CLASSES,
+  coverGridRowCellClass,
   EmptyState,
   ErrorState,
   ListRow,
@@ -253,9 +254,12 @@ function DiscoverSectionPreview({
 
       {status === 'ok' ? (
         <div className="@container w-full">
-          <div data-testid={`discover-section-${section.id}`} className={CONTENT_GRID_CLASSES}>
-            {section.results.slice(0, 6).map((manga, index) => (
-              <div key={manga.id} className={contentRowCellClass(index)}>
+          <div
+            data-testid={`discover-section-${section.id}`}
+            className={`${BROWSE_GRID_CLASSES} ${BROWSE_ROW_GRID_CLASSES}`}
+          >
+            {section.results.slice(0, 6).map((manga) => (
+              <div key={manga.id} className={coverGridRowCellClass()}>
                 <CachedMangaCard manga={manga} onClick={() => onOpenManga(manga.id)} />
               </div>
             ))}

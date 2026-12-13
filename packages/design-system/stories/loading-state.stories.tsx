@@ -1,13 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { expect } from 'storybook/test';
-import { CONTENT_GRID_CLASSES, LoadingState, Skeleton, contentRowCellClass } from '../src/index.js';
+import {
+  BROWSE_GRID_CLASSES,
+  BROWSE_ROW_GRID_CLASSES,
+  LoadingState,
+  Skeleton,
+  coverGridRowCellClass,
+  getBrowseGridColumnCount,
+} from '../src/index.js';
 import { keysOf } from './keys-of.js';
 
 type LoadingType = ComponentProps<typeof LoadingState>['type'];
 type Columns = NonNullable<ComponentProps<typeof LoadingState>['columns']>;
 const TYPES: Record<LoadingType, true> = { grid: true, list: true, detail: true, sections: true };
-const COLUMNS: Record<Columns, true> = { content: true, row: true, 'viewport-4': true };
+const COLUMNS: Record<Columns, true> = { browse: true, related: true, row: true };
 const types = keysOf(TYPES);
 const columns = keysOf(COLUMNS);
 const CELL_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -73,15 +80,15 @@ export const States: Story = {
 };
 
 /**
- * `CONTENT_GRID_CLASSES` and `contentRowCellClass` are the shared grid contract: a loaded row built
+ * Named browse grid roles and their row-cell hook are the shared contract: a loaded row built
  * from them lands in the same columns as its placeholder, and never wraps.
  */
 export const GridContract: Story = {
   render: () => (
     <output aria-label="Loading" className="block @container">
-      <div className={CONTENT_GRID_CLASSES}>
+      <div className={`${BROWSE_GRID_CLASSES} ${BROWSE_ROW_GRID_CLASSES}`}>
         {CELL_INDEXES.map((index) => (
-          <div key={index} className={contentRowCellClass(index)}>
+          <div key={index} className={coverGridRowCellClass()}>
             <Skeleton className="aspect-3/4 w-full rounded-box" />
           </div>
         ))}
@@ -89,11 +96,20 @@ export const GridContract: Story = {
     </output>
   ),
   play: async ({ canvasElement }) => {
-    // Past the six column steps every cell is hidden, so the row cannot wrap.
-    await expect(contentRowCellClass(6)).toBe('hidden');
+    // Browse role only (related is covered by the LoadingState variants): cells
+    // past the role's column count at this container width are hidden, so the
+    // visible row cannot wrap. Expected count comes from the shared role math
+    // measured against the actual container, not a fixed number.
+    await expect(coverGridRowCellClass()).toBe('cover-grid-row-cell');
+    const container = canvasElement.querySelector<HTMLElement>('output');
+    const expected = Math.min(
+      CELL_INDEXES.length,
+      getBrowseGridColumnCount(container?.clientWidth ?? 0, window.innerWidth >= 600),
+    );
     const cells = Array.from(canvasElement.querySelectorAll<HTMLElement>('.aspect-3\\/4'));
     const visible = cells.filter((cell) => cell.getBoundingClientRect().width > 0);
     const tops = new Set(visible.map((cell) => Math.round(cell.getBoundingClientRect().top)));
+    await expect(visible.length).toBe(expected);
     await expect(tops.size).toBe(1);
   },
 };

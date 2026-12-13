@@ -12,6 +12,7 @@ interface GridGeometry {
   firstRowTop: number;
   firstCardVisible: boolean;
   rowHeight: number;
+  rowBoxHeight: number;
 }
 
 /** Measures which virtual row sits under the viewport's top edge. */
@@ -52,6 +53,7 @@ async function measureGrid(page: Page): Promise<GridGeometry> {
         firstCard.getBoundingClientRect().top < window.innerHeight &&
         firstCard.getBoundingClientRect().bottom > viewportTop,
       rowHeight,
+      rowBoxHeight: firstRow?.getBoundingClientRect().height ?? 0,
     };
   });
 }
@@ -94,6 +96,16 @@ for (const viewport of [
       // of the grid blank because the virtualizer counted from the page top.
       expect(atTop.firstCardVisible).toBe(true);
       expect(atTop.actualIndex).toBeLessThanOrEqual(1);
+      const previousEstimate = layout === 'Compact' ? 72 : 96;
+      const measuredEstimate = layout === 'Compact' ? 102 : 132;
+      test.info().annotations.push({
+        type: `row-height-${layout.toLowerCase()}`,
+        description: `viewport ${viewport.width}px: previous estimate ${previousEstimate}px, configured estimate ${measuredEstimate}px, measured row box ${atTop.rowBoxHeight}px, row pitch ${atTop.rowHeight}px`,
+      });
+      expect(atTop.rowBoxHeight).toBeGreaterThan(0);
+      if (layout === 'Compact') {
+        expect(measuredEstimate).toBeGreaterThanOrEqual(atTop.rowBoxHeight);
+      }
 
       const main = page.locator('main');
       const box = await main.boundingBox();

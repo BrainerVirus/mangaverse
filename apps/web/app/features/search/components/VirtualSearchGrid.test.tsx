@@ -13,7 +13,11 @@ import type {
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
 vi.mock('@app/design-system', () => ({
-  CONTENT_GRID_CLASSES: 'grid grid-cols-2 gap-4',
+  BROWSE_GRID_CLASSES: 'grid gap-4 cover-grid-browse',
+  getBrowseGridColumnCount: (width: number, tabletOrDesktop: boolean) => {
+    const minCoverWidth = tabletOrDesktop ? 168 : 148;
+    return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
+  },
   cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
 }));
 vi.mock('@/components/manga/manga-card.js', () => ({
@@ -60,8 +64,8 @@ const VIEWPORT_HEIGHT = 240;
 const ROW_HEIGHT = 240;
 /** One visible row, one partly visible row, and the virtualizer's overscan of 3 either side. */
 const MAX_WINDOW_ROWS = 8;
-/** clientWidth 1200 in the fixture resolves to 5 columns. */
-const COLUMNS = 5;
+/** The default fixture screen class is desktop; 1200px content yields six 168px tracks. */
+const COLUMNS = 6;
 
 const createResults = (count: number): MangaIdentity[] =>
   Array.from({ length: count }, (_, index) => createManga(String(index + 1), `Title ${index + 1}`));
@@ -216,7 +220,7 @@ describe('VirtualSearchGrid', () => {
       </div>,
     );
 
-    expect(screen.getByTestId('search-results-grid')).toHaveClass('grid');
+    expect(screen.getByTestId('search-results-grid')).toHaveClass('cover-grid-browse');
     expect(screen.getAllByRole('button', { name: /Title \d+/ }).length).toBe(24);
   });
 

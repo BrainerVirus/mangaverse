@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "playwright-json",
-  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes.",
+  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient.",
   "shards": 8,
   "assignments": [
     {
@@ -40,10 +40,11 @@
     },
     {
       "shard": 3,
-      "estimatedSeconds": 447.05,
+      "estimatedSeconds": 459.05,
       "files": [
         "e2e-production/design-hydration.spec.ts",
         "e2e-production/error-surfaces.spec.ts",
+        "e2e-production/grid-skeleton-contract.spec.ts",
         "e2e-production/inputs-round2.spec.ts",
         "e2e-production/manga-detail-local-first.spec.ts",
         "e2e-production/multi-tab.spec.ts",

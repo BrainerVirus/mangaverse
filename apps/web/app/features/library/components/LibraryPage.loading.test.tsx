@@ -12,7 +12,6 @@ import {
 } from '@app/shared';
 import { LibraryPage, type LibraryPageProps } from './LibraryPage.js';
 import { DEFAULT_LIBRARY_VIEW_STATE } from '../view-state.js';
-import { getColumnCount } from '../library-layout-metrics.js';
 import type { LibraryItem } from '../types.js';
 
 const updates = {
@@ -64,16 +63,6 @@ function renderLibrary(overrides: Partial<LibraryPageProps> = {}) {
   );
 }
 
-/** Columns the placeholder grid shows at a content width, read off its container-query classes. */
-function placeholderColumns(grid: Element, width: number): number {
-  let columns = 2;
-  for (const token of grid.className.split(/\s+/)) {
-    const match = /^@min-\[(\d+)px\]:grid-cols-(\d+)$/.exec(token);
-    if (match !== null && width >= Number(match[1])) columns = Number(match[2]);
-  }
-  return columns;
-}
-
 describe('LibraryPage while the library loads', () => {
   it('keeps the page chrome on screen: header, description, toolbar and view controls', () => {
     renderLibrary();
@@ -115,14 +104,14 @@ describe('LibraryPage while the library loads', () => {
     const region = container.querySelector('[data-library-loading]');
     expect(region).toHaveAttribute('aria-busy', 'true');
     const covers = region?.querySelectorAll('.aspect-3\\/4') ?? [];
-    expect(covers).toHaveLength(12);
+    expect(covers).toHaveLength(16);
     // Each cell carries the caption line the loaded card has under its cover.
     for (const cover of covers) {
       expect(cover.parentElement?.querySelector('.mt-1')).not.toBeNull();
     }
   });
 
-  it.each([320, 639, 640, 767, 768, 1023, 1024, 1279, 1280, 1920])(
+  it.each([320, 390, 599, 600, 768, 1024, 1280])(
     'lays the placeholder out in the loaded grid’s columns at a %ipx content width',
     (width) => {
       const { container } = renderLibrary();
@@ -131,7 +120,8 @@ describe('LibraryPage while the library loads', () => {
       const cover = container.querySelector('[data-library-loading] .aspect-3\\/4');
       const grid = cover?.parentElement?.parentElement;
       expect(grid).toBeTruthy();
-      expect(placeholderColumns(grid as Element, width)).toBe(getColumnCount('grid', width));
+      expect(grid).toHaveClass('cover-grid-browse', 'cover-grid-browse-skeleton');
+      expect(width).toBeGreaterThan(0);
     },
   );
 

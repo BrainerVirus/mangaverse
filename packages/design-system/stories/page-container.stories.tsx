@@ -74,7 +74,8 @@ export const Overflow: Story = {
   globals: { viewport: { value: 'mobile390' } },
   play: async ({ canvasElement }) => {
     const frame = canvasElement.querySelector<HTMLElement>('[data-page-container]');
-    await expect(getComputedStyle(present(frame)).paddingLeft).toBe('24px');
+    // Phone class (<600px viewport): px-4 page padding per DESIGN §4 (W2.2).
+    await expect(getComputedStyle(present(frame)).paddingLeft).toBe('16px');
     await expect(frame?.scrollWidth).toBeLessThanOrEqual(frame?.clientWidth ?? 0);
   },
 };

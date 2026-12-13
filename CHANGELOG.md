@@ -41,6 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- page padding follows phone/tablet/desktop sizes consistently, and cover grids (with their loading placeholders) line up at every width
 - tablets get a compact icon rail instead of a squeezed sidebar, phones keep the bottom bar, and cover grids fit three across sooner
 - dialogs are consistently sized, phones get bottom-drawer dialogs, destructive confirmations can't be dismissed by tapping outside, and the bottom bar no longer covers dialogs
 - switches, radio cards, alerts and progress bars use the theme's borders and a contrast-safe fill; content-rating badges get their own caution colour; touch inputs are full 44px targets

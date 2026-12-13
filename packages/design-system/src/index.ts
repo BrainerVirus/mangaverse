@@ -137,7 +137,16 @@ export { ExpandableText } from './components/expandable-text.js';
 export { ListRow } from './components/list-row.js';
 export { StateFrame } from './components/state-frame.js';
 export { LoadingState } from './components/loading-state.js';
-export { CONTENT_GRID_CLASSES, contentRowCellClass } from './components/loading-grid.js';
+export {
+  BROWSE_GRID_CLASSES,
+  BROWSE_ROW_GRID_CLASSES,
+  BROWSE_SKELETON_GRID_CLASSES,
+  RELATED_GRID_CLASSES,
+  RELATED_SKELETON_GRID_CLASSES,
+  coverGridRowCellClass,
+  getBrowseGridColumnCount,
+  getCoverGridColumnCount,
+} from './components/loading-grid.js';
 export { ErrorState } from './components/error-state.js';
 export { Toaster, notify } from './components/toast.js';
 export { SettingsSection } from './components/settings-section.js';

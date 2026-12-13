@@ -1,5 +1,5 @@
 import { memo, useId, useMemo, useRef } from 'react';
-import { CONTENT_GRID_CLASSES, Checkbox } from '@app/design-system';
+import { BROWSE_GRID_CLASSES, Checkbox } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
@@ -21,6 +21,7 @@ import {
 import { useContainerWidth } from '../hooks/use-container-width.js';
 import { useScrollMargin } from '../hooks/use-scroll-margin.js';
 import { useScrollParent } from '../hooks/use-scroll-parent.js';
+import { useLayoutStore } from '@/stores/useLayoutStore.js';
 
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
@@ -114,11 +115,13 @@ export function VirtualLibraryGrid({
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
   const containerWidth = useContainerWidth(containerRef);
+  const deviceLayout = useLayoutStore((state) => state.deviceLayout);
+  const tabletOrDesktop = deviceLayout !== 'mobile';
   // The grid sits below the overview shelves, so row offsets are relative to the scroll parent.
   const scrollMargin = useScrollMargin(containerRef, scrollParent);
   const itemsKey = useMemo(() => items.map((item) => item.entry.id).join(','), [items]);
 
-  const columnCount = getColumnCount(layout, containerWidth);
+  const columnCount = getColumnCount(layout, containerWidth, tabletOrDesktop);
   const rowGap = getRowGap(layout);
   const rowCount = getLibraryRowCount(items.length, columnCount);
   const estimateRowSize = useMemo(
@@ -154,7 +157,7 @@ export function VirtualLibraryGrid({
           aria-label="Library titles"
           className={
             layout === 'grid'
-              ? CONTENT_GRID_CLASSES
+              ? BROWSE_GRID_CLASSES
               : layout === 'list'
                 ? 'flex flex-col gap-3'
                 : 'grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3'

@@ -38,6 +38,9 @@ const ROUTES = [
 const THEMES = ['light', 'dark'] as const;
 const VIEWPORTS = [
   { name: '1440', width: 1440, height: 900 },
+  { name: '1280', width: 1280, height: 800 },
+  { name: '1024', width: 1024, height: 768 },
+  { name: '768', width: 768, height: 1024 },
   { name: '390', width: 390, height: 844 },
 ] as const;
 
@@ -90,15 +93,16 @@ for (const theme of THEMES) {
           expect(ring).not.toContain('rgb(255, 122, 92)');
         }
 
-        // Every routed page sits in the one page frame with the 24px edge padding.
+        // DESIGN.md §4/§6 gutters follow phone/tablet/desktop screen classes, not Tailwind lg.
         if (route.frame !== false) {
           const frame = page
             .getByRole('heading', { name: route.heading })
             .first()
             .locator('xpath=ancestor::*[@data-page-container][1]');
           await expect(frame).toHaveCount(1);
-          // DESIGN.md §4: px-6, lg:px-8.
-          await expect(frame).toHaveCSS('padding-left', /^(24|32)px$/);
+          const expectedPadding =
+            viewport.width < 600 ? '16px' : viewport.width < 1100 ? '24px' : '32px';
+          await expect(frame).toHaveCSS('padding-left', expectedPadding);
         }
 
         if (process.env.DESIGN_AUDIT_SCREENSHOTS) {

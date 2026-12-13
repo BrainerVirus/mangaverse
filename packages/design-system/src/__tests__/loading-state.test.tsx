@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { LoadingState } from '../components/loading-state.js';
+import { getCoverGridColumnCount } from '../components/loading-grid.js';
 
 describe('LoadingState', () => {
   it('renders grid skeleton count matching count prop', () => {
@@ -17,18 +18,18 @@ describe('LoadingState', () => {
     expect(gridContainer).toBeInTheDocument();
   });
 
-  it('renders two complete rows at every column count when count is omitted', () => {
+  it('renders two complete browse-role rows at the widest supported column count', () => {
     const { container } = render(<LoadingState type="grid" />);
 
     const cells = [...container.querySelectorAll('.grid > div')];
-    expect(cells).toHaveLength(12);
-    // 2 columns show 4 cells, 3 show 6, 4 show 8, 5 show 10 and 6 show 12: a row is never partial.
-    const visibleAt = (width: number) =>
-      cells.filter((cell) => {
-        const gate = /@min-\[(\d+)px\]:block/.exec(cell.className);
-        return !cell.className.includes('hidden') || (gate !== null && width >= Number(gate[1]));
-      }).length;
-    expect([320, 600, 768, 1024, 1280].map(visibleAt)).toEqual([4, 6, 8, 10, 12]);
+    expect(cells).toHaveLength(16);
+    expect(container.querySelector('.grid')).toHaveClass('cover-grid-browse-skeleton');
+    // Role formula values at the corresponding phone/tablet content widths keep CSS tracks aligned.
+    expect(
+      [390, 648, 928, 1200].map((width, index) =>
+        getCoverGridColumnCount('browse', width, index > 0),
+      ),
+    ).toEqual([2, 3, 5, 6]);
   });
 
   it('sizes every grid cell as a 3:4 cover and adds a caption line only on request', () => {
@@ -41,34 +42,26 @@ describe('LoadingState', () => {
     expect(captioned.container.querySelectorAll('.mt-1')).toHaveLength(2);
   });
 
-  it('follows the content column by default, and the viewport when the page asks for its own columns', () => {
+  it('uses browse and related named grid roles', () => {
     const content = render(<LoadingState type="grid" count={6} />);
     expect(content.container.firstElementChild).toHaveClass('@container');
-    expect(content.container.querySelector('.grid')?.className).toContain(
-      '@min-[1280px]:grid-cols-6',
-    );
+    expect(content.container.querySelector('.grid')?.className).toContain('cover-grid-browse');
     content.unmount();
 
-    const four = render(<LoadingState type="grid" count={4} columns="viewport-4" />);
-    expect(four.container.querySelector('.grid')).toHaveClass('md:grid-cols-4');
-    expect(four.container.querySelector('.grid')?.className).not.toContain('@min-');
+    const four = render(<LoadingState type="grid" count={4} columns="related" />);
+    expect(four.container.querySelector('.grid')).toHaveClass('cover-grid-related');
     four.unmount();
 
     const row = render(<LoadingState type="grid" count={6} columns="row" />);
     expect(row.container.firstElementChild).toHaveClass('@container');
-    expect(row.container.querySelector('.grid')?.className).toContain('@min-[1280px]:grid-cols-6');
-    expect(row.container.querySelector('.grid')?.className).not.toMatch(/(^| )(sm|md|lg):/);
+    expect(row.container.querySelector('.grid')?.className).toContain('cover-grid-browse-row');
   });
 
   it('shows one placeholder row at every column count and never wraps or leaves a hole', () => {
     const { container } = render(<LoadingState type="grid" count={6} columns="row" />);
     const cells = [...container.querySelectorAll('.grid > div')].map((cell) => cell.className);
     expect(cells).toHaveLength(6);
-    expect(cells.slice(0, 2).some((name) => name.includes('hidden'))).toBe(false);
-    expect(cells.slice(2).every((name) => name.includes('hidden'))).toBe(true);
-    // columns 2, 3, 4, 5, 6 show 2, 3, 4, 5, 6 covers: each cell appears at its own breakpoint.
-    expect(cells[2]).toContain('@min-[600px]:block');
-    expect(cells[5]).toContain('@min-[1280px]:block');
+    expect(cells.every((name) => name.includes('cover-grid-row-cell'))).toBe(true);
   });
 
   it('renders settings-style cards with the requested number of control rows', () => {

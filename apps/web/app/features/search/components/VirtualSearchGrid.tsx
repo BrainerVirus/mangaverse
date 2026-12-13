@@ -1,12 +1,13 @@
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { CONTENT_GRID_CLASSES } from '@app/design-system';
+import { BROWSE_GRID_CLASSES } from '@app/design-system';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import { librarySourceLabel } from '@app/shared';
 import type { MangaId, MangaIdentity } from '@app/shared';
 import { useContainerWidth } from '../hooks/use-container-width.js';
 import { useScrollMargin } from '../hooks/use-scroll-margin.js';
 import { useScrollParent } from '../hooks/use-scroll-parent.js';
+import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import {
   estimateSearchRowHeight,
   getSearchColumnCount,
@@ -30,9 +31,11 @@ export function VirtualSearchGrid({ results, onOpenManga, sourceLabels }: Virtua
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
   const containerWidth = useContainerWidth(containerRef);
+  const deviceLayout = useLayoutStore((state) => state.deviceLayout);
+  const tabletOrDesktop = deviceLayout !== 'mobile';
   const scrollMargin = useScrollMargin(containerRef, scrollParent);
 
-  const columnCount = getSearchColumnCount(containerWidth);
+  const columnCount = getSearchColumnCount(containerWidth, tabletOrDesktop);
   const rowGap = getSearchRowGap();
   const rowCount = getSearchRowCount(results.length, columnCount);
   const estimateRowSize = useMemo(
@@ -81,7 +84,7 @@ export function VirtualSearchGrid({ results, onOpenManga, sourceLabels }: Virtua
           ref={containerRef}
           aria-label="Search results"
           data-testid="search-results-grid"
-          className={CONTENT_GRID_CLASSES}
+          className={BROWSE_GRID_CLASSES}
         >
           {fallbackResults.map(renderCard)}
         </section>

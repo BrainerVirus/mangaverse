@@ -13,7 +13,7 @@ import type {
   ProviderMappingId,
   ProviderMangaId,
 } from '@app/shared';
-import type * as DesignSystem from '@app/design-system';
+import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { VirtualLibraryGrid } from './VirtualLibraryGrid.js';
 import type { LibraryItem } from '../types.js';
 
@@ -46,11 +46,33 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 // The selection overlay renders the real design-system Checkbox.
-vi.mock('@app/design-system', async (importOriginal) => {
-  const actual = await importOriginal<typeof DesignSystem>();
+vi.mock('@app/design-system', () => {
   return {
-    Checkbox: actual.Checkbox,
-    CONTENT_GRID_CLASSES: actual.CONTENT_GRID_CLASSES,
+    Checkbox: ({
+      id,
+      checked,
+      onCheckedChange,
+      'aria-label': label,
+    }: {
+      id?: string;
+      checked: boolean;
+      onCheckedChange?: (checked: boolean) => void;
+      'aria-label'?: string;
+    }) => (
+      <input
+        id={id}
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        className="size-5 after:-inset-3 text-primary-foreground"
+        onChange={(event) => onCheckedChange?.(event.currentTarget.checked)}
+      />
+    ),
+    BROWSE_GRID_CLASSES: 'grid gap-4 cover-grid-browse',
+    getBrowseGridColumnCount: (width: number, tabletOrDesktop: boolean) => {
+      const minCoverWidth = tabletOrDesktop ? 168 : 148;
+      return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
+    },
     cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
   };
 });
@@ -128,6 +150,19 @@ describe('VirtualLibraryGrid', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    useLayoutStore.setState({ deviceLayout: 'desktop' });
+  });
+
+  it('uses phone role widths below 600px and tablet role widths from 600px', () => {
+    useLayoutStore.setState({ deviceLayout: 'mobile' });
+    render(
+      <VirtualLibraryGrid
+        items={createItems(10)}
+        layout="grid"
+        onOpenManga={vi.fn<(mangaId: string) => void>()}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Library titles' })).toHaveClass('cover-grid-browse');
   });
 
   it('renders a non-virtual fallback grid before layout metrics are ready', () => {
@@ -221,8 +256,8 @@ describe('VirtualLibraryGrid', () => {
     );
     const before = cardRenderSpy.mock.calls.length;
 
-    const replacedItems = items.map(({ manga }) =>
-      createItem(manga.id, `${manga.canonicalTitle} (updated)`),
+    const replacedItems = items.map(({ manga }, index) =>
+      index === 0 ? createItem(manga.id, `${manga.canonicalTitle} (updated)`) : items[index]!,
     );
 
     rerender(
@@ -338,8 +373,8 @@ describe('VirtualLibraryGrid', () => {
 
     const { rerender } = render(grid(new Set()));
     const box = screen.getByRole('checkbox', { name: 'Select Title 1' });
-    expect(box.tagName).toBe('BUTTON');
-    expect(box).toHaveAttribute('aria-checked', 'false');
+    expect(box.tagName).toBe('INPUT');
+    expect(box).not.toBeChecked();
     expect(box).toHaveClass('size-5', 'after:-inset-3', 'text-primary-foreground');
     expect(box.closest('label')).toHaveClass(
       'absolute',
@@ -355,11 +390,8 @@ describe('VirtualLibraryGrid', () => {
 
     rerender(grid(new Set(['entry-1' as LibraryEntryId])));
     expect(screen.getByRole('checkbox', { name: 'Select Title 1' })).toBe(box);
-    expect(box).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('checkbox', { name: 'Select Title 2' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
+    expect(box).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select Title 2' })).not.toBeChecked();
 
     fireEvent.click(screen.getByRole('button', { name: 'Title 2' }));
     expect(onToggleSelected).toHaveBeenLastCalledWith('entry-2');

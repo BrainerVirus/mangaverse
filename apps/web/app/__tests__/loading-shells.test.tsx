@@ -268,7 +268,8 @@ describe('browse pages while their rows load', () => {
     const sectionGrid = loaded.querySelector('[data-testid="discover-section-popular"]');
 
     expect(placeholderClass).toBeDefined();
-    expect(sectionGrid?.className).toBe(placeholderClass);
+    expect(sectionGrid).toHaveClass('cover-grid-browse', 'cover-grid-browse-row');
+    expect(placeholderClass).toContain('cover-grid-browse-row');
   });
 
   it('Search with no query keeps its header and input and shows no placeholder to wait on', () => {
