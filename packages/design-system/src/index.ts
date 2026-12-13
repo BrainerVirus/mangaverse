@@ -162,3 +162,20 @@ export { NavList, NavRow } from './components/nav-list.js';
 export type { NavListProps, NavRowProps } from './components/nav-list.js';
 export { Fact, FactList } from './components/fact-list.js';
 export type { FactListProps, FactProps } from './components/fact-list.js';
+
+export { Kbd } from './components/ui/kbd.js';
+export {
+  Menu,
+  MenuTrigger,
+  MenuContextTrigger,
+  MenuContent,
+  MenuItem,
+  MenuCheckboxItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuGroup,
+  MenuLabel,
+  MenuSeparator,
+  MenuShortcut,
+} from './components/ui/menu.js';
+export { ActionMenu, type ActionMenuEntry } from './components/action-menu.js';
