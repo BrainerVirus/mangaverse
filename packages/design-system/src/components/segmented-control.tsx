@@ -27,9 +27,12 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+// m3: the pill glides by transform only (`translate`, standard 220ms on `ease-ink-out`); its size
+// swaps to the new option's at once (DESIGN.md §5: never animate width or height; a `scale` would
+// stretch the theme's edge and radius).
 const INDICATOR =
-  // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform and size only; there is no token for that property list.
-  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn edge bg-surface-raised shadow-sm transition-[translate,width,height] duration-200 ease-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
+  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn edge bg-surface-raised shadow-sm transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const ITEM = cn(
   buttonVariants.ghost,
