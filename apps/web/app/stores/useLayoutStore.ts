@@ -7,7 +7,7 @@ const initialDeviceLayout = 'desktop' as const;
  * DESIGN.md §6 screen classes, the same edges as the `--breakpoint-tablet` (37.5rem) and
  * `--breakpoint-desktop` (68.75rem) theme tokens the shell's CSS switches on.
  */
-export const SCREEN_CLASS_MIN_WIDTH = { tablet: 600, desktop: 1100 } as const;
+const SCREEN_CLASS_MIN_WIDTH = { tablet: 600, desktop: 1100 } as const;
 
 export function detectDeviceLayout(): 'desktop' | 'tablet' | 'mobile' {
   if (typeof window === 'undefined') return 'desktop';
