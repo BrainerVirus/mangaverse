@@ -2,7 +2,6 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -55,6 +54,10 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
+          <dt className="text-muted-foreground">Version</dt>
+          <dd>{preview.version}</dd>
+        </div>
+        <div>
           <dt className="text-muted-foreground">Publisher</dt>
           <dd>{preview.publisher ?? 'Unknown'}</dd>
         </div>
@@ -62,6 +65,12 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
           <dt className="text-muted-foreground">Source</dt>
           <dd className="break-all">{preview.sourceUrl}</dd>
         </div>
+        {preview.manifestUrl !== undefined ? (
+          <div>
+            <dt className="text-muted-foreground">Manifest URL</dt>
+            <dd className="break-all">{preview.manifestUrl}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="text-muted-foreground">Platforms</dt>
           <dd>{preview.platforms.join(', ')}</dd>
@@ -71,8 +80,24 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
           <dd>{preview.languages.join(', ') || '—'}</dd>
         </div>
         <div>
+          <dt className="text-muted-foreground">Capabilities</dt>
+          <dd>{enabledCapabilities.join(', ') || 'None declared'}</dd>
+        </div>
+        {preview.capabilityLimitations.length > 0 ? (
+          <div>
+            <dt className="text-muted-foreground">Capability limitations</dt>
+            <dd>
+              <ul className="list-disc pl-5">
+                {preview.capabilityLimitations.map((limitation) => (
+                  <li key={limitation}>{limitation}</li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        ) : null}
+        <div>
           <dt className="text-muted-foreground">Permissions</dt>
-          <dd>{preview.permissions.join(', ')}</dd>
+          <dd>{preview.permissions.join(', ') || 'None declared'}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Network domains</dt>
@@ -88,6 +113,22 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
             )}
           </dd>
         </div>
+        <div>
+          <dt className="text-muted-foreground">Checksum</dt>
+          <dd>
+            {preview.checksumStatus === 'present_unverified'
+              ? 'Present (unverified)'
+              : 'Not provided'}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Signature</dt>
+          <dd>
+            {preview.signatureStatus === 'present_unverified'
+              ? 'Present (unverified)'
+              : 'Not provided'}
+          </dd>
+        </div>
       </dl>
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Content flags</p>
@@ -101,15 +142,6 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
             not be suitable for all readers.
           </AlertDescription>
         </Alert>
-      ) : null}
-      {enabledCapabilities.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {enabledCapabilities.map((capability) => (
-            <Badge key={capability} variant="secondary">
-              {capability}
-            </Badge>
-          ))}
-        </div>
       ) : null}
       {preview.warnings.length > 0 ? (
         <Alert>

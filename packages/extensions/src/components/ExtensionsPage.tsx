@@ -2,6 +2,7 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  ActionMenu,
   Badge,
   Button,
   Card,
@@ -12,16 +13,18 @@ import {
   EmptyState,
   ErrorState,
   ListRow,
+  NavList,
   PageContainer,
   PageHeader,
   Skeleton,
+  Switch,
   buttonSizes,
   buttonVariants,
   cn,
 } from '@app/design-system';
 import type { ExtensionRegistryEntry, NetworkCause } from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
-import { ExternalLink, Puzzle } from 'lucide-react';
+import { ChevronDown, ExternalLink, FileBraces, LibraryBig, Link, Puzzle } from 'lucide-react';
 import type {
   ExtensionsPageData,
   InstalledProviderSummary,
@@ -33,6 +36,10 @@ export interface ExtensionsPageProps {
   isLoading: boolean;
   isError: boolean;
   onOpenProvider: (providerId: string) => void;
+  onRetryLoad?: (() => void) | undefined;
+  selectedProviderId?: string | undefined;
+  detailContent?: React.ReactNode | undefined;
+  hasDetailRoute?: boolean | undefined;
   onInstallProvider: () => void;
   onInstallRecipe: () => void;
   onImportRegistry: () => void;
@@ -101,7 +108,74 @@ function ExportFeedback({
   );
 }
 
-function ProviderCard({
+function ProviderNavigation({
+  providers,
+  providerFailures,
+  pendingProviderId,
+  selectedProviderId,
+  onOpenProvider,
+  onToggleEnabled,
+}: {
+  providers: readonly InstalledProviderSummary[];
+  providerFailures: ProviderUnreachableCauses;
+  pendingProviderId: string | undefined;
+  selectedProviderId: string | undefined;
+  onOpenProvider: (providerId: string) => void;
+  onToggleEnabled: (providerId: string, enabled: boolean) => void;
+}) {
+  return (
+    <nav aria-label="Installed providers" className="min-w-0">
+      <NavList>
+        {providers.map((provider) => (
+          <ListRow
+            as="li"
+            key={provider.id}
+            tone="nav"
+            padding="none"
+            {...(selectedProviderId === provider.id ? { 'data-current': '' } : {})}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                aria-current={selectedProviderId === provider.id ? 'page' : undefined}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() => onOpenProvider(provider.id)}
+              >
+                <Puzzle aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="type-label min-w-0 truncate">{provider.name}</span>
+                  <span className="type-meta min-w-0 truncate text-muted-foreground">
+                    v{provider.version} · {provider.enabled ? 'Enabled' : 'Disabled'}
+                    {provider.isRecipe ? ' · Recipe' : ''}
+                    {provider.recipeWebBlocked ? ' · Unavailable on web' : ''}
+                  </span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <Badge variant={healthBadgeVariant(provider.health)}>
+                    {healthLabel(provider.health)}
+                  </Badge>
+                  {providerFailures[provider.id] !== undefined ? (
+                    <Badge variant="destructive">
+                      Unreachable: {networkCausePhrase(providerFailures[provider.id]!)}
+                    </Badge>
+                  ) : null}
+                </span>
+              </button>
+              <Switch
+                checked={provider.enabled}
+                disabled={pendingProviderId === provider.id || provider.health === 'broken'}
+                aria-label={`${provider.enabled ? 'Disable' : 'Enable'} ${provider.name}`}
+                onCheckedChange={(enabled) => onToggleEnabled(provider.id, enabled)}
+              />
+            </div>
+          </ListRow>
+        ))}
+      </NavList>
+    </nav>
+  );
+}
+
+function ExtensionsProviderDetail({
   provider,
   unreachableCause,
   isPending,
@@ -115,21 +189,16 @@ function ProviderCard({
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
 }) {
   return (
-    <Card className="flex min-w-0 flex-col" data-testid="provider-card">
-      <CardHeader className="gap-3" data-testid="provider-card-header">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-control bg-accent/10 text-accent">
-              <Puzzle aria-hidden className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <CardTitle level={2} className="truncate text-base">
-                {provider.name}
-              </CardTitle>
-              <CardDescription>v{provider.version}</CardDescription>
-            </div>
+    <Card className="min-w-0" data-testid="provider-detail-summary">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle level={2}>{provider.name}</CardTitle>
+            <CardDescription>
+              {provider.id} · v{provider.version}
+            </CardDescription>
           </div>
-          <div className="flex flex-wrap justify-end gap-2" data-testid="provider-card-badges">
+          <div className="flex flex-wrap gap-2">
             <Badge variant={provider.enabled ? 'default' : 'outline'}>
               {provider.enabled ? 'Enabled' : 'Disabled'}
             </Badge>
@@ -137,41 +206,46 @@ function ProviderCard({
               {healthLabel(provider.health)}
             </Badge>
             {unreachableCause === undefined ? null : (
-              <output
-                aria-label={`${provider.name} unreachable: ${networkCausePhrase(unreachableCause)}`}
-              >
-                <Badge variant="destructive">Unreachable</Badge>
-              </output>
+              <Badge variant="destructive">
+                Unreachable: {networkCausePhrase(unreachableCause)}
+              </Badge>
             )}
-            {provider.isRecipe ? <Badge variant="outline">Recipe</Badge> : null}
             {provider.recipeWebBlocked ? (
-              <Badge variant="destructive">Unavailable on web</Badge>
+              <Badge variant="destructive">Recipe unavailable on web</Badge>
             ) : null}
           </div>
         </div>
       </CardHeader>
-      <CardContent className="mt-auto flex flex-col gap-4">
-        <dl className="grid grid-cols-2 gap-2 text-sm">
+      <CardContent className="flex flex-col gap-4">
+        <dl className="grid gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground">Capabilities</dt>
-            <dd>{provider.capabilityCount}</dd>
+            <dt className="text-sm text-muted-foreground">Source URL</dt>
+            <dd className="break-all">{provider.sourceUrl}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Languages</dt>
-            <dd>{provider.languages.join(', ') || '—'}</dd>
+            <dt className="text-sm text-muted-foreground">Version</dt>
+            <dd>{provider.version}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Capabilities</dt>
+            <dd>{provider.capabilityCount} declared</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Languages</dt>
+            <dd>{provider.languages.join(', ') || 'No languages declared'}</dd>
           </div>
         </dl>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => onOpenProvider(provider.id)}>
-            Details
+          <Button type="button" variant="secondary" onClick={() => onOpenProvider(provider.id)}>
+            Provider settings and operations
           </Button>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             disabled={isPending || provider.health === 'broken'}
             onClick={() => onToggleEnabled(provider.id, !provider.enabled)}
           >
-            {provider.enabled ? 'Disable' : 'Enable'}
+            {provider.enabled ? 'Disable provider' : 'Enable provider'}
           </Button>
           <a
             href={provider.sourceUrl}
@@ -179,92 +253,38 @@ function ProviderCard({
             rel="noreferrer"
             className={cn(buttonVariants.ghost, buttonSizes.sm, 'text-muted-foreground')}
           >
-            Source
-            <ExternalLink aria-hidden />
+            View source <ExternalLink aria-hidden />
           </a>
         </div>
+        <p className="text-sm text-muted-foreground">
+          Provider settings, update checks and uninstall are available in provider details.
+        </p>
       </CardContent>
     </Card>
   );
 }
 
-function ProviderGrid({
-  providers,
-  providerFailures,
-  pendingProviderId,
-  onOpenProvider,
-  onToggleEnabled,
-}: {
-  providers: readonly InstalledProviderSummary[];
-  providerFailures: ProviderUnreachableCauses;
-  pendingProviderId: string | undefined;
-  onOpenProvider: (providerId: string) => void;
-  onToggleEnabled: (providerId: string, enabled: boolean) => void;
-}) {
-  if (providers.length === 0) return null;
-  return (
-    <section aria-label="Installed providers" className={PROVIDER_GRID_CLASSES}>
-      {providers.map((provider) => (
-        <ProviderCard
-          key={provider.id}
-          provider={provider}
-          unreachableCause={providerFailures[provider.id]}
-          isPending={pendingProviderId === provider.id}
-          onOpenProvider={onOpenProvider}
-          onToggleEnabled={onToggleEnabled}
-        />
-      ))}
-    </section>
-  );
-}
-
-const PROVIDER_GRID_CLASSES = 'grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3';
+/** Master-detail split from an 840px container width (proposal §3.5); one column below it. */
+const MASTER_DETAIL_CLASSES = 'grid min-w-0 gap-6 @min-[840px]:grid-cols-2';
 
 const NO_PROVIDER_FAILURES: ProviderUnreachableCauses = {};
-
-/** A provider card's own boxes: icon and two lines, two figures, three actions. */
-function ProviderCardSkeleton() {
-  return (
-    <Card className="flex min-w-0 flex-col">
-      <CardHeader className="gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Skeleton className="size-10 shrink-0" />
-            <div className="min-w-0">
-              <div className="flex h-6 items-center">
-                <Skeleton className="h-4 w-32" />
-              </div>
-              <div className="flex h-6 items-center">
-                <Skeleton className="h-3 w-12" />
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Skeleton className="h-6 w-16" />
-            <Skeleton className="h-6 w-16" />
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="mt-auto flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-10 w-20" />
-          <Skeleton className="h-10 w-20" />
-          <Skeleton className="h-10 w-20" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+const NO_WARNINGS: readonly string[] = [];
 
 function ProviderGridSkeleton() {
   return (
-    <section aria-label="Installed providers" aria-busy="true" className={PROVIDER_GRID_CLASSES}>
-      <ProviderCardSkeleton />
-      <ProviderCardSkeleton />
+    <section aria-label="Installed providers" aria-busy="true" className={MASTER_DETAIL_CLASSES}>
+      {[0, 1].map((index) => (
+        <Card className="min-w-0" aria-hidden="true" key={index}>
+          <CardHeader className="flex flex-col gap-3">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-28" />
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+          </CardContent>
+        </Card>
+      ))}
     </section>
   );
 }
@@ -328,11 +348,182 @@ function RegistryList({
   );
 }
 
+function providerCountDescription(isLoading: boolean, providerCount: number): string {
+  if (isLoading) return 'Installed providers';
+  return providerCount === 1 ? '1 installed provider' : `${providerCount} installed providers`;
+}
+
+/** The one primary add-source entry (proposal §3.5): URL, recipe and registry flows. */
+function AddSourceMenu({
+  onInstallProvider,
+  onInstallRecipe,
+  onImportRegistry,
+}: Pick<ExtensionsPageProps, 'onInstallProvider' | 'onInstallRecipe' | 'onImportRegistry'>) {
+  return (
+    <ActionMenu
+      label="Add source"
+      description="Choose how to add a trusted provider source."
+      trigger={
+        <Button type="button">
+          Add source <ChevronDown aria-hidden />
+        </Button>
+      }
+      items={[
+        { value: 'url', label: 'From a URL', icon: <Link /> },
+        { value: 'recipe', label: 'Install a recipe', icon: <FileBraces /> },
+        { value: 'registry', label: 'Import a registry', icon: <LibraryBig /> },
+      ]}
+      onAction={(value) => {
+        if (value === 'url') onInstallProvider();
+        if (value === 'recipe') onInstallRecipe();
+        if (value === 'registry') onImportRegistry();
+      }}
+    />
+  );
+}
+
+/** The right master-detail column: routed detail, selected summary, or the choose prompt. */
+function ProviderDetailPane({
+  providers,
+  providerFailures,
+  pendingProviderId,
+  selectedProviderId,
+  detailContent,
+  onOpenProvider,
+  onToggleEnabled,
+}: {
+  providers: readonly InstalledProviderSummary[];
+  providerFailures: ProviderUnreachableCauses;
+  pendingProviderId: string | undefined;
+  selectedProviderId: string | undefined;
+  detailContent: React.ReactNode | undefined;
+  onOpenProvider: (providerId: string) => void;
+  onToggleEnabled: (providerId: string, enabled: boolean) => void;
+}) {
+  if (detailContent !== undefined) return <div className="min-w-0">{detailContent}</div>;
+  const selected =
+    selectedProviderId === undefined
+      ? undefined
+      : providers.find((item) => item.id === selectedProviderId);
+  if (selected === undefined) {
+    return (
+      <Card className="hidden min-w-0 @min-[840px]:flex">
+        <CardContent className="flex w-full items-center justify-center p-6 text-center">
+          <p className="text-sm text-muted-foreground">
+            Choose a provider to review its source, version, capabilities, languages and status.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+  return (
+    <div className="hidden min-w-0 @min-[840px]:block">
+      <ExtensionsProviderDetail
+        provider={selected}
+        unreachableCause={providerFailures[selected.id]}
+        isPending={pendingProviderId === selected.id}
+        onOpenProvider={onOpenProvider}
+        onToggleEnabled={onToggleEnabled}
+      />
+    </div>
+  );
+}
+
+function ExtensionsLoadError({ onRetryLoad }: { onRetryLoad: (() => void) | undefined }) {
+  return (
+    <ErrorState
+      title="Could not load extensions"
+      message="Installed providers failed to load. Try again in a moment."
+      {...(onRetryLoad === undefined ? {} : { onRetry: onRetryLoad })}
+    />
+  );
+}
+
+/** The loaded master-detail grid; renders nothing while loading, on error, or with no providers. */
+function MasterDetailSection({
+  isLoading,
+  isError,
+  providers,
+  providerFailures,
+  pendingProviderId,
+  selectedProviderId,
+  detailContent,
+  hasDetailRoute,
+  onOpenProvider,
+  onToggleEnabled,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  providers: readonly InstalledProviderSummary[];
+  providerFailures: ProviderUnreachableCauses;
+  pendingProviderId: string | undefined;
+  selectedProviderId: string | undefined;
+  detailContent: React.ReactNode | undefined;
+  hasDetailRoute: boolean;
+  onOpenProvider: (providerId: string) => void;
+  onToggleEnabled: (providerId: string, enabled: boolean) => void;
+}) {
+  if (isLoading || isError || providers.length === 0) return null;
+  return (
+    <div className={MASTER_DETAIL_CLASSES} data-testid="extensions-master-detail">
+      <div className={hasDetailRoute ? 'hidden min-w-0 @min-[840px]:block' : 'min-w-0'}>
+        <ProviderNavigation
+          providers={providers}
+          providerFailures={providerFailures}
+          pendingProviderId={pendingProviderId}
+          selectedProviderId={selectedProviderId}
+          onOpenProvider={onOpenProvider}
+          onToggleEnabled={onToggleEnabled}
+        />
+      </div>
+      <ProviderDetailPane
+        providers={providers}
+        providerFailures={providerFailures}
+        pendingProviderId={pendingProviderId}
+        selectedProviderId={selectedProviderId}
+        detailContent={detailContent}
+        onOpenProvider={onOpenProvider}
+        onToggleEnabled={onToggleEnabled}
+      />
+    </div>
+  );
+}
+
+function RegistriesSection({
+  isLoading,
+  isError,
+  registries,
+  hasProviders,
+  isExporting,
+  onExportExtensions,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  registries: readonly ExtensionRegistryEntry[];
+  hasProviders: boolean;
+  isExporting: boolean;
+  onExportExtensions: () => void;
+}) {
+  if (isLoading || isError) return null;
+  return (
+    <RegistryList
+      registries={registries}
+      hasProviders={hasProviders}
+      isExporting={isExporting}
+      onExportExtensions={onExportExtensions}
+    />
+  );
+}
+
 export function ExtensionsPage({
   data,
   isLoading,
   isError,
   onOpenProvider,
+  selectedProviderId,
+  detailContent,
+  hasDetailRoute = false,
+  onRetryLoad,
   onInstallProvider,
   onInstallRecipe,
   onImportRegistry,
@@ -342,8 +533,8 @@ export function ExtensionsPage({
   pendingProviderId,
   isExporting = false,
   exportError = null,
-  exportWarnings = [],
-  importWarnings = [],
+  exportWarnings = NO_WARNINGS,
+  importWarnings = NO_WARNINGS,
 }: ExtensionsPageProps) {
   const providers = data?.providers ?? [];
   const registries = data?.registries ?? [];
@@ -355,25 +546,13 @@ export function ExtensionsPage({
       <section aria-label="Extensions" className="@container flex flex-col gap-6">
         <PageHeader
           title="Extensions"
-          description={
-            isLoading
-              ? 'Installed providers'
-              : providerCount === 1
-                ? '1 installed provider'
-                : `${providerCount} installed providers`
-          }
+          description={providerCountDescription(isLoading, providerCount)}
           actions={
-            <>
-              <Button type="button" variant="outline" onClick={onImportRegistry}>
-                Import
-              </Button>
-              <Button type="button" variant="outline" onClick={onInstallRecipe}>
-                Install recipe
-              </Button>
-              <Button type="button" onClick={onInstallProvider}>
-                Install provider
-              </Button>
-            </>
+            <AddSourceMenu
+              onInstallProvider={onInstallProvider}
+              onInstallRecipe={onInstallRecipe}
+              onImportRegistry={onImportRegistry}
+            />
           }
         />
 
@@ -383,14 +562,13 @@ export function ExtensionsPage({
           importWarnings={importWarnings}
         />
 
+        <p className="-mt-4 text-sm text-muted-foreground">
+          Sources run third-party code. Only add sources you trust.
+        </p>
+
         {isLoading ? <ProviderGridSkeleton /> : null}
 
-        {isError ? (
-          <ErrorState
-            title="Could not load extensions"
-            message="Installed providers failed to load. Try again in a moment."
-          />
-        ) : null}
+        {isError ? <ExtensionsLoadError onRetryLoad={onRetryLoad} /> : null}
 
         {showEmptyState ? (
           <EmptyState
@@ -399,24 +577,27 @@ export function ExtensionsPage({
           />
         ) : null}
 
-        {!isLoading && !isError ? (
-          <ProviderGrid
-            providers={providers}
-            providerFailures={providerFailures}
-            pendingProviderId={pendingProviderId}
-            onOpenProvider={onOpenProvider}
-            onToggleEnabled={onToggleEnabled}
-          />
-        ) : null}
+        <MasterDetailSection
+          isLoading={isLoading}
+          isError={isError}
+          providers={providers}
+          providerFailures={providerFailures}
+          pendingProviderId={pendingProviderId}
+          selectedProviderId={selectedProviderId}
+          detailContent={detailContent}
+          hasDetailRoute={hasDetailRoute}
+          onOpenProvider={onOpenProvider}
+          onToggleEnabled={onToggleEnabled}
+        />
 
-        {!isLoading && !isError ? (
-          <RegistryList
-            registries={registries}
-            hasProviders={providerCount > 0}
-            isExporting={isExporting}
-            onExportExtensions={onExportExtensions}
-          />
-        ) : null}
+        <RegistriesSection
+          isLoading={isLoading}
+          isError={isError}
+          registries={registries}
+          hasProviders={providerCount > 0}
+          isExporting={isExporting}
+          onExportExtensions={onExportExtensions}
+        />
       </section>
     </PageContainer>
   );

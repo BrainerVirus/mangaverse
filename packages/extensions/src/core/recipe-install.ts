@@ -36,6 +36,8 @@ export interface RecipeInstallReview {
   /** SHA-256 of the canonical document; integrity only, not authenticity. */
   readonly checksum: string;
   readonly domains: readonly string[];
+  /** The permissions the manifest built from this recipe will carry (`recipeToManifest`). */
+  readonly permissions: readonly string[];
   readonly languages: readonly string[];
   readonly contentFlags: ProviderContentFlags;
   readonly capabilities: readonly RecipeOperationName[];
@@ -126,6 +128,7 @@ async function buildReview(
     manifestUrl,
     checksum,
     domains: recipe.domains,
+    permissions: manifest.permissions,
     languages: recipe.languages,
     contentFlags: recipe.contentFlags,
     capabilities: recipe.capabilities,

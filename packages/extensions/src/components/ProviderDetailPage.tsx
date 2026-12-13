@@ -40,7 +40,7 @@ import type {
 import type { NetworkCause, ProviderSettingsValues } from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
 import { ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { downloadJson } from '../download-json.js';
 import type { ProviderDetailData } from '../types.js';
 import { ProviderSettingsForm } from './ProviderSettingsForm.js';
@@ -97,6 +97,8 @@ export interface ProviderDetailPageProps {
   update?: ProviderUpdateState | undefined;
   /** The classified cause when the provider is currently marked unreachable. */
   unreachableCause?: NetworkCause | undefined;
+  embedded?: boolean;
+  onRetryLoad?: () => void;
 }
 
 function UninstallProviderDialog({
@@ -163,6 +165,26 @@ function healthBadgeVariant(
   return 'secondary';
 }
 
+function healthLabel(health: ProviderDetailData['provider']['health']): string {
+  if (health === 'broken') return 'Broken';
+  if (health === 'degraded') return 'Degraded';
+  if (health === 'unknown') return 'Unknown';
+  return 'Healthy';
+}
+
+/**
+ * The page frame: a standalone detail route gets the `read` PageContainer, while the
+ * master-detail pane is already inside the extensions page frame and adds only its section.
+ */
+function DetailFrame({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  const section = (
+    <section aria-label="Provider details" className="@container flex flex-col gap-6">
+      {children}
+    </section>
+  );
+  return embedded ? section : <PageContainer variant="read">{section}</PageContainer>;
+}
+
 function backAction(onBack: (() => void) | undefined): {
   action?: { label: string; onClick: () => void };
 } {
@@ -222,7 +244,11 @@ function HealthCheckSection({ health }: { health: ProviderHealthState }) {
             onClick={health.onRun}
             disabled={health.isChecking}
           >
-            {health.isChecking ? 'Checking…' : 'Run health check'}
+            {health.isChecking
+              ? 'Checking…'
+              : health.error !== null
+                ? 'Retry health check'
+                : 'Run health check'}
           </Button>
           {health.isChecking && health.onCancel !== undefined ? (
             <Button type="button" variant="outline" onClick={health.onCancel}>
@@ -314,7 +340,11 @@ function UpdateSection({
             onClick={update.onCheck}
             disabled={update.isChecking || !hasManifestUrl}
           >
-            {update.isChecking ? 'Checking…' : 'Check for updates'}
+            {update.isChecking
+              ? 'Checking…'
+              : update.error !== null
+                ? 'Retry update check'
+                : 'Check for updates'}
           </Button>
           {update.check?.status === 'available' ? (
             <Button type="button" onClick={() => onConfirmOpenChange(true)}>
@@ -602,6 +632,109 @@ function ProviderOverviewRecipeRows({ provider }: { provider: ProviderDetailData
   );
 }
 
+function ProviderDetailHeader({
+  provider,
+  unreachableCause,
+  onBack,
+  isUpdating,
+  onToggleEnabled,
+  onUninstall,
+}: {
+  provider: ProviderDetailData['provider'];
+  unreachableCause: NetworkCause | undefined;
+  onBack: (() => void) | undefined;
+  isUpdating: boolean;
+  onToggleEnabled: (enabled: boolean) => void;
+  onUninstall: () => void;
+}) {
+  return (
+    <PageHeader
+      title={provider.manifest.name}
+      description={`v${provider.installedVersion} · ${provider.manifest.id}`}
+      {...(onBack === undefined ? {} : { back: { label: 'Back to extensions', onClick: onBack } })}
+      meta={
+        <>
+          <Badge variant={provider.enabled ? 'default' : 'outline'}>
+            {provider.enabled ? 'Enabled' : 'Disabled'}
+          </Badge>
+          <Badge variant={healthBadgeVariant(provider.health)}>
+            {healthLabel(provider.health)}
+          </Badge>
+          <RecipeBadge provider={provider} />
+          <UnreachableBadge providerName={provider.manifest.name} cause={unreachableCause} />
+        </>
+      }
+      actions={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isUpdating || provider.health === 'broken'}
+            onClick={() => onToggleEnabled(!provider.enabled)}
+          >
+            {provider.enabled ? 'Disable provider' : 'Enable provider'}
+          </Button>
+          <Button type="button" variant="destructive" disabled={isUpdating} onClick={onUninstall}>
+            Uninstall
+          </Button>
+          <a
+            href={provider.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants.outline, buttonSizes.default, '[&_svg]:size-4')}
+          >
+            View source
+            <ExternalLink aria-hidden />
+          </a>
+        </>
+      }
+    />
+  );
+}
+
+function ProviderWarningsAlert({ provider }: { provider: ProviderDetailData['provider'] }) {
+  if (provider.warnings.length === 0) return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Provider warnings</AlertTitle>
+      <AlertDescription>
+        <ul className="list-disc pl-5">
+          {provider.warnings.map((warning) => (
+            <li key={warning.code}>{warning.message}</li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function ProviderOverviewSection({ provider }: { provider: ProviderDetailData['provider'] }) {
+  return (
+    <SettingsSection title="Overview" description="Install metadata and supported platforms.">
+      <dl className="grid gap-4 @xl:grid-cols-2">
+        <div>
+          <dt className="text-sm text-muted-foreground">Publisher</dt>
+          <dd>{provider.manifest.source.publisher ?? 'Unknown'}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Platforms</dt>
+          <dd>{provider.manifest.compatibility.platforms.join(', ')}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Languages</dt>
+          <dd>{provider.manifest.languages.join(', ') || '—'}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Installed</dt>
+          {/* react-doctor-disable-next-line react-doctor/no-locale-format-in-render -- ruling: extensions-installed-at-local-time: this row only renders after the client-side local DB query resolves (the server has no DB), so formatting the install timestamp in the reader's locale cannot mismatch SSR markup. */}
+          <dd>{new Date(provider.installedAt).toLocaleString()}</dd>
+        </div>
+        <ProviderOverviewRecipeRows provider={provider} />
+      </dl>
+    </SettingsSection>
+  );
+}
+
 export function ProviderDetailPage({
   providerId,
   data,
@@ -619,40 +752,37 @@ export function ProviderDetailPage({
   health,
   update,
   unreachableCause,
+  embedded = false,
+  onRetryLoad,
 }: ProviderDetailPageProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
 
   if (isLoading) {
     return (
-      <PageContainer variant="read">
-        <section aria-label="Provider details" className="@container flex flex-col gap-6">
-          <ProviderDetailLoading onBack={onBack} />
-        </section>
-      </PageContainer>
+      <DetailFrame embedded={embedded}>
+        <ProviderDetailLoading onBack={onBack} />
+      </DetailFrame>
     );
   }
 
   if (isError) {
     return (
-      <PageContainer variant="read">
-        <section aria-label="Provider details">
-          <ErrorState
-            title="Could not load provider"
-            message="Provider details failed to load. Try again in a moment."
-          />
-        </section>
-      </PageContainer>
+      <DetailFrame embedded={embedded}>
+        <ErrorState
+          title="Could not load provider"
+          message="Provider details failed to load. Try again in a moment."
+          {...(onRetryLoad === undefined ? {} : { onRetry: onRetryLoad })}
+        />
+      </DetailFrame>
     );
   }
 
   if (data === null || data === undefined) {
     return (
-      <PageContainer variant="read">
-        <section aria-label="Provider details">
-          <EmptyState type="provider-not-found" {...backAction(onBack)} />
-        </section>
-      </PageContainer>
+      <DetailFrame embedded={embedded}>
+        <EmptyState type="provider-not-found" {...backAction(onBack)} />
+      </DetailFrame>
     );
   }
 
@@ -661,192 +791,120 @@ export function ProviderDetailPage({
   const disabledCapabilities = capabilities.filter((row) => !row.enabled);
 
   return (
-    <PageContainer variant="read">
-      <section aria-label="Provider details" className="@container flex flex-col gap-6">
-        <PageHeader
-          title={provider.manifest.name}
-          description={`v${provider.installedVersion} · ${provider.manifest.id}`}
-          {...(onBack === undefined
-            ? {}
-            : { back: { label: 'Back to extensions', onClick: onBack } })}
-          meta={
-            <>
-              <Badge variant={provider.enabled ? 'default' : 'outline'}>
-                {provider.enabled ? 'Enabled' : 'Disabled'}
-              </Badge>
-              <Badge variant={healthBadgeVariant(provider.health)}>{provider.health}</Badge>
-              <RecipeBadge provider={provider} />
-              <UnreachableBadge providerName={provider.manifest.name} cause={unreachableCause} />
-            </>
-          }
-          actions={
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={isUpdating || provider.health === 'broken'}
-                onClick={() => onToggleEnabled(!provider.enabled)}
-              >
-                {provider.enabled ? 'Disable provider' : 'Enable provider'}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={isUpdating}
-                onClick={() => setConfirmOpen(true)}
-              >
-                Uninstall
-              </Button>
-              <a
-                href={provider.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={cn(buttonVariants.outline, buttonSizes.default, '[&_svg]:size-4')}
-              >
-                View source
-                <ExternalLink aria-hidden />
-              </a>
-            </>
-          }
-        />
+    <DetailFrame embedded={embedded}>
+      <ProviderDetailHeader
+        provider={provider}
+        unreachableCause={unreachableCause}
+        onBack={onBack}
+        isUpdating={isUpdating}
+        onToggleEnabled={onToggleEnabled}
+        onUninstall={() => setConfirmOpen(true)}
+      />
 
-        {provider.warnings.length > 0 ? (
-          <Alert variant="destructive">
-            <AlertTitle>Provider warnings</AlertTitle>
-            <AlertDescription>
-              <ul className="list-disc pl-5">
-                {provider.warnings.map((warning) => (
-                  <li key={warning.code}>{warning.message}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      <ProviderWarningsAlert provider={provider} />
 
-        <SettingsSection title="Overview" description="Install metadata and supported platforms.">
-          <dl className="grid gap-4 @xl:grid-cols-2">
-            <div>
-              <dt className="text-sm text-muted-foreground">Publisher</dt>
-              <dd>{provider.manifest.source.publisher ?? 'Unknown'}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Platforms</dt>
-              <dd>{provider.manifest.compatibility.platforms.join(', ')}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Languages</dt>
-              <dd>{provider.manifest.languages.join(', ') || '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Installed</dt>
-              {/* react-doctor-disable-next-line react-doctor/no-locale-format-in-render -- ruling: extensions-installed-at-local-time: this row only renders after the client-side local DB query resolves (the server has no DB), so formatting the install timestamp in the reader's locale cannot mismatch SSR markup. */}
-              <dd>{new Date(provider.installedAt).toLocaleString()}</dd>
-            </div>
-            <ProviderOverviewRecipeRows provider={provider} />
-          </dl>
-        </SettingsSection>
+      <ProviderOverviewSection provider={provider} />
 
-        <ProviderOperationsSections
-          providerId={providerId}
-          data={data}
-          activity={activity}
-          health={health}
-          update={update}
-          updateConfirmOpen={updateConfirmOpen}
-          onUpdateConfirmOpenChange={setUpdateConfirmOpen}
-        />
+      <ProviderOperationsSections
+        providerId={providerId}
+        data={data}
+        activity={activity}
+        health={health}
+        update={update}
+        updateConfirmOpen={updateConfirmOpen}
+        onUpdateConfirmOpenChange={setUpdateConfirmOpen}
+      />
 
-        <ProviderSettingsForm
-          key={`${provider.id}:${JSON.stringify(data.settings)}`}
-          manifest={provider.manifest}
-          settings={data.settings}
-          isSaving={isSavingSettings}
-          isSaved={settingsSaved}
-          errorMessage={settingsError}
-          onSave={onSaveSettings}
-        />
+      <ProviderSettingsForm
+        key={`${provider.id}:${JSON.stringify(data.settings)}`}
+        manifest={provider.manifest}
+        settings={data.settings}
+        isSaving={isSavingSettings}
+        isSaved={settingsSaved}
+        errorMessage={settingsError}
+        onSave={onSaveSettings}
+      />
 
-        <SettingsSection title="Capabilities" description="Features exposed by this provider.">
-          <div className="flex flex-col gap-4">
-            {enabledCapabilities.length > 0 ? (
-              <ul className="flex flex-wrap gap-2">
-                {enabledCapabilities.map((row) => (
-                  <li key={row.key}>
-                    <Badge>{row.label}</Badge>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">No enabled capabilities.</p>
-            )}
-            {disabledCapabilities.length > 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Disabled: {disabledCapabilities.map((row) => row.label).join(', ')}
-              </p>
-            ) : null}
-          </div>
-        </SettingsSection>
+      <SettingsSection title="Capabilities" description="Features exposed by this provider.">
+        <div className="flex flex-col gap-4">
+          {enabledCapabilities.length > 0 ? (
+            <ul className="flex flex-wrap gap-2">
+              {enabledCapabilities.map((row) => (
+                <li key={row.key}>
+                  <Badge>{row.label}</Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No enabled capabilities.</p>
+          )}
+          {disabledCapabilities.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Disabled: {disabledCapabilities.map((row) => row.label).join(', ')}
+            </p>
+          ) : null}
+        </div>
+      </SettingsSection>
 
-        <SettingsSection
-          title="Permissions"
-          description="Network and storage access requested by the provider."
-        >
-          <ul className="flex flex-col gap-3">
-            {permissions.map((row) => (
-              <ListRow as="li" key={row.key} tone="plain" padding="md">
-                <p className="font-medium">{row.label}</p>
-                <p className="text-sm text-muted-foreground">{row.description}</p>
-              </ListRow>
-            ))}
-          </ul>
-        </SettingsSection>
+      <SettingsSection
+        title="Permissions"
+        description="Network and storage access requested by the provider."
+      >
+        <ul className="flex flex-col gap-3">
+          {permissions.map((row) => (
+            <ListRow as="li" key={row.key} tone="plain" padding="md">
+              <p className="font-medium">{row.label}</p>
+              <p className="text-sm text-muted-foreground">{row.description}</p>
+            </ListRow>
+          ))}
+        </ul>
+      </SettingsSection>
 
-        <SettingsSection
-          title="Content flags"
-          description="Mature content support declared in the manifest."
-        >
-          <DividedList as="dl">
-            <DividedRow as="div" data-testid="content-flag-tile">
-              <dt>NSFW</dt>
-              <dd>
-                <Switch
-                  checked={provider.manifest.contentFlags.nsfw}
-                  disabled
-                  aria-label="NSFW content flag"
-                />
-              </dd>
-            </DividedRow>
-            <DividedRow as="div" data-testid="content-flag-tile">
-              <dt>Suggestive</dt>
-              <dd>
-                <Switch
-                  checked={provider.manifest.contentFlags.suggestive}
-                  disabled
-                  aria-label="Suggestive content flag"
-                />
-              </dd>
-            </DividedRow>
-            <DividedRow as="div" data-testid="content-flag-tile">
-              <dt>Violence</dt>
-              <dd>
-                <Switch
-                  checked={provider.manifest.contentFlags.violence}
-                  disabled
-                  aria-label="Violence content flag"
-                />
-              </dd>
-            </DividedRow>
-          </DividedList>
-        </SettingsSection>
+      <SettingsSection
+        title="Content flags"
+        description="Mature content support declared in the manifest."
+      >
+        <DividedList as="dl">
+          <DividedRow as="div" data-testid="content-flag-tile">
+            <dt>NSFW</dt>
+            <dd>
+              <Switch
+                checked={provider.manifest.contentFlags.nsfw}
+                disabled
+                aria-label="NSFW content flag"
+              />
+            </dd>
+          </DividedRow>
+          <DividedRow as="div" data-testid="content-flag-tile">
+            <dt>Suggestive</dt>
+            <dd>
+              <Switch
+                checked={provider.manifest.contentFlags.suggestive}
+                disabled
+                aria-label="Suggestive content flag"
+              />
+            </dd>
+          </DividedRow>
+          <DividedRow as="div" data-testid="content-flag-tile">
+            <dt>Violence</dt>
+            <dd>
+              <Switch
+                checked={provider.manifest.contentFlags.violence}
+                disabled
+                aria-label="Violence content flag"
+              />
+            </dd>
+          </DividedRow>
+        </DividedList>
+      </SettingsSection>
 
-        <UninstallProviderDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          providerName={provider.manifest.name}
-          isUpdating={isUpdating}
-          onConfirm={onRemove}
-        />
-      </section>
-    </PageContainer>
+      <UninstallProviderDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        providerName={provider.manifest.name}
+        isUpdating={isUpdating}
+        onConfirm={onRemove}
+      />
+    </DetailFrame>
   );
 }

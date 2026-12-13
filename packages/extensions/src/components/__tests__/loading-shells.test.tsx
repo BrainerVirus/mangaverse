@@ -43,13 +43,12 @@ describe('ExtensionsPage while the providers load', () => {
     render(extensionsPage({ isLoading: true }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Extensions' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Install provider' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add source' })).toBeEnabled();
     expect(screen.queryByText('0 installed providers')).not.toBeInTheDocument();
     expect(screen.queryByText(/^Install a provider/)).not.toBeInTheDocument();
   });
 
-  it('lays its card placeholders out in the provider grid that replaces them', () => {
+  it('lays its card placeholders out in the master-detail grid that replaces them', () => {
     const { container: loading } = render(extensionsPage({ isLoading: true }));
     const placeholder = loading.querySelector('section[aria-label="Installed providers"]');
     expect(placeholder).toHaveAttribute('aria-busy', 'true');
@@ -60,8 +59,9 @@ describe('ExtensionsPage while the providers load', () => {
     const { container: loaded } = render(
       extensionsPage({ data: { providers: [INSTALLED], registries: [] } }),
     );
-    const grid = loaded.querySelector('section[aria-label="Installed providers"]');
-    expect(grid?.className).toBe(placeholderClass);
+    expect(loaded.querySelector('nav[aria-label="Installed providers"]')).toBeInTheDocument();
+    const masterDetail = loaded.querySelector('[data-testid="extensions-master-detail"]');
+    expect(masterDetail?.className).toBe(placeholderClass);
   });
 });
 

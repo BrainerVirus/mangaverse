@@ -18,6 +18,7 @@ const REVIEW: RecipeInstallReview = {
   sourceUrl: 'https://comick.dev',
   checksum: 'a'.repeat(64),
   domains: ['api.comick.dev', 'meo.comick.pictures'],
+  permissions: ['network.http', 'storage.local'],
   languages: ['en'],
   contentFlags: { nsfw: false, suggestive: true, violence: false },
   capabilities: ['search'],
@@ -121,5 +122,20 @@ describe('RecipeInstallDialog', () => {
   it('shows the URL to be used for future updates during review', () => {
     renderDialog({ review: { ...UPDATE, manifestUrl: 'https://example.org/recipe.json' } });
     expect(screen.getByText('https://example.org/recipe.json')).toBeVisible();
+  });
+
+  it('Given a reviewed recipe update, Then source, capabilities, content flags and digest stay visible before consent', () => {
+    renderDialog({ review: UPDATE });
+    const dialog = screen.getByTestId('recipe-install-dialog');
+
+    expect(dialog).toHaveTextContent('Source');
+    expect(dialog).toHaveTextContent('Permissions');
+    expect(dialog).toHaveTextContent('network.http, storage.local');
+    expect(dialog).toHaveTextContent('Capabilities');
+    expect(dialog).toHaveTextContent('Content flags');
+    expect(dialog).toHaveTextContent('Suggestive');
+    expect(screen.getByTestId('recipe-checksum')).toHaveTextContent('a'.repeat(64));
+    expect(dialog).toHaveTextContent('Network domains changed');
+    expect(dialog).toHaveTextContent('1.0.0 → 1.1.0');
   });
 });

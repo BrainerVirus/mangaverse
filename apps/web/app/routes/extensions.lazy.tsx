@@ -1,6 +1,6 @@
 import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ExtensionImportPreview,
   ExtensionInstallSession,
@@ -298,12 +298,93 @@ export const Route = createLazyFileRoute('/extensions')({
   component: ExtensionsRoute,
 });
 
+/**
+ * The provider detail match on screen, not the URL: the URL moves when a navigation
+ * starts, and reading it here swapped the list for an empty outlet (a blank frame)
+ * until the next page committed.
+ */
+function useProviderDetailRoute() {
+  const hasProviderDetail = useChildMatches({
+    select: (matches) => matches.some((match) => match.routeId === '/extensions/$providerId'),
+  });
+  const detailProviderId = useChildMatches({
+    select: (matches) =>
+      matches
+        .find((match) => match.routeId === '/extensions/$providerId')
+        ?.pathname.split('/')
+        .at(-1),
+  });
+  return { hasProviderDetail, detailProviderId };
+}
+
+/** The three install/import dialogs, wired from the route's session and controller state. */
+function ExtensionsDialogs({
+  install,
+  recipe,
+  registry,
+  recipeOpen,
+  onRecipeOpenChange,
+  onCancelRecipe,
+  onRegistryOpenChange,
+}: {
+  install: Parameters<typeof InstallProviderDialog>[0];
+  recipe: ReturnType<typeof useRecipeInstall>;
+  registry: ReturnType<typeof useRegistryImport>;
+  recipeOpen: boolean;
+  onRecipeOpenChange: (open: boolean) => void;
+  onCancelRecipe: () => void;
+  onRegistryOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <>
+      <InstallProviderDialog {...install} />
+
+      <RecipeInstallDialog
+        open={recipeOpen}
+        onOpenChange={onRecipeOpenChange}
+        review={recipe.review}
+        ready={recipe.ready}
+        isLoading={recipe.isLoading}
+        errorMessage={recipe.error}
+        onReviewText={recipe.prepareText}
+        onReviewUrl={recipe.prepareUrl}
+        onReviewFile={recipe.prepareFile}
+        onConfirm={recipe.confirm}
+        onCancel={onCancelRecipe}
+      />
+
+      <RegistryImportDialog
+        open={registry.open}
+        onOpenChange={onRegistryOpenChange}
+        jsonText={registry.jsonText}
+        onJsonTextChange={registry.setJsonText}
+        url={registry.url}
+        onUrlChange={registry.setUrl}
+        preview={registry.preview}
+        preparation={registry.preparation}
+        isLoading={registry.isLoading}
+        errorMessage={registry.error}
+        onPreviewText={() => {
+          registry.previewText();
+        }}
+        onPreviewUrl={() => {
+          registry.previewUrl();
+        }}
+        onConfirm={() => {
+          registry.confirm();
+        }}
+        onCancel={() => {
+          registry.reset();
+        }}
+      />
+    </>
+  );
+}
+
 function ExtensionsRoute() {
   const navigate = useNavigate({ from: '/extensions' });
   const search = Route.useSearch();
-  // The matches on screen, not the URL: the URL moves when a navigation starts, and reading it
-  // here swapped the list for an empty outlet (a blank frame) until the next page committed.
-  const isExtensionsIndex = useChildMatches({ select: (matches) => matches.length === 0 });
+  const { hasProviderDetail, detailProviderId } = useProviderDetailRoute();
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
@@ -439,7 +520,7 @@ function ExtensionsRoute() {
     autoInstallStarted.current = false;
   }
 
-  function openInstallDialog(prefillUrl?: string) {
+  const openInstallDialog = useCallback((prefillUrl?: string) => {
     setInstallSession(createExtensionInstallSession());
     // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- ruling: web-route-install-intent: the `?install=1` intent is consumed once when the DB becomes ready, not derived from props on render; the effect below carries the same ruling.
     setInstallError(null);
@@ -448,7 +529,7 @@ function ExtensionsRoute() {
     if (prefillUrl !== undefined) {
       setManifestUrl(prefillUrl);
     }
-  }
+  }, []);
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-route-intent: `?install=1` is a navigation intent that must open the dialog once the DB is ready; deriving `installOpen` from the search param would open it before the DB settles and cannot replay the "opened once per visit" guard the ref carries.
   useEffect(() => {
@@ -464,124 +545,97 @@ function ExtensionsRoute() {
     // MangaDex is bundled first-party now; community installs start from a
     // user-provided manifest URL.
     openInstallDialog();
-  }, [search.install, dbStatus]);
+  }, [search.install, dbStatus, openInstallDialog]);
 
   return (
     <>
-      {isExtensionsIndex ? (
-        <ExtensionsPage
-          data={data}
-          isLoading={dbStatus === 'loading' || isLoading}
-          isError={dbStatus === 'error' || isError}
-          providerFailures={providerFailures}
-          pendingProviderId={pendingProviderId}
-          isExporting={exporter.isExporting}
-          exportError={exporter.error}
-          exportWarnings={exporter.warnings}
-          importWarnings={registry.importWarnings}
-          onOpenProvider={(providerId) =>
-            void navigate({
-              to: '/extensions/$providerId',
-              params: { providerId },
-              state: (previous) => ({ ...previous, navigationOpener: 'extensions' }),
-            })
-          }
-          onInstallProvider={() => {
-            void navigate({ search: { install: true } });
-          }}
-          onInstallRecipe={() => {
-            recipe.reset();
-            void navigate({ search: { recipe: true } });
-          }}
-          onImportRegistry={() => {
-            registry.openDialog();
-          }}
-          onExportExtensions={() => {
-            exporter.exportExtensions();
-          }}
-          onToggleEnabled={(providerId, enabled) => {
-            toggleEnabledMutation.mutate({ providerId, enabled });
-          }}
-        />
-      ) : (
-        <Outlet />
-      )}
-
-      <InstallProviderDialog
-        open={installOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            resetInstallState();
-            void navigate({ search: {} });
-            return;
-          }
-          setInstallOpen(true);
+      <ExtensionsPage
+        data={data}
+        isLoading={dbStatus === 'loading' || isLoading}
+        isError={dbStatus === 'error' || isError}
+        onRetryLoad={() =>
+          void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.page() })
+        }
+        providerFailures={providerFailures}
+        pendingProviderId={pendingProviderId}
+        isExporting={exporter.isExporting}
+        exportError={exporter.error}
+        exportWarnings={exporter.warnings}
+        importWarnings={registry.importWarnings}
+        onOpenProvider={(providerId) =>
+          void navigate({
+            to: '/extensions/$providerId',
+            params: { providerId },
+            state: (previous) => ({ ...previous, navigationOpener: 'extensions' }),
+          })
+        }
+        selectedProviderId={
+          hasProviderDetail ? detailProviderId : (search.provider ?? data?.providers[0]?.id)
+        }
+        hasDetailRoute={hasProviderDetail}
+        detailContent={hasProviderDetail && detailProviderId !== undefined ? <Outlet /> : undefined}
+        onInstallProvider={() => {
+          void navigate({ search: { install: true } });
         }}
-        manifestUrl={manifestUrl}
-        onManifestUrlChange={setManifestUrl}
-        session={installSession}
-        isLoading={fetchManifestMutation.isPending || confirmInstallMutation.isPending}
-        errorMessage={installError}
-        onFetchManifest={() => {
-          fetchManifestMutation.mutate(manifestUrl.trim());
+        onInstallRecipe={() => {
+          recipe.reset();
+          void navigate({ search: { recipe: true } });
         }}
-        onConfirmInstall={() => {
-          if (installSession !== null) {
-            confirmInstallMutation.mutate(installSession);
-          }
+        onImportRegistry={() => {
+          registry.openDialog();
         }}
-        onCancel={() => {
-          resetInstallState();
-          void navigate({ search: {} });
+        onExportExtensions={() => {
+          exporter.exportExtensions();
+        }}
+        onToggleEnabled={(providerId, enabled) => {
+          toggleEnabledMutation.mutate({ providerId, enabled });
         }}
       />
 
-      <RecipeInstallDialog
-        open={recipeOpen}
-        onOpenChange={(open) => {
+      <ExtensionsDialogs
+        install={{
+          open: installOpen,
+          onOpenChange: (open) => {
+            if (!open) {
+              resetInstallState();
+              void navigate({ search: {} });
+              return;
+            }
+            setInstallOpen(true);
+          },
+          manifestUrl,
+          onManifestUrlChange: setManifestUrl,
+          session: installSession,
+          isLoading: fetchManifestMutation.isPending || confirmInstallMutation.isPending,
+          errorMessage: installError,
+          onFetchManifest: () => {
+            fetchManifestMutation.mutate(manifestUrl.trim());
+          },
+          onConfirmInstall: () => {
+            if (installSession !== null) {
+              confirmInstallMutation.mutate(installSession);
+            }
+          },
+          onCancel: () => {
+            resetInstallState();
+            void navigate({ search: {} });
+          },
+        }}
+        recipe={recipe}
+        registry={registry}
+        recipeOpen={recipeOpen}
+        onRecipeOpenChange={(open) => {
           if (!open) {
             recipe.reset();
             void navigate({ search: {} });
           }
         }}
-        review={recipe.review}
-        ready={recipe.ready}
-        isLoading={recipe.isLoading}
-        errorMessage={recipe.error}
-        onReviewText={recipe.prepareText}
-        onReviewUrl={recipe.prepareUrl}
-        onReviewFile={recipe.prepareFile}
-        onConfirm={recipe.confirm}
-        onCancel={() => {
+        onCancelRecipe={() => {
           recipe.reset();
           void navigate({ search: {} });
         }}
-      />
-
-      <RegistryImportDialog
-        open={registry.open}
-        onOpenChange={(open) => {
+        onRegistryOpenChange={(open) => {
           if (!open) registry.reset();
-        }}
-        jsonText={registry.jsonText}
-        onJsonTextChange={registry.setJsonText}
-        url={registry.url}
-        onUrlChange={registry.setUrl}
-        preview={registry.preview}
-        preparation={registry.preparation}
-        isLoading={registry.isLoading}
-        errorMessage={registry.error}
-        onPreviewText={() => {
-          registry.previewText();
-        }}
-        onPreviewUrl={() => {
-          registry.previewUrl();
-        }}
-        onConfirm={() => {
-          registry.confirm();
-        }}
-        onCancel={() => {
-          registry.reset();
         }}
       />
     </>

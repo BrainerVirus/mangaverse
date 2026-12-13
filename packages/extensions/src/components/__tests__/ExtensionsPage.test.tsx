@@ -26,9 +26,11 @@ const WITH_PROVIDER = { providers: [INSTALLED], registries: [] };
 function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {}) {
   const onImportRegistry = vi.fn<() => void>();
   const onExportExtensions = vi.fn<() => void>();
+  const onToggleEnabled = vi.fn<(providerId: string, enabled: boolean) => void>();
   render(
     <ExtensionsPage
       data={WITH_PROVIDER}
+      selectedProviderId="demo"
       isLoading={false}
       isError={false}
       onOpenProvider={() => {}}
@@ -36,11 +38,11 @@ function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {
       onInstallRecipe={() => {}}
       onImportRegistry={onImportRegistry}
       onExportExtensions={onExportExtensions}
-      onToggleEnabled={() => {}}
+      onToggleEnabled={onToggleEnabled}
       {...overrides}
     />,
   );
-  return { onImportRegistry, onExportExtensions };
+  return { onImportRegistry, onExportExtensions, onToggleEnabled };
 }
 
 describe('ExtensionsPage registry actions', () => {
@@ -51,18 +53,68 @@ describe('ExtensionsPage registry actions', () => {
     const header = screen
       .getByRole('heading', { name: 'Extensions' })
       .closest<HTMLElement>('[data-page-header]');
-    expect(within(header as HTMLElement).getAllByRole('button')).toHaveLength(3);
-    expect(
-      within(header as HTMLElement).getByRole('button', { name: 'Install provider' }),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Import' }));
+    expect(within(header as HTMLElement).getAllByRole('button')).toHaveLength(1);
+    const addSource = within(header as HTMLElement).getByRole('button', { name: 'Add source' });
+    await user.click(addSource);
+    expect(screen.getByRole('menuitem', { name: 'From a URL' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Install a recipe' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Import a registry' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Import a registry' }));
     expect(screen.queryByRole('heading', { name: 'Imported registries' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Imported registries' })).toBeNull();
+    expect(onImportRegistry).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Export extensions' }));
 
-    expect(onImportRegistry).toHaveBeenCalledTimes(1);
     expect(onExportExtensions).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given one installed provider, Then the master-detail canvas keeps both list and detail visible', () => {
+    renderPage();
+
+    expect(screen.getByRole('navigation', { name: 'Installed providers' })).toBeInTheDocument();
+    expect(screen.getByTestId('provider-detail-summary')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Demo/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('1 installed provider')).toBeInTheDocument();
+  });
+
+  it('Given a provider detail route, Then the list is hidden below the split and the detail pane renders', () => {
+    renderPage({
+      hasDetailRoute: true,
+      detailContent: <p>Full provider detail</p>,
+    });
+
+    expect(screen.getByText('Full provider detail')).toBeInTheDocument();
+    expect(screen.queryByTestId('provider-detail-summary')).toBeNull();
+    const listWrapper = screen
+      .getByRole('navigation', { name: 'Installed providers' })
+      .closest('div');
+    expect(listWrapper?.className).toContain('hidden');
+    expect(listWrapper?.className).toContain('@min-[840px]:block');
+    const masterDetail = screen.getByTestId('extensions-master-detail');
+    expect(masterDetail.className).toContain('@min-[840px]:grid-cols-2');
+  });
+
+  it('Given one installed provider, When its row switch flips, Then the toggle reports the provider', async () => {
+    const user = userEvent.setup();
+    const { onToggleEnabled } = renderPage();
+
+    const toggle = screen.getByRole('switch', { name: 'Disable Demo' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+
+    expect(onToggleEnabled).toHaveBeenCalledWith('demo', false);
+  });
+
+  it('Given a broken provider, Then its health is labeled and its row switch stays disabled', () => {
+    renderPage({
+      data: {
+        providers: [{ ...INSTALLED, health: 'broken' }],
+        registries: [],
+      },
+    });
+
+    const providers = screen.getByRole('navigation', { name: 'Installed providers' });
+    expect(within(providers).getByText('Broken')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Disable Demo' })).toBeDisabled();
   });
 
   it('Given installed providers and imported registries, Then Export extensions sits beside the registries heading', async () => {
@@ -89,14 +141,13 @@ describe('ExtensionsPage registry actions', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('Given an unreachable provider, Then its card shows an Unreachable badge with the cause', () => {
+  it('Given an unreachable provider, Then the list row and detail pane label its cause', () => {
     renderPage({ providerFailures: { demo: 'dns' } });
 
-    const card = screen.getByTestId('provider-card');
-    expect(within(card).getByText('Unreachable')).toBeInTheDocument();
-    expect(
-      within(card).getByRole('status', { name: 'Demo unreachable: network or DNS' }),
-    ).toBeInTheDocument();
+    const card = screen.getByTestId('provider-detail-summary');
+    expect(within(card).getByText(/Unreachable: network or DNS/)).toBeInTheDocument();
+    const providers = screen.getByRole('navigation', { name: 'Installed providers' });
+    expect(within(providers).getByText(/Unreachable: network or DNS/)).toBeInTheDocument();
   });
 
   it('Given every provider is reachable, Then no Unreachable badge is shown', () => {
@@ -145,7 +196,7 @@ describe('ExtensionsPage registry actions', () => {
     expect(screen.getByText('https://reg.example/index.json')).toBeInTheDocument();
   });
 
-  it('Given a recipe provider, Then the card marks it as a recipe and flags web unavailability', () => {
+  it('Given a recipe provider, Then the provider list marks the recipe and web unavailability', () => {
     renderPage({
       data: {
         providers: [{ ...INSTALLED, isRecipe: true, recipeWebBlocked: true }],
@@ -153,8 +204,8 @@ describe('ExtensionsPage registry actions', () => {
       },
     });
 
-    const card = screen.getByTestId('provider-card');
-    expect(within(card).getByText('Recipe')).toBeInTheDocument();
-    expect(within(card).getByText('Unavailable on web')).toBeInTheDocument();
+    const providers = screen.getByRole('navigation', { name: 'Installed providers' });
+    expect(within(providers).getByText(/Recipe/)).toBeInTheDocument();
+    expect(within(providers).getByText(/Unavailable on web/)).toBeInTheDocument();
   });
 });
