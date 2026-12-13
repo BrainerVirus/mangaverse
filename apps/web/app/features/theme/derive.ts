@@ -5,6 +5,7 @@ import {
   getOklchLightness,
   mapToSrgbGamut,
   mixCssColors,
+  toHexColor,
   withOklchLightness,
 } from './color.js';
 import type { ThemeAppearance, ThemeCssVariable, ThemeCssVariables } from './tokens.js';
@@ -138,6 +139,55 @@ function mutedForeground(seeds: ThemeSeeds): string {
     }
   }
   return readableOn(seeds.accent, seeds, BODY_TEXT_CONTRAST);
+}
+
+/** The progress fill's floor against its track: 3:1 (WCAG 1.4.11) with a margin. */
+const PROGRESS_FILL_CONTRAST = 3.1;
+const PROGRESS_FILL_STEP = 0.005;
+const PROGRESS_FILL_STEPS = 200;
+
+function relativeLuminanceOrder(a: string, b: string): 'darker' | 'lighter' {
+  // Against white, a darker colour has the higher contrast.
+  return (contrastRatio(a, WHITE) ?? 0) >= (contrastRatio(b, WHITE) ?? 0) ? 'darker' : 'lighter';
+}
+
+function walkLightness(
+  color: string,
+  track: string,
+  direction: 'darker' | 'lighter',
+): string | undefined {
+  const lightness = getOklchLightness(color);
+  if (lightness === undefined) return undefined;
+  for (let step = 1; step <= PROGRESS_FILL_STEPS; step += 1) {
+    const next = withOklchLightness(
+      color,
+      lightness + (direction === 'darker' ? -1 : 1) * step * PROGRESS_FILL_STEP,
+    );
+    const mapped = next === undefined ? undefined : mapToSrgbGamut(next);
+    const hex = mapped === undefined ? undefined : toHexColor(mapped);
+    if (hex !== undefined && (contrastRatio(hex, track) ?? 0) >= PROGRESS_FILL_CONTRAST) {
+      return hex;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The determinate progress fill (`--progress-fill`): the theme's primary while it clears 3.1:1
+ * against the `--muted` track, else the same hue with the smallest OKLCH lightness step away
+ * from the track that does (gamut-mapped to sRGB). It derives from the final `--primary` and
+ * `--muted`, so a custom theme, or an override of either, gets a passing fill too.
+ */
+export function progressFillColor(primary: string, track: string): string {
+  const initial = contrastRatio(primary, track);
+  if (initial === null || initial >= PROGRESS_FILL_CONTRAST) return primary;
+  const away = relativeLuminanceOrder(primary, track);
+  const toward = away === 'darker' ? 'lighter' : 'darker';
+  return (
+    walkLightness(primary, track, away) ??
+    walkLightness(primary, track, toward) ??
+    readableOn(track, { background: WHITE, foreground: BLACK, surface: track }, UI_CONTRAST)
+  );
 }
 
 /** Deterministic derivation for every non-seed token, before advanced overrides. */

@@ -22,11 +22,12 @@ const progressSizes = {
 } as const;
 
 /**
- * The progressing fill: `primary` (default), or `ink` (`--foreground`), which clears 3:1 against
- * the `--muted` track in every theme where a light primary does not.
+ * The progressing fill: `primary` (default) paints `--progress-fill`, the theme's primary walked
+ * by the theme layer to at least 3:1 against the `--muted` track (WCAG 1.4.11), so a light
+ * primary still reads as progress; `ink` paints `--foreground`.
  */
 const progressTones = {
-  primary: 'bg-primary',
+  primary: 'bg-progress-fill',
   ink: 'bg-foreground',
 } as const;
 

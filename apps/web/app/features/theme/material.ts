@@ -2,6 +2,7 @@ import type { ThemeDefinition, ThemeGeometry, ThemeMaterial, ThemeTexture } from
 
 import { getBuiltInThemeDefinition, isBuiltInThemeId } from './built-in-themes.js';
 import { parseCssColor } from './color.js';
+import { buildThemeCssVariablesForDefinition, progressFillColor } from './derive.js';
 import { LEGACY_THEME_GEOMETRY, LEGACY_THEME_MATERIAL } from './geometry.js';
 import type { ThemeAppearance } from './tokens.js';
 
@@ -21,6 +22,8 @@ export const THEME_MATERIAL_VARIABLES = [
   '--surface',
   '--surface-raised',
   '--primary-soft',
+  // Derived, not stored: the primary walked to 3.1:1 against `--muted` (`progressFillColor`).
+  '--progress-fill',
   '--glass-thin',
   '--glass-regular',
   '--glass-thick',
@@ -82,6 +85,7 @@ export function buildThemeMaterialVariables(
   const geometry = resolveThemeGeometry(definition);
   const material = resolveThemeMaterial(definition, appearance);
   const { glass, elevation } = material;
+  const colors = buildThemeCssVariablesForDefinition(definition, appearance);
 
   return {
     '--radius-box': geometry.radius.box,
@@ -94,6 +98,7 @@ export function buildThemeMaterialVariables(
     '--surface': material.surface,
     '--surface-raised': material.surfaceRaised,
     '--primary-soft': material.primarySoft,
+    '--progress-fill': progressFillColor(colors['--primary'], colors['--muted']),
     '--glass-thin': formatGlassFill(glass.tint, glass.thin),
     '--glass-regular': formatGlassFill(glass.tint, glass.regular),
     '--glass-thick': formatGlassFill(glass.tint, glass.thick),

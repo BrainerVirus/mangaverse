@@ -9,7 +9,12 @@ import {
 } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
+import { converter } from 'culori';
+
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
+import { contrastRatio } from './color.js';
+import { buildThemeCssVariablesForDefinition } from './derive.js';
+import { THEME_PRESET_IDS } from './presets.js';
 import { LEGACY_THEME_GEOMETRY, LEGACY_THEME_MATERIAL } from './geometry.js';
 import {
   buildThemeMaterialVariables,
@@ -95,6 +100,40 @@ describe('derived geometry and material for themes stored before them', () => {
     const variables = buildThemeMaterialVariables(getBuiltInThemeDefinition('neon-yatai'), 'dark');
     expect(Object.keys(variables).sort()).toEqual([...THEME_MATERIAL_VARIABLES].sort());
     expect(THEME_MATERIAL_VARIABLES.filter((key) => key.includes('stage'))).toEqual([]);
+  });
+
+  it.each(THEME_PRESET_IDS)(
+    '%s derives a progress fill that clears 3:1 on its muted track in both appearances',
+    (themeId) => {
+      for (const appearance of ['light', 'dark'] as const) {
+        const definition = getBuiltInThemeDefinition(themeId);
+        const colors = buildThemeCssVariablesForDefinition(definition, appearance);
+        const fill = buildThemeMaterialVariables(definition, appearance)['--progress-fill'];
+        expect(contrastRatio(fill, colors['--muted'])).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+
+  it('keeps a passing primary as the progress fill and walks a pale one, hue kept, for a custom theme', () => {
+    const hanko = getBuiltInThemeDefinition('hanko-pop');
+    expect(buildThemeMaterialVariables(hanko, 'light')['--progress-fill']).toBe(
+      buildThemeCssVariablesForDefinition(hanko, 'light')['--primary'],
+    );
+
+    // A custom theme with a pale primary on a pale track: the theme layer still paints a
+    // passing fill, so no consumer has to special-case it.
+    const pale: ThemeDefinition = {
+      ...storedBeforeGeometry(),
+      light: {
+        ...storedBeforeGeometry().light,
+        seeds: { ...storedBeforeGeometry().light.seeds, primary: '#ffd1dc', accent: '#f4f4f5' },
+      },
+    };
+    const fill = buildThemeMaterialVariables(pale, 'light')['--progress-fill'];
+    expect(contrastRatio(fill, '#f4f4f5')).toBeGreaterThanOrEqual(3.1);
+    expect(fill).not.toBe('#ffd1dc');
+    const hue = (value: string) => converter('oklch')(value)?.h ?? 0;
+    expect(Math.abs(hue(fill) - hue('#ffd1dc'))).toBeLessThan(3);
   });
 
   it('formats glass tints as rgb with alpha, whatever the tint notation', () => {
