@@ -460,6 +460,25 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
       headers: await original.allHeaders(),
       body: original.postData(),
     });
+    const url = new URL(request.url);
+    // WebKit sends Origin: null under no-referrer and rejects Secure cookies
+    // on HTTP loopback. Adapt only this same-origin test transport, leaving
+    // the broker's checks and browser-managed HttpOnly cookie lifecycle intact.
+    const webkitLoopback =
+      context.browser()?.browserType().name() === 'webkit' &&
+      url.protocol === 'http:' &&
+      url.hostname === '127.0.0.1' &&
+      new URL(original.frame().url()).origin === url.origin &&
+      request.headers.get('sec-fetch-site') === 'same-origin' &&
+      request.headers.get('sec-fetch-mode') === 'same-origin';
+    if (webkitLoopback) {
+      if (request.headers.get('origin') === 'null') request.headers.set('origin', url.origin);
+      // WebKit's intercepted request also omits Cookie from allHeaders().
+      const cookies = (await context.cookies(request.url))
+        .filter(({ name }) => name.startsWith('test-mv-'))
+        .map(({ name, value }) => `${name.replace(/^test-mv-/, '__Host-mv-')}=${value}`);
+      if (cookies.length) request.headers.set('cookie', cookies.join('; '));
+    }
     const reply = await broker(request, {
       url: 'http://supabase.e2e.test',
       anonKey: 'fixture',
@@ -468,6 +487,10 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
     const headers = Object.fromEntries(reply.headers);
     if (reply.headers.has('set-cookie'))
       headers['set-cookie'] = reply.headers.getSetCookie().join('\n');
+    if (webkitLoopback && headers['set-cookie'])
+      headers['set-cookie'] = headers['set-cookie']
+        .replaceAll('__Host-mv-', 'test-mv-')
+        .replaceAll('; Secure;', ';');
     await route.fulfill({ status: reply.status, headers, body: await reply.text() });
   });
   routedContexts.add(context);
