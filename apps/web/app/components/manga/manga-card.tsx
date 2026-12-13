@@ -155,7 +155,12 @@ function MetaRow({
         {sourceLabel}
       </span>,
     );
-  if (statusLabel) push(<span key="status">{statusLabel}</span>);
+  if (statusLabel)
+    push(
+      <span key="status" data-manga-card-status>
+        {statusLabel}
+      </span>,
+    );
   if (inLibrary) push(<InLibraryBadge key="in-library" />);
   if (!isCoverDensity(density) && unreadCount !== undefined && unreadCount > 0) {
     push(
