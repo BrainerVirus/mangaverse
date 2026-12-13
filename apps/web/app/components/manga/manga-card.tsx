@@ -31,6 +31,16 @@ export interface MangaCardProps {
   menuItems?: readonly ActionMenuEntry[];
   showOverflow?: boolean;
   libraryItem?: boolean;
+  /**
+   * Roving-grid state for the press button (one tab stop per grid, see `useRovingGrid`).
+   * The card's own Shift+F10 / context-menu handling still runs first.
+   */
+  pressButtonProps?: {
+    readonly tabIndex?: number | undefined;
+    readonly 'data-roving-index'?: number | undefined;
+    readonly onFocus?: (() => void) | undefined;
+    readonly onKeyDown?: ((event: React.KeyboardEvent<HTMLElement>) => void) | undefined;
+  };
 }
 
 type Density = NonNullable<MangaCardProps['variant']>;
@@ -349,6 +359,7 @@ interface CardPressAreaProps {
   inLibrary: boolean;
   rating?: string;
   menuTrigger: React.RefObject<HTMLButtonElement | null>;
+  pressButtonProps?: MangaCardProps['pressButtonProps'];
 }
 
 /**
@@ -369,14 +380,16 @@ function CardPressArea({
   inLibrary,
   rating,
   menuTrigger,
+  pressButtonProps,
 }: CardPressAreaProps) {
   const coverDensity = isCoverDensity(density);
   const openMenu = () => menuTrigger.current?.click();
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
       event.preventDefault();
       openMenu();
     }
+    pressButtonProps?.onKeyDown?.(event);
   };
   // The cover morph (m7): capture this cover's Flip state on press, before the route
   // commits, so the detail hero can land from here. Capture never blocks the press.
@@ -398,10 +411,7 @@ function CardPressArea({
         event.preventDefault();
         openMenu();
       }}
-      onKeyDown={(event) => {
-        pressButtonProps?.onKeyDown?.(event);
-        handleKeyDown(event);
-      }}
+      onKeyDown={handleKeyDown}
       className={cn(
         'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
         coverDensity && 'min-h-0',
@@ -468,6 +478,7 @@ export function MangaCard({
   menuItems = DEFAULT_ACTIONS,
   showOverflow = true,
   libraryItem = false,
+  pressButtonProps,
 }: MangaCardProps) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rating = ratingLabel(manga);
@@ -507,6 +518,7 @@ export function MangaCard({
           offline={offline}
           inLibrary={inLibrary}
           menuTrigger={menuTrigger}
+          {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
         />
         {showOverflow ? (
           <OverflowMenu
