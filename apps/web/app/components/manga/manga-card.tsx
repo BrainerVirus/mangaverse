@@ -15,7 +15,11 @@ interface MangaCardPressButtonProps {
 export interface MangaCardProps {
   manga: MangaIdentity;
   onClick?: () => void;
-  /** Spread on the pressable face when a roving grid owns the card's tab stop. */
+  /**
+   * Spread on the pressable face when a roving grid owns the card's tab stop (one tab stop
+   * per grid, see `useRovingGrid`). The card's own Shift+F10 / context-menu handling still
+   * runs first.
+   */
   pressButtonProps?: MangaCardPressButtonProps;
   variant?: 'grid' | 'rail' | 'list' | 'compact';
   coverSlot?: React.ReactNode;
@@ -31,16 +35,6 @@ export interface MangaCardProps {
   menuItems?: readonly ActionMenuEntry[];
   showOverflow?: boolean;
   libraryItem?: boolean;
-  /**
-   * Roving-grid state for the press button (one tab stop per grid, see `useRovingGrid`).
-   * The card's own Shift+F10 / context-menu handling still runs first.
-   */
-  pressButtonProps?: {
-    readonly tabIndex?: number | undefined;
-    readonly 'data-roving-index'?: number | undefined;
-    readonly onFocus?: (() => void) | undefined;
-    readonly onKeyDown?: ((event: React.KeyboardEvent<HTMLElement>) => void) | undefined;
-  };
   /** Shift+Click shortcut on the press button; plain click still runs `onClick`. */
   onShiftClick?: (() => void) | undefined;
 }
@@ -361,7 +355,6 @@ interface CardPressAreaProps {
   inLibrary: boolean;
   rating?: string;
   menuTrigger: React.RefObject<HTMLButtonElement | null>;
-  pressButtonProps?: MangaCardProps['pressButtonProps'];
   onShiftClick?: (() => void) | undefined;
 }
 
@@ -398,7 +391,7 @@ function CardPressArea({
 }: CardPressAreaProps) {
   const coverDensity = isCoverDensity(density);
   const openMenu = () => menuTrigger.current?.click();
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
       event.preventDefault();
       openMenu();
@@ -533,7 +526,6 @@ export function MangaCard({
           offline={offline}
           inLibrary={inLibrary}
           menuTrigger={menuTrigger}
-          pressButtonProps={pressButtonProps}
           onShiftClick={onShiftClick}
         />
         {showOverflow ? (
