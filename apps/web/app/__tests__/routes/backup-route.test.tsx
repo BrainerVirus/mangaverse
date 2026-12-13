@@ -144,16 +144,31 @@ async function selectBackupFile(): Promise<void> {
 async function runRestore(): Promise<void> {
   await selectBackupFile();
 
-  await click(await vi.waitFor(() => getButton('Restore backup')));
-  await click(await vi.waitFor(() => getButton('Confirm restore')));
+  // The docked restore bar and the confirmation dialog both carry the
+  // verb-plus-object label ("Restore N titles"); the dialog's is scoped to it.
+  await click(await vi.waitFor(() => getButton(/^Restore \d+ titles?$/)));
+  await click(await vi.waitFor(() => getDialogButton(/^Restore \d+ titles?$/)));
 }
 
-function getButton(name: string): HTMLButtonElement {
-  const button = [...document.querySelectorAll('button')].find(
-    (candidate) => candidate.textContent?.trim() === name,
-  );
-  if (button === undefined) throw new Error(`Button "${name}" not found.`);
+function getButton(name: string | RegExp): HTMLButtonElement {
+  const button = [...document.querySelectorAll('button')].find((candidate) => {
+    const text = candidate.textContent?.trim();
+    return typeof name === 'string' ? text === name : name.test(text ?? '');
+  });
+  if (button === undefined) throw new Error(`Button "${String(name)}" not found.`);
   return button;
+}
+
+function getDialogButton(name: RegExp): HTMLButtonElement {
+  const dialog = document.querySelector('[role="alertdialog"]');
+  const button =
+    dialog === null
+      ? undefined
+      : [...dialog.querySelectorAll('button')].find((candidate) =>
+          name.test(candidate.textContent?.trim() ?? ''),
+        );
+  if (button === undefined) throw new Error(`Dialog button "${String(name)}" not found.`);
+  return button as HTMLButtonElement;
 }
 
 function settingsSwitch(label: string): HTMLButtonElement {

@@ -1,8 +1,11 @@
-import type { ChangeEvent } from 'react';
 import { useRef, useState } from 'react';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 import type { BackupDocumentV1 } from '@app/shared';
 import {
+  ActionBar,
+  ActionBarButton,
+  ActionBarCount,
+  ActionBarGroup,
   Alert,
   AlertDescription,
   AlertTitle,
@@ -17,10 +20,14 @@ import {
   ErrorState,
   DividedList,
   DividedRow,
+  Fact,
+  FactList,
+  FileInput,
   LoadingState,
   SettingsSection,
   PageContainer,
   PageHeader,
+  useStateReducer,
 } from '@app/design-system';
 
 import { summarizeRestorePreview } from '../summarize-restore-preview.js';
@@ -29,9 +36,12 @@ import { formatBackupTimestamp } from '../format-timestamp.js';
 export interface BackupPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
+  /** Reopens the local database after a load failure (the ErrorState Retry). */
   readonly onRetryLoad?: () => void;
   readonly isExporting?: boolean;
   readonly isRestoring?: boolean;
+  /** The last export failure, shown inline with a Retry (proposal §3.5 Backup). */
+  readonly exportError?: string | null;
   readonly lastExport?: BackupDocumentV1 | null;
   readonly preview?: RestorePreviewReport | null;
   readonly restoreError?: string | null;
@@ -117,15 +127,12 @@ function RestoreStatus({
   );
 }
 
-function RestorePreviewPanel({
-  preview,
-  isRestoring,
-  onRequestConfirm,
-}: {
-  preview: RestorePreviewReport;
-  isRestoring: boolean;
-  onRequestConfirm: () => void;
-}) {
+/** The destructive verb plus its object (proposal §3.4): "Restore 214 titles". */
+function restoreLabel(count: number): string {
+  return `Restore ${count} ${count === 1 ? 'title' : 'titles'}`;
+}
+
+function RestorePreviewPanel({ preview }: { preview: RestorePreviewReport }) {
   const summary = summarizeRestorePreview(preview);
   const { counts } = preview;
   const countRows = [
@@ -149,17 +156,13 @@ function RestorePreviewPanel({
         ) : null}
         {summary.infoCount > 0 ? <Badge variant="outline">{summary.infoCount} notes</Badge> : null}
       </div>
-      <dl
-        aria-label="Backup contents"
-        className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3"
-      >
+      <FactList aria-label="Backup contents" layout="grid">
         {countRows.map((row) => (
-          <div key={row.label} className="flex items-baseline justify-between gap-2">
-            <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className="font-medium tabular-nums text-foreground">{row.value}</dd>
-          </div>
+          <Fact key={row.label} term={row.label}>
+            {row.value}
+          </Fact>
         ))}
-      </dl>
+      </FactList>
       {preview.schemaVersion !== null && preview.schemaVersion < 4 ? (
         <p className="text-sm text-muted-foreground">
           This backup predates categories, chapter progress, reading history and migration history.
@@ -167,23 +170,94 @@ function RestorePreviewPanel({
         </p>
       ) : null}
       <PreviewIssueList preview={preview} />
-      <Button
-        variant="destructive"
-        className="self-start"
-        disabled={!summary.canRestore || isRestoring}
-        onClick={onRequestConfirm}
-      >
-        Restore backup
-      </Button>
     </div>
   );
 }
+
+const INCLUDED_SECTIONS = [
+  'Library entries',
+  'Categories and links',
+  'Chapter progress',
+  'Reading history',
+  'Migration history',
+  'Providers and settings',
+] as const;
 
 const BACKUP_HEADER = {
   title: 'Backup & Restore',
   description:
     'Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data.',
 } as const;
+
+function ExportFailureAlert({
+  exportError,
+  isExporting,
+  onExport,
+}: {
+  exportError: string | null;
+  isExporting: boolean;
+  onExport: () => void;
+}) {
+  if (exportError === null || exportError === '') return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Couldn’t create backup</AlertTitle>
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+        <span>{exportError}</span>
+        <Button variant="outline" size="sm" onClick={onExport} disabled={isExporting}>
+          Retry
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function RestoreActionBar({
+  preview,
+  isRestoring,
+  onRequestConfirm,
+}: {
+  preview: RestorePreviewReport | null;
+  isRestoring: boolean;
+  onRequestConfirm: () => void;
+}) {
+  const summary = preview === null ? null : summarizeRestorePreview(preview);
+  return (
+    <ActionBar label="Restore actions" placement="bottom-docked" open={preview !== null}>
+      <ActionBarCount>
+        {summary === null
+          ? ''
+          : summary.canRestore
+            ? 'Ready to restore'
+            : 'Cannot restore this backup'}
+      </ActionBarCount>
+      <ActionBarGroup label="Restore">
+        <ActionBarButton
+          variant="destructive"
+          disabled={summary === null || !summary.canRestore || isRestoring}
+          onClick={onRequestConfirm}
+        >
+          {preview === null ? 'Restore backup' : restoreLabel(preview.counts.libraryEntries)}
+        </ActionBarButton>
+      </ActionBarGroup>
+    </ActionBar>
+  );
+}
+
+function restoreConfirmLabel({
+  isRestoring,
+  restoreError,
+  preview,
+}: {
+  isRestoring: boolean;
+  restoreError: string | null;
+  preview: RestorePreviewReport | null;
+}): string {
+  if (isRestoring) return 'Restoring…';
+  if (restoreError !== null && restoreError !== '') return 'Retry restore';
+  if (preview === null) return 'Confirm restore';
+  return restoreLabel(preview.counts.libraryEntries);
+}
 
 function BackupLoadError({ onRetry }: { onRetry: (() => void) | undefined }) {
   return (
@@ -205,6 +279,7 @@ export function BackupPage({
   onRetryLoad,
   isExporting = false,
   isRestoring = false,
+  exportError = null,
   lastExport = null,
   preview = null,
   restoreError = null,
@@ -215,14 +290,21 @@ export function BackupPage({
   onClearPreview,
   onDismissRestoreStatus,
 }: BackupPageProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file === undefined) return;
-    onSelectFile(await file.text());
+  // The chosen backup file, shown by the dropzone with its size and a Remove
+  // control. Removing it (or Clear preview) also drops the route's preview.
+  const [chosenFiles, setChosenFiles] = useStateReducer(
+    (_previous: File[], next: File[]) => next,
+    [] as File[],
+  );
+  // Generation guard for the async file read: removing or replacing the file
+  // (or clearing the preview) while `text()` is in flight must not let the
+  // stale bytes preview a file the user already dropped.
+  const readGenerationRef = useRef(0);
+  const clearPreview = () => {
+    readGenerationRef.current += 1;
+    setChosenFiles([]);
+    onClearPreview();
   };
 
   if (isLoading) {
@@ -242,7 +324,10 @@ export function BackupPage({
 
   return (
     <PageContainer variant="read">
-      <section aria-label="Backup and restore" className="flex flex-col gap-6">
+      <section
+        aria-label="Backup and restore"
+        className={preview !== null ? 'flex flex-col gap-6 pb-24' : 'flex flex-col gap-6'}
+      >
         <PageHeader {...BACKUP_HEADER} />
 
         <RestoreStatus
@@ -255,17 +340,34 @@ export function BackupPage({
           title="Export backup"
           description="Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings."
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={onExport} disabled={isExporting}>
-              {isExporting ? 'Creating backup…' : 'Export backup'}
-            </Button>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={onExport} disabled={isExporting}>
+                {isExporting ? 'Creating backup…' : 'Create backup'}
+              </Button>
+            </div>
+            <ExportFailureAlert
+              exportError={exportError}
+              isExporting={isExporting}
+              onExport={onExport}
+            />
+            <FactList aria-label="What's included" layout="grid">
+              {INCLUDED_SECTIONS.map((section) => (
+                <Fact key={section} term={section}>
+                  Included
+                </Fact>
+              ))}
+            </FactList>
             {lastExport !== null ? (
-              <p className="text-sm text-muted-foreground">
-                Last export: {formatBackupTimestamp(lastExport.metadata.createdAt)} ·{' '}
-                {lastExport.library.length} library entries · {lastExport.categories?.length ?? 0}{' '}
-                categories · {lastExport.chapterReadStates?.length ?? 0} chapter progress ·{' '}
-                {lastExport.installedExtensions.length} providers
-              </p>
+              <FactList aria-label="Last export">
+                <Fact term="Last export">
+                  {formatBackupTimestamp(lastExport.metadata.createdAt)}
+                </Fact>
+                <Fact term="Library entries">{lastExport.library.length}</Fact>
+                <Fact term="Categories">{lastExport.categories?.length ?? 0}</Fact>
+                <Fact term="Chapter progress">{lastExport.chapterReadStates?.length ?? 0}</Fact>
+                <Fact term="Providers">{lastExport.installedExtensions.length}</Fact>
+              </FactList>
             ) : null}
           </div>
         </SettingsSection>
@@ -275,38 +377,46 @@ export function BackupPage({
           description="Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data."
         >
           <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                className="sr-only"
-                aria-label="Choose backup file"
-                onChange={(event) => void handleFileChange(event)}
-              />
+            <FileInput
+              accept="application/json,.json"
+              triggerLabel="Choose backup file"
+              hint="Drop a MangaVerse backup file here, or choose one"
+              listLabel="Chosen backup file"
+              value={chosenFiles}
+              disabled={isRestoring}
+              onValueChange={(files) => {
+                const generation = ++readGenerationRef.current;
+                setChosenFiles(files);
+                const first = files[0];
+                if (first === undefined) {
+                  onClearPreview();
+                  return;
+                }
+                void first.text().then((content) => {
+                  if (readGenerationRef.current === generation) onSelectFile(content);
+                });
+              }}
+            />
+            {preview !== null ? (
               <Button
-                variant="outline"
-                onClick={() => fileInputRef.current?.click()}
+                variant="ghost"
+                className="self-start"
+                onClick={clearPreview}
                 disabled={isRestoring}
               >
-                Choose backup file
+                Clear preview
               </Button>
-              {preview !== null ? (
-                <Button variant="ghost" onClick={onClearPreview} disabled={isRestoring}>
-                  Clear preview
-                </Button>
-              ) : null}
-            </div>
-
-            {preview !== null ? (
-              <RestorePreviewPanel
-                preview={preview}
-                isRestoring={isRestoring}
-                onRequestConfirm={() => setConfirmOpen(true)}
-              />
             ) : null}
+
+            {preview !== null ? <RestorePreviewPanel preview={preview} /> : null}
           </div>
         </SettingsSection>
+
+        <RestoreActionBar
+          preview={preview}
+          isRestoring={isRestoring}
+          onRequestConfirm={() => setConfirmOpen(true)}
+        />
 
         <Dialog
           open={confirmOpen}
@@ -344,11 +454,7 @@ export function BackupPage({
                 disabled={isRestoring}
                 onClick={() => onRestore({ onSuccess: () => setConfirmOpen(false) })}
               >
-                {isRestoring
-                  ? 'Restoring…'
-                  : restoreError !== null && restoreError !== ''
-                    ? 'Retry restore'
-                    : 'Confirm restore'}
+                {restoreConfirmLabel({ isRestoring, restoreError, preview })}
               </Button>
             </DialogFooter>
           </DialogContent>

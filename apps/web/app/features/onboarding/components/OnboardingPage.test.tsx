@@ -40,7 +40,10 @@ describe('OnboardingPage', () => {
     render(<OnboardingPage {...baseProps} />);
 
     expect(screen.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    // Proposal §3.5 Onboarding: the header carries a step Progress (supersedes
+    // the earlier no-progressbar assertion; the step list below still marks
+    // the current step, so the position stays legible in text too).
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20');
 
     const steps = within(screen.getByRole('navigation', { name: 'Onboarding steps' })).getAllByRole(
       'listitem',
@@ -96,6 +99,44 @@ describe('OnboardingPage', () => {
     expect(screen.getByRole('button', { name: 'Back' }).closest('footer')).toBe(footer);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Choose your look');
+  });
+
+  it('enters steps directionally: forward from inline-end, back from inline-start', async () => {
+    const user = userEvent.setup();
+    const onNext = vi.fn<() => void>();
+    const onBack = vi.fn<() => void>();
+    const props = { ...baseProps, onNext, onBack };
+    const { rerender } = render(<OnboardingPage {...props} />);
+    const stepContent = () => document.querySelector('[data-onboarding-step-content]');
+
+    // First paint has no travel direction: fade only, never from blank.
+    expect(stepContent()?.className).toContain('fade-in-50');
+    expect(stepContent()?.className).not.toContain('slide-in-from-');
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onNext).toHaveBeenCalledOnce();
+    rerender(
+      <OnboardingPage
+        {...props}
+        state={{
+          ...getDefaultOnboardingState(),
+          status: 'in_progress',
+          currentStep: 'theme',
+          completedSteps: ['welcome'],
+        }}
+      />,
+    );
+    expect(stepContent()?.className).toContain('slide-in-from-end-2');
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalledOnce();
+    rerender(
+      <OnboardingPage
+        {...props}
+        state={{ ...getDefaultOnboardingState(), status: 'in_progress' }}
+      />,
+    );
+    expect(stepContent()?.className).toContain('slide-in-from-start-2');
   });
 
   it('hides Back on the first step and shows it afterwards', async () => {

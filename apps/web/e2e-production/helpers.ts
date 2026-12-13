@@ -271,7 +271,7 @@ export async function seedLibrary(page: Page, count: number): Promise<void> {
 
   await page.goto('/backup');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).last().click();
+  await page.getByRole('button', { name: 'Create backup' }).last().click();
   const exported = JSON.parse(
     await readFile(await (await download).path(), 'utf8'),
   ) as BackupDocument;
@@ -293,14 +293,17 @@ export async function seedLibrary(page: Page, count: number): Promise<void> {
     exported.library.push({ ...baseEntry, id: `seed-entry-${index}`, mangaId });
   }
 
-  await page.getByLabel('Choose backup file').setInputFiles({
+  await page.locator('input[type="file"]').setInputFiles({
     name: 'seed-library.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(exported)),
   });
   await expect(page.getByText('Valid backup')).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Restore backup' }).click();
-  await page.getByRole('button', { name: 'Confirm restore' }).click();
+  await page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Restore \d+ titles?$/ })
+    .click();
   await expect(page.getByText('Restore complete')).toBeVisible({ timeout: 30_000 });
 }
 

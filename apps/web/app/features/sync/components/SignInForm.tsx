@@ -1,9 +1,35 @@
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { Button, Input, Label, OTPInput, useStateReducer } from '@app/design-system';
+import { Button, FieldError, Input, Label, OTPInput, useStateReducer } from '@app/design-system';
 
 /** The email carries a 6-digit code; anything shorter cannot be verified. */
 const CODE_LENGTH = 6;
+
+/** A pragmatic address shape (`local@host`, no spaces); the server still decides deliverability. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+
+function isValidEmail(email: string): boolean {
+  return EMAIL_PATTERN.test(email.trim());
+}
+
+/**
+ * The email field's `aria-describedby`: its format error, plus a server failure
+ * while the email step is shown, so either announcement lands on the field.
+ */
+function emailDescribedBy({
+  emailInvalidShown,
+  codeSent,
+  error,
+}: {
+  emailInvalidShown: boolean;
+  codeSent: boolean;
+  error: string | null;
+}): string | undefined {
+  const ids: string[] = [];
+  if (emailInvalidShown) ids.push('sync-email-error');
+  if (!codeSent && error !== null) ids.push('sync-otp-error');
+  return ids.length > 0 ? ids.join(' ') : undefined;
+}
 
 export interface SignInFormProps {
   readonly isRequesting: boolean;
@@ -72,6 +98,84 @@ export function SignInForm(props: SignInFormProps) {
   );
 }
 
+function EmailField({
+  value,
+  disabled,
+  invalidShown,
+  describedBy,
+  onChange,
+  onValidEmail,
+}: {
+  value: string;
+  disabled: boolean;
+  invalidShown: boolean;
+  describedBy: string | undefined;
+  onChange: (value: string) => void;
+  onValidEmail: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
+      <Input
+        id="sync-email"
+        type="email"
+        autoComplete="email"
+        value={value}
+        disabled={disabled}
+        {...(invalidShown ? { 'aria-invalid': true } : {})}
+        {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
+        onChange={(event) => {
+          onChange(event.target.value);
+          if (isValidEmail(event.target.value)) onValidEmail();
+        }}
+      />
+      <FieldError id="sync-email-error" match={invalidShown}>
+        {t({
+          id: 'signin.emailInvalid',
+          message: `Enter a valid email address, like name@example.com.`,
+        })}
+      </FieldError>
+    </div>
+  );
+}
+
+function CodeField({
+  value,
+  disabled,
+  hasError,
+  onValueChange,
+}: {
+  value: string;
+  disabled: boolean;
+  hasError: boolean;
+  onValueChange: (value: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="sync-otp-code">{t({ id: 'signin.code', message: `One-time code` })}</Label>
+      <OTPInput
+        id="sync-otp-code"
+        name="code"
+        maxLength={CODE_LENGTH}
+        pattern="digits"
+        required
+        value={value}
+        disabled={disabled}
+        {...(hasError ? { 'aria-describedby': 'sync-otp-error' } : {})}
+        onValueChange={onValueChange}
+      />
+      <p className="text-sm text-muted-foreground">
+        {t({
+          id: 'signin.instructions',
+          message: `Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload.`,
+        })}
+      </p>
+    </div>
+  );
+}
+
 function LocalizedSignInForm({
   isRequesting,
   isSubmitting,
@@ -133,22 +237,37 @@ function LocalizedSignInForm({
       : t({ id: 'signin.sendFailed', message: `Could not send a code (HTTP ${status}).` });
   }
   const [form, dispatch] = useStateReducer(formReducer, { email: '', code: '' });
+  // The email-format error (proposal §3.5 Sign-in): shown inline after a submit
+  // attempt with a malformed address, in place of the browser's own bubble, and
+  // cleared as soon as the address becomes valid.
+  const [emailInvalidShown, setEmailInvalidShown] = useStateReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
+  );
   const email = form.email.trim();
   const busy = isRequesting || isSubmitting;
   const { blocked, run } = useSingleFlight(busy);
-  const tryRequestCode = () =>
+  const tryRequestCode = () => {
+    if (!isValidEmail(form.email)) {
+      setEmailInvalidShown(true);
+      return;
+    }
+    setEmailInvalidShown(false);
     run(() => {
       onRequestCode(form.email.trim());
     });
+  };
   const trySubmitCode = () =>
     run(() => {
       onSubmit({ email: form.email.trim(), code: form.code.trim() });
     });
   const canSend = form.email.trim().length > 0 && !blocked;
   const canVerify = form.code.trim().length === CODE_LENGTH && !blocked;
+  const describedBy = emailDescribedBy({ emailInvalidShown, codeSent, error });
 
   return (
     <form
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -177,43 +296,24 @@ function LocalizedSignInForm({
               message: `Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public sign-up.`,
             })}
           </p>
-          <div className="grid gap-2">
-            <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
-            <Input
-              id="sync-email"
-              type="email"
-              autoComplete="email"
-              value={form.email}
-              disabled={busy}
-              onChange={(event) => dispatch({ type: 'email', value: event.target.value })}
-            />
-          </div>
+          <EmailField
+            value={form.email}
+            disabled={busy}
+            invalidShown={emailInvalidShown}
+            describedBy={describedBy}
+            onChange={(value) => dispatch({ type: 'email', value })}
+            onValidEmail={() => setEmailInvalidShown(false)}
+          />
         </>
       )}
 
       {codeSent ? (
-        <div className="grid gap-2">
-          <Label htmlFor="sync-otp-code">
-            {t({ id: 'signin.code', message: `One-time code` })}
-          </Label>
-          <OTPInput
-            id="sync-otp-code"
-            name="code"
-            maxLength={CODE_LENGTH}
-            pattern="digits"
-            required
-            value={form.code}
-            disabled={busy}
-            {...(error !== null ? { 'aria-describedby': 'sync-otp-error' } : {})}
-            onValueChange={(value) => dispatch({ type: 'code', value })}
-          />
-          <p className="text-sm text-muted-foreground">
-            {t({
-              id: 'signin.instructions',
-              message: `Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload.`,
-            })}
-          </p>
-        </div>
+        <CodeField
+          value={form.code}
+          disabled={busy}
+          hasError={error !== null}
+          onValueChange={(value) => dispatch({ type: 'code', value })}
+        />
       ) : null}
 
       {error !== null ? (
@@ -237,7 +337,7 @@ function LocalizedSignInForm({
                 ? t({ id: 'signin.sending', message: `Sending…` })
                 : t({ id: 'signin.resend', message: `Resend code` })}
             </Button>
-            <Button type="button" variant="link" disabled={busy} onClick={onEditEmail}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={onEditEmail}>
               {t({ id: 'signin.change', message: `Use a different email` })}
             </Button>
           </div>

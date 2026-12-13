@@ -51,6 +51,35 @@ describe('SignInForm', () => {
     expect(onRequestCode).toHaveBeenCalledWith('reader@test');
   });
 
+  it('shows a custom format error instead of requesting a code for a malformed email', () => {
+    const onRequestCode = vi.fn<(email: string) => void>();
+    render(
+      <SignInForm
+        isRequesting={false}
+        isSubmitting={false}
+        codeSent={false}
+        error={null}
+        onRequestCode={onRequestCode}
+        onSubmit={() => {}}
+        onEditEmail={() => {}}
+      />,
+    );
+    const email = screen.getByLabelText('Email');
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+
+    expect(onRequestCode).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter a valid email address, like name@example.com.')).toBeVisible();
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAttribute('aria-describedby', 'sync-email-error');
+
+    // Fixing the address clears the error and lets the request through.
+    fireEvent.change(email, { target: { value: 'reader@test.example' } });
+    expect(email).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(onRequestCode).toHaveBeenCalledWith('reader@test.example');
+  });
+
   it('sends only one code request for a fast double tap before the parent goes busy', () => {
     const onRequestCode = vi.fn<(email: string) => void>();
     const props = {

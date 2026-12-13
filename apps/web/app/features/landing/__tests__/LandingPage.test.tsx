@@ -86,6 +86,9 @@ describe('LandingPage welcome view', () => {
         'Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it.',
       ),
     ).toBeVisible();
+    // Proposal §3.5 Landing: the three value lines under the promise.
+    expect(screen.getByText('Works offline')).toBeVisible();
+    expect(screen.getByText('Private — reading needs no account')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Start reading locally' })).toHaveAttribute(
       'href',
       '/onboarding',

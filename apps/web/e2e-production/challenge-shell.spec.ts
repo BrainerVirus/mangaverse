@@ -197,7 +197,7 @@ test('Given an empty phone library, When a backup export is requested, Then a va
   });
 
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).last().click();
+  await page.getByRole('button', { name: 'Create backup' }).last().click();
   const raw = await readFile(await (await download).path(), 'utf8');
   const backup = JSON.parse(raw) as { schemaVersion: number; library?: unknown[] };
   expect(backup.schemaVersion).toBeGreaterThanOrEqual(1);

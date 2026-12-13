@@ -33,9 +33,9 @@ export interface SyncSettingsSectionProps {
   readonly db: LocalDataHandle | null;
   readonly dbReady: boolean;
   /**
-   * `card` (Settings) frames the section as a settings card. `plain` (the landing) is a
-   * titled section on the page itself: the landing's form is the page's only content, so a
-   * card around it only adds padding and repeats the page's own description.
+   * `card` (Settings) frames the section as a settings card. `plain` (the landing) leaves the
+   * content unframed inside the landing's own sign-in Card, which owns the heading
+   * (proposal §3.5 Sign-in and Landing), so no second title repeats it.
    */
   readonly surface?: 'card' | 'plain';
 }
@@ -50,14 +50,7 @@ function SyncFrame({ surface, children }: SyncFrameProps) {
   const title = t({ id: 'sync.title', message: `Sync` });
 
   if (surface === 'plain') {
-    return (
-      <section aria-labelledby="sync-section-title" className="flex flex-col gap-3">
-        <h2 id="sync-section-title" className="type-heading text-foreground">
-          {title}
-        </h2>
-        {children}
-      </section>
-    );
+    return <div className="flex flex-col gap-3">{children}</div>;
   }
   return (
     <SettingsSection

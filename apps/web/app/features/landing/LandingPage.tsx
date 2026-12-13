@@ -1,12 +1,16 @@
 import { lazy, Suspense, useRef } from 'react';
 import { useGSAP } from '@gsap/react';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { HardDrive, ShieldCheck, WifiOff } from 'lucide-react';
 import { landingRise, useReducedMotion } from '@app/design-system/motion';
 import {
   AmbientBackdrop,
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   PageContainer,
-  PageHeader,
   buttonSizes,
   buttonVariants,
   cn,
@@ -73,13 +77,47 @@ export function LandingPage() {
       <AmbientBackdrop />
       <PageContainer variant="read">
         <div ref={stackRef} className="relative flex flex-col gap-6">
-          <PageHeader
-            title="MangaVerse"
-            description="Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it."
-          />
+          {/* Proposal §3.5 Sign-in and Landing: a decorative texture-hero band
+              (no text over it, DESIGN.md §2.6), then the display wordmark, the
+              promise, and the three value lines. */}
+          {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
+          <div aria-hidden="true" className="texture-hero h-24 rounded-box" />
+          <header className="flex flex-col gap-3">
+            {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
+            <h1 className="type-display-xl text-foreground">MangaVerse</h1>
+            <p className="type-body text-muted-foreground">
+              Read manga, comics and webtoons. Your library stays on this device unless you choose
+              to sync it.
+            </p>
+            <ul aria-label="MangaVerse highlights" className="flex flex-col gap-2">
+              <li className="flex items-center gap-2">
+                <HardDrive className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="type-body text-foreground">
+                  Local-first — your library stays on this device
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <WifiOff className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="type-body text-foreground">Works offline</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="type-body text-foreground">
+                  Private — reading needs no account
+                </span>
+              </li>
+            </ul>
+          </header>
           {signingIn ? (
             <>
-              <InvitedSignIn />
+              <Card>
+                <CardHeader>
+                  <CardTitle level={2}>Sign in</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <InvitedSignIn />
+                </CardContent>
+              </Card>
               {/* The form's Send code is the one primary action here; the way out stays
                   reachable as quiet, content-width links instead of two full-width bars. */}
               <div className="flex flex-wrap gap-2">
