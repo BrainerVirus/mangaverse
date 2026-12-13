@@ -102,13 +102,6 @@ const LibraryCard = memo(function LibraryCard({
         'relative',
         selected && 'rounded-box ring-2 ring-primary ring-offset-2 ring-offset-background',
       )}
-      onClickCapture={(event) => {
-        if (event.shiftKey && !selectionMode && onEnterSelectionMode !== undefined) {
-          event.preventDefault();
-          event.stopPropagation();
-          onEnterSelectionMode(entryId);
-        }
-      }}
     >
       {selectionMode ? (
         <label
@@ -141,6 +134,9 @@ const LibraryCard = memo(function LibraryCard({
         // checkbox; in selection mode the checkbox owns it.
         {...(selectionMode ? {} : { unreadCount: entry.unreadCount })}
         onClick={selectionMode ? toggle : () => onOpenManga(manga.id)}
+        {...(selectionMode || onEnterSelectionMode === undefined
+          ? {}
+          : { onShiftClick: () => onEnterSelectionMode(entryId) })}
         {...(onCardAction === undefined
           ? {}
           : { onAction: (action: string) => onCardAction(manga, action) })}

@@ -96,12 +96,14 @@ vi.mock('@/components/manga/manga-card.js', () => ({
   MangaCard: ({
     manga,
     onClick,
+    onShiftClick,
     unreadCount,
     sourceLabel,
     pressButtonProps,
   }: {
     manga: { canonicalTitle: string };
     onClick?: () => void;
+    onShiftClick?: () => void;
     unreadCount?: number;
     sourceLabel?: string;
     pressButtonProps?: {
@@ -117,7 +119,14 @@ vi.mock('@/components/manga/manga-card.js', () => ({
       <>
         <button
           type="button"
-          onClick={onClick}
+          onClick={(event) => {
+            if (event.shiftKey && onShiftClick !== undefined) {
+              event.preventDefault();
+              onShiftClick();
+              return;
+            }
+            onClick?.();
+          }}
           {...(pressButtonProps?.tabIndex === undefined
             ? {}
             : { tabIndex: pressButtonProps.tabIndex })}
