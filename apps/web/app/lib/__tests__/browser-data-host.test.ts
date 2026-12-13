@@ -408,4 +408,123 @@ describe('OPFS snapshot store', () => {
     const recovered = new Uint8Array([14]);
     expect(await store!.write(recovered, 0)).toEqual({ bytes: recovered, version: 1 });
   });
+
+  it('Given a slot file shorter than a header, When opening, Then that slot is ignored', async () => {
+    const fake = fakeDirectory();
+    put(fake.files, SLOT_A, new Uint8Array([1, 2, 3]));
+    put(fake.files, SLOT_B, concat(header(4, 2), new Uint8Array([8, 9])));
+
+    const store = await open(fake);
+
+    expect(await store?.read()).toEqual({ bytes: new Uint8Array([8, 9]), version: 4 });
+  });
+
+  it('Given an empty write, When reading in-session it returns the empty bytes but a reopen finds no snapshot', async () => {
+    const fake = fakeDirectory();
+    const store = await open(fake);
+
+    expect(await store!.write(new Uint8Array(0), 0)).toEqual({
+      bytes: new Uint8Array(0),
+      version: 1,
+    });
+    expect(await store?.read()).toEqual({ bytes: new Uint8Array(0), version: 1 });
+
+    // A zero-length payload cannot carry a valid header on reopen.
+    const reopened = await open(fake);
+    expect(reopened?.hasSnapshot()).toBe(false);
+    expect(await reopened?.read()).toBeUndefined();
+  });
+
+  it('Given a slot file without sync access support, When opening, Then the store is unavailable', async () => {
+    const noSyncDirectory = {
+      getFileHandle: async () => ({}),
+      removeEntry: async () => undefined,
+    } as unknown as OpfsDirectory;
+
+    expect(await createOpfsPersistedBytesStore(Promise.resolve(noSyncDirectory))).toBeNull();
+  });
+
+  it('Given only the second slot lacks sync access, When opening, Then the store is unavailable', async () => {
+    const fake = fakeDirectory();
+    const directory = {
+      getFileHandle: async (name: string, options?: { create?: boolean }) => {
+        if (name === SLOT_B) return {};
+        return fake.directory.getFileHandle(name, options);
+      },
+      removeEntry: async (name: string) => fake.directory.removeEntry?.(name),
+    } as unknown as OpfsDirectory;
+
+    expect(await createOpfsPersistedBytesStore(Promise.resolve(directory))).toBeNull();
+  });
+
+  it('Given legacy data without its meta sidecar, When opening, Then it adopts at version 1', async () => {
+    const fake = fakeDirectory();
+    put(fake.files, LEGACY_DATA, new Uint8Array([21, 22]));
+
+    const store = await open(fake);
+
+    expect(await store?.read()).toEqual({ bytes: new Uint8Array([21, 22]), version: 1 });
+    expect(fake.files.has(LEGACY_DATA)).toBe(false);
+  });
+
+  it('Given legacy meta with an unparseable version, When opening, Then it adopts at version 1', async () => {
+    const fake = fakeDirectory();
+    put(fake.files, LEGACY_DATA, new Uint8Array([23]));
+    put(fake.files, LEGACY_META, new TextEncoder().encode('{"version":0}'));
+
+    const store = await open(fake);
+
+    expect(await store?.read()).toEqual({ bytes: new Uint8Array([23]), version: 1 });
+  });
+
+  it('Given a directory without removeEntry, When adopting legacy data, Then adoption still succeeds', async () => {
+    const fake = fakeDirectory();
+    put(fake.files, LEGACY_DATA, new Uint8Array([31]));
+    put(fake.files, LEGACY_META, encodeLegacyMeta(7));
+    const directory = {
+      getFileHandle: (name: string, options?: { create?: boolean }) =>
+        fake.directory.getFileHandle(name, options),
+    } as unknown as OpfsDirectory;
+
+    const store = await createOpfsPersistedBytesStore(Promise.resolve(directory));
+
+    expect(await store?.read()).toEqual({ bytes: new Uint8Array([31]), version: 7 });
+  });
+
+  it('Given one legacy file cannot be removed, When adopting, Then the other removal still happens', async () => {
+    const fake = fakeDirectory();
+    put(fake.files, LEGACY_DATA, new Uint8Array([41]));
+    put(fake.files, LEGACY_META, encodeLegacyMeta(2));
+    const directory = {
+      getFileHandle: (name: string, options?: { create?: boolean }) =>
+        fake.directory.getFileHandle(name, options),
+      removeEntry: async (name: string) => {
+        if (name === LEGACY_META) throw new Error('file busy');
+        await fake.directory.removeEntry?.(name);
+      },
+    } as unknown as OpfsDirectory;
+
+    const store = await createOpfsPersistedBytesStore(Promise.resolve(directory));
+
+    expect(await store?.read()).toEqual({ bytes: new Uint8Array([41]), version: 2 });
+    expect(fake.files.has(LEGACY_DATA)).toBe(false);
+    expect(fake.files.has(LEGACY_META)).toBe(true);
+  });
+
+  it('Given another store cleared both slots, When this store writes stale, Then refresh resets it to empty', async () => {
+    const fake = fakeDirectory();
+    const first = await open(fake);
+    await first!.write(new Uint8Array([1]), 0);
+    const second = await open(fake);
+    await second!.clear();
+
+    // Stale expected version forces a refresh; both slots are now invalid.
+    expect(await first!.write(new Uint8Array([2]), 0)).toBeNull();
+    expect(first!.hasSnapshot()).toBe(false);
+    expect(await first?.read()).toBeUndefined();
+    expect(await first!.write(new Uint8Array([3]), 0)).toEqual({
+      bytes: new Uint8Array([3]),
+      version: 1,
+    });
+  });
 });
