@@ -22,8 +22,10 @@ import {
   MANGA_REFRESH_QUEUE_KEY,
   drainMangaRefreshQueue,
   enqueueMangaRefresh,
+  hasMangaRefreshJob,
   mangaRefreshBackoffMs,
   readMangaRefreshQueue,
+  startMangaRefreshQueue,
 } from '../manga-refresh-queue.js';
 import { createAddToLibraryMutationOptions } from '../../queries/library-mutation-options.js';
 
@@ -239,6 +241,190 @@ describe('manga refresh queue', () => {
       { refresh: async () => detailFor(mangaId), log, now: () => 3_000 },
     );
     expect(await readMangaRefreshQueue(db)).toEqual([]);
+  });
+
+  it('hasMangaRefreshJob answers from the stored queue', async () => {
+    const { db } = await createSqlJsHarness();
+
+    expect(await hasMangaRefreshJob(db, mangaId)).toBe(false);
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+    expect(await hasMangaRefreshJob(db, mangaId)).toBe(true);
+    expect(await hasMangaRefreshJob(db, toMangaId('manga-other'))).toBe(false);
+  });
+
+  it('re-enqueueing an exhausted job resets its attempts but keeps its position stamp', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSetting(db, MANGA_REFRESH_QUEUE_KEY, {
+      version: 1,
+      jobs: [
+        {
+          mangaId: 'manga-before',
+          reason: 'detail',
+          enqueuedAt: '2026-01-01T00:00:00.000Z',
+          attempts: 0,
+        },
+        {
+          mangaId,
+          reason: 'detail',
+          enqueuedAt: '2026-01-02T00:00:00.000Z',
+          attempts: 5,
+          nextAttemptAt: '2026-01-03T00:00:00.000Z',
+          exhausted: true,
+        },
+      ],
+    });
+
+    await enqueueMangaRefresh(db, mangaId, 'add');
+
+    const jobs = await readMangaRefreshQueue(db);
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1]).toEqual({
+      mangaId,
+      reason: 'add',
+      enqueuedAt: '2026-01-02T00:00:00.000Z',
+      attempts: 0,
+    });
+  });
+
+  it('a stored document longer than the cap reads back bounded to the newest window', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSetting(db, MANGA_REFRESH_QUEUE_KEY, {
+      version: 1,
+      jobs: Array.from({ length: MAX_MANGA_REFRESH_JOBS + 5 }, (_, index) => ({
+        mangaId: `manga-${index}`,
+        reason: 'detail',
+        enqueuedAt: '2026-01-01T00:00:00.000Z',
+        attempts: 0,
+      })),
+    });
+
+    const jobs = await readMangaRefreshQueue(db);
+
+    expect(jobs).toHaveLength(MAX_MANGA_REFRESH_JOBS);
+    expect(jobs[0]?.mangaId).toBe('manga-5');
+  });
+
+  it('draining for one manga leaves the other queued jobs untouched', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const other = toMangaId('manga-other');
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+    await enqueueMangaRefresh(db, other, 'detail');
+    const refresh = vi.fn(async (_db: unknown, id: MangaId) => detailFor(id));
+
+    await drainMangaRefreshQueue(db, queryClient, { mangaId: other }, { refresh });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledWith(db, other, undefined);
+    expect((await readMangaRefreshQueue(db)).map((job) => job.mangaId)).toEqual([mangaId]);
+  });
+
+  it('a null refresh result retires the job without touching the query cache', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const setQueryData = vi.spyOn(queryClient, 'setQueryData');
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+
+    await drainMangaRefreshQueue(db, queryClient, {}, { refresh: async () => null });
+
+    expect(await readMangaRefreshQueue(db)).toEqual([]);
+    expect(setQueryData).not.toHaveBeenCalled();
+    expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('a successful refresh without an open detail query still invalidates the library', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const setQueryData = vi.spyOn(queryClient, 'setQueryData');
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+
+    await drainMangaRefreshQueue(db, queryClient, {}, { refresh: async () => detailFor(mangaId) });
+
+    expect(await readMangaRefreshQueue(db)).toEqual([]);
+    expect(setQueryData).not.toHaveBeenCalledWith(
+      libraryQueryKeys.detail(mangaId),
+      expect.anything(),
+    );
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: libraryQueryKeys.all,
+      refetchType: 'none',
+    });
+  });
+
+  it('a job retired during its provider call is not resurrected by the failure record', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const log = vi.fn<(error: unknown) => void>();
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+    const refresh = async () => {
+      await upsertAppSetting(db, MANGA_REFRESH_QUEUE_KEY, { version: 1, jobs: [] });
+      throw new Error('provider offline');
+    };
+
+    await drainMangaRefreshQueue(db, queryClient, {}, { refresh, log, now: () => 1_000 });
+
+    expect(await readMangaRefreshQueue(db)).toEqual([]);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborting during a successful refresh keeps its job and stops the drain', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const other = toMangaId('manga-other');
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+    await enqueueMangaRefresh(db, other, 'detail');
+    const controller = new AbortController();
+    const refresh = vi.fn(async (_db: unknown, id: MangaId) => {
+      controller.abort();
+      return detailFor(id);
+    });
+
+    await drainMangaRefreshQueue(db, queryClient, { signal: controller.signal }, { refresh });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(await readMangaRefreshQueue(db)).toHaveLength(2);
+  });
+
+  it('concurrent drains serialize: the second sees the emptied queue instead of double-calling', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const refresh = vi.fn(async (_db: unknown, id: MangaId) => {
+      await gate;
+      return detailFor(id);
+    });
+
+    const first = drainMangaRefreshQueue(db, queryClient, {}, { refresh });
+    const second = drainMangaRefreshQueue(db, queryClient, {}, { refresh });
+    release();
+    await Promise.all([first, second]);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(await readMangaRefreshQueue(db)).toEqual([]);
+  });
+
+  it('the default refresh path retires the job when no provider binding claims the title', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const log = vi.fn<(error: unknown) => void>();
+    const targetId = await seedIdentity(db);
+    await enqueueMangaRefresh(db, targetId, 'detail');
+
+    await drainMangaRefreshQueue(db, queryClient, {}, { log });
+
+    expect(await readMangaRefreshQueue(db)).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('starting the queue without a window is a harmless no-op', () => {
+    const stop = startMangaRefreshQueue({} as never, new QueryClient());
+
+    expect(stop).toBeTypeOf('function');
+    expect(() => stop()).not.toThrow();
   });
 
   it('leaves the job untouched when the drain is cancelled', async () => {
