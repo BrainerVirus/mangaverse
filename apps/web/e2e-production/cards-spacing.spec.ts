@@ -76,7 +76,7 @@ async function cardReport(page: Page) {
 /** Vertical gaps between the page's stacked children, in CSS px, rounded. */
 async function stackGaps(page: Page, region: string) {
   return page.evaluate((name) => {
-    const section = document.querySelector(`section[aria-label="${name}"]`);
+    const section = document.querySelector(`[aria-label="${name}"]`);
     if (section === null) return [];
     const children = Array.from(section.children).filter(
       (child) => child.getBoundingClientRect().height > 0,
@@ -149,8 +149,9 @@ test('Given the Advanced hub on a phone, Then its tools are one divided list, no
   await waitForAdvancedHub(page);
 
   // One surface, one hairline between rows: no per-tool card and no second box per row.
+  // The hub is a single NavList Card (W3.6) — exactly one card, not one per tool.
   const report = await cardReport(page);
-  expect(report.cards, 'the Advanced hub draws a card').toBe(0);
+  expect(report.cards, 'the Advanced hub draws a card').toBe(1);
 
   const rows = hub.locator('ul > li > a');
   await expect(rows).toHaveCount(3);
@@ -178,8 +179,10 @@ test('Given the settings hubs, Then sections keep one tight rhythm instead of pa
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
-  const hubGaps = await stackGaps(page, 'Settings');
-  expect(hubGaps.length).toBeGreaterThanOrEqual(3);
+  // Sections now live inside the single nav wrapper (NavList groups), so the
+  // rhythm is measured between the group sections themselves (3 groups = 2 gaps).
+  const hubGaps = await stackGaps(page, 'Settings sections');
+  expect(hubGaps.length).toBeGreaterThanOrEqual(2);
   expect(new Set(hubGaps).size, `uneven hub rhythm: ${hubGaps.join(', ')}`).toBe(1);
   expect(Math.max(...hubGaps), 'a padded band between hub sections').toBeLessThanOrEqual(24);
 

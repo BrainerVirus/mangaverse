@@ -292,6 +292,7 @@ function AppearanceSection({
     <SettingsSection title="Appearance">
       <DividedList>
         <SettingRow
+          as="li"
           label="Dark mode"
           description={description}
           status={

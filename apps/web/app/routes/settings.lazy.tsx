@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import { activeLocale } from '@/i18n/runtime';
+import { activeLocale, subscribeLocale } from '@/i18n/runtime';
 import { useTheme } from '@/providers/theme-provider';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { readerSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -27,8 +27,12 @@ function SettingsRoute() {
   const { settings: themeSettings } = useTheme();
   const locale = useSyncExternalStore(
     (callback) => {
+      const offLocale = subscribeLocale(callback);
       window.addEventListener('languagechange', callback);
-      return () => window.removeEventListener('languagechange', callback);
+      return () => {
+        offLocale();
+        window.removeEventListener('languagechange', callback);
+      };
     },
     activeLocale,
     () => 'en',

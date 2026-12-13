@@ -418,6 +418,7 @@ function LocalizedAppSettingsPage({
         <SettingsSection title={t({ id: 'settings.storage', message: `Storage` })}>
           <DividedList>
             <SettingRow
+              as="li"
               label={t({ id: 'settings.limit', message: `Local cache limit` })}
               description={
                 t({
