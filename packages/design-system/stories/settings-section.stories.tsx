@@ -121,6 +121,10 @@ export const KeyboardToggle: Story = {
     const canvas = within(canvasElement);
     const header = canvas.getByRole('button', { name: 'Downloads' });
     await expect(header).toHaveAttribute('aria-expanded', 'false');
+    // DESIGN.md §4: the h2 wraps the toggle, so heading navigation still lands on the section.
+    await expect(canvas.getByRole('heading', { name: 'Downloads', level: 2 })).toContainElement(
+      header,
+    );
 
     await userEvent.tab();
     await expect(header).toHaveFocus();

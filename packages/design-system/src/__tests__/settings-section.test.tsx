@@ -39,6 +39,78 @@ describe('SettingsSection', () => {
     expect(screen.getByRole('heading', { name: 'Library Settings', level: 2 })).toBeInTheDocument();
   });
 
+  it('Given a section header, Then the heading wraps the toggle and the toggle holds no heading (DESIGN.md §4)', () => {
+    render(
+      <SettingsSection title="Downloads" collapsed>
+        <div>Body</div>
+      </SettingsSection>,
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Downloads', level: 2 });
+    const toggle = screen.getByRole('button', { name: 'Downloads' });
+    expect(heading).toContainElement(toggle);
+    expect(toggle.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]')).toBeNull();
+    // The heading stays static: the expanded state lives on the button alone.
+    expect(heading).not.toHaveAttribute('aria-expanded');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('Given several sections, Then heading navigation lists them in page order', () => {
+    render(
+      <>
+        <SettingsSection title="Appearance">
+          <div>Body</div>
+        </SettingsSection>
+        <SettingsSection title="Downloads" collapsed>
+          <div>Body</div>
+        </SettingsSection>
+        <SettingsSection title="Danger zone" danger>
+          <div>Body</div>
+        </SettingsSection>
+      </>,
+    );
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Appearance',
+      'Downloads',
+      'Danger zone',
+    ]);
+  });
+
+  it('Given a collapsed section, When it opens, Then the toggle names the body it controls', () => {
+    render(
+      <SettingsSection title="Folding" collapsed>
+        <button type="button">Inside</button>
+      </SettingsSection>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Folding' });
+    // Nothing is mounted yet, so there is no id to point at.
+    expect(toggle).not.toHaveAttribute('aria-controls');
+
+    fireEvent.click(toggle);
+    const controlled = document.getElementById(toggle.getAttribute('aria-controls')!);
+    expect(controlled).toContainElement(screen.getByRole('button', { name: 'Inside' }));
+
+    // Closed again, the body stays mounted (inert) so the reference stays valid.
+    fireEvent.click(toggle);
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBe(controlled);
+  });
+
+  it('Given a section open from the start, Then the toggle controls the body until it folds away', () => {
+    render(
+      <SettingsSection title="Appearance">
+        <div>Body</div>
+      </SettingsSection>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Appearance' });
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toHaveTextContent(
+      'Body',
+    );
+
+    fireEvent.click(toggle);
+    expect(toggle).not.toHaveAttribute('aria-controls');
+  });
+
   it('renders children correctly', () => {
     render(
       <SettingsSection title="Settings">
