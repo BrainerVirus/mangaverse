@@ -39,8 +39,10 @@ function baseProps(): Props {
   };
 }
 
-function openConfirmation(): HTMLElement {
-  fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }));
+async function openConfirmation(): Promise<HTMLElement> {
+  // The restore bar rises in through the DS motion helper, so its button only
+  // enters the accessibility tree once the enter tween starts it.
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore 0 titles' }));
   return screen.getByRole('alertdialog', { name: 'Replace local data?' });
 }
 
@@ -48,19 +50,21 @@ describe('BackupPage restore confirmation (DESIGN.md §7.4)', () => {
   it('Given the confirmation opens, Then it is an alertdialog that starts on Cancel with no close button', async () => {
     render(<BackupPage {...baseProps()} />);
 
-    const dialog = openConfirmation();
+    const dialog = await openConfirmation();
     expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus(),
     );
   });
 
-  it('Given the restore runs, Then the dialog stays open with Cancel disabled and ignores Escape, and closes on success', () => {
+  it('Given the restore runs, Then the dialog stays open with Cancel disabled and ignores Escape, and closes on success', async () => {
     const props = baseProps();
     const { rerender } = render(<BackupPage {...props} />);
-    openConfirmation();
+    const opened = await openConfirmation();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm restore' }));
+    // The docked restore bar keeps its own "Restore 0 titles"; the dialog's
+    // destructive button is scoped to the alertdialog.
+    fireEvent.click(within(opened).getByRole('button', { name: 'Restore 0 titles' }));
     expect(props.onRestore).toHaveBeenCalledTimes(1);
     rerender(<BackupPage {...props} isRestoring />);
 
@@ -76,11 +80,11 @@ describe('BackupPage restore confirmation (DESIGN.md §7.4)', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('Given the restore fails, Then the dialog stays open with the reason and a Retry', () => {
+  it('Given the restore fails, Then the dialog stays open with the reason and a Retry', async () => {
     const props = baseProps();
     const { rerender } = render(<BackupPage {...props} />);
-    openConfirmation();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm restore' }));
+    const opened = await openConfirmation();
+    fireEvent.click(within(opened).getByRole('button', { name: 'Restore 0 titles' }));
 
     rerender(<BackupPage {...props} restoreError="The database is locked." />);
 
@@ -88,5 +92,22 @@ describe('BackupPage restore confirmation (DESIGN.md §7.4)', () => {
     expect(within(dialog).getByText('The database is locked.')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Retry restore' }));
     expect(props.onRestore).toHaveBeenCalledTimes(2);
+  });
+
+  it('Given the local database failed to load, Then the error offers a working Retry', () => {
+    const onRetryLoad = vi.fn<() => void>();
+    render(<BackupPage {...baseProps()} isError onRetryLoad={onRetryLoad} preview={null} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryLoad).toHaveBeenCalledOnce();
+  });
+
+  it('Given creating a backup failed, Then the export section shows the reason with a Retry', () => {
+    const props = baseProps();
+    render(<BackupPage {...props} preview={null} exportError="The database is locked." />);
+
+    expect(screen.getByText('The database is locked.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(props.onExport).toHaveBeenCalledOnce();
   });
 });

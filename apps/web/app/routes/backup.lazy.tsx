@@ -121,6 +121,11 @@ function BackupRoute() {
         if (dbStatus === 'error') retryLocalDb();
       }}
       isExporting={exportMutation.isPending}
+      exportError={
+        exportMutation.isError
+          ? failureMessage(exportMutation.error, 'Could not create backup.')
+          : null
+      }
       isRestoring={restoreMutation.isPending || previewMutation.isPending}
       lastExport={lastExport}
       preview={preview}
