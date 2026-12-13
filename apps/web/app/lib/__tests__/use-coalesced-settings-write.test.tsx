@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
   SETTINGS_WRITE_DELAY_MS,
@@ -256,7 +256,9 @@ let plainWriter: ReturnType<typeof useCoalescedSettingsWrite<number>> | undefine
 
 function ScopedProbe({ write }: { readonly write: (scope: Scope, value: string) => void }) {
   const writer = useScopedCoalescedSettingsWrite(write);
-  scopedWriter = writer;
+  useEffect(() => {
+    scopedWriter = writer;
+  });
   return (
     <>
       <button
@@ -519,8 +521,17 @@ describe('useScopedCoalescedSettingsWrite', () => {
 
 function PlainWriterProbe({ write }: { readonly write: (value: number) => void }) {
   const writer = useCoalescedSettingsWrite(write);
-  plainWriter = writer;
-  return <button type="button" data-testid="plain-schedule" onClick={() => writer.schedule(7)} />;
+  useEffect(() => {
+    plainWriter = writer;
+  });
+  return (
+    <button
+      type="button"
+      aria-label="Schedule a write"
+      data-testid="plain-schedule"
+      onClick={() => writer.schedule(7)}
+    />
+  );
 }
 
 describe('plain writer cancel and pending state', () => {

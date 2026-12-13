@@ -15,11 +15,11 @@ afterEach(() => {
 
 /** navigator.storage whose OPFS root holds exactly `present` snapshot files. */
 function stubOpfs(present: readonly string[]) {
-  const getFileHandle = vi.fn(async (name: string) => {
+  const getFileHandle = vi.fn<(name: string) => Promise<unknown>>(async (name: string) => {
     if (!present.includes(name)) throw new DOMException('missing', 'NotFoundError');
     return { name };
   });
-  const getDirectory = vi.fn(async () => ({ getFileHandle }));
+  const getDirectory = vi.fn<() => Promise<unknown>>(async () => ({ getFileHandle }));
   vi.stubGlobal('navigator', { storage: { getDirectory } });
   return { getDirectory, getFileHandle };
 }
@@ -74,7 +74,7 @@ describe('localDataProbe', () => {
   it('falls through to IndexedDB when the OPFS directory cannot be read', async () => {
     vi.stubGlobal('navigator', {
       storage: {
-        getDirectory: vi.fn(async () => {
+        getDirectory: vi.fn<() => Promise<unknown>>(async () => {
           throw new Error('opfs unavailable');
         }),
       },

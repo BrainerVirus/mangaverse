@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createAppError, err, ok } from '@app/shared';
+import type * as RendererDataImportModule from '../../lib/renderer-data-import.js';
 
 const mocks = vi.hoisted(() => ({
   retry: vi.fn<() => void>(),
@@ -16,7 +17,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 }));
 
 vi.mock('../../lib/renderer-data-import.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../lib/renderer-data-import.js')>();
+  const actual = await importOriginal<typeof RendererDataImportModule>();
   return { ...actual, exportOldRendererData: mocks.exportOldRendererData };
 });
 

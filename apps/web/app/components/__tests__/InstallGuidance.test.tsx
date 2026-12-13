@@ -53,7 +53,7 @@ describe('InstallGuidance', () => {
     rerender(<InstallGuidance />);
     // Still subscribed through the external store; emit so React re-reads.
     emit();
-    expect(await screen.queryByText('Add MangaVerse to your Home Screen')).toBeNull();
+    expect(screen.queryByText('Add MangaVerse to your Home Screen')).toBeNull();
     expect(container).toBeEmptyDOMElement();
   });
 

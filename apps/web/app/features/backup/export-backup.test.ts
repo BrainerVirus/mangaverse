@@ -58,9 +58,11 @@ describe('createBackupExport', () => {
 
     await expect(createBackupExport(db)).resolves.toBe(exported);
 
-    const [calledDb, options] = mocks.exportBackupDocumentV1.mock.calls[0]!;
+    const [calledDb, opts] = mocks.exportBackupDocumentV1.mock.calls[0]! as unknown as [
+      unknown,
+      { createdAt: string; appVersion: string; deviceName?: string },
+    ];
     expect(calledDb).toBe(db);
-    const opts = options as { createdAt: string; appVersion: string; deviceName?: string };
     expect(opts.appVersion).toBe(BACKUP_APP_VERSION);
     const created = Date.parse(opts.createdAt);
     expect(created).toBeGreaterThanOrEqual(before);
@@ -82,8 +84,8 @@ describe('createBackupExport', () => {
 
 describe('downloadBackupDocument', () => {
   it('downloads the serialized document under the dated filename and revokes the URL', async () => {
-    const createObjectURL = vi.fn(() => 'blob:backup-url');
-    const revokeObjectURL = vi.fn();
+    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:backup-url');
+    const revokeObjectURL = vi.fn<(...args: never[]) => unknown>();
     vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL, revokeObjectURL }));
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
@@ -93,7 +95,7 @@ describe('downloadBackupDocument', () => {
     downloadBackupDocument(value);
 
     expect(createObjectURL).toHaveBeenCalledTimes(1);
-    const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+    const blob = createObjectURL.mock.calls[0]![0];
     expect(blob.type).toBe('application/json');
     await expect(blob.text()).resolves.toBe(serializeBackupDocument(value));
     expect(click).toHaveBeenCalledTimes(1);

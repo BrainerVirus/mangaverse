@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, ok, toMangaId, UserFacingError } from '@app/shared';
 import type { MigrationCandidate, MigrationProviderOption } from '@/features/migration/index.js';
+import type * as MigrationModule from '@/features/migration/index.js';
 
 interface FakeProvider {
   manifest: { id: string; name: string };
@@ -29,7 +30,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/features/migration/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/migration/index.js')>();
+  const actual = await importOriginal<typeof MigrationModule>();
   return {
     ...actual,
     fetchMigrationProviders: mocks.fetchProviders,

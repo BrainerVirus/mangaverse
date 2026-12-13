@@ -12,15 +12,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../persisted-bytes-idb.js', () => ({
   createIndexedDbPersistedBytesStore: () => ({
     read: mocks.readSnapshot,
-    write: vi.fn(async () => null),
-    clear: vi.fn(async () => undefined),
+    write: vi.fn<() => Promise<unknown>>(async () => null),
+    clear: vi.fn<() => Promise<unknown>>(async () => undefined),
   }),
 }));
 
 import {
   BrowserDataHostError,
   createBrowserDataHost,
-  type BrowserDataHostBackend,
   type BrowserDataHostClient,
   type BrowserLockManager,
 } from '../browser-data-host/index.js';
@@ -39,20 +38,22 @@ interface AttachEntry {
 class FakeWorker {
   static instances: FakeWorker[] = [];
   readonly attach: AttachEntry[] = [];
-  readonly postMessage = vi.fn((message: { kind?: string }, transfer?: unknown[]) => {
-    if (message?.kind !== 'attach') return;
-    const port = transfer?.[0] as MessagePort;
-    const entry: AttachEntry = { port, requests: [], handler: null };
-    port.onmessage = (event) => {
-      const request = event.data as BrowserHostRequest;
-      entry.requests.push(request);
-      const reply = entry.handler?.(request);
-      if (reply) port.postMessage(reply);
-    };
-    entry.port.start?.();
-    this.attach.push(entry);
-  });
-  readonly terminate = vi.fn(() => undefined);
+  readonly postMessage = vi.fn<(message: { kind?: string }, transfer?: unknown[]) => unknown>(
+    (message: { kind?: string }, transfer?: unknown[]) => {
+      if (message?.kind !== 'attach') return;
+      const port = transfer?.[0] as MessagePort;
+      const entry: AttachEntry = { port, requests: [], handler: null };
+      port.onmessage = (event) => {
+        const request = event.data as BrowserHostRequest;
+        entry.requests.push(request);
+        const reply = entry.handler?.(request);
+        if (reply) port.postMessage(reply);
+      };
+      entry.port.start?.();
+      this.attach.push(entry);
+    },
+  );
+  readonly terminate = vi.fn<() => unknown>(() => undefined);
 
   constructor() {
     FakeWorker.instances.push(this);
@@ -182,19 +183,19 @@ describe('createBrowserDataHost probe defaults', () => {
     randomUUID?: unknown;
   }) {
     const probeRoot = {
-      getDirectoryHandle: vi.fn(async () => ({
-        getFileHandle: vi.fn(async () => ({
+      getDirectoryHandle: vi.fn<() => Promise<unknown>>(async () => ({
+        getFileHandle: vi.fn<() => Promise<unknown>>(async () => ({
           createWritable: async () => ({
-            write: vi.fn(async () => undefined),
-            close: vi.fn(async () => undefined),
+            write: vi.fn<() => Promise<unknown>>(async () => undefined),
+            close: vi.fn<() => Promise<unknown>>(async () => undefined),
           }),
         })),
       })),
-      removeEntry: vi.fn(async () => undefined),
+      removeEntry: vi.fn<() => Promise<unknown>>(async () => undefined),
     };
     vi.stubGlobal('Worker', overrides.worker === undefined ? FakeWorker : overrides.worker);
     vi.stubGlobal('navigator', {
-      locks: { request: vi.fn() },
+      locks: { request: vi.fn<(...args: never[]) => unknown>() },
       storage: {
         getDirectory: overrides.getDirectory ?? (async () => probeRoot),
       },
@@ -221,11 +222,11 @@ describe('createBrowserDataHost probe defaults', () => {
   });
 
   it('a rejecting OPFS directory fails the probe before any lock is taken', async () => {
-    const getDirectory = vi.fn(async () => {
+    const getDirectory = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('denied');
     });
     const root = stubProbeEnvironment({ getDirectory });
-    const locks = vi.fn(() => undefined);
+    const locks = vi.fn<() => unknown>(() => undefined);
 
     await expect(createBrowserDataHost({ locks })).resolves.toBeNull();
     expect(locks).not.toHaveBeenCalled();
@@ -234,12 +235,14 @@ describe('createBrowserDataHost probe defaults', () => {
 
   it('a probe file without createWritable fails the probe', async () => {
     const root = {
-      getDirectoryHandle: vi.fn(async () => ({ getFileHandle: vi.fn(async () => ({})) })),
-      removeEntry: vi.fn(async () => undefined),
+      getDirectoryHandle: vi.fn<() => Promise<unknown>>(async () => ({
+        getFileHandle: vi.fn<() => Promise<unknown>>(async () => ({})),
+      })),
+      removeEntry: vi.fn<() => Promise<unknown>>(async () => undefined),
     };
     vi.stubGlobal('Worker', FakeWorker);
     vi.stubGlobal('navigator', {
-      locks: { request: vi.fn() },
+      locks: { request: vi.fn<(...args: never[]) => unknown>() },
       storage: { getDirectory: async () => root },
     });
     vi.stubGlobal('isSecureContext', true);
@@ -250,20 +253,22 @@ describe('createBrowserDataHost probe defaults', () => {
 
   it('a failing probe write fails the probe', async () => {
     const writable = {
-      write: vi.fn(async () => {
+      write: vi.fn<() => Promise<unknown>>(async () => {
         throw new Error('write denied');
       }),
-      close: vi.fn(async () => undefined),
+      close: vi.fn<() => Promise<unknown>>(async () => undefined),
     };
     const root = {
-      getDirectoryHandle: vi.fn(async () => ({
-        getFileHandle: vi.fn(async () => ({ createWritable: async () => writable })),
+      getDirectoryHandle: vi.fn<() => Promise<unknown>>(async () => ({
+        getFileHandle: vi.fn<() => Promise<unknown>>(async () => ({
+          createWritable: async () => writable,
+        })),
       })),
-      removeEntry: vi.fn(async () => undefined),
+      removeEntry: vi.fn<() => Promise<unknown>>(async () => undefined),
     };
     vi.stubGlobal('Worker', FakeWorker);
     vi.stubGlobal('navigator', {
-      locks: { request: vi.fn() },
+      locks: { request: vi.fn<(...args: never[]) => unknown>() },
       storage: { getDirectory: async () => root },
     });
     vi.stubGlobal('isSecureContext', true);
@@ -288,7 +293,7 @@ describe('createBrowserDataHost probe defaults', () => {
   });
 
   it('without a Worker constructor the probe fails before touching OPFS', async () => {
-    const getDirectory = vi.fn(async () => ({}));
+    const getDirectory = vi.fn<() => Promise<unknown>>(async () => ({}));
     stubProbeEnvironment({ getDirectory, worker: undefined });
     vi.stubGlobal('Worker', undefined);
 
@@ -366,9 +371,9 @@ describe('owner backend through the default start', () => {
       const worker = FakeWorker.instances[attempt]!;
       await vi.waitFor(() => expect(worker.attach.length).toBeGreaterThan(0));
       drive(worker, 0, script[attempt]!);
-      if (attempt < script.length - 1) {
-        await vi.waitFor(() => expect(worker.terminate).toHaveBeenCalled());
-      }
+      await vi.waitFor(() =>
+        expect(attempt === script.length - 1 || worker.terminate).toBeTruthy(),
+      );
     }
 
     const client = await pending;

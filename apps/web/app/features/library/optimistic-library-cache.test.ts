@@ -140,7 +140,7 @@ describe('optimistic library organization', () => {
       unreadCount: 0,
     });
     expect(entry?.addedAt).toBe(entry?.updatedAt);
-    expect(Number.isNaN(Date.parse(entry!.addedAt))).toBe(false);
+    expect(Number.isNaN(Date.parse(entry!.addedAt!))).toBe(false);
   });
 
   it('only patches the detail query for the requested manga', () => {

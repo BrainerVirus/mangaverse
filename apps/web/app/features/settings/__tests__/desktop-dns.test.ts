@@ -41,7 +41,7 @@ import {
 
 function installFakeDns(): FakeDns {
   let listener: ((state: PlatformDnsState) => void) | undefined;
-  const unsubscribe = vi.fn(() => {
+  const unsubscribe = vi.fn<() => unknown>(() => {
     listener = undefined;
   });
   const fake: FakeDns & { onState: PlatformDns['onState'] } = {

@@ -138,7 +138,6 @@ describe('DnsSettingsSection custom resolver', () => {
   });
 
   it('a custom resolver saved with a URL starts valid but unchanged, so apply stays disabled', async () => {
-    const user = userEvent.setup();
     renderSection({
       saved: { dnsResolver: 'custom', dnsCustomUrl: 'https://saved.example/dns-query' },
     });
@@ -149,7 +148,6 @@ describe('DnsSettingsSection custom resolver', () => {
 
     fireEvent.change(input, { target: { value: 'https://other.example/dns-query' } });
     expect(applyButton()).toBeEnabled();
-    void user;
   });
 
   it('switching away from custom hides the URL field', async () => {

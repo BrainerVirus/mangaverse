@@ -37,8 +37,8 @@ vi.mock('../persisted-bytes-idb.js', () => ({
 
 import { createRendererImportDeps, exportOldRendererData } from '../renderer-data-import.js';
 
-const openHost = vi.fn(async () => ok({ imported: null }));
-const rewritePointers = vi.fn(async () => 0);
+const openHost = vi.fn<() => Promise<unknown>>(async () => ok({ imported: null }));
+const rewritePointers = vi.fn<() => Promise<unknown>>(async () => 0);
 const SNAPSHOT = new Uint8Array([9, 8, 7]);
 
 function installBridge() {
@@ -141,7 +141,7 @@ describe('createRendererImportDeps wiring', () => {
     });
 
     const verified = ok({ sha256: 'abc', byteSize: 3 });
-    mocks.adapter.blobStorage.verify = vi.fn(async () => verified);
+    mocks.adapter.blobStorage.verify = vi.fn<() => Promise<unknown>>(async () => verified);
     await expect(deps?.blobs.verifyBlob('page:x')).resolves.toBe(verified);
     expect(mocks.adapter.blobStorage.verify).toHaveBeenCalledWith('page:x');
   });
@@ -219,11 +219,13 @@ describe('exportOldRendererData', () => {
 
     const result = await exportOldRendererData();
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('renderer-import.unavailable');
-      expect(result.error.message).toBe('The old local data is only available in the app window.');
-    }
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'renderer-import.unavailable',
+        message: 'The old local data is only available in the app window.',
+      },
+    });
     expect(mocks.adapter.files.saveTextFile).not.toHaveBeenCalled();
   });
 });

@@ -105,7 +105,7 @@ describe('sync session signal across tabs', () => {
 
     vi.resetModules();
     const signalB = await import('../sync-session-signal.js');
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     signalB.subscribeSyncSessionChanged(listener);
 
     // Raw posts from A's channel reach B's onmessage handler with junk data.
@@ -133,7 +133,7 @@ describe('sync session signal across tabs', () => {
     });
     vi.resetModules();
     const signal = await import('../sync-session-signal.js');
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     const unsubscribe = signal.subscribeSyncSessionChanged(listener);
 
     signal.notifySyncSessionChanged(false);
@@ -148,7 +148,7 @@ describe('sync session signal across tabs', () => {
     vi.stubGlobal('window', undefined);
     vi.resetModules();
     const signal = await import('../sync-session-signal.js');
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     signal.subscribeSyncSessionChanged(listener);
 
     signal.notifySyncSessionChanged(true);

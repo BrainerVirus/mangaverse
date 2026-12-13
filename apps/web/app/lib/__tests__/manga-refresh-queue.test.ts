@@ -310,7 +310,9 @@ describe('manga refresh queue', () => {
     const other = toMangaId('manga-other');
     await enqueueMangaRefresh(db, mangaId, 'detail');
     await enqueueMangaRefresh(db, other, 'detail');
-    const refresh = vi.fn(async (_db: unknown, id: MangaId) => detailFor(id));
+    const refresh = vi.fn<(_db: unknown, id: MangaId) => Promise<unknown>>(
+      async (_db: unknown, id: MangaId) => detailFor(id),
+    );
 
     await drainMangaRefreshQueue(db, queryClient, { mangaId: other }, { refresh });
 
@@ -376,10 +378,12 @@ describe('manga refresh queue', () => {
     await enqueueMangaRefresh(db, mangaId, 'detail');
     await enqueueMangaRefresh(db, other, 'detail');
     const controller = new AbortController();
-    const refresh = vi.fn(async (_db: unknown, id: MangaId) => {
-      controller.abort();
-      return detailFor(id);
-    });
+    const refresh = vi.fn<(_db: unknown, id: MangaId) => Promise<unknown>>(
+      async (_db: unknown, id: MangaId) => {
+        controller.abort();
+        return detailFor(id);
+      },
+    );
 
     await drainMangaRefreshQueue(db, queryClient, { signal: controller.signal }, { refresh });
 
@@ -393,10 +397,12 @@ describe('manga refresh queue', () => {
     await enqueueMangaRefresh(db, mangaId, 'detail');
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const refresh = vi.fn(async (_db: unknown, id: MangaId) => {
-      await gate;
-      return detailFor(id);
-    });
+    const refresh = vi.fn<(_db: unknown, id: MangaId) => Promise<unknown>>(
+      async (_db: unknown, id: MangaId) => {
+        await gate;
+        return detailFor(id);
+      },
+    );
 
     const first = drainMangaRefreshQueue(db, queryClient, {}, { refresh });
     const second = drainMangaRefreshQueue(db, queryClient, {}, { refresh });

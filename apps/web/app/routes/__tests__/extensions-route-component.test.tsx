@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { err, ok } from '@app/shared';
+import type * as RouterModule from '@tanstack/react-router';
 
 const mocks = vi.hoisted(() => ({
   db: { id: 'fake-db' } as unknown,
@@ -55,7 +56,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@tanstack/react-router')>();
+  const actual = await importOriginal<typeof RouterModule>();
   return {
     ...actual,
     createLazyFileRoute: () => (options: Record<string, unknown>) => ({
@@ -353,7 +354,7 @@ describe('ExtensionsRoute install intent and dialog', () => {
       signal: expect.any(AbortSignal),
     });
     const firstSignal = (
-      mocks.prepareManualProviderInstall.mock.calls[0]?.[1] as { signal: AbortSignal }
+      mocks.prepareManualProviderInstall.mock.calls[0]![1] as { signal: AbortSignal }
     ).signal;
     expect(installProps().errorMessage).toBeNull();
 
@@ -684,7 +685,9 @@ describe('ExtensionsRoute registry import', () => {
 
     await invoke(() => (registryProps().onConfirm as () => void)());
 
-    await waitFor(() => expect(registryProps().errorMessage).toBe('Could not import the registry.'));
+    await waitFor(() =>
+      expect(registryProps().errorMessage).toBe('Could not import the registry.'),
+    );
     expect(mocks.importExtensionRegistry).not.toHaveBeenCalled();
   });
 

@@ -288,14 +288,14 @@ describe('route status gates', () => {
 
 describe('cache invalidation helpers', () => {
   it('invalidateMangaCaches invalidates only the library root', () => {
-    const invalidateQueries = vi.fn();
+    const invalidateQueries = vi.fn<(...args: never[]) => unknown>();
     invalidateMangaCaches({ invalidateQueries } as never);
     expect(invalidateQueries).toHaveBeenCalledTimes(1);
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: libraryQueryKeys.all });
   });
 
   it('invalidateIdentityMergeCaches also refreshes duplicates and provider search', () => {
-    const invalidateQueries = vi.fn();
+    const invalidateQueries = vi.fn<(...args: never[]) => unknown>();
     invalidateIdentityMergeCaches({ invalidateQueries } as never);
     expect(invalidateQueries).toHaveBeenCalledTimes(3);
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: libraryQueryKeys.all });
@@ -506,7 +506,7 @@ describe('categoriesChangeHandler', () => {
     await addLibraryEntry(db, { mangaId, status: 'reading' });
     const entry = await getLibraryEntryForManga(db, mangaId);
     const detail = detailFor([mappingA], [], entry);
-    const mutateAsync = vi.fn(async () => undefined);
+    const mutateAsync = vi.fn<() => Promise<unknown>>(async () => undefined);
     const categoryIds = [toCategoryId('cat-1'), toCategoryId('cat-2')];
 
     await categoriesChangeHandler(detail, mutateAsync)(categoryIds);
@@ -519,7 +519,7 @@ describe('categoriesChangeHandler', () => {
   });
 
   it('Given no library entry, When categories change, Then nothing is mutated', () => {
-    const mutateAsync = vi.fn(async () => undefined);
+    const mutateAsync = vi.fn<() => Promise<unknown>>(async () => undefined);
     const fromDetail = detailFor([BOGUS_MAPPING], [], undefined);
 
     expect(
@@ -629,7 +629,7 @@ describe('pickRelatedProps', () => {
     data: undefined,
     isLoading: false,
     error: null,
-    refetch: vi.fn(),
+    refetch: vi.fn<(...args: never[]) => unknown>(),
     ...overrides,
   });
 
@@ -692,16 +692,16 @@ describe('pickRelatedProps', () => {
 
 describe('goBackOrLibrary', () => {
   it('Given history to go back to, Then it navigates back', () => {
-    const back = vi.fn();
-    const openLibrary = vi.fn();
+    const back = vi.fn<(...args: never[]) => unknown>();
+    const openLibrary = vi.fn<(...args: never[]) => unknown>();
     goBackOrLibrary({ canGoBack: () => true, back, openLibrary });
     expect(back).toHaveBeenCalledTimes(1);
     expect(openLibrary).not.toHaveBeenCalled();
   });
 
   it('Given a deep link with no history, Then it falls back to the library', () => {
-    const back = vi.fn();
-    const openLibrary = vi.fn();
+    const back = vi.fn<(...args: never[]) => unknown>();
+    const openLibrary = vi.fn<(...args: never[]) => unknown>();
     goBackOrLibrary({ canGoBack: () => false, back, openLibrary });
     expect(openLibrary).toHaveBeenCalledTimes(1);
     expect(back).not.toHaveBeenCalled();

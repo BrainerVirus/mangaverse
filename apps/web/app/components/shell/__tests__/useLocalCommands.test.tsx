@@ -70,7 +70,7 @@ describe('buildRecentCommands', () => {
   });
 
   it('a latest title without a read chapter yields open commands only', () => {
-    const openManga = vi.fn();
+    const openManga = vi.fn<(...args: never[]) => unknown>();
     const commands = buildRecentCommands([item('m1', 'Solo', undefined)], openManga, vi.fn());
 
     expect(commands.map((c) => c.id)).toEqual(['recent-manga:m1']);

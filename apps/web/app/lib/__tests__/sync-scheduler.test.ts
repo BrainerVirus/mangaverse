@@ -257,9 +257,14 @@ describe('gateway wiring', () => {
 
 describe('web locks', () => {
   it('Given navigator.locks, When a pass runs, Then it holds the shared sync-pass lock', async () => {
-    const request = vi.fn(
-      async (_name: string, _options: unknown, callback: (lock: unknown) => Promise<unknown>) =>
-        callback({ name: 'held' }),
+    const request = vi.fn<
+      (
+        _name: string,
+        _options: unknown,
+        callback: (lock: unknown) => Promise<unknown>,
+      ) => Promise<unknown>
+    >(async (_name: string, _options: unknown, callback: (lock: unknown) => Promise<unknown>) =>
+      callback({ name: 'held' }),
     );
     Object.defineProperty(window.navigator, 'locks', {
       configurable: true,

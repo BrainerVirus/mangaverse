@@ -51,7 +51,7 @@ function installedEntry(overrides: Record<string, unknown> = {}) {
 
 function makeProvider(overrides: Record<string, unknown> = {}) {
   return {
-    getChapters: vi.fn(async () => [
+    getChapters: vi.fn<() => Promise<unknown>>(async () => [
       { id: 'rpc-1', title: 'One', index: 1, publishedAt: '2026-01-01' },
       { id: 'rpc-2', title: 'Two', index: 2 },
     ]),
@@ -198,7 +198,9 @@ describe('rate budget', () => {
     let resolve = createLibraryUpdateProviderResolver(db);
     let outcome = await resolve(toProviderId('fake'));
     expect(outcome.status).toBe('available');
-    if (outcome.status === 'available') expect(outcome.provider.requestIntervalMs).toBe(500);
+    expect(
+      (outcome as { provider: { requestIntervalMs: number } }).provider.requestIntervalMs,
+    ).toBe(500);
 
     mocks.listInstalledExtensions.mockResolvedValue([
       installedEntry({
@@ -212,7 +214,9 @@ describe('rate budget', () => {
     resolve = createLibraryUpdateProviderResolver(db);
     outcome = await resolve(toProviderId('fake'));
     expect(outcome.status).toBe('available');
-    if (outcome.status === 'available') expect(outcome.provider.requestIntervalMs).toBe(1000);
+    expect(
+      (outcome as { provider: { requestIntervalMs: number } }).provider.requestIntervalMs,
+    ).toBe(1000);
   });
 });
 
@@ -244,7 +248,7 @@ describe('listChapters', () => {
 
   it('a failure records, reports in the background, and rethrows the original error', async () => {
     const failure = new Error('upstream exploded');
-    provider.getChapters = vi.fn(async () => {
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     const resolve = createLibraryUpdateProviderResolver(db);
@@ -270,7 +274,7 @@ describe('listChapters', () => {
   });
 
   it('a failure without a signal records none', async () => {
-    provider.getChapters = vi.fn(async () => {
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('boom');
     });
     const resolve = createLibraryUpdateProviderResolver(db);

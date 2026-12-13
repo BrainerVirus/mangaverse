@@ -351,12 +351,11 @@ describe('runRendererDataImport', () => {
     const outcome = await runRendererDataImport(deps);
 
     expect(outcome.status).toBe('failed');
-    if (outcome.status === 'failed') {
-      expect(outcome.failure.step).toBe('marker');
-      expect(outcome.failure.message).toBe('marker unreadable');
-      expect(outcome.hostOpened).toBe(false);
-      expect(outcome.openResult).toBeNull();
-    }
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('marker');
+    expect(failure.message).toBe('marker unreadable');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(false);
+    expect((outcome as { openResult: unknown }).openResult).toBeNull();
     expect(idb.putCalls).toEqual([]);
     expect(state.opens).toEqual([]);
     expect(getRendererImportState().phase).toBe('failed');
@@ -379,11 +378,11 @@ describe('runRendererDataImport', () => {
     const outcome = await runRendererDataImport(deps);
 
     expect(outcome.status).toBe('failed');
-    if (outcome.status === 'failed') {
-      expect(outcome.failure.step).toBe('blob');
-      expect(outcome.failure.message).toBe('The cached images did not move.');
-      expect(outcome.failure.cause).toBeInstanceOf(Error);
-    }
+    const failure = (outcome as { failure: { step: string; message: string; cause?: unknown } })
+      .failure;
+    expect(failure.step).toBe('blob');
+    expect(failure.message).toBe('The cached images did not move.');
+    expect(failure.cause).toBeInstanceOf(Error);
     expect(state.opens).toEqual([]);
     expect(state.reports).toEqual([]);
   });
@@ -403,12 +402,11 @@ describe('runRendererDataImport', () => {
     const outcome = await runRendererDataImport(deps);
 
     expect(outcome.status).toBe('failed');
-    if (outcome.status === 'failed') {
-      expect(outcome.failure.step).toBe('pointer');
-      expect(outcome.failure.message).toBe('The cache pointers could not be rewritten.');
-      expect(outcome.hostOpened).toBe(true);
-      expect(outcome.openResult?.ok).toBe(true);
-    }
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('pointer');
+    expect(failure.message).toBe('The cache pointers could not be rewritten.');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(true);
+    expect((outcome as { openResult?: { ok: boolean } }).openResult?.ok).toBe(true);
     expect(state.reports).toEqual([]);
     expect(getRendererImportState().phase).toBe('failed');
   });
@@ -426,11 +424,10 @@ describe('runRendererDataImport', () => {
     const outcome = await runRendererDataImport(deps);
 
     expect(outcome.status).toBe('failed');
-    if (outcome.status === 'failed') {
-      expect(outcome.failure.step).toBe('marker');
-      expect(outcome.failure.message).toBe('marker write refused');
-      expect(outcome.hostOpened).toBe(true);
-    }
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('marker');
+    expect(failure.message).toBe('marker write refused');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(true);
     expect(state.opens).toHaveLength(1);
     expect(getRendererImportState().errorMessage).toBe('marker write refused');
   });
@@ -438,7 +435,7 @@ describe('runRendererDataImport', () => {
   it('does not re-verify a stored cover that this same pass just moved and verified', async () => {
     resetRendererImportState();
     const idb = seededIdb();
-    const verifyBlob = vi.fn(idb.deps.verifyBlob);
+    const verifyBlob = vi.fn<BlobMoveDeps['verifyBlob']>(idb.deps.verifyBlob);
     const state = harness({
       ...idb,
       deps: { ...idb.deps, verifyBlob },
@@ -483,11 +480,10 @@ describe('runRendererDataImport', () => {
     const outcome = await runRendererDataImport(deps);
 
     expect(outcome.status).toBe('failed');
-    if (outcome.status === 'failed') {
-      expect(outcome.failure.step).toBe('blob');
-      expect(outcome.failure.message).toBe('The stored covers could not be verified.');
-      expect(outcome.hostOpened).toBe(false);
-    }
+    const failure = (outcome as { failure: { step: string; message: string } }).failure;
+    expect(failure.step).toBe('blob');
+    expect(failure.message).toBe('The stored covers could not be verified.');
+    expect((outcome as { hostOpened: boolean }).hostOpened).toBe(false);
     expect(state.opens).toEqual([]);
     expect(state.reports).toEqual([]);
   });

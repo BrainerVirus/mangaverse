@@ -3,7 +3,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type ServiceWorkerModule = typeof import('../service-worker.js');
+import type * as ServiceWorkerModuleShape from '../service-worker.js';
+
+type ServiceWorkerModule = typeof ServiceWorkerModuleShape;
 type Handler = (event: never) => void;
 
 class FakeTarget {
@@ -39,7 +41,7 @@ class FakeRegistration extends FakeTarget {
   waiting: FakeWorker | null = null;
   installing: FakeWorker | null = null;
   active: FakeWorker | null = null;
-  readonly update = vi.fn(async () => undefined);
+  readonly update = vi.fn<() => Promise<unknown>>(async () => undefined);
 }
 
 class FakeContainer extends FakeTarget {
@@ -49,15 +51,17 @@ class FakeContainer extends FakeTarget {
   registerError: Error | undefined;
   registeredWith: FakeRegistration | undefined;
 
-  readonly getRegistration = vi.fn(async (_scope: string) => {
+  readonly getRegistration = vi.fn<(_scope: string) => Promise<unknown>>(async (_scope: string) => {
     if (this.getRegistrationError) throw this.getRegistrationError;
     return this.existing;
   });
 
-  readonly register = vi.fn(async (_url: string, _options?: unknown) => {
-    if (this.registerError) throw this.registerError;
-    return this.registeredWith ?? new FakeRegistration();
-  });
+  readonly register = vi.fn<(_url: string, _options?: unknown) => Promise<unknown>>(
+    async (_url: string, _options?: unknown) => {
+      if (this.registerError) throw this.registerError;
+      return this.registeredWith ?? new FakeRegistration();
+    },
+  );
 }
 
 interface FakeLocation {
@@ -374,7 +378,7 @@ describe('CHECK_READER message', () => {
     swModule.registerServiceWorker();
     await flush();
 
-    const postMessage = vi.fn();
+    const postMessage = vi.fn<(...args: never[]) => unknown>();
     fakeContainer.dispatch('message', {
       data: { type: 'SOMETHING_ELSE' },
       ports: [{ postMessage }],
@@ -389,7 +393,7 @@ describe('CHECK_READER message', () => {
 describe('applyUpdate', () => {
   it('Given an update is waiting, When applying off-reader and the worker takes control, Then the page reloads once', async () => {
     const { swModule, waiting, fakeContainer } = await arrangeWaitingWorker();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     swModule.subscribeToUpdateState(listener);
 
     swModule.applyUpdate();
@@ -422,7 +426,7 @@ describe('applyUpdate', () => {
 
   it('Given the waiting worker goes redundant instead of activating, When applying, Then the offer is withdrawn', async () => {
     const { swModule, waiting } = await arrangeWaitingWorker();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     swModule.subscribeToUpdateState(listener);
     swModule.applyUpdate();
     listener.mockClear();
@@ -476,7 +480,7 @@ describe('applyUpdate', () => {
 describe('dismissUpdate', () => {
   it('Given a waiting update, When dismissed, Then the prompt hides and applying is blocked', async () => {
     const { swModule, waiting } = await arrangeWaitingWorker();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     swModule.subscribeToUpdateState(listener);
 
     swModule.dismissUpdate();
@@ -504,7 +508,7 @@ describe('dismissUpdate', () => {
 
   it('Given the same worker parks again, When re-registering, Then no second notification fires', async () => {
     const { swModule, fakeContainer } = await arrangeWaitingWorker();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     swModule.subscribeToUpdateState(listener);
 
     swModule.registerServiceWorker();
@@ -517,7 +521,7 @@ describe('dismissUpdate', () => {
 
   it('Given an unsubscribed listener, When the state changes, Then it is not called', async () => {
     const { swModule } = await arrangeWaitingWorker();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     const unsubscribe = swModule.subscribeToUpdateState(listener);
     unsubscribe();
 

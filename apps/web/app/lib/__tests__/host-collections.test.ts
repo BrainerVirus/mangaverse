@@ -630,24 +630,30 @@ describe('windowed host collection', () => {
   function windowed(rows: ChapterRow[], maxWindow = 3) {
     const changes = windowFeed();
     const host = new Map(rows.map((row) => [row.id, row]));
-    const loadWindow = vi.fn(
-      async (request: { parent: string; limit: number; after?: number; exact?: number }) => {
-        const mine = rows
-          .filter((row) => row.mangaId === request.parent)
-          .filter((row) => host.has(row.id))
-          .map((row) => host.get(row.id)!)
-          .sort((left, right) => left.index - right.index);
-        if (request.exact !== undefined) return mine.filter((row) => row.index === request.exact);
-        const after =
-          request.after === undefined ? mine : mine.filter((row) => row.index > request.after!);
-        return after.slice(0, request.limit);
-      },
-    );
-    const loadKeys = vi.fn(async (keys: readonly string[]) =>
-      keys.flatMap((key) => {
-        const row = host.get(key);
-        return row === undefined ? [] : [row];
-      }),
+    const loadWindow = vi.fn<
+      (request: {
+        parent: string;
+        limit: number;
+        after?: number;
+        exact?: number;
+      }) => Promise<unknown>
+    >(async (request: { parent: string; limit: number; after?: number; exact?: number }) => {
+      const mine = rows
+        .filter((row) => row.mangaId === request.parent)
+        .filter((row) => host.has(row.id))
+        .map((row) => host.get(row.id)!)
+        .sort((left, right) => left.index - right.index);
+      if (request.exact !== undefined) return mine.filter((row) => row.index === request.exact);
+      const after =
+        request.after === undefined ? mine : mine.filter((row) => row.index > request.after!);
+      return after.slice(0, request.limit);
+    });
+    const loadKeys = vi.fn<(keys: readonly string[]) => Promise<unknown>>(
+      async (keys: readonly string[]) =>
+        keys.flatMap((key) => {
+          const row = host.get(key);
+          return row === undefined ? [] : [row];
+        }),
     );
     ids += 1;
     const collection = createWindowedCollection<ChapterRow>({

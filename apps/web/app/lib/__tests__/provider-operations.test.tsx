@@ -230,9 +230,9 @@ describe('useProviderHealth', () => {
     expect(call[0]).toBe('mangadex');
     expect(call[1]).toMatchObject({ db, includeNetwork: false });
     expect(call[1]).not.toHaveProperty('networkProbe');
-    expect(call[1]?.['runtimeAvailable']).toBeTypeOf('function');
-    expect((call[1]?.['runtimeAvailable'] as (id: string) => boolean)('mangadex')).toBe(false);
-    expect(call[1]?.['signal']).toBeInstanceOf(AbortSignal);
+    expect(call[1]['runtimeAvailable']).toBeTypeOf('function');
+    expect((call[1]['runtimeAvailable'] as (id: string) => boolean)('mangadex')).toBe(false);
+    expect(call[1]['signal']).toBeInstanceOf(AbortSignal);
     expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
     expect(result.current.state.error).toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions', 'activity', 'mangadex'] });
@@ -240,7 +240,7 @@ describe('useProviderHealth', () => {
   });
 
   it('Given a searchable binding and network checks on, When running, Then the probe searches with saved settings', async () => {
-    const search = vi.fn(async () => []);
+    const search = vi.fn<() => Promise<unknown>>(async () => []);
     mocks.getBinding.mockImplementation((id: string) =>
       id === 'mangadex' ? { createProvider: () => ({ search }) } : null,
     );

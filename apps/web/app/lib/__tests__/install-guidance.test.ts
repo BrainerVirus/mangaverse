@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type InstallGuidanceModule = typeof import('../install-guidance.js');
+import type * as InstallGuidanceModuleShape from '../install-guidance.js';
+
+type InstallGuidanceModule = typeof InstallGuidanceModuleShape;
 
 const DISMISS_KEY = 'mangaverse.install-guidance.dismissed';
 const IPHONE_UA =
@@ -41,8 +43,8 @@ function stubMatchMedia(standalone: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: standalone && query === '(display-mode: standalone)',
     media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: vi.fn<(...args: never[]) => unknown>(),
+    removeEventListener: vi.fn<(...args: never[]) => unknown>(),
   }));
 }
 
@@ -76,7 +78,7 @@ describe('install guidance state', () => {
 
   it('Given a desktop browser that is not standalone and has no deferred prompt, Then kind stays none', async () => {
     const guidance = await loadGuidance();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     const unsubscribe = guidance.subscribeToInstallGuidance(listener);
 
     await flushMicrotasks();
@@ -174,7 +176,7 @@ describe('dismissal', () => {
   it('Given active guidance, When dismissing, Then state flips, listeners fire, and storage records it', async () => {
     stubNavigator({ userAgent: IPHONE_UA, platform: 'iPhone' });
     const guidance = await loadGuidance();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     guidance.subscribeToInstallGuidance(listener);
     await flushMicrotasks();
     listener.mockClear();
@@ -201,7 +203,7 @@ describe('dismissal', () => {
 
   it('Given an unsubscribed listener, When dismissing, Then it is not called again', async () => {
     const guidance = await loadGuidance();
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     const unsubscribe = guidance.subscribeToInstallGuidance(listener);
     await flushMicrotasks();
     listener.mockClear();
@@ -219,7 +221,7 @@ describe('deferred install prompt', () => {
     const guidance = await loadGuidance();
     guidance.startInstallGuidance();
     guidance.subscribeToInstallGuidance(() => undefined);
-    const prompt = vi.fn(async () => undefined);
+    const prompt = vi.fn<() => Promise<unknown>>(async () => undefined);
     const { event, preventDefault } = installPromptEvent(prompt);
     window.dispatchEvent(event);
 
@@ -272,7 +274,7 @@ describe('deferred install prompt', () => {
     const guidance = await loadGuidance();
     guidance.startInstallGuidance();
     guidance.subscribeToInstallGuidance(() => undefined);
-    const prompt = vi.fn(async () => undefined);
+    const prompt = vi.fn<() => Promise<unknown>>(async () => undefined);
     window.dispatchEvent(installPromptEvent(prompt).event);
     await flushMicrotasks();
     expect(guidance.getInstallGuidance().kind).toBe('prompt');
@@ -288,7 +290,7 @@ describe('deferred install prompt', () => {
     const guidance = await loadGuidance();
     guidance.startInstallGuidance();
     guidance.subscribeToInstallGuidance(() => undefined);
-    const prompt = vi.fn(async () => {
+    const prompt = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('user gesture required');
     });
     window.dispatchEvent(installPromptEvent(prompt).event);
@@ -311,7 +313,7 @@ describe('deferred install prompt', () => {
 
 describe('startInstallGuidance', () => {
   it('Given a storage persist grant, When starting, Then persist is requested once', async () => {
-    const persist = vi.fn(async () => true);
+    const persist = vi.fn<() => Promise<unknown>>(async () => true);
     stubNavigator({ persist });
     const guidance = await loadGuidance();
 
@@ -322,7 +324,7 @@ describe('startInstallGuidance', () => {
   });
 
   it('Given persist rejects, When starting, Then the rejection is swallowed', async () => {
-    const persist = vi.fn(async () => {
+    const persist = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('denied');
     });
     stubNavigator({ persist });
@@ -335,7 +337,7 @@ describe('startInstallGuidance', () => {
   });
 
   it('Given no window, When starting, Then it returns without touching storage', async () => {
-    const persist = vi.fn(async () => true);
+    const persist = vi.fn<() => Promise<unknown>>(async () => true);
     stubNavigator({ persist });
     const guidance = await loadGuidance();
     vi.stubGlobal('window', undefined);

@@ -4,18 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppError, err, ok, type AppResult } from '@app/shared';
 
-class FakeDataHostError extends Error {
-  readonly code: string;
-  readonly details: unknown;
-
-  constructor(error: { code: string; message: string; details?: unknown }) {
-    super(error.message);
-    this.name = 'DataHostError';
-    this.code = error.code;
-    this.details = error.details;
-  }
-}
-
 interface FakeSession {
   db: Record<string, unknown>;
   raw: Record<string, unknown>;
@@ -72,8 +60,8 @@ vi.mock('../local-db-bootstrap.js', () => ({
 vi.mock('../persisted-bytes-idb.js', () => ({
   createIndexedDbPersistedBytesStore: () => ({
     read: mocks.readSnapshotBytes,
-    write: vi.fn(async () => null),
-    clear: vi.fn(async () => undefined),
+    write: vi.fn<() => Promise<unknown>>(async () => null),
+    clear: vi.fn<() => Promise<unknown>>(async () => undefined),
   }),
 }));
 
@@ -99,7 +87,9 @@ vi.mock('../app-feedback.js', () => ({
   feedback: { log: mocks.feedbackLog, onFailure: mocks.feedbackOnFailure },
 }));
 
-type LocalDbModule = typeof import('../local-db.js');
+import type * as LocalDbModuleShape from '../local-db.js';
+
+type LocalDbModule = typeof LocalDbModuleShape;
 
 let loaded: LocalDbModule | undefined;
 
@@ -130,10 +120,10 @@ interface FakeClient {
 function makeClient(overrides: Partial<FakeClient> = {}): FakeClient {
   return {
     handle: { call: vi.fn<(...args: never[]) => Promise<unknown>>(async () => 3) },
-    status: vi.fn(async () => ok({ open: true, nativeExists: true })),
-    open: vi.fn(async () => ok({ imported: null })),
-    reconnect: vi.fn(async () => ok({ imported: null })),
-    onChange: vi.fn(() => () => undefined),
+    status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
+    open: vi.fn<() => Promise<unknown>>(async () => ok({ imported: null })),
+    reconnect: vi.fn<() => Promise<unknown>>(async () => ok({ imported: null })),
+    onChange: vi.fn<() => unknown>(() => () => undefined),
     ...overrides,
   };
 }
@@ -297,7 +287,7 @@ describe('Electron data host connection', () => {
     });
 
     const { port } = await getDbWithPort(mod);
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     wrapped?.postMessage({ kind: 'status', id: 1 });
     wrapped?.onMessage(listener);
     port.emit({ kind: 'changes' });
@@ -312,7 +302,7 @@ describe('Electron data host connection', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () =>
+      status: vi.fn<() => Promise<unknown>>(async () =>
         err(createAppError({ code: 'data-host.unavailable', message: 'host unreachable' })),
       ),
     });
@@ -337,7 +327,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: false, nativeExists: false })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: false, nativeExists: false })),
     });
     mocks.createClient.mockReturnValue(client);
     mocks.readSnapshotBytes.mockResolvedValue({ bytes: new Uint8Array([1, 2]), version: 1 });
@@ -368,7 +358,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: false, nativeExists: false })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: false, nativeExists: false })),
     });
     mocks.createClient.mockReturnValue(client);
     const importDeps = { marker: 'deps' } as never;
@@ -387,7 +377,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: true, nativeExists: true })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
     });
     mocks.createClient.mockReturnValue(client);
     mocks.createImportDeps.mockReturnValue({ marker: 'deps' } as never);
@@ -408,7 +398,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: false, nativeExists: true })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: false, nativeExists: true })),
     });
     mocks.createClient.mockReturnValue(client);
     mocks.createImportDeps.mockReturnValue({ marker: 'deps' } as never);
@@ -434,7 +424,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: true, nativeExists: true })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
     });
     mocks.createClient.mockReturnValue(client);
     mocks.createImportDeps.mockReturnValue({ marker: 'deps' } as never);
@@ -454,7 +444,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: true, nativeExists: true })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
     });
     mocks.createClient.mockReturnValue(client);
     mocks.createImportDeps.mockReturnValue({ marker: 'deps' } as never);
@@ -478,7 +468,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: false, nativeExists: false })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: false, nativeExists: false })),
     });
     mocks.createClient.mockReturnValue(client);
     mocks.readSnapshotBytes.mockResolvedValue({ bytes: new Uint8Array([3]), version: 1 });
@@ -495,8 +485,8 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: true, nativeExists: true })),
-      open: vi.fn(async () =>
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
+      open: vi.fn<() => Promise<unknown>>(async () =>
         err(createAppError({ code: 'data-host.timeout', message: 'still timing out' })),
       ),
     });
@@ -512,7 +502,7 @@ describe('Electron import orchestration', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: true, nativeExists: true })),
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
     });
     mocks.createClient.mockReturnValue(client);
     let capturedOpen:
@@ -574,7 +564,7 @@ describe('host restart reconnect', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      reconnect: vi.fn(async () =>
+      reconnect: vi.fn<() => Promise<unknown>>(async () =>
         err(createAppError({ code: 'data-host.crashed', message: 'host gone again' })),
       ),
     });
@@ -601,7 +591,7 @@ describe('host restart reconnect', () => {
     mocks.createClient.mockReturnValue(client);
     await getDbWithPort(mod);
 
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     const unsubscribe = mod.subscribeToLocalChanges(listener);
     expect(client.onChange).toHaveBeenCalledWith(listener);
     expect(unsubscribe).toBeTypeOf('function');
@@ -620,10 +610,10 @@ describe('browser data host selection', () => {
     }) as unknown as ReturnType<typeof vi.fn> & { notify?: () => void };
     const browserClient = {
       handle: browserHandle,
-      flush: vi.fn(async () => undefined),
+      flush: vi.fn<() => Promise<unknown>>(async () => undefined),
       onExternalChange,
       dispose: vi.fn<() => void>(),
-      onChange: vi.fn(() => () => undefined),
+      onChange: vi.fn<() => unknown>(() => () => undefined),
     };
     mocks.createBrowserHost.mockResolvedValue(browserClient);
 
@@ -665,8 +655,8 @@ describe('browser data host selection', () => {
     const mod = await loadLocalDb();
     installBridge();
     const client = makeClient({
-      status: vi.fn(async () => ok({ open: true, nativeExists: true })),
-      open: vi.fn(async () =>
+      status: vi.fn<() => Promise<unknown>>(async () => ok({ open: true, nativeExists: true })),
+      open: vi.fn<() => Promise<unknown>>(async () =>
         err(createAppError({ code: 'data-host.import_failed', message: 'no native yet' })),
       ),
     });
@@ -721,11 +711,11 @@ describe('fallback sql.js session', () => {
       onMutation = input.onMutation;
       return session;
     });
-    const handler = vi.fn();
+    const handler = vi.fn<(...args: never[]) => unknown>();
     mod.setPersistenceErrorHandler(handler);
     await mod.getLocalDbSession();
 
-    const listener = vi.fn();
+    const listener = vi.fn<(...args: never[]) => unknown>();
     const unsubscribe = mod.subscribeToLocalChanges(listener);
     onMutation?.();
     expect(listener).toHaveBeenCalledWith({ kind: 'resync' });
@@ -762,7 +752,7 @@ describe('fallback sql.js session', () => {
   it('a reloaded flush result syncs from the store', async () => {
     const mod = await loadLocalDb();
     const session = makeSession({
-      flush: vi.fn(async () => ({ status: 'reloaded' })),
+      flush: vi.fn<() => Promise<unknown>>(async () => ({ status: 'reloaded' })),
     }) as never;
     let onMutation: (() => void) | undefined;
     mocks.openPersistent.mockImplementation(async (input: { onMutation?: () => void }) => {
@@ -789,7 +779,7 @@ describe('fallback sql.js session', () => {
       });
       mocks.mergingStore.needsReload.mockReturnValue(true);
       await mod.getLocalDbSession();
-      const listener = vi.fn();
+      const listener = vi.fn<(...args: never[]) => unknown>();
       mod.subscribeToLocalChanges(listener);
       onMutation?.();
       listener.mockClear();
@@ -807,7 +797,7 @@ describe('fallback sql.js session', () => {
     const mod = await loadLocalDb();
     let onMutation: (() => void) | undefined;
     const session = makeSession({
-      flush: vi.fn(async () => {
+      flush: vi.fn<() => Promise<unknown>>(async () => {
         onMutation?.();
         return { status: 'saved' };
       }),
@@ -828,7 +818,7 @@ describe('fallback sql.js session', () => {
 
   it('flushing with no session at all is a quiet no-op', async () => {
     const mod = await loadLocalDb();
-    const handler = vi.fn();
+    const handler = vi.fn<(...args: never[]) => unknown>();
     mod.setPersistenceErrorHandler(handler);
 
     await mod.flushLocalDb();
@@ -841,7 +831,7 @@ describe('fallback sql.js session', () => {
     const mod = await loadLocalDb();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const session = makeSession({
-      flush: vi.fn(async () => {
+      flush: vi.fn<() => Promise<unknown>>(async () => {
         throw new Error('quota');
       }),
     });
@@ -852,7 +842,7 @@ describe('fallback sql.js session', () => {
     });
     await mod.getLocalDbSession();
     onMutation?.();
-    const handler = vi.fn();
+    const handler = vi.fn<(...args: never[]) => unknown>();
     mod.setPersistenceErrorHandler(handler);
 
     await mod.flushLocalDb();
@@ -909,7 +899,7 @@ describe('watchLocalDbForExternalChanges on the fallback', () => {
 
   it('storage events for other keys and hidden visibility do not sync', async () => {
     const { mod, session } = await openFallbackSession();
-    const onExternalChange = vi.fn();
+    const onExternalChange = vi.fn<(...args: never[]) => unknown>();
     const stop = mod.watchLocalDbForExternalChanges(onExternalChange);
 
     window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated' }));
@@ -928,7 +918,7 @@ describe('watchLocalDbForExternalChanges on the fallback', () => {
 
   it('returning to a visible tab triggers a sync, and unsubscribing stops later ones', async () => {
     const { mod, session } = await openFallbackSession();
-    const onExternalChange = vi.fn();
+    const onExternalChange = vi.fn<(...args: never[]) => unknown>();
     const stop = mod.watchLocalDbForExternalChanges(onExternalChange);
 
     document.dispatchEvent(new Event('visibilitychange'));
@@ -944,7 +934,7 @@ describe('watchLocalDbForExternalChanges on the fallback', () => {
     const { mod, session } = await openFallbackSession();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     session.syncFromStore.mockRejectedValue(new Error('store read failed'));
-    const onExternalChange = vi.fn();
+    const onExternalChange = vi.fn<(...args: never[]) => unknown>();
     mod.watchLocalDbForExternalChanges(onExternalChange);
 
     window.dispatchEvent(new StorageEvent('storage', { key: 'mangaverse.local-db.version' }));
@@ -966,7 +956,7 @@ describe('watchLocalDbForExternalChanges on the fallback', () => {
     session.syncFromStore.mockImplementation(async () => {
       await gate;
     });
-    const onExternalChange = vi.fn();
+    const onExternalChange = vi.fn<(...args: never[]) => unknown>();
     mod.watchLocalDbForExternalChanges(onExternalChange);
 
     window.dispatchEvent(new StorageEvent('storage', { key: 'mangaverse.local-db.version' }));
@@ -980,7 +970,7 @@ describe('watchLocalDbForExternalChanges on the fallback', () => {
 
   it('with no session open, a storage ping syncs nothing', async () => {
     const mod = await loadLocalDb();
-    const onExternalChange = vi.fn();
+    const onExternalChange = vi.fn<(...args: never[]) => unknown>();
     const stop = mod.watchLocalDbForExternalChanges(onExternalChange);
 
     window.dispatchEvent(new StorageEvent('storage', { key: 'mangaverse.local-db.version' }));
@@ -998,16 +988,16 @@ describe('flushLocalDb through the browser host', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const browserClient = {
       handle: {},
-      flush: vi.fn(async () => {
+      flush: vi.fn<() => Promise<unknown>>(async () => {
         throw new Error('worker died');
       }),
-      onExternalChange: vi.fn(() => () => undefined),
+      onExternalChange: vi.fn<() => unknown>(() => () => undefined),
       dispose: vi.fn<() => void>(),
-      onChange: vi.fn(() => () => undefined),
+      onChange: vi.fn<() => unknown>(() => () => undefined),
     };
     mocks.createBrowserHost.mockResolvedValue(browserClient);
     await mod.getLocalDb();
-    const handler = vi.fn();
+    const handler = vi.fn<(...args: never[]) => unknown>();
     mod.setPersistenceErrorHandler(handler);
 
     await mod.flushLocalDb();

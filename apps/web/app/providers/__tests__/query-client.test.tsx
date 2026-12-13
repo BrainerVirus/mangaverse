@@ -138,7 +138,7 @@ describe('mutation feedback', () => {
 
   it('a saving mutation failure ends the save as failed and reports with a working retry', async () => {
     let attempts = 0;
-    const mutationFn = vi.fn(async () => {
+    const mutationFn = vi.fn<() => Promise<unknown>>(async () => {
       attempts += 1;
       if (attempts === 1) throw new Error('save exploded');
       return 'recovered';
@@ -157,7 +157,7 @@ describe('mutation feedback', () => {
       ([, context]) => (context as { source?: string }).source === 'mutation save-title',
     );
     expect(failureCall).toBeDefined();
-    const onRetry = (failureCall?.[1] as { onRetry: () => void }).onRetry;
+    const onRetry = (failureCall![1] as { onRetry: () => void }).onRetry;
 
     onRetry();
     await vi.waitFor(() => expect(attempts).toBe(2));
@@ -181,7 +181,7 @@ describe('mutation feedback', () => {
   });
 
   it('the retry of a failed retry is swallowed instead of rejecting', async () => {
-    const mutationFn = vi.fn(async () => {
+    const mutationFn = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('always fails');
     });
     const mutation = queryClient.getMutationCache().build(queryClient, {

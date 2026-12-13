@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   getProviderBinding: vi.fn<(...args: never[]) => unknown>(),
   getBindingForChapterId: vi.fn<(...args: never[]) => unknown>(),
   listProviderBindings: vi.fn<() => unknown[]>(() => []),
-  readInstalledExtensions: vi.fn(async () => []),
+  readInstalledExtensions: vi.fn<() => Promise<unknown>>(async () => []),
   loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   applyExplicitContentGate: vi.fn<(...args: never[]) => unknown>(),
   recordProviderFailure: vi.fn<(...args: never[]) => Promise<void>>(),
@@ -96,12 +96,12 @@ function makeProvider(overrides: Record<string, unknown> = {}) {
         'metadata.relatedTitles': true,
       },
     },
-    search: vi.fn(async () => ({ items: [{ id: 's1' }, { id: 's2' }] })),
-    getDetails: vi.fn(async () => ({ title: 'Remote Title' })),
-    getChapters: vi.fn(async () => [{ providerChapterId: 'pch-1' }]),
-    getPages: vi.fn(async () => [{ index: 0 }]),
-    getRecommendations: vi.fn(async () => ({ items: [{ id: 'r1' }] })),
-    getRelatedTitles: vi.fn(async () => ({ items: [{ id: 'r2' }] })),
+    search: vi.fn<() => Promise<unknown>>(async () => ({ items: [{ id: 's1' }, { id: 's2' }] })),
+    getDetails: vi.fn<() => Promise<unknown>>(async () => ({ title: 'Remote Title' })),
+    getChapters: vi.fn<() => Promise<unknown>>(async () => [{ providerChapterId: 'pch-1' }]),
+    getPages: vi.fn<() => Promise<unknown>>(async () => [{ index: 0 }]),
+    getRecommendations: vi.fn<() => Promise<unknown>>(async () => ({ items: [{ id: 'r1' }] })),
+    getRelatedTitles: vi.fn<() => Promise<unknown>>(async () => ({ items: [{ id: 'r2' }] })),
     ...overrides,
   };
 }
@@ -109,18 +109,28 @@ function makeProvider(overrides: Record<string, unknown> = {}) {
 function makeBinding(overrides: Record<string, unknown> = {}) {
   return {
     providerId: 'fake',
-    parseAppMangaId: vi.fn((mangaId: string) => (mangaId === 'app-fake-1' ? 'remote-1' : null)),
-    parseAppChapterId: vi.fn((chapterId: string) => (chapterId === 'app-ch-1' ? 'pch-1' : null)),
-    toSearchIdentities: vi.fn((items: readonly { id: string }[]) =>
-      items.map((item) => ({ id: item.id })),
+    parseAppMangaId: vi.fn<(mangaId: string) => unknown>((mangaId: string) =>
+      mangaId === 'app-fake-1' ? 'remote-1' : null,
     ),
-    toMangaDetailData: vi.fn((providerMangaId: string, details: unknown, chapters: unknown) => ({
+    parseAppChapterId: vi.fn<(chapterId: string) => unknown>((chapterId: string) =>
+      chapterId === 'app-ch-1' ? 'pch-1' : null,
+    ),
+    toSearchIdentities: vi.fn<(items: readonly { id: string }[]) => unknown>(
+      (items: readonly { id: string }[]) => items.map((item) => ({ id: item.id })),
+    ),
+    toMangaDetailData: vi.fn<
+      (providerMangaId: string, details: unknown, chapters: unknown) => unknown
+    >((providerMangaId: string, details: unknown, chapters: unknown) => ({
       remoteId: providerMangaId,
       details,
       chapters,
     })),
-    toChapter: vi.fn((_providerMangaId: string, chapter: unknown) => chapter),
-    toChapterPages: vi.fn((_providerChapterId: string, pages: unknown) => pages),
+    toChapter: vi.fn<(_providerMangaId: string, chapter: unknown) => unknown>(
+      (_providerMangaId: string, chapter: unknown) => chapter,
+    ),
+    toChapterPages: vi.fn<(_providerChapterId: string, pages: unknown) => unknown>(
+      (_providerChapterId: string, pages: unknown) => pages,
+    ),
     ...overrides,
   };
 }
@@ -208,7 +218,7 @@ describe('fetchProviderSearchIdentities', () => {
 
   it('a search failure is recorded and normalized for the UI', async () => {
     const failure = new Error('upstream exploded');
-    provider.search = vi.fn(async () => {
+    provider.search = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -227,7 +237,7 @@ describe('fetchProviderSearchIdentities', () => {
     const controller = new AbortController();
     controller.abort();
     const failure = new Error('aborted boom');
-    provider.search = vi.fn(async () => {
+    provider.search = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -320,7 +330,7 @@ describe('fetchProviderMangaDetail', () => {
 
   it('a details failure is recorded with its operation and normalized', async () => {
     const failure = new Error('details exploded');
-    provider.getDetails = vi.fn(async () => {
+    provider.getDetails = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -340,7 +350,7 @@ describe('fetchProviderMangaDetail', () => {
 
   it('a chapters failure is recorded and keeps the fetched details from persisting', async () => {
     const failure = new Error('chapters exploded');
-    provider.getChapters = vi.fn(async () => {
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -374,7 +384,7 @@ describe('fetchProviderRelatedTitles gaps', () => {
   it('Given an aborted signal, Then the original provider error is rethrown', async () => {
     const controller = new AbortController();
     controller.abort();
-    provider.getRecommendations = vi.fn(async () => {
+    provider.getRecommendations = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('aborted boom');
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -404,13 +414,13 @@ describe('ensureProviderChaptersForMapping gaps', () => {
   });
 
   it('writes each mapped chapter with its optional fields only when present', async () => {
-    provider.getChapters = vi.fn(async () => [
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => [
       { providerChapterId: 'pch-1' },
       { providerChapterId: 'pch-2' },
     ]);
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
     binding.toChapter = vi
-      .fn()
+      .fn<(_providerMangaId: string, _chapter: unknown) => unknown>()
       .mockReturnValueOnce({
         id: 'ch-1',
         title: 'One',
@@ -446,9 +456,11 @@ describe('ensureProviderChaptersForMapping gaps', () => {
   });
 
   it('a failed chapter write surfaces as a normalized provider failure', async () => {
-    provider.getChapters = vi.fn(async () => [{ providerChapterId: 'pch-1' }]);
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => [
+      { providerChapterId: 'pch-1' },
+    ]);
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
-    binding.toChapter = vi.fn(() => ({ id: 'ch-1', title: 'One', index: 1 }));
+    binding.toChapter = vi.fn<() => unknown>(() => ({ id: 'ch-1', title: 'One', index: 1 }));
     mocks.upsertChapterWithPages.mockResolvedValue(
       err({ code: 'db.write', message: 'write exploded' }),
     );
@@ -462,7 +474,7 @@ describe('ensureProviderChaptersForMapping gaps', () => {
   it('an aborted chapters failure rethrows the original error', async () => {
     const controller = new AbortController();
     controller.abort();
-    provider.getChapters = vi.fn(async () => {
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('aborted chapters');
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -573,10 +585,10 @@ describe('ensureProviderChapterPages gaps', () => {
   it('loads pages through the provider and persists the mapped pages', async () => {
     const chapter = { id: CHAPTER_ID, mangaId: MANGA_ID, pages: [] };
     mocks.getChapter.mockResolvedValue(chapter);
-    provider.getPages = vi.fn(async () => [{ index: 0 }, { index: 1 }]);
+    provider.getPages = vi.fn<() => Promise<unknown>>(async () => [{ index: 0 }, { index: 1 }]);
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
     const mappedPages = [{ index: 0 }, { index: 1 }];
-    binding.toChapterPages = vi.fn(() => mappedPages);
+    binding.toChapterPages = vi.fn<() => unknown>(() => mappedPages);
 
     await ensureProviderChapterPages(db, CHAPTER_ID);
 
@@ -592,7 +604,7 @@ describe('ensureProviderChapterPages gaps', () => {
 
   it('a page load failure is recorded and normalized', async () => {
     const failure = new Error('pages exploded');
-    provider.getPages = vi.fn(async () => {
+    provider.getPages = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);

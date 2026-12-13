@@ -22,7 +22,7 @@ import { useLibraryList } from '../use-library-list.js';
 import { DEFAULT_LIBRARY_VIEW_STATE } from '../../view-state.js';
 
 const VIEW = DEFAULT_LIBRARY_VIEW_STATE;
-const subscribe = vi.fn(() => () => undefined) as never;
+const subscribe = vi.fn<() => unknown>(() => () => undefined) as never;
 const db = { id: 'fake-db' } as never;
 
 const ready = (data: unknown) => ({ data, status: 'ready', isLoadingError: false });
@@ -36,7 +36,7 @@ function makeCollections() {
     total: { id: 'total-collection' },
     categories: { id: 'categories-collection' },
     providers: { id: 'providers-collection' },
-    loadMore: vi.fn(async () => undefined),
+    loadMore: vi.fn<() => Promise<unknown>>(async () => undefined),
   };
 }
 
@@ -77,7 +77,7 @@ describe('useLibraryList without a database', () => {
     for (const call of mocks.useLiveQuery.mock.calls) {
       const builder = (call[0] as { query?: unknown }).query;
       expect(typeof builder).toBe('function');
-      const q = { from: vi.fn() };
+      const q = { from: vi.fn<(...args: never[]) => unknown>() };
       expect((builder as (arg: unknown) => unknown)(q)).toBeUndefined();
       expect(q.from).not.toHaveBeenCalled();
     }
@@ -99,8 +99,10 @@ describe('useLibraryList with collections', () => {
     ];
     mocks.useLiveQuery.mock.calls.forEach((call, index) => {
       const builder = (call[0] as { query: (q: never) => unknown }).query;
-      const orderBy = vi.fn((selector: unknown, direction: unknown) => ({ selector, direction }));
-      const from = vi.fn(() => ({ orderBy }));
+      const orderBy = vi.fn<(selector: unknown, direction: unknown) => unknown>(
+        (selector: unknown, direction: unknown) => ({ selector, direction }),
+      );
+      const from = vi.fn<() => unknown>(() => ({ orderBy }));
       const built = builder({ from } as never) as { selector: unknown; direction: string };
       expect(from).toHaveBeenCalledWith({ row: expected[index] });
       expect(orderBy).toHaveBeenCalledTimes(1);

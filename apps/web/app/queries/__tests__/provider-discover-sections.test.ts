@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../lib/provider-registry.js', () => ({
   listProviderBindings: () => mocks.bindings,
   resolveInstalledProvider: mocks.resolveInstalledProvider,
-  readInstalledExtensions: vi.fn(async () => []),
+  readInstalledExtensions: vi.fn<() => Promise<unknown>>(async () => []),
   resolveInstalledProviderFrom: () => null,
 }));
 
@@ -54,7 +54,7 @@ function makeBinding(overrides: Record<string, unknown> = {}) {
 function makeProvider(overrides: Record<string, unknown> = {}) {
   return {
     manifest: { id: 'fake', name: 'Fake', capabilities: { 'discovery.latest': true } },
-    browseLatest: vi.fn(async () => ({
+    browseLatest: vi.fn<() => Promise<unknown>>(async () => ({
       items: Array.from({ length: 30 }, (_, index) => ({ id: `item-${index}` })),
       hasMore: true,
     })),
@@ -142,7 +142,7 @@ describe('fetchProviderSectionPage', () => {
   });
 
   it('a zero limit still pages from one and slices to nothing', async () => {
-    provider.browseLatest = vi.fn(async () => ({ items: [{ id: 'x' }] }));
+    provider.browseLatest = vi.fn<() => Promise<unknown>>(async () => ({ items: [{ id: 'x' }] }));
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
 
     const page = await fetchProviderSectionPage(db, binding, 'latest', 0, 0);
@@ -153,7 +153,7 @@ describe('fetchProviderSectionPage', () => {
 
   it('a browse failure is recorded and normalized, with the signal when one was given', async () => {
     const failure = new Error('discover exploded');
-    provider.browseLatest = vi.fn(async () => {
+    provider.browseLatest = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -172,7 +172,7 @@ describe('fetchProviderSectionPage', () => {
 
   it('a browse failure without a signal records no signal key', async () => {
     const failure = new Error('discover exploded');
-    provider.browseLatest = vi.fn(async () => {
+    provider.browseLatest = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -222,7 +222,10 @@ describe('fetchProviderSectionPreview', () => {
   });
 
   it('an empty browse result reports the empty status', async () => {
-    provider.browseLatest = vi.fn(async () => ({ items: [], hasMore: false }));
+    provider.browseLatest = vi.fn<() => Promise<unknown>>(async () => ({
+      items: [],
+      hasMore: false,
+    }));
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
 
     const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
@@ -241,7 +244,7 @@ describe('fetchProviderSectionPreview', () => {
 
   it('a preview browse failure is recorded and normalized', async () => {
     const failure = new Error('preview exploded');
-    provider.browseLatest = vi.fn(async () => {
+    provider.browseLatest = vi.fn<() => Promise<unknown>>(async () => {
       throw failure;
     });
     mocks.resolveInstalledProvider.mockResolvedValue(provider);

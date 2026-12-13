@@ -107,7 +107,7 @@ describe('formatDiagnosticsReport', () => {
       runtime: 'web' as const,
       capabilities: detectWebCapabilities(),
       platformSnapshot: { platform: 'agent', screen: { width: 800, height: 600 } } as never,
-      storageEstimate: { quota: undefined, usage: 2048, persisted: true },
+      storageEstimate: { usage: 2048, persisted: true },
       localService: { running: true, host: '127.0.0.1', port: 8787 } as never,
       localData: null,
       localDatabaseReady: true,

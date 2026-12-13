@@ -63,11 +63,11 @@ function makeEngine(): FakeEngine {
   const fake: FakeEngine = {
     snapshot: { revision: 0, active: null },
     listeners,
-    subscribe: vi.fn((listener: () => void) => {
+    subscribe: vi.fn<(listener: () => void) => unknown>((listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     }) as never,
-    getSnapshot: vi.fn(() => fake.snapshot) as never,
+    getSnapshot: vi.fn<() => unknown>(() => fake.snapshot) as never,
     emit(active: unknown) {
       fake.snapshot = { revision: fake.snapshot.revision + 1, active };
       for (const listener of [...listeners]) listener();
@@ -77,11 +77,11 @@ function makeEngine(): FakeEngine {
   fake.engine = {
     subscribe: fake.subscribe,
     getSnapshot: fake.getSnapshot,
-    start: vi.fn(),
-    enqueue: vi.fn(async () => undefined),
-    cancel: vi.fn(async () => undefined),
-    retry: vi.fn(async () => undefined),
-    remove: vi.fn(async () => ({ removedPages: 0, removedBytes: 0 })),
+    start: vi.fn<(...args: never[]) => unknown>(),
+    enqueue: vi.fn<() => Promise<unknown>>(async () => undefined),
+    cancel: vi.fn<() => Promise<unknown>>(async () => undefined),
+    retry: vi.fn<() => Promise<unknown>>(async () => undefined),
+    remove: vi.fn<() => Promise<unknown>>(async () => ({ removedPages: 0, removedBytes: 0 })),
   };
   return fake;
 }
