@@ -20,6 +20,7 @@ describe('web security headers (SEC-WEB-1)', () => {
     const headers = buildSecurityHeaders('http');
 
     expect(headers).toEqual({
+      'Content-Security-Policy-Report-Only': "require-trusted-types-for 'script'",
       'Content-Security-Policy': expect.stringContaining("default-src 'self'"),
       'X-Frame-Options': 'DENY',
       'X-Content-Type-Options': 'nosniff',
