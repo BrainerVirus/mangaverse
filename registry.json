@@ -1250,6 +1250,90 @@
         "licensePath": "License.md",
         "provenance": "local"
       }
+    },
+    {
+      "name": "kbd",
+      "title": "Kbd",
+      "description": "Key or shortcut hint, platform-aware (⌘ on Apple, Ctrl elsewhere).",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/kbd.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "01590ba6",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/ui/kbd.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/kbd.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "menu",
+      "title": "Menu",
+      "description": "Action menu from a button or a context area, with checkbox, radio and shortcut items.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/menu.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "dependencies": [
+        "lucide-react",
+        "@ui-sdk/react"
+      ],
+      "registryDependencies": [
+        "kbd"
+      ],
+      "meta": {
+        "version": "01590ba6",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/ui/menu.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/dropdown-menu.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "action-menu",
+      "title": "Action Menu",
+      "description": "One action list: a Menu on a fine pointer, a bottom Sheet of 56px rows on a coarse pointer or below 600px.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/action-menu.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "registryDependencies": [
+        "menu",
+        "sheet",
+        "separator",
+        "divided-list"
+      ],
+      "meta": {
+        "version": "01590ba6",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
     }
   ]
 }
