@@ -491,7 +491,12 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       });
     }
     const page = await context.newPage();
-    return { browser, page };
+    // The restored settings view can paint before the boot refresh finishes.
+    // Keep the context alive while its broker route reads headers and cookies.
+    const close = async () => {
+      await context.unrouteAll({ behavior: 'wait' }).finally(() => browser.close());
+    };
+    return { close, page };
   }
 
   /** Covers and images load; every MangaDex API request is refused direct (403). */
@@ -532,7 +537,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       const refreshes = await fakeSupabase(page);
       const gateway = await stubGateway(page);
@@ -566,7 +571,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       expect(refreshes).toEqual(['e2e-refresh']);
       expect(gateway.some((call) => call.target?.includes('title=kuro'))).toBe(true);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -574,7 +579,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       const refreshes = await fakeSupabase(page, true);
       const gateway = await stubGateway(page);
@@ -620,7 +625,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       });
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -635,7 +640,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       const refreshes = await fakeSupabase(page);
       const gateway = await stubGateway(page);
@@ -685,7 +690,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -699,7 +704,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       // The sign-in refresh and the setup pass's refresh both answer an expired
       // token, so the gateway still owes the next refresh after setup finishes.
@@ -742,7 +747,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
         refused.every((call) => /^Bearer e2e-access-[34]$/.test(call.authorization ?? '')),
       ).toBe(true);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 
@@ -750,7 +755,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     playwright,
     baseURL,
   }) => {
-    const { browser, page } = await webkitPhone(playwright, baseURL);
+    const { close, page } = await webkitPhone(playwright, baseURL);
     try {
       await fakeSupabase(page);
       const gateway = await stubGateway(page);
@@ -770,7 +775,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await page.waitForTimeout(2_000);
       expect(gateway).toHaveLength(0);
     } finally {
-      await browser.close();
+      await close();
     }
   });
 });

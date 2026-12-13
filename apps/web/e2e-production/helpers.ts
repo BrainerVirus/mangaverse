@@ -453,11 +453,20 @@ const routedContexts = new WeakSet<BrowserContext>();
 
 /** Real broker, synthetic upstream. Manually launched contexts need this too. */
 export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof fetch) {
+  // A manual context can start closing between protocol reads. Drop only
+  // those teardown failures; live header/cookie errors must fail the test.
+  const onReadError = (error: unknown) => {
+    if (!context.isClosed()) throw error;
+    return undefined;
+  };
   await context.route('**/api/auth/*', async (route) => {
+    if (context.isClosed()) return;
     const original = route.request();
+    const requestHeaders = await original.allHeaders().catch(onReadError);
+    if (!requestHeaders || context.isClosed()) return;
     const request = new Request(original.url(), {
       method: original.method(),
-      headers: await original.allHeaders(),
+      headers: requestHeaders,
       body: original.postData(),
     });
     const url = new URL(request.url);
@@ -472,7 +481,9 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
       request.headers.get('sec-fetch-mode') === 'same-origin';
     if (webkitLoopback) {
       // WebKit's intercepted request also omits Cookie from allHeaders().
-      const cookies = (await context.cookies(request.url))
+      const stored = await context.cookies(request.url).catch(onReadError);
+      if (!stored || context.isClosed()) return;
+      const cookies = stored
         .filter(({ name }) => name.startsWith('test-mv-'))
         .map(({ name, value }) => `${name.replace(/^test-mv-/, '__Host-mv-')}=${value}`);
       if (cookies.length) request.headers.set('cookie', cookies.join('; '));
