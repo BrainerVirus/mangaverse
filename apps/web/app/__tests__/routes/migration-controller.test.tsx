@@ -32,6 +32,7 @@ vi.mock('@app/db', () => ({
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => ({ id: 'fake-db' }),
   useLocalDbStatus: () => 'ready',
+  useLocalDbRetry: () => vi.fn<() => void>(),
 }));
 
 import { useMigrationController } from '../../queries/use-migration-controller.js';

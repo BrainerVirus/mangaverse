@@ -20,7 +20,7 @@ import { loadDesktopDns, settingsQueryKeys } from '@/features/settings';
 import { themeQueryKeys } from '@/features/theme';
 
 import { failureMessage } from '../lib/app-feedback.js';
-import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/backup')({
   component: BackupRoute,
@@ -30,6 +30,7 @@ function BackupRoute() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const retryLocalDb = useLocalDbRetry();
   const [lastExport, setLastExport] = useState<BackupDocumentV1 | null>(null);
   const [pendingDocument, setPendingDocument] = useState<unknown>(null);
   const [preview, setPreview] = useState<RestorePreviewReport | null>(null);
@@ -116,6 +117,9 @@ function BackupRoute() {
     <BackupPage
       isLoading={dbStatus === 'loading'}
       isError={dbStatus === 'error'}
+      onRetryLoad={() => {
+        if (dbStatus === 'error') retryLocalDb();
+      }}
       isExporting={exportMutation.isPending}
       isRestoring={restoreMutation.isPending || previewMutation.isPending}
       lastExport={lastExport}

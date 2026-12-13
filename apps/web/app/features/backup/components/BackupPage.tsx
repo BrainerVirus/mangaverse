@@ -29,6 +29,7 @@ import { formatBackupTimestamp } from '../format-timestamp.js';
 export interface BackupPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly onRetryLoad?: () => void;
   readonly isExporting?: boolean;
   readonly isRestoring?: boolean;
   readonly lastExport?: BackupDocumentV1 | null;
@@ -184,9 +185,24 @@ const BACKUP_HEADER = {
     'Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data.',
 } as const;
 
+function BackupLoadError({ onRetry }: { onRetry: (() => void) | undefined }) {
+  return (
+    <PageContainer variant="read">
+      <section aria-label="Backup and restore">
+        <ErrorState
+          title="Could not load backup tools"
+          message="Local database is unavailable. Try reloading the page."
+          {...(onRetry !== undefined ? { onRetry } : {})}
+        />
+      </section>
+    </PageContainer>
+  );
+}
+
 export function BackupPage({
   isLoading,
   isError,
+  onRetryLoad,
   isExporting = false,
   isRestoring = false,
   lastExport = null,
@@ -221,16 +237,7 @@ export function BackupPage({
   }
 
   if (isError) {
-    return (
-      <PageContainer variant="read">
-        <section aria-label="Backup and restore">
-          <ErrorState
-            title="Could not load backup tools"
-            message="Local database is unavailable. Try reloading the page."
-          />
-        </section>
-      </PageContainer>
-    );
+    return <BackupLoadError onRetry={onRetryLoad} />;
   }
 
   return (
