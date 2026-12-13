@@ -60,20 +60,28 @@ describe('Switch', () => {
     const control = screen.getByRole('switch', { name: 'Motion' });
     expect(control).toHaveClass('group');
     const thumb = control.querySelector('[data-slot="switch-thumb"]');
-    // 20px thumb x .9 = 18px: the 2px squash, a transform, so the track never reflows.
+    // 20px thumb x .9 = 18px: the 2px squash, a transform, so the track never reflows. The
+    // press is ONE condition on the ONE group (the track): active and not disabled in any form.
+    const pressed = 'group-[:active:not(:disabled,[aria-disabled=true],[data-disabled])]';
     expect(thumb).toHaveClass(
       'transition-transform',
       'duration-micro',
       'ease-ink-out',
-      'group-enabled:group-active:scale-x-90',
-      'group-enabled:group-active:duration-press',
-      'group-enabled:group-active:ease-linear',
+      `motion-safe:${pressed}:scale-x-90`,
+      `motion-safe:${pressed}:duration-press`,
+      `motion-safe:${pressed}:ease-linear`,
     );
-    // Reduced motion: the thumb lands at once and does not squash.
-    expect(thumb).toHaveClass(
-      'motion-reduce:transition-none',
-      'motion-reduce:group-active:scale-x-100',
-    );
+    // Regression guard: two stacked group variants (`group-enabled:group-active:`) compile to
+    // two nested `.group` ancestors, which the switch (one group) never has.
+    const classes = thumb?.className.split(/\s+/) ?? [];
+    for (const name of classes) {
+      expect(name.match(/(?:^|:)group-/g)?.length ?? 0, name).toBeLessThanOrEqual(1);
+    }
+    // Reduced motion (OS or in-app): the squash is behind `motion-safe:` and the slide snaps.
+    expect(thumb).toHaveClass('motion-reduce:transition-none');
+    expect(classes.filter((name) => name.includes('scale-x-90'))).toEqual([
+      `motion-safe:${pressed}:scale-x-90`,
+    ]);
   });
 
   it('flips the checked state once per click and ignores clicks while disabled', () => {

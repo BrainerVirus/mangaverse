@@ -47,10 +47,13 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     // (20 + 2 * 12). The base layer's coarse floor skips `[role="switch"]`, so the drawn track
     // keeps its size. A fine pointer has no layer.
     // m1: pressing squashes the thumb 2px wide (`scale-x-90` of 20px) in `press` linear time and
-    // releases over `micro` on `ease-ink-out`; the slide uses the same release curve. Reduced
-    // motion keeps the end state and drops the squash. The shadow step swaps instantly.
+    // releases over `micro` on `ease-ink-out`; the slide uses the same release curve. The press
+    // is one condition on the one `group` (the track): `:active` and not disabled, natively,
+    // by `aria-disabled` or by the SDK's `data-disabled`. Stacking `group-enabled:group-active:`
+    // instead compiles to two nested `.group` ancestors and never matches. `motion-safe:` keeps
+    // the squash out of reduced motion (OS or in-app); the shadow step swaps instantly.
     const thumbClassName = cn(
-      'pointer-events-none block size-5 rounded-full border border-edge ring-0 transition-transform duration-micro ease-ink-out group-enabled:group-active:scale-x-90 group-enabled:group-active:duration-press group-enabled:group-active:ease-linear motion-reduce:transition-none motion-reduce:group-active:scale-x-100',
+      'pointer-events-none block size-5 rounded-full border border-edge ring-0 transition-transform duration-micro ease-ink-out motion-safe:group-[:active:not(:disabled,[aria-disabled=true],[data-disabled])]:scale-x-90 motion-safe:group-[:active:not(:disabled,[aria-disabled=true],[data-disabled])]:duration-press motion-safe:group-[:active:not(:disabled,[aria-disabled=true],[data-disabled])]:ease-linear motion-reduce:transition-none',
       checked ? 'translate-x-5 bg-primary-foreground' : 'translate-x-0 bg-surface shadow-sm',
     );
 
