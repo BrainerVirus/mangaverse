@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 import type { BackupDocumentV1 } from '@app/shared';
 import {
@@ -297,7 +297,12 @@ export function BackupPage({
     (_previous: File[], next: File[]) => next,
     [] as File[],
   );
+  // Generation guard for the async file read: removing or replacing the file
+  // (or clearing the preview) while `text()` is in flight must not let the
+  // stale bytes preview a file the user already dropped.
+  const readGenerationRef = useRef(0);
   const clearPreview = () => {
+    readGenerationRef.current += 1;
     setChosenFiles([]);
     onClearPreview();
   };
@@ -380,13 +385,16 @@ export function BackupPage({
               value={chosenFiles}
               disabled={isRestoring}
               onValueChange={(files) => {
+                const generation = ++readGenerationRef.current;
                 setChosenFiles(files);
                 const first = files[0];
                 if (first === undefined) {
                   onClearPreview();
                   return;
                 }
-                void first.text().then(onSelectFile);
+                void first.text().then((content) => {
+                  if (readGenerationRef.current === generation) onSelectFile(content);
+                });
               }}
             />
             {preview !== null ? (
