@@ -155,7 +155,8 @@
         }
       ],
       "registryDependencies": [
-        "glass-surface"
+        "glass-surface",
+        "button"
       ],
       "meta": {
         "version": "19b0f9f5",
@@ -172,7 +173,8 @@
         "provenance": "shadcn"
       },
       "dependencies": [
-        "@ui-sdk/react"
+        "@ui-sdk/react",
+        "lucide-react"
       ]
     },
     {
@@ -1549,6 +1551,33 @@
           "licensePath": "registry/licenses/shadcn-ui.txt"
         },
         "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "action-bar",
+      "title": "Action Bar",
+      "description": "Floating or docked glass bar of toolbar groups for selection and sticky actions.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/action-bar.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "@ui-sdk/react",
+        "@gsap/react"
+      ],
+      "registryDependencies": [
+        "glass-surface",
+        "button"
+      ],
+      "meta": {
+        "version": "c0b465fc",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/c0b465fc/packages/design-system/src/components/action-bar.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
       }
     }
   ]

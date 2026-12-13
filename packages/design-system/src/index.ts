@@ -21,10 +21,12 @@ export {
   DialogTrigger,
   DialogContent,
   DialogHeader,
+  DialogBody,
   DialogFooter,
   DialogTitle,
   DialogDescription,
 } from './components/ui/dialog.js';
+export type { DialogPresentation, DialogSize } from './components/ui/dialog.js';
 export {
   Sheet,
   SheetContent,
@@ -95,6 +97,13 @@ export type { PanelSketchProps } from './components/panel-sketch.js';
 
 export { GlassSurface, useGlassLevel } from './components/glass-surface.js';
 export type { GlassSurfaceProps } from './components/glass-surface.js';
+export {
+  ActionBar,
+  ActionBarGroup,
+  ActionBarButton,
+  ActionBarCount,
+} from './components/action-bar.js';
+export type { ActionBarPlacement, ActionBarProps } from './components/action-bar.js';
 export {
   glassLevels,
   glassElevations,
