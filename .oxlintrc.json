@@ -382,7 +382,9 @@
       "files": [
         "**/apps/web/app/features/library/components/VirtualLibraryGrid.tsx",
         "**/apps/web/app/features/library/components/MangaChapterList.tsx",
-        "**/apps/web/app/features/search/components/VirtualSearchGrid.tsx"
+        "**/apps/web/app/features/search/components/VirtualSearchGrid.tsx",
+        // The useRovingGrid story's 500-item virtualized fixture, windowed the same way.
+        "**/packages/design-system/stories/roving-grid.stories.tsx"
       ],
       "rules": {
         "shadcn/no-inline-styles": [

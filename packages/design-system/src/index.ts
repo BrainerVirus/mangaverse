@@ -3,6 +3,8 @@ export { cn } from './lib/cn.js';
 export { useStateReducer } from './hooks/use-state-reducer.js';
 export { useFocusTrap } from './hooks/use-focus-trap.js';
 export type { FocusTrapOptions } from './hooks/use-focus-trap.js';
+export { useRovingGrid, nextGridIndex } from './hooks/use-roving-grid.js';
+export type { RovingGrid, RovingGridOptions } from './hooks/use-roving-grid.js';
 
 export { Button } from './components/ui/button.js';
 export { buttonVariants, buttonSizes } from './components/ui/button-variants.js';
@@ -191,3 +193,19 @@ export {
   MenuShortcut,
 } from './components/ui/menu.js';
 export { ActionMenu, type ActionMenuEntry } from './components/action-menu.js';
+export {
+  Combobox,
+  ComboboxChips,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  type ComboboxOption,
+} from './components/ui/combobox.js';
+export {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from './components/ui/popover.js';

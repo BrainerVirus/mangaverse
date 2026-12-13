@@ -176,6 +176,47 @@
       ]
     },
     {
+      "name": "control-classes",
+      "title": "Control classes",
+      "description": "Shared class vocabularies: the text field box and the popup presence.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/control-classes.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "48c60785",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/48c60785/packages/design-system/src/components/ui/control-classes.ts",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
+      "name": "sdk-parts",
+      "title": "SDK part adapters",
+      "description": "definedProps and asChild rendering for UI SDK parts.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/sdk-parts.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "dependencies": [
+        "@ui-sdk/react"
+      ],
+      "meta": {
+        "version": "48c60785",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/48c60785/packages/design-system/src/components/ui/sdk-parts.ts",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
       "name": "input",
       "title": "Input",
       "description": "Single-line text field on the control scale.",
@@ -202,6 +243,9 @@
       },
       "dependencies": [
         "@ui-sdk/react"
+      ],
+      "registryDependencies": [
+        "control-classes"
       ]
     },
     {
@@ -1297,7 +1341,9 @@
         "@ui-sdk/react"
       ],
       "registryDependencies": [
-        "kbd"
+        "kbd",
+        "control-classes",
+        "sdk-parts"
       ],
       "meta": {
         "version": "01590ba6",
@@ -1435,6 +1481,74 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
+      }
+    },
+    {
+      "name": "combobox",
+      "title": "Combobox",
+      "description": "Typeahead over a provided option list, single or multiple with chips, with unknown-value refusal for a FieldError.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/combobox.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "dependencies": [
+        "lucide-react",
+        "@ui-sdk/react"
+      ],
+      "registryDependencies": [
+        "control-classes",
+        "sdk-parts"
+      ],
+      "meta": {
+        "version": "48c60785",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/48c60785/packages/design-system/src/components/ui/combobox.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/combobox.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
+      }
+    },
+    {
+      "name": "popover",
+      "title": "Popover",
+      "description": "Non-modal dialog beside its trigger on the thick glass tier, solid inside other glass; focus in and back.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/popover.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "dependencies": [
+        "@ui-sdk/react"
+      ],
+      "registryDependencies": [
+        "control-classes",
+        "sdk-parts",
+        "glass-surface"
+      ],
+      "meta": {
+        "version": "48c60785",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/48c60785/packages/design-system/src/components/ui/popover.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "upstream": {
+          "name": "shadcn/ui",
+          "source": "https://ui.shadcn.com/r/styles/base-nova/popover.json",
+          "version": "4.22.0",
+          "license": "MIT",
+          "licensePath": "registry/licenses/shadcn-ui.txt"
+        },
+        "provenance": "shadcn"
       }
     }
   ]
