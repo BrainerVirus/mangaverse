@@ -139,18 +139,40 @@ async function addOneTitle(page: Page): Promise<void> {
   await waitForPingQuiet(page);
 }
 
-async function signIn(page: Page): Promise<void> {
+async function openPreview(page: Page) {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
+  return preview;
+}
+
+async function signIn(page: Page): Promise<void> {
+  const preview = await openPreview(page);
   await expect(preview.getByText('Titles')).toBeVisible();
   await expect(preview.getByText('Library entries')).toBeVisible();
   await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
+
+test('Given a verified preview, When reloaded without consent, Then startup clears the cookie and stays signed out', async ({
+  page,
+}) => {
+  const upstream = await fakeSupabase(page);
+  await page.goto('/?signIn=true');
+  await openPreview(page);
+  const cookies = async () =>
+    (await page.context().cookies()).filter((cookie) => cookie.name.startsWith('__Host-mv-'));
+  expect(await cookies()).toHaveLength(1);
+  const logout = page.waitForResponse('**/api/auth/logout');
+  await page.reload();
+  expect(await (await logout).json()).toMatchObject({ ok: true });
+  await expect.poll(cookies).toHaveLength(0);
+  await expect(page.getByLabel('Email')).toBeVisible();
+  expect(upstream.requests).not.toContain('POST /rest/v1/rpc/push');
+});
 
 test('Given a signed-out device, When the invite is accepted from the landing and uploaded, Then Settings shows the synced account and a later sign-in keeps the library', async ({
   page,

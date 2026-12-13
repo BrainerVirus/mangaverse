@@ -9,6 +9,7 @@ const unavailable: AuthFailure = {
 const expired: AuthFailure = { ok: false, code: 'session-expired', message: 'Sign in again.' };
 const signed = z.object({
   ok: z.literal(true),
+  confirmation: z.uuid().optional(),
   value: z.object({
     session: z.object({
       slot: z.uuid(),
@@ -62,7 +63,7 @@ async function state(next?: State): Promise<State> {
 async function post(
   path: string,
   slot: string,
-  input?: { email: string; code: string },
+  input?: { email: string; code: string } | { confirmation: string },
 ): Promise<unknown> {
   return fetch(`/api/auth/${path}`, {
     method: 'POST',
@@ -112,10 +113,12 @@ async function exclusive<T>(run: () => Promise<T>): Promise<T> {
 export function browserAuthStore(persist = state, send = post, lock = exclusive): AuthSessionStore {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('mv-auth');
   const invalidated = new Set<string>();
-  let preview: { slot: string; previous: string | null } | undefined;
+  let preview: { slot: string; previous: string | null; confirmation: string } | undefined;
   if (channel)
     channel.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (typeof data === 'string') invalidated.add(data);
+      if (typeof data !== 'string') return;
+      invalidated.add(data);
+      if (preview?.slot === data) preview = undefined;
     };
   async function drain(): Promise<boolean> {
     const current = await persist();
@@ -144,16 +147,30 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
     invalidated.add(slot);
     channel?.postMessage(slot);
   }
+  // The preview dialog and confirmation nonce die with their host. A new
+  // host must retire, never restore, that slot even if SQLite has no account.
+  // Queue before network I/O; only the broker can expire an HttpOnly cookie.
+  let restored = false;
+  async function restore() {
+    if (restored) return;
+    const current = await persist();
+    if (current.preview) await retirePreview(current, current.preview);
+    restored = true;
+  }
+  void lock(async () => {
+    await restore();
+    await drain();
+  }).catch(() => false);
   if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
     self.addEventListener('online', () => {
       void lock(drain).catch(() => false);
     });
-    void lock(drain).catch(() => false);
   }
   async function exchange(
     slot: string,
     input?: { email: string; code: string },
   ): Promise<AuthFailure | { ok: true; value: SignedInAuth }> {
+    await restore();
     if (input) {
       const current = await persist();
       if (current.preview) await retirePreview(current, current.preview);
@@ -166,14 +183,19 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
     if (input) await persist({ ...current, preview: slot });
     const result = await send(input ? 'verify' : 'refresh', slot, input);
     const parsed = signed.safeParse(result);
-    if (!parsed.success || parsed.data.value.session.slot !== slot) {
+    if (
+      !parsed.success ||
+      parsed.data.value.session.slot !== slot ||
+      (input && !parsed.data.confirmation)
+    ) {
       if (input) {
         await retirePreview(await persist(), slot);
         await drain();
       }
       return failure.safeParse(result).data ?? unavailable;
     }
-    if (input) preview = { slot, previous: current.active };
+    if (input && parsed.data.confirmation)
+      preview = { slot, previous: current.active, confirmation: parsed.data.confirmation };
     return {
       ok: true,
       value: {
@@ -192,6 +214,7 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
     valid: (slot) => !invalidated.has(slot),
     read: async (_, slot) =>
       lock(async () => {
+        await restore();
         const current = await persist();
         if (current.pending.length) await drain();
         return current.active === slot ? slot : null;
@@ -207,6 +230,12 @@ export function browserAuthStore(persist = state, send = post, lock = exclusive)
           invalidated.has(slot)
         )
           return false;
+        const answer = await send('confirm', slot, { confirmation: preview.confirmation });
+        if (!z.object({ ok: z.literal(true) }).safeParse(answer).success) {
+          await retirePreview(current, slot);
+          await drain();
+          return false;
+        }
         await persist({
           active: slot,
           pending: current.active

@@ -11,9 +11,15 @@ const mutation = z.strictObject({
   slot: z.uuid(),
   email: z.string().max(512).optional(),
   code: z.string().max(64).optional(),
+  confirmation: z.uuid().optional(),
 });
 const attributes = '; Path=/; HttpOnly; Secure; SameSite=Strict';
 const denied = { ok: false, code: 'session-expired', message: 'Sign in again.' };
+
+async function commitment(nonce: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 /** Only the configured project's auth endpoint ever sees refresh material.
  * A sequence in the cookie name makes late rotations harmless; a new OTP
@@ -46,19 +52,25 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
     for (const [seq] of cookies)
       headers.append('Set-Cookie', `${prefix}${seq}=${attributes}; Max-Age=0`);
   };
-  const rotate = (session: SyncAuthSession) => {
+  // ':' is always escaped in the opaque token. Only unmarked (including
+  // legacy confirmed) cookies can refresh. A failed revoke is logout-only.
+  const value = cookies[0]?.[1] ?? '';
+  const marker = /^(?:preview:[a-f0-9]{64}|retired):/.exec(value)?.[0] ?? '';
+  const token = value.slice(marker.length);
+  const rotate = (refreshToken: string, status = marker) => {
     clear();
     const seq = Number(cookies[0]?.[0] ?? 0) + 1;
     headers.append(
       'Set-Cookie',
-      `${prefix}${seq}=${encodeURIComponent(session.refreshToken)}${attributes}; Max-Age=2592000`,
+      `${prefix}${seq}=${status}${encodeURIComponent(refreshToken)}${attributes}; Max-Age=2592000`,
     );
   };
-  const issue = (session: SyncAuthSession, generation: number) => {
-    rotate(session);
+  const issue = async (session: SyncAuthSession, generation: number, confirmation?: string) => {
+    rotate(session.refreshToken, confirmation ? `preview:${await commitment(confirmation)}:` : '');
     const { accessToken, userId, expiresAt } = session;
     return reply({
       ok: true,
+      confirmation,
       value: {
         session: { slot, accessToken, userId, email: session.email, expiresAt },
         generation,
@@ -67,12 +79,20 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
   };
   if (url.pathname === '/api/auth/verify' && email && code && !cookies.length) {
     const signed = await verifySignInCode(config, { email, code });
-    return signed.ok ? issue(signed.value.session, signed.value.generation) : reply(signed);
+    return signed.ok
+      ? issue(signed.value.session, signed.value.generation, crypto.randomUUID())
+      : reply(signed);
+  }
+  if (url.pathname === '/api/auth/confirm') {
+    const { confirmation } = parsed.data;
+    if (!token || !confirmation || marker !== `preview:${await commitment(confirmation)}:`)
+      return reply(denied);
+    rotate(decodeURIComponent(token), '');
+    return reply({ ok: true });
   }
   const logout = url.pathname === '/api/auth/logout';
   if (!logout && url.pathname !== '/api/auth/refresh') return reply(null, 404);
-  const token = cookies[0]?.[1];
-  if (!token) return reply(denied);
+  if (!token || (marker && !logout)) return reply(denied);
   const fresh = await refreshAuthSession(config, {
     userId: '',
     email: '',
@@ -94,7 +114,7 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
       headers: { apikey: config.anonKey, Authorization: `Bearer ${fresh.value.accessToken}` },
     }).catch(() => null);
     if (!response?.ok) {
-      rotate(fresh.value);
+      rotate(fresh.value.refreshToken, 'retired:');
       return reply(null, 503);
     }
     clear();
@@ -102,7 +122,7 @@ export async function broker(request: Request, config: SupabaseAuthConfig): Prom
   }
   const generation = await readAccountGeneration(config, fresh.value.accessToken);
   if (generation === undefined) {
-    rotate(fresh.value);
+    rotate(fresh.value.refreshToken);
     return reply(null, 503);
   }
   return issue(fresh.value, generation);

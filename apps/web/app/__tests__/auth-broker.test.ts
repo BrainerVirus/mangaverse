@@ -7,9 +7,9 @@ import worker from '../../server/pages-worker.js';
 const origin = 'https://reader.test';
 const slot = crypto.randomUUID();
 const subject = 'invite';
-function previewHarness() {
+function previewHarness(active: string | null = slot) {
   type State = { active: string | null; pending: string[]; preview?: string };
-  let state: State = { active: slot, pending: [] };
+  let state: State = { active, pending: [] };
   const persist = async (next?: State) => {
     state = next ?? state;
     return state;
@@ -18,8 +18,13 @@ function previewHarness() {
   const revoked = new Set<string>();
   const calls: string[] = [];
   let online = true;
+  let logoutAvailable = true;
   let serial = 0;
-  const send = async (path: string, id: string, input?: { email: string; code: string }) => {
+  const send = async (
+    path: string,
+    id: string,
+    input?: { email: string; code: string } | { confirmation: string },
+  ) => {
     calls.push(path);
     if (!online) return null;
     const response = await broker(
@@ -39,6 +44,7 @@ function previewHarness() {
         fetchImpl: async (url, init) => {
           if (String(url).includes('accounts')) return Response.json([{ generation: 1 }]);
           if (String(url).includes('logout')) {
+            if (!logoutAvailable) return Response.json({}, { status: 503 });
             revoked.add(new Headers(init?.headers).get('Authorization') ?? '');
             return Response.json({});
           }
@@ -60,9 +66,15 @@ function previewHarness() {
       if (value) cookies.set(name!, value);
       else cookies.delete(name!);
     }
-    return response.json();
+    return response.ok ? response.json() : null;
   };
-  const open = () => browserAuthStore(persist, send, async (run) => run());
+  let tail = Promise.resolve();
+  const open = () =>
+    browserAuthStore(persist, send, (run) => {
+      const value = tail.then(run);
+      tail = value.then(() => undefined);
+      return value;
+    });
   const store = open();
   async function verify() {
     const result = await store.verify?.({ email: 'a@test', code: '123456' });
@@ -77,12 +89,97 @@ function previewHarness() {
     calls,
     send,
     open,
+    settled: () => tail,
     persist,
+    setLogoutAvailable: (value: boolean) => {
+      logoutAvailable = value;
+    },
     setOnline: (value: boolean) => {
       online = value;
     },
   };
 }
+
+it('startup alone revokes an abandoned preview without synthesizing an account', async () => {
+  const h = previewHarness(null);
+  const id = await h.verify();
+  expect(h.cookies.size).toBe(1);
+  const restarted = h.open();
+  await h.settled();
+  expect(h.calls).toEqual(['verify', 'logout']);
+  expect(h.cookies.size).toBe(0);
+  expect(h.revoked.has('Bearer session-1')).toBe(true);
+  expect(await h.persist()).toEqual({ active: null, pending: [] });
+  expect(await restarted.read(subject, id)).toBeNull();
+  expect(await h.store.save(subject, id, '')).toBe(false);
+  expect(await h.send('refresh', id)).toMatchObject({ code: 'session-expired' });
+});
+
+it('offline startup fences the preview and queues logout until connectivity returns', async () => {
+  const h = previewHarness(null);
+  const id = await h.verify();
+  h.setOnline(false);
+  const restarted = h.open();
+  await h.settled();
+  expect(await h.persist()).toEqual({ active: null, pending: [id] });
+  expect(await restarted.save(subject, id, '')).toBe(false);
+  expect(await restarted.read(subject, id)).toBeNull();
+  h.setOnline(true);
+  expect(await restarted.read(subject, id)).toBeNull();
+  expect(h.cookies.size).toBe(0);
+  expect(await h.persist()).toEqual({ active: null, pending: [] });
+});
+
+it('startup preserves a confirmed account and its refresh cookie', async () => {
+  const h = previewHarness(null);
+  const id = await h.verify();
+  expect(await h.store.save(subject, id, '')).toBe(true);
+  const restarted = h.open();
+  await h.settled();
+  expect(await restarted.read(subject, id)).toBe(id);
+  expect(h.calls).not.toContain('logout');
+  expect(await h.send('refresh', id)).toMatchObject({ ok: true });
+});
+
+it('a failed startup revoke rotates a logout-only cookie, never a refreshable one', async () => {
+  const h = previewHarness(null);
+  const id = await h.verify();
+  h.setLogoutAvailable(false);
+  const restarted = h.open();
+  await h.settled();
+  expect(await h.persist()).toEqual({ active: null, pending: [id] });
+  expect(h.cookies.size).toBe(1);
+  expect(await h.send('refresh', id)).toMatchObject({ code: 'session-expired' });
+  h.setLogoutAvailable(true);
+  await restarted.read(subject, id);
+  expect(h.revoked.has('Bearer session-1')).toBe(true);
+  expect(h.cookies.size).toBe(0);
+});
+
+it('an offline confirmation cannot activate a preview or leave it outside the queue', async () => {
+  const h = previewHarness(null);
+  const id = await h.verify();
+  h.setOnline(false);
+  expect(await h.store.save(subject, id, '')).toBe(false);
+  expect(await h.persist()).toEqual({ active: null, pending: [id] });
+  h.setOnline(true);
+  expect(await h.send('refresh', id)).toMatchObject({ code: 'session-expired' });
+  h.open();
+  await h.settled();
+  expect(h.cookies.size).toBe(0);
+});
+
+it('the broker refuses preview refresh or promotion by slot alone', async () => {
+  const h = previewHarness(null);
+  const id = await h.verify();
+  expect(await h.send('refresh', id)).toMatchObject({ code: 'session-expired' });
+  expect(await h.send('confirm', id)).toMatchObject({ code: 'session-expired' });
+  expect(await h.send('confirm', id, { confirmation: crypto.randomUUID() })).toMatchObject({
+    code: 'session-expired',
+  });
+  expect(await h.store.save(subject, id, '')).toBe(true);
+  expect(await h.send('refresh', id)).toMatchObject({ ok: true });
+});
 
 it('cancel retires only the preview and makes an old cookie unusable even if replayed', async () => {
   const h = previewHarness();
@@ -206,8 +303,10 @@ it('rejects foreign mutations, verifies the marker and releases only access, nev
   const result = await broker(mutation('verify', 'unrelated=secret'), config);
   expect(result.headers.get('cache-control')).toContain('no-store');
   expect(result.headers.has('access-control-allow-origin')).toBe(false);
-  expect(result.headers.get('set-cookie')).toBe(
-    `__Host-mv-${slot}-1=rotating; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`,
+  expect(result.headers.get('set-cookie')).toMatch(
+    new RegExp(
+      `^__Host-mv-${slot}-1=preview:[a-f0-9]{64}:rotating; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000$`,
+    ),
   );
   const text = await result.text();
   expect(text).not.toContain('rotating');
