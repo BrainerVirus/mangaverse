@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ChevronRight } from 'lucide-react';
 import {
+  Button,
   Rail,
   RailControls,
   RailItem,
+  SectionHeader,
   useRailController,
   type RailSize,
-} from '../src/components/rail.js';
-import { SectionHeader } from '../src/components/section-header.js';
-import { Button } from '../src/components/ui/button.js';
+} from '../src/index.js';
 import { setInAppReducedMotionPreference } from '../src/motion/index.js';
 
 const TITLES = [

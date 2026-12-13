@@ -2,35 +2,24 @@ import * as React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Rail, RailControls, RailItem, type RailSize } from '../components/rail.js';
 import {
-  Rail,
-  RailControls,
-  RailItem,
+  createRailController,
   useRailController,
   type RailController,
-  type RailSize,
-} from '../components/rail.js';
+} from '../components/rail-controller.js';
 import { describeMotionModes } from './motion-modes.js';
 
 const TITLES = ['Blue Period', 'Dandadan', 'Frieren', 'Kaiju No. 8', 'Sakamoto Days'];
 
-function Harness({
-  size,
-  onController,
-}: {
-  size?: RailSize;
-  onController?: (controller: RailController) => void;
-}) {
-  const controller = useRailController();
-  onController?.(controller);
+/** A screen with its own controller, or one handed in so a test can read it from outside. */
+function Harness({ size, controller }: { size?: RailSize; controller?: RailController }) {
+  const own = useRailController();
+  const rail = controller ?? own;
   return (
     <>
-      <RailControls
-        controller={controller}
-        previousLabel="Previous titles"
-        nextLabel="Next titles"
-      />
-      <Rail label="Continue reading" controller={controller} {...(size ? { size } : {})}>
+      <RailControls controller={rail} previousLabel="Previous titles" nextLabel="Next titles" />
+      <Rail label="Continue reading" controller={rail} {...(size ? { size } : {})}>
         {TITLES.map((title) => (
           <RailItem key={title}>
             <a href={`#${title}`}>{title}</a>
@@ -145,20 +134,14 @@ describeMotionModes('Rail paging', (mode) => {
   });
 });
 
-it('detaches from the controller on unmount', () => {
-  let controller: RailController | undefined;
-  const { unmount } = render(
-    <Harness
-      onController={(next) => {
-        controller = next;
-      }}
-    />,
-  );
+it('detaches from a controller created outside React on unmount', () => {
+  const controller = createRailController();
+  const { unmount } = render(<Harness controller={controller} />);
   overflowViewport();
-  expect(controller?.getSnapshot().overflow).toBe(true);
+  expect(controller.getSnapshot().overflow).toBe(true);
   unmount();
-  expect(controller?.getSnapshot().overflow).toBe(false);
-  expect(controller?.next()).toBe(false);
+  expect(controller.getSnapshot().overflow).toBe(false);
+  expect(controller.next()).toBe(false);
 });
 
 it('renders the controls nowhere when no rail is attached', () => {

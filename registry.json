@@ -122,9 +122,7 @@
           "type": "registry:ui"
         }
       ],
-      "registryDependencies": [
-        "glass-surface"
-      ],
+      "registryDependencies": ["glass-surface"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/command.tsx",
@@ -139,9 +137,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "dialog",
@@ -154,9 +150,7 @@
           "type": "registry:ui"
         }
       ],
-      "registryDependencies": [
-        "glass-surface"
-      ],
+      "registryDependencies": ["glass-surface"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/dialog.tsx",
@@ -171,9 +165,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "input",
@@ -200,9 +192,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "label",
@@ -241,10 +231,7 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": [
-        "lucide-react",
-        "@ui-sdk/react"
-      ],
+      "dependencies": ["lucide-react", "@ui-sdk/react"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/select.tsx",
@@ -285,9 +272,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "sheet",
@@ -300,14 +285,8 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": [
-        "lucide-react",
-        "@ui-sdk/react"
-      ],
-      "registryDependencies": [
-        "glass-panel",
-        "button"
-      ],
+      "dependencies": ["lucide-react", "@ui-sdk/react"],
+      "registryDependencies": ["glass-panel", "button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/sheet.tsx",
@@ -374,9 +353,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "switch",
@@ -403,9 +380,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "tabs",
@@ -432,13 +407,8 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ],
-      "registryDependencies": [
-        "button",
-        "scroll-edge-cue"
-      ]
+      "dependencies": ["@ui-sdk/react"],
+      "registryDependencies": ["button", "scroll-edge-cue"]
     },
     {
       "name": "tooltip",
@@ -465,9 +435,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "toggle-group",
@@ -480,9 +448,7 @@
           "type": "registry:ui"
         }
       ],
-      "registryDependencies": [
-        "button"
-      ],
+      "registryDependencies": ["button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ui/toggle-group.tsx",
@@ -490,9 +456,7 @@
         "licensePath": "License.md",
         "provenance": "ui-sdk"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "glass-surface",
@@ -520,9 +484,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "class-variance-authority"
-      ]
+      "dependencies": ["class-variance-authority"]
     },
     {
       "name": "glass-panel",
@@ -535,9 +497,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "glass-surface"
-      ],
+      "registryDependencies": ["glass-surface"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/glass-panel.tsx",
@@ -561,9 +521,7 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "@gsap/react"
-      ],
+      "dependencies": ["@gsap/react"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/ambient-backdrop.tsx",
@@ -621,13 +579,8 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "lucide-react"
-      ],
-      "registryDependencies": [
-        "badge",
-        "button"
-      ],
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["badge", "button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/page-header.tsx",
@@ -685,12 +638,8 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "lucide-react"
-      ],
-      "registryDependencies": [
-        "card"
-      ],
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["card"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/settings-section.tsx",
@@ -729,14 +678,8 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "@gsap/react",
-        "lucide-react"
-      ],
-      "registryDependencies": [
-        "state-frame",
-        "button"
-      ],
+      "dependencies": ["@gsap/react", "lucide-react"],
+      "registryDependencies": ["state-frame", "button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/empty-state.tsx",
@@ -775,14 +718,8 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "lucide-react"
-      ],
-      "registryDependencies": [
-        "alert",
-        "state-frame",
-        "button"
-      ],
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["alert", "state-frame", "button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/error-state.tsx",
@@ -802,11 +739,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "state-frame",
-        "skeleton",
-        "card"
-      ],
+      "registryDependencies": ["state-frame", "skeleton", "card"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/loading-state.tsx",
@@ -845,9 +778,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "button"
-      ],
+      "registryDependencies": ["button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/expandable-text.tsx",
@@ -867,9 +798,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "button"
-      ],
+      "registryDependencies": ["button"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/segmented-control.tsx",
@@ -877,9 +806,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "theme-option",
@@ -930,9 +857,7 @@
           "type": "registry:component"
         }
       ],
-      "dependencies": [
-        "sonner"
-      ],
+      "dependencies": ["sonner"],
       "meta": {
         "version": "19b0f9f5",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/19b0f9f5/packages/design-system/src/components/toast.tsx",
@@ -982,9 +907,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "token-input",
@@ -1004,10 +927,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react",
-        "lucide-react"
-      ]
+      "dependencies": ["@ui-sdk/react", "lucide-react"]
     },
     {
       "name": "checkbox",
@@ -1027,10 +947,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react",
-        "lucide-react"
-      ]
+      "dependencies": ["@ui-sdk/react", "lucide-react"]
     },
     {
       "name": "radio-group",
@@ -1050,9 +967,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "textarea",
@@ -1072,9 +987,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "file-input",
@@ -1094,10 +1007,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react",
-        "lucide-react"
-      ]
+      "dependencies": ["@ui-sdk/react", "lucide-react"]
     },
     {
       "name": "progress",
@@ -1117,9 +1027,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "meter",
@@ -1139,9 +1047,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react"
-      ]
+      "dependencies": ["@ui-sdk/react"]
     },
     {
       "name": "field",
@@ -1168,10 +1074,7 @@
         },
         "provenance": "shadcn"
       },
-      "dependencies": [
-        "@ui-sdk/react",
-        "lucide-react"
-      ]
+      "dependencies": ["@ui-sdk/react", "lucide-react"]
     },
     {
       "name": "setting-row",
@@ -1210,9 +1113,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "lucide-react"
-      ]
+      "dependencies": ["lucide-react"]
     },
     {
       "name": "nav-list",
@@ -1232,9 +1133,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "lucide-react"
-      ]
+      "dependencies": ["lucide-react"]
     },
     {
       "name": "fact-list",
@@ -1292,13 +1191,8 @@
           "type": "registry:ui"
         }
       ],
-      "dependencies": [
-        "lucide-react",
-        "@ui-sdk/react"
-      ],
-      "registryDependencies": [
-        "kbd"
-      ],
+      "dependencies": ["lucide-react", "@ui-sdk/react"],
+      "registryDependencies": ["kbd"],
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/ui/menu.tsx",
@@ -1325,12 +1219,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "menu",
-        "sheet",
-        "separator",
-        "divided-list"
-      ],
+      "registryDependencies": ["menu", "sheet", "separator", "divided-list"],
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",
@@ -1367,12 +1256,13 @@
         {
           "path": "packages/design-system/src/components/rail.tsx",
           "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/rail-controller.ts",
+          "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "button",
-        "scroll-edge-cue"
-      ],
+      "registryDependencies": ["button", "scroll-edge-cue"],
       "meta": {
         "version": "a210d0d4",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/rail.tsx",
@@ -1380,10 +1270,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react",
-        "lucide-react"
-      ]
+      "dependencies": ["@ui-sdk/react", "lucide-react"]
     },
     {
       "name": "chip-group",
@@ -1396,9 +1283,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "scroll-edge-cue"
-      ],
+      "registryDependencies": ["scroll-edge-cue"],
       "meta": {
         "version": "a210d0d4",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/chip-group.tsx",
@@ -1406,10 +1291,7 @@
         "licensePath": "License.md",
         "provenance": "local"
       },
-      "dependencies": [
-        "@ui-sdk/react",
-        "lucide-react"
-      ]
+      "dependencies": ["@ui-sdk/react", "lucide-react"]
     },
     {
       "name": "section-header",
@@ -1422,9 +1304,7 @@
           "type": "registry:component"
         }
       ],
-      "registryDependencies": [
-        "skeleton"
-      ],
+      "registryDependencies": ["skeleton"],
       "meta": {
         "version": "a210d0d4",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/a210d0d4/packages/design-system/src/components/section-header.tsx",
