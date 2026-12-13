@@ -38,7 +38,7 @@ async function expectProvidersReachable(page: Page, viewportLabel: string): Prom
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await expect(allProviders).toBeVisible();
     await expect(mangaDex).toBeVisible();
-    await page.getByRole('button', { name: /Show \d+ results/ }).click();
+    await page.getByRole('button', { name: /Show \d+ results?/ }).click();
     await expect(allProviders).toBeHidden();
   } else {
     await expect(allProviders).toBeVisible();
@@ -63,7 +63,7 @@ async function setLanguageEnglish(page: Page, viewportLabel: string): Promise<vo
   await expect(language).toHaveValue('English');
   await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
   if (viewportLabel === '390') {
-    await page.getByRole('button', { name: /Show \d+ results/ }).click();
+    await page.getByRole('button', { name: /Show \d+ results?/ }).click();
   }
 }
 
@@ -76,7 +76,7 @@ async function expectLanguageEnglish(page: Page, viewportLabel: string): Promise
     'English',
   );
   if (viewportLabel === '390') {
-    await page.getByRole('button', { name: /Show \d+ results/ }).click();
+    await page.getByRole('button', { name: /Show \d+ results?/ }).click();
   }
 }
 

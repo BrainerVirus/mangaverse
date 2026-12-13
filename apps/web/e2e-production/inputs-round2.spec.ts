@@ -306,7 +306,7 @@ test('Given Search Language filter, When typed, picked, refused and cleared, The
   expect(new URL(page.url()).searchParams.get('language')).toBe('en');
 
   // Clearing goes through the summary chip, like every other filter.
-  await page.getByRole('button', { name: /Show \d+ results/ }).tap();
+  await page.getByRole('button', { name: /Show \d+ results?/ }).tap();
   await page.getByRole('button', { name: 'Remove language filter English' }).tap();
   await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBeNull();
 });
@@ -411,7 +411,7 @@ test('Given an open Save search dialog, When dismissed and reopened, Then the na
 }) => {
   await openSearch(page);
   // Close the filter sheet so the sticky bar's Save search is reachable again.
-  await page.getByRole('button', { name: /Show \d+ results/ }).tap();
+  await page.getByRole('button', { name: /Show \d+ results?/ }).tap();
   const trigger = page.getByRole('button', { name: 'Save search', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Save this search' });
   const field = dialog.getByLabel('Saved search name');
