@@ -46,6 +46,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@app/db/browser', () => ({
   openPersistentDatabase: mocks.openPersistent,
   createDataHostClient: mocks.createClient,
+  configureSyncService: vi.fn(),
+  // Pass-through scrub: these suites exercise import orchestration, not legacy
+  // auth scrubbing (covered in @app/db). Mirrors the real no-op-cleaned result.
+  cleanBrowserSnapshot: vi.fn(async (store: { read: () => Promise<unknown> }) => {
+    const snapshot = (await store.read()) as { bytes: Uint8Array } | null;
+    return snapshot?.bytes ?? null;
+  }),
   DataHostError: mocks.DataHostError,
   DATA_HOST_ERROR: { importFailed: 'data-host.import_failed' },
 }));

@@ -17,6 +17,17 @@ vi.mock('../persisted-bytes-idb.js', () => ({
   }),
 }));
 
+// The legacy-auth scrub loads sql.js, whose WASM does not resolve under Vitest;
+// pass the snapshot through unchanged (scrubbing itself is covered in @app/db).
+vi.mock('@app/db/browser', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/db/browser')>();
+  return {
+    ...actual,
+    cleanBrowserSnapshot: async (store: { read: () => Promise<{ bytes: Uint8Array } | null> }) =>
+      (await store.read())?.bytes ?? null,
+  };
+});
+
 import {
   BrowserDataHostError,
   createBrowserDataHost,
