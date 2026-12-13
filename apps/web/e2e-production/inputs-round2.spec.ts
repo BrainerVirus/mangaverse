@@ -293,6 +293,8 @@ test('Given Search Language filter, When typed, edited, blurred, refused and cle
   await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
 
   // Unknown text is refused with a named field error; the committed code is untouched.
+  // (Click first: the combobox only commits from its open list state.)
+  await field.click();
   await field.fill('xx-YY');
   await page.keyboard.press('Enter');
   await expect(page.getByText(/isn't a language we know/)).toBeVisible();
