@@ -10,17 +10,24 @@ import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.
 import { createMangaIdentityWithInitialMapping } from '../repositories/identities.js';
 import {
   addLibraryEntry,
+  createLibraryCategory,
+  deleteLibraryCategory,
   removeLibraryEntry,
+  updateLibraryCategory,
   updateLibraryEntryReadingProgress,
 } from '../repositories/library.js';
 import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { upsertChapterReadState } from '../repositories/read-state.js';
-import { changeReaderSettings, upsertAppSettings } from '../repositories/settings.js';
+import {
+  changeReaderSettings,
+  upsertAppSettings,
+  upsertThemeSettings,
+} from '../repositories/settings.js';
 import { getAppSettings } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
 import { enqueueRecordUpsert, readSyncState, setSyncSession } from './local-state.js';
 import type { SyncSession, SyncTransport } from './types.js';
-import { toChapterId, toProviderMappingId } from '@app/shared';
+import { providerMappingKey, toChapterId, toProviderMappingId } from '@app/shared';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 
@@ -524,5 +531,227 @@ describe('sync engine', () => {
     const behind = () => T - HOUR;
     await engineFor(b, server, 'dev-b', behind).syncNow();
     expect(readSyncState(b.db, ACCOUNT).serverOffsetMs).toBe(HOUR);
+  });
+});
+
+describe('sync engine reset comparison', () => {
+  const T0 = 1_700_000_000_000;
+
+  function countOf(harness: SqlJsHarness, sql: string): number {
+    return Number(harness.raw.exec(sql)[0]?.values[0]?.[0] ?? 0);
+  }
+
+  /** Records that this device once acknowledged a row, at a fixed old clock. */
+  function ackRow(harness: SqlJsHarness, collection: string, recordKey: string, ms = T0): void {
+    harness.raw.run(
+      `INSERT INTO sync_acked (account_id, collection, record_key, field, hlc, device_id, server_seq, deleted, updated_at)
+       VALUES (?, ?, ?, '', ?, 'dev-a', 1, 0, ?)`,
+      [ACCOUNT, collection, recordKey, encodeHlc(ms, 0), new Date(ms).toISOString()],
+    );
+  }
+
+  function clearOutbox(harness: SqlJsHarness): void {
+    harness.raw.run('DELETE FROM sync_outbox');
+  }
+
+  function decisionFor(
+    decisions: readonly { readonly key: string; readonly decision: string }[],
+    collection: string,
+    recordKey: string,
+  ): string {
+    return (
+      decisions.find((entry) => entry.key === `${collection}\u0000${recordKey}`)?.decision ??
+      'missing'
+    );
+  }
+
+  it('leaves every acknowledged row in sync when the server still holds them', async () => {
+    const server = new FakeServer();
+    const a = await createSqlJsHarness();
+    device(a, 'dev-a');
+    const { mangaId } = await seedTitle(a, 'reset-present');
+    await addLibraryEntry(a.db, { mangaId, status: 'reading' });
+    const category = await createLibraryCategory(a.db, { name: 'Resettable' });
+    expect(category.ok).toBe(true);
+    if (!category.ok) return;
+    await changeReaderSettings(a.db, { scope: 'global', patch: { fitMode: 'width' } });
+    await upsertThemeSettings(a.db, { themeId: 'hanko-pop', dark: true });
+    await engineFor(a, server, 'dev-a').syncNow();
+    expect(countOf(a, 'SELECT COUNT(*) FROM sync_outbox')).toBe(0);
+
+    // Acknowledged keys this client cannot read back locally must not be treated as
+    // deletions: a malformed mapping key and a collection outside the local read switch.
+    ackRow(a, 'manga_provider_mappings', 'no-separator');
+    ackRow(a, 'tracking_links', 'some-link');
+
+    const { decisions } = await engineFor(a, server, 'dev-a').resetComparison();
+
+    const expectedKeys: readonly (readonly [string, string])[] = [
+      ['manga_identities', mangaId],
+      ['manga_provider_mappings', providerMappingKey('mangadex', 'reset-present')],
+      ['library_entries', mangaId],
+      ['categories', category.value],
+      ['reader_preferences', 'global'],
+      ['theme_preferences', 'global'],
+      ['manga_provider_mappings', 'no-separator'],
+      ['tracking_links', 'some-link'],
+    ];
+    for (const [collection, recordKey] of expectedKeys) {
+      expect(decisionFor(decisions, collection, recordKey)).toBe('in-sync');
+    }
+    // Nothing was deleted locally and nothing new was queued for upload.
+    expect(countOf(a, 'SELECT COUNT(*) FROM manga_identities')).toBe(1);
+    expect(countOf(a, 'SELECT COUNT(*) FROM library_entries')).toBe(1);
+    expect(countOf(a, 'SELECT COUNT(*) FROM categories')).toBe(1);
+    expect(countOf(a, 'SELECT COUNT(*) FROM sync_outbox')).toBe(0);
+  });
+
+  it('keeps a server-deleted category deleted, and a locally edited one restored', async () => {
+    const server = new FakeServer();
+
+    // Unedited since it last synced: the server no longer has it, so it stays deleted.
+    const stale = await createSqlJsHarness();
+    device(stale, 'dev-a');
+    const staleCategory = await createLibraryCategory(stale.db, { name: 'Gone' });
+    expect(staleCategory.ok).toBe(true);
+    if (!staleCategory.ok) return;
+    ackRow(stale, 'categories', staleCategory.value);
+    clearOutbox(stale);
+    const staleResult = await engineFor(stale, server, 'dev-a').resetComparison();
+    expect(decisionFor(staleResult.decisions, 'categories', staleCategory.value)).toBe(
+      'keep-deleted',
+    );
+    expect(countOf(stale, 'SELECT COUNT(*) FROM categories')).toBe(0);
+
+    // Edited locally after the acknowledgement: restored and queued for upload.
+    const edited = await createSqlJsHarness();
+    device(edited, 'dev-a');
+    const editedCategory = await createLibraryCategory(edited.db, { name: 'Kept' });
+    expect(editedCategory.ok).toBe(true);
+    if (!editedCategory.ok) return;
+    ackRow(edited, 'categories', editedCategory.value);
+    clearOutbox(edited);
+    await updateLibraryCategory(edited.db, editedCategory.value, { name: 'Kept and renamed' });
+    // The pending edit stays in the outbox (that is what "edited since last sync"
+    // reads); the restore re-enqueues from the local row itself.
+    const editedResult = await engineFor(edited, server, 'dev-a').resetComparison();
+    expect(decisionFor(editedResult.decisions, 'categories', editedCategory.value)).toBe('restore');
+    expect(countOf(edited, "SELECT COUNT(*) FROM categories WHERE name = 'Kept and renamed'")).toBe(
+      1,
+    );
+    const outbox = edited.raw.exec(
+      "SELECT payload_json FROM sync_outbox WHERE collection = 'categories'",
+    )[0]?.values;
+    expect(outbox).toHaveLength(1);
+    expect(String(outbox![0]![0])).toContain('Kept and renamed');
+  });
+
+  it('does not restore when the pending edit orders before the acknowledgement', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    const category = await createLibraryCategory(harness.db, { name: 'Stale edit' });
+    expect(category.ok).toBe(true);
+    if (!category.ok) return;
+    // Acknowledged far in the future relative to any edit made below.
+    ackRow(harness, 'categories', category.value, Date.now() + 10 * 365 * 86_400_000);
+    clearOutbox(harness);
+    await updateLibraryCategory(harness.db, category.value, { name: 'Renamed too late' });
+
+    const { decisions } = await engineFor(harness, new FakeServer(), 'dev-a').resetComparison();
+    expect(decisionFor(decisions, 'categories', category.value)).toBe('keep-deleted');
+    expect(countOf(harness, 'SELECT COUNT(*) FROM categories')).toBe(0);
+  });
+
+  it('treats an acknowledged row already gone locally as in sync, queueing nothing', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    const category = await createLibraryCategory(harness.db, { name: 'Already gone' });
+    expect(category.ok).toBe(true);
+    if (!category.ok) return;
+    ackRow(harness, 'categories', category.value);
+    harness.raw.run('DELETE FROM categories WHERE id = ?', [category.value]);
+    clearOutbox(harness);
+
+    const { decisions } = await engineFor(harness, new FakeServer(), 'dev-a').resetComparison();
+    expect(decisionFor(decisions, 'categories', category.value)).toBe('in-sync');
+    expect(countOf(harness, 'SELECT COUNT(*) FROM sync_outbox')).toBe(0);
+  });
+
+  it('applies the server tombstone instead of the deleted server row', async () => {
+    const server = new FakeServer();
+    const a = await createSqlJsHarness();
+    device(a, 'dev-a');
+    const category = await createLibraryCategory(a.db, { name: 'Tombstoned' });
+    expect(category.ok).toBe(true);
+    if (!category.ok) return;
+    await engineFor(a, server, 'dev-a').syncNow();
+    await deleteLibraryCategory(a.db, category.value);
+    await engineFor(a, server, 'dev-a').syncNow();
+
+    // Device B still holds the category and once acknowledged it; the tombstone means
+    // the server does not "presently hold" a live row, so B keeps it deleted.
+    const b = await createSqlJsHarness();
+    device(b, 'dev-b');
+    b.raw.run("INSERT INTO categories (id, name, pinned) VALUES (?, 'Tombstoned', 0)", [
+      category.value,
+    ]);
+    ackRow(b, 'categories', category.value);
+    clearOutbox(b);
+
+    const { decisions } = await engineFor(b, server, 'dev-b').resetComparison();
+    expect(decisionFor(decisions, 'categories', category.value)).toBe('keep-deleted');
+    expect(countOf(b, 'SELECT COUNT(*) FROM categories')).toBe(0);
+  });
+
+  it.each([
+    ['manga_identities'],
+    ['library_entries'],
+    ['reader_preferences'],
+    ['theme_preferences'],
+  ] as const)('keeps a missing %s deleted locally', async (collection) => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    let recordKey: string;
+    if (collection === 'manga_identities' || collection === 'library_entries') {
+      const { mangaId } = await seedTitle(harness, `reset-${collection}`);
+      if (collection === 'library_entries') {
+        await addLibraryEntry(harness.db, { mangaId, status: 'reading' });
+      }
+      recordKey = mangaId;
+    } else if (collection === 'reader_preferences') {
+      await changeReaderSettings(harness.db, { scope: 'global', patch: { fitMode: 'height' } });
+      recordKey = 'global';
+    } else {
+      await upsertThemeSettings(harness.db, { themeId: 'hanko-pop', dark: false });
+      recordKey = 'global';
+    }
+    ackRow(harness, collection, recordKey);
+    clearOutbox(harness);
+
+    const { decisions } = await engineFor(harness, new FakeServer(), 'dev-a').resetComparison();
+    expect(decisionFor(decisions, collection, recordKey)).toBe('keep-deleted');
+    const remaining =
+      collection === 'library_entries'
+        ? countOf(harness, 'SELECT COUNT(*) FROM library_entries')
+        : collection === 'manga_identities'
+          ? countOf(harness, 'SELECT COUNT(*) FROM manga_identities')
+          : collection === 'reader_preferences'
+            ? countOf(harness, 'SELECT COUNT(*) FROM reader_preferences')
+            : countOf(harness, 'SELECT COUNT(*) FROM theme_preferences');
+    expect(remaining).toBe(0);
+  });
+
+  it('decides keep-deleted for an acknowledged mapping the server no longer holds', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    await seedTitle(harness, 'reset-mapping');
+    const recordKey = providerMappingKey('mangadex', 'reset-mapping');
+    ackRow(harness, 'manga_provider_mappings', recordKey);
+    clearOutbox(harness);
+
+    const { decisions } = await engineFor(harness, new FakeServer(), 'dev-a').resetComparison();
+    expect(decisionFor(decisions, 'manga_provider_mappings', recordKey)).toBe('keep-deleted');
+    // The identity itself was never acknowledged as deleted, so it stays.
+    expect(countOf(harness, 'SELECT COUNT(*) FROM manga_identities')).toBe(1);
   });
 });

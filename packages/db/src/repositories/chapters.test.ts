@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { toChapterId, toChapterPageId, toProviderId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
-import { getChapter, updateChapterPageDimensions, upsertChapterWithPages } from './chapters.js';
+import {
+  getChapter,
+  getChapterRows,
+  listChapterWindow,
+  updateChapterPageDimensions,
+  upsertChapterWithPages,
+} from './chapters.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
 
 async function seed() {
@@ -99,6 +105,77 @@ describe('updateChapterPageDimensions', () => {
     }
     const chapter = await getChapter(db, ids[0]!);
     expect(chapter?.pages.every((page) => page.image.width === undefined)).toBe(true);
+    raw.close();
+  });
+});
+
+describe('listChapterWindow', () => {
+  it('Given the seeded chapters, When windowing, Then pages come back in index order', async () => {
+    const { db, raw, ids } = await seed();
+    const all = await listChapterWindow(db, {
+      mangaId: (await getChapter(db, ids[0]!))!.mangaId,
+      limit: 10,
+    });
+    expect(all.map((row) => row.id)).toEqual(ids);
+    expect(all.map((row) => row.index)).toEqual([1, 2]);
+    // No volume or publication date was stored, so neither is invented.
+    expect(all[0]).not.toHaveProperty('volume');
+    expect(all[0]).not.toHaveProperty('publishedAt');
+
+    const firstOnly = await listChapterWindow(db, {
+      mangaId: all[0]!.mangaId,
+      limit: 1,
+    });
+    expect(firstOnly.map((row) => row.id)).toEqual([ids[0]]);
+
+    const afterFirst = await listChapterWindow(db, {
+      mangaId: all[0]!.mangaId,
+      limit: 10,
+      afterIndex: 1,
+    });
+    expect(afterFirst.map((row) => row.id)).toEqual([ids[1]]);
+
+    const exactSecond = await listChapterWindow(db, {
+      mangaId: all[0]!.mangaId,
+      limit: 10,
+      exactIndex: 2,
+    });
+    expect(exactSecond.map((row) => row.id)).toEqual([ids[1]]);
+
+    // Both bounds together narrow to the intersection.
+    const none = await listChapterWindow(db, {
+      mangaId: all[0]!.mangaId,
+      limit: 10,
+      afterIndex: 2,
+      exactIndex: 2,
+    });
+    expect(none).toEqual([]);
+    raw.close();
+  });
+
+  it('refuses a window limit outside the bounded range', async () => {
+    const { db, raw, ids } = await seed();
+    const mangaId = (await getChapter(db, ids[0]!))!.mangaId;
+    for (const limit of [0, -1, 1.5, 501]) {
+      // In process this is the repository's RangeError; over the data host the input
+      // schema refuses it first. Either way the window is refused.
+      const error = await listChapterWindow(db, { mangaId, limit }).then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(error).not.toBeNull();
+    }
+    raw.close();
+  });
+});
+
+describe('getChapterRows', () => {
+  it('returns rows for the ids it knows and silently skips the rest', async () => {
+    const { db, raw, ids } = await seed();
+    const rows = await getChapterRows(db, [ids[1]!, toChapterId('missing'), ids[0]!]);
+    expect(rows.map((row) => row.id).sort()).toEqual([...ids].sort());
+    expect(rows.find((row) => row.id === ids[0])?.title).toBe('Chapter 1');
+    expect(await getChapterRows(db, [])).toEqual([]);
     raw.close();
   });
 });
