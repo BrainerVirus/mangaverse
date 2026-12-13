@@ -69,6 +69,9 @@ async function post(
     method: 'POST',
     credentials: 'same-origin',
     mode: 'same-origin',
+    // WebKit sends `Origin: null` under the default referrer policy, which
+    // the broker correctly rejects; same-origin keeps the serialized origin.
+    referrerPolicy: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
     headers: { 'Content-Type': 'application/json', 'X-MangaVerse-CSRF': '1' },
