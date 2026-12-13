@@ -332,8 +332,9 @@ test('Given the account gate, When a signed-out deep link is opened, Then only t
   });
 
   // Signed in, the gate hands the visitor back to the path they asked for, and the
-  // same refusal is a genuine section failure with a Retry that re-runs exactly one
-  // section (no sign-in prompt swallows a real outage any more).
+  // same refusal fails every section: O3 shows ONE page-level failure with ONE
+  // Retry that re-runs each failed section (no sign-in prompt swallows a real
+  // outage any more, and no per-section rows repeat the same cause).
   await signIn(page);
   await expect(page).toHaveURL(/\/discover$/, { timeout: 40_000 });
   // The URL flips before Discover mounts its queries; on slower profiles the
@@ -345,32 +346,50 @@ test('Given the account gate, When a signed-out deep link is opened, Then only t
       message: 'signed-in Discover must reach the provider at least once',
     })
     .toBeGreaterThan(callsAfterSignOut);
-  const latestError = page.getByTestId('discover-section-latest-error');
-  await expect(latestError).toBeVisible({ timeout: 40_000 });
-  const errorCount = await page.locator('[data-testid$="-error"]').count();
-  expect(errorCount, 'failed discover sections while signed in').toBeGreaterThan(0);
+  const pageError = page.getByTestId('discover-all-sections-error');
+  await expect(pageError).toBeVisible({ timeout: 40_000 });
+  await expect(pageError).toContainText('couldn’t load Discover');
+  // The all-fail surface replaces the per-section rows: one panel, one Retry.
+  await expect(page.getByTestId('discover-section-latest-error')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(1);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
-  const beforeRetry = calls.count;
-  const latestRetry = latestError.getByRole('button', { name: 'Retry' });
-  await latestRetry.click();
-  await expect(latestError).toBeVisible({ timeout: 20_000 });
-  await expect
-    .poll(() => calls.count, { timeout: 10_000, message: 'Retry must issue exactly one request' })
-    .toBe(beforeRetry + 1);
-  await stability.settle(1_500);
+  // The page Retry re-runs each failed section once per click (O3 retry-all).
+  // Fan-out width is measured from the settled delta rather than assumed, and a
+  // second click must fan out identically — never a queued burst or a loop.
+  const settledDeltaSince = async (before: number): Promise<number> => {
+    let settled = -1;
+    await expect
+      .poll(
+        async () => {
+          const first = calls.count;
+          await page.waitForTimeout(400);
+          if (calls.count !== first) return -1;
+          settled = first - before;
+          return settled;
+        },
+        { timeout: 15_000, message: 'Retry requests must settle' },
+      )
+      .toBeGreaterThan(0);
+    return settled;
+  };
 
-  // A second click is still exactly one request, not a queued burst.
-  await latestRetry.click();
-  await expect
-    .poll(() => calls.count, { timeout: 10_000, message: 'second Retry must issue one request' })
-    .toBe(beforeRetry + 2);
+  const beforeRetry = calls.count;
+  await pageError.getByRole('button', { name: 'Retry' }).click();
+  await expect(pageError).toBeVisible({ timeout: 20_000 });
+  const firstDelta = await settledDeltaSince(beforeRetry);
+
+  const afterFirstRetry = calls.count;
+  await pageError.getByRole('button', { name: 'Retry' }).click();
+  await expect(pageError).toBeVisible({ timeout: 20_000 });
+  const secondDelta = await settledDeltaSince(afterFirstRetry);
+  expect(secondDelta, 'second Retry fans out exactly like the first').toBe(firstDelta);
 
   // And no failure loop keeps firing after the retries settle.
   await stability.settle(1_500);
   const afterRetry = await stability.watch(10_000);
   stability.expectClean('signed-in discover after Retry', afterRetry);
-  expect(calls.count, 'no request burst after Retry settles').toBe(beforeRetry + 2);
+  expect(calls.count, 'no request burst after Retry settles').toBe(afterFirstRetry + secondDelta);
 });
 
 test('Given a fixture chapter, When read and turned on this engine, Then the reader stays stable and resumes its page', async ({

@@ -10,6 +10,9 @@ export interface ResultCardProps {
   readonly onOpen: () => void;
   readonly onAction?: (action: string) => void;
   readonly coverSlot?: React.ReactNode;
+  readonly density?: 'grid' | 'rail';
+  /** Roving-grid state for the card's press area (expanded Discover grid). */
+  readonly pressButtonProps?: MangaCardProps['pressButtonProps'];
 }
 
 /** Search/discover result presentation: the browse frame plus provider attribution. */
@@ -20,6 +23,8 @@ export function ResultCard({
   onOpen,
   onAction,
   coverSlot,
+  density = 'grid',
+  pressButtonProps,
 }: ResultCardProps) {
   const menuItems: NonNullable<MangaCardProps['menuItems']> = [
     { value: 'open', label: 'Open title' },
@@ -39,10 +44,11 @@ export function ResultCard({
   return (
     <CachedMangaCard
       manga={manga}
-      variant="grid"
+      variant={density}
       {...(sourceLabel === undefined ? {} : { sourceLabel })}
       inLibrary={inLibrary}
       onClick={onOpen}
+      {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
       {...(onAction === undefined ? {} : { onAction })}
       menuItems={menuItems}
       {...(coverSlot === undefined ? {} : { coverSlot })}

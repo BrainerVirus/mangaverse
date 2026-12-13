@@ -91,7 +91,91 @@ function renderPage(props: Partial<Parameters<typeof DiscoverPage>[0]> = {}) {
   );
 }
 
+describe('Discover page composition', () => {
+  it('shows Spotlight from the Trending section and renders section items in a rail', () => {
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+      ]),
+    });
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Trending');
+    expect(
+      screen.getByTestId('discover-section-latest').querySelector('[data-rail]'),
+    ).not.toBeNull();
+    expect(screen.getByRole('tablist', { name: 'Discover providers' })).toBeInTheDocument();
+  });
+
+  it('keeps the provider tab strip for a single provider (one tab, still named)', () => {
+    renderPage();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0]).toHaveTextContent('Provider');
+  });
+
+  it('Spotlight Open and Add to library reach their handlers', () => {
+    const onOpenManga = vi.fn<(mangaId: MangaIdentity['id']) => void>();
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+      ]),
+      onOpenManga,
+      onResultAction,
+    });
+
+    const spotlight = screen.getByTestId('discover-spotlight');
+    fireEvent.click(within(spotlight).getByRole('button', { name: 'Open' }));
+    expect(onOpenManga).toHaveBeenCalledWith(MANGA.id);
+    fireEvent.click(within(spotlight).getByRole('button', { name: 'Add to library' }));
+    expect(onResultAction).toHaveBeenCalledWith(MANGA, 'add-to-library');
+  });
+
+  it('a loading section holds a rail-shaped skeleton, not a grid', () => {
+    renderPage({
+      data: pageData([{ id: 'latest', title: 'Latest', status: 'loading', results: [] }]),
+    });
+    const section = screen.getByRole('region', { name: 'Latest' });
+    expect(section.querySelector('[data-rail]')).not.toBeNull();
+    expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(4);
+  });
+});
+
 describe('DiscoverPage failure surfaces', () => {
+  it('shows one page-level error with Retry all when every active provider section fails', () => {
+    const onRetrySection = vi.fn<(sectionId: string) => void>();
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: { kind: 'offline', message: 'Offline.' },
+        },
+        {
+          id: 'trending',
+          title: 'Trending',
+          status: 'error',
+          error: { kind: 'offline', message: 'Offline.' },
+        },
+        {
+          id: 'popular',
+          title: 'Popular',
+          status: 'error',
+          error: { kind: 'offline', message: 'Offline.' },
+        },
+      ]),
+      onRetrySection,
+    });
+
+    const pageError = screen.getByTestId('discover-all-sections-error');
+    expect(pageError).toHaveTextContent('Offline.');
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+    fireEvent.click(within(pageError).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['latest'], ['trending'], ['popular']]);
+  });
+
   it('Given one section fails, Then its row keeps a Retry while the healthy section still renders', () => {
     const onRetrySection = vi.fn<(sectionId: string) => void>();
     renderPage({
@@ -123,6 +207,8 @@ describe('DiscoverPage failure surfaces', () => {
     const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(true);
     renderPage({
       data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
         {
           id: 'popular',
           title: 'Popular',
@@ -151,6 +237,8 @@ describe('DiscoverPage failure surfaces', () => {
   it('Given a section fails, Then it offers the active provider’s Check connection slot', () => {
     renderPage({
       data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
         {
           id: 'popular',
           title: 'Popular',

@@ -20,8 +20,10 @@ import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './
  *
  * - signed in: a segmented pill group with 44px targets, cover rails directly on
  *   the page background and the tight spacing rhythm;
- * - signed in, source broken: one slim inline error row per section, with Retry
- *   and Copy details, settling without a refetch loop;
+ * - signed in, source broken: when every section fails, one page-level error
+ *   replaces the section rows and its Retry retries every failed section,
+ *   settling without a refetch loop (partial failure keeps per-section rows,
+ *   proven in DiscoverPage unit tests);
  * - signed out: the account gate keeps the landing for Discover and Search, so
  *   no provider surface paints and no provider request fires;
  * - Search while a provider is in flight: the heading never claims 0 results.
@@ -298,6 +300,65 @@ for (const engine of ENGINES) {
 
         await expectCoverRails(page);
 
+        // The Spotlight leads the rails (first Trending item), and each rail is a
+        // snap-scrolling list Tab can walk.
+        await expect(page.getByTestId('discover-spotlight')).toBeVisible();
+        const railShape = await page
+          .locator('[data-rail-viewport]')
+          .first()
+          .evaluate((viewport) => ({
+            snapType: getComputedStyle(viewport).scrollSnapType,
+            overflowX: getComputedStyle(viewport).overflowX,
+          }));
+        expect(railShape.snapType).toContain('x');
+        expect(railShape.overflowX).toBe('auto');
+        const firstSection = page.locator('section[aria-labelledby^="discover-section-"]').first();
+        // Tab order inside the rail: the card press areas are tabbable in DOM order
+        // (the DS rail unit tests prove the Tab walk itself; WebKit here swallows a
+        // synthetic Tab after a programmatic focus, so assert the tabbables directly).
+        const railTabbables = await firstSection.evaluate((section) => {
+          const focusables = Array.from(
+            section.querySelectorAll<HTMLElement>('button:not([disabled])'),
+          ).filter((el) => el.tabIndex >= 0 && el.getBoundingClientRect().width > 0);
+          const cardFaces = focusables.filter((el) => el.querySelector('[data-manga-card-title]'));
+          cardFaces[0]?.focus();
+          return {
+            focusableCount: focusables.length,
+            cardFaceCount: cardFaces.length,
+            focusLandsInSection: section.contains(document.activeElement),
+            focusLandsOnCard: cardFaces[0]?.contains(document.activeElement) ?? false,
+          };
+        });
+        expect(railTabbables.cardFaceCount).toBeGreaterThan(0);
+        expect(railTabbables.focusLandsInSection).toBe(true);
+        expect(railTabbables.focusLandsOnCard).toBe(true);
+
+        // Fit measurement (method: span from the first section's top to the last
+        // section's bottom, in document space, divided by the viewport height).
+        // A rail section is one row tall however many items it holds, so the bound
+        // below (288px measured at W3.4 on the 390x844 fixture, plus headroom)
+        // guards the single-row geometry against a wrapped-grid regression.
+        const fit = await page.evaluate(() => {
+          const sections = Array.from(
+            document.querySelectorAll<HTMLElement>('section[aria-labelledby^="discover-section-"]'),
+          );
+          const rects = sections.map((section) => section.getBoundingClientRect());
+          return {
+            sectionCount: sections.length,
+            sectionHeightsPx: rects.map((rect) => Math.round(rect.height)),
+            spanPx: Math.round(
+              Math.max(...rects.map((rect) => rect.bottom + window.scrollY)) -
+                Math.min(...rects.map((rect) => rect.top + window.scrollY)),
+            ),
+            viewportHeightPx: window.innerHeight,
+          };
+        });
+        await test.info().attach('discover-fit', {
+          body: JSON.stringify(fit, null, 2),
+          contentType: 'application/json',
+        });
+        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(340);
+
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
@@ -307,7 +368,7 @@ for (const engine of ENGINES) {
       }
     });
 
-    test('Given a signed-in session and a broken source, When a section fails, Then one slim inline row with Retry and Copy details settles without a refetch loop', async ({
+    test('Given every section fails, When Discover settles, Then one page error replaces section rows and Retry retries all failures', async ({
       browser,
       baseURL,
     }) => {
@@ -321,24 +382,14 @@ for (const engine of ENGINES) {
         await finishOnboarding(page);
         await page.goto('/discover');
 
-        const sections = page.locator('section[aria-labelledby^="discover-section-"]');
-        await expect(sections.first()).toBeVisible({ timeout: 30_000 });
-        const rows = page.locator('[data-testid$="-error"]');
-        await expect(rows.first()).toBeVisible({ timeout: 30_000 });
-        await expect
-          .poll(async () => (await rows.count()) === (await sections.count()), { timeout: 30_000 })
-          .toBe(true);
-
-        // One compact row per section: no destructive alert card, no giant band.
-        for (let index = 0; index < (await rows.count()); index += 1) {
-          const row = rows.nth(index);
-          await expect(row).toHaveAttribute('role', 'alert');
-          await expect(row.locator('[data-alert]')).toHaveCount(0);
-          await expect(row.getByRole('button', { name: 'Retry' })).toBeVisible();
-          await expect(row.getByRole('button', { name: 'Copy details' })).toBeVisible();
-          const box = await row.boundingBox();
-          expect(box?.height ?? 0).toBeLessThan(160);
-        }
+        const error = page.getByTestId('discover-all-sections-error');
+        await expect(error).toBeVisible({
+          timeout: 30_000,
+        });
+        // One page-level error replaces every per-section error row.
+        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(1);
+        await expect(page.locator('section[aria-labelledby^="discover-section-"]')).toHaveCount(0);
+        await expect(error.getByRole('button', { name: 'Retry' })).toBeVisible();
 
         await page.waitForTimeout(1_000);
         const gatewayBefore = gateway.count();
@@ -347,6 +398,12 @@ for (const engine of ENGINES) {
         // Settled: no refetch loop, no repaint churn.
         expect(gateway.count() - gatewayBefore).toBe(0);
         expect(direct.count() - directBefore).toBe(0);
+
+        // Retry retries every failed section (the gateway is hit again).
+        await error.getByRole('button', { name: 'Retry' }).click();
+        await expect
+          .poll(() => gateway.count() + direct.count(), { timeout: 15_000 })
+          .toBeGreaterThan(gatewayBefore + directBefore);
         await expect(page.getByText(/network is blocking/i)).toHaveCount(0);
       } finally {
         await close();

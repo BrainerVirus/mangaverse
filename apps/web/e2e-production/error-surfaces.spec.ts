@@ -101,12 +101,15 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
 
   // The shared fixture signs in through the account gate before the page runs.
   await page.goto('/discover');
-  // Discover keeps the page and fails the section, with its own Retry.
-  const latestError = page.getByTestId('discover-section-latest-error');
-  await expect(latestError).toBeVisible({ timeout: 30_000 });
+  // Every section fails, so O3 replaces the per-section rows with ONE page-level
+  // failure (shared cause, one Retry that re-runs each failed section).
+  const pageError = page.getByTestId('discover-all-sections-error');
+  await expect(pageError).toBeVisible({ timeout: 30_000 });
+  await expect(pageError).toContainText('MangaDex couldn’t load Discover');
+  await expect(page.getByTestId('discover-section-latest-error')).toHaveCount(0);
   // The cause copy, not provider text or the status, is what the user sees.
-  await expect(latestError).toContainText('The source had a problem.');
-  await expect(latestError).not.toContainText('503');
+  await expect(pageError).toContainText('The source had a problem.');
+  await expect(pageError).not.toContainText('503');
   await expect(page.locator('body')).not.toContainText('abc123');
   await expect(toasts(page)).toHaveCount(0);
 
@@ -126,18 +129,67 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
       },
     });
   });
-  await latestError.getByRole('button', { name: 'Copy details' }).click();
-  await expect(latestError.getByText('Copied')).toBeVisible();
+  await pageError.getByRole('button', { name: 'Copy details' }).click();
+  await expect(pageError.getByText('Copied')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
 
   failing = false;
   const beforeRetry = providerCalls;
-  await latestError.getByRole('button', { name: 'Retry' }).click();
-  await expect(latestError).toHaveCount(0, { timeout: 30_000 });
+  await pageError.getByRole('button', { name: 'Retry' }).click();
+  await expect(pageError).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible();
-  // One Retry re-runs one section once: no cascade into the other sections.
-  expect(providerCalls - beforeRetry, 'Retry must issue exactly one request').toBe(1);
+  // The page Retry re-runs each failed section exactly once (the five bundled
+  // MangaDex sections: latest, trending, popular, recent, top rated) — one
+  // browse request per section, no cascade beyond the failed set.
+  expect(providerCalls - beforeRetry, 'Retry must issue one request per failed section').toBe(5);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
+test('Given one provider section fails, When Discover loads, Then its row fails inline while the others render and its Retry recovers only that section', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  let failing = true;
+  let providerCalls = 0;
+  // Fail only the Top rated section (order[rating]); every other section's
+  // browse request falls through to the recorded fixture.
+  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('order[rating]') !== null) {
+      providerCalls += 1;
+      if (failing) {
+        await route.fulfill({ status: 503, body: 'upstream token=abc123 exploded' });
+        return;
+      }
+    }
+    await route.fallback();
+  });
+
+  await page.goto('/discover');
+  // Partial failure keeps the per-section row; the all-fail panel stays out of it.
+  const sectionError = page.getByTestId('discover-section-top-rated-error');
+  await expect(sectionError).toBeVisible({ timeout: 30_000 });
+  await expect(sectionError).toContainText('Top rated couldn’t load');
+  await expect(sectionError).toContainText('The source had a problem.');
+  await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('abc123');
+  await expect(toasts(page)).toHaveCount(0);
+
+  failing = false;
+  const beforeRetry = providerCalls;
+  await sectionError.getByRole('button', { name: 'Retry' }).click();
+  await expect(sectionError).toHaveCount(0, { timeout: 30_000 });
+  // The row's Retry re-runs only its own section: exactly one browse request.
+  // (Polled: the row clears when the refetch starts, before the request lands.)
+  await expect
+    .poll(() => providerCalls - beforeRetry, {
+      timeout: 10_000,
+      message: 'section Retry must issue exactly one request',
+    })
+    .toBe(1);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
