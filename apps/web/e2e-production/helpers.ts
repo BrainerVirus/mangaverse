@@ -451,19 +451,65 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
 
 const routedContexts = new WeakSet<BrowserContext>();
 
+/**
+ * Settles a close/drain raced promise without letting its failure (or its
+ * never-settling) stall test teardown. A hung browser/context close must
+ * degrade to a leaked process the worker exit reaps, not a shard that burns
+ * its whole job budget with no result.
+ */
+export async function closeWithTimeout(
+  promise: Promise<unknown>,
+  timeoutMs = 10_000,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    promise.then(
+      () => {},
+      () => {},
+    ),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+const isTargetClosedError = (error: unknown): boolean =>
+  error instanceof Error && /target (page|closed)|has been closed/i.test(error.message);
+
 /** Real broker, synthetic upstream. Manually launched contexts need this too. */
 export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof fetch) {
-  // A manual context can start closing between protocol reads. Drop only
-  // those teardown failures; live header/cookie errors must fail the test.
-  const onReadError = (error: unknown) => {
-    if (!context.isClosed()) throw error;
-    return undefined;
+  // A manual context can start closing between protocol reads. Those reads
+  // then fail with target-closed errors, and the context reads as closed.
+  // Either way the intercepted request must still be settled (abort here):
+  // returning from the handler without fulfill/abort/fallback leaves
+  // Playwright's handled-promise pending forever, and every later
+  // `unrouteAll({ behavior: 'wait' })` drain hangs on that invocation.
+  // Live (non-teardown) errors still throw so the test fails on them.
+  const settleAborted = async (route: Route) => {
+    await route.abort('failed').catch(() => {});
+  };
+  const onTeardownError = async (route: Route, error: unknown): Promise<boolean> => {
+    if (!context.isClosed() && !isTargetClosedError(error)) return false;
+    await settleAborted(route);
+    return true;
   };
   await context.route('**/api/auth/*', async (route) => {
-    if (context.isClosed()) return;
+    if (context.isClosed()) {
+      await settleAborted(route);
+      return;
+    }
     const original = route.request();
-    const requestHeaders = await original.allHeaders().catch(onReadError);
-    if (!requestHeaders || context.isClosed()) return;
+    let requestHeaders: Record<string, string>;
+    try {
+      requestHeaders = await original.allHeaders();
+    } catch (error) {
+      if (await onTeardownError(route, error)) return;
+      throw error;
+    }
+    if (context.isClosed()) {
+      await settleAborted(route);
+      return;
+    }
     const request = new Request(original.url(), {
       method: original.method(),
       headers: requestHeaders,
@@ -481,18 +527,33 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
       request.headers.get('sec-fetch-mode') === 'same-origin';
     if (webkitLoopback) {
       // WebKit's intercepted request also omits Cookie from allHeaders().
-      const stored = await context.cookies(request.url).catch(onReadError);
-      if (!stored || context.isClosed()) return;
+      let stored;
+      try {
+        stored = await context.cookies(request.url);
+      } catch (error) {
+        if (await onTeardownError(route, error)) return;
+        throw error;
+      }
+      if (context.isClosed()) {
+        await settleAborted(route);
+        return;
+      }
       const cookies = stored
         .filter(({ name }) => name.startsWith('test-mv-'))
         .map(({ name, value }) => `${name.replace(/^test-mv-/, '__Host-mv-')}=${value}`);
       if (cookies.length) request.headers.set('cookie', cookies.join('; '));
     }
-    const reply = await broker(request, {
-      url: 'http://supabase.e2e.test',
-      anonKey: 'fixture',
-      fetchImpl,
-    });
+    let reply: Response;
+    try {
+      reply = await broker(request, {
+        url: 'http://supabase.e2e.test',
+        anonKey: 'fixture',
+        fetchImpl,
+      });
+    } catch (error) {
+      if (await onTeardownError(route, error)) return;
+      throw error;
+    }
     const headers = Object.fromEntries(reply.headers);
     if (reply.headers.has('set-cookie'))
       headers['set-cookie'] = reply.headers.getSetCookie().join('\n');
@@ -500,27 +561,49 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
       headers['set-cookie'] = headers['set-cookie']
         .replaceAll('__Host-mv-', 'test-mv-')
         .replaceAll('; Secure;', ';');
-    await route.fulfill({ status: reply.status, headers, body: await reply.text() });
+    try {
+      await route.fulfill({ status: reply.status, headers, body: await reply.text() });
+    } catch (error) {
+      if (await onTeardownError(route, error)) return;
+      throw error;
+    }
   });
   routedContexts.add(context);
 }
 
+const brokerInstalls = new WeakMap<BrowserContext, Promise<void>>();
+
 async function ensureAuthBroker(context: BrowserContext) {
   if (routedContexts.has(context)) return;
-  await routeAuthBroker(context, async (url, init) => {
-    if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
-    const body = JSON.parse(String(init?.body ?? '{}'));
-    if (body.token && body.token !== '123456') return Response.json({}, { status: 401 });
-    return Response.json({
-      access_token: 'e2e-access',
-      refresh_token: 'fixture-cookie',
-      expires_in: 3600,
-      user: {
-        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
-        email: body.email ?? E2E_ACCOUNT_EMAIL,
-      },
-    });
-  });
+  // One in-flight install per context: the auto fixture and the sign-in
+  // helper can both ask before the first registration lands, and a context
+  // that closes mid-install must not surface a target-closed failure.
+  let install = brokerInstalls.get(context);
+  if (install === undefined) {
+    install = (async () => {
+      try {
+        await routeAuthBroker(context, async (url, init) => {
+          if (String(url).includes('/rest/v1/accounts')) return Response.json([{ generation: 0 }]);
+          const body = JSON.parse(String(init?.body ?? '{}'));
+          if (body.token && body.token !== '123456') return Response.json({}, { status: 401 });
+          return Response.json({
+            access_token: 'e2e-access',
+            refresh_token: 'fixture-cookie',
+            expires_in: 3600,
+            user: {
+              id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+              email: body.email ?? E2E_ACCOUNT_EMAIL,
+            },
+          });
+        });
+      } catch (error) {
+        brokerInstalls.delete(context);
+        if (!context.isClosed() && !isTargetClosedError(error)) throw error;
+      }
+    })();
+    brokerInstalls.set(context, install);
+  }
+  await install;
 }
 
 export const test = base.extend<{

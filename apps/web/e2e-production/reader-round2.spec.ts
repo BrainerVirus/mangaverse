@@ -1,5 +1,5 @@
 import { devices, expect, type Browser, type Page } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, test } from './helpers.js';
+import { closeWithTimeout, MANGADEX_APP_MANGA_ID, test } from './helpers.js';
 
 /**
  * Mobile audit round 2: reader chrome, the settings panel and tap-zone page
@@ -339,7 +339,9 @@ function mobileTest(engine: 'webkit' | 'chromium') {
       async ({ playwright }, use) => {
         const browser = await playwright[engine].launch();
         await use(browser);
-        await browser.close();
+        // Bounded: a browser close that never settles must not hang the
+        // worker (and with it the whole shard) at teardown.
+        await closeWithTimeout(browser.close(), 15_000);
       },
       { scope: 'worker' },
     ],
@@ -352,7 +354,9 @@ function mobileTest(engine: 'webkit' | 'chromium') {
         serviceWorkers: engine === 'webkit' ? 'block' : 'allow',
       });
       await use(context);
-      await context.close();
+      // Bounded for the same reason as the browser close above: this
+      // task-scoped teardown runs outside the test timeout's protection.
+      await closeWithTimeout(context.close(), 10_000);
     },
     page: async ({ context }, use) => {
       await use(await context.newPage());

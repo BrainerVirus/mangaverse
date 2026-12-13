@@ -103,12 +103,11 @@ const projects = [
 const prCiRetries =
   process.env.CI !== undefined && process.env.GITHUB_EVENT_NAME === 'pull_request' ? 1 : 0;
 
-// CI telemetry: the JSON reporter records real per-spec durations, which
-// scripts/e2e-shards.mjs turns into a duration-balanced shard map after the first
-// telemetry run. Both reporters run: `dot` keeps CI's existing console output and the
-// JSON file is uploaded per shard. Local runs keep Playwright's default (`list`).
+// Print each test as it starts: a cancelled shard never finalizes the JSON
+// report, and CI buffers the dot reporter until it sees a newline. Keep JSON
+// for scripts/e2e-shards.mjs and Playwright's default list reporter locally.
 const ciReporters: ReporterDescription[] = [
-  ['dot'],
+  ['line'],
   ['json', { outputFile: 'test-results/e2e-results.json' }],
 ];
 

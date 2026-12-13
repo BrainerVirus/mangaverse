@@ -8,7 +8,14 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './helpers.js';
+import {
+  clickContinue,
+  closeWithTimeout,
+  fixturesDir,
+  signInOnLanding,
+  test,
+  TINY_JPEG,
+} from './helpers.js';
 
 /**
  * Search and Discover on a phone, signed in and signed out (mobile audit round 2).
@@ -55,7 +62,7 @@ async function phoneContext(
 ): Promise<{ context: BrowserContext; close: () => Promise<void> }> {
   if (engine === 'chromium') {
     const context = await chromium.newContext({ ...devices['Pixel 7'], baseURL });
-    return { context, close: () => context.close() };
+    return { context, close: () => closeWithTimeout(context.close()) };
   }
   const browser = await webkit.launch();
   const context = await browser.newContext({
@@ -66,8 +73,8 @@ async function phoneContext(
   return {
     context,
     close: async () => {
-      await context.close();
-      await browser.close();
+      await closeWithTimeout(context.close());
+      await closeWithTimeout(browser.close(), 15_000);
     },
   };
 }

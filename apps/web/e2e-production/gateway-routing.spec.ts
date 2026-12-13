@@ -10,6 +10,7 @@ import {
 
 import {
   clickContinue,
+  closeWithTimeout,
   currentPing,
   fixturesDir,
   routeAuthBroker,
@@ -492,9 +493,14 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
     }
     const page = await context.newPage();
     // The restored settings view can paint before the boot refresh finishes.
-    // Keep the context alive while its broker route reads headers and cookies.
+    // Keep the context alive while its broker route reads headers and cookies,
+    // but bound the drain and the close: a handler or browser that never
+    // settles must not stall the test (and the shard) forever. The drain
+    // normally finishes in milliseconds; the held-refresh scenario needs
+    // only its 6s route sleep.
     const close = async () => {
-      await context.unrouteAll({ behavior: 'wait' }).finally(() => browser.close());
+      await closeWithTimeout(context.unrouteAll({ behavior: 'wait' }), 15_000);
+      await closeWithTimeout(browser.close(), 15_000);
     };
     return { close, page };
   }
