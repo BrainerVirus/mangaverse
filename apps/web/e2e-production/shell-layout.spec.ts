@@ -189,6 +189,7 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
   const measurements: Array<{
     width: number;
     surface: string;
+    contentWidth: number;
     expected: number;
     loaded: number;
     roleGeometry?: {
@@ -207,6 +208,7 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
       timeout: 30_000,
     });
     const libraryLoaded = await gridColumns(page, 'section[aria-label="Library titles"]');
+    const libraryContentWidth = await libraryGrid.evaluate((element) => element.clientWidth);
     const libraryExpected = await libraryGrid.evaluate((element) => {
       const min = window.innerWidth >= 600 ? 168 : 148;
       return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
@@ -245,6 +247,7 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
     measurements.push({
       width,
       surface: 'skeleton/final role tracks',
+      contentWidth: libraryContentWidth,
       expected: roleGeometry.browseLoaded,
       loaded: roleGeometry.browseLoaded,
       roleGeometry: {
@@ -257,6 +260,7 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
     measurements.push({
       width,
       surface: 'Library',
+      contentWidth: libraryContentWidth,
       expected: libraryExpected,
       loaded: libraryLoaded,
     });
@@ -279,12 +283,110 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
     const searchGrid = page.getByTestId('search-results-grid');
     await expect(searchGrid.locator('button').first()).toBeVisible({ timeout: 30_000 });
     const searchLoaded = await gridColumns(page, '[data-testid="search-results-grid"]');
+    const searchContentWidth = await searchGrid.evaluate((element) => element.clientWidth);
     const searchExpected = await searchGrid.evaluate((element) => {
       const min = window.innerWidth >= 600 ? 168 : 148;
       return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
     });
     expect(searchLoaded).toBe(searchExpected);
-    measurements.push({ width, surface: 'Search', expected: searchExpected, loaded: searchLoaded });
+    measurements.push({
+      width,
+      surface: 'Search',
+      contentWidth: searchContentWidth,
+      expected: searchExpected,
+      loaded: searchLoaded,
+    });
+
+    await page.goto(DETAIL_PATH);
+    await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+    const detailWidth = await page
+      .locator('section[aria-label="Manga details"]')
+      .evaluate((element) => element.clientWidth);
+    const relatedTracks = await page.evaluate((containerWidth) => {
+      const host = document.createElement('div');
+      host.style.containerType = 'inline-size';
+      host.style.width = `${containerWidth}px`;
+      host.style.position = 'fixed';
+      host.style.visibility = 'hidden';
+      document.body.append(host);
+      const read = (skeleton: boolean) => {
+        const grid = document.createElement('div');
+        grid.className = `grid gap-4 cover-grid-related${skeleton ? ' cover-grid-related-skeleton' : ''}`;
+        grid.append(...Array.from({ length: 8 }, () => document.createElement('i')));
+        host.append(grid);
+        const columns = getComputedStyle(grid)
+          .gridTemplateColumns.split(' ')
+          .filter(Boolean).length;
+        grid.remove();
+        return columns;
+      };
+      const tracks = { final: read(false), skeleton: read(true) };
+      host.remove();
+      return tracks;
+    }, detailWidth);
+    expect(relatedTracks.skeleton).toBe(relatedTracks.final);
+    expect(relatedTracks.final).toBeLessThanOrEqual(6);
+    measurements.push({
+      width,
+      surface: 'Detail-related role fixture at measured content width',
+      contentWidth: detailWidth,
+      expected: relatedTracks.final,
+      loaded: relatedTracks.final,
+      roleGeometry: {
+        browse: libraryLoaded,
+        browseSkeleton: libraryLoaded,
+        related: relatedTracks.final,
+        relatedSkeleton: relatedTracks.skeleton,
+      },
+    });
+
+    await page.goto('/discover');
+    await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible({ timeout: 30_000 });
+    const discoverFrame = page.locator('[data-page-container]').first();
+    const discoverContentWidth = await discoverFrame.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return (
+        element.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight)
+      );
+    });
+    const discoverGeometry = await page.evaluate((containerWidth) => {
+      const host = document.createElement('div');
+      host.style.containerType = 'inline-size';
+      host.style.width = `${containerWidth}px`;
+      host.style.position = 'fixed';
+      host.style.visibility = 'hidden';
+      document.body.append(host);
+      const tracks = (skeleton: boolean) => {
+        const grid = document.createElement('div');
+        grid.className = `grid gap-4 cover-grid-browse${skeleton ? ' cover-grid-browse-skeleton' : ''}`;
+        grid.append(...Array.from({ length: 16 }, () => document.createElement('i')));
+        host.append(grid);
+        const columns = getComputedStyle(grid)
+          .gridTemplateColumns.split(' ')
+          .filter(Boolean).length;
+        grid.remove();
+        return columns;
+      };
+      const result = { loaded: tracks(false), skeleton: tracks(true) };
+      host.remove();
+      return result;
+    }, discoverContentWidth);
+    expect(discoverGeometry.skeleton).toBe(discoverGeometry.loaded);
+    measurements.push({
+      width,
+      surface: 'Discover browse-role fixture at frame content width',
+      contentWidth: discoverContentWidth,
+      expected: discoverGeometry.loaded,
+      loaded: discoverGeometry.loaded,
+      roleGeometry: {
+        browse: discoverGeometry.loaded,
+        browseSkeleton: discoverGeometry.skeleton,
+        related: relatedTracks.final,
+        relatedSkeleton: relatedTracks.skeleton,
+      },
+    });
   }
 
   test
