@@ -29,6 +29,7 @@ export function useReaderKeyboard({
   onToggleFullscreen,
   onPreviousChapter,
   onNextChapter,
+  onShowShortcuts,
 }: {
   readonly sessionInput: ReaderSessionInput | null;
   readonly navigate: (action: ReaderNavigationAction) => void;
@@ -42,6 +43,8 @@ export function useReaderKeyboard({
   readonly onToggleFullscreen?: (() => void) | undefined;
   readonly onPreviousChapter?: (() => void) | undefined;
   readonly onNextChapter?: (() => void) | undefined;
+  /** Opens the `?` shortcuts help; the key wins over a custom `?` binding. */
+  readonly onShowShortcuts?: (() => void) | undefined;
 }): void {
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: a window-level keydown listener, bound and unbound with the session
   useEffect(() => {
@@ -65,6 +68,19 @@ export function useReaderKeyboard({
       )
         return;
       if (event.key === ' ' && target?.closest('button, a, [role="button"]')) return;
+      // `?` opens the shortcuts help (Shift+/ on most layouts). Checked after
+      // the typing guards above, so a literal ? in a field still types.
+      if (
+        event.key === '?' &&
+        event.ctrlKey !== true &&
+        event.metaKey !== true &&
+        event.altKey !== true &&
+        onShowShortcuts
+      ) {
+        event.preventDefault();
+        onShowShortcuts();
+        return;
+      }
       if (!sessionInput) return;
       const action = resolveKeyboardAction(event, sessionInput.settings);
       if (action.type === 'none') return;
@@ -130,6 +146,7 @@ export function useReaderKeyboard({
     onClose,
     onNextChapter,
     onPreviousChapter,
+    onShowShortcuts,
     onToggleChrome,
     onToggleFullscreen,
     reducedMotion,

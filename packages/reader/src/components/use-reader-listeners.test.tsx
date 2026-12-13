@@ -29,6 +29,7 @@ function Harness({
   onToggleFullscreen,
   onPreviousChapter,
   onNextChapter,
+  onShowShortcuts,
 }: {
   actions: ReaderNavigationAction[];
   disabled?: boolean;
@@ -38,6 +39,7 @@ function Harness({
   onToggleFullscreen?: (() => void) | undefined;
   onPreviousChapter?: (() => void) | undefined;
   onNextChapter?: (() => void) | undefined;
+  onShowShortcuts?: (() => void) | undefined;
 }) {
   useReaderKeyboard({
     sessionInput: { ...sessionInput, settings: settings ?? sessionInput.settings },
@@ -52,6 +54,7 @@ function Harness({
     onToggleFullscreen,
     onPreviousChapter,
     onNextChapter,
+    onShowShortcuts,
   });
   return null;
 }
@@ -65,6 +68,7 @@ function mount(
     onToggleFullscreen?: () => void;
     onPreviousChapter?: () => void;
     onNextChapter?: () => void;
+    onShowShortcuts?: () => void;
   } = {},
 ): {
   root: Root;
@@ -152,6 +156,33 @@ describe('useReaderKeyboard', () => {
     press('ArrowRight', dialog);
     expect(modal.actions).toEqual([]);
     unmount(modal);
+  });
+
+  it('Given a shortcuts action, When ? is pressed, Then the help opens instead of paging', () => {
+    const onShowShortcuts = vi.fn<() => void>();
+    const mounted = mount({ onShowShortcuts });
+    press('?', window, { shiftKey: true });
+    expect(onShowShortcuts).toHaveBeenCalledTimes(1);
+    expect(mounted.actions).toEqual([]);
+    unmount(mounted);
+  });
+
+  it('Given a form field, When ? is pressed, Then it types instead of opening the help', () => {
+    const onShowShortcuts = vi.fn<() => void>();
+    const mounted = mount({ onShowShortcuts });
+    const field = document.createElement('input');
+    mounted.container.append(field);
+    press('?', field, { shiftKey: true });
+    expect(onShowShortcuts).not.toHaveBeenCalled();
+    unmount(mounted);
+  });
+
+  it('Given a modifier, When ? is pressed with Control, Then the help stays closed', () => {
+    const onShowShortcuts = vi.fn<() => void>();
+    const mounted = mount({ onShowShortcuts });
+    press('?', window, { shiftKey: true, ctrlKey: true });
+    expect(onShowShortcuts).not.toHaveBeenCalled();
+    unmount(mounted);
   });
 
   it('Given a close action, When Escape is pressed, Then the reader closes', () => {

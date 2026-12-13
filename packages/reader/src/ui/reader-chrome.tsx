@@ -87,9 +87,6 @@ export const readerModes: readonly { value: ReaderMode; label: string }[] = [
 const STAGE_BUTTON =
   'size-11 text-stage-foreground transition-transform hover:bg-glass-plate active:scale-95 focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent motion-reduce:active:scale-100';
 
-/** The Kbd chip inside a stage tooltip: stage plate ink on the stage bubble. */
-const STAGE_KBD = 'border-glass-edge bg-glass-plate text-stage-foreground';
-
 function shortcutFor(
   shortcuts: readonly KeyboardShortcut[] | undefined,
   action: KeyboardShortcutAction,
@@ -118,7 +115,7 @@ function stageTooltipLabel(label: string, hint: string | undefined): ReactNode {
   return (
     <span className="flex items-center gap-2">
       {label}
-      <Kbd className={STAGE_KBD}>{hint}</Kbd>
+      <Kbd tone="stage">{hint}</Kbd>
     </span>
   );
 }

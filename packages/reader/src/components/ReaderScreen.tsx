@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { EmptyState, ErrorState, GlassSurface } from '@app/design-system';
+import { EmptyState, ErrorState, GlassSurface, useStateReducer } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { useReducedMotion } from '@app/design-system/motion';
 import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
@@ -397,8 +397,18 @@ function ReaderReadyView({
 }: ReaderReadyProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chapterActionsOpen, setChapterActionsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useStateReducer<boolean, boolean>(
+    (_current, next) => next,
+    false,
+  );
   const [status, setStatus] = useState<string | null>(null);
-  const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen;
+  const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen;
+  // From the settings sheet the help opens after the sheet closes: the sheet
+  // popup lives in the top layer, so a stacked dialog would paint under it.
+  const handleOpenShortcuts = useCallback(() => {
+    setSettingsOpen(false);
+    setShortcutsOpen(true);
+  }, []);
   const scrollHandleRef = useRef<ReaderScrollViewHandle | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const pageTransitionLayerRef = useRef<HTMLDivElement | null>(null);
@@ -496,6 +506,7 @@ function ReaderReadyView({
     onToggleFullscreen: toggleFullscreen,
     onPreviousChapter,
     onNextChapter,
+    onShowShortcuts: handleOpenShortcuts,
   });
   useReaderPageTransition({
     pageLayer: pageTransitionLayerRef,
@@ -641,6 +652,7 @@ function ReaderReadyView({
         visible={resolveChromeVisible(settings, chromeVisible)}
         mode={chromeMode}
         settingsOpen={settingsOpen}
+        shortcutsOpen={shortcutsOpen}
         settings={settings}
         globalSettings={data.globalSettings}
         moreSettingsLink={moreSettingsLink}
@@ -664,6 +676,8 @@ function ReaderReadyView({
         onToggleFullscreen={toggleFullscreen}
         shortcuts={effectiveShortcuts}
         onCloseSettings={() => setSettingsOpen(false)}
+        onShortcutsOpenChange={setShortcutsOpen}
+        onOpenShortcuts={handleOpenShortcuts}
         onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
         onResetTitleSettings={
           onResetTitleSettings === undefined ? undefined : handleResetTitleSettings
