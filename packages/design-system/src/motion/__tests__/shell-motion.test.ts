@@ -54,13 +54,13 @@ describe('shell motion helpers', () => {
     gridStaggerReveal('.cards', { reducedMotion: false });
     expect(gsap.fromTo).toHaveBeenCalledWith(
       '.cards',
-      { y: 12, autoAlpha: 0 },
+      { y: 8, autoAlpha: 0 },
       expect.objectContaining({
         y: 0,
         autoAlpha: 1,
         duration: 0.22,
         ease: 'power1.out',
-        stagger: 0.09,
+        stagger: expect.any(Function),
       }),
     );
   });

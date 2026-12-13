@@ -102,7 +102,7 @@ describe('motion helpers - gsap integration', () => {
           opacity: 1,
           duration: 0.22,
           ease: 'power2.out',
-          stagger: 0.09,
+          stagger: expect.any(Function),
         }),
       );
     });

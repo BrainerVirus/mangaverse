@@ -11,6 +11,23 @@ afterEach(() => {
   delete (window as { mangaversePlatform?: unknown }).mangaversePlatform;
 });
 
+describe('applyThemeToRoot motion', () => {
+  it('Given a theme applies, Then the root suppresses CSS transitions while it repaints (m19)', () => {
+    let guardedWhilePainting = false;
+    const root = document.documentElement;
+    const setProperty = root.style.setProperty.bind(root.style);
+    const spy = vi.spyOn(root.style, 'setProperty').mockImplementation((...args) => {
+      guardedWhilePainting ||= root.dataset.themeSwitching === '';
+      setProperty(...args);
+    });
+
+    applyThemeToRoot(root, { themeId: 'cyberpunk', dark: true });
+    spy.mockRestore();
+
+    expect(guardedWhilePainting).toBe(true);
+  });
+});
+
 describe('applyThemeToRoot on desktop', () => {
   it('Given a theme applies, Then main gets its chrome fill and ink as #rrggbb for the title bar overlay', () => {
     const windowSetTitleBarColors = vi.fn<(color: string, symbolColor: string) => Promise<unknown>>(

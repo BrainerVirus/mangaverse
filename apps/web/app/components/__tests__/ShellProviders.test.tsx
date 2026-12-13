@@ -50,6 +50,7 @@ vi.mock('@app/design-system/motion', () => ({
   fadeIn: vi.fn<(...args: unknown[]) => unknown>(),
   commandPaletteEnter: vi.fn<(...args: unknown[]) => unknown>(),
   commandPaletteExit: vi.fn<(...args: unknown[]) => unknown>(),
+  withThemeSwitchGuard: (_root: HTMLElement, apply: () => void) => apply(),
 }));
 
 vi.mock('@gsap/react', () => ({

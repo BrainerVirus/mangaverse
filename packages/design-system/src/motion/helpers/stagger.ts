@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
 import { DURATION } from '../tokens/duration.js';
 import { EASING } from '../tokens/easing.js';
+import { cappedStagger } from '../tokens/stagger.js';
 
 export interface StaggerInOptions extends gsap.TweenVars {
   reducedMotion?: boolean;
@@ -24,7 +25,7 @@ export function staggerIn(
       opacity: 1,
       duration: DURATION.standard / 1000,
       ease: EASING.standardOut,
-      stagger: DURATION.micro / 1000,
+      stagger: cappedStagger(),
       ...tweenVars,
     },
   );
