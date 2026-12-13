@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@app/db/auth": ["../../packages/db/src/sync/auth.ts"]
+    }
+  },
+  "include": ["e2e-production/**/*.ts"]
+}

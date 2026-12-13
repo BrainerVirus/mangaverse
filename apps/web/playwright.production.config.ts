@@ -113,6 +113,9 @@ const ciReporters: ReporterDescription[] = [
 ];
 
 export default defineConfig({
+  // Playwright runs the broker fixture in Node. CI shards receive .output,
+  // not workspace dist trees, so resolve its standalone auth entry from source.
+  tsconfig: './tsconfig.playwright.json',
   testDir: './e2e-production',
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI !== undefined ? ciReporters : undefined,
