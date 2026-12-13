@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -143,8 +144,8 @@ export function InstallProviderDialog({
   const installing = session?.step === 'installing';
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl" data-testid="install-provider-dialog">
+    <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
+      <DialogContent size="lg" data-testid="install-provider-dialog">
         <DialogHeader>
           <DialogTitle>Install provider</DialogTitle>
           <DialogDescription>
@@ -153,31 +154,30 @@ export function InstallProviderDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div
-          data-testid="install-provider-body"
-          className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1.5 scroll-p-2"
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="manifest-url">Manifest URL</Label>
-            <Input
-              id="manifest-url"
-              type="url"
-              placeholder="https://example.com/provider/manifest.json"
-              value={manifestUrl}
-              onChange={(event) => onManifestUrlChange(event.target.value)}
-              disabled={isLoading || installing}
-            />
+        <DialogBody data-testid="install-provider-body">
+          <div className="flex flex-col gap-4 py-1.5">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="manifest-url">Manifest URL</Label>
+              <Input
+                id="manifest-url"
+                type="url"
+                placeholder="https://example.com/provider/manifest.json"
+                value={manifestUrl}
+                onChange={(event) => onManifestUrlChange(event.target.value)}
+                disabled={isLoading || installing}
+              />
+            </div>
+
+            {errorMessage !== null ? (
+              <Alert variant="destructive">
+                <AlertTitle>Install failed</AlertTitle>
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {awaitingConfirmation ? <InstallPreviewPanel preview={session.preview!} /> : null}
           </div>
-
-          {errorMessage !== null ? (
-            <Alert variant="destructive">
-              <AlertTitle>Install failed</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          {awaitingConfirmation ? <InstallPreviewPanel preview={session.preview!} /> : null}
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button

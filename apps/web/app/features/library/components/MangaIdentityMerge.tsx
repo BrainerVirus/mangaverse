@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -365,7 +366,7 @@ function MergeDialogBody({
   onSelectTarget: (targetId: MangaId) => void;
 }) {
   return (
-    <div className="mt-4 flex flex-col gap-4">
+    <DialogBody>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="merge-keep-title" className="text-sm font-medium">
           Keep title
@@ -406,7 +407,7 @@ function MergeDialogBody({
           {applyError}
         </p>
       )}
-    </div>
+    </DialogBody>
   );
 }
 
@@ -460,8 +461,9 @@ function MergeDialog({
       onOpenChange={(open) => {
         if (!open) close();
       }}
+      presentation="auto"
     >
-      <DialogContent className="max-w-3xl">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Merge duplicates</DialogTitle>
           <DialogDescription>
@@ -483,7 +485,7 @@ function MergeDialog({
           />
         )}
 
-        <DialogFooter className="mt-6">
+        <DialogFooter>
           <Button type="button" variant="outline" disabled={isApplying} onClick={close}>
             Cancel
           </Button>
@@ -674,8 +676,9 @@ export function MangaUnmergeDialog({
         if (next) onOpenChange(true);
         else close();
       }}
+      presentation="auto"
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Split provider source into a new title?</DialogTitle>
           <DialogDescription>
@@ -684,21 +687,23 @@ export function MangaUnmergeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 flex flex-col gap-3 text-sm">
-          <UnmergeDialogBody
-            preview={preview}
-            isLoading={isLoading}
-            error={error}
-            providerLabels={providerLabels}
-          />
-          {submit.error === undefined ? null : (
-            <p role="alert" className="text-destructive">
-              {submit.error}
-            </p>
-          )}
-        </div>
+        <DialogBody>
+          <div className="flex flex-col gap-3 text-sm">
+            <UnmergeDialogBody
+              preview={preview}
+              isLoading={isLoading}
+              error={error}
+              providerLabels={providerLabels}
+            />
+            {submit.error === undefined ? null : (
+              <p role="alert" className="text-destructive">
+                {submit.error}
+              </p>
+            )}
+          </div>
+        </DialogBody>
 
-        <DialogFooter className="mt-6">
+        <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={close}>
             Cancel
           </Button>

@@ -4,8 +4,10 @@ import {
   Badge,
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   Input,
@@ -157,8 +159,8 @@ export function CategoryManagerDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={resetAndClose}>
-      <DialogContent className="max-h-96 overflow-y-auto">
+    <Dialog open={open} onOpenChange={resetAndClose} presentation="auto">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Manage categories</DialogTitle>
           <DialogDescription>
@@ -167,191 +169,193 @@ export function CategoryManagerDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Label htmlFor="new-category-name">New category</Label>
-            <Input
-              id="new-category-name"
-              value={name}
-              placeholder="Favorites, To read…"
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  void createCategory();
-                }
-              }}
-            />
+        <DialogBody>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Label htmlFor="new-category-name">New category</Label>
+              <Input
+                id="new-category-name"
+                value={name}
+                placeholder="Favorites, To read…"
+                onChange={(event) => setName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void createCategory();
+                  }
+                }}
+              />
+            </div>
+            <div className="flex w-28 flex-col gap-1.5">
+              <Label htmlFor="new-category-color">Color</Label>
+              <Input
+                id="new-category-color"
+                value={color}
+                placeholder="#e879f9"
+                onChange={(event) => setColor(event.target.value)}
+              />
+            </div>
+            <Button type="button" onClick={() => void createCategory()}>
+              <Plus aria-hidden className="size-4" />
+              Add
+            </Button>
           </div>
-          <div className="flex w-28 flex-col gap-1.5">
-            <Label htmlFor="new-category-color">Color</Label>
-            <Input
-              id="new-category-color"
-              value={color}
-              placeholder="#e879f9"
-              onChange={(event) => setColor(event.target.value)}
-            />
-          </div>
-          <Button type="button" onClick={() => void createCategory()}>
-            <Plus aria-hidden className="size-4" />
-            Add
-          </Button>
-        </div>
 
-        {formError !== undefined ? (
-          <p role="alert" className="mt-2 text-sm text-destructive">
-            {formError}
-          </p>
-        ) : null}
+          {formError !== undefined ? (
+            <p role="alert" className="text-sm text-destructive">
+              {formError}
+            </p>
+          ) : null}
 
-        {ordered.length === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">No categories yet.</p>
-        ) : (
-          <ul className="mt-4 flex flex-col divide-y divide-border rounded-box border border-border">
-            {ordered.map((category) => (
-              <li key={category.id} className="flex flex-col gap-2 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`${category.pinned === true ? 'Unpin' : 'Pin'} ${category.name}`}
-                    aria-pressed={category.pinned === true}
-                    onClick={() =>
-                      void run({
-                        type: 'set_category_pinned',
-                        categoryId: category.id,
-                        pinned: category.pinned !== true,
-                      })
-                    }
-                  >
-                    {category.pinned === true ? (
-                      <Pin aria-hidden className="size-4 fill-current" />
-                    ) : (
-                      <PinOff aria-hidden className="size-4" />
-                    )}
-                  </Button>
+          {ordered.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No categories yet.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-border rounded-box border border-border">
+              {ordered.map((category) => (
+                <li key={category.id} className="flex flex-col gap-2 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`${category.pinned === true ? 'Unpin' : 'Pin'} ${category.name}`}
+                      aria-pressed={category.pinned === true}
+                      onClick={() =>
+                        void run({
+                          type: 'set_category_pinned',
+                          categoryId: category.id,
+                          pinned: category.pinned !== true,
+                        })
+                      }
+                    >
+                      {category.pinned === true ? (
+                        <Pin aria-hidden className="size-4 fill-current" />
+                      ) : (
+                        <PinOff aria-hidden className="size-4" />
+                      )}
+                    </Button>
 
-                  {editingId === category.id ? (
-                    <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                      <Input
-                        aria-label={`Rename ${category.name}`}
-                        value={editingName}
-                        onChange={(event) => setEditingName(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                            event.preventDefault();
-                            void saveRename(category.id);
-                          }
-                          if (event.key === 'Escape') setEditingId(undefined);
-                        }}
-                      />
-                      <Input
-                        aria-label={`Color for ${category.name}`}
-                        value={editingColor}
-                        placeholder="#e879f9"
-                        className="w-full sm:w-28"
-                        onChange={(event) => setEditingColor(event.target.value)}
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => void saveRename(category.id)}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditingId(undefined)}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="flex min-w-0 flex-1 items-center gap-2">
-                        <span className="min-w-0 truncate font-medium">{category.name}</span>
-                        {category.pinned === true ? (
-                          <Badge size="meta" variant="secondary">
-                            Pinned
-                          </Badge>
-                        ) : null}
-                      </span>
-                      <div className="flex items-center gap-0.5">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Move ${category.name} up`}
-                          disabled={neighborInGroup(category.id, -1) === undefined}
-                          onClick={() => move(category.id, -1)}
-                        >
-                          <ArrowUp aria-hidden className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Move ${category.name} down`}
-                          disabled={neighborInGroup(category.id, 1) === undefined}
-                          onClick={() => move(category.id, 1)}
-                        >
-                          <ArrowDown aria-hidden className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
+                    {editingId === category.id ? (
+                      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                        <Input
                           aria-label={`Rename ${category.name}`}
-                          onClick={() => {
-                            setEditingId(category.id);
-                            setEditingName(category.name);
-                            setEditingColor(category.color ?? '');
+                          value={editingName}
+                          onChange={(event) => setEditingName(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                              event.preventDefault();
+                              void saveRename(category.id);
+                            }
+                            if (event.key === 'Escape') setEditingId(undefined);
                           }}
-                        >
-                          <Pencil aria-hidden className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Delete ${category.name}`}
-                          onClick={() => setDeletingId(category.id)}
-                        >
-                          <Trash2 aria-hidden className="size-4" />
-                        </Button>
+                        />
+                        <Input
+                          aria-label={`Color for ${category.name}`}
+                          value={editingColor}
+                          placeholder="#e879f9"
+                          className="w-full sm:w-28"
+                          onChange={(event) => setEditingColor(event.target.value)}
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => void saveRename(category.id)}
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingId(undefined)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
                       </div>
-                    </>
-                  )}
-                </div>
+                    ) : (
+                      <>
+                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="min-w-0 truncate font-medium">{category.name}</span>
+                          {category.pinned === true ? (
+                            <Badge size="meta" variant="secondary">
+                              Pinned
+                            </Badge>
+                          ) : null}
+                        </span>
+                        <div className="flex items-center gap-0.5">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Move ${category.name} up`}
+                            disabled={neighborInGroup(category.id, -1) === undefined}
+                            onClick={() => move(category.id, -1)}
+                          >
+                            <ArrowUp aria-hidden className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Move ${category.name} down`}
+                            disabled={neighborInGroup(category.id, 1) === undefined}
+                            onClick={() => move(category.id, 1)}
+                          >
+                            <ArrowDown aria-hidden className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Rename ${category.name}`}
+                            onClick={() => {
+                              setEditingId(category.id);
+                              setEditingName(category.name);
+                              setEditingColor(category.color ?? '');
+                            }}
+                          >
+                            <Pencil aria-hidden className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Delete ${category.name}`}
+                            onClick={() => setDeletingId(category.id)}
+                          >
+                            <Trash2 aria-hidden className="size-4" />
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </div>
 
-                {deletingId === category.id ? (
-                  <DeleteCategoryPrompt
-                    name={category.name}
-                    onCancel={() => setDeletingId(undefined)}
-                    onConfirm={() => {
-                      void run({ type: 'delete_category', categoryId: category.id }).then(
-                        (saved) => {
-                          if (saved) setDeletingId(undefined);
-                        },
-                      );
-                    }}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+                  {deletingId === category.id ? (
+                    <DeleteCategoryPrompt
+                      name={category.name}
+                      onCancel={() => setDeletingId(undefined)}
+                      onConfirm={() => {
+                        void run({ type: 'delete_category', categoryId: category.id }).then(
+                          (saved) => {
+                            if (saved) setDeletingId(undefined);
+                          },
+                        );
+                      }}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </DialogBody>
 
-        <div className="mt-6 flex justify-end">
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={() => resetAndClose(false)}>
             Done
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

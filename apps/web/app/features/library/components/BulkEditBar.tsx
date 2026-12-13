@@ -6,6 +6,7 @@ import {
   Checkbox,
   type CheckedState,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -257,8 +258,8 @@ export function BulkEditBar({
         </details>
       ) : null}
 
-      <Dialog open={categoryDialogOpen} onOpenChange={closeCategoryDialog}>
-        <DialogContent>
+      <Dialog open={categoryDialogOpen} onOpenChange={closeCategoryDialog} presentation="auto">
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>Bulk categories</DialogTitle>
             <DialogDescription>
@@ -268,18 +269,17 @@ export function BulkEditBar({
           </DialogHeader>
 
           {orderedCategories.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Create a category first.</p>
+            <p className="text-sm text-muted-foreground">Create a category first.</p>
           ) : (
-            <>
+            <DialogBody>
               <Input
                 type="search"
                 aria-label="Find category"
                 placeholder="Find category…"
-                className="mt-4"
                 value={categoryFilter}
                 onChange={(event) => setCategoryFilter(event.target.value)}
               />
-              <div className="scroll-fade-y mt-3 flex max-h-64 flex-col gap-1 overflow-y-auto">
+              <div className="flex flex-col gap-1">
                 {orderedCategories
                   .filter((category) =>
                     category.name.toLowerCase().includes(categoryFilter.trim().toLowerCase()),
@@ -299,10 +299,10 @@ export function BulkEditBar({
                     </label>
                   ))}
               </div>
-            </>
+            </DialogBody>
           )}
 
-          <DialogFooter className="mt-6">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => closeCategoryDialog(false)}>
               Cancel
             </Button>

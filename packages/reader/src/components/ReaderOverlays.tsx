@@ -3,6 +3,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   GlassSurface,
@@ -285,7 +286,7 @@ function ChapterActions({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent finalFocus={trigger}>
+      <DialogContent size="md" finalFocus={trigger}>
         <DialogHeader>
           <DialogTitle>Chapter actions</DialogTitle>
         </DialogHeader>
@@ -349,15 +350,15 @@ function ChapterTransition({
 }) {
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Chapter complete</DialogTitle>
+          <DialogDescription>
+            {onNextChapter
+              ? 'Ready for the next chapter?'
+              : 'You reached the last available chapter.'}
+          </DialogDescription>
         </DialogHeader>
-        <p>
-          {onNextChapter
-            ? 'Ready for the next chapter?'
-            : 'You reached the last available chapter.'}
-        </p>
         <div className="flex flex-wrap gap-2">
           {onNextChapter ? <Button onClick={onNextChapter}>Read next chapter</Button> : null}
           {onPreviousChapter ? (

@@ -9,6 +9,7 @@ import {
   Button,
   Checkbox,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -628,8 +629,8 @@ function SummaryDialog({
   const blockedItems = preview?.items.filter((item) => item.blocked) ?? [];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-svh overflow-y-auto">
+    <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Review migration</DialogTitle>
           <DialogDescription>
@@ -637,7 +638,7 @@ function SummaryDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <DialogBody>
           <Alert>
             <AlertTitle>Back up first</AlertTitle>
             <AlertDescription>
@@ -684,7 +685,7 @@ function SummaryDialog({
             </section>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 @2xl:grid-cols-2">
             <section aria-label="Preserved data">
               <h3 className="type-label mb-2 text-foreground">Preserved</h3>
               <ul className="list-disc flex flex-col gap-1 pl-5 text-sm text-muted-foreground">
@@ -702,7 +703,7 @@ function SummaryDialog({
               </ul>
             </section>
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

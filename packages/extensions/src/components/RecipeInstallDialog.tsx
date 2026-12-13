@@ -4,6 +4,7 @@ import {
   AlertTitle,
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -243,8 +244,8 @@ export function RecipeInstallDialog({
   const isUpdate = review?.state === 'update';
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" data-testid="recipe-install-dialog">
+    <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
+      <DialogContent size="lg" data-testid="recipe-install-dialog">
         <DialogHeader>
           <DialogTitle>{isUpdate ? 'Review recipe update' : 'Install recipe'}</DialogTitle>
           <DialogDescription>
@@ -253,33 +254,32 @@ export function RecipeInstallDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div
-          data-testid="recipe-install-body"
-          className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1.5 scroll-p-2"
-        >
-          {errorMessage !== null ? (
-            <Alert variant="destructive">
-              <AlertTitle>Recipe rejected</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          ) : null}
+        <DialogBody data-testid="recipe-install-body">
+          <div className="flex flex-col gap-4 py-1.5">
+            {errorMessage !== null ? (
+              <Alert variant="destructive">
+                <AlertTitle>Recipe rejected</AlertTitle>
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            ) : null}
 
-          {review === null ? (
-            <InstallFields
-              jsonRef={jsonRef}
-              urlRef={urlRef}
-              ready={ready}
-              isLoading={isLoading}
-              onReviewFile={onReviewFile}
-              onReviewUrl={onReviewUrl}
-            />
-          ) : (
-            <>
-              <ReviewPanel review={review} />
-              <DiffPanel review={review} />
-            </>
-          )}
-        </div>
+            {review === null ? (
+              <InstallFields
+                jsonRef={jsonRef}
+                urlRef={urlRef}
+                ready={ready}
+                isLoading={isLoading}
+                onReviewFile={onReviewFile}
+                onReviewUrl={onReviewUrl}
+              />
+            ) : (
+              <>
+                <ReviewPanel review={review} />
+                <DiffPanel review={review} />
+              </>
+            )}
+          </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
