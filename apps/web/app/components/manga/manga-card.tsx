@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
 import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@app/design-system';
+import { captureCoverFlip } from '@app/design-system/motion';
 import { Check, Download, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
@@ -377,10 +378,17 @@ function CardPressArea({
       openMenu();
     }
   };
+  // The cover morph (m7): capture this cover's Flip state on press, before the route
+  // commits, so the detail hero can land from here. Capture never blocks the press.
+  const handlePress = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const cover = event.currentTarget.querySelector('[data-flip-id]');
+    if (cover !== null) captureCoverFlip(cover);
+    onClick?.();
+  };
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={handlePress}
       {...(pressButtonProps?.tabIndex !== undefined ? { tabIndex: pressButtonProps.tabIndex } : {})}
       {...(pressButtonProps?.['data-roving-index'] !== undefined
         ? { 'data-roving-index': pressButtonProps['data-roving-index'] }
