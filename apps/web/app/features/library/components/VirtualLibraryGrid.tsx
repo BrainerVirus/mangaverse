@@ -1,5 +1,5 @@
 import { memo, useId, useMemo, useRef } from 'react';
-import { Checkbox } from '@app/design-system';
+import { CONTENT_GRID_CLASSES, Checkbox } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
@@ -141,91 +141,97 @@ export function VirtualLibraryGrid({
   const fallbackItems = isMeasured ? items : items.slice(0, FALLBACK_CARD_LIMIT);
   const revealRef = useGridStaggerReveal(itemsKey, items.length > 0);
 
+  // Both branches sit in the same `@container` wrapper: the fallback's columns read the content
+  // column like the virtualized rows (`getColumnCount`), not the viewport.
   if (!isVirtualized) {
     return (
+      <div className="@container">
+        <section
+          ref={(node) => {
+            containerRef.current = node;
+            revealRef.current = node;
+          }}
+          aria-label="Library titles"
+          className={
+            layout === 'grid'
+              ? CONTENT_GRID_CLASSES
+              : layout === 'list'
+                ? 'flex flex-col gap-3'
+                : 'grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3'
+          }
+        >
+          {fallbackItems.map(({ entry, manga }) => (
+            <LibraryCard
+              key={entry.id}
+              entry={entry}
+              manga={manga}
+              variant={layout}
+              selectionMode={selectionMode}
+              selected={selectedIds?.has(entry.id) ?? false}
+              sourceLabel={librarySourceLabel(manga, sourceLabels)}
+              onOpenManga={onOpenManga}
+              onToggleSelected={onToggleSelected}
+            />
+          ))}
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="@container">
       <section
         ref={(node) => {
           containerRef.current = node;
           revealRef.current = node;
         }}
         aria-label="Library titles"
-        className={
-          layout === 'grid'
-            ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
-            : layout === 'list'
-              ? 'flex flex-col gap-3'
-              : 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
-        }
       >
-        {fallbackItems.map(({ entry, manga }) => (
-          <LibraryCard
-            key={entry.id}
-            entry={entry}
-            manga={manga}
-            variant={layout}
-            selectionMode={selectionMode}
-            selected={selectedIds?.has(entry.id) ?? false}
-            sourceLabel={librarySourceLabel(manga, sourceLabels)}
-            onOpenManga={onOpenManga}
-            onToggleSelected={onToggleSelected}
-          />
-        ))}
+        <div
+          style={{
+            height: `${virtualizer.getTotalSize()}px`,
+            width: '100%',
+            position: 'relative',
+          }}
+        >
+          {virtualizer.getVirtualItems().map((virtualRow) => {
+            const startIndex = virtualRow.index * columnCount;
+            const rowItems = items.slice(startIndex, startIndex + columnCount);
+
+            return (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={virtualizer.measureElement}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+                  gap: `${rowGap}px`,
+                }}
+              >
+                {rowItems.map(({ entry, manga }) => (
+                  <LibraryCard
+                    key={entry.id}
+                    entry={entry}
+                    manga={manga}
+                    variant={layout}
+                    selectionMode={selectionMode}
+                    selected={selectedIds?.has(entry.id) ?? false}
+                    sourceLabel={librarySourceLabel(manga, sourceLabels)}
+                    onOpenManga={onOpenManga}
+                    onToggleSelected={onToggleSelected}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </div>
       </section>
-    );
-  }
-
-  return (
-    <section
-      ref={(node) => {
-        containerRef.current = node;
-        revealRef.current = node;
-      }}
-      aria-label="Library titles"
-    >
-      <div
-        style={{
-          height: `${virtualizer.getTotalSize()}px`,
-          width: '100%',
-          position: 'relative',
-        }}
-      >
-        {virtualizer.getVirtualItems().map((virtualRow) => {
-          const startIndex = virtualRow.index * columnCount;
-          const rowItems = items.slice(startIndex, startIndex + columnCount);
-
-          return (
-            <div
-              key={virtualRow.key}
-              data-index={virtualRow.index}
-              ref={virtualizer.measureElement}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                transform: `translateY(${virtualRow.start - scrollMargin}px)`,
-                display: 'grid',
-                gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
-                gap: `${rowGap}px`,
-              }}
-            >
-              {rowItems.map(({ entry, manga }) => (
-                <LibraryCard
-                  key={entry.id}
-                  entry={entry}
-                  manga={manga}
-                  variant={layout}
-                  selectionMode={selectionMode}
-                  selected={selectedIds?.has(entry.id) ?? false}
-                  sourceLabel={librarySourceLabel(manga, sourceLabels)}
-                  onOpenManga={onOpenManga}
-                  onToggleSelected={onToggleSelected}
-                />
-              ))}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    </div>
   );
 }

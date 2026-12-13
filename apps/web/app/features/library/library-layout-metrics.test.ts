@@ -11,6 +11,9 @@ import {
 describe('library layout metrics', () => {
   it('matches responsive grid column counts', () => {
     expect(getColumnCount('grid', 320)).toBe(2);
+    expect(getColumnCount('grid', 599)).toBe(2);
+    expect(getColumnCount('grid', 600)).toBe(3);
+    expect(getColumnCount('grid', 637)).toBe(3);
     expect(getColumnCount('grid', 700)).toBe(3);
     expect(getColumnCount('grid', 900)).toBe(4);
     expect(getColumnCount('grid', 1100)).toBe(5);

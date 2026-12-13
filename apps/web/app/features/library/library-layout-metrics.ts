@@ -1,6 +1,11 @@
 import type { LibraryLayoutMode } from '@app/shared';
 
+/**
+ * Content-column widths (not the viewport). Covers go to three columns at 600px, so a 768px tablet
+ * (about 637px of content beside the 72px rail) shows three; `CONTENT_GRID_CLASSES` matches.
+ */
 const BREAKPOINTS = {
+  cover3: 600,
   sm: 640,
   md: 768,
   lg: 1024,
@@ -31,7 +36,7 @@ export function getColumnCount(layout: LibraryLayoutMode, width: number): number
   if (width >= BREAKPOINTS.md) {
     return 4;
   }
-  if (width >= BREAKPOINTS.sm) {
+  if (width >= BREAKPOINTS.cover3) {
     return 3;
   }
   return 2;

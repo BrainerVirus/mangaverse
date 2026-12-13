@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { CONTENT_GRID_CLASSES } from '@app/design-system';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import { librarySourceLabel } from '@app/shared';
 import type { MangaId, MangaIdentity } from '@app/shared';
@@ -70,55 +71,60 @@ export function VirtualSearchGrid({ results, onOpenManga, sourceLabels }: Virtua
     );
   };
 
-  // Both branches keep the same <section> element: the measuring hooks stay bound
-  // to the node they saw first, and a detached node would report a width of 0.
+  // Both branches keep the same <section> element (in the same `@container` wrapper): the
+  // measuring hooks stay bound to the node they saw first, and a detached node would report a
+  // width of 0. The fallback's columns read the content column like the virtualized rows.
   if (!isVirtualized) {
     return (
-      <section
-        ref={containerRef}
-        aria-label="Search results"
-        data-testid="search-results-grid"
-        className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
-      >
-        {fallbackResults.map(renderCard)}
-      </section>
+      <div className="@container">
+        <section
+          ref={containerRef}
+          aria-label="Search results"
+          data-testid="search-results-grid"
+          className={CONTENT_GRID_CLASSES}
+        >
+          {fallbackResults.map(renderCard)}
+        </section>
+      </div>
     );
   }
 
   return (
-    <section ref={containerRef} aria-label="Search results" data-testid="search-results-grid">
-      <div
-        style={{
-          height: `${virtualizer.getTotalSize()}px`,
-          width: '100%',
-          position: 'relative',
-        }}
-      >
-        {virtualizer.getVirtualItems().map((virtualRow) => {
-          const startIndex = virtualRow.index * columnCount;
-          const rowItems = results.slice(startIndex, startIndex + columnCount);
+    <div className="@container">
+      <section ref={containerRef} aria-label="Search results" data-testid="search-results-grid">
+        <div
+          style={{
+            height: `${virtualizer.getTotalSize()}px`,
+            width: '100%',
+            position: 'relative',
+          }}
+        >
+          {virtualizer.getVirtualItems().map((virtualRow) => {
+            const startIndex = virtualRow.index * columnCount;
+            const rowItems = results.slice(startIndex, startIndex + columnCount);
 
-          return (
-            <div
-              key={virtualRow.key}
-              data-index={virtualRow.index}
-              ref={virtualizer.measureElement}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                transform: `translateY(${virtualRow.start - scrollMargin}px)`,
-                display: 'grid',
-                gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
-                gap: `${rowGap}px`,
-              }}
-            >
-              {rowItems.map(renderCard)}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+            return (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={virtualizer.measureElement}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+                  gap: `${rowGap}px`,
+                }}
+              >
+                {rowItems.map(renderCard)}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
   );
 }

@@ -28,7 +28,7 @@ describe('LoadingState', () => {
         const gate = /@min-\[(\d+)px\]:block/.exec(cell.className);
         return !cell.className.includes('hidden') || (gate !== null && width >= Number(gate[1]));
       }).length;
-    expect([320, 640, 768, 1024, 1280].map(visibleAt)).toEqual([4, 6, 8, 10, 12]);
+    expect([320, 600, 768, 1024, 1280].map(visibleAt)).toEqual([4, 6, 8, 10, 12]);
   });
 
   it('sizes every grid cell as a 3:4 cover and adds a caption line only on request', () => {
@@ -67,7 +67,7 @@ describe('LoadingState', () => {
     expect(cells.slice(0, 2).some((name) => name.includes('hidden'))).toBe(false);
     expect(cells.slice(2).every((name) => name.includes('hidden'))).toBe(true);
     // columns 2, 3, 4, 5, 6 show 2, 3, 4, 5, 6 covers: each cell appears at its own breakpoint.
-    expect(cells[2]).toContain('@min-[640px]:block');
+    expect(cells[2]).toContain('@min-[600px]:block');
     expect(cells[5]).toContain('@min-[1280px]:block');
   });
 

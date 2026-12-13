@@ -13,6 +13,7 @@ import type {
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
 vi.mock('@app/design-system', () => ({
+  CONTENT_GRID_CLASSES: 'grid grid-cols-2 gap-4',
   cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
 }));
 vi.mock('@/components/manga/manga-card.js', () => ({
