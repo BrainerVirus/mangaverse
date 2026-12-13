@@ -472,7 +472,7 @@ function FilterFields({
   const patch = (next: Partial<SearchFilters>) => onChange({ ...filters, ...next });
 
   return (
-    <div className="flex flex-col gap-4">
+    <section aria-label="Search filters" className="flex flex-col gap-4">
       {providers.length > 0 ? (
         <ProviderFilter
           providers={providers}
@@ -549,7 +549,7 @@ function FilterFields({
           </div>
         </>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -983,7 +983,7 @@ function SettledSearch({
 
       <div className={wideFilters ? 'flex items-start gap-6' : undefined}>
         {showFilterColumn ? (
-          <section aria-label="Search filters" className="sticky top-20 w-66 shrink-0">
+          <div className="sticky top-20 w-66 shrink-0">
             <FilterFields
               providers={providers}
               filters={filters}
@@ -991,7 +991,7 @@ function SettledSearch({
               hasQuery={hasQuery}
               onChange={setFilters}
             />
-          </section>
+          </div>
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
