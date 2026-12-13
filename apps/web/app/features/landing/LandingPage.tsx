@@ -80,10 +80,12 @@ export function LandingPage() {
           {/* Proposal §3.5 Sign-in and Landing: a decorative texture-hero band
               (no text over it, DESIGN.md §2.6), then the display wordmark, the
               promise, and the three value lines. */}
+          {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
           <div aria-hidden="true" className="texture-hero h-24 rounded-box" />
           <header className="flex flex-col gap-3">
+            {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
             <h1 className="type-display-xl text-foreground">MangaVerse</h1>
-            <p className="type-body-lg text-muted-foreground">
+            <p className="type-body text-muted-foreground">
               Read manga, comics and webtoons. Your library stays on this device unless you choose
               to sync it.
             </p>
