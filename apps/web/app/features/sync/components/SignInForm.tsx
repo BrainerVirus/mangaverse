@@ -12,6 +12,25 @@ function isValidEmail(email: string): boolean {
   return EMAIL_PATTERN.test(email.trim());
 }
 
+/**
+ * The email field's `aria-describedby`: its format error, plus a server failure
+ * while the email step is shown, so either announcement lands on the field.
+ */
+function emailDescribedBy({
+  emailInvalidShown,
+  codeSent,
+  error,
+}: {
+  emailInvalidShown: boolean;
+  codeSent: boolean;
+  error: string | null;
+}): string | undefined {
+  const ids: string[] = [];
+  if (emailInvalidShown) ids.push('sync-email-error');
+  if (!codeSent && error !== null) ids.push('sync-otp-error');
+  return ids.length > 0 ? ids.join(' ') : undefined;
+}
+
 export interface SignInFormProps {
   readonly isRequesting: boolean;
   readonly isSubmitting: boolean;
@@ -76,6 +95,84 @@ export function SignInForm(props: SignInFormProps) {
     <LocaleScope>
       <LocalizedSignInForm {...props} />
     </LocaleScope>
+  );
+}
+
+function EmailField({
+  value,
+  disabled,
+  invalidShown,
+  describedBy,
+  onChange,
+  onValidEmail,
+}: {
+  value: string;
+  disabled: boolean;
+  invalidShown: boolean;
+  describedBy: string | undefined;
+  onChange: (value: string) => void;
+  onValidEmail: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
+      <Input
+        id="sync-email"
+        type="email"
+        autoComplete="email"
+        value={value}
+        disabled={disabled}
+        {...(invalidShown ? { 'aria-invalid': true } : {})}
+        {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
+        onChange={(event) => {
+          onChange(event.target.value);
+          if (isValidEmail(event.target.value)) onValidEmail();
+        }}
+      />
+      <FieldError id="sync-email-error" match={invalidShown}>
+        {t({
+          id: 'signin.emailInvalid',
+          message: `Enter a valid email address, like name@example.com.`,
+        })}
+      </FieldError>
+    </div>
+  );
+}
+
+function CodeField({
+  value,
+  disabled,
+  hasError,
+  onValueChange,
+}: {
+  value: string;
+  disabled: boolean;
+  hasError: boolean;
+  onValueChange: (value: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="sync-otp-code">{t({ id: 'signin.code', message: `One-time code` })}</Label>
+      <OTPInput
+        id="sync-otp-code"
+        name="code"
+        maxLength={CODE_LENGTH}
+        pattern="digits"
+        required
+        value={value}
+        disabled={disabled}
+        {...(hasError ? { 'aria-describedby': 'sync-otp-error' } : {})}
+        onValueChange={onValueChange}
+      />
+      <p className="text-sm text-muted-foreground">
+        {t({
+          id: 'signin.instructions',
+          message: `Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload.`,
+        })}
+      </p>
+    </div>
   );
 }
 
@@ -166,13 +263,7 @@ function LocalizedSignInForm({
     });
   const canSend = form.email.trim().length > 0 && !blocked;
   const canVerify = form.code.trim().length === CODE_LENGTH && !blocked;
-  // The email field is described by its format error and, on the email step, by
-  // a server failure too, so either announcement lands on the field.
-  const emailErrorIds = [
-    ...(emailInvalidShown ? ['sync-email-error'] : []),
-    ...(!codeSent && error !== null ? ['sync-otp-error'] : []),
-  ];
-  const emailDescribedBy = emailErrorIds.length > 0 ? emailErrorIds.join(' ') : undefined;
+  const describedBy = emailDescribedBy({ emailInvalidShown, codeSent, error });
 
   return (
     <form
@@ -205,54 +296,24 @@ function LocalizedSignInForm({
               message: `Sync is invite-only. Enter your email and we’ll send a one-time code. There is no public sign-up.`,
             })}
           </p>
-          <div className="grid gap-2">
-            <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
-            <Input
-              id="sync-email"
-              type="email"
-              autoComplete="email"
-              value={form.email}
-              disabled={busy}
-              {...(emailInvalidShown ? { 'aria-invalid': true } : {})}
-              {...(emailDescribedBy !== undefined ? { 'aria-describedby': emailDescribedBy } : {})}
-              onChange={(event) => {
-                dispatch({ type: 'email', value: event.target.value });
-                if (isValidEmail(event.target.value)) setEmailInvalidShown(false);
-              }}
-            />
-            <FieldError id="sync-email-error" match={emailInvalidShown}>
-              {t({
-                id: 'signin.emailInvalid',
-                message: `Enter a valid email address, like name@example.com.`,
-              })}
-            </FieldError>
-          </div>
+          <EmailField
+            value={form.email}
+            disabled={busy}
+            invalidShown={emailInvalidShown}
+            describedBy={describedBy}
+            onChange={(value) => dispatch({ type: 'email', value })}
+            onValidEmail={() => setEmailInvalidShown(false)}
+          />
         </>
       )}
 
       {codeSent ? (
-        <div className="grid gap-2">
-          <Label htmlFor="sync-otp-code">
-            {t({ id: 'signin.code', message: `One-time code` })}
-          </Label>
-          <OTPInput
-            id="sync-otp-code"
-            name="code"
-            maxLength={CODE_LENGTH}
-            pattern="digits"
-            required
-            value={form.code}
-            disabled={busy}
-            {...(error !== null ? { 'aria-describedby': 'sync-otp-error' } : {})}
-            onValueChange={(value) => dispatch({ type: 'code', value })}
-          />
-          <p className="text-sm text-muted-foreground">
-            {t({
-              id: 'signin.instructions',
-              message: `Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload.`,
-            })}
-          </p>
-        </div>
+        <CodeField
+          value={form.code}
+          disabled={busy}
+          hasError={error !== null}
+          onValueChange={(value) => dispatch({ type: 'code', value })}
+        />
       ) : null}
 
       {error !== null ? (

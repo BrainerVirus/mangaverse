@@ -189,6 +189,76 @@ const BACKUP_HEADER = {
     'Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data.',
 } as const;
 
+function ExportFailureAlert({
+  exportError,
+  isExporting,
+  onExport,
+}: {
+  exportError: string | null;
+  isExporting: boolean;
+  onExport: () => void;
+}) {
+  if (exportError === null || exportError === '') return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Couldn’t create backup</AlertTitle>
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+        <span>{exportError}</span>
+        <Button variant="outline" size="sm" onClick={onExport} disabled={isExporting}>
+          Retry
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function RestoreActionBar({
+  preview,
+  isRestoring,
+  onRequestConfirm,
+}: {
+  preview: RestorePreviewReport | null;
+  isRestoring: boolean;
+  onRequestConfirm: () => void;
+}) {
+  const summary = preview === null ? null : summarizeRestorePreview(preview);
+  return (
+    <ActionBar label="Restore actions" placement="bottom-docked" open={preview !== null}>
+      <ActionBarCount>
+        {summary === null
+          ? ''
+          : summary.canRestore
+            ? 'Ready to restore'
+            : 'Cannot restore this backup'}
+      </ActionBarCount>
+      <ActionBarGroup label="Restore">
+        <ActionBarButton
+          variant="destructive"
+          disabled={summary === null || !summary.canRestore || isRestoring}
+          onClick={onRequestConfirm}
+        >
+          {preview === null ? 'Restore backup' : restoreLabel(preview.counts.libraryEntries)}
+        </ActionBarButton>
+      </ActionBarGroup>
+    </ActionBar>
+  );
+}
+
+function restoreConfirmLabel({
+  isRestoring,
+  restoreError,
+  preview,
+}: {
+  isRestoring: boolean;
+  restoreError: string | null;
+  preview: RestorePreviewReport | null;
+}): string {
+  if (isRestoring) return 'Restoring…';
+  if (restoreError !== null && restoreError !== '') return 'Retry restore';
+  if (preview === null) return 'Confirm restore';
+  return restoreLabel(preview.counts.libraryEntries);
+}
+
 function BackupLoadError({ onRetry }: { onRetry: (() => void) | undefined }) {
   return (
     <PageContainer variant="read">
@@ -227,8 +297,6 @@ export function BackupPage({
     (_previous: File[], next: File[]) => next,
     [] as File[],
   );
-  const previewSummary = preview === null ? null : summarizeRestorePreview(preview);
-
   const clearPreview = () => {
     setChosenFiles([]);
     onClearPreview();
@@ -273,17 +341,11 @@ export function BackupPage({
                 {isExporting ? 'Creating backup…' : 'Create backup'}
               </Button>
             </div>
-            {exportError !== null && exportError !== '' ? (
-              <Alert variant="destructive">
-                <AlertTitle>Couldn’t create backup</AlertTitle>
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{exportError}</span>
-                  <Button variant="outline" size="sm" onClick={onExport} disabled={isExporting}>
-                    Retry
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : null}
+            <ExportFailureAlert
+              exportError={exportError}
+              isExporting={isExporting}
+              onExport={onExport}
+            />
             <FactList aria-label="What's included" layout="grid">
               {INCLUDED_SECTIONS.map((section) => (
                 <Fact key={section} term={section}>
@@ -342,29 +404,11 @@ export function BackupPage({
           </div>
         </SettingsSection>
 
-        <ActionBar label="Restore actions" placement="bottom-docked" open={preview !== null}>
-          <ActionBarCount>
-            {previewSummary === null
-              ? ''
-              : previewSummary.canRestore
-                ? 'Ready to restore'
-                : 'Cannot restore this backup'}
-          </ActionBarCount>
-          <ActionBarGroup label="Restore">
-            <ActionBarButton
-              variant="destructive"
-              disabled={
-                preview === null ||
-                previewSummary === null ||
-                !previewSummary.canRestore ||
-                isRestoring
-              }
-              onClick={() => setConfirmOpen(true)}
-            >
-              {preview === null ? 'Restore backup' : restoreLabel(preview.counts.libraryEntries)}
-            </ActionBarButton>
-          </ActionBarGroup>
-        </ActionBar>
+        <RestoreActionBar
+          preview={preview}
+          isRestoring={isRestoring}
+          onRequestConfirm={() => setConfirmOpen(true)}
+        />
 
         <Dialog
           open={confirmOpen}
@@ -402,13 +446,7 @@ export function BackupPage({
                 disabled={isRestoring}
                 onClick={() => onRestore({ onSuccess: () => setConfirmOpen(false) })}
               >
-                {isRestoring
-                  ? 'Restoring…'
-                  : restoreError !== null && restoreError !== ''
-                    ? 'Retry restore'
-                    : preview === null
-                      ? 'Confirm restore'
-                      : restoreLabel(preview.counts.libraryEntries)}
+                {restoreConfirmLabel({ isRestoring, restoreError, preview })}
               </Button>
             </DialogFooter>
           </DialogContent>
