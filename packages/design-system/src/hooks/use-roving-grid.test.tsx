@@ -72,11 +72,19 @@ const COUNT = 500;
 const COLUMNS = 5;
 const VISIBLE_ROWS = 4;
 
-function VirtualGrid({ onScrollTo }: { onScrollTo?: (index: number) => void }) {
+function VirtualGrid({
+  onScrollTo,
+  stuck = false,
+}: {
+  onScrollTo?: (index: number) => void;
+  /** The window never moves, so a target outside it never mounts (a broken or slow virtualizer). */
+  stuck?: boolean;
+}) {
   const [firstRow, setFirstRow] = React.useReducer((_: number, next: number) => next, 0);
   const firstRowRef = React.useRef(0);
   const scrollToIndex = (index: number) => {
     onScrollTo?.(index);
+    if (stuck) return;
     const row = Math.floor(index / COLUMNS);
     const current = firstRowRef.current;
     const next =
@@ -183,6 +191,30 @@ describe('useRovingGrid over a virtualized 500-item grid (unit-simulated window)
     // Two presses before the first target has mounted: the second steps on from that target.
     await user.keyboard('{PageUp}{PageUp}');
     await waitFor(() => expect(cell(2)).toHaveFocus());
+  });
+
+  it('drops a target that never mounts: the next key steps from the item that holds focus', async () => {
+    const user = userEvent.setup();
+    const onScrollTo = vi.fn<(index: number) => void>();
+    render(<VirtualGrid stuck onScrollTo={onScrollTo} />);
+    await user.tab();
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(cell(15)).toHaveFocus();
+
+    await user.keyboard('{Control>}{End}{/Control}');
+    expect(onScrollTo).toHaveBeenLastCalledWith(499);
+    // Past the mount budget (12 frames): item 500 never appeared and focus stayed put.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(mounted(499)).toBeNull();
+    expect(cell(15)).toHaveFocus();
+    expect(cell(15)).toHaveAttribute('tabindex', '0');
+
+    // From 15, not from the abandoned 499 (which would aim at 494 and 479, never mounted).
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(cell(10)).toHaveFocus());
+    await user.keyboard('{PageUp}');
+    await waitFor(() => expect(cell(0)).toHaveFocus());
+    expect(onScrollTo).not.toHaveBeenCalledWith(494);
   });
 
   it('walks down past the window one row at a time without losing focus', async () => {

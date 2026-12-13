@@ -188,10 +188,15 @@ export function useRovingGrid<Container extends HTMLElement = HTMLDivElement>({
       };
       if (tryFocus()) return;
       // Outside the rendered window: the scroll mounts it on a later frame.
+      // If it never mounts within the budget, the request is dropped: the next key then steps from
+      // the item that actually holds focus (the active one, since the tab stop only moves on
+      // focus), never from a target the person cannot see. A newer request is left alone.
       let frames = 0;
       const step = () => {
         frames += 1;
-        if (!tryFocus() && frames < MOUNT_FRAMES) requestAnimationFrame(step);
+        if (tryFocus()) return;
+        if (frames < MOUNT_FRAMES) requestAnimationFrame(step);
+        else if (pending.current === request) pending.current = null;
       };
       requestAnimationFrame(step);
     },
