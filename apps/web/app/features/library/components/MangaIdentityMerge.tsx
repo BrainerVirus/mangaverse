@@ -206,7 +206,7 @@ function MergePreviewBody({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 @2xl:grid-cols-2">
         <MergeSideFacts side={target} heading="Kept title" providerLabels={providerLabels} />
         <MergeSideFacts side={source} heading="Merged title" providerLabels={providerLabels} />
       </div>
