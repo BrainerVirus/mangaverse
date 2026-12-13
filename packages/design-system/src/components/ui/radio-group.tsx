@@ -90,7 +90,7 @@ function RadioCard({ value, disabled, className, children }: RadioCardProps) {
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-center gap-3 rounded-box edge bg-card p-4 text-card-foreground shadow-sm transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 not-has-data-disabled:pointer-fine:hover:shadow-md has-data-checked:bg-(--primary-soft) has-data-checked:text-foreground has-data-checked:shadow-md has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
+        'flex cursor-pointer items-center gap-3 rounded-box edge bg-card p-4 text-card-foreground shadow-sm transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 not-has-data-disabled:pointer-fine:hover:shadow-md has-data-checked:bg-primary-soft has-data-checked:text-foreground has-data-checked:shadow-md has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
         className,
       )}
     >

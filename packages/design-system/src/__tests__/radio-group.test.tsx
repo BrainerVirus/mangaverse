@@ -133,7 +133,7 @@ describe('RadioCard', () => {
     expect(card).toHaveClass(
       'edge',
       'shadow-sm',
-      'has-data-checked:bg-(--primary-soft)',
+      'has-data-checked:bg-primary-soft',
       'has-data-checked:shadow-md',
       'not-has-data-disabled:pointer-fine:hover:shadow-md',
     );
