@@ -1,6 +1,6 @@
-import { devices, expect, test, type Page, type TestInfo } from '@playwright/test';
+import { devices, expect, type Page, type TestInfo } from '@playwright/test';
 
-import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn } from './helpers.js';
+import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn, test } from './helpers.js';
 
 test.use({
   viewport: async ({ viewport }, use, info) => {
@@ -259,17 +259,6 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
     if (path === '/auth/v1/otp') {
       expect(request.postDataJSON()).toMatchObject({ create_user: false });
       return route.fulfill({ headers, json: {} });
-    }
-    if (path === '/auth/v1/verify') {
-      return route.fulfill({
-        headers,
-        json: {
-          access_token: 'fixture-access',
-          refresh_token: 'fixture-refresh',
-          expires_in: 3600,
-          user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email },
-        },
-      });
     }
     if (path === '/rest/v1/accounts') {
       return route.fulfill({ headers, json: [{ generation: 0 }] });

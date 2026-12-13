@@ -534,12 +534,15 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
   }) => {
     const { browser, page } = await webkitPhone(playwright, baseURL);
     try {
-      await fakeSupabase(page);
+      const refreshes = await fakeSupabase(page);
       const gateway = await stubGateway(page);
       const direct = await refuseMangaDexDirect(page);
       await signIn(page);
       await finishOnboarding(page);
       await expectFallbackHost(page);
+      // The full navigation to /onboarding drops in-memory access. The
+      // restored IndexedDB host must rotate once before serving the gateway.
+      expect(refreshes).toEqual(['e2e-refresh']);
 
       await openDiscover(page);
       await expect(
@@ -559,7 +562,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
 
       const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
       expect(refused.length).toBeGreaterThan(0);
-      expect(refused.every((call) => call.authorization === 'Bearer e2e-access')).toBe(true);
+      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-1')).toBe(true);
+      expect(refreshes).toEqual(['e2e-refresh']);
       expect(gateway.some((call) => call.target?.includes('title=kuro'))).toBe(true);
     } finally {
       await browser.close();
@@ -655,6 +659,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await finishOnboarding(page);
       await expectFallbackHost(page);
 
+      expect(refreshes).toEqual(['e2e-refresh']);
       await openDiscover(page);
       const prompt = page.getByTestId('provider-sign-in-prompt');
       await expect(prompt).toBeVisible({ timeout: 30_000 });
@@ -672,8 +677,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       // One gateway attempt per refused target: no retry loop after the typed outcome.
       expect([...perTarget.values()].every((count) => count === 1)).toBe(true);
       expect(gateway.length).toBe(settled);
-      // The refused token was re-read, not refreshed in a loop.
-      expect(refreshes).toEqual([]);
+      // No further rotation after the setup navigation, even on refusal.
+      expect(refreshes).toEqual(['e2e-refresh']);
 
       // The session is kept: the outcome is surfaced, never a silent sign-out.
       await page.goto('/settings/app');

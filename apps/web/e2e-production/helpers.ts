@@ -461,9 +461,8 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
       body: original.postData(),
     });
     const url = new URL(request.url);
-    // WebKit sends Origin: null under no-referrer and rejects Secure cookies
-    // on HTTP loopback. Adapt only this same-origin test transport, leaving
-    // the broker's checks and browser-managed HttpOnly cookie lifecycle intact.
+    // WebKit rejects Secure cookies on HTTP loopback. Adapt only cookies;
+    // the broker must check the actual Origin sent by the app.
     const webkitLoopback =
       context.browser()?.browserType().name() === 'webkit' &&
       url.protocol === 'http:' &&
@@ -472,7 +471,6 @@ export async function routeAuthBroker(context: BrowserContext, fetchImpl: typeof
       request.headers.get('sec-fetch-site') === 'same-origin' &&
       request.headers.get('sec-fetch-mode') === 'same-origin';
     if (webkitLoopback) {
-      if (request.headers.get('origin') === 'null') request.headers.set('origin', url.origin);
       // WebKit's intercepted request also omits Cookie from allHeaders().
       const cookies = (await context.cookies(request.url))
         .filter(({ name }) => name.startsWith('test-mv-'))
