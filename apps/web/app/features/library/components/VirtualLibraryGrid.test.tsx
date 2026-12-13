@@ -46,10 +46,14 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 // The selection overlay renders the real design-system Checkbox.
-vi.mock('@app/design-system', async (importOriginal) => ({
-  Checkbox: (await importOriginal<typeof DesignSystem>()).Checkbox,
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
-}));
+vi.mock('@app/design-system', async (importOriginal) => {
+  const actual = await importOriginal<typeof DesignSystem>();
+  return {
+    Checkbox: actual.Checkbox,
+    CONTENT_GRID_CLASSES: actual.CONTENT_GRID_CLASSES,
+    cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
+  };
+});
 vi.mock('@/components/manga/manga-card.js', () => ({
   MangaCard: ({
     manga,
