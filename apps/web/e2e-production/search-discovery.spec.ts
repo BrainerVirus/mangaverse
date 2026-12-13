@@ -44,7 +44,14 @@ for (const viewport of VIEWPORTS) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await searchbox.fill('berserk');
       try {
-        await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+        await expect(
+          page
+            .locator('[data-manga-card]')
+            .filter({ hasText: 'Kuro no Shoukanshi' })
+            .first()
+            .locator('button')
+            .first(),
+        ).toBeVisible({
           timeout: 6_000,
         });
         break;
@@ -182,7 +189,14 @@ for (const viewport of VIEWPORTS) {
     recovering = true;
     // The failure is attributed and retried per provider, not by reloading the page.
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+    await expect(
+      page
+        .locator('[data-manga-card]')
+        .filter({ hasText: 'Kuro no Shoukanshi' })
+        .first()
+        .locator('button')
+        .first(),
+    ).toBeVisible({
       timeout: 30_000,
     });
     expect(searchCalls).toBeGreaterThanOrEqual(2);
@@ -233,7 +247,8 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
         (inserted instanceof Element && inserted.closest(selector)) ||
         (parent instanceof Element && parent.closest(selector));
       if (grid) {
-        const cards = grid.querySelectorAll('button').length;
+        // Frames, not buttons: each card carries a press button and an overflow button.
+        const cards = grid.querySelectorAll('[data-manga-card]').length;
         w.__maxSearchCards = Math.max(w.__maxSearchCards ?? 0, cards);
       }
     };
@@ -258,7 +273,11 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
   await page.goto('/search');
   const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
   await expect(searchbox).toBeVisible({ timeout: 30_000 });
-  const firstCard = page.getByRole('button', { name: /Bulk Title 1\b/ });
+  const firstCard = page
+    .locator('[data-manga-card]')
+    .filter({ has: page.locator('[data-manga-card-title]', { hasText: /^Bulk Title 1$/ }) })
+    .locator('button')
+    .first();
   for (let attempt = 0; attempt < 5; attempt += 1) {
     await searchbox.fill('bulk');
     try {
@@ -274,9 +293,14 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
   const maxCards = () =>
     page.evaluate(() => (window as unknown as { __maxSearchCards: number }).__maxSearchCards);
   expect(await maxCards()).toBeLessThanOrEqual(48);
-  expect(await grid.getByRole('button').count()).toBeLessThanOrEqual(48);
+  // Frames, not buttons: each card carries a press button and an overflow button.
+  expect(await grid.locator('[data-manga-card]').count()).toBeLessThanOrEqual(48);
 
-  const lastCard = page.getByRole('button', { name: /Bulk Title 120\b/ });
+  const lastCard = page
+    .locator('[data-manga-card]')
+    .filter({ has: page.locator('[data-manga-card-title]', { hasText: /^Bulk Title 120$/ }) })
+    .locator('button')
+    .first();
   await expect(lastCard).toHaveCount(0);
   await expect(async () => {
     await page.locator('main').evaluate((main) => {
@@ -284,7 +308,7 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
     });
     await expect(lastCard).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
-  expect(await grid.getByRole('button').count()).toBeLessThanOrEqual(48);
+  expect(await grid.locator('[data-manga-card]').count()).toBeLessThanOrEqual(48);
 });
 
 test('Given a selected provider and a tag draft, When both are edited, Then the selection clears and the commas survive', async ({
