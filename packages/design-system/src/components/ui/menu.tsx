@@ -2,7 +2,6 @@ import * as React from 'react';
 import { Check, Circle } from 'lucide-react';
 import { cn } from '@design-system/lib/cn.js';
 import { ariaKeyShortcut } from '@design-system/lib/keyboard-shortcut.js';
-import { mergeProps } from '@ui-sdk/react/primitive';
 import {
   Menu as UiSdkMenu,
   MenuCheckboxItem as UiSdkMenuCheckboxItem,
@@ -18,6 +17,8 @@ import {
   MenuTrigger as UiSdkMenuTrigger,
 } from '@ui-sdk/react/menu';
 import { useApplePlatform } from '../../hooks/use-apple-platform.js';
+import { POPUP_PRESENCE } from './control-classes.js';
+import { definedProps, renderAsChild } from './sdk-parts.js';
 import { Kbd } from './kbd.js';
 
 /*
@@ -32,19 +33,6 @@ import { Kbd } from './kbd.js';
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 type Align = 'start' | 'center' | 'end';
-
-/**
- * Drops the `undefined` values of passed-through DOM props: the engine's part props are exact
- * optionals (`className?: string | ((state) => string)`), so an explicit `undefined` from a React
- * HTML attribute type is not assignable.
- */
-function definedProps<Props extends object>(
-  props: Props,
-): { [Key in keyof Props]?: Exclude<Props[Key], undefined> } {
-  return Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined)) as {
-    [Key in keyof Props]?: Exclude<Props[Key], undefined>;
-  };
-}
 
 interface MenuProps {
   /** Whether the menu is open. Pass it to control the menu. */
@@ -97,17 +85,6 @@ function Menu({
       {children}
     </UiSdkMenu>
   );
-}
-
-/**
- * Renders the engine's part as the single child element (shadcn's `asChild`): the child keeps its
- * own element and styling and gains the part's handlers, ref, ids and aria. The SDK trigger's
- * `type="button"` is dropped so a child keeps whatever it declares.
- */
-function renderAsChild(child: React.ReactNode) {
-  if (!React.isValidElement<Record<string, unknown>>(child)) return undefined;
-  return ({ type: _type, ...partProps }: Record<string, unknown>) =>
-    React.cloneElement(child, mergeProps(partProps, child.props));
 }
 
 interface MenuTriggerProps extends Omit<
@@ -186,20 +163,12 @@ MenuContextTrigger.displayName = 'MenuContextTrigger';
 
 /**
  * The popup (proposal N1, DESIGN.md §7.4): SelectContent's material, the popover fill, the
- * theme's edge, the control radius and the third elevation step. Presence (proposal m6, DESIGN.md
- * §5) is SelectContent's, from the trigger side: a fade plus a scale from .96 about the engine's
- * `--transform-origin`, `quick` in with `settle`, `micro` out with `decisive`. The exit holds its
- * last frame until the engine hides the popup (the #542 lesson from Select and Sheet). The
- * duration tokens resolve to 0ms under reduced motion (OS or in-app), and `motion-reduce` drops
- * the keyframes, so it then appears and leaves at once.
+ * theme's edge, the control radius and the third elevation step, with the shared popup presence
+ * (`POPUP_PRESENCE`: from the trigger side, instant under reduced motion).
  */
 const CONTENT = cn(
   'z-50 min-w-40 select-popup-max overflow-y-auto overscroll-contain rounded-control edge bg-popover p-1 text-popover-foreground shadow-lg outline-none',
-  'origin-(--transform-origin)',
-  'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-96 data-open:duration-quick data-open:ease-settle',
-  'data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1',
-  'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-96 data-closed:duration-micro data-closed:ease-decisive data-closed:fill-mode-forwards',
-  'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
+  POPUP_PRESENCE,
 );
 
 interface MenuContentProps extends React.HTMLAttributes<HTMLDivElement> {

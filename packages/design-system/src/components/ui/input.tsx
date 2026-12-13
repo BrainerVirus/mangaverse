@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Input as UiSdkInput } from '@ui-sdk/react/input';
 import { cn } from '@design-system/lib/cn.js';
+import { INPUT_FIELD } from './control-classes.js';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   /** The concept's fully rounded search/toolbar field; forms keep the default control radius. */
@@ -45,7 +46,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {...(text !== undefined ? { value: text } : {})}
         {...(defaultText !== undefined ? { defaultValue: defaultText } : {})}
         className={cn(
-          'flex h-10 w-full edge bg-surface px-3 py-2 text-sm pointer-coarse:min-h-11 ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+          INPUT_FIELD,
           shape === 'pill' ? 'rounded-badge' : 'rounded-control',
           className,
         )}
