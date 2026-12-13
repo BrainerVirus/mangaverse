@@ -62,24 +62,42 @@ export interface ToggleGroupItemProps extends Omit<
   /** Applies the design system's button variant classes when set. */
   readonly variant?: keyof typeof buttonVariants | undefined;
   readonly size?: keyof typeof buttonSizes | undefined;
+  /**
+   * `stage` paints the item in the reader stage ink on stage glass, with the
+   * pressed choice inverted (§7.6). It replaces the variant's colours; the
+   * app shell never uses it.
+   */
+  readonly tone?: 'default' | 'stage' | undefined;
 }
+
+/** The stage item's own colours (§7.6): plate fill, stage ink, inverted when pressed. */
+const STAGE_ITEM =
+  'border border-glass-edge bg-glass-plate text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent data-[pressed]:bg-stage-selected data-[pressed]:text-stage-selected-foreground data-[pressed]:hover:bg-stage-selected data-[pressed]:hover:text-stage-selected-foreground';
 
 /** One button in a {@link ToggleGroup}; the group owns pressed state and focus. */
 export const ToggleGroupItem = React.forwardRef<HTMLButtonElement, ToggleGroupItemProps>(
   function ToggleGroupItem(
-    { value, variant, size, disabled, style, className, children, ...props },
+    { value, variant, size, tone, disabled, style, className, children, ...props },
     ref,
   ) {
+    const stage = tone === 'stage';
     return (
       <UiSdkToggle
         ref={ref}
         value={value}
         {...(disabled !== undefined ? { disabled } : {})}
         className={cn(
-          variant === undefined ? undefined : buttonVariants[variant],
+          stage
+            ? buttonVariants.ghost
+            : variant === undefined
+              ? undefined
+              : buttonVariants[variant],
           // §2.6: a styled item marks its pressed state with the theme's edge and first elevation
           // step. An unstyled item (the reader chrome's, on stage glass) draws its own.
-          variant === undefined ? undefined : 'data-[pressed]:edge data-[pressed]:shadow-sm',
+          stage || variant === undefined
+            ? undefined
+            : 'data-[pressed]:edge data-[pressed]:shadow-sm',
+          stage && STAGE_ITEM,
           size === undefined ? undefined : buttonSizes[size],
           className,
         )}

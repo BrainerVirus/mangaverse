@@ -12,6 +12,11 @@ interface KbdProps extends Omit<React.HTMLAttributes<HTMLElement>, 'children'> {
   keys?: string;
   /** A literal key label, such as `Esc` or `?`, when the key is the same on every platform. */
   children?: React.ReactNode;
+  /**
+   * `stage` paints the chip in the reader stage ink on a glass plate, for hints
+   * on stage glass (§7.6). The app shell never uses it.
+   */
+  tone?: 'default' | 'stage';
 }
 
 /**
@@ -20,14 +25,17 @@ interface KbdProps extends Omit<React.HTMLAttributes<HTMLElement>, 'children'> {
  * shortcuts lines up.
  */
 const Kbd = React.forwardRef<HTMLElement, KbdProps>(
-  ({ keys, className, children, ...props }, ref) => {
+  ({ keys, className, children, tone = 'default', ...props }, ref) => {
     const apple = useApplePlatform();
     return (
       <kbd
         ref={ref}
         data-slot="kbd"
         className={cn(
-          'inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-control-sm border border-edge bg-surface px-1.5 font-sans type-micro text-foreground tabular-nums select-none',
+          'inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-control-sm border px-1.5 font-sans type-micro tabular-nums select-none',
+          tone === 'stage'
+            ? 'border-glass-edge bg-glass-plate text-stage-foreground'
+            : 'border-edge bg-surface text-foreground',
           className,
         )}
         {...props}

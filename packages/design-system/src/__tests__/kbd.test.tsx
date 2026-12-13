@@ -70,6 +70,19 @@ describe('Kbd', () => {
     );
   });
 
+  it('Given the stage tone, When rendered, Then it paints in stage ink on a glass plate', () => {
+    render(<Kbd tone="stage">?</Kbd>);
+    const kbd = screen.getByText('?');
+    expect(kbd).toHaveClass(
+      'border-glass-edge',
+      'bg-glass-plate',
+      'text-stage-foreground',
+      'rounded-control-sm',
+      'tabular-nums',
+    );
+    expect(kbd).not.toHaveClass('bg-surface');
+  });
+
   it('Given keys on a Mac, When rendered, Then it shows the glyphs and reads the words', () => {
     stubPlatform('MacIntel');
     const { container } = render(<Kbd keys="mod+k" />);

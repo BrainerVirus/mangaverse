@@ -318,6 +318,9 @@ interface SheetContentProps extends Omit<
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }
 
+/** Whether the sheet panel paints the reader stage tier (§7.6). */
+const SheetReaderContext = React.createContext(false);
+
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
   (
     {
@@ -370,7 +373,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                 surface === 'reader' && 'text-stage-foreground',
               )}
             >
-              {children}
+              <SheetReaderContext value={surface === 'reader'}>{children}</SheetReaderContext>
               <div aria-hidden="true" className="safe-area-bottom" />
             </GlassPanel>
           ) : (
@@ -428,13 +431,20 @@ SheetTitle.displayName = 'SheetTitle';
 const SheetDescription = React.forwardRef<
   HTMLParagraphElement,
   Omit<BehaviorSheetDescriptionProps, 'ref'>
->(({ className, ...props }, ref) => (
-  <BehaviorSheetDescription
-    ref={ref}
-    className={cn('type-body text-glass-muted-foreground', className)}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const reader = React.use(SheetReaderContext);
+  return (
+    <BehaviorSheetDescription
+      ref={ref}
+      className={cn(
+        'type-body',
+        reader ? 'text-stage-muted-foreground' : 'text-glass-muted-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 SheetDescription.displayName = 'SheetDescription';
 
 export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription };
