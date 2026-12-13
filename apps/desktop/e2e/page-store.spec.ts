@@ -312,7 +312,7 @@ test('Given a chapter read online, When reopened offline, Then its pages render 
   // Clearing the cache removes every page file together with its row.
   await page.goto('app://app/storage');
   await page.getByRole('button', { name: 'Clear provider cache' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Clear provider cache' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Clear provider cache' }).click();
   await expect(page.getByText(/Cleared \d+ cache entries\./)).toBeVisible({ timeout: 20_000 });
   expect(pageRows(userDataDir)).toEqual([]);
   expect(storedPages(userDataDir)).toEqual({ bytes: [], sidecars: [] });
