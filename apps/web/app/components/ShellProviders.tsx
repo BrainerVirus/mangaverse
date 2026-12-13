@@ -89,11 +89,11 @@ function KeyboardShortcuts() {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') {
         return;
       }
-      // The palette only exists where `CommandPalette` draws it (the desktop layout or the
+      // The palette only exists where `CommandPalette` draws it (the tablet and desktop layouts or the
       // Electron app). Elsewhere the press must not arm a hidden `isOpen` that pops the
       // palette later, when the window widens, nor swallow the key from a focused field.
       const paletteShown =
-        runtime === 'electron' || useLayoutStore.getState().deviceLayout === 'desktop';
+        runtime === 'electron' || useLayoutStore.getState().deviceLayout !== 'mobile';
       const palette = useCommandPaletteStore.getState();
       if (!paletteShown && !palette.isOpen) return;
 

@@ -11,7 +11,7 @@ import { UpdatePrompt } from './UpdatePrompt.js';
  * and the first row of content at 390px and 1440px. Sticky keeps each notice
  * visible while scrolling without ever painting over the header.
  *
- * On a phone (`max-md:static`) a tall install/update banner pinned to the top
+ * On a phone (`max-tablet:static`) a tall install/update banner pinned to the top
  * would take a quarter of the viewport and let content scroll under it; it now
  * scrolls away like the page. Desktop keeps the sticky stack.
  *
@@ -28,7 +28,7 @@ export function AppNotices({
   return (
     <div
       data-app-notices
-      className={cn('sticky top-0 z-40 flex shrink-0 flex-col gap-2 max-md:static', className)}
+      className={cn('sticky top-0 z-40 flex shrink-0 flex-col gap-2 max-tablet:static', className)}
     >
       <LocalDbErrorBanner />
       <RendererImportBanner />

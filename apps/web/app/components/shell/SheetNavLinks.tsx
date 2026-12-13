@@ -1,0 +1,61 @@
+import type { MouseEvent } from 'react';
+import { Link } from '@tanstack/react-router';
+import { cn } from '@app/design-system';
+import { isNavActive, type NavItem } from './nav-items.js';
+
+/** A plain primary click: modified clicks keep the browser's own link behavior. */
+function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+/** The link rows of a nav sheet (the phone "More" sheet, the tablet rail's full navigation). */
+export function SheetNavLinks({
+  items,
+  currentPath,
+  onNavigate,
+}: {
+  items: readonly NavItem[];
+  currentPath: string;
+  onNavigate: (item: NavItem) => void;
+}) {
+  return (
+    // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
+    // sheet title while the hover and active fills still reach past the text.
+    <div className="-mx-3 flex flex-col gap-0.5">
+      {items.map((item) => {
+        const { label, to, icon: Icon } = item;
+        const isActive = isNavActive(currentPath, item);
+        return (
+          <Link
+            key={to}
+            to={to}
+            aria-label={label}
+            aria-current={isActive ? 'page' : undefined}
+            onClick={(event) => {
+              if (!isPlainClick(event)) return;
+              // The router Link skips a prevented click; the sheet routes once it has closed.
+              event.preventDefault();
+              onNavigate(item);
+            }}
+            className={cn(
+              'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              isActive
+                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
+                : 'text-foreground hover:bg-sidebar-accent/60',
+            )}
+          >
+            <Icon className="size-5" />
+            {label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}

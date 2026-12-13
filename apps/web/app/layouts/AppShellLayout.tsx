@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLayoutStore, detectDeviceLayout } from '../stores/useLayoutStore.js';
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
+import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
 import { AnimatedRouteOutlet } from '../components/shell/AnimatedRouteOutlet.js';
 import { AppNotices } from '../components/AppNotices.js';
@@ -38,11 +39,13 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-app-shell
-      className="relative flex overflow-hidden max-md:flex-col max-md:overflow-visible"
+      className="relative flex overflow-hidden max-tablet:flex-col max-tablet:overflow-visible"
     >
       <AmbientBackdrop />
       {/* The skip link and the title bar come before the shell, in AppLayout. */}
+      {/* DESIGN.md §6: one of the rail, the compact tablet rail and the bottom bar shows per screen class. */}
       <DesktopSidebar />
+      <TabletRail />
       {/* `min-w-0` keeps a wide child from widening the shell's flex row; the
           content column then scrolls instead of pushing the page sideways.
           This column, not the window, is the scroll container, so the router

@@ -25,6 +25,7 @@ vi.mock('../../components/shell/DesktopSidebar.js', () => ({
   DesktopSidebar: () => <a href="/library">Library</a>,
 }));
 vi.mock('../../components/shell/MobileBottomNav.js', () => ({ MobileBottomNav: () => null }));
+vi.mock('../../components/shell/TabletRail.js', () => ({ TabletRail: () => null }));
 vi.mock('../../components/shell/AnimatedRouteOutlet.js', () => ({
   AnimatedRouteOutlet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

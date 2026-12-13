@@ -1,0 +1,95 @@
+import { useCallback, useRef } from 'react';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { feedback } from '../../lib/app-feedback.js';
+import type { NavItem } from './nav-items.js';
+
+/**
+ * Upper bound on waiting for the sheet's exit (a 200 ms slide and backdrop fade)
+ * before routing anyway, so a stuck or skipped animation cannot eat the tap.
+ */
+const SHEET_EXIT_FALLBACK_MS = 400;
+
+/** A sheet link's destination, its label, and the path it was picked on. */
+interface PendingPick {
+  readonly to: string;
+  readonly label: string;
+  readonly from: string;
+}
+
+export interface SheetNavigation {
+  /** The sheet's `onOpenChange`: reopening before the exit finished cancels the pick. */
+  changeOpen: (open: boolean) => void;
+  /** The sheet's `onOpenChangeComplete`: routes a held pick once the exit has finished. */
+  onOpenChangeComplete: (open: boolean) => void;
+  /** A sheet link's plain click: close the sheet, then route. */
+  closeThenNavigate: (item: NavItem) => void;
+  /** A ref callback for an element that lives as long as the trigger; unmounting drops a pick. */
+  dropPickOnUnmount: () => () => void;
+}
+
+/**
+ * Navigation from a nav sheet (the phone "More" sheet, the tablet rail's full navigation): a
+ * picked link routes once the sheet has closed. Routing while the sheet slid out painted the next
+ * page (and its route enter) under the fading scrim: a double exposure that read as a flicker on
+ * iPhone (#497). A rejected navigation goes through the app's feedback pipeline under `source`.
+ */
+export function useSheetNavigation(
+  setOpen: (open: boolean) => void,
+  source: string,
+): SheetNavigation {
+  const navigate = useNavigate();
+  const router = useRouter();
+  const pendingRef = useRef<PendingPick | null>(null);
+  const fallbackRef = useRef<number | undefined>(undefined);
+
+  const dropPick = useCallback(() => {
+    pendingRef.current = null;
+    window.clearTimeout(fallbackRef.current);
+    fallbackRef.current = undefined;
+  }, []);
+
+  // Stable across renders: the trigger unmounting (a route that leaves this shell) drops a pick
+  // still waiting on the sheet's exit.
+  const dropPickOnUnmount = useCallback(() => dropPick, [dropPick]);
+
+  // The sheet is already closed when the route runs, so a rejected navigation would leave the tap
+  // with no answer: it is logged for Diagnostics and toasted with a Retry that routes again. Each
+  // retry is the user's own press, so a failure never loops.
+  const routeTo = (pick: PendingPick) => {
+    navigate({ to: pick.to }).catch((error: unknown) => {
+      feedback.onFailure(error, {
+        source,
+        feedback: { surface: 'toast', message: `Could not open ${pick.label}.` },
+        onRetry: () => routeTo(pick),
+      });
+    });
+  };
+
+  const routePending = (pending: PendingPick | null) => {
+    if (pending === null || pendingRef.current !== pending) return;
+    dropPick();
+    // The page moved on during the exit (a tab tap, Back, or a route that left this shell): that
+    // later choice wins over the pick.
+    if (router.state.location.pathname !== pending.from) return;
+    routeTo(pending);
+  };
+
+  const closeThenNavigate = ({ to, label }: NavItem) => {
+    dropPick();
+    const pending = { to, label, from: router.state.location.pathname };
+    pendingRef.current = pending;
+    setOpen(false);
+    fallbackRef.current = window.setTimeout(() => routePending(pending), SHEET_EXIT_FALLBACK_MS);
+  };
+
+  const changeOpen = (open: boolean) => {
+    if (open) dropPick();
+    setOpen(open);
+  };
+
+  const onOpenChangeComplete = (open: boolean) => {
+    if (!open) routePending(pendingRef.current);
+  };
+
+  return { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount };
+}

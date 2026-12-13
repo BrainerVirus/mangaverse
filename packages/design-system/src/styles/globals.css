@@ -108,6 +108,11 @@
   --shadow-md: var(--elevation-2);
   --shadow-lg: var(--elevation-3);
   --shadow-xl: var(--elevation-4);
+  /* DESIGN.md §6 — the screen classes: phone below 600px, tablet from 600px, desktop from 1100px.
+     They add the `tablet:`/`desktop:` (and `max-tablet:`/`max-desktop:`) variants; the shell
+     switches on them. The plain media queries below repeat the values (37.5rem, 68.75rem). */
+  --breakpoint-tablet: 37.5rem;
+  --breakpoint-desktop: 68.75rem;
 }
 
 /* DESIGN.md §5 — the motion scale, the CSS twins of `DURATION`, `CSS_EASING` and `STAGGER` in
@@ -535,15 +540,16 @@
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 
-  /* Below `md` the bottom bar and this offset reserve the home indicator together. */
-  @media (width < 48rem) {
+  /* On a phone (below the tablet class, DESIGN.md §6) the bottom bar and this offset reserve the
+     home indicator together. */
+  @media (width < 37.5rem) {
     [data-app-nav-offset] {
       padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
     }
   }
 
-  /* From `md` up the rail exists and the shell itself clears the indicator. */
-  @media (width >= 48rem) {
+  /* From the tablet class up a rail exists and the shell itself clears the indicator. */
+  @media (width >= 37.5rem) {
     [data-app-shell] {
       padding-block-end: env(safe-area-inset-bottom);
     }
@@ -629,10 +635,10 @@
     }
   }
 
-  /* The app's page scroller on md+ (below md the shell still gives it the height).
+  /* The app's page scroller from the tablet class up (on a phone the shell still gives it the height).
      `stable` reserves the thin bar's width (11px in this build), so a short page
      and a long page share one content width instead of shifting as the bar appears. */
-  @media (width >= 48rem) {
+  @media (width >= 37.5rem) {
     [data-app-shell] > main {
       scrollbar-gutter: stable;
     }
@@ -1427,8 +1433,8 @@
    the banner's rounded box are reset here. This is unlayered, so it beats the
    utilities (`rounded-box`, `p-4`, `gap-2`) without a per-banner className and
    applies uniformly to every `AppNotices` child; desktop keeps the rounded
-   card because the query only matches below `md`. */
-@media (width < 48rem) {
+   card because the query only matches below the tablet class (DESIGN.md §6). */
+@media (width < 37.5rem) {
   [data-app-notices] {
     gap: 0;
   }
