@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { test } from './helpers.js';
@@ -170,7 +172,14 @@ test.describe('shared dialog spacing', () => {
     const backupPath = await download.path();
     expect(backupPath).not.toBeNull();
 
-    await page.locator('input[type="file"]').setInputFiles(backupPath!);
+    // The download lands at an extensionless temp path with no MIME type; the
+    // backup FileInput enforces accept="application/json,.json", so upload the
+    // bytes under a JSON name instead of the temp path (which it would reject).
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: readFileSync(backupPath!),
+    });
     await expect(page.getByRole('button', { name: /^Restore \d+ titles?$/ })).toBeEnabled({
       timeout: 20_000,
     });
