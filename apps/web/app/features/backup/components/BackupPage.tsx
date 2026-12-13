@@ -39,6 +39,7 @@ export interface BackupPageProps {
   /** Reopens the local database after a load failure (the ErrorState Retry). */
   readonly onRetryLoad?: () => void;
   readonly isExporting?: boolean;
+  readonly isRestoring?: boolean;
   /** The last export failure, shown inline with a Retry (proposal §3.5 Backup). */
   readonly exportError?: string | null;
   readonly lastExport?: BackupDocumentV1 | null;
