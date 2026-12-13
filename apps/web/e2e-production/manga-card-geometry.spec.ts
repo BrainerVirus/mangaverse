@@ -330,14 +330,7 @@ for (const run of RUNS) {
           'true',
         );
         await page.waitForTimeout(400);
-        await expectCalmCard(
-          page,
-          testInfo,
-          cards,
-          0,
-          `library-${layout}`,
-          layout === 'Grid',
-        );
+        await expectCalmCard(page, testInfo, cards, 0, `library-${layout}`, layout === 'Grid');
       }
     });
   });

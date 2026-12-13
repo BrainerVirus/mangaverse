@@ -76,19 +76,25 @@ function CoverArt({
   );
 }
 
-/** Cover badge plate: unread stamp top-start, offline glyph top-end. Never takes a tap. */
+/** Cover badge plates. Never takes a tap. The offline glyph sits bottom-end: top-end is the overflow button's spot, and z-30 would occlude a top-end plate whenever the menu is wired. */
 function CoverBadges({ unreadCount, offline }: { unreadCount?: number; offline: boolean }) {
   const hasUnread = unreadCount !== undefined && unreadCount > 0;
   if (!hasUnread && !offline) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex items-start justify-between gap-1">
-      {hasUnread ? <Badge as="span">{unreadCount} unread</Badge> : <span />}
-      {offline ? (
-        <Badge as="span" variant="secondary" icon={<Download aria-hidden="true" />}>
-          Offline
-        </Badge>
+    <>
+      {hasUnread ? (
+        <div className="pointer-events-none absolute left-2 top-2 z-20">
+          <Badge as="span">{unreadCount} unread</Badge>
+        </div>
       ) : null}
-    </div>
+      {offline ? (
+        <div className="pointer-events-none absolute right-2 bottom-2 z-20">
+          <Badge as="span" variant="secondary" icon={<Download aria-hidden="true" />}>
+            Offline
+          </Badge>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -194,6 +200,7 @@ function CardText({
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', coverDensity && 'w-full px-1 pb-1')}>
       <span
+        data-manga-card-title
         className={cn(
           'break-words type-label line-clamp-2',
           density === 'compact' && 'line-clamp-1',
@@ -283,6 +290,112 @@ function OverflowMenu({ title, items, onAction, triggerRef }: OverflowMenuProps)
   );
 }
 
+/** The cover and its badge plates, relative so plates can pin to cover corners. */
+function CoverSection({
+  manga,
+  density,
+  coverSlot,
+  unreadCount,
+  offline,
+}: {
+  manga: MangaIdentity;
+  density: Density;
+  coverSlot?: React.ReactNode;
+  unreadCount?: number;
+  offline: boolean;
+}) {
+  const coverDensity = isCoverDensity(density);
+  return (
+    <div className={cn('relative min-w-0', coverDensity && 'min-h-0')}>
+      <CoverArt
+        manga={manga}
+        {...(coverSlot === undefined ? {} : { slot: coverSlot })}
+        density={density}
+      />
+      {coverDensity ? (
+        <CoverBadges {...(unreadCount === undefined ? {} : { unreadCount })} offline={offline} />
+      ) : null}
+    </div>
+  );
+}
+
+interface CardPressAreaProps {
+  manga: MangaIdentity;
+  density: Density;
+  onClick?: () => void;
+  coverSlot?: React.ReactNode;
+  unreadCount?: number;
+  sourceLabel?: string;
+  statusLabel?: string;
+  progressPercent?: number;
+  offline: boolean;
+  inLibrary: boolean;
+  rating?: string;
+  menuTrigger: React.RefObject<HTMLButtonElement | null>;
+}
+
+/**
+ * The pressable card face: cover, title and meta take one tap to open. Shift+F10, the menu
+ * key and right-click open the sibling overflow menu instead of the title.
+ */
+function CardPressArea({
+  manga,
+  density,
+  onClick,
+  coverSlot,
+  unreadCount,
+  sourceLabel,
+  statusLabel,
+  progressPercent,
+  offline,
+  inLibrary,
+  rating,
+  menuTrigger,
+}: CardPressAreaProps) {
+  const coverDensity = isCoverDensity(density);
+  const openMenu = () => menuTrigger.current?.click();
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+      event.preventDefault();
+      openMenu();
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        openMenu();
+      }}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
+        coverDensity && 'min-h-0',
+        (density === 'list' || density === 'compact') && 'flex-row items-center gap-3',
+      )}
+    >
+      <CoverSection
+        manga={manga}
+        density={density}
+        {...(coverSlot === undefined ? {} : { coverSlot })}
+        {...(unreadCount === undefined ? {} : { unreadCount })}
+        offline={offline}
+      />
+      <CardText
+        manga={manga}
+        density={density}
+        {...(sourceLabel === undefined ? {} : { sourceLabel })}
+        {...(statusLabel === undefined ? {} : { statusLabel })}
+        inLibrary={inLibrary}
+        {...(unreadCount === undefined ? {} : { unreadCount })}
+        {...(rating === undefined ? {} : { rating })}
+        {...(progressPercent === undefined ? {} : { progressPercent })}
+      />
+    </button>
+  );
+}
+
 export function MangaCard({
   manga,
   onClick,
@@ -301,18 +414,9 @@ export function MangaCard({
 }: MangaCardProps) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rating = ratingLabel(manga);
-  const coverDensity = isCoverDensity(variant);
-
   const openAction = (action: string) => {
     if (action === 'open') onClick?.();
     onAction?.(action);
-  };
-  const openMenu = () => menuTrigger.current?.click();
-  const handleKeyDown = (event: React.KeyboardEvent) => {
-    if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
-      event.preventDefault();
-      openMenu();
-    }
   };
 
   return (
@@ -330,44 +434,20 @@ export function MangaCard({
           variant === 'compact' && 'min-h-24',
         )}
       >
-        <button
-          type="button"
-          onClick={onClick}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            openMenu();
-          }}
-          onKeyDown={handleKeyDown}
-          className={cn(
-            'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
-            coverDensity && 'min-h-0',
-            (variant === 'list' || variant === 'compact') && 'flex-row items-center gap-3',
-          )}
-        >
-          <div className={cn('relative min-w-0', coverDensity && 'min-h-0')}>
-            <CoverArt
-              manga={manga}
-              {...(coverSlot === undefined ? {} : { slot: coverSlot })}
-              density={variant}
-            />
-            {coverDensity ? (
-              <CoverBadges
-                {...(unreadCount === undefined ? {} : { unreadCount })}
-                offline={offline}
-              />
-            ) : null}
-          </div>
-          <CardText
-            manga={manga}
-            density={variant}
-            {...(sourceLabel === undefined ? {} : { sourceLabel })}
-            {...(statusLabel === undefined ? {} : { statusLabel })}
-            inLibrary={inLibrary}
-            {...(unreadCount === undefined ? {} : { unreadCount })}
-            {...(rating === undefined ? {} : { rating })}
-            {...(progressPercent === undefined ? {} : { progressPercent })}
-          />
-        </button>
+        <CardPressArea
+          manga={manga}
+          density={variant}
+          {...(onClick === undefined ? {} : { onClick })}
+          {...(coverSlot === undefined ? {} : { coverSlot })}
+          {...(unreadCount === undefined ? {} : { unreadCount })}
+          {...(sourceLabel === undefined ? {} : { sourceLabel })}
+          {...(statusLabel === undefined ? {} : { statusLabel })}
+          {...(progressPercent === undefined ? {} : { progressPercent })}
+          offline={offline}
+          inLibrary={inLibrary}
+          {...(rating === undefined ? {} : { rating })}
+          menuTrigger={menuTrigger}
+        />
         {showOverflow ? (
           <OverflowMenu
             title={manga.canonicalTitle}

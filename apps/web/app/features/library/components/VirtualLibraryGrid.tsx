@@ -227,7 +227,7 @@ export function VirtualLibraryGrid({
                     selected={selectedIds?.has(entry.id) ?? false}
                     sourceLabel={librarySourceLabel(manga, sourceLabels)}
                     onOpenManga={onOpenManga}
-              onCardAction={onCardAction}
+                    onCardAction={onCardAction}
                     onToggleSelected={onToggleSelected}
                   />
                 ))}
