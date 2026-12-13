@@ -15,7 +15,10 @@ test('Given the sidebar, When Settings is chosen, Then the settings page opens',
   page,
   quickOnboarding,
 }) => {
-  await page.locator('aside').getByRole('link', { name: 'Settings', exact: true }).click();
+  await page
+    .locator('aside:not([data-tablet-rail])')
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/settings$/, { timeout: 20_000 });
 });
 
@@ -23,7 +26,7 @@ test('Given the sidebar, Then it lists Browse and Manage and none of the Setting
   page,
   quickOnboarding,
 }) => {
-  const sidebar = page.locator('aside');
+  const sidebar = page.locator('aside:not([data-tablet-rail])');
   await expect(sidebar.getByRole('list', { name: 'Browse' })).toBeVisible();
   await expect(sidebar.getByRole('list', { name: 'Manage' })).toBeVisible();
   const hubTools = ['Backup', 'Onboarding', ...ADVANCED_ENTRIES.map((entry) => entry.name)];
@@ -36,7 +39,7 @@ test('Given the collapsed rail, When a rail link takes keyboard focus, Then its 
   page,
   quickOnboarding,
 }) => {
-  const sidebar = page.locator('aside');
+  const sidebar = page.locator('aside:not([data-tablet-rail])');
   await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
   // Hovering the rail expands it after a beat; park the pointer on the page.
   await page.mouse.move(900, 400);

@@ -153,11 +153,12 @@ test('Given a populated library, When the content column is narrow, Then the too
   await page.addStyleTag({ content: SAFE_AREA_44, id: 'e2e-safe-area-44' });
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
 
-  // 844×390 with 44 px side insets and the expanded rail leaves a 472 px column:
-  // the search, Filters and layout controls must wrap inside it.
+  // 844×390 is the tablet class (DESIGN.md §6): with 44 px side insets the 72 px compact
+  // rail leaves a row of about 620 px (the expanded 220 px rail used to leave 472 px).
+  // Wrapping may move the actions, but nothing may clip; the narrow wrap is the clamp below.
   const narrow = await measureToolbar(page);
   expectNoClipping(narrow);
-  expect(narrow.headerWidth).toBeLessThan(576);
+  expect(narrow.headerWidth).toBeGreaterThanOrEqual(576);
 
   // The approved shell: one regular-glass bar, a pill search field and a raised neutral
   // selected layout pill over the glass. Reduced motion resolves the fill to solid, so the
@@ -199,7 +200,6 @@ test('Given a populated library, When the content column is narrow, Then the too
   const longTitle = await measureUnbreakableTitle(page);
   expect(longTitle.viewportWidth).toBe(844);
   expect(longTitle.shellPaddingInline).toBe('44px');
-  expect(longTitle.headerWidth).toBeLessThan(576);
   expect(longTitle.overflowWrap).toBe('break-word');
   expect(longTitle.titleWidth).toBeLessThanOrEqual(longTitle.columnWidth + 0.5);
   expect(longTitle.docOverflow).toBeLessThanOrEqual(0);
@@ -209,25 +209,18 @@ test('Given a populated library, When the content column is narrow, Then the too
   await compact.click();
   await expect(compact).toHaveAttribute('aria-checked', 'true');
 
-  // Collapse from a tall viewport: at 390 px height the rail's own bottom
-  // actions are already off-screen, so clicking them there would scroll the
-  // document instead of exercising the header.
-  await page.setViewportSize({ width: 768, height: 1024 });
+  // The desktop rail collapses and expands at the narrowest desktop width (1100 px); the
+  // toolbar follows the column either way without clipping.
+  const desktopRail = page.locator('aside:not([data-tablet-rail])');
+  await page.setViewportSize({ width: 1100, height: 900 });
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-  await page.mouse.move(600, 500);
-  await expect(page.locator('aside')).toHaveCSS('width', '52px');
-
-  // The collapsed rail widens the same 844×390 viewport back into a row;
-  // wrapping may move the actions, but nothing may clip.
-  await page.setViewportSize({ width: 844, height: 390 });
-  const collapsed = await measureToolbar(page);
-  expectNoClipping(collapsed);
-  expect(collapsed.headerWidth).toBeGreaterThanOrEqual(576);
-
-  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.mouse.move(900, 500);
+  await expect(desktopRail).toHaveCSS('width', '52px');
+  expectNoClipping(await measureToolbar(page));
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-  await page.mouse.move(600, 500);
-  await expect(page.locator('aside')).toHaveCSS('width', '220px');
+  await page.mouse.move(900, 500);
+  await expect(desktopRail).toHaveCSS('width', '220px');
+  expectNoClipping(await measureToolbar(page));
 
   // RTL keeps the same container contract and leaves Compact clickable.
   await page.setViewportSize({ width: 844, height: 390 });

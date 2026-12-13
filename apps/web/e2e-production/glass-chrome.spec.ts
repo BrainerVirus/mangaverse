@@ -121,7 +121,7 @@ function contrastRatio(a: Rgb, b: Rgb): number {
  * of racing a raw localStorage write), then returns to the phone width.
  */
 async function useDarkTheme(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 900, height: 700 });
+  await page.setViewportSize({ width: 1280, height: 700 });
   if (!(await page.locator('html').evaluate((element) => element.classList.contains('dark')))) {
     await page.getByRole('button', { name: 'Toggle theme' }).click();
   }

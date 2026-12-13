@@ -6,7 +6,10 @@ test('Given completed onboarding, When it is reopened from the Settings hub, The
   page,
   quickOnboarding,
 }) => {
-  await page.locator('aside').getByRole('link', { name: 'Settings', exact: true }).click();
+  await page
+    .locator('aside:not([data-tablet-rail])')
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click();
   await page.getByRole('button', { name: /Onboarding/ }).click();
 
   await expect(
