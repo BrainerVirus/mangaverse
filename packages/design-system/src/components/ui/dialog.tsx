@@ -1,16 +1,23 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { cn } from '@design-system/lib/cn.js';
 import {
+  createDialogController,
   Dialog as UiSdkDialog,
   DialogBackdrop as UiSdkDialogBackdrop,
+  DialogClose as UiSdkDialogClose,
   DialogContent as UiSdkDialogContent,
   DialogDescription as UiSdkDialogDescription,
   DialogTitle as UiSdkDialogTitle,
   DialogTrigger as UiSdkDialogTrigger,
 } from '@ui-sdk/react/dialog';
+import { useMediaQuery } from '../../hooks/use-media-query.js';
 import { useIsClient } from '../../motion/hooks/use-is-client.js';
+import { getReducedMotionPreference } from '../../motion/utils/reduced-motion-preference.js';
+import { createDrawerDrag } from '../../motion/shell/drawer-drag.js';
 import { GlassSurface } from '../glass-surface.js';
+import { buttonSizes, buttonVariants } from './button-variants.js';
 
 /**
  * The behavior engine is UI SDK's dialog. The public `Dialog` family keeps its
@@ -25,37 +32,117 @@ import { GlassSurface } from '../glass-surface.js';
  * mounts later, lands above its parent's scrim.
  */
 
-/** A focus target: an element, a ref to one, or a function that finds it. */
+/** A focus target: a selector inside the dialog, an element, a ref to one, or a function that finds it. */
 type BehaviorDialogFocusTarget =
+  | string
   | HTMLElement
   | React.RefObject<HTMLElement | null>
   | (() => HTMLElement | null | undefined);
 
 function resolveFocusTarget(
   target: BehaviorDialogFocusTarget | undefined,
-): HTMLElement | (() => HTMLElement | null | undefined) | undefined {
-  if (target === undefined || typeof target === 'function') return target;
+): string | HTMLElement | (() => HTMLElement | null | undefined) | undefined {
+  if (target === undefined || typeof target === 'string' || typeof target === 'function') {
+    return target;
+  }
   if (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement) return target;
   const ref = target as React.RefObject<HTMLElement | null>;
   return () => ref.current;
 }
+
+/**
+ * `dialog` (the default) always centres the panel. `auto` (proposal N15) presents an `md` or
+ * larger dialog as a bottom drawer below 600px; `sm` dialogs and alertdialogs stay centred.
+ */
+type DialogPresentation = 'dialog' | 'auto';
+
+/**
+ * A dialog dismissed by an outside press leaves at once, with no exit motion. While a layer closed
+ * by a press is still exiting, the engine consumes every press over its backdrop (so the second
+ * press of a double-click cannot fall through to the page), which would make the page ignore
+ * input for as long as the exit plays; DESIGN.md §5 says input never waits for motion. The mark
+ * goes on the dialog element and its scrim just before they close; both unmount with it, so the
+ * next open starts clean. Escape, Close and programmatic closes keep the exit.
+ */
+function markPressDismissed(...nodes: (HTMLElement | null)[]): void {
+  for (const node of nodes) node?.setAttribute('data-press-dismissed', '');
+}
+
+/** What the root tells its content: the presentation, and a way to close from inside. */
+interface DialogRootPolicy {
+  readonly presentation: DialogPresentation;
+  /** Receives the rendered content element; the root reads its role on a dismissal. */
+  readonly setContent: (node: HTMLElement | null) => void;
+  /** Receives the rendered scrim, which a press dismissal marks with the content. */
+  readonly setScrim: (node: HTMLElement | null) => void;
+  /** Closes the dialog as a dismissal (the drawer drag). Present only for `auto`. */
+  readonly close: (() => void) | undefined;
+}
+
+const DialogRootContext = React.createContext<DialogRootPolicy | null>(null);
 
 interface BehaviorDialogProps {
   readonly open?: boolean | undefined;
   readonly defaultOpen?: boolean | undefined;
   /** Called with the next open state only; the SDK's change details stay inside. */
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  /** How the dialog presents; see `DialogPresentation`. */
+  readonly presentation?: DialogPresentation | undefined;
   readonly children?: React.ReactNode;
 }
 
-function BehaviorDialog({ open, defaultOpen, onOpenChange, children }: BehaviorDialogProps) {
+function BehaviorDialog({
+  open,
+  defaultOpen,
+  onOpenChange,
+  presentation = 'dialog',
+  children,
+}: BehaviorDialogProps) {
+  const content = React.useRef<HTMLElement | null>(null);
+  // The drawer's drag closes through a controller, so an uncontrolled dialog closes too. Only
+  // `auto` dialogs take one; every other dialog keeps the engine exactly as it was.
+  const controller = React.useMemo(
+    () => (presentation === 'auto' ? createDialogController() : undefined),
+    [presentation],
+  );
+  const scrim = React.useRef<HTMLElement | null>(null);
+  const setContent = React.useCallback((node: HTMLElement | null) => {
+    content.current = node;
+  }, []);
+  const setScrim = React.useCallback((node: HTMLElement | null) => {
+    scrim.current = node;
+  }, []);
+  const policy = React.useMemo<DialogRootPolicy>(
+    () => ({
+      presentation,
+      setContent,
+      setScrim,
+      close: controller === undefined ? undefined : () => controller.close(),
+    }),
+    [presentation, setContent, setScrim, controller],
+  );
   return (
     <UiSdkDialog
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
-      {...(onOpenChange !== undefined ? { onOpenChange: (next) => onOpenChange(next) } : {})}
+      {...(controller !== undefined ? { controller } : {})}
+      onOpenChange={(next, details) => {
+        // DESIGN.md §7.4: an outside press never dismisses an alertdialog (a destructive
+        // decision); Escape still cancels it.
+        if (
+          !next &&
+          details.reason === 'outside-press' &&
+          content.current?.getAttribute('role') === 'alertdialog'
+        ) {
+          details.cancel();
+          return;
+        }
+        if (!next && details.reason === 'outside-press')
+          markPressDismissed(content.current, scrim.current);
+        onOpenChange?.(next);
+      }}
     >
-      {children}
+      <DialogRootContext value={policy}>{children}</DialogRootContext>
     </UiSdkDialog>
   );
 }
@@ -97,6 +184,8 @@ interface BehaviorDialogContentProps extends Omit<
 > {
   /** Classes for the full-screen scrim behind the dialog. */
   readonly backdropClassName?: string | undefined;
+  /** A ref to the scrim element. */
+  readonly backdropRef?: React.Ref<HTMLDivElement> | undefined;
   /** Classes for the non-interactive layer that centers the dialog over the scrim. */
   readonly positionerClassName?: string | undefined;
   /** Where focus goes when the dialog opens; the first focusable element by default. */
@@ -110,6 +199,7 @@ interface BehaviorDialogContentProps extends Omit<
 /** The scrim and the dialog itself, portaled to the end of the document body. */
 function BehaviorDialogContent({
   backdropClassName,
+  backdropRef,
   positionerClassName,
   initialFocus,
   finalFocus,
@@ -143,6 +233,7 @@ function BehaviorDialogContent({
   return createPortal(
     <>
       <UiSdkDialogBackdrop
+        {...(backdropRef !== undefined ? { ref: backdropRef } : {})}
         {...(backdropClassName !== undefined ? { className: backdropClassName } : {})}
       />
       <div className={positionerClassName}>
@@ -232,52 +323,411 @@ function OverlayTexture() {
   );
 }
 
-/** Portaled modal popup with the shared scrim and thick-glass surface. */
-const DialogContent = React.forwardRef<
-  HTMLDivElement,
-  Omit<BehaviorDialogContentProps, 'className' | 'backdropClassName' | 'positionerClassName'> & {
-    className?: string;
+/**
+ * DESIGN.md §7.4 / proposal §3.4 — the size scale: `sm` 400px (confirmations, alertdialogs), `md`
+ * 512px (small forms; the width a dialog without a size has always had), `lg` 672px and `xl`
+ * 896px (longer flows, whose `DialogBody` scrolls between a fixed header and footer).
+ */
+type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
+
+const SIZE_WIDTHS: Record<DialogSize, string> = {
+  sm: 'max-w-100',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+};
+
+/** Below 600px is the phone class (DESIGN.md §6), where `auto` dialogs become drawers. */
+const PHONE_QUERY = '(max-width: 599.98px)';
+
+/** What the parts inside a dialog panel need to know about it. */
+interface DialogSurfacePolicy {
+  /** The close button sits at top-end, so the header leaves it room. */
+  readonly closeButton: boolean;
+}
+
+const SURFACE_PLAIN: DialogSurfacePolicy = { closeButton: false };
+const SURFACE_WITH_CLOSE: DialogSurfacePolicy = { closeButton: true };
+
+const DialogSurfaceContext = React.createContext<DialogSurfacePolicy>(SURFACE_PLAIN);
+
+/**
+ * A press-dismissed dialog (see `markPressDismissed`): hidden, with no exit animation and no
+ * transition, as soon as it closes, so the engine unmounts it within the frame. The `duration-*`
+ * exit utilities leave `transition-property` at `all`, so without `transition-none` the hide
+ * itself would become a 140ms visibility transition the engine waits on. On the dialog element and the
+ * scrim; `PANEL_PRESS_DISMISSED` reaches the glass panel's own exit through the group.
+ */
+const PRESS_DISMISSED =
+  'data-closed:data-press-dismissed:invisible data-closed:data-press-dismissed:animate-none! data-closed:data-press-dismissed:transition-none!';
+const PANEL_PRESS_DISMISSED =
+  'group-data-closed/dialog:group-data-press-dismissed/dialog:animate-none! group-data-closed/dialog:group-data-press-dismissed/dialog:transition-none!';
+
+/** The scrim fades with the panel: `standard` in with `settle`, `quick` out with `decisive`. */
+const BACKDROP = cn(
+  'fixed inset-0 z-50 glass-scrim',
+  'data-open:animate-in data-open:fade-in-0 data-open:duration-standard data-open:ease-settle',
+  'data-closed:animate-out data-closed:fade-out-0 data-closed:duration-quick data-closed:ease-decisive data-closed:fill-mode-forwards',
+  'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
+  PRESS_DISMISSED,
+);
+
+/*
+ * Proposal m4, dialog presence. The engine marks the content element `data-open` / `data-closed`
+ * and keeps it mounted until every animation under it ends, so the glass panel animates through
+ * the `dialog` group: the fade runs on the element that blurs, never on a parent of it (an
+ * ancestor's opacity would cut the panel's backdrop blur off for the whole entrance). The panel
+ * rises 8px and scales from .97; an alertdialog only fades, because a serious decision should not
+ * bounce. Like Menu (W1.2) this uses tw-animate keyframes on the state attributes rather than
+ * transitions on `data-starting-style` / `data-ending-style`; the exit holds its last frame until
+ * the engine unmounts it. Reduced motion (OS or in-app) drops the keyframes.
+ */
+const PANEL_PRESENCE = cn(
+  PANEL_PRESS_DISMISSED,
+  'group-data-open/dialog:animate-in group-data-open/dialog:fade-in-0 group-data-open/dialog:duration-standard group-data-open/dialog:ease-settle',
+  'group-data-closed/dialog:animate-out group-data-closed/dialog:fade-out-0 group-data-closed/dialog:duration-quick group-data-closed/dialog:ease-decisive group-data-closed/dialog:fill-mode-forwards',
+  'motion-reduce:group-data-open/dialog:animate-none motion-reduce:group-data-closed/dialog:animate-none',
+);
+
+const PANEL_TRAVEL =
+  'group-data-open/dialog:zoom-in-97 group-data-open/dialog:slide-in-from-bottom-2 group-data-closed/dialog:zoom-out-97';
+
+/**
+ * Proposal m5: the drawer slides from the bottom edge on its content element (`standard` in,
+ * `quick` out). The glass panel inside is the drag target, whose `transform` GSAP owns, so the two
+ * never drive the same element.
+ */
+const DRAWER_PRESENCE = cn(
+  'data-open:animate-in data-open:slide-in-from-bottom data-open:duration-standard data-open:ease-settle',
+  'data-closed:animate-out data-closed:slide-out-to-bottom data-closed:duration-quick data-closed:ease-decisive data-closed:fill-mode-forwards',
+  'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
+);
+
+/**
+ * DESIGN.md §7.4: an alertdialog opens on Cancel, the footer's first control (Cancel sits at
+ * inline-start). Without a footer the engine focuses the dialog itself.
+ */
+const ALERT_INITIAL_FOCUS =
+  '[data-slot="dialog-footer"] :is(button, [href], input, select, textarea, [tabindex]):not([disabled], [tabindex="-1"])';
+
+function setRef<T>(ref: React.Ref<T> | undefined, value: T | null): void {
+  if (typeof ref === 'function') ref(value);
+  else if (ref !== null && ref !== undefined) ref.current = value;
+}
+
+/**
+ * The phone drawer's grip (proposal N15, m5). It is a pointer shortcut only, hidden from assistive
+ * technology: Escape, the scrim and the close button dismiss the drawer for everyone else.
+ */
+function DrawerHandle() {
+  const close = React.use(DialogRootContext)?.close;
+  const attach = React.useCallback(
+    (handle: HTMLDivElement | null) => {
+      if (handle === null || close === undefined) return undefined;
+      const panel = handle.closest<HTMLElement>('[data-drawer-panel]');
+      if (panel === null) return undefined;
+      const state: { drag: { kill(): void } | null; disposed: boolean } = {
+        drag: null,
+        disposed: false,
+      };
+      // A failed plugin load leaves the drawer without its drag, never without a way to close.
+      void createDrawerDrag(panel, handle, {
+        reducedMotion: getReducedMotionPreference,
+        onDismiss: close,
+      }).then(
+        (drag) => {
+          if (state.disposed) drag.kill();
+          else state.drag = drag;
+        },
+        () => undefined,
+      );
+      return () => {
+        state.disposed = true;
+        state.drag?.kill();
+      };
+    },
+    [close],
+  );
+  return (
+    <div
+      ref={attach}
+      aria-hidden="true"
+      data-drawer-handle=""
+      className="-mb-2 flex h-8 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+    >
+      <span className="h-1 w-10 rounded-badge bg-muted-foreground/40" />
+    </div>
+  );
+}
+
+/** The classes of the three layers: the full-screen positioner, the dialog element, the glass panel. */
+interface DialogLayout {
+  readonly positioner: string;
+  readonly content: string;
+  readonly surface: string;
+}
+
+/**
+ * Drawer (phone `auto`), sized (the §3.4 grammar) or the original layout of a dialog without a
+ * size. The panel of a drawer carries no transform or transition of its own: the drag owns it.
+ */
+function dialogLayout({
+  drawer,
+  size,
+  alert,
+}: {
+  drawer: boolean;
+  size: DialogSize | undefined;
+  alert: boolean;
+}): DialogLayout {
+  if (drawer) {
+    return {
+      positioner: 'pointer-events-none fixed inset-0 z-50 flex items-end justify-center',
+      content: cn(
+        'group/dialog pointer-events-auto flex max-h-23/25 w-full flex-col outline-none',
+        PRESS_DISMISSED,
+        DRAWER_PRESENCE,
+      ),
+      surface:
+        'edge flex min-h-0 w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-glass rounded-b-none border-b-0 px-6 pb-6',
+    };
   }
->(({ className, children, ...props }, ref) => (
-  <BehaviorDialogContent
-    {...props}
-    ref={ref}
-    backdropClassName="fixed inset-0 z-50 glass-scrim"
-    positionerClassName="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
-    className="pointer-events-auto outline-none"
-    aria-modal="true"
-  >
-    {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
-    <GlassSurface
-      level="thick"
-      edge={false}
+  const presence = cn(PANEL_PRESENCE, !alert && PANEL_TRAVEL);
+  if (size !== undefined) {
+    return {
+      positioner: 'pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4',
+      content: cn(
+        'group/dialog pointer-events-auto flex max-h-full w-full flex-col outline-none',
+        PRESS_DISMISSED,
+        SIZE_WIDTHS[size],
+      ),
+      surface: cn('edge flex min-h-0 w-full flex-col gap-4 overflow-y-auto p-6', presence),
+    };
+  }
+  return {
+    positioner: 'pointer-events-none fixed inset-0 z-50 flex items-center justify-center',
+    content: cn('group/dialog pointer-events-auto outline-none', PRESS_DISMISSED),
+    surface: cn('edge flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6', presence),
+  };
+}
+
+/** The top-end close (X) button: ghost, 40px (44px on a coarse pointer). */
+function DialogCloseButton({ label }: { label: string }) {
+  return (
+    <UiSdkDialogClose
+      aria-label={label}
+      data-dialog-close=""
       className={cn(
-        'edge flex max-h-dvh w-full max-w-lg flex-col gap-4 overflow-y-auto p-6',
-        className,
+        buttonVariants.ghost,
+        buttonSizes.icon,
+        'absolute end-3 top-3 text-muted-foreground',
       )}
     >
-      <OverlayTexture />
-      {children}
-    </GlassSurface>
-  </BehaviorDialogContent>
-));
+      <X aria-hidden="true" />
+    </UiSdkDialogClose>
+  );
+}
+
+interface DialogContentProps extends Omit<
+  BehaviorDialogContentProps,
+  'className' | 'backdropClassName' | 'backdropRef' | 'positionerClassName'
+> {
+  className?: string;
+  /**
+   * The width step (DESIGN.md §7.4). Setting one opts the dialog into the §3.4 grammar: a 16px
+   * gutter, the panel capped at the viewport with `DialogBody` as the scroll owner, and a close
+   * button on a non-destructive dialog. Without one the dialog keeps its original layout at the
+   * `md` width.
+   */
+  size?: DialogSize;
+  /**
+   * The top-end close (X) button. On by default for a sized, non-destructive dialog; an
+   * alertdialog never shows one.
+   */
+  closeButton?: boolean;
+  /** The close button's accessible name. */
+  closeLabel?: string;
+}
+
+interface ResolvedDialogContent {
+  readonly drawer: boolean;
+  readonly showClose: boolean;
+  readonly layout: DialogLayout;
+  /** Role, initial focus and the state attributes for the dialog element. */
+  readonly contentProps: Record<string, unknown>;
+  readonly surfaceProps: Record<string, string>;
+}
+
+/**
+ * The content's decisions as a pure function: an alertdialog is never a drawer, never shows a
+ * close button and opens on Cancel; an `auto` dialog of `md` or more is a drawer on a phone; a
+ * sized dialog shows the close button unless told not to.
+ */
+function resolveDialogContent({
+  presentation,
+  phone,
+  role,
+  size,
+  closeButton,
+  initialFocus,
+}: {
+  presentation: DialogPresentation;
+  phone: boolean;
+  role: React.AriaRole | undefined;
+  size: DialogSize | undefined;
+  closeButton: boolean | undefined;
+  initialFocus: BehaviorDialogFocusTarget | undefined;
+}): ResolvedDialogContent {
+  const alert = role === 'alertdialog';
+  const drawer = presentation === 'auto' && phone && !alert && size !== 'sm';
+  const initial = initialFocus ?? (alert ? ALERT_INITIAL_FOCUS : undefined);
+  const contentProps: Record<string, unknown> = {};
+  if (role !== undefined) contentProps['role'] = role;
+  if (initial !== undefined) contentProps['initialFocus'] = initial;
+  if (drawer) contentProps['data-dialog-presentation'] = 'drawer';
+  if (size !== undefined) contentProps['data-size'] = size;
+  return {
+    drawer,
+    showClose: !alert && (closeButton ?? size !== undefined),
+    layout: dialogLayout({ drawer, size, alert }),
+    contentProps,
+    surfaceProps: drawer ? { 'data-drawer-panel': '' } : {},
+  };
+}
+
+/**
+ * Portaled modal popup with the shared scrim and thick-glass surface.
+ *
+ * `role="alertdialog"` applies the destructive-confirmation defaults (DESIGN.md §7.4) so a
+ * callsite cannot forget them: Escape cancels, an outside press does nothing, it is never a drag
+ * drawer, it shows no close button, and focus starts on Cancel (an `initialFocus` overrides it).
+ * Pending, success and failure handling stays with the caller.
+ */
+const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
+  (
+    { className, children, size, closeButton, closeLabel = 'Close', role, initialFocus, ...props },
+    ref,
+  ) => {
+    const root = React.use(DialogRootContext);
+    const setRootContent = root?.setContent;
+    const contentRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        setRootContent?.(node);
+        setRef(ref, node);
+      },
+      [ref, setRootContent],
+    );
+    const phone = useMediaQuery(PHONE_QUERY);
+    const resolved = resolveDialogContent({
+      presentation: root?.presentation ?? 'dialog',
+      phone,
+      role,
+      size,
+      closeButton,
+      initialFocus,
+    });
+    const showClose = resolved.showClose;
+
+    return (
+      <BehaviorDialogContent
+        {...props}
+        {...resolved.contentProps}
+        ref={contentRef}
+        backdropClassName={BACKDROP}
+        {...(root !== null ? { backdropRef: root.setScrim } : {})}
+        positionerClassName={resolved.layout.positioner}
+        className={resolved.layout.content}
+        aria-modal="true"
+      >
+        {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
+        <GlassSurface
+          level="thick"
+          edge={false}
+          {...resolved.surfaceProps}
+          className={cn(resolved.layout.surface, className)}
+        >
+          <OverlayTexture />
+          {resolved.drawer ? <DrawerHandle /> : null}
+          <DialogSurfaceContext value={showClose ? SURFACE_WITH_CLOSE : SURFACE_PLAIN}>
+            {children}
+          </DialogSurfaceContext>
+          {showClose ? <DialogCloseButton label={closeLabel} /> : null}
+          {resolved.drawer ? <div aria-hidden="true" className="safe-area-bottom -mt-4" /> : null}
+        </GlassSurface>
+      </BehaviorDialogContent>
+    );
+  },
+);
 DialogContent.displayName = 'DialogContent';
 
 const DialogHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn('flex shrink-0 flex-col gap-1.5 text-center sm:text-left', className)}
-      {...props}
-    />
-  ),
+  ({ className, ...props }, ref) => {
+    const { closeButton } = React.use(DialogSurfaceContext);
+    return (
+      <div
+        ref={ref}
+        data-slot="dialog-header"
+        className={cn(
+          'flex shrink-0 flex-col gap-1.5 text-center sm:text-left',
+          // Centred below `sm`, so the room is kept on both sides there.
+          closeButton && 'px-10 sm:ps-0 sm:pe-10',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 DialogHeader.displayName = 'DialogHeader';
 
+/**
+ * A body with nothing focusable in it (a terms text, a review list) becomes a tab stop, so the
+ * keyboard can scroll it (WCAG 2.1.1). It is then the first tab stop, so a long read opens at its
+ * top. A body with fields keeps them as its stops. Read once, as the body mounts.
+ */
+function readableBody(node: HTMLDivElement | null): void {
+  if (node === null || node.hasAttribute('tabindex')) return;
+  if (node.querySelector(FOCUSABLE_IN_BODY) === null) node.tabIndex = 0;
+}
+
+const FOCUSABLE_IN_BODY =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+
+/**
+ * The scroll owner of a long dialog (proposal §3.4): it takes the height the header and footer
+ * leave and scrolls on its own, so they stay in view. It is a container, so a two-column body can
+ * collapse with `@2xl:` variants.
+ */
+const DialogBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => {
+    const bodyRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        readableBody(node);
+        setRef(ref, node);
+      },
+      [ref],
+    );
+    return (
+      <div
+        ref={bodyRef}
+        data-slot="dialog-body"
+        className={cn(
+          '@container -mx-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
+);
+DialogBody.displayName = 'DialogBody';
+
+/** The actions: Cancel at inline-start, the action at inline-end; the panel's gap spaces it. */
 const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
+      data-slot="dialog-footer"
       className={cn('flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
       {...props}
     />
@@ -309,7 +759,10 @@ export {
   DialogTrigger,
   DialogContent,
   DialogHeader,
+  DialogBody,
   DialogFooter,
   DialogTitle,
   DialogDescription,
+  type DialogPresentation,
+  type DialogSize,
 };
