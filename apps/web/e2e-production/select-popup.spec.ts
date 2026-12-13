@@ -110,7 +110,10 @@ test.describe('select popup', () => {
     // The popup keeps the trigger width; the selected item must not be clipped
     // sideways either.
     expect(metrics.listRect.width, JSON.stringify(metrics)).toBeCloseTo(triggerBox!.width, 0);
-    expect(metrics.listMinWidth).toBe(`${triggerBox!.width}px`);
+    // Computed min-width can differ from the JS-measured trigger width by a
+    // sub-pixel fraction; compare numerically (flaked in CI three times on the
+    // exact-string form).
+    expect(Number.parseFloat(metrics.listMinWidth)).toBeCloseTo(triggerBox!.width, 0);
 
     await capture(page, 'select-180-open');
 
