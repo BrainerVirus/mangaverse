@@ -36,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- switches, radio cards, alerts and progress bars use the theme's borders and a contrast-safe fill; content-rating badges get their own caution colour; touch inputs are full 44px targets
 - animations now share one timing scale with proper reduced-motion support in the app setting; grid reveals are quicker and capped
 - settings pages are about a tenth shorter, theme choices sit two abreast on phones with a clear current-theme label, and switch rows toggle from their label text
 - library list and compact rows no longer hide titles under their badges, long titles stay inside the row, and grid badges no longer overlap on phones; manga details show provider names and labelled source IDs instead of raw IDs
