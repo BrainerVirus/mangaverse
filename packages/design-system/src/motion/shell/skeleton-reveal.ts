@@ -7,9 +7,11 @@ export interface SkeletonRevealOptions {
 }
 
 /**
- * Content that replaces its skeleton fades up from half-drawn: never from nothing, so the swap
- * has no empty frame, and quickly, so it reads as the page settling rather than an effect.
- * Reduced motion shows it at once.
+ * Content that replaces its skeleton settles in from half-drawn, a few px low (proposal m11):
+ * never from nothing, so the swap has no empty frame, and quickly, so it reads as the page
+ * settling rather than an effect. The skeleton's geometry is untouched; only the arriving
+ * content moves, and every inline property is cleared when it lands. Reduced motion shows it
+ * at once.
  */
 export function skeletonReveal(
   target: gsap.TweenTarget,
@@ -18,12 +20,14 @@ export function skeletonReveal(
   if (reducedMotion) return null;
   return gsap.fromTo(
     target,
-    { opacity: 0.5 },
+    { opacity: 0.5, y: 4 },
     {
       opacity: 1,
+      y: 0,
       duration: DURATION.quick / 1000,
-      ease: EASING.standardOut,
-      clearProps: 'opacity',
+      ease: EASING.inkOut,
+      overwrite: 'auto',
+      clearProps: 'opacity,transform',
     },
   );
 }
