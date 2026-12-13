@@ -136,6 +136,217 @@ describe('provider migration', () => {
     expect(preview.canApply).toBe(false);
     expect(preview.items[0]?.blocked).toBe(true);
   });
+
+  it('lists only source-linked titles, sorted by title, with default and active flags', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const seed = async (title: string, remote: string, providerId: string) => {
+      const created = await createMangaIdentityWithInitialMapping(db, {
+        canonicalTitle: title,
+        status: 'ongoing',
+        contentRating: 'safe',
+        providerId,
+        providerMangaId: remote,
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) throw new Error('seed failed');
+      const lib = await addLibraryEntry(db, {
+        mangaId: created.value.mangaId,
+        status: 'reading',
+      });
+      expect(lib.ok).toBe(true);
+      if (!lib.ok) throw new Error('library seed failed');
+      return { ...created.value, entryId: lib.value };
+    };
+
+    const beta = await seed('Beta', 'beta-old', 'prov-old');
+    const alpha = await seed('Alpha', 'alpha-old', 'prov-old');
+    await seed('Gamma', 'gamma-new', 'prov-new');
+    // Alpha reads from a third provider by default and has no active mapping.
+    const third = await addProviderMapping(db, {
+      mangaId: alpha.mangaId,
+      providerId: 'prov-third',
+      providerMangaId: 'alpha-third',
+    });
+    expect(third.ok).toBe(true);
+    if (!third.ok) return;
+    await setDefaultProviderMapping(db, alpha.mangaId, third.value);
+    await setLibraryEntryActiveProviderMapping(db, beta.entryId, beta.mappingId);
+
+    // A library row whose identity is gone is skipped, not crashed on.
+    raw.run('PRAGMA foreign_keys = OFF');
+    raw.run(
+      "INSERT INTO library_entries (id, manga_id, favorite, status, unread_count) VALUES ('orphan-entry', 'ghost-manga', 0, 'reading', 0)",
+    );
+    raw.run('PRAGMA foreign_keys = ON');
+
+    const entries = await listMigratableLibraryEntries(db, 'prov-old');
+    expect(entries.map((entry) => entry.canonicalTitle)).toEqual(['Alpha', 'Beta']);
+    expect(entries[0]).toMatchObject({ isDefaultProvider: false, isActiveProvider: false });
+    expect(entries[1]).toMatchObject({ isDefaultProvider: true, isActiveProvider: true });
+    expect(entries[1]?.sourceProviderMangaId).toBe('beta-old');
+  });
+
+  it('previews missing titles, missing source mappings, existing targets and source chapters', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const withChapters = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'With Chapters',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'chapters-old',
+    });
+    const targetOnly = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Target Only',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-new',
+      providerMangaId: 'target-only-new',
+    });
+    const alreadyThere = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Already There',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'already-old',
+    });
+    expect(withChapters.ok && targetOnly.ok && alreadyThere.ok).toBe(true);
+    if (!withChapters.ok || !targetOnly.ok || !alreadyThere.ok) return;
+    raw.run(
+      `INSERT INTO chapters (id, manga_id, provider_mapping_id, title, chapter_index)
+       VALUES ('chapters-1', ?, ?, 'Chapter 1', 1)`,
+      [withChapters.value.mangaId, withChapters.value.mappingId],
+    );
+    const existing = await addProviderMapping(db, {
+      mangaId: alreadyThere.value.mangaId,
+      providerId: 'prov-new',
+      providerMangaId: 'already-new',
+    });
+    expect(existing.ok).toBe(true);
+
+    const preview = await previewProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [
+        { mangaId: withChapters.value.mangaId, targetProviderMangaId: 'chapters-new' },
+        { mangaId: targetOnly.value.mangaId, targetProviderMangaId: 'target-only-new' },
+        { mangaId: alreadyThere.value.mangaId, targetProviderMangaId: 'already-new' },
+        {
+          mangaId: 'missing-manga' as never,
+          targetProviderMangaId: 'ghost-new',
+          targetProviderTitle: 'Ghost Title',
+        },
+        { mangaId: 'missing-manga-2' as never, targetProviderMangaId: 'ghost-2-new' },
+      ],
+    });
+
+    const [chapters, sourceMissing, already, ghost, ghostUntitled] = preview.items;
+    expect(chapters?.issues.map((issue) => issue.code)).toEqual(['migration.source_chapters']);
+    expect(chapters?.issues[0]?.severity).toBe('warning');
+    expect(chapters?.blocked).toBe(false);
+    expect(chapters?.willAddMapping).toBe(true);
+
+    expect(sourceMissing?.issues.map((issue) => issue.code)).toContain(
+      'migration.source_mapping_missing',
+    );
+    expect(sourceMissing?.blocked).toBe(true);
+
+    expect(already?.issues.map((issue) => issue.code)).toEqual(['migration.target_exists']);
+    expect(already?.issues[0]?.severity).toBe('info');
+    expect(already?.willAddMapping).toBe(false);
+    expect(already?.blocked).toBe(false);
+
+    expect(ghost?.issues.map((issue) => issue.code)).toEqual(['migration.manga_missing']);
+    expect(ghost?.canonicalTitle).toBe('Ghost Title');
+    expect(ghost?.sourceProviderMangaId).toBe('');
+    expect(ghost?.blocked).toBe(true);
+    expect(ghostUntitled?.canonicalTitle).toBe('ghost-2-new');
+  });
+
+  it('blocks a same-provider preview and refuses a same-provider apply', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Same Provider',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'same-old',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const selections = [{ mangaId: created.value.mangaId, targetProviderMangaId: 'same-new' }];
+
+    const preview = await previewProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-old',
+      selections,
+    });
+    expect(preview.items[0]?.issues.map((issue) => issue.code)).toContain(
+      'migration.same_provider',
+    );
+    expect(preview.items[0]?.blocked).toBe(true);
+    expect(preview.items[0]?.willAddMapping).toBe(false);
+    expect(preview.canApply).toBe(false);
+
+    const applied = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-old',
+      selections,
+    });
+    expect(applied.ok).toBe(false);
+    if (applied.ok) return;
+    expect(applied.error.code).toBe('migration.same_provider');
+  });
+
+  it('refuses to apply when every selection is blocked, and skips blocked ones in a mixed batch', async () => {
+    const { db } = await createSqlJsHarness();
+    const valid = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Valid',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'valid-old',
+    });
+    const blocked = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Blocked',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'blocked-old',
+    });
+    const owner = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Owner',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-new',
+      providerMangaId: 'taken',
+    });
+    expect(valid.ok && blocked.ok && owner.ok).toBe(true);
+    if (!valid.ok || !blocked.ok || !owner.ok) return;
+
+    const nothing = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: blocked.value.mangaId, targetProviderMangaId: 'taken' }],
+    });
+    expect(nothing.ok).toBe(false);
+    if (nothing.ok) return;
+    expect(nothing.error.code).toBe('migration.nothing_to_apply');
+
+    const mixed = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [
+        { mangaId: blocked.value.mangaId, targetProviderMangaId: 'taken' },
+        { mangaId: valid.value.mangaId, targetProviderMangaId: 'valid-new' },
+      ],
+    });
+    expect(mixed.ok).toBe(true);
+    if (!mixed.ok) return;
+    expect(mixed.value.applied.map((item) => item.mangaId)).toEqual([valid.value.mangaId]);
+    expect(mixed.value.skipped).toHaveLength(1);
+    expect(mixed.value.skipped[0]?.mangaId).toBe(blocked.value.mangaId);
+    expect(mixed.value.skipped[0]?.error).toContain('already linked to a different title');
+  });
 });
 
 describe('provider migration rollback', () => {
@@ -387,5 +598,90 @@ describe('provider migration rollback', () => {
     expect(history[0]?.mangaId).toBeTypeOf('string');
     expect(history[0]?.canonicalTitle).toBe('Berserk');
     expect(history[0]?.batchId).toBeTypeOf('string');
+  });
+
+  it('reports the batch unavailable when the target mapping was removed after migrating', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Vanishing Target',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'vanish-old',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const applied = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: created.value.mangaId, targetProviderMangaId: 'vanish-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    raw.run("DELETE FROM manga_provider_mappings WHERE provider_id = 'prov-new'");
+    const rolledBack = await rollbackProviderMigration(db, { batchId: applied.value.batchId });
+    expect(rolledBack.ok).toBe(false);
+    if (rolledBack.ok) return;
+    expect(rolledBack.error.code).toBe('migration.rollback_unavailable');
+    expect(rolledBack.error.message).toContain('target mapping no longer exists');
+  });
+
+  it('reports the batch unavailable when the history records no previous default and the source is gone', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Forgotten Default',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'forgotten-old',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const applied = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: created.value.mangaId, targetProviderMangaId: 'forgotten-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    raw.run("DELETE FROM manga_provider_mappings WHERE provider_id = 'prov-old'");
+    raw.run('UPDATE migration_history SET previous_default_mapping_id = NULL');
+    const rolledBack = await rollbackProviderMigration(db, { batchId: applied.value.batchId });
+    expect(rolledBack.ok).toBe(false);
+    if (rolledBack.ok) return;
+    expect(rolledBack.error.message).toContain('does not record the previous default');
+  });
+
+  it('reports the batch unavailable when the migrated title itself was deleted', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Deleted Title',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'deleted-old',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const applied = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: created.value.mangaId, targetProviderMangaId: 'deleted-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    // With keys off, deleting the identity leaves its history row orphaned, which is
+    // exactly the state a partially-pruned database can be in.
+    raw.run('PRAGMA foreign_keys = OFF');
+    raw.run('DELETE FROM manga_identities WHERE id = ?', [created.value.mangaId]);
+    raw.run('PRAGMA foreign_keys = ON');
+
+    const rolledBack = await rollbackProviderMigration(db, { batchId: applied.value.batchId });
+    expect(rolledBack.ok).toBe(false);
+    if (rolledBack.ok) return;
+    expect(rolledBack.error.message).toContain('Manga identity was not found');
   });
 });

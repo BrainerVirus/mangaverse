@@ -230,3 +230,144 @@ describe('refreshAuthSession and expiry', () => {
     expect(refreshed.value.accessToken).toBe('access-2');
   });
 });
+
+describe('requestSignInCode failure shapes', () => {
+  it('reports a server outage as a server error, not as sent', async () => {
+    const { config } = fakeConfig([['/auth/v1/otp', { status: 503, body: {} }]]);
+    const result = await requestSignInCode(config, { email: EMAIL });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+    expect(result.message).toBe('Could not send a code (HTTP 503).');
+  });
+
+  it('folds neutral account errors into sent whatever their status or field name', async () => {
+    for (const route of [
+      { status: 400, body: { error_code: 'user_not_found' } },
+      { status: 418, body: { code: 'email_not_found' } },
+    ]) {
+      const { config } = fakeConfig([['/auth/v1/otp', route]]);
+      expect(await requestSignInCode(config, { email: EMAIL })).toEqual({
+        ok: true,
+        value: { sent: true },
+      });
+    }
+  });
+
+  it('does not fold an unrecognised error code into sent', async () => {
+    const { config } = fakeConfig([
+      ['/auth/v1/otp', { status: 403, body: { error_code: 'some_other_error' } }],
+    ]);
+    const result = await requestSignInCode(config, { email: EMAIL });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+  });
+
+  it('survives a non-JSON error body', async () => {
+    const fetchImpl = (async () =>
+      new Response('not json', {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })) as unknown as typeof fetch;
+    const result = await requestSignInCode(
+      { url: 'http://sync.test', anonKey: 'anon', fetchImpl },
+      { email: EMAIL },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+  });
+});
+
+describe('verifySignInCode failure shapes', () => {
+  it('reports an unexpected verify status as a server error', async () => {
+    const { config } = fakeConfig([['/auth/v1/verify', { status: 500, body: {} }]]);
+    const result = await verifySignInCode(config, { email: EMAIL, code: CODE });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+    expect(result.message).toBe('Sign-in failed (HTTP 500).');
+  });
+
+  it('rejects a token body that does not describe a session', async () => {
+    const { config } = fakeConfig([['/auth/v1/verify', { body: { access_token: 'access-1' } }]]);
+    const result = await verifySignInCode(config, { email: EMAIL, code: CODE });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+    expect(result.message).toContain('unexpected sign-in response');
+  });
+
+  it('falls back to the entered email when the token body carries none', async () => {
+    const { config } = fakeConfig([
+      ['/auth/v1/verify', { body: { ...TOKEN_BODY, user: { id: 'user-9' } } }],
+      ['/rest/v1/accounts?select=generation', { body: [{ generation: 3 }] }],
+    ]);
+    const result = await verifySignInCode(config, { email: EMAIL, code: CODE });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.session.email).toBe(EMAIL);
+    expect(result.value.generation).toBe(3);
+  });
+
+  it.each([
+    ['the marker endpoint errors', { status: 500, body: {} }],
+    ['the marker is not a list', { body: { generation: 2 } }],
+    ['the marker generation is not a number', { body: [{ generation: '2' }] }],
+  ])('refuses the session when %s', async (_label, accountsRoute) => {
+    const { config } = fakeConfig([
+      ['/auth/v1/verify', { body: TOKEN_BODY }],
+      ['/rest/v1/accounts?select=generation', accountsRoute],
+    ]);
+    const result = await verifySignInCode(config, { email: EMAIL, code: CODE });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('not-provisioned');
+  });
+});
+
+describe('refreshAuthSession failure shapes', () => {
+  it('reports a server error on refresh instead of expiring the session', async () => {
+    const { config } = fakeConfig([['/auth/v1/token', { status: 500, body: {} }]]);
+    const result = await refreshAuthSession(config, SESSION);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+  });
+
+  it('reports an unreachable refresh endpoint', async () => {
+    const { config } = fakeConfig([]);
+    const offline: SupabaseAuthConfig = {
+      ...config,
+      fetchImpl: (async () => {
+        throw new Error('offline');
+      }) as unknown as typeof fetch,
+    };
+    const result = await refreshAuthSession(offline, SESSION);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('unreachable');
+  });
+
+  it('rejects a malformed refresh body instead of storing half a session', async () => {
+    const { config } = fakeConfig([
+      ['/auth/v1/token', { body: { access_token: 'access-2', refresh_token: 'refresh-2' } }],
+    ]);
+    const result = await refreshAuthSession(config, SESSION);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+    expect(result.message).toContain('unexpected token response');
+  });
+
+  it('keeps the keep-local choice across a refresh', async () => {
+    const { config } = fakeConfig([
+      ['/auth/v1/token', { body: { ...TOKEN_BODY, access_token: 'access-2' } }],
+    ]);
+    const result = await refreshAuthSession(config, { ...SESSION, uploadLocalData: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.uploadLocalData).toBe(false);
+  });
+});

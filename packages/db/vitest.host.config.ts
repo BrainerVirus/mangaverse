@@ -95,6 +95,9 @@ export default defineConfig({
       // Likewise: it calls the operation itself on the local handle. The routed procedure
       // over a MessageChannel is covered by host-operations.integration.test.ts.
       'src/sync/gateway-access.test.ts',
+      // Merges progress between two sql.js byte snapshots; the data host has no sql.js
+      // Database or byte export to merge into.
+      'src/merge-uncommitted-progress.test.ts',
     ],
     // sql.js-only tests: one runs the sql.js migrator on `raw`; four patch sql.js's
     // `raw.prepare` to fake a lower variable limit, which cannot reach the host's connection.

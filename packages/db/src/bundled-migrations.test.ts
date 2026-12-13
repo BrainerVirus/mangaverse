@@ -4,7 +4,7 @@ import type { Database } from 'sql.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { toProviderId } from '@app/shared';
-import { migrateDatabaseFromBundled } from './browser.js';
+import { migrateDatabaseFromBundled, parseBundledMigrationFiles } from './browser.js';
 import { createDrizzleFromSqlJs } from './client.js';
 import { migrateDatabaseToLatest } from './node.js';
 import { createMangaIdentityWithInitialMapping } from './repositories/identities.js';
@@ -293,5 +293,68 @@ describe('bundled migrations', () => {
       insertLibraryRow(raw, 'second-entry', mangaId, '2026-03-01T00:00:00.000Z'),
     ).toThrow(/UNIQUE constraint failed: library_entries\.manga_id/);
     expect(singleValue(raw, 'SELECT COUNT(*) FROM library_entries')).toBe(2);
+  });
+
+  it('names the missing bundled file instead of failing obscurely', () => {
+    expect(() => parseBundledMigrationFiles(journal, [])).toThrow(
+      /Missing bundled migration SQL for tag "0000_initial"/,
+    );
+  });
+
+  it('records only the migrations that ran when a later one fails, and resumes there', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    const partialJournal = {
+      version: '7',
+      dialect: 'sqlite',
+      entries: [
+        { idx: 0, version: '7', when: 111, tag: '0000_first', breakpoints: true },
+        { idx: 1, version: '7', when: 222, tag: '0001_second', breakpoints: true },
+      ],
+    };
+    const first = {
+      tag: '0000_first',
+      sql: `
+        --> statement-breakpoint
+        CREATE TABLE partial_test (id TEXT);
+        --> statement-breakpoint
+        INSERT INTO partial_test (id) VALUES ('first');
+        --> statement-breakpoint
+      `,
+      hash: 'hash-first',
+    };
+    const brokenSecond = {
+      tag: '0001_second',
+      sql: "INSERT INTO table_that_does_not_exist (id) VALUES ('second')",
+      hash: 'hash-second',
+    };
+
+    expect(() => migrateDatabaseFromBundled(raw, partialJournal, [first, brokenSecond])).toThrow(
+      /no such table/,
+    );
+    // The first migration is durably recorded; the failed one is not, so a retry
+    // resumes at the failure instead of re-running (and re-creating) the first.
+    expect(ids(raw, 'SELECT hash FROM __drizzle_migrations ORDER BY id')).toEqual(['hash-first']);
+    expect(ids(raw, 'SELECT id FROM partial_test')).toEqual(['first']);
+
+    const fixedSecond = {
+      tag: '0001_second',
+      sql: "INSERT INTO partial_test (id) VALUES ('second')",
+      hash: 'hash-second',
+    };
+    migrateDatabaseFromBundled(raw, partialJournal, [first, fixedSecond]);
+    expect(ids(raw, 'SELECT hash FROM __drizzle_migrations ORDER BY id')).toEqual([
+      'hash-first',
+      'hash-second',
+    ]);
+    expect(ids(raw, 'SELECT id FROM partial_test ORDER BY rowid')).toEqual(['first', 'second']);
+    expect(
+      raw.exec("SELECT created_at FROM __drizzle_migrations WHERE hash = 'hash-second'")[0]
+        ?.values[0]?.[0],
+    ).toBe(222);
+
+    // A third run is a no-op.
+    migrateDatabaseFromBundled(raw, partialJournal, [first, fixedSecond]);
+    expect(ids(raw, 'SELECT id FROM partial_test ORDER BY rowid')).toEqual(['first', 'second']);
   });
 });

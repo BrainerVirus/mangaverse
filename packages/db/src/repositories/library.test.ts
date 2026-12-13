@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { toCategoryId, toLibraryEntryId, toProviderId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
-import { addLibraryEntry, listLibraryEntries, setLibraryEntryCategories } from './library.js';
+import {
+  addLibraryEntry,
+  listLibraryContinueReading,
+  listLibraryEntries,
+  listLibraryRecentlyUpdated,
+  setLibraryEntryCategories,
+} from './library.js';
 
 async function createManga(
   db: Awaited<ReturnType<typeof createSqlJsHarness>>['db'],
@@ -129,5 +135,223 @@ describe('addLibraryEntry', () => {
     expect(result.error.message).toBe('Manga is already in the library.');
     // The failed statement also rolls back the trigger's row.
     expect(await listLibraryEntries(db)).toHaveLength(0);
+  });
+});
+
+describe('library overview shelves', () => {
+  interface OverviewTitle {
+    readonly mangaId: string;
+    readonly mappingId: string;
+    readonly entryId: string;
+  }
+
+  async function seedTitle(
+    db: Awaited<ReturnType<typeof createSqlJsHarness>>['db'],
+    remote: string,
+  ): Promise<OverviewTitle> {
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: `Overview ${remote}`,
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-overview'),
+      providerMangaId: remote,
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const added = await addLibraryEntry(db, {
+      mangaId: created.value.mangaId,
+      status: 'reading',
+    });
+    if (!added.ok) throw new Error(added.error.message);
+    return {
+      mangaId: created.value.mangaId,
+      mappingId: created.value.mappingId,
+      entryId: added.value,
+    };
+  }
+
+  function seedChapter(
+    raw: Awaited<ReturnType<typeof createSqlJsHarness>>['raw'],
+    title: OverviewTitle,
+    chapterId: string,
+    index: number,
+    publishedAt: string | null,
+  ): void {
+    raw.run(
+      `INSERT INTO chapters
+         (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, title, chapter_index, published_at, created_at)
+       VALUES (?, ?, ?, 'prov-overview', ?, ?, ?, ?, '2026-01-01T00:00:00.000Z')`,
+      [
+        chapterId,
+        title.mangaId,
+        title.mappingId,
+        chapterId,
+        `Chapter ${index}`,
+        index,
+        publishedAt,
+      ],
+    );
+  }
+
+  function seedReadState(
+    raw: Awaited<ReturnType<typeof createSqlJsHarness>>['raw'],
+    title: OverviewTitle,
+    chapterId: string,
+    input: { readonly completed: boolean; readonly updatedAt: string },
+  ): void {
+    raw.run(
+      `INSERT INTO chapter_read_state
+         (chapter_id, manga_id, provider_mapping_id, read_percent, last_page_index, completed, updated_at)
+       VALUES (?, ?, ?, 50, 0, ?, ?)`,
+      [chapterId, title.mangaId, title.mappingId, input.completed ? 1 : 0, input.updatedAt],
+    );
+  }
+
+  function setResume(
+    raw: Awaited<ReturnType<typeof createSqlJsHarness>>['raw'],
+    title: OverviewTitle,
+    input: {
+      readonly lastReadChapterId: string | null;
+      readonly progressPercent: number | null;
+      readonly updatedAt: string;
+    },
+  ): void {
+    raw.run(
+      'UPDATE library_entries SET last_read_chapter_id = ?, progress_percent = ?, updated_at = ? WHERE manga_id = ?',
+      [input.lastReadChapterId, input.progressPercent, input.updatedAt, title.mangaId],
+    );
+  }
+
+  it('continue reading ranks by the newest read event, falling back to the resume stamp', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const a = await seedTitle(db, 'continue-a');
+    const b = await seedTitle(db, 'continue-b');
+    const c = await seedTitle(db, 'continue-c');
+    const d = await seedTitle(db, 'continue-d');
+    seedChapter(raw, a, 'a-ch-1', 1, null);
+    seedChapter(raw, b, 'b-ch-1', 1, null);
+    seedChapter(raw, c, 'c-ch-1', 1, null);
+    seedChapter(raw, d, 'd-ch-1', 1, null);
+
+    // A read newest of all (its read-state stamp decides), C has no read state so its
+    // library resume stamp ranks it, B read oldest, D has read state but no resume
+    // chapter on the library entry, so it is not on the shelf at all.
+    seedReadState(raw, a, 'a-ch-1', { completed: false, updatedAt: '2026-03-01T00:00:00.000Z' });
+    seedReadState(raw, b, 'b-ch-1', { completed: false, updatedAt: '2026-01-01T00:00:00.000Z' });
+    seedReadState(raw, d, 'd-ch-1', { completed: false, updatedAt: '2026-04-01T00:00:00.000Z' });
+    setResume(raw, a, {
+      lastReadChapterId: 'a-ch-1',
+      progressPercent: 50,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    setResume(raw, b, {
+      lastReadChapterId: 'b-ch-1',
+      progressPercent: 50,
+      updatedAt: '2026-02-01T00:00:00.000Z',
+    });
+    setResume(raw, c, {
+      lastReadChapterId: 'c-ch-1',
+      progressPercent: 10,
+      updatedAt: '2026-02-15T00:00:00.000Z',
+    });
+    setResume(raw, d, {
+      lastReadChapterId: null,
+      progressPercent: null,
+      updatedAt: '2026-04-01T00:00:00.000Z',
+    });
+
+    const shelf = await listLibraryContinueReading(db, { limit: 10 });
+    expect(shelf.map((entry) => entry.mangaId)).toEqual([a.mangaId, c.mangaId, b.mangaId]);
+    expect(
+      (await listLibraryContinueReading(db, { limit: 1 })).map((entry) => entry.mangaId),
+    ).toEqual([a.mangaId]);
+    expect(await listLibraryContinueReading(db, { limit: 0 })).toEqual([]);
+  });
+
+  it('recently updated surfaces only titles with unread chapters past the last read one', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const updated = await seedTitle(db, 'updated-a');
+    const fresh = await seedTitle(db, 'updated-f');
+    const caughtUp = await seedTitle(db, 'updated-b');
+    const allRead = await seedTitle(db, 'updated-c');
+    const chapterless = await seedTitle(db, 'updated-d');
+
+    // A: read chapter 1, chapter 3 is newer and unread -> updated (published Feb).
+    for (const index of [1, 2, 3]) {
+      seedChapter(
+        raw,
+        updated,
+        `a-ch-${index}`,
+        index,
+        index === 3 ? '2026-02-01T00:00:00.000Z' : null,
+      );
+    }
+    seedReadState(raw, updated, 'a-ch-1', {
+      completed: true,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+    setResume(raw, updated, {
+      lastReadChapterId: 'a-ch-1',
+      progressPercent: 100,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+
+    // F: read chapter 1, chapter 2 unread and published newest -> first.
+    seedChapter(raw, fresh, 'f-ch-1', 1, null);
+    seedChapter(raw, fresh, 'f-ch-2', 2, '2026-03-01T00:00:00.000Z');
+    seedReadState(raw, fresh, 'f-ch-1', { completed: true, updatedAt: '2026-01-10T00:00:00.000Z' });
+    setResume(raw, fresh, {
+      lastReadChapterId: 'f-ch-1',
+      progressPercent: 100,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+
+    // B: already read the latest chapter on its mapping -> not updated.
+    seedChapter(raw, caughtUp, 'b-ch-1', 1, null);
+    seedChapter(raw, caughtUp, 'b-ch-2', 2, '2026-04-01T00:00:00.000Z');
+    seedReadState(raw, caughtUp, 'b-ch-2', {
+      completed: true,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+    setResume(raw, caughtUp, {
+      lastReadChapterId: 'b-ch-2',
+      progressPercent: 100,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+
+    // C: every chapter completed -> no unread chapter remains.
+    seedChapter(raw, allRead, 'c-ch-1', 1, null);
+    seedChapter(raw, allRead, 'c-ch-2', 2, '2026-05-01T00:00:00.000Z');
+    seedReadState(raw, allRead, 'c-ch-1', {
+      completed: true,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+    seedReadState(raw, allRead, 'c-ch-2', {
+      completed: true,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+    setResume(raw, allRead, {
+      lastReadChapterId: 'c-ch-1',
+      progressPercent: 100,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+
+    // D: no chapters at all, so nothing can be newer.
+    setResume(raw, chapterless, {
+      lastReadChapterId: 'nowhere',
+      progressPercent: 0,
+      updatedAt: '2026-01-10T00:00:00.000Z',
+    });
+
+    const shelf = await listLibraryRecentlyUpdated(db, { limit: 10 });
+    expect(shelf.map((entry) => entry.mangaId)).toEqual([fresh.mangaId, updated.mangaId]);
+    expect(
+      (await listLibraryRecentlyUpdated(db, { limit: 1 })).map((entry) => entry.mangaId),
+    ).toEqual([fresh.mangaId]);
+    expect(await listLibraryRecentlyUpdated(db, { limit: 0 })).toEqual([]);
+    expect(
+      (await listLibraryRecentlyUpdated(db, { limit: 10, filter: { statuses: ['planned'] } })).map(
+        (entry) => entry.mangaId,
+      ),
+    ).toEqual([]);
   });
 });

@@ -4,13 +4,20 @@ import { getDefaultReaderSettings } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { readerPreferences } from '../schema.js';
 import {
+  changeReaderSettings,
+  deleteAppSetting,
+  getAppSetting,
+  getProviderSettingsRecord,
   getReaderSettings,
   getTitleReaderSettings,
   getTitleReaderSettingsLayers,
   resetTitleReaderSettings,
+  upsertAppSetting,
+  upsertProviderSettingsRecord,
   upsertReaderSettings,
   upsertTitleReaderSettings,
 } from './settings.js';
+import { setSyncSession } from '../sync/local-state.js';
 
 const now = new Date().toISOString();
 
@@ -101,5 +108,116 @@ describe('reader settings rows', () => {
       overrides: {},
       settings: { readingMode: 'auto' },
     });
+  });
+});
+
+describe('changeReaderSettings guards', () => {
+  it('rejects a spread offset at global scope but allows it per title', async () => {
+    const { db } = await createSqlJsHarness();
+    const rejected = await changeReaderSettings(db, {
+      scope: 'global',
+      patch: { spreadOffset: 1 },
+    });
+    expect(rejected.ok).toBe(false);
+    if (rejected.ok) return;
+    expect(rejected.error.code).toBe('reader.settings.invalid');
+    expect((await getReaderSettings(db)).spreadOffset).toBe(0);
+
+    const accepted = await changeReaderSettings(db, {
+      scope: 'title',
+      mangaId: 'manga-1',
+      patch: { spreadOffset: 1 },
+    });
+    expect(accepted.ok).toBe(true);
+    expect((await getTitleReaderSettings(db, 'manga-1')).spreadOffset).toBe(1);
+  });
+
+  it('rejects an invalid global patch without touching the stored row', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertReaderSettings(db, { ...getDefaultReaderSettings(), fitMode: 'width' });
+
+    const rejected = await changeReaderSettings(db, {
+      scope: 'global',
+      patch: { verticalGapPx: 500 },
+    });
+    expect(rejected.ok).toBe(false);
+    expect((await getReaderSettings(db)).fitMode).toBe('width');
+  });
+
+  it('a null patch deletes the title row', async () => {
+    const { db } = await createSqlJsHarness();
+    await changeReaderSettings(db, {
+      scope: 'title',
+      mangaId: 'manga-1',
+      patch: { readingMode: 'rtl' },
+    });
+    expect((await getTitleReaderSettings(db, 'manga-1')).readingMode).toBe('rtl');
+
+    await changeReaderSettings(db, { scope: 'title', mangaId: 'manga-1', patch: null });
+    expect((await getTitleReaderSettingsLayers(db, 'manga-1')).overrides).toEqual({});
+  });
+});
+
+describe('provider settings records', () => {
+  it('round-trips label and settings, and reads a missing provider as undefined', async () => {
+    const { db } = await createSqlJsHarness();
+    expect(await getProviderSettingsRecord(db, 'mangadex')).toBeUndefined();
+
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'mangadex',
+      label: 'MangaDex',
+      settings: { language: 'en', nsfw: true },
+    });
+    expect(await getProviderSettingsRecord(db, 'mangadex')).toEqual({
+      label: 'MangaDex',
+      settings: { language: 'en', nsfw: true },
+    });
+
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'other',
+      settings: { token: 'abc' },
+    });
+    expect(await getProviderSettingsRecord(db, 'other')).toEqual({
+      settings: { token: 'abc' },
+    });
+  });
+
+  it('never enqueues provider settings for sync: every key is device-only today', async () => {
+    const harness = await createSqlJsHarness();
+    setSyncSession(harness.db, {
+      accountId: '11111111-1111-4111-8111-111111111111',
+      deviceId: 'dev-a',
+      expectedGeneration: 0,
+    });
+    await upsertProviderSettingsRecord(harness.db, {
+      providerId: 'mangadex',
+      settings: { token: 'secret', language: 'en' },
+    });
+    await upsertProviderSettingsRecord(harness.db, {
+      providerId: 'mangadex',
+      settings: { token: 'rotated', language: 'fr' },
+    });
+    const rows =
+      harness.raw.exec("SELECT COUNT(*) FROM sync_outbox WHERE collection = 'provider_settings'")[0]
+        ?.values[0]?.[0] ?? 0;
+    expect(Number(rows)).toBe(0);
+    expect(await getProviderSettingsRecord(harness.db, 'mangadex')).toEqual({
+      settings: { token: 'rotated', language: 'fr' },
+    });
+  });
+});
+
+describe('single app setting keys', () => {
+  it('reads, writes and deletes one key without touching its neighbours', async () => {
+    const { db } = await createSqlJsHarness();
+    expect(await getAppSetting(db, 'onboarding')).toBeUndefined();
+
+    await upsertAppSetting(db, 'onboarding', { completed: true });
+    await upsertAppSetting(db, 'other-key', 42);
+    expect(await getAppSetting(db, 'onboarding')).toEqual({ completed: true });
+
+    await deleteAppSetting(db, 'onboarding');
+    expect(await getAppSetting(db, 'onboarding')).toBeUndefined();
+    expect(await getAppSetting(db, 'other-key')).toBe(42);
   });
 });
