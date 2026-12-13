@@ -1014,6 +1014,237 @@ function DiscoverBrowserSurface({
   );
 }
 
+/** The failure field every section shares, or `undefined` when they differ (or there are none). */
+function sharedSectionFailureValue<T>(
+  sections: readonly DiscoverSection[],
+  pick: (section: DiscoverSection) => T | undefined,
+): T | undefined {
+  const [first, ...rest] = sections;
+  if (first === undefined) return undefined;
+  const value = pick(first);
+  return rest.every((section) => pick(section) === value) ? value : undefined;
+}
+
+/** The healthy panel: the Spotlight over one rail per section. */
+function DiscoverRailSections({
+  provider,
+  onOpenManga,
+  onResultAction,
+  libraryMangaIds,
+  onSeeAllSection,
+  onRetrySection,
+  onCopyDetails,
+  renderCheckConnection,
+}: {
+  provider: DiscoverProviderFeed;
+  onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
+  onSeeAllSection: (providerId: string, sectionId: string) => void;
+  onRetrySection: ((sectionId: string) => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
+}) {
+  const trendingSection = provider.sections.find((section) => /trending/i.test(section.title));
+  const spotlightManga = trendingSection?.results[0];
+  return (
+    <>
+      <DiscoverSpotlight
+        manga={spotlightManga}
+        sectionTitle={trendingSection?.title ?? 'Trending'}
+        onOpenManga={onOpenManga}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        inLibrary={
+          spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)
+        }
+      />
+      {provider.sections.map((section) => (
+        <DiscoverSectionPreview
+          key={section.id}
+          section={section}
+          providerId={provider.providerId}
+          providerName={provider.providerName}
+          onOpenManga={onOpenManga}
+          {...(onResultAction === undefined ? {} : { onResultAction })}
+          {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+          onSeeAll={() => onSeeAllSection(provider.providerId, section.id)}
+          onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
+          onCopyDetails={onCopyDetails}
+          renderCheckConnection={renderCheckConnection}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The ScrollTabs provider strip: one line that scrolls, with the "N more" Menu overflow. */
+function DiscoverProviderTabs({
+  providers,
+  onSelectProvider,
+}: {
+  providers: readonly DiscoverProviderFeed[];
+  onSelectProvider: (providerId: string) => void;
+}) {
+  return (
+    <TabsList
+      aria-label="Discover providers"
+      overflow="scroll"
+      className="h-11"
+      renderOverflow={({ buttonProps }) => (
+        <Menu>
+          <MenuTrigger {...buttonProps} />
+          <MenuContent align="end" aria-label="All providers">
+            {providers.map((provider) => (
+              <MenuItem
+                key={provider.providerId}
+                value={provider.providerId}
+                onSelect={() => onSelectProvider(provider.providerId)}
+              >
+                {provider.providerName}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </Menu>
+      )}
+    >
+      {providers.map((provider) => (
+        <TabsTrigger
+          key={provider.providerId}
+          value={provider.providerId}
+          className="pointer-coarse:min-h-11"
+        >
+          {provider.providerName}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
+}
+
+/** Every section failed (O3): the shared cause and a Retry that retries each failed section. */
+function DiscoverAllSectionsFailurePanel({
+  provider,
+  failedSections,
+  onRetrySection,
+  onCopyDetails,
+  renderCheckConnection,
+}: {
+  provider: DiscoverProviderFeed;
+  failedSections: readonly DiscoverSection[];
+  onRetrySection: ((sectionId: string) => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
+}) {
+  const retryAll =
+    onRetrySection === undefined
+      ? undefined
+      : () => {
+          for (const section of failedSections) onRetrySection(section.id);
+        };
+  return (
+    <DiscoverAllSectionsFailure
+      provider={provider}
+      message={
+        sharedSectionFailureValue(failedSections, (section) => section.error?.message) ??
+        'Every section from this provider failed to load. Try again.'
+      }
+      details={sharedSectionFailureValue(failedSections, (section) => section.error?.details)}
+      networkCause={sharedSectionFailureValue(
+        failedSections,
+        (section) => section.error?.networkCause,
+      )}
+      onRetry={retryAll}
+      onCopyDetails={onCopyDetails}
+      renderCheckConnection={renderCheckConnection}
+    />
+  );
+}
+
+/** The sections when every one of them failed (O3); empty otherwise. */
+function failedSectionsOf(
+  provider: DiscoverProviderFeed,
+  isExpandedView: boolean,
+): readonly DiscoverSection[] {
+  return !isExpandedView &&
+    provider.sections.length > 0 &&
+    provider.sections.every((section) => section.status === 'error')
+    ? provider.sections
+    : [];
+}
+
+/** The panel under the tabs: the expanded section, the all-fail page error, or the rails. */
+function DiscoverProviderPanel({
+  provider,
+  isExpandedView,
+  expandedSectionState,
+  failedSections,
+  onOpenManga,
+  onResultAction,
+  libraryMangaIds,
+  onSeeAllSection,
+  onBackFromSection,
+  onLoadMoreSection,
+  onRetrySection,
+  onRetryExpandedSection,
+  onCopyDetails,
+  renderCheckConnection,
+}: {
+  provider: DiscoverProviderFeed;
+  isExpandedView: boolean;
+  expandedSectionState: DiscoverExpandedSectionState | undefined;
+  failedSections: readonly DiscoverSection[];
+  onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
+  onSeeAllSection: (providerId: string, sectionId: string) => void;
+  onBackFromSection: () => void;
+  onLoadMoreSection: (() => void) | undefined;
+  onRetrySection: ((sectionId: string) => void) | undefined;
+  onRetryExpandedSection: (() => void) | undefined;
+  onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
+}) {
+  if (isExpandedView && expandedSectionState !== undefined) {
+    return (
+      <DiscoverExpandedSectionView
+        state={expandedSectionState}
+        providerId={provider.providerId}
+        providerName={provider.providerName}
+        onOpenManga={onOpenManga}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+        onBackFromSection={onBackFromSection}
+        onRetry={() => onRetryExpandedSection?.()}
+        {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
+        {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
+        {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
+      />
+    );
+  }
+  if (failedSections.length > 0) {
+    return (
+      <DiscoverAllSectionsFailurePanel
+        provider={provider}
+        failedSections={failedSections}
+        onRetrySection={onRetrySection}
+        onCopyDetails={onCopyDetails}
+        renderCheckConnection={renderCheckConnection}
+      />
+    );
+  }
+  return (
+    <DiscoverRailSections
+      provider={provider}
+      onOpenManga={onOpenManga}
+      {...(onResultAction === undefined ? {} : { onResultAction })}
+      {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+      onSeeAllSection={onSeeAllSection}
+      onRetrySection={onRetrySection}
+      onCopyDetails={onCopyDetails}
+      renderCheckConnection={renderCheckConnection}
+    />
+  );
+}
+
 /**
  * The provider tabs and the panel they select. A provider-less install has
  * nothing to browse, so the whole region steps aside; a failed section keeps
@@ -1057,128 +1288,33 @@ function DiscoverProviderBrowser({
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
-  const allSectionsFailed =
-    !isExpandedView &&
-    activeProvider.sections.length > 0 &&
-    activeProvider.sections.every((section) => section.status === 'error');
-  const failedSections = allSectionsFailed ? activeProvider.sections : [];
-  const sharedMessage =
-    failedSections.length > 0 &&
-    failedSections.every((section) => section.error?.message === failedSections[0]?.error?.message)
-      ? failedSections[0]?.error?.message
-      : 'Every section from this provider failed to load. Try again.';
-  const sectionRetry = onRetrySection === undefined ? undefined : onRetryAllSections;
-  const sharedDetails = failedSections.every(
-    (section) => section.error?.details === failedSections[0]?.error?.details,
-  )
-    ? failedSections[0]?.error?.details
-    : undefined;
-  const sharedNetworkCause = failedSections.every(
-    (section) => section.error?.networkCause === failedSections[0]?.error?.networkCause,
-  )
-    ? failedSections[0]?.error?.networkCause
-    : undefined;
-  const trendingSection = activeProvider.sections.find((section) =>
-    /trending/i.test(section.title),
-  );
-  const spotlightManga = trendingSection?.results[0];
   return (
     <div ref={browserRef} className="flex flex-col gap-4">
       <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
-        <TabsList
-          aria-label="Discover providers"
-          overflow="scroll"
-          className="h-11"
-          renderOverflow={({ buttonProps }) => (
-            <Menu>
-              <MenuTrigger {...buttonProps} />
-              <MenuContent align="end" aria-label="All providers">
-                {providers.map((provider) => (
-                  <MenuItem
-                    key={provider.providerId}
-                    value={provider.providerId}
-                    onSelect={() => onSelectProvider(provider.providerId)}
-                  >
-                    {provider.providerName}
-                  </MenuItem>
-                ))}
-              </MenuContent>
-            </Menu>
-          )}
-        >
-          {providers.map((provider) => (
-            <TabsTrigger
-              key={provider.providerId}
-              value={provider.providerId}
-              className="pointer-coarse:min-h-11"
-            >
-              {provider.providerName}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <DiscoverProviderTabs providers={providers} onSelectProvider={onSelectProvider} />
 
         {/* 24px between rails, 12px inside one: the section reads as heading + covers. */}
         <TabsContent value={activeProvider.providerId}>
           <div className="flex flex-col gap-6">
-            {isExpandedView && expandedSectionState !== undefined ? (
-              <DiscoverExpandedSectionView
-                state={expandedSectionState}
-                providerId={activeProvider.providerId}
-                providerName={activeProvider.providerName}
-                onOpenManga={onOpenManga}
-                {...(onResultAction === undefined ? {} : { onResultAction })}
-                {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-                onBackFromSection={onBackFromSection}
-                onRetry={() => onRetryExpandedSection?.()}
-                {...(onLoadMoreSection !== undefined ? { onLoadMoreSection } : {})}
-                {...(onCopyDetails !== undefined ? { onCopyDetails } : {})}
-                {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
-              />
-            ) : allSectionsFailed ? (
-              <DiscoverAllSectionsFailure
-                provider={activeProvider}
-                message={sharedMessage}
-                details={sharedDetails}
-                networkCause={sharedNetworkCause}
-                onRetry={sectionRetry}
-                onCopyDetails={onCopyDetails}
-                renderCheckConnection={renderCheckConnection}
-              />
-            ) : (
-              <>
-                <DiscoverSpotlight
-                  manga={spotlightManga}
-                  sectionTitle={trendingSection?.title ?? 'Trending'}
-                  onOpenManga={onOpenManga}
-                  {...(onResultAction === undefined ? {} : { onResultAction })}
-                  inLibrary={libraryMangaIds?.has(spotlightManga?.id ?? ('' as MangaId)) ?? false}
-                />
-                {activeProvider.sections.map((section) => (
-                  <DiscoverSectionPreview
-                    key={section.id}
-                    section={section}
-                    providerId={activeProvider.providerId}
-                    providerName={activeProvider.providerName}
-                    onOpenManga={onOpenManga}
-                    {...(onResultAction === undefined ? {} : { onResultAction })}
-                    {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-                    onSeeAll={() => onSeeAllSection(activeProvider.providerId, section.id)}
-                    onRetry={
-                      onRetrySection === undefined ? undefined : () => onRetrySection(section.id)
-                    }
-                    onCopyDetails={onCopyDetails}
-                    renderCheckConnection={renderCheckConnection}
-                  />
-                ))}
-              </>
-            )}
+            <DiscoverProviderPanel
+              provider={activeProvider}
+              isExpandedView={isExpandedView}
+              expandedSectionState={expandedSectionState}
+              failedSections={failedSectionsOf(activeProvider, isExpandedView)}
+              onOpenManga={onOpenManga}
+              {...(onResultAction === undefined ? {} : { onResultAction })}
+              {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+              onSeeAllSection={onSeeAllSection}
+              onBackFromSection={onBackFromSection}
+              onLoadMoreSection={onLoadMoreSection}
+              onRetrySection={onRetrySection}
+              onRetryExpandedSection={onRetryExpandedSection}
+              onCopyDetails={onCopyDetails}
+              renderCheckConnection={renderCheckConnection}
+            />
           </div>
         </TabsContent>
       </Tabs>
     </div>
   );
-
-  function onRetryAllSections() {
-    for (const section of failedSections) onRetrySection?.(section.id);
-  }
 }

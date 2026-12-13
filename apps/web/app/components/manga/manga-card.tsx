@@ -4,7 +4,7 @@ import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@
 import { Check, Download, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
-export interface MangaCardPressButtonProps {
+interface MangaCardPressButtonProps {
   readonly tabIndex?: number;
   readonly 'data-roving-index'?: number;
   readonly onFocus?: () => void;
@@ -421,6 +421,29 @@ function CardPressArea({
   );
 }
 
+/** The optional press-area props, present only when the caller supplied them. */
+function optionalPressAreaProps(input: {
+  onClick: (() => void) | undefined;
+  pressButtonProps: MangaCardPressButtonProps | undefined;
+  coverSlot: React.ReactNode;
+  unreadCount: number | undefined;
+  sourceLabel: string | undefined;
+  statusLabel: string | undefined;
+  progressPercent: number | undefined;
+  rating: string | undefined;
+}): Partial<CardPressAreaProps> {
+  return {
+    ...(input.onClick === undefined ? {} : { onClick: input.onClick }),
+    ...(input.pressButtonProps === undefined ? {} : { pressButtonProps: input.pressButtonProps }),
+    ...(input.coverSlot === undefined ? {} : { coverSlot: input.coverSlot }),
+    ...(input.unreadCount === undefined ? {} : { unreadCount: input.unreadCount }),
+    ...(input.sourceLabel === undefined ? {} : { sourceLabel: input.sourceLabel }),
+    ...(input.statusLabel === undefined ? {} : { statusLabel: input.statusLabel }),
+    ...(input.progressPercent === undefined ? {} : { progressPercent: input.progressPercent }),
+    ...(input.rating === undefined ? {} : { rating: input.rating }),
+  };
+}
+
 export function MangaCard({
   manga,
   onClick,
@@ -463,16 +486,18 @@ export function MangaCard({
         <CardPressArea
           manga={manga}
           density={variant}
-          {...(onClick === undefined ? {} : { onClick })}
-          {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
-          {...(coverSlot === undefined ? {} : { coverSlot })}
-          {...(unreadCount === undefined ? {} : { unreadCount })}
-          {...(sourceLabel === undefined ? {} : { sourceLabel })}
-          {...(statusLabel === undefined ? {} : { statusLabel })}
-          {...(progressPercent === undefined ? {} : { progressPercent })}
+          {...optionalPressAreaProps({
+            onClick,
+            pressButtonProps,
+            coverSlot,
+            unreadCount,
+            sourceLabel,
+            statusLabel,
+            progressPercent,
+            rating,
+          })}
           offline={offline}
           inLibrary={inLibrary}
-          {...(rating === undefined ? {} : { rating })}
           menuTrigger={menuTrigger}
         />
         {showOverflow ? (
