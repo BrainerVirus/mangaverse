@@ -11,6 +11,22 @@ export default defineConfig({
   },
   assetsInclude: ['**/*.wasm'],
   test: {
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: ['app/**/*.{ts,tsx}'],
+      exclude: [
+        '**/*.d.ts',
+        '**/__tests__/**',
+        '**/*.test.{ts,tsx}',
+        '**/*.stories.{ts,tsx}',
+        '**/stories/**',
+        '**/e2e*/**',
+        '**/dist/**',
+      ],
+      thresholds: { statements: 75, branches: 70, functions: 75, lines: 75 },
+    },
+
     // Concurrent runs race on node_modules/.vitest-cache cleanup (ENOTEMPTY, #261).
     fsModuleCache: false,
     environment: 'jsdom',
