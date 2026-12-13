@@ -25,8 +25,15 @@ export function ConfirmRemoveFromLibraryDialog({
   onConfirm,
 }: ConfirmRemoveFromLibraryDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="alertdialog">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // DESIGN.md §7.4: the decision stays open while the removal runs.
+        if (!next && isRemoving) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
           <DialogTitle>Remove “{mangaTitle}” from your library?</DialogTitle>
           <DialogDescription>
@@ -34,8 +41,8 @@ export function ConfirmRemoveFromLibraryDialog({
             back at any time.
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter className="mt-6">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter>
+          <Button variant="outline" disabled={isRemoving} onClick={() => onOpenChange(false)}>
             Keep in library
           </Button>
           <Button variant="destructive" disabled={isRemoving} onClick={onConfirm}>

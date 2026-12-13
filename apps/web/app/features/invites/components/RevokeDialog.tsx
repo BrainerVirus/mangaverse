@@ -72,7 +72,7 @@ export function RevokeDialog({
         if (!next && !isWorking) onCancel();
       }}
     >
-      <DialogContent role="alertdialog">
+      <DialogContent role="alertdialog" size="sm">
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {

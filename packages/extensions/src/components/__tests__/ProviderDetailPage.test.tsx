@@ -66,13 +66,30 @@ describe('ProviderDetailPage uninstall confirmation', () => {
 
     expect(onRemove).not.toHaveBeenCalled();
     expect(screen.getByText('Audit Provider')).toBeInTheDocument();
-    const dialog = screen.getByRole('dialog', { name: 'Uninstall Audit Provider?' });
+    // DESIGN.md §7.4: a destructive confirmation is an alertdialog that opens on Cancel.
+    const dialog = screen.getByRole('alertdialog', { name: 'Uninstall Audit Provider?' });
     expect(dialog).toHaveTextContent('removes the provider record and its saved settings');
     expect(dialog).toHaveTextContent('library, manga entries, and reading progress stay');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('cancels the uninstall confirmation on Escape', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRemove = vi.fn<() => void>();
+    renderPage(onRemove);
+
+    await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+    expect(screen.getByRole('alertdialog', { name: 'Uninstall Audit Provider?' })).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(onRemove).not.toHaveBeenCalled();
   });
 

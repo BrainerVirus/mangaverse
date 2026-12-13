@@ -25,8 +25,15 @@ export function ConfirmDeleteThemeDialog({
   onConfirm,
 }: ConfirmDeleteThemeDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="alertdialog">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // DESIGN.md §7.4: the decision stays open while the delete runs.
+        if (!next && isDeleting) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
           <DialogTitle>Delete “{themeName}”?</DialogTitle>
           <DialogDescription>
@@ -35,7 +42,7 @@ export function ConfirmDeleteThemeDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={isDeleting} onClick={() => onOpenChange(false)}>
             Keep theme
           </Button>
           <Button variant="destructive" disabled={isDeleting} onClick={onConfirm}>

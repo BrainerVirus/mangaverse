@@ -124,7 +124,7 @@ function BackupRoute() {
       restoreSuccess={restoreSuccess}
       onExport={() => exportMutation.mutate()}
       onSelectFile={(content) => previewMutation.mutate(content)}
-      onRestore={() => restoreMutation.mutate()}
+      onRestore={(handlers) => restoreMutation.mutate(undefined, handlers)}
       onClearPreview={() => {
         setPreview(null);
         setPendingDocument(null);

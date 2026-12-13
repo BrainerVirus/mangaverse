@@ -37,7 +37,11 @@ export interface BackupPageProps {
   readonly restoreSuccess?: boolean;
   onExport: () => void;
   onSelectFile: (content: string) => void;
-  onRestore: () => void;
+  /**
+   * Runs the restore. The confirmation stays open while it runs (DESIGN.md §7.4) and closes from
+   * `onSuccess`; a failure leaves it open with the error and a Retry.
+   */
+  onRestore: (handlers: { readonly onSuccess: () => void }) => void;
   onClearPreview: () => void;
   onDismissRestoreStatus: () => void;
 }
@@ -297,8 +301,14 @@ export function BackupPage({
           </div>
         </SettingsSection>
 
-        <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <DialogContent>
+        <Dialog
+          open={confirmOpen}
+          onOpenChange={(next) => {
+            if (!next && isRestoring) return;
+            setConfirmOpen(next);
+          }}
+        >
+          <DialogContent role="alertdialog" size="sm">
             <DialogHeader>
               <DialogTitle>Replace local data?</DialogTitle>
               <DialogDescription>
@@ -308,6 +318,12 @@ export function BackupPage({
                 their local records. This action cannot be undone automatically.
               </DialogDescription>
             </DialogHeader>
+            {restoreError !== null && restoreError !== '' && !isRestoring ? (
+              <Alert variant="destructive">
+                <AlertTitle>Restore failed</AlertTitle>
+                <AlertDescription>{restoreError}</AlertDescription>
+              </Alert>
+            ) : null}
             <DialogFooter>
               <Button
                 variant="outline"
@@ -319,12 +335,13 @@ export function BackupPage({
               <Button
                 variant="destructive"
                 disabled={isRestoring}
-                onClick={() => {
-                  setConfirmOpen(false);
-                  onRestore();
-                }}
+                onClick={() => onRestore({ onSuccess: () => setConfirmOpen(false) })}
               >
-                {isRestoring ? 'Restoring…' : 'Confirm restore'}
+                {isRestoring
+                  ? 'Restoring…'
+                  : restoreError !== null && restoreError !== ''
+                    ? 'Retry restore'
+                    : 'Confirm restore'}
               </Button>
             </DialogFooter>
           </DialogContent>

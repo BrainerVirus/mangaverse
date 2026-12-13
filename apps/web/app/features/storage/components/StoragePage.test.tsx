@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { StoragePage } from './StoragePage.js';
 import type { StorageSummary } from '../types.js';
@@ -122,5 +122,40 @@ describe('StoragePage downloads', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
     expect(screen.getByText(/Downloads are kept, along with your library/)).toBeInTheDocument();
+  });
+
+  it('confirms a clear in an alertdialog that names the action and opens on Cancel', async () => {
+    const handlers = renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Clear provider cache' });
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear provider cache' }));
+    expect(handlers.onClear).toHaveBeenCalledWith('provider_cache');
+  });
+
+  it('keeps the clear confirmation open, with Cancel disabled, while a clear runs', () => {
+    const props = {
+      isLoading: false,
+      isError: false,
+      summary,
+      capabilities,
+      onRefresh: vi.fn<() => void>(),
+      onClear: vi.fn<() => void>(),
+      onRequestPersistentStorage: vi.fn<() => void>(),
+      onRetryDownload: vi.fn<() => void>(),
+      onRemoveDownload: vi.fn<() => void>(),
+      onDismissActionStatus: vi.fn<() => void>(),
+    };
+    const { rerender } = render(<StoragePage {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear provider cache' }));
+    rerender(<StoragePage {...props} isClearing />);
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Clear provider cache' });
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('alertdialog', { name: 'Clear provider cache' })).toBeInTheDocument();
   });
 });
