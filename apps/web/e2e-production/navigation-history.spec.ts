@@ -1,6 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { MANGADEX_APP_MANGA_ID, showReaderControls, test, waitForPingQuiet } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  closeReader,
+  readerPageCounter,
+  showReaderControls,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 import { fixturesDir } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -17,7 +24,7 @@ async function openChapter(page: Page) {
   await expect(chapter).toBeEnabled({ timeout: 30_000 });
   await chapter.click();
   await expect(page).toHaveURL(/\/reader\//);
-  await expect(page.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
+  await expect(readerPageCounter(page)).toBeAttached({ timeout: 30_000 });
 }
 
 for (const width of [390, 1440]) {
@@ -51,7 +58,7 @@ for (const width of [390, 1440]) {
       const reader = await index(page);
       expect(reader.index).toBe(start.index + 2);
       await showReaderControls(page);
-      await page.getByRole('button', { description: 'Closes the reader' }).click();
+      await closeReader(page);
       await expect(page).toHaveURL(/\/manga\//);
       expect(await index(page)).toEqual({ index: start.index + 1, length: reader.length });
       await page.getByRole('button', { name: 'Back', exact: true }).first().click();
@@ -81,7 +88,7 @@ test('Continue reading closes to library without pushing detail', async ({
   await resume.click();
   await expect(page).toHaveURL(/\/reader\//);
   // The URL changes before the reader mounts: Escape pressed in that gap reaches no handler.
-  await expect(page.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
+  await expect(readerPageCounter(page)).toBeAttached({ timeout: 30_000 });
   const reader = await index(page);
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/library$/);
@@ -99,7 +106,7 @@ test('fresh reader deep link replaces itself and detail Back replaces with libra
   const readerPath = new URL(page.url()).pathname;
   const fresh = await context.newPage();
   await fresh.goto(readerPath);
-  await expect(fresh.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
+  await expect(readerPageCounter(fresh)).toBeAttached({ timeout: 30_000 });
   const start = await index(fresh);
   await fresh.keyboard.press('Escape');
   await expect(fresh).toHaveURL(/\/manga\//);
@@ -133,14 +140,14 @@ test('next and previous chapters replace the same reader session entry', async (
   const before = await index(page);
   await page.keyboard.press('Shift+ArrowRight');
   await expect(page).not.toHaveURL(new RegExp(`${firstPath}$`));
-  await expect(page.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
+  await expect(readerPageCounter(page)).toBeAttached({ timeout: 30_000 });
   expect(await index(page)).toEqual(before);
   await page.keyboard.press('Shift+ArrowLeft');
   await expect(page).toHaveURL(new RegExp(`${firstPath}$`));
-  await expect(page.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
+  await expect(readerPageCounter(page)).toBeAttached({ timeout: 30_000 });
   expect(await index(page)).toEqual(before);
   await showReaderControls(page);
-  await page.getByRole('button', { description: 'Closes the reader' }).click();
+  await closeReader(page);
   await expect(page).toHaveURL(/\/manga\//);
   expect(await index(page)).toEqual({ index: before.index - 1, length: before.length });
 });

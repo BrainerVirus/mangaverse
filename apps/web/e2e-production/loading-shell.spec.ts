@@ -1,6 +1,6 @@
 import { devices, expect, type Locator, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, readerPageCounter, test, waitForPingQuiet } from './helpers.js';
 import { holdLocalDatabase, observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -623,7 +623,7 @@ test.describe('mobile navigation paint', () => {
         .first()
         .tap();
       await expect(page).toHaveURL(/\/reader\//);
-      await expect(page.getByTestId('reader-page-number')).toBeAttached({ timeout: 30_000 });
+      await expect(readerPageCounter(page)).toBeAttached({ timeout: 30_000 });
       await page.waitForTimeout(600);
       const readerPath = new URL(page.url()).pathname;
       // The reader paints no page heading; its page number above is the arrival proof.
