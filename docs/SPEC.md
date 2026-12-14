@@ -297,7 +297,7 @@ Safety requirements:
 Provider settings must support:
 
 - Enable/disable provider.
-- Preferred languages.
+- Content languages: inherit the app choice, an explicit ordered list, or every language.
 - NSFW on/off.
 - Excluded tags.
 - Included tags.
@@ -310,6 +310,16 @@ Provider settings must support:
 - Provider-specific search behavior where supported.
 
 Settings must affect search, browse, recommendations, updates, library refresh, migration search, and related title discovery. Unsupported settings must not be shown as available.
+
+### Content Languages
+
+- The app stores one atomic content-language choice: `all` languages, or a canonical ordered list (`only`). It is never inferred from the interface language.
+- A provider setting is `inherit`, `all`, or its own list. `inherit` follows the app choice and is never stored as a copy of it.
+- Precedence is a temporary search filter, then an explicit provider choice, then the app choice. A search filter applies to that query only and never rewrites a saved preference.
+- `all` means every verified translation, including languages a source adds later. An unknown language (`und`) is a real value, not English and not a wildcard.
+- A provider's declared languages narrow an explicit list; a list with no overlap shows a typed no-match with the available choices instead of broadening the request.
+- Chapter lists filter by the effective choice, matching a base tag to its script/region variants (`pt` covers `pt-BR`, `pt-BR` covers only itself). A bookmarked chapter or download stays addressable after the choice changes.
+- Existing saved language lists are read as the `only` choice they meant, canonicalized and in order; the new field is the only one written afterwards.
 
 ### Library
 

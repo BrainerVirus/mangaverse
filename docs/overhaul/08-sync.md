@@ -27,13 +27,22 @@ Every table has one classification. A new table must add itself here.
 | Classification   | Tables                                                                                                                                                                                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sync             | `manga_identities`, `manga_provider_mappings`, `manga_titles`, `categories`, `library_entries`, `library_category_memberships`, `chapter_read_state`, `reader_preferences`, `theme_preferences`, `themes`, `saved_searches`, `extension_registries`, `installed_extensions`, `tracking_links` (no credentials) |
-| Sync, per field  | `app_settings`, `provider_settings`: each key is marked shareable or device-only in its schema, and unmarked keys stay on the device                                                                                                                                                                           |
+| Sync, per field  | `app_settings`, `provider_settings`: each key is marked shareable or device-only in `packages/shared/src/sync/settings-policy.ts`, and unmarked keys stay on the device                                                                                                                                        |
 | Rebuilt locally  | `manga_people`, `manga_tags`, `manga_tag_memberships`, `chapters`, `chapter_pages`: refetched from the provider                                                                                                                                                                                                |
 | Device-only      | `cache_entries`, `reading_history`, `search_history`, `migration_jobs`, `migration_history`, `extension_logs`                                                                                                                                                                                                  |
 | Sync bookkeeping | `sync_state`: holds cursors, device ID and clock; extended by this work and never itself synced                                                                                                                                                                                                                |
 
 Cover image bytes, downloads and file paths stay on the device. Reading history is device-only in the first
 release, because progress covers the need and history grows quickly.
+
+The content-language choice is one shareable field, `app_settings.contentLanguages`, whose value is the whole
+atomic `ContentSelection` (`all`, or an ordered `only` list) — never a kind field plus a list that could arrive
+separately. The legacy `preferredLanguages` array stays device-only and is ignored on pull, so an older client
+cannot restore a competing list over the atomic value. On the provider side only the host-owned
+`provider_settings.contentSelection` field (`inherit`, `all`, or `only <languages>`) is shareable; a manifest
+cannot declare a shareable key. Pulled values are validated before they are merged into the settings record: a
+malformed value is held for a newer client, while a retired or unshared key is acknowledged and dropped so it
+cannot replay on every pull. Provider enablement, health, credentials and rate limits stay local.
 
 ### Identity and references
 
