@@ -328,6 +328,14 @@ Recorded in the Workit ledger with `workit ledger list --type decision`, and in 
 - **Still owner-gated:** certificates and notarization secrets (signed builds), the reference laptop and
   final budgets, and Windows/Linux install and `node:sqlite` proof. None of those are claimed here.
 
+## Recipe worker runtime (S7)
+
+- `@app/extensions-sdk/recipe` now owns the versioned worker RPC (`rpc.ts`), the pure worker runtime (`worker-runtime.ts`) and one canonical document digest (`canonical.ts`). The interpreter is the unchanged `runRecipeOperation` engine.
+- `@app/extensions` owns the host (`recipe-runtime-host.ts`): lazy workers keyed by provider + reviewed digest, one active job per worker, bounded request/response sizes, declared-domain and redirect checks both ways, digest/generation/revision re-checks before and after I/O, a watchdog that terminates a wedged worker, and fail-closed `rpc.worker_unavailable` with no inline path.
+- `apps/web/app/lib/recipe-worker/engine-worker.ts` is the shipped module Worker; Vite emits it as `engine-worker-*.js`. The worker imports only `@app/extensions-sdk/recipe`; a static test rejects `fetch`, XHR, WebSocket, dynamic import, eval, `new Function`, localStorage, IndexedDB and `document.cookie` in the interpreter surface.
+- S1 policy is unchanged: recipes stay desktop-only, so the app never constructs a recipe worker on the web. The RPC/runtime code itself is environment-agnostic and is tested in Node against a loopback worker.
+- Deferred to follow-up stages: a packaged Electron renderer Worker E2E and a real browser-Worker harness (the web app cannot run a recipe through the product path), moving install-document parsing into the worker, per-operation path/parameter grants (S9/S14), multi-request budgets (S9), and the low-memory one-worker pool measurement.
+
 ## Waiting on the owner
 
 | Needed                                              | Blocks                    |

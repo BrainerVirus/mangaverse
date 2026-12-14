@@ -12,6 +12,8 @@ import {
   providerItemToMangaIdentity,
   toMangadexChapterPages,
 } from '@app/extensions/mangadex';
+import type { RecipeRuntimeHost } from '@app/extensions';
+import type * as ExtensionsRuntime from '@app/extensions';
 import type {
   ProviderChapter,
   ProviderContract,
@@ -25,6 +27,7 @@ import { validateManifestInstallPolicy } from '@app/extensions/core';
 import type { MangaDetailData } from '@/features/library';
 
 import { createProviderFetch } from './provider-fetch.js';
+import { createModuleRecipeWorker } from './recipe-worker/module-worker.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import type {
   Chapter,
@@ -136,9 +139,32 @@ export function getBundledProviderManifest(providerId: string): ProviderManifest
 interface RecipeBindingState {
   readonly manifest: string;
   readonly checksum: string | undefined;
+  readonly revision: number;
 }
 const recipeBindingStates = new Map<string, RecipeBindingState>();
 let registrationGeneration = 0;
+let bindingRevision = 0;
+let recipeRuntimeHost: RecipeRuntimeHost | null = null;
+
+/**
+ * One host for the renderer's lifetime. It keys workers by installation digest,
+ * so an update starts a fresh worker and an uninstall terminates the old one.
+ */
+function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost {
+  if (recipeRuntimeHost === null) {
+    recipeRuntimeHost = runtimeModule.createRecipeRuntimeHost({
+      createWorker: createModuleRecipeWorker,
+      fetchFor: (providerId, onFinalUrl) => createProviderFetch(providerId, { onFinalUrl }),
+      gateFor: (providerId) => gateFor(providerId, runtimeModule.RECIPE_DEFAULT_RATE_LIMIT_RPM),
+      isAuthorized: (providerId, digest, revision) => {
+        if (!hasDesktopBridge()) return false;
+        const state = recipeBindingStates.get(providerId);
+        return state !== undefined && state.checksum === digest && state.revision === revision;
+      },
+    });
+  }
+  return recipeRuntimeHost;
+}
 
 /** Historical approval flags do not grant recipe execution on the web. */
 export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
@@ -163,8 +189,10 @@ export async function registerInstalledRecipeProviders(
   if (
     !hasDesktopBridge() ||
     !installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)
-  )
+  ) {
+    recipeRuntimeHost?.retain([]);
     return;
+  }
   const runtime = import('@app/extensions');
   const { checkInstalledRecipe } = await import('@app/extensions/core');
   const reviews = Promise.all(
@@ -174,37 +202,31 @@ export async function registerInstalledRecipeProviders(
       return result.ok ? { entry, recipe: result.value } : null;
     }),
   );
-  const [
-    {
-      createRecipeIdentityMapping,
-      createRecipeProvider,
-      markProviderUnavailable,
-      RECIPE_DEFAULT_RATE_LIMIT_RPM,
-    },
-    reviewed,
-  ] = await Promise.all([runtime, reviews]);
+  const [runtimeModule, reviewed] = await Promise.all([runtime, reviews]);
   if (generation !== registrationGeneration) return;
+  const host = recipeHost(runtimeModule);
+  const { createRecipeIdentityMapping, createRecipeProvider, markProviderUnavailable } =
+    runtimeModule;
+  const retained: { providerId: string; digest: string }[] = [];
   for (const result of reviewed) {
     if (result === null) continue;
     const { entry, recipe } = result;
+    const digest = entry.checksum;
+    if (digest === undefined) continue;
     const providerId = String(entry.manifest.id);
     const identity = createRecipeIdentityMapping(providerId, entry.sourceUrl);
     const manifest = entry.manifest;
-    const state = { manifest: JSON.stringify(manifest), checksum: entry.checksum };
+    const revision = ++bindingRevision;
+    const state = { manifest: JSON.stringify(manifest), checksum: digest, revision };
     recipeBindingStates.set(providerId, state);
-    const fetchImpl = createProviderFetch(providerId);
+    retained.push({ providerId, digest });
     recipeBindings.set(providerId, {
       providerId,
       createProvider: () =>
         createRecipeProvider(recipe, {
           manifest,
-          fetchImpl: (input, init) => {
-            if (!hasDesktopBridge() || recipeBindingStates.get(providerId) !== state) {
-              return Promise.reject(new Error('This recipe is no longer active.'));
-            }
-            return fetchImpl(input, init);
-          },
-          gate: gateFor(providerId, RECIPE_DEFAULT_RATE_LIMIT_RPM),
+          digest,
+          runtime: host.runtimeFor({ providerId, digest, recipe, revision }),
           onRuntimeFailure: (error) => {
             // Structural failures only: a parse/mapping break marks this one
             // provider unavailable without touching the others.
@@ -221,6 +243,7 @@ export async function registerInstalledRecipeProviders(
       toChapterPages: identity.toChapterPages,
     });
   }
+  host.retain(retained);
 }
 
 /** Re-reads the install table and rebuilds recipe bindings. */

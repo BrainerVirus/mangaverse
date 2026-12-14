@@ -46,6 +46,10 @@
     "./validate-contract": {
       "types": "./dist/validate-contract.d.ts",
       "default": "./dist/validate-contract.js"
+    },
+    "./recipe": {
+      "types": "./dist/recipe/index.d.ts",
+      "default": "./dist/recipe/index.js"
     }
   },
   "scripts": {

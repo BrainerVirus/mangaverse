@@ -5,19 +5,17 @@ import type {
   ProviderContract,
   ProviderDetails,
   ProviderPage,
-  ProviderRequest,
-  ProviderRequestClient,
   ProviderSearchResult,
 } from '@app/extensions-sdk';
 import {
-  createProviderRequestClient,
   defineProvider,
   RECIPE_ERROR_CODES,
-  runRecipeOperation,
   type Recipe,
   type RecipeOperationName,
   type RecipeOperationResultMap,
 } from '@app/extensions-sdk';
+
+import type { RecipeRuntimePort, RecipeRuntimeRunContext } from './recipe-runtime.js';
 
 /** The recipe error codes that mean the provider itself is unusable. */
 const STRUCTURAL_RECIPE_CODES = new Set<string>([
@@ -35,6 +33,13 @@ const STRUCTURAL_RECIPE_CODES = new Set<string>([
   RECIPE_ERROR_CODES.selectorLimit,
   RECIPE_ERROR_CODES.timeLimit,
   RECIPE_ERROR_CODES.operationUnsupported,
+  RECIPE_ERROR_CODES.rpcVersionMismatch,
+  RECIPE_ERROR_CODES.rpcProtocol,
+  RECIPE_ERROR_CODES.rpcMessageTooLarge,
+  RECIPE_ERROR_CODES.rpcPayloadInvalid,
+  RECIPE_ERROR_CODES.rpcDigestMismatch,
+  RECIPE_ERROR_CODES.rpcRequestDenied,
+  RECIPE_ERROR_CODES.rpcRequestLimit,
 ]);
 
 /**
@@ -51,119 +56,99 @@ export function isRecipeStructuralFailure(error: unknown): boolean {
 export interface CreateRecipeProviderOptions {
   /** The runtime manifest derived from the recipe (domains, capabilities, names). */
   readonly manifest: ProviderManifest;
-  /** The injected transport: main-process IPC on desktop, the page's fetch on web. */
-  readonly fetchImpl: typeof globalThis.fetch;
-  /** Per-provider rate gate, shared with the app's provider binding. */
-  readonly gate?: Parameters<typeof createProviderRequestClient>[0]['gate'];
-  readonly timeoutMs?: number;
+  /** SHA-256 of the canonical document; the worker load handshake re-checks it. */
+  readonly digest: string;
+  /** The worker-backed runtime for this installation. */
+  readonly runtime: RecipeRuntimePort;
   /** Called once per structural failure before the error is rethrown. */
   readonly onRuntimeFailure?: (error: unknown) => void;
 }
 
-/** Interactive bounds the engine does not carry; the recipe sets the URL and timeout. */
-function requestFor(
-  client: ProviderRequestClient,
-  ctx: ProviderContext,
-): (input: ProviderRequest) => ReturnType<ProviderRequestClient['request']> {
-  return (input) =>
-    client.request({
-      ...input,
-      ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
-      ...(ctx.maxGateWaitMs !== undefined ? { maxGateWaitMs: ctx.maxGateWaitMs } : {}),
-      ...(ctx.settings?.rateLimitOverrideRpm !== undefined
-        ? { requestsPerMinute: ctx.settings.rateLimitOverrideRpm }
-        : {}),
-    });
-}
-
-async function invoke<K extends RecipeOperationName>(
-  recipe: Recipe,
-  operation: K,
-  params: Readonly<Record<string, unknown>>,
-  client: ProviderRequestClient,
-  ctx: ProviderContext,
-  onRuntimeFailure: ((error: unknown) => void) | undefined,
-): Promise<RecipeOperationResultMap[K]> {
-  const result = await runRecipeOperation(recipe, operation, params, {
-    request: requestFor(client, ctx),
-  });
-  if (!result.ok) {
-    if (isRecipeStructuralFailure(result.error)) onRuntimeFailure?.(result.error);
-    throw result.error;
-  }
-  return result.value;
+function runtimeContext(ctx: ProviderContext): RecipeRuntimeRunContext {
+  return {
+    ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
+    ...(ctx.timeoutMs !== undefined ? { timeoutMs: ctx.timeoutMs } : {}),
+    ...(ctx.maxGateWaitMs !== undefined ? { maxGateWaitMs: ctx.maxGateWaitMs } : {}),
+    ...(ctx.settings?.rateLimitOverrideRpm !== undefined
+      ? { requestsPerMinute: ctx.settings.rateLimitOverrideRpm }
+      : {}),
+  };
 }
 
 /**
- * A recipe as a normal provider contract. Every call runs the recipe engine
- * through the injected request client, so search/detail/chapters/pages go
- * through the same gate, allowlist and limits as a code provider. The engine
- * re-validates the document on every call.
- *
- * The engine's parse/selection work is synchronous and cooperatively bounded
- * (1.5 s), not preemptive. Provider calls run outside React render inside the
- * request client's own deadline, so one recipe cannot hold the UI for longer
- * than that bound while others keep working; a dedicated worker is not added
- * in this slice.
+ * A recipe as a normal provider contract. Every call runs the validated recipe
+ * in the dedicated worker through the host's request gate and transport, so
+ * search/detail/chapters/pages use the same allowlist, limits and cancellation
+ * as a code provider. The renderer never parses provider documents or maps
+ * them on the UI thread.
  */
 export function createRecipeProvider(
   recipe: Recipe,
   options: CreateRecipeProviderOptions,
 ): ProviderContract {
-  const client = createProviderRequestClient({
-    fetchImpl: options.fetchImpl,
-    ...(options.gate !== undefined ? { gate: options.gate } : {}),
-    defaultTimeoutMs: options.timeoutMs ?? 20_000,
-  });
-
-  const invokeWith =
-    <K extends RecipeOperationName>(operation: K) =>
-    (params: Readonly<Record<string, unknown>>, ctx: ProviderContext) =>
-      invoke(recipe, operation, params, client, ctx, options.onRuntimeFailure);
+  const invoke = async <K extends RecipeOperationName>(
+    operation: K,
+    ctx: ProviderContext,
+    params: Readonly<Record<string, unknown>>,
+  ): Promise<RecipeOperationResultMap[K]> => {
+    const result = await options.runtime.run(operation, params, runtimeContext(ctx));
+    if (!result.ok) {
+      if (isRecipeStructuralFailure(result.error)) options.onRuntimeFailure?.(result.error);
+      throw result.error;
+    }
+    return result.value;
+  };
 
   /** Only params the recipe declares may reach the engine. */
-  const declares = (operation: RecipeOperationName, name: string): boolean =>
-    recipe.operations[operation]?.request.params?.[name] !== undefined;
+  const declares = (operation: RecipeOperationName, name: string): boolean => {
+    const entry = recipe.operations[operation];
+    if (entry === undefined || typeof entry !== 'object') return false;
+    const request = (entry as { readonly request?: unknown }).request;
+    if (request === null || typeof request !== 'object') return false;
+    const params = (request as { readonly params?: unknown }).params;
+    if (params === null || typeof params !== 'object') return false;
+    return Object.prototype.hasOwnProperty.call(params, name);
+  };
 
   const provider: ProviderContract = {
     manifest: options.manifest,
-    ...(recipe.operations.search !== undefined
+    ...(recipe.operations['search'] !== undefined
       ? {
           search: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
-            invokeWith('search')(
-              {
-                query: input.query,
-                ...(input.page !== undefined && declares('search', 'page')
-                  ? { page: input.page }
-                  : {}),
-                ...(input.limit !== undefined && declares('search', 'limit')
-                  ? { limit: input.limit }
-                  : {}),
-              },
-              ctx,
-            ),
+            invoke('search', ctx, {
+              query: input.query,
+              ...(input.page !== undefined && declares('search', 'page')
+                ? { page: input.page }
+                : {}),
+              ...(input.limit !== undefined && declares('search', 'limit')
+                ? { limit: input.limit }
+                : {}),
+            }),
         }
       : {}),
-    ...(recipe.operations.detail !== undefined
+    ...(recipe.operations['detail'] !== undefined
       ? {
           getDetails: async (ctx: ProviderContext, mangaId): Promise<ProviderDetails> =>
-            invokeWith('detail')({ mangaId: String(mangaId) }, ctx),
+            invoke('detail', ctx, { mangaId: String(mangaId) }),
         }
       : {}),
-    ...(recipe.operations.chapters !== undefined
+    ...(recipe.operations['chapters'] !== undefined
       ? {
           getChapters: async (ctx: ProviderContext, mangaId): Promise<readonly ProviderChapter[]> =>
-            invokeWith('chapters')({ mangaId: String(mangaId) }, ctx),
+            invoke('chapters', ctx, { mangaId: String(mangaId) }),
         }
       : {}),
-    ...(recipe.operations.pages !== undefined
+    ...(recipe.operations['pages'] !== undefined
       ? {
           getPages: async (
             ctx: ProviderContext,
             mangaId,
             chapterId,
           ): Promise<readonly ProviderPage[]> =>
-            invokeWith('pages')({ mangaId: String(mangaId), chapterId: String(chapterId) }, ctx),
+            invoke('pages', ctx, {
+              mangaId: String(mangaId),
+              chapterId: String(chapterId),
+            }),
         }
       : {}),
   };

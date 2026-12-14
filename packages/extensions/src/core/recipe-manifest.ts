@@ -1,6 +1,11 @@
 import type { ProviderManifest } from '@app/shared';
 import { toProviderId } from '@app/shared';
-import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
+import {
+  canonicalDocumentText,
+  recipeDocumentDigest,
+  type Recipe,
+  type RecipeOperationName,
+} from '@app/extensions-sdk';
 
 /**
  * Default pacing for a recipe-backed provider. A recipe does not declare a
@@ -49,33 +54,13 @@ export function recipeToManifest(
   };
 }
 
-function sortedValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortedValue);
-  if (value === null || typeof value !== 'object') return value;
-  const source = value as Readonly<Record<string, unknown>>;
-  return Object.fromEntries(
-    Object.keys(source)
-      .sort()
-      .map((key) => [key, sortedValue(source[key])]),
-  );
-}
-
 /** Stable text for a recipe: key order never changes the checksum. */
 export function canonicalRecipeJson(recipe: Recipe): string {
   return canonicalDocumentJson(recipe);
 }
 
 export function canonicalDocumentJson(document: unknown): string {
-  return JSON.stringify(sortedValue(document));
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  const view = new Uint8Array(digest);
-  let hex = '';
-  for (const byte of view) hex += byte.toString(16).padStart(2, '0');
-  return hex;
+  return canonicalDocumentText(document);
 }
 
 /**
@@ -84,7 +69,7 @@ async function sha256Hex(text: string): Promise<string> {
  * between review and install. It is not a signature and proves no publisher.
  */
 export function recipeChecksum(recipe: Recipe): Promise<string> {
-  return sha256Hex(canonicalRecipeJson(recipe));
+  return recipeDocumentDigest(recipe);
 }
 
 export interface RecipeUpdateDiff {

@@ -84,6 +84,18 @@ export {
   type CreateRecipeProviderOptions,
 } from './recipe-provider.js';
 export {
+  createRecipeRuntimeHost,
+  type RecipeRuntimeHost,
+  type RecipeRuntimeHostOptions,
+  type RecipeWorkerFactory,
+  type RecipeWorkerTransport,
+} from './recipe-runtime-host.js';
+export type {
+  RecipeRuntimeInstallation,
+  RecipeRuntimePort,
+  RecipeRuntimeRunContext,
+} from './recipe-runtime.js';
+export {
   createRecipeIdentityMapping,
   parseRecipeAppMangaId,
   toRecipeAppMangaId,

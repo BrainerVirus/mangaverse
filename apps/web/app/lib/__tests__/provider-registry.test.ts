@@ -332,15 +332,15 @@ describe('resolveInstalledProviderFrom with recipes', () => {
     const provider = binding.createProvider();
 
     delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
-    // The engine normalizes the guard's rejection into its typed failure shape.
+    // Recipes are desktop-only and the host checks the bridge before I/O; the
+    // typed stale failure replaces the old fetch-guard rejection.
     await expect(
       provider.search(
         { manifest: provider.manifest, providerId: 'comick-recipe', settings: {} } as never,
         { query: 'solo leveling', limit: 1 },
       ),
     ).rejects.toMatchObject({
-      code: expect.any(String),
-      message: expect.stringContaining('Recipe request failed'),
+      code: 'extensions.recipe.rpc.stale',
     });
   });
 
@@ -361,8 +361,7 @@ describe('resolveInstalledProviderFrom with recipes', () => {
         { query: 'solo leveling', limit: 1 },
       ),
     ).rejects.toMatchObject({
-      code: expect.any(String),
-      message: expect.stringContaining('Recipe request failed'),
+      code: 'extensions.recipe.rpc.stale',
     });
   });
 });
