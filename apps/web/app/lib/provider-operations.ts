@@ -1,5 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import {
+  applyExplicitContentGate,
   applyProviderUpdate,
   checkProviderUpdate,
   clearProviderActivity,
@@ -86,6 +87,7 @@ async function probeHealth(
   manifest: ProviderManifest | undefined,
   controller: AbortController,
   includeNetwork: boolean,
+  explicitContent: boolean,
 ): Promise<ProviderHealthCheckReport> {
   const binding = getProviderBinding(providerId);
   const provider = binding?.createProvider();
@@ -93,7 +95,10 @@ async function probeHealth(
   const networkProbe =
     search !== undefined && manifest !== undefined
       ? async (signal: AbortSignal) => {
-          const settings = await loadProviderSettings(db, providerId);
+          const settings = applyExplicitContentGate(
+            await loadProviderSettings(db, providerId),
+            explicitContent,
+          );
           const selection = await loadProviderCallSelection({
             db,
             manifestLanguages: manifest.languages,
@@ -137,6 +142,7 @@ export function useProviderHealth(
     readonly manifest: ProviderManifest | undefined;
     readonly canRunNetworkCheck: boolean;
     readonly lastCheckedAt: string | null;
+    readonly explicitContent: boolean;
   },
 ): ProviderHealthOperations {
   const queryClient = useQueryClient();
@@ -150,7 +156,14 @@ export function useProviderHealth(
       if (db === null) throw new Error('Database is not ready.');
       const controller = new AbortController();
       controllerRef.current = controller;
-      return probeHealth(db, providerId, options.manifest, controller, network);
+      return probeHealth(
+        db,
+        providerId,
+        options.manifest,
+        controller,
+        network,
+        options.explicitContent,
+      );
     },
     onSuccess: (next) => {
       setReport(next);

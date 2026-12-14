@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ExtensionsModule from '@app/extensions';
 import { toProviderId } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
@@ -15,10 +16,14 @@ vi.mock('@app/db/browser', () => ({
   listInstalledExtensions: mocks.listInstalledExtensions,
 }));
 
-vi.mock('@app/extensions', () => ({
-  loadProviderSettings: mocks.loadProviderSettings,
-  recordProviderFailure: mocks.recordProviderFailure,
-}));
+vi.mock('@app/extensions', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExtensionsModule>();
+  return {
+    ...actual,
+    loadProviderSettings: mocks.loadProviderSettings,
+    recordProviderFailure: mocks.recordProviderFailure,
+  };
+});
 
 vi.mock('../provider-registry.js', () => ({
   getProviderBinding: mocks.getProviderBinding,
@@ -232,7 +237,7 @@ describe('listChapters', () => {
     expect(provider.getChapters).toHaveBeenCalledWith(
       expect.objectContaining({
         providerId: 'fake',
-        settings: {},
+        settings: { nsfwAllowed: false },
         signal,
         manifest: expect.objectContaining({ name: 'Fake Source' }),
       }),
@@ -271,6 +276,51 @@ describe('listChapters', () => {
       error: failure,
     });
     expect(mocks.markProviderReachable).not.toHaveBeenCalled();
+  });
+
+  it('Given app explicit content off, Then provider explicit settings are ceiling-gated', async () => {
+    mocks.loadProviderSettings.mockResolvedValue({
+      rateLimitOverrideRpm: 30,
+      nsfwAllowed: true,
+      contentRatingFilters: ['safe', 'suggestive', 'explicit'],
+    });
+    const resolve = createLibraryUpdateProviderResolver(db, false);
+    const outcome = await resolve(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    await outcome.provider.listChapters('remote-1' as never, {
+      signal: new AbortController().signal,
+    });
+
+    expect(provider.getChapters).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settings: {
+          rateLimitOverrideRpm: 30,
+          nsfwAllowed: false,
+          contentRatingFilters: ['safe', 'suggestive'],
+        },
+      }),
+      'remote-1',
+    );
+  });
+
+  it('Given app explicit content on, Then provider explicit settings pass through', async () => {
+    const stored = {
+      rateLimitOverrideRpm: 30,
+      nsfwAllowed: true,
+      contentRatingFilters: ['safe', 'explicit'],
+    };
+    mocks.loadProviderSettings.mockResolvedValue(stored);
+    const resolve = createLibraryUpdateProviderResolver(db, true);
+    const outcome = await resolve(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    await outcome.provider.listChapters('remote-1' as never, {
+      signal: new AbortController().signal,
+    });
+
+    expect(provider.getChapters).toHaveBeenCalledWith(
+      expect.objectContaining({ settings: stored }),
+      'remote-1',
+    );
   });
 
   it('a failure without a signal records none', async () => {

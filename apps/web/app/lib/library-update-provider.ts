@@ -1,6 +1,10 @@
 import type { AppDrizzleDb } from '@app/db/browser';
 import { listInstalledExtensions } from '@app/db/browser';
-import { loadProviderSettings, recordProviderFailure } from '@app/extensions';
+import {
+  applyExplicitContentGate,
+  loadProviderSettings,
+  recordProviderFailure,
+} from '@app/extensions';
 import type { LibraryUpdateProvider, LibraryUpdateProviderResolver } from '@/features/library';
 import {
   hasProviderCapability,
@@ -31,6 +35,7 @@ function chapterRequestsPerMinute(manifest: ProviderManifest): number {
  */
 export function createLibraryUpdateProviderResolver(
   db: AppDrizzleDb,
+  explicitContent = false,
 ): LibraryUpdateProviderResolver {
   let installedOnce: Promise<ExtensionInstallMetadata[]> | undefined;
   const installed = () => (installedOnce ??= listInstalledExtensions(db));
@@ -59,7 +64,10 @@ export function createLibraryUpdateProviderResolver(
       return { status: 'unavailable', reason: 'Provider does not expose chapter lists.' };
     }
 
-    const settings = await loadProviderSettings(db, String(providerId));
+    const settings = applyExplicitContentGate(
+      await loadProviderSettings(db, String(providerId)),
+      explicitContent,
+    );
     const rpm = settings.rateLimitOverrideRpm ?? chapterRequestsPerMinute(entry.manifest);
     if (!(rpm > 0)) {
       return { status: 'unavailable', reason: 'Provider rate limit is set to zero.' };

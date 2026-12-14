@@ -28,6 +28,7 @@ import {
   resolveSourceProviderId,
 } from '../lib/migration-handoff.js';
 import { migrationTargetSearchQueryOptions } from './migration-query-options.js';
+import { appSettingsQueryOptions } from './settings-query-options.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -60,6 +61,14 @@ function useRequestedTitles(
     queryFn: () => fetchRequestedTitles(db!, mangaIds),
     enabled: db !== null && dbReady && mangaIds.length > 0,
   });
+}
+
+function useMigrationExplicitContent(db: AppDrizzleDb | null, dbReady: boolean): boolean {
+  const appSettingsQuery = useQuery({
+    ...appSettingsQueryOptions(db!),
+    enabled: db !== null && dbReady,
+  });
+  return appSettingsQuery.data?.settings.explicitContent ?? false;
 }
 
 /** One rule for enabling per-row target searches; keeps the hook body readable. */
@@ -115,6 +124,7 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     queryFn: () => fetchMigrationProviders(db!),
     enabled: db !== null && dbStatus === 'ready',
   });
+  const explicitContent = useMigrationExplicitContent(db, dbStatus === 'ready');
 
   const providers = useMemo(() => providersQuery.data ?? [], [providersQuery.data]);
   const activeSourceProviderId = resolveSourceProviderId(
@@ -170,6 +180,7 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
         targetProviderId,
         committedQueries[candidate.mangaId] ?? candidate.canonicalTitle,
         searchEnabled,
+        explicitContent,
       ),
     ),
   });

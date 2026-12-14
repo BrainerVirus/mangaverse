@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ExtensionsModule from '@app/extensions';
 
 const { resolveInstalledProvider, loadProviderSettings } = vi.hoisted(() => ({
   resolveInstalledProvider: vi.fn<(...args: unknown[]) => unknown>(),
@@ -6,7 +7,10 @@ const { resolveInstalledProvider, loadProviderSettings } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/provider-registry.js', () => ({ resolveInstalledProvider }));
-vi.mock('@app/extensions', () => ({ loadProviderSettings }));
+vi.mock('@app/extensions', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExtensionsModule>();
+  return { ...actual, loadProviderSettings };
+});
 
 import {
   migrationTargetSearchQueryOptions,
@@ -52,7 +56,10 @@ describe('searchProviderMangaTargets', () => {
     expect(search).toHaveBeenCalledWith(
       expect.objectContaining({
         providerId: 'target',
-        settings: { contentSelection: { kind: 'only', tags: ['ja', 'fr'] } },
+        settings: {
+          nsfwAllowed: false,
+          contentSelection: { kind: 'only', tags: ['ja', 'fr'] },
+        },
         contentSelection: { kind: 'only', tags: ['ja'] },
         contentSelectionResolution: expect.objectContaining({
           source: 'provider',
@@ -79,6 +86,44 @@ describe('searchProviderMangaTargets', () => {
       details: { available: 'en' },
     });
     expect(search).not.toHaveBeenCalled();
+  });
+
+  it('Given app explicit content off, When provider stores explicit ratings, Then migration settings are ceiling-gated', async () => {
+    const search = vi.fn<(...args: unknown[]) => unknown>(async () => ({ items: [] }));
+    resolveInstalledProvider.mockResolvedValue(provider(search, { id: 'target' }));
+    loadProviderSettings.mockResolvedValue({
+      nsfwAllowed: true,
+      contentRatingFilters: ['safe', 'suggestive', 'explicit'],
+    });
+
+    await searchProviderMangaTargets(db, 'target', 'Naruto', undefined, false);
+
+    expect(search).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settings: {
+          nsfwAllowed: false,
+          contentRatingFilters: ['safe', 'suggestive'],
+        },
+      }),
+      { query: 'Naruto', limit: 12 },
+    );
+  });
+
+  it('Given app explicit content on, When provider stores explicit ratings, Then provider settings pass through', async () => {
+    const search = vi.fn<(...args: unknown[]) => unknown>(async () => ({ items: [] }));
+    resolveInstalledProvider.mockResolvedValue(provider(search, { id: 'target' }));
+    const stored = {
+      nsfwAllowed: true,
+      contentRatingFilters: ['safe', 'suggestive', 'explicit'],
+    };
+    loadProviderSettings.mockResolvedValue(stored);
+
+    await searchProviderMangaTargets(db, 'target', 'Naruto', undefined, true);
+
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ settings: stored }), {
+      query: 'Naruto',
+      limit: 12,
+    });
   });
 
   it('rejects when the target provider is not installed or disabled', async () => {

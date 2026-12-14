@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ExtensionsModule from '@app/extensions';
 import { err, ok } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
@@ -22,22 +23,26 @@ const mocks = vi.hoisted(() => ({
   userFetch: vi.fn<typeof fetch>(),
 }));
 
-vi.mock('@app/extensions', () => ({
-  fetchProviderActivity: mocks.fetchActivity,
-  fetchProviderActivitySummary: mocks.fetchSummary,
-  clearProviderActivity: mocks.clearActivity,
-  loadProviderSettings: mocks.loadSettings,
-  runProviderHealthCheck: mocks.runHealthCheck,
-  checkProviderUpdate: mocks.checkUpdate,
-  applyProviderUpdate: mocks.applyUpdate,
-  extensionsQueryKeys: {
-    all: ['extensions'],
-    activity: (providerId: string, level?: string) =>
-      level === undefined
-        ? ['extensions', 'activity', providerId]
-        : ['extensions', 'activity', providerId, level],
-  },
-}));
+vi.mock('@app/extensions', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExtensionsModule>();
+  return {
+    ...actual,
+    fetchProviderActivity: mocks.fetchActivity,
+    fetchProviderActivitySummary: mocks.fetchSummary,
+    clearProviderActivity: mocks.clearActivity,
+    loadProviderSettings: mocks.loadSettings,
+    runProviderHealthCheck: mocks.runHealthCheck,
+    checkProviderUpdate: mocks.checkUpdate,
+    applyProviderUpdate: mocks.applyUpdate,
+    extensionsQueryKeys: {
+      all: ['extensions'],
+      activity: (providerId: string, level?: string) =>
+        level === undefined
+          ? ['extensions', 'activity', providerId]
+          : ['extensions', 'activity', providerId, level],
+    },
+  };
+});
 
 vi.mock('../local-db.js', () => ({ flushLocalDb: mocks.flushLocalDb }));
 vi.mock('../provider-fetch.js', () => ({
@@ -210,6 +215,7 @@ describe('useProviderHealth', () => {
       manifest: MANIFEST,
       canRunNetworkCheck: true,
       lastCheckedAt: '2026-12-12T00:00:00Z',
+      explicitContent: false,
       ...overrides,
     }) as never;
 
@@ -276,7 +282,7 @@ describe('useProviderHealth', () => {
       {
         manifest: MANIFEST,
         providerId: 'mangadex',
-        settings: { languages: ['en'] },
+        settings: { languages: ['en'], nsfwAllowed: false },
         contentSelection: { kind: 'all' },
         contentSelectionResolution: {
           selection: { kind: 'all' },
@@ -289,6 +295,40 @@ describe('useProviderHealth', () => {
       },
       { query: 'MangaDex', limit: 1 },
     );
+  });
+
+  it('Given explicit content on, When network checks run, Then provider explicit settings pass through', async () => {
+    const search = vi.fn<() => Promise<unknown>>(async () => []);
+    const stored = {
+      languages: ['en'],
+      nsfwAllowed: true,
+      contentRatingFilters: ['safe', 'explicit'],
+    };
+    mocks.loadSettings.mockResolvedValue(stored);
+    mocks.getBinding.mockImplementation((id: string) =>
+      id === 'mangadex' ? { createProvider: () => ({ search }) } : null,
+    );
+    const { wrapper } = setup();
+    const { result } = renderHook(
+      () => useProviderHealth(db, 'mangadex', options({ explicitContent: true })),
+      { wrapper },
+    );
+    await act(async () => {
+      result.current.state.onIncludeNetworkChange(true);
+    });
+    await act(async () => {
+      result.current.state.onRun();
+    });
+    await waitFor(() => expect(result.current.state.report).toEqual(REPORT));
+    const call = mocks.runHealthCheck.mock.calls[0] as unknown as [
+      string,
+      { networkProbe: (signal: AbortSignal) => Promise<void> },
+    ];
+    await call[1].networkProbe(new AbortController().signal);
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ settings: stored }), {
+      query: 'MangaDex',
+      limit: 1,
+    });
   });
 
   it('Given a binding without search, When network checks are requested, Then no probe is attached', async () => {

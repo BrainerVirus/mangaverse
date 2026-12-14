@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db';
-import { loadProviderSettings } from '@app/extensions';
+import { applyExplicitContentGate, loadProviderSettings } from '@app/extensions';
 import { contentSelectionNoMatchError } from '@app/shared';
 import type { MigrationSearchCandidate } from '@/features/migration/index.js';
 import { migrationQueryKeys, searchMigrationTargets } from '@/features/migration/index.js';
@@ -42,6 +42,7 @@ export async function searchProviderMangaTargets(
   providerId: string,
   query: string,
   signal?: AbortSignal,
+  explicitContent = false,
 ): Promise<MigrationSearchCandidate[]> {
   const trimmed = query.trim();
   if (trimmed.length === 0) return [];
@@ -54,7 +55,10 @@ export async function searchProviderMangaTargets(
   if (search === undefined) {
     throw new Error(`${providerId} does not support search.`);
   }
-  const settings = await loadProviderSettings(db, providerId);
+  const settings = applyExplicitContentGate(
+    await loadProviderSettings(db, providerId),
+    explicitContent,
+  );
   const selection = await loadProviderCallSelection({
     db,
     manifestLanguages: provider.manifest.languages,
@@ -96,12 +100,13 @@ export function migrationTargetSearchQueryOptions(
   targetProviderId: string | null,
   query: string,
   enabled = true,
+  explicitContent = false,
 ) {
   const providerId = targetProviderId;
   const trimmed = query.trim();
 
   return queryOptions({
-    queryKey: migrationQueryKeys.targetSearch(providerId ?? 'none', trimmed),
+    queryKey: migrationQueryKeys.targetSearch(providerId ?? 'none', trimmed, explicitContent),
     queryFn: ({ signal }) => {
       if (providerId === null) {
         return searchMigrationTargets(trimmed, async () => {
@@ -109,7 +114,7 @@ export function migrationTargetSearchQueryOptions(
         });
       }
       return searchMigrationTargets(trimmed, (title) =>
-        searchProviderMangaTargets(db, providerId, title, signal),
+        searchProviderMangaTargets(db, providerId, title, signal, explicitContent),
       );
     },
     enabled: enabled && providerId !== null && trimmed.length > 0,
