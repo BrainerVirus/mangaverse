@@ -36,6 +36,7 @@ import {
   parseChapterContinuation,
   type RecipeChapterFeed,
   type RecipeChapterPageState,
+  type RecipeContinuationBinding,
 } from './paging.js';
 import { evaluateJsonPath, parseJsonPath } from './path.js';
 import {
@@ -60,6 +61,8 @@ export interface RecipeEngineDeps {
   readonly now?: () => number;
   /** The resolved atomic content choice for a v2 operation (S8 stage 2). */
   readonly contentSelection?: ContentSelection | undefined;
+  /** The installation tuple a v2 continuation token is bound to. */
+  readonly continuationBinding?: RecipeContinuationBinding;
 }
 
 export interface RecipeSearchParams extends Readonly<Record<string, unknown>> {
@@ -1572,17 +1575,24 @@ function samePageState(
   return false;
 }
 
-function feedIncomplete(
+async function feedIncomplete(
   items: readonly ProviderChapter[],
   state: RecipeChapterPageState | undefined,
   reason: RecipeChapterFeedReason,
-): RecipeChapterFeed {
-  return {
-    items: sortAndDedupeChapters(items),
-    complete: false,
-    ...(state !== undefined ? { next: encodeChapterContinuation(state) } : {}),
-    reason,
-  };
+  binding: RecipeContinuationBinding,
+): Promise<RecipeChapterFeed> {
+  if (state === undefined) {
+    return { items: sortAndDedupeChapters(items), complete: false, reason };
+  }
+  const next = await encodeChapterContinuation(state, binding, 'chapters');
+  if (next === undefined) {
+    return {
+      items: sortAndDedupeChapters(items),
+      complete: false,
+      reason: 'continuation-too-long',
+    };
+  }
+  return { items: sortAndDedupeChapters(items), complete: false, next, reason };
 }
 
 /**
@@ -1597,8 +1607,12 @@ async function runV2ChapterFeed(
   params: Readonly<Record<string, unknown>>,
   deps: RecipeEngineDeps,
 ): Promise<AppResult<RecipeChapterFeed>> {
+  const binding: RecipeContinuationBinding = deps.continuationBinding ?? {
+    providerId: '',
+    recipeDigest: '',
+  };
   const continuationValue = params['continuation'];
-  const continuation = parseChapterContinuation(continuationValue, op);
+  const continuation = await parseChapterContinuation(continuationValue, op, binding, 'chapters');
   if (!continuation.ok) return continuation;
   const language = resolveRecipeLanguagePlan(recipe, op, deps.contentSelection);
   if (!language.ok) return language;
@@ -1637,7 +1651,9 @@ async function runV2ChapterFeed(
         const cancelled =
           response.error.code === RECIPE_ERROR_CODES.rpcCancelled ||
           response.error.code === RECIPE_ERROR_CODES.rpcStale;
-        return ok(feedIncomplete(collected, pageState, cancelled ? 'cancelled' : 'partial'));
+        return ok(
+          await feedIncomplete(collected, pageState, cancelled ? 'cancelled' : 'partial', binding),
+        );
       }
       return transportFailure(response.error);
     }
@@ -1687,21 +1703,22 @@ async function runV2ChapterFeed(
     const next = nextPageState(op, prepared.value, page.value);
     if (next === undefined) return ok({ items: sortAndDedupeChapters(collected), complete: true });
     if (samePageState(pageState, next)) {
-      return ok(feedIncomplete(collected, undefined, 'no-progress'));
+      return ok(await feedIncomplete(collected, undefined, 'no-progress', binding));
     }
     if (pages >= RECIPE_LIMITS.chapterPages) {
-      return ok(feedIncomplete(collected, next, 'page-limit'));
+      return ok(await feedIncomplete(collected, next, 'page-limit', binding));
     }
     if (rawRows >= RECIPE_LIMITS.chapterRows) {
-      return ok(feedIncomplete(collected, next, 'row-limit'));
+      return ok(await feedIncomplete(collected, next, 'row-limit', binding));
     }
     state = next;
   }
   return ok(
-    feedIncomplete(
+    await feedIncomplete(
       collected,
       state,
       rawRows >= RECIPE_LIMITS.chapterRows ? 'row-limit' : 'page-limit',
+      binding,
     ),
   );
 }

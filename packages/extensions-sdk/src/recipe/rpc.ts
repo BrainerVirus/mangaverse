@@ -12,6 +12,7 @@ import {
 } from './constants.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { utf8ByteLength } from './json.js';
+import { parseRecipeIntentUrl } from './request-url.js';
 
 /**
  * The versioned recipe worker RPC (S7, proposal §4 RPC and §A.5 T3).
@@ -455,12 +456,8 @@ function parseRequestUrl(value: unknown): AppResult<string> {
   if (typeof value !== 'string' || value.length > RECIPE_LIMITS.urlLength) {
     return err(payloadInvalid('A request URL is missing or too long.', 'url'));
   }
-  if (!URL.canParse(value)) return err(payloadInvalid('A request URL is not a URL.', 'url'));
-  const url = new URL(value);
-  if (url.protocol !== 'https:') return err(payloadInvalid('A request URL must be https.', 'url'));
-  if (url.username.length > 0 || url.password.length > 0) {
-    return err(payloadInvalid('A request URL may not carry credentials.', 'url'));
-  }
+  const parsed = parseRecipeIntentUrl(value, RECIPE_ERROR_CODES.rpcPayloadInvalid);
+  if (!parsed.ok) return err(parsed.error);
   return ok(value);
 }
 

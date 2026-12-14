@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { runRecipeOperationPage } from './engine.js';
 import { RECIPE_ERROR_CODES } from './errors.js';
+import { createRecipeRpcJobMessage, parseRecipeRpcMessage } from './rpc.js';
 import { createStubRequest } from './__tests__/support.js';
 import type { RecipeChapterFeed } from './paging.js';
 
@@ -133,7 +134,9 @@ describe('v2 paged chapter feed', () => {
     const first = await feed(pageRecipe(), {}, pagesHandler(2, 50));
     expect(first.complete).toBe(false);
     expect(first.reason).toBe('page-limit');
-    expect(first.next).toBe('rv1:p:21');
+    expect(first.next).toBeDefined();
+    expect(first.next?.startsWith('rc2:')).toBe(true);
+    expect((first.next ?? '').length).toBeLessThanOrEqual(512);
     expect(first.items).toHaveLength(39);
 
     const second = await feed(pageRecipe(), { continuation: first.next }, pagesHandler(2, 50));
@@ -179,7 +182,40 @@ describe('v2 paged chapter feed', () => {
     const result = await feed(pageRecipe(), {}, handler);
     expect(result.complete).toBe(false);
     expect(result.reason).toBe('partial');
-    expect(result.next).toBe('rv1:p:2');
+    expect(result.next).toBeDefined();
+    expect(result.next?.startsWith('rc2:')).toBe(true);
     expect(result.items.map((chapter) => chapter.releaseId)).toEqual(['r1', 'r2']);
+  });
+
+  it('bounds a hostile long cursor to a typed partial feed with no RPC-invalid next', async () => {
+    const longCursor = 'c'.repeat(510);
+    const result = await feed(cursorRecipe(), {}, (url) => {
+      const cursor = new URL(url).searchParams.get('cursor') ?? '';
+      if (cursor !== '') return { body: '', status: 500 };
+      return {
+        body: JSON.stringify({
+          data: [{ id: 'r1', releaseId: 'r1', title: 'One', index: 1 }],
+          next: longCursor,
+        }),
+      };
+    });
+    expect(result.complete).toBe(false);
+    expect(result.reason).toBe('continuation-too-long');
+    expect(result.next).toBeUndefined();
+    expect(result.items).toHaveLength(1);
+    const parsed = parseRecipeRpcMessage(
+      createRecipeRpcJobMessage(
+        'result',
+        {
+          jobId: 'job-long-cursor',
+          instanceGeneration: 1,
+          providerId: 'cursor-feed-fixture',
+          recipeDigest: 'a'.repeat(64),
+          operation: 'chapters',
+        },
+        { outcome: { ok: true, value: result } },
+      ),
+    );
+    expect(parsed.ok).toBe(true);
   });
 });

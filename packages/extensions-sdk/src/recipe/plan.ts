@@ -4,13 +4,15 @@ import { err, ok } from '@app/shared';
 import { RECIPE_LIMITS, type RecipeOperationName } from './constants.js';
 import { isDeclaredRecipeHost } from './domain.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
+import { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
 import type { Recipe, RecipeOperationV2 } from './schema.js';
 
 /**
  * The host-side per-operation grant (proposal §S9 / §A.5 T2). The worker may
- * ask only for the method, path shape, query names, header names and language
- * values its reviewed v2 operation declares. The check runs before the gate and
- * before I/O; a v1 document keeps its frozen S7 checks and reaches `ok` here.
+ * ask only for the method, path shape, origin, query names, header names and
+ * language values its reviewed v2 operation declares. The check runs before the
+ * gate and before I/O; a v1 document keeps its frozen S7 checks and reaches `ok`
+ * here.
  */
 export interface RecipeRequestIntent {
   readonly url: string;
@@ -19,8 +21,8 @@ export interface RecipeRequestIntent {
   readonly timeoutMs: number;
 }
 
-const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 const WIRE_LANGUAGE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+const TEMPLATE_PLACEHOLDER = /\{[A-Za-z_][A-Za-z0-9_]*\}/g;
 
 function denied(
   operation: RecipeOperationName,
@@ -35,31 +37,27 @@ function denied(
   );
 }
 
-function templateParts(url: string): { readonly path: string; readonly query: string } | undefined {
+interface TemplateInfo {
+  readonly path: string;
+  readonly query: string;
+  readonly origin: string;
+}
+
+function templateInfo(url: string): TemplateInfo | undefined {
   const match = /^https:\/\/[^/?#]+([^?#]*)(?:\?([^#]*))?$/.exec(url);
   if (match === null) return undefined;
+  const normalized = url.replace(TEMPLATE_PLACEHOLDER, 'x');
+  if (!URL.canParse(normalized)) return undefined;
+  const parsed = new URL(normalized);
+  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
+    return undefined;
+  }
+  if (parsed.port !== '') return undefined;
   return {
     path: match[1] === undefined || match[1] === '' ? '/' : match[1],
     query: match[2] ?? '',
+    origin: parsed.origin,
   };
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function pathPattern(template: string): RegExp {
-  let pattern = '^';
-  let last = 0;
-  for (const match of template.matchAll(PLACEHOLDER)) {
-    const index = match.index ?? 0;
-    pattern += escapeRegExp(template.slice(last, index));
-    pattern += '[^/]+';
-    last = index + match[0].length;
-  }
-  pattern += escapeRegExp(template.slice(last));
-  pattern += '$';
-  return new RegExp(pattern);
 }
 
 interface QueryGrant {
@@ -125,7 +123,7 @@ function languageGrant(
 /**
  * Validates one request intent against the reviewed operation plan. It is
  * independent of what the worker believes it declared: the host rebuilds the
- * allowed path, query and header set from the validated document.
+ * allowed origin, path, query and header set from the validated document.
  */
 export function validateRecipeRequestIntent(
   recipe: Recipe,
@@ -143,25 +141,21 @@ export function validateRecipeRequestIntent(
   if (intent.method !== 'GET' || plan.request.method !== 'GET') {
     return denied(operation, 'method', 'Only GET is allowed for a recipe operation.');
   }
-  const template = templateParts(plan.request.url);
+  const template = templateInfo(plan.request.url);
   if (template === undefined) {
     return denied(operation, 'path', 'The operation request template is not an https URL.');
   }
-  if (!URL.canParse(intent.url)) {
-    return denied(operation, 'path', 'The request URL is not a URL.');
-  }
-  const url = new URL(intent.url);
-  if (url.protocol !== 'https:') {
-    return denied(operation, 'path', 'The request URL must be https.');
-  }
-  if (url.username.length > 0 || url.password.length > 0) {
-    return denied(operation, 'path', 'The request URL may not carry credentials.');
+  const parsed = parseRecipeIntentUrl(intent.url);
+  if (!parsed.ok) return parsed;
+  const url = parsed.value;
+  if (url.origin !== template.origin) {
+    return denied(operation, 'path', 'The request origin is outside the declared operation plan.');
   }
   const host = url.hostname;
   if (!isDeclaredRecipeHost(recipe.domains, host)) {
     return denied(operation, 'path', `The request host "${host}" is not declared.`);
   }
-  if (!pathPattern(template.path).test(url.pathname)) {
+  if (!matchesRecipePathTemplate(url.pathname, template.path)) {
     return denied(operation, 'path', 'The request path is outside the declared operation plan.');
   }
 

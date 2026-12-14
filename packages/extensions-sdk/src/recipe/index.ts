@@ -48,10 +48,15 @@ export { runRecipeOperation, runRecipeOperationPage } from './engine.js';
 export { recipeWireCode, resolveRecipeLanguagePlan } from './language-plan.js';
 export type { ResolvedRecipeLanguagePlan } from './language-plan.js';
 export { encodeChapterContinuation, parseChapterContinuation } from './paging.js';
-export type { RecipeChapterFeed, RecipeChapterPageState } from './paging.js';
+export type {
+  RecipeChapterFeed,
+  RecipeChapterPageState,
+  RecipeContinuationBinding,
+} from './paging.js';
 export { validateRecipeRequestIntent } from './plan.js';
 export type { RecipeRequestIntent } from './plan.js';
-export { canonicalDocumentText, recipeDocumentDigest } from './canonical.js';
+export { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
+export { canonicalDocumentText, canonicalTextHash, recipeDocumentDigest } from './canonical.js';
 export {
   createRecipeRpcJobMessage,
   fromRecipeRpcSafeError,

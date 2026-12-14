@@ -46,6 +46,7 @@ export const RECIPE_CHAPTER_FEED_REASONS = [
   'no-progress',
   'partial',
   'cancelled',
+  'continuation-too-long',
 ] as const;
 export type RecipeChapterFeedReason = (typeof RECIPE_CHAPTER_FEED_REASONS)[number];
 

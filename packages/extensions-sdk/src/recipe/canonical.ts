@@ -33,3 +33,13 @@ async function sha256Hex(text: string): Promise<string> {
 export function recipeDocumentDigest(document: unknown): Promise<string> {
   return sha256Hex(canonicalDocumentText(document));
 }
+
+/**
+ * A truncated canonical text hash for bounded integrity checks such as the
+ * chapter continuation binding. It reuses the same SHA-256 implementation as
+ * the document digest; callers choose a bounded hex prefix.
+ */
+export async function canonicalTextHash(text: string, hexLength = 32): Promise<string> {
+  const digest = await sha256Hex(text);
+  return digest.slice(0, Math.max(1, Math.min(64, Math.trunc(hexLength))));
+}

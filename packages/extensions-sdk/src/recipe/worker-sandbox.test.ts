@@ -17,6 +17,7 @@ const FILES = [
   'language-plan.ts',
   'paging.ts',
   'plan.ts',
+  'request-url.ts',
 ] as const;
 
 const FORBIDDEN: readonly { readonly pattern: RegExp; readonly label: string }[] = [

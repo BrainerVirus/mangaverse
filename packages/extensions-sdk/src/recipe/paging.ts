@@ -1,7 +1,12 @@
 import type { AppResult } from '@app/shared';
 import { err, ok } from '@app/shared';
 
-import { RECIPE_LIMITS, type RecipeChapterFeedReason } from './constants.js';
+import { canonicalTextHash } from './canonical.js';
+import {
+  RECIPE_LIMITS,
+  type RecipeChapterFeedReason,
+  type RecipeOperationName,
+} from './constants.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import type { RecipeOperationV2, RecipePagination } from './schema.js';
 import type { ProviderChapter } from '../contract-types.js';
@@ -23,6 +28,15 @@ export type RecipeChapterPageState =
   | { readonly mode: 'page' | 'offset'; readonly page: number }
   | { readonly mode: 'cursor'; readonly cursor: string };
 
+/** The installation tuple a continuation token is bound to. */
+export interface RecipeContinuationBinding {
+  readonly providerId: string;
+  readonly recipeDigest: string;
+}
+
+const TOKEN_VERSION = 'rc2';
+const TOKEN_HASH_LENGTH = 32;
+
 function continuationError(message: string): AppResult<never> {
   return err(
     recipeError(RECIPE_ERROR_CODES.continuationInvalid, message, {
@@ -31,12 +45,36 @@ function continuationError(message: string): AppResult<never> {
   );
 }
 
-/** Encodes bounded page state. The caller treats the result as opaque. */
-export function encodeChapterContinuation(state: RecipeChapterPageState): string {
-  if (state.mode === 'cursor') {
-    return `rv1:c:${encodeURIComponent(state.cursor)}`;
-  }
-  return `rv1:${state.mode === 'page' ? 'p' : 'o'}:${state.page}`;
+async function bindingHash(
+  binding: RecipeContinuationBinding,
+  operation: RecipeOperationName,
+): Promise<string> {
+  return canonicalTextHash(
+    `recipe-continuation-binding|${binding.providerId}|${binding.recipeDigest}|${operation}`,
+    TOKEN_HASH_LENGTH,
+  );
+}
+
+function stateValue(state: RecipeChapterPageState): string {
+  if (state.mode === 'cursor') return `c:${encodeURIComponent(state.cursor)}`;
+  return `${state.mode === 'page' ? 'p' : 'o'}:${state.page}`;
+}
+
+/**
+ * Encodes bounded, bound page state. Returns `undefined` when a token would
+ * exceed the RPC continuation bound, so the caller emits a typed incomplete
+ * feed with no `next` instead of an RPC-invalid result.
+ */
+export async function encodeChapterContinuation(
+  state: RecipeChapterPageState,
+  binding: RecipeContinuationBinding,
+  operation: RecipeOperationName,
+): Promise<string | undefined> {
+  const bindingPart = await bindingHash(binding, operation);
+  const body = `${TOKEN_VERSION}:${bindingPart}:${stateValue(state)}`;
+  const check = await canonicalTextHash(body, TOKEN_HASH_LENGTH);
+  const token = `${body}:${check}`;
+  return token.length <= RECIPE_LIMITS.continuationLength ? token : undefined;
 }
 
 function paginationMode(
@@ -46,14 +84,16 @@ function paginationMode(
 }
 
 /**
- * Validates an opaque continuation against this operation's pagination. A page,
- * offset, cursor, limit or version that does not fit is a typed failure before
- * any request; a token for another operation never runs.
+ * Validates an opaque continuation against this operation's pagination, the
+ * provider/digest/operation binding and its integrity checksum. Any mismatch,
+ * bit flip, truncation or wrong pagination mode fails before a request.
  */
-export function parseChapterContinuation(
+export async function parseChapterContinuation(
   value: unknown,
   operation: RecipeOperationV2,
-): AppResult<RecipeChapterPageState | undefined> {
+  binding: RecipeContinuationBinding,
+  operationName: RecipeOperationName,
+): Promise<AppResult<RecipeChapterPageState | undefined>> {
   if (value === undefined) return ok(undefined);
   if (typeof value !== 'string' || value.length === 0) {
     return continuationError('A chapter continuation must be a non-empty string.');
@@ -61,33 +101,55 @@ export function parseChapterContinuation(
   if (value.length > RECIPE_LIMITS.continuationLength) {
     return continuationError('A chapter continuation is too long.');
   }
+  const parts = value.split(':');
+  if (parts.length !== 5) {
+    return continuationError('A chapter continuation has the wrong shape.');
+  }
+  const [version, bound, kind, payload, check] = parts;
+  if (version !== TOKEN_VERSION) {
+    return continuationError('A chapter continuation has an unknown version.');
+  }
+  if (
+    bound === undefined ||
+    payload === undefined ||
+    check === undefined ||
+    !/^[0-9a-f]{32}$/.test(bound) ||
+    !/^[0-9a-f]{32}$/.test(check)
+  ) {
+    return continuationError('A chapter continuation is malformed.');
+  }
+  const expectedBinding = await bindingHash(binding, operationName);
+  if (bound !== expectedBinding) {
+    return continuationError('A chapter continuation belongs to another provider or recipe.');
+  }
+  const body = `${version}:${bound}:${kind}:${payload}`;
+  const expectedCheck = await canonicalTextHash(body, TOKEN_HASH_LENGTH);
+  if (check !== expectedCheck) {
+    return continuationError('A chapter continuation failed its integrity check.');
+  }
   const mode = paginationMode(operation.pagination);
   if (mode !== 'page' && mode !== 'offset' && mode !== 'cursor') {
     return continuationError('This chapter operation has no resumable pagination.');
   }
   if (mode === 'cursor') {
-    if (!value.startsWith('rv1:c:')) {
-      return continuationError('A cursor continuation has the wrong shape.');
-    }
-    const decoded = new URLSearchParams(`c=${value.slice('rv1:c:'.length)}`).get('c');
-    if (decoded === null) {
-      return continuationError('A cursor continuation is malformed.');
-    }
-    const cursor = decoded;
-    if (cursor.length === 0 || cursor.length > RECIPE_LIMITS.continuationLength) {
+    if (kind !== 'c') return continuationError('A cursor continuation has the wrong shape.');
+    const cursor = new URLSearchParams(`c=${payload}`).get('c');
+    if (
+      cursor === null ||
+      cursor.length === 0 ||
+      cursor.length > RECIPE_LIMITS.continuationLength
+    ) {
       return continuationError('A cursor continuation value is empty or too long.');
     }
     return ok({ mode, cursor });
   }
-  const prefix = mode === 'page' ? 'rv1:p:' : 'rv1:o:';
-  if (!value.startsWith(prefix)) {
+  if (kind !== (mode === 'page' ? 'p' : 'o')) {
     return continuationError('A page continuation has the wrong shape.');
   }
-  const raw = value.slice(prefix.length);
-  if (!/^[1-9][0-9]{0,4}$/.test(raw)) {
+  if (!/^[1-9][0-9]{0,4}$/.test(payload)) {
     return continuationError('A page continuation is not a page number.');
   }
-  const page = Number(raw);
+  const page = Number(payload);
   if (!Number.isSafeInteger(page) || page < 1 || page > RECIPE_LIMITS.page) {
     return continuationError('A page continuation is outside the page bound.');
   }

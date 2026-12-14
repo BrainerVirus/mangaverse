@@ -292,6 +292,12 @@ const requestV2Schema = z
         message: 'the request host must be a static https origin',
         path: ['url'],
       });
+    } else if (authority.includes(':')) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the request host must not carry a port',
+        path: ['url'],
+      });
     }
     if (request.url.includes('#')) {
       ctx.addIssue({
@@ -596,10 +602,11 @@ function checkLanguagePlan(
   const plan: RecipeLanguagePlan | undefined = op.language;
   if (plan === undefined || plan.mode === 'none') return;
   if (plan.mode === 'full-feed') {
-    if (plan.localFilter !== undefined && operation !== 'chapters') {
-      addOperationIssue(ctx, operation, 'localFilter is only supported for chapters', ['language']);
+    if (operation !== 'chapters') {
+      addOperationIssue(ctx, operation, 'full-feed is only supported for chapters', ['language']);
+      return;
     }
-    if (operation === 'chapters' && plan.localFilter === undefined) {
+    if (plan.localFilter === undefined) {
       addOperationIssue(
         ctx,
         operation,

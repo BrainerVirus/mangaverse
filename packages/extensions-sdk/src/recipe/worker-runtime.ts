@@ -315,6 +315,10 @@ export function createRecipeWorkerRuntime(
     const deps = {
       request,
       now,
+      continuationBinding: {
+        providerId: record.providerId,
+        recipeDigest: record.digest,
+      },
       ...(message.payload.contentSelection !== undefined
         ? { contentSelection: message.payload.contentSelection }
         : {}),

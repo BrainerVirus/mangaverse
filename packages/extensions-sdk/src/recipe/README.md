@@ -141,11 +141,15 @@ operation plan the host enforces.
 }
 ```
 
-- **Grants.** Before I/O the host rebuilds the allowed path shape, literal query
-  values, query names, header names and language values from the reviewed
-  document. A path, query parameter, extra header or language count outside the
-  plan is `extensions.recipe.grant.denied`; the request is never sent. The host
-  still enforces the declared domains and GET-only transport independently.
+- **Grants.** Before I/O the host rebuilds the allowed origin (scheme/host/default
+  port), decoded path shape, literal query values, query names, header names and
+  language values from the reviewed document. Percent-encoded separators,
+  double-encoded traversal, dot segments, extra ports, fragments, raw
+  whitespace/control characters, query semicolons/CRLF, credentials and extra
+  headers are `extensions.recipe.grant.denied` (or RPC payload-invalid at the
+  parse seam, mapped to the same grant refusal by the host); the request is
+  never sent. Redirect final URLs pass the same URL/origin rules and declared
+  domains. The host still enforces GET-only transport independently.
 - **Language modes.** The engine consumes the resolved `ContentSelection`
   (`only <tags>` or `all`), never a raw provider language array. A v2
   `languages` list is canonical; `languageAliases` maps an upstream wire code to
@@ -158,30 +162,41 @@ operation plan the host enforces.
 | `repeated`  | one query value per tag, bounded to 16                   | the document's declared languages, bounded |
 | `full-feed` | omit the parameter, filter mapped chapters by `language` | omit the parameter, keep every chapter     |
 
-A `full-feed` chapters operation must declare
-`localFilter: "chapter-language"`. A repeated/one language parameter may not
-also be a request param or a literal query value, and is appended
-structurally with `URLSearchParams`, never by concatenating query fragments.
-A `one`/`repeated` request that cannot express the selection fails with a
-typed error instead of falling back to English.
+`full-feed` is chapters-only and must declare
+`localFilter: "chapter-language"`; non-chapters refuse it outright. A
+repeated/one language parameter may not also be a request param or a literal
+query value, and is appended structurally with `URLSearchParams`, never by
+concatenating query fragments. A `one`/`repeated` request that cannot express
+the selection fails with a typed error instead of falling back to English.
 
 - **Paged chapter feed.** A v2 `chapters` result is
   `{ items, complete, next?, reason? }`. The engine follows page/offset/cursor
   pagination for at most 20 requests and 2,000 raw rows per pass, deduplicates
   every page by `releaseId` (falling back to `chapterId`), and returns a bounded
   opaque `next` when it stops early. `reason` is one of `page-limit`,
-  `row-limit`, `no-progress`, `partial` or `cancelled`. A malformed
-  continuation is `extensions.recipe.continuation.invalid`; it is validated
-  against the operation's pagination mode before any request. A transport
-  failure after some rows returns the mapped rows with `reason: "partial"` and a
-  retry continuation for the failed page. A repeated cursor returns
-  `no-progress` with no continuation. The cap is not an error and does not
-  disable the provider.
+  `row-limit`, `no-progress`, `partial`, `cancelled` or `continuation-too-long`.
+  A continuation binds provider id, recipe digest and operation with a truncated
+  SHA-256 binding plus integrity checksum; the host validates it before creating
+  a worker and the worker validates it again before any request. A malformed,
+  cross-provider, cross-operation or bit-flipped token is
+  `extensions.recipe.continuation.invalid`. If an encoded token would exceed the
+  512-character bound (for example a hostile 510-character cursor), the feed
+  returns the mapped rows with `complete: false`, reason
+  `continuation-too-long` and no `next`, never an RPC-invalid result. A
+  transport failure after some rows returns the mapped rows with
+  `reason: "partial"` and a retry continuation for the failed page. A repeated
+  cursor returns `no-progress` with no continuation. The cap is not an error and
+  does not disable the provider.
 - **Budgets.** One job may make at most 20 requests across its pages, receive at
-  most 8 MiB of response bytes and run under the host watchdog. The host also
-  accounts a rolling per-provider request/byte window (60 requests and 32 MiB
-  per minute by default), so a page-heavy recipe cannot spend an unbounded
-  burst. The gate, cancellation, staleness and redirect checks are unchanged.
+  most 8 MiB of response bytes and run under the host watchdog. The host
+  accounts a true sliding per-provider request/byte window (60 requests and
+  32 MiB in any rolling minute by default; events age out independently), so a
+  page-heavy recipe cannot spend an unbounded burst. Both successful and non-2xx
+  response bodies are read capped to the remaining budget and counted against
+  both the per-job and rolling provider byte budgets before outcome
+  classification; over-budget bodies are discarded with a typed
+  `extensions.recipe.limit.budget` refusal. The gate, cancellation, staleness
+  and redirect checks are unchanged.
 
 ## Operation
 

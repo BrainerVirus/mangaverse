@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { recipeDocumentDigest } from './canonical.js';
 import { RECIPE_ENGINE_VERSION } from './constants.js';
+import { encodeChapterContinuation } from './paging.js';
 import {
   createRecipeRpcJobMessage,
   type RecipeRpcJobFields,
@@ -63,6 +64,41 @@ function chaptersRecipe(): JsonObject {
           chapterId: 'id',
           releaseId: 'id',
           language: 'language',
+          title: 'title',
+          index: 'index',
+        },
+      },
+    },
+  };
+}
+
+function pagedChaptersRecipe(): JsonObject {
+  return {
+    schemaVersion: 2,
+    id: 'loop-paged-chapters',
+    name: 'Loop paged chapters',
+    version: '1.0.0',
+    source: 'https://example.com',
+    domains: ['api.example.com'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['chapters'],
+    operations: {
+      chapters: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/chapters/{mangaId}?page={page}',
+          params: {
+            mangaId: { type: 'string', minLength: 1 },
+            page: { type: 'integer', min: 1, default: 1 },
+          },
+        },
+        pagination: { mode: 'page', pageParam: 'page' },
+        items: 'json.data[]',
+        map: {
+          chapterId: 'id',
+          releaseId: 'id',
           title: 'title',
           index: 'index',
         },
@@ -212,5 +248,71 @@ describe('worker v1 and v2 documents', () => {
         },
       },
     });
+  });
+
+  it('rejects a cross-provider and bit-flipped continuation before any request', async () => {
+    const recipe = pagedChaptersRecipe();
+    const providerId = 'loop-paged-chapters';
+    const digest = await recipeDocumentDigest(recipe);
+    const link = workerLoop();
+    const loaded = link.next((message) => message.kind === 'loaded' || message.kind === 'error');
+    link.postToWorker(
+      createRecipeRpcJobMessage('load', fields(providerId, digest, 'chapters'), {
+        recipe,
+        engineVersion: String(RECIPE_ENGINE_VERSION),
+      }),
+    );
+    expect((await loaded).kind).toBe('loaded');
+
+    const otherProvider = await encodeChapterContinuation(
+      { mode: 'page', page: 2 },
+      { providerId: 'other-provider', recipeDigest: digest },
+      'chapters',
+    );
+    expect(otherProvider).toBeDefined();
+    if (otherProvider === undefined) return;
+    const crossPromise = link.next(
+      (message) => message.kind === 'result' || message.kind === 'error',
+    );
+    link.postToWorker(
+      createRecipeRpcJobMessage('run', fields(providerId, digest, 'chapters'), {
+        params: { mangaId: 'm1' },
+        continuation: otherProvider,
+      }),
+    );
+    const cross = await crossPromise;
+    expect(cross).toMatchObject({
+      kind: 'result',
+      payload: {
+        outcome: { ok: false, error: { code: 'extensions.recipe.continuation.invalid' } },
+      },
+    });
+
+    const valid = await encodeChapterContinuation(
+      { mode: 'page', page: 2 },
+      { providerId, recipeDigest: digest },
+      'chapters',
+    );
+    expect(valid).toBeDefined();
+    if (valid === undefined) return;
+    const flipped = `${valid.slice(0, -1)}${valid.endsWith('0') ? '1' : '0'}`;
+    const flipPromise = link.next(
+      (message) => message.kind === 'result' || message.kind === 'error',
+    );
+    link.postToWorker(
+      createRecipeRpcJobMessage('run', fields(providerId, digest, 'chapters'), {
+        params: { mangaId: 'm1' },
+        continuation: flipped,
+      }),
+    );
+    const flip = await flipPromise;
+    expect(flip).toMatchObject({
+      kind: 'result',
+      payload: {
+        outcome: { ok: false, error: { code: 'extensions.recipe.continuation.invalid' } },
+      },
+    });
+    expect(link.requests.filter((message) => message.kind === 'request')).toHaveLength(0);
+    link.dispose();
   });
 });

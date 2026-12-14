@@ -115,6 +115,13 @@ describe('recipe v2 schema', () => {
     );
   });
 
+  it('refuses full-feed outright on non-chapters, even without a local filter', () => {
+    const recipe = v2Recipe();
+    const operations = recipe['operations'] as JsonObject;
+    (operations['search'] as JsonObject)['language'] = { mode: 'full-feed' };
+    expect(expectInvalid(recipe, 'operations.search.language')).toBe('operations.search.language');
+  });
+
   it('refuses a local filter outside chapters', () => {
     const recipe = v2Recipe();
     const operations = recipe['operations'] as JsonObject;
