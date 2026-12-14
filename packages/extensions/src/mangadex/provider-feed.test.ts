@@ -24,7 +24,7 @@ describe('MangaDex chapter feed pagination', () => {
     await expect(provider.getChapters!(ctx, 'manga-1' as never)).resolves.toEqual([]);
   });
 
-  it('Given a feed with an unreadable chapter and a duplicate index, When chapters are requested, Then only readable unique chapters remain', async () => {
+  it('Given a feed with an unreadable chapter and two releases at one number, When chapters are requested, Then both releases remain', async () => {
     const provider = createMangaDexProvider({
       fetchImpl: async () =>
         new Response(
@@ -53,8 +53,17 @@ describe('MangaDex chapter feed pagination', () => {
     });
 
     const chapters = await provider.getChapters!(ctx, 'manga-1' as never);
-    expect(chapters.map((chapter) => chapter.index)).toEqual([1, 3]);
-    expect(chapters[0]?.id).toBe('00000000-0000-4000-8000-000000000001');
+    // S8: the unreadable entry is dropped, but two genuine releases that share
+    // chapter 1 are both kept; identity is the release id, not the number.
+    expect(chapters.map((chapter) => chapter.index)).toEqual([1, 1, 3]);
+    expect(chapters.map((chapter) => chapter.id)).toEqual([
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000004',
+    ]);
+    expect(chapters.map((chapter) => chapter.releaseId)).toEqual(
+      chapters.map((chapter) => chapter.id),
+    );
   });
 
   it('Given a full page followed by a partial page, When chapters are requested, Then both pages are fetched and merged in order', async () => {
