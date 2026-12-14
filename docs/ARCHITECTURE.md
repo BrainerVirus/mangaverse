@@ -372,6 +372,14 @@ Runtime safety layers:
 
 Browser sandboxing options must be resolved during implementation. The first acceptable implementation may use worker-based isolation with strict APIs, but the architecture must leave room for stronger sandboxing.
 
+### Recipe worker runtime (S7)
+
+Installed recipes are validated data, never code. Their parsing and mapping run in one app-owned module Worker (`apps/web/app/lib/recipe-worker/engine-worker.ts`) that imports only the pure interpreter from `@app/extensions-sdk/recipe`. One job is one operation call; the host creates its id, provider, reviewed digest, operation and instance generation, and the worker may only act inside that tuple.
+
+The worker's sole capability is a bounded, versioned RPC (`packages/extensions-sdk/src/recipe/rpc.ts`): it posts a request intent (`method: GET`, URL, allowed header names, timeout, request id) and waits for a paired response. The host (`packages/extensions/src/recipe-runtime-host.ts`) owns the gate, the platform transport and every credential. Before I/O it re-checks the installation revision and digest, the operation, the declared domains, the request budget and the URL/header bounds; after redirects it re-checks the final host; before accepting a result it checks the tuple, generation and authorization again. Late, cancelled and stale replies are dropped. A wedged worker is terminated and the next job starts a fresh one, so one broken recipe cannot poison the shell or another provider. There is no inline fallback: if a worker cannot start, the recipe fails closed with `extensions.recipe.rpc.worker_unavailable`.
+
+This worker is not a sandbox for downloaded JavaScript. It exists to keep untrusted recipe data and parsing off the UI thread while the transport remains the security boundary. A future code-provider sandbox is separate work (proposal §A.5 T5).
+
 ## Extension SDK Model
 
 Provider authors implement a typed provider contract and manifest. The SDK validates provider shape and supports contract tests.
