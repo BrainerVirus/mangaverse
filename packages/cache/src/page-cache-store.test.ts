@@ -8,19 +8,27 @@ import {
 import { createSqlJsHarness } from '@app/db/testing';
 
 import {
+  getCachedPageObjectUrl,
   listCachedChapterPageIndexes,
   markChapterPagesAsRead,
   markChapterPagesDownloaded,
   prefetchChapterPages,
   removeChapterPageEntries,
   resolvePageObjectUrl,
+  resolvePageUrl,
   runPrefetchQueue,
+  storePageInCache,
   summarizeDownloadCache,
 } from './page-cache-store.js';
-import { listCacheEntriesForManga } from '@app/db';
+import { listCacheEntriesForManga, upsertCacheEntry } from '@app/db';
 import { runCacheMaintenance } from './cache-maintenance.js';
-import { blobLockName } from './blob-writes.js';
-import { CACHE_RETENTION_DOWNLOAD, CACHE_RETENTION_READ } from './constants.js';
+import { blobLockName, withBlobWrite } from './blob-writes.js';
+import {
+  buildPageBlobKey,
+  CACHE_RETENTION_DOWNLOAD,
+  CACHE_RETENTION_READ,
+  PAGE_CACHE_KIND,
+} from './constants.js';
 import { installFakeWebLocks } from './testing/fake-web-locks.js';
 
 /** Only `blobStorage` and `network` are touched by the page cache store. */
@@ -878,5 +886,542 @@ describe('page cache store with a main-side fetch-and-store', () => {
     expect(fetchBytes).toHaveBeenCalledWith('https://uploads.mangadex.org/page.jpg', {
       providerId: 'mangadex',
     });
+  });
+});
+
+describe('page cache store error, dedupe and retention semantics', () => {
+  it('Given platform, blob, and other fetch errors, When prefetching, Then storage and network failures are classified', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const fetchBytes = vi.fn<
+      (url: string) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async (url) => {
+      if (url.includes('platform')) {
+        return err({ code: 'platform.busy', message: 'Platform busy' });
+      }
+      if (url.includes('blob')) {
+        return err({ code: 'blob.write_failed', message: 'Blob write failed' });
+      }
+      return err({ code: 'http.timeout', message: 'Timed out' });
+    });
+    const adapter: PlatformAdapter = { ...base.adapter, network: { fetchBytes } };
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [
+        { pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/platform.jpg' },
+        { pageIndex: 1, remoteUrl: 'https://uploads.mangadex.org/blob.jpg' },
+        { pageIndex: 2, remoteUrl: 'https://uploads.mangadex.org/other.jpg' },
+      ],
+    });
+
+    expect(outcome.failures).toEqual([
+      { pageIndex: 0, code: 'storage' },
+      { pageIndex: 1, code: 'storage' },
+      { pageIndex: 2, code: 'network' },
+    ]);
+    expect(outcome.failedPages).toBe(3);
+    expect(outcome.fetchedPages).toBe(0);
+  });
+
+  it('Given a fetch that returns no bytes, When prefetching or resolving, Then the page fails with the network message', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter: PlatformAdapter = {
+      ...base.adapter,
+      network: { fetchBytes: async () => ok(undefined) },
+    };
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/empty.jpg' }],
+    });
+    expect(outcome.failures).toEqual([{ pageIndex: 0, code: 'network' }]);
+
+    const resolved = await resolvePageObjectUrl({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 1,
+      remoteUrl: 'https://uploads.mangadex.org/empty-2.jpg',
+    });
+    expect(resolved).toBeUndefined();
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([]);
+  });
+
+  it('Given normal-retention pages, When marking the chapter read, Then each row becomes read retention with metadata intact', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    await prefetchChapterPages({
+      db,
+      adapter: base.adapter,
+      ...CHAPTER,
+      pages: [
+        { pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/read0.jpg' },
+        { pageIndex: 1, remoteUrl: 'https://uploads.mangadex.org/read1.jpg' },
+      ],
+    });
+
+    await markChapterPagesAsRead(db, CHAPTER);
+    const entries = await listCacheEntriesForManga(db, CHAPTER.providerId, CHAPTER.mangaId);
+
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) {
+      expect(entry.metadata?.retention).toBe(CACHE_RETENTION_READ);
+      expect(entry.metadata?.pageIndex).toEqual(expect.any(Number));
+      expect(entry.blobKey).toBeDefined();
+    }
+  });
+
+  it('Given two concurrent page resolves, When the network fetch is in flight, Then only one request is issued', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    let fetches = 0;
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const fetchBytes = vi.fn<
+      (_url: string) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async () => {
+      fetches += 1;
+      started();
+      await gate;
+      return ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' });
+    });
+    const adapter: PlatformAdapter = { ...base.adapter, network: { fetchBytes } };
+    const input = {
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/shared.jpg',
+    };
+
+    const first = resolvePageObjectUrl(input);
+    await fetchStarted;
+    const second = resolvePageObjectUrl(input);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(fetches).toBe(1);
+    expect(a?.objectUrl).toBeDefined();
+    expect(b?.objectUrl).toBeDefined();
+    expect(await resolvePageObjectUrl(input)).toMatchObject({ fromCache: true });
+  });
+
+  it('Given two concurrent main-side stores for one page, When resolving, Then main is called once and both share the result', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createMainStoreAdapter();
+    let calls = 0;
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const storeStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    Object.assign(store.adapter.providerNetwork, {
+      fetchAndStore: async (input: { url: string; key: string }) => {
+        calls += 1;
+        store.files.set(input.key, {
+          data: new Uint8Array([0xff, 0xd8, 0xff]).buffer,
+          mimeType: 'image/jpeg',
+        });
+        started();
+        await gate;
+        return ok({
+          url: `page://store/${input.key.length}`,
+          mimeType: 'image/jpeg',
+          byteSize: 3,
+        });
+      },
+    });
+    const input = {
+      db,
+      adapter: store.adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/main-shared.jpg',
+    };
+
+    const first = resolvePageObjectUrl(input);
+    await storeStarted;
+    const second = resolvePageObjectUrl(input);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(calls).toBe(1);
+    expect(a).toMatchObject({ fromCache: false, byteSize: 3 });
+    expect(b).toEqual(a);
+    expect(await resolvePageObjectUrl(input)).toEqual({ ...a, fromCache: true });
+    expect(calls).toBe(1);
+  });
+
+  it('Given main returns an error while storing, When prefetching and resolving, Then the typed failure is reported without a row', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createMainStoreAdapter();
+    Object.assign(store.adapter.providerNetwork, {
+      fetchAndStore: async () => err({ code: 'platform.storage-full', message: 'Disk full' }),
+    });
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter: store.adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/main-full.jpg' }],
+    });
+    expect(outcome.failures).toEqual([{ pageIndex: 0, code: 'storage-full' }]);
+
+    expect(
+      await resolvePageObjectUrl({
+        db,
+        adapter: store.adapter,
+        ...CHAPTER,
+        pageIndex: 1,
+        remoteUrl: 'https://uploads.mangadex.org/main-full-2.jpg',
+      }),
+    ).toBeUndefined();
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([]);
+  });
+
+  it('Given a cached row whose blob disappeared, When reading cached or storing fresh, Then failures return undefined', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter = base.adapter;
+    const input = {
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/blob-gone.jpg',
+    };
+    await resolvePageObjectUrl(input);
+
+    const originalGet = adapter.blobStorage.get.bind(adapter.blobStorage);
+    adapter.blobStorage.get = async () => ok(undefined);
+    expect(await getCachedPageObjectUrl(input)).toBeUndefined();
+    adapter.blobStorage.get = async () => err({ code: 'blob.read_failed', message: 'read failed' });
+    expect(await getCachedPageObjectUrl(input)).toBeUndefined();
+    adapter.blobStorage.get = originalGet;
+
+    const putFail = createPageAdapter();
+    putFail.adapter.blobStorage.put = async () =>
+      err({ code: 'platform.storage-full', message: 'Disk full' });
+    expect(
+      await storePageInCache({
+        ...input,
+        db,
+        adapter: putFail.adapter,
+        data: new Uint8Array([1]).buffer,
+        mimeType: 'image/jpeg',
+      }),
+    ).toBeUndefined();
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, chapterId: 'missing' })).toEqual(
+      [],
+    );
+
+    const urlFail = createPageAdapter();
+    urlFail.adapter.blobStorage.createObjectUrl = async () =>
+      err({ code: 'blob.no_url', message: 'no object URL' });
+    expect(
+      await storePageInCache({
+        db,
+        adapter: urlFail.adapter,
+        ...CHAPTER,
+        chapterId: 'url-fail',
+        pageIndex: 0,
+        remoteUrl: 'https://uploads.mangadex.org/url-fail.jpg',
+        data: new Uint8Array([1]).buffer,
+        mimeType: 'image/jpeg',
+      }),
+    ).toBeUndefined();
+    expect(
+      await getCachedPageObjectUrl({
+        db,
+        adapter: urlFail.adapter,
+        ...CHAPTER,
+        chapterId: 'url-fail',
+        pageIndex: 0,
+        remoteUrl: 'https://uploads.mangadex.org/url-fail.jpg',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('Given a URL-serving store, When listing cached pages, Then resolveUrl verifies stored files and missing files are excluded', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createUrlServingAdapter();
+    await resolvePageObjectUrl({
+      db,
+      adapter: store.adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/served.jpg',
+    });
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter: store.adapter })).toEqual([
+      0,
+    ]);
+
+    store.files.clear();
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter: store.adapter })).toEqual(
+      [],
+    );
+
+    store.adapter.blobStorage.resolveUrl = async () =>
+      err({ code: 'page.missing', message: 'gone' });
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter: store.adapter })).toEqual(
+      [],
+    );
+  });
+
+  it('Given malformed page rows, When listing cached pages, Then rows missing an index or blob key are ignored', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = {
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      chapterId: CHAPTER.chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+      byteSize: 1,
+    };
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'missing-index',
+      blobKey: 'page:missing-index',
+    });
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'string-index',
+      blobKey: 'page:string-index',
+      metadata: { pageIndex: '1' },
+    });
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'no-key',
+      metadata: { pageIndex: 2 },
+    });
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'empty-key',
+      blobKey: '',
+      metadata: { pageIndex: 3 },
+    });
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'valid',
+      blobKey: 'page:valid',
+      metadata: { pageIndex: 4 },
+    });
+
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([4]);
+  });
+
+  it('Given mixed retention rows, When summarizing downloads, Then only download rows with a chapter count', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = {
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      chapterId: CHAPTER.chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+    };
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'downloadable-normal',
+      byteSize: 5,
+      blobKey: 'page:normal',
+      metadata: { pageIndex: 0, retention: 'normal' },
+    });
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'downloadable-read',
+      byteSize: 5,
+      blobKey: 'page:read',
+      metadata: { pageIndex: 1, retention: 'read' },
+    });
+    await upsertCacheEntry(db, {
+      id: 'downloadable-no-chapter',
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      cacheKind: PAGE_CACHE_KIND,
+      byteSize: 9,
+      blobKey: 'page:no-chapter',
+      metadata: { pageIndex: 2, retention: 'download' },
+    });
+    await upsertCacheEntry(db, {
+      ...base,
+      id: 'downloadable-chapter',
+      chapterId: 'downloaded-chapter',
+      byteSize: 7,
+      blobKey: 'page:downloaded',
+      metadata: { pageIndex: 0, retention: 'download' },
+    });
+
+    expect(await summarizeDownloadCache(db)).toEqual({
+      pages: 1,
+      bytes: 7,
+      byChapter: [
+        {
+          chapterId: 'downloaded-chapter',
+          providerId: CHAPTER.providerId,
+          mangaId: CHAPTER.mangaId,
+          pages: 1,
+          bytes: 7,
+        },
+      ],
+    });
+  });
+
+  it('Given legacy rows without optional fields, When marking read and downloaded, Then retention updates without inventing fields', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertCacheEntry(db, {
+      id: 'legacy-download',
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      chapterId: CHAPTER.chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+      byteSize: 4,
+    });
+    expect(await markChapterPagesDownloaded(db, CHAPTER)).toBe(1);
+    await upsertCacheEntry(db, {
+      id: 'legacy-read',
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      chapterId: CHAPTER.chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+      byteSize: 6,
+    });
+    await markChapterPagesAsRead(db, CHAPTER);
+
+    const entries = await listCacheEntriesForManga(db, CHAPTER.providerId, CHAPTER.mangaId);
+    const download = entries.find((entry) => entry.id === 'legacy-download');
+    const read = entries.find((entry) => entry.id === 'legacy-read');
+    expect(download?.metadata?.retention).toBe(CACHE_RETENTION_DOWNLOAD);
+    expect(download?.sourceUrl).toBeUndefined();
+    expect(download?.mimeType).toBeUndefined();
+    expect(download?.blobKey).toBeUndefined();
+    expect(read?.metadata?.retention).toBe(CACHE_RETENTION_READ);
+    expect(read?.sourceUrl).toBeUndefined();
+  });
+
+  it('Given a row re-created while removal waits for its blob lock, When removal runs, Then the blob is kept', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter = base.adapter;
+    const originalDelete = adapter.blobStorage.delete.bind(adapter.blobStorage);
+    const deleteSpy = vi.fn<typeof adapter.blobStorage.delete>(originalDelete);
+    adapter.blobStorage.delete = deleteSpy;
+    await storePageInCache({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/recreated.jpg',
+      data: new Uint8Array(10).buffer,
+      mimeType: 'image/jpeg',
+    });
+    const key = buildPageBlobKey(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, 0);
+    const fakeLocks = installFakeWebLocks();
+    const releaseWriter = fakeLocks.fake.hold(blobLockName(key));
+    try {
+      const removal = removeChapterPageEntries(db, adapter, CHAPTER);
+      await vi.waitFor(async () => {
+        expect((await fakeLocks.fake.locks.query()).pending).toContainEqual({
+          name: blobLockName(key),
+          mode: 'exclusive',
+        });
+      });
+      await upsertCacheEntry(db, {
+        id: key,
+        providerId: CHAPTER.providerId,
+        mangaId: CHAPTER.mangaId,
+        chapterId: CHAPTER.chapterId,
+        cacheKind: PAGE_CACHE_KIND,
+        byteSize: 10,
+        blobKey: key,
+        metadata: { pageIndex: 0, retention: 'normal' },
+      });
+      releaseWriter();
+      await removal;
+
+      expect(deleteSpy).not.toHaveBeenCalled();
+      const entries = await listCacheEntriesForManga(db, CHAPTER.providerId, CHAPTER.mangaId);
+      expect(entries.map((entry) => entry.id)).toEqual([key]);
+    } finally {
+      fakeLocks.restore();
+    }
+  });
+
+  it('Given a blob write is in flight, When its chapter is removed, Then the in-flight blob is not deleted', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter = base.adapter;
+    const originalDelete = adapter.blobStorage.delete.bind(adapter.blobStorage);
+    const deleteSpy = vi.fn<typeof adapter.blobStorage.delete>(originalDelete);
+    adapter.blobStorage.delete = deleteSpy;
+    await storePageInCache({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/inflight.jpg',
+      data: new Uint8Array(10).buffer,
+      mimeType: 'image/jpeg',
+    });
+    const key = buildPageBlobKey(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, 0);
+    const fakeLocks = installFakeWebLocks();
+    let releaseWrite!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    try {
+      const write = withBlobWrite(key, async () => {
+        await gate;
+      });
+      const removal = removeChapterPageEntries(db, adapter, CHAPTER);
+      await vi.waitFor(async () => {
+        expect((await fakeLocks.fake.locks.query()).pending).toContainEqual({
+          name: blobLockName(key),
+          mode: 'exclusive',
+        });
+      });
+      releaseWrite();
+      await write;
+      await removal;
+
+      expect(deleteSpy).not.toHaveBeenCalled();
+    } finally {
+      fakeLocks.restore();
+    }
+  });
+
+  it('Given resolvePageUrl, When a page resolves or fails, Then only the local object URL is returned', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter = base.adapter;
+    const input = {
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/resolve-url.jpg',
+    };
+    expect(await resolvePageUrl(input)).toMatch(/^blob:page-/);
+
+    adapter.network.fetchBytes = async () => ok(undefined);
+    expect(
+      await resolvePageUrl({
+        ...input,
+        pageIndex: 1,
+        remoteUrl: 'https://uploads.mangadex.org/resolve-url-fail.jpg',
+      }),
+    ).toBeUndefined();
   });
 });
