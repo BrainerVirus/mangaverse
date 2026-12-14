@@ -4,6 +4,7 @@ import {
   getDefaultAppSettings,
   MAX_IMAGE_CACHE_LIMIT_BYTES,
   MIN_IMAGE_CACHE_LIMIT_BYTES,
+  storedAppSettingsValue,
   validateAppSettings,
 } from './app-settings.js';
 
@@ -12,7 +13,7 @@ describe('app settings', () => {
     expect(getDefaultAppSettings()).toEqual({
       explicitContent: false,
       showProviderErrors: true,
-      preferredLanguages: ['en'],
+      contentLanguages: { kind: 'only', tags: ['en'] },
       lowMemoryMode: false,
       reduceMotion: false,
       reduceTransparency: false,
@@ -27,7 +28,7 @@ describe('app settings', () => {
     const result = validateAppSettings({
       explicitContent: true,
       showProviderErrors: false,
-      preferredLanguages: ['en', 'ja'],
+      contentLanguages: { kind: 'only', tags: ['en', 'JA', 'en'] },
       lowMemoryMode: true,
       reduceMotion: true,
       reduceTransparency: true,
@@ -39,7 +40,7 @@ describe('app settings', () => {
     if (!result.ok) {
       throw new Error('expected result.ok to be true');
     }
-    expect(result.value.preferredLanguages).toEqual(['en', 'ja']);
+    expect(result.value.contentLanguages).toEqual({ kind: 'only', tags: ['en', 'ja'] });
   });
 
   it('defaults appearance and DNS when loading settings saved before they existed', () => {
@@ -62,6 +63,51 @@ describe('app settings', () => {
     expect(result.value.reduceTransparency).toBe(false);
     expect(result.value.dnsResolver).toBe('system');
     expect(result.value.dnsCustomUrl).toBe('');
+    // The legacy array reads as the `only` selection it really meant.
+    expect(result.value.contentLanguages).toEqual({ kind: 'only', tags: ['en'] });
+  });
+
+  it('reads a legacy list losslessly, canonicalized and ordered', () => {
+    const result = validateAppSettings({
+      ...getDefaultAppSettings(),
+      preferredLanguages: ['pt-br', 'ja', 'pt-BR'],
+      contentLanguages: undefined,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected legacy settings to remain valid');
+    expect(result.value.contentLanguages).toEqual({ kind: 'only', tags: ['pt-BR', 'ja'] });
+  });
+
+  it('lets the atomic field win over a stale legacy array', () => {
+    const result = validateAppSettings({
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'all' },
+      preferredLanguages: ['ja'],
+    });
+
+    expect(result.ok ? result.value.contentLanguages : undefined).toEqual({ kind: 'all' });
+  });
+
+  it('writes the new field and a legacy projection only when lossless', () => {
+    expect(
+      storedAppSettingsValue({
+        ...getDefaultAppSettings(),
+        contentLanguages: { kind: 'only', tags: ['en', 'pt-BR'] },
+      }),
+    ).toMatchObject({
+      contentLanguages: { kind: 'only', tags: ['en', 'pt-BR'] },
+      preferredLanguages: ['en', 'pt-BR'],
+    });
+
+    for (const contentLanguages of [
+      { kind: 'all' } as const,
+      { kind: 'only', tags: ['en', 'es-419'] } as const,
+    ]) {
+      expect(
+        storedAppSettingsValue({ ...getDefaultAppSettings(), contentLanguages }),
+      ).not.toHaveProperty('preferredLanguages');
+    }
   });
 
   it.each(['system', 'cloudflare', 'google', 'quad9'])(
@@ -104,13 +150,35 @@ describe('app settings', () => {
     },
   );
 
-  it('rejects invalid preferred languages', () => {
+  it('ignores a legacy array when the atomic field is present', () => {
     const result = validateAppSettings({
       ...getDefaultAppSettings(),
       preferredLanguages: ['english'],
     });
 
+    // The new field wins; an old writer's stray value does not break the read.
+    expect(result.ok ? result.value.contentLanguages : undefined).toEqual({
+      kind: 'only',
+      tags: ['en'],
+    });
+  });
+
+  it('rejects a malformed legacy language list', () => {
+    const { contentLanguages: _contentLanguages, ...withoutSelection } = getDefaultAppSettings();
+    const result = validateAppSettings({ ...withoutSelection, preferredLanguages: ['english'] });
+
     expect(result.ok).toBe(false);
+  });
+
+  it('rejects a malformed atomic selection', () => {
+    for (const contentLanguages of [
+      { kind: 'only', tags: [] },
+      { kind: 'only', tags: ['english'] },
+      { kind: 'maybe' },
+      'en',
+    ]) {
+      expect(validateAppSettings({ ...getDefaultAppSettings(), contentLanguages }).ok).toBe(false);
+    }
   });
 
   it('rejects non-object settings', () => {
@@ -118,16 +186,11 @@ describe('app settings', () => {
     expect(validateAppSettings([]).ok).toBe(false);
   });
 
-  it('rejects an empty preferred languages list', () => {
-    const result = validateAppSettings({
-      ...getDefaultAppSettings(),
-      preferredLanguages: [],
-    });
+  it('rejects an empty legacy list', () => {
+    const { contentLanguages: _contentLanguages, ...withoutSelection } = getDefaultAppSettings();
+    const result = validateAppSettings({ ...withoutSelection, preferredLanguages: [] });
 
     expect(result.ok).toBe(false);
-    expect(result.ok ? '' : result.error.message).toBe(
-      'preferredLanguages must be a non-empty array.',
-    );
   });
 
   it('accepts system and regional locales but rejects malformed ones', () => {

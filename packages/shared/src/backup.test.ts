@@ -188,7 +188,7 @@ describe('backup document', () => {
   it('rejects malformed app settings and names the field', () => {
     const res = validateBackupDocument({
       ...minimalValidBackup,
-      appSettings: { ...getDefaultAppSettings(), preferredLanguages: [] },
+      appSettings: { ...getDefaultAppSettings(), contentLanguages: { kind: 'only', tags: [] } },
     });
     expect(res.ok).toBe(false);
     expect(res.issues.map((issue) => issue.path)).toContain('appSettings');
