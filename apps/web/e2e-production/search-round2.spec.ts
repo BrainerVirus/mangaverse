@@ -436,9 +436,15 @@ for (const engine of ENGINES) {
 
         await searchbox.pressSequentially('kuro', { delay: 15 });
         await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
-        const language = page.getByLabel('Language filter');
+        // On a phone the filters live in the bottom sheet behind the Filters button
+        // (W3.5); open it, make the rapid edit, and close it before clearing the search.
+        await page.getByRole('button', { name: /Filters/ }).click();
+        const language = page.getByRole('combobox', { name: 'Language', exact: true });
         await language.pressSequentially('en', { delay: 15 });
         await language.fill('');
+        // Close the combobox list first: on WebKit it covers the sheet's footer button.
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: /Show \d+ results?/ }).click();
         await searchbox.fill('');
         await waitForClearedSearch(page);
         await searchbox.pressSequentially('solo', { delay: 15 });

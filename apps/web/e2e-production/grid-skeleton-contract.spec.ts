@@ -164,7 +164,11 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
         `${role} columns at ${geometry.width}px container / ${geometry.viewportWidth}px viewport`,
       ).toBe(expectedColumns(geometry.width, geometry.viewportWidth));
     }
-    expect(searchGeometry.columns).toBe(libraryGeometry.columns);
+    // W3.5: on a wide page the Search results share the content column with the 264px
+    // filter column, so their container (and column count) is legitimately narrower than
+    // the Library grid's at the same viewport. The per-role formula assertion above still
+    // pins Search to the browse math at its own measured width.
+    expect(searchGeometry.width).toBeLessThanOrEqual(libraryGeometry.width);
 
     // Discover rail parity (the W3.4 equivalent of the old browse-row check):
     // cover-md slots are w-37 = 148px at every width. The skeleton placeholders

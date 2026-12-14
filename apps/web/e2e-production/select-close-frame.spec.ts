@@ -189,25 +189,94 @@ async function tapOutside(page: Page) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
-const DISMISSALS = [
-  [
-    'an option tap',
-    (page: Page) =>
-      page
-        .locator('[role="option"]:not([aria-selected="true"])')
-        .first()
-        .tap({ noWaitAfter: true }),
-  ],
-  [
-    'a trigger tap',
-    (page: Page, name: string) =>
-      page.getByRole('combobox', { name }).tap({ noWaitAfter: true, force: true }),
-  ],
-  ['an outside tap', (page: Page) => tapOutside(page)],
-  ['Escape', (page: Page) => page.keyboard.press('Escape')],
-] as const;
+/**
+ * A tap inside the open sheet but outside the Select popup and its trigger.
+ *
+ * The Search filters are a bottom sheet on a phone (W3.5) and the sheet is modal: a tap on
+ * the page behind it lands on the scrim and closes the sheet itself, not just the select.
+ * The faithful outside press for a Select inside the sheet is a tap on the sheet's own
+ * surface — its header or padding — which is still "outside the popup" to the select while
+ * the surface that owns the filters stays open.
+ */
+async function tapInsideSheetOutsideSelect(page: Page) {
+  const point = await page.evaluate(() => {
+    const popup = document.querySelector('[role="listbox"]')?.parentElement ?? null;
+    const trigger = document.querySelector('[role="combobox"][aria-expanded="true"]');
+    const sheet = trigger?.closest('[role="dialog"]') ?? null;
+    if (popup === null || trigger === null || sheet === null) {
+      throw new Error('the select popup or its sheet is not open');
+    }
+    const sheetRect = sheet.getBoundingClientRect();
+    const popupRect = popup.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    // Interactive descendants would change state instead of dismissing.
+    const blocked =
+      'a, button, input, textarea, select, label, [role="button"], [role="option"], [role="combobox"], [role="link"]';
+    const hits = (rect: DOMRect, x: number, y: number): boolean =>
+      x >= rect.left - 8 && x <= rect.right + 8 && y >= rect.top - 8 && y <= rect.bottom + 8;
+    const clear = (x: number, y: number): boolean => {
+      const element = document.elementFromPoint(x, y);
+      if (element === null) return false;
+      if (popup.contains(element) || trigger.contains(element)) return false;
+      if (element.closest(blocked) !== null) return false;
+      return sheet.contains(element);
+    };
+    const inset = 8;
+    const step = 12;
+    const bands = [
+      { from: sheetRect.top + inset, to: popupRect.top - 8 },
+      { from: popupRect.bottom + 8, to: sheetRect.bottom - inset },
+    ];
+    for (const band of bands) {
+      for (let y = band.from; y <= band.to; y += step) {
+        for (let x = sheetRect.left + inset; x <= sheetRect.right - inset; x += step) {
+          if (hits(popupRect, x, y) || hits(triggerRect, x, y)) continue;
+          if (clear(x, y)) return { x, y };
+        }
+      }
+    }
+    throw new Error(
+      `no uncovered sheet surface to tap outside the popup: ${JSON.stringify({
+        popup: popupRect.toJSON(),
+        trigger: triggerRect.toJSON(),
+        sheet: sheetRect.toJSON(),
+      })}`,
+    );
+  });
+  await page.touchscreen.tap(point.x, point.y);
+}
 
-async function closeOnce(page: Page, name: string, dismiss: (typeof DISMISSALS)[number][1]) {
+type Dismiss = (page: Page, name: string) => Promise<void>;
+
+/** The four close paths; `outside` is the surface a tap must land on to count as outside. */
+function dismissals(
+  outside: (page: Page) => Promise<void>,
+): readonly (readonly [string, Dismiss])[] {
+  return [
+    [
+      'an option tap',
+      (page: Page) =>
+        page
+          .locator('[role="option"]:not([aria-selected="true"])')
+          .first()
+          .tap({ noWaitAfter: true }),
+    ],
+    [
+      'a trigger tap',
+      (page: Page, name: string) =>
+        page.getByRole('combobox', { name }).tap({ noWaitAfter: true, force: true }),
+    ],
+    ['an outside tap', outside],
+    ['Escape', (page: Page) => page.keyboard.press('Escape')],
+  ];
+}
+
+/** The page-level dropdowns (the onboarding steps). */
+const DISMISSALS = dismissals(tapOutside);
+/** The Search filters are a modal sheet on a phone, so "outside" is the sheet's own surface. */
+const SHEET_DISMISSALS = dismissals(tapInsideSheetOutsideSelect);
+
+async function closeOnce(page: Page, name: string, dismiss: Dismiss) {
   const { trigger, list } = await openSelect(page, name);
   await startCloseFrames(page);
   await dismiss(page, name);
@@ -238,21 +307,27 @@ async function openSearchFilters(page: Page) {
   const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
   await expect(searchbox).toBeVisible({ timeout: 30_000 });
   await searchbox.fill('berserk');
-  await expect(page.getByRole('combobox', { name: 'Sort results' })).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(page.getByRole('combobox', { name: 'Content rating' })).toBeVisible();
-  // Let the results and the install banner settle so the sample holds only the close.
-  await page.waitForTimeout(800);
   // The iOS guidance is a client-only fact and mounts after hydration. Dismiss it
-  // before opening the select: its height is what pushes the last filter below the
-  // fold, and it must not insert (or leave) between measuring a tap point and
-  // sending the touch. Chromium has no iOS banner, so this is a no-op there.
+  // before opening the filters: it sits on the page behind the sheet, and its height
+  // must not insert (or leave) between measuring a tap point and sending the touch.
+  // Chromium has no iOS banner, so this is a no-op there.
+  await page.waitForTimeout(500);
   const notNow = page.getByRole('button', { name: 'Not now' });
   if (await notNow.isVisible().catch(() => false)) {
     await notNow.tap();
     await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
   }
+  // W3.5: at phone width Sort and Content rating live in the bottom Filters sheet, not
+  // inline. Open it once per case; the close behaviour under test is the Select's own.
+  await page.getByRole('button', { name: /^Filters/ }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  await expect(sheet).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Sort results' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole('combobox', { name: 'Content rating' })).toBeVisible();
+  // Let the results and the sheet's entry settle so the sample holds only the close.
+  await page.waitForTimeout(800);
 }
 
 async function openReadingStep(page: Page) {
@@ -306,7 +381,7 @@ for (const { name: engineName, engine } of ENGINES) {
     engineTest.use({ engine });
 
     for (const name of ['Sort results', 'Content rating']) {
-      for (const [how, dismiss] of DISMISSALS) {
+      for (const [how, dismiss] of SHEET_DISMISSALS) {
         engineTest(
           `Given the Search ${name} select open, When it is closed by ${how}, Then it exits once with no reopen frame and the next tap opens it once`,
           async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {

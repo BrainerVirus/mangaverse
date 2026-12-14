@@ -181,12 +181,30 @@ async function leaks(page: Page, card: Locator, grid: boolean): Promise<Leaks> {
   );
 }
 
+/**
+ * Moves keyboard focus onto one card, from the page body.
+ *
+ * A plain grid gives every card its own tab stop (the Library today). A roving grid — Search
+ * since W3.5 — is one tab stop for the whole grid: Tab lands on the active card, the arrow
+ * keys then reach every other card. Both paths end with the card focused and focus-visible,
+ * which is what the geometry assertions below measure.
+ */
 async function keyboardFocus(page: Page, card: Locator): Promise<void> {
   await page.mouse.move(1, 1);
   await page.locator('body').click({ position: { x: 1, y: 1 } });
+  const focused = () => card.evaluate((element) => element === document.activeElement);
   for (let press = 0; press < 80; press += 1) {
     await page.keyboard.press('Tab');
-    if (await card.evaluate((element) => element === document.activeElement)) return;
+    if (await focused()) return;
+    const inRovingGrid = await page.evaluate(
+      () => document.activeElement?.closest('[data-testid="search-results-grid"]') !== null,
+    );
+    if (!inRovingGrid) continue;
+    // The grid owns the tab stop: walk its roving focus to the card under test.
+    for (let step = 0; step < 80; step += 1) {
+      if (await focused()) return;
+      await page.keyboard.press('ArrowRight');
+    }
   }
   throw new Error('Tab never reached the card');
 }
