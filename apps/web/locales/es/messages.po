@@ -558,3 +558,28 @@ msgstr "Podrás revisar a qué tendrá acceso el proveedor antes de instalarlo."
 #: app/features/sync/components/SyncStatusPanel.tsx:89
 msgid "sync.deleted"
 msgstr "Tus datos sincronizados se eliminaron desde otro dispositivo. No se subirá nada a menos que decidas volver a enviar la biblioteca de este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentLanguages"
+msgstr "Idiomas del contenido"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentLanguagesHelp"
+msgstr "Qué traducciones de capítulos mostrar. Un proveedor puede reemplazar esta elección y un filtro de búsqueda se aplica solo a esa búsqueda."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScope"
+msgstr "Alcance de los idiomas del contenido"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScopeOnly"
+msgstr "Idiomas seleccionados"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScopeAll"
+msgstr "Todos los idiomas"

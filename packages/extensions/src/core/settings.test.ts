@@ -49,6 +49,10 @@ describe('validateProviderSettings shape validation', () => {
   it('rejects arrays with non-string entries', () => {
     expect(errorOf({ includedTags: [1] }).code).toBe('extensions.core.settings.invalid');
     expect(errorOf({ preferredLanguages: 'en' }).code).toBe('extensions.core.settings.invalid');
+    expect(errorOf({ contentSelection: 'en' }).code).toBe('extensions.core.settings.invalid');
+    expect(errorOf({ contentSelection: { kind: 'only', tags: [] } }).code).toBe(
+      'extensions.core.settings.invalid',
+    );
     expect(errorOf({ excludedTags: {} }).code).toBe('extensions.core.settings.invalid');
   });
 
@@ -79,7 +83,7 @@ describe('validateProviderSettings shape validation', () => {
   it('accepts a complete settings object', () => {
     const settings = {
       enabled: false,
-      preferredLanguages: ['en', 'ja'],
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
       nsfwAllowed: true,
       includedTags: ['action'],
       excludedTags: ['horror'],
@@ -119,8 +123,14 @@ describe('validateProviderSettings capability checks', () => {
   });
 
   it('keeps the unsupported capability error for languages and ratings', () => {
+    expect(
+      errorOf({ contentSelection: { kind: 'only', tags: ['en'] } }, manifest({ capabilities: {} }))
+        .message,
+    ).toBe('contentSelection requires metadata.languages capability.');
+    // A legacy record is gated by the same capability, so an old saved list still
+    // cannot reach a provider that never declared language support.
     expect(errorOf({ preferredLanguages: ['en'] }, manifest({ capabilities: {} })).message).toBe(
-      'preferredLanguages requires metadata.languages capability.',
+      'contentSelection requires metadata.languages capability.',
     );
     expect(
       errorOf({ contentRatingFilters: ['safe'] }, manifest({ capabilities: {} })).message,

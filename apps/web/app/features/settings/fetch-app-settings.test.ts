@@ -19,7 +19,7 @@ describe('fetchAppSettings', () => {
     const custom = {
       ...getDefaultAppSettings(),
       explicitContent: true,
-      preferredLanguages: ['ja', 'en'],
+      contentLanguages: { kind: 'only' as const, tags: ['ja', 'en'] },
       reduceMotion: true,
       reduceTransparency: true,
     };
@@ -48,7 +48,7 @@ describe('saveAppSettings', () => {
     const { db } = await createSqlJsHarness();
     const result = await saveAppSettings(db, {
       ...getDefaultAppSettings(),
-      preferredLanguages: ['not-a-language'],
+      contentLanguages: { kind: 'only', tags: ['not-a-language'] },
     });
     expect(result.ok).toBe(false);
   });

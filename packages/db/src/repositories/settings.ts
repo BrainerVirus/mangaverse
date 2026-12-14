@@ -9,6 +9,7 @@ import {
   normalizeTitleReaderOverrides,
   sanitizeReaderSettings,
   sanitizeReaderSettingsOverride,
+  storedAppSettingsValue,
   validateAppSettings,
   validateReaderSettings,
   type AppSettings,
@@ -257,14 +258,15 @@ export async function upsertAppSettings(
       ? (previousRow.valueJson as Record<string, unknown>)
       : {};
   const changed = changedShareableAppSettingFields(previous, parsed.value);
+  const stored = storedAppSettingsValue(parsed.value);
 
   const now = new Date().toISOString();
   withTransaction(db, (tx) => {
     tx.insert(appSettings)
-      .values({ key: APP_SETTINGS_STORAGE_KEY, valueJson: parsed.value, updatedAt: now })
+      .values({ key: APP_SETTINGS_STORAGE_KEY, valueJson: stored, updatedAt: now })
       .onConflictDoUpdate({
         target: appSettings.key,
-        set: { valueJson: parsed.value, updatedAt: now },
+        set: { valueJson: stored, updatedAt: now },
       })
       .run();
     for (const field of changed) {

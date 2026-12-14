@@ -3,6 +3,7 @@ import {
   createAppError,
   err,
   hasProviderCapability,
+  legacyContentSelection,
   ok,
   providerSettingsSchema,
 } from '@app/shared';
@@ -48,17 +49,20 @@ export function validateProviderSettings(
     out.enabled = settings.enabled;
   }
 
-  if (settings.preferredLanguages !== undefined) {
+  // The new key wins; a record written before S8 holds the legacy array instead.
+  const contentSelection =
+    settings.contentSelection ?? legacyContentSelection(settings.preferredLanguages);
+  if (contentSelection !== undefined) {
     if (!hasProviderCapability(manifest, 'metadata.languages')) {
       return err(
         createAppError({
           code: 'extensions.core.settings.unsupported',
-          message: 'preferredLanguages requires metadata.languages capability.',
+          message: 'contentSelection requires metadata.languages capability.',
           providerId: manifest.id,
         }),
       );
     }
-    out.preferredLanguages = settings.preferredLanguages;
+    out.contentSelection = contentSelection;
   }
 
   if (settings.nsfwAllowed !== undefined) {

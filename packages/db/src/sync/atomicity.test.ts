@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getDefaultAppSettings,
   THEME_DEFINITION_SCHEMA_VERSION,
   type MangaId,
   type ProviderMappingId,
@@ -28,6 +29,8 @@ import {
   deleteAppSetting,
   resetTitleReaderSettings,
   upsertAppSetting,
+  upsertAppSettings,
+  upsertProviderSettingsRecord,
   upsertTitleReaderSettings,
 } from '../repositories/settings.js';
 import { deleteThemeDefinition, upsertThemeDefinition } from '../repositories/themes.js';
@@ -435,6 +438,58 @@ const cases: readonly AtomicCase[] = [
     },
     assertCommitted: (h) => {
       expect(count(h, 'SELECT COUNT(*) FROM themes')).toBe(1);
+    },
+    outboxRows: 1,
+  },
+  {
+    name: 'upsertAppSettings (atomic content selection)',
+    setup: async (h) => {
+      await upsertAppSettings(h.db, getDefaultAppSettings());
+    },
+    run: (h) =>
+      upsertAppSettings(h.db, {
+        ...getDefaultAppSettings(),
+        contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
+      }),
+    assertRolledBack: (h) => {
+      expect(
+        JSON.parse(String(scalar(h, "SELECT value_json FROM app_settings WHERE key = 'global'"))),
+      ).toMatchObject({ contentLanguages: { kind: 'only', tags: ['en'] } });
+    },
+    assertCommitted: (h) => {
+      expect(
+        JSON.parse(String(scalar(h, "SELECT value_json FROM app_settings WHERE key = 'global'"))),
+      ).toMatchObject({ contentLanguages: { kind: 'only', tags: ['en', 'ja'] } });
+    },
+    outboxRows: 1,
+  },
+  {
+    name: 'upsertProviderSettingsRecord (atomic content selection)',
+    setup: async (h) => {
+      await upsertProviderSettingsRecord(h.db, { providerId: 'mangadex', settings: {} });
+    },
+    run: (h) =>
+      upsertProviderSettingsRecord(h.db, {
+        providerId: 'mangadex',
+        settings: { contentSelection: { kind: 'all' } },
+      }),
+    assertRolledBack: (h) => {
+      expect(
+        JSON.parse(
+          String(
+            scalar(h, "SELECT settings_json FROM provider_settings WHERE provider_id = 'mangadex'"),
+          ),
+        ),
+      ).toEqual({});
+    },
+    assertCommitted: (h) => {
+      expect(
+        JSON.parse(
+          String(
+            scalar(h, "SELECT settings_json FROM provider_settings WHERE provider_id = 'mangadex'"),
+          ),
+        ),
+      ).toEqual({ contentSelection: { kind: 'all' } });
     },
     outboxRows: 1,
   },

@@ -28,7 +28,9 @@ import {
 import {
   MAX_IMAGE_CACHE_LIMIT_BYTES,
   MIN_IMAGE_CACHE_LIMIT_BYTES,
+  normalizeLanguageTag,
   type AppSettings,
+  type ContentSelection,
 } from '@app/shared';
 import { bytesToMegabytes, formatCacheBytes, megabytesToBytes } from '@app/cache';
 import type { PlatformDnsState } from '@app/platform';
@@ -103,15 +105,12 @@ function ToggleSaveStatus({
   );
 }
 
-const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
+const EDITOR_ID = 'content-languages';
 
-/** A language code like `en` or `pt-BR`, or null so the field announces it. */
+/** A single canonical language code (`en`, `es-419`), or null so the field announces it. */
 function normalizeLanguage(fragment: string): string | null {
-  const code = fragment.trim();
-  return LANGUAGE_PATTERN.test(code) ? code : null;
+  return normalizeLanguageTag(fragment) ?? null;
 }
-
-const EDITOR_ID = 'preferred-languages';
 
 function isFocused(id: string): boolean {
   return document.activeElement?.id === id;
@@ -130,18 +129,25 @@ interface LanguagesDraft {
  * Chips are a draft until blur or Enter: a typed separator makes a chip but does
  * not save, so typing never churns the settings write. Removing a chip commits
  * with the next blur or Enter. An empty list reverts to the saved one.
+ *
+ * The choice itself is one atomic value: `all`, or this explicit list. A
+ * provider override or a temporary search filter is applied on top, never
+ * written back here.
  */
-function PreferredLanguagesField({
+function ContentLanguagesField({
   labelId,
-  languages,
+  selection,
   onChange,
   onInteractionEnd,
 }: {
   labelId: string;
-  languages: readonly string[];
-  onChange: (next: readonly string[]) => void;
+  selection: ContentSelection;
+  onChange: (next: ContentSelection) => void;
   onInteractionEnd: (() => void) | undefined;
 }) {
+  const { t } = useLingui();
+  const rejectedLanguages = useRejectedLanguages();
+  const languages = selection.kind === 'only' ? selection.tags : [];
   const committed = languages.join(', ');
   const [draft, setDraft] = useStateReducer(
     (_previous: LanguagesDraft, next: LanguagesDraft) => next,
@@ -155,7 +161,10 @@ function PreferredLanguagesField({
         : { base: committed, items: null, sent: null },
     );
   }
-  const shown = draft.base === committed && draft.items !== null ? draft.items : languages;
+  const shown =
+    selection.kind === 'only' && draft.base === committed && draft.items !== null
+      ? draft.items
+      : languages;
   // The editor reports its chips and then commits in one event, before a re-render.
   const latest = useRef<readonly string[] | null>(null);
 
@@ -165,32 +174,61 @@ function PreferredLanguagesField({
       setDraft({ base: committed, items: null, sent: draft.sent });
     } else if (next.join(', ') !== committed) {
       setDraft({ base: committed, items: next, sent: next.join(', ') });
-      onChange(next);
+      onChange({ kind: 'only', tags: next });
     }
     onInteractionEnd?.();
   };
 
   return (
-    <TokenInput
-      id={EDITOR_ID}
-      aria-labelledby={labelId}
-      placeholder="en, ja"
-      value={shown}
-      normalize={normalizeLanguage}
-      describeRejected={useRejectedLanguages()}
-      onValueChange={(next) => {
-        latest.current = next;
-        setDraft({ base: committed, items: next, sent: draft.sent });
-        // A chip removed without focusing the field gets no blur to commit it. A
-        // blur also lands here, then commits itself: defer, and skip if it did.
-        if (!isFocused(EDITOR_ID)) {
-          queueMicrotask(() => {
-            if (latest.current === next) commit(next);
-          });
-        }
-      }}
-      onCommit={() => commit(latest.current ?? shown)}
-    />
+    <div className="grid gap-3">
+      <Select
+        value={selection.kind}
+        onValueChange={(kind) => {
+          if (kind === selection.kind) return;
+          onChange(kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: ['en'] });
+          onInteractionEnd?.();
+        }}
+      >
+        <SelectTrigger
+          id="content-language-mode"
+          aria-label={t({ id: 'settings.contentScope', message: `Content language scope` })}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value="only">
+              {t({ id: 'settings.contentScopeOnly', message: `Selected languages` })}
+            </SelectItem>
+            <SelectItem value="all">
+              {t({ id: 'settings.contentScopeAll', message: `All languages` })}
+            </SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      {selection.kind === 'only' ? (
+        <TokenInput
+          id={EDITOR_ID}
+          aria-labelledby={labelId}
+          placeholder="en, ja"
+          value={shown}
+          normalize={normalizeLanguage}
+          describeRejected={rejectedLanguages}
+          onValueChange={(next) => {
+            latest.current = next;
+            setDraft({ base: committed, items: next, sent: draft.sent });
+            // A chip removed without focusing the field gets no blur to commit it. A
+            // blur also lands here, then commits itself: defer, and skip if it did.
+            if (!isFocused(EDITOR_ID)) {
+              queueMicrotask(() => {
+                if (latest.current === next) commit(next);
+              });
+            }
+          }}
+          onCommit={() => commit(latest.current ?? shown)}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -388,6 +426,24 @@ function LocalizedAppSettingsPage({
 
         <SettingsSection title={t({ id: 'settings.content', message: `Content` })}>
           <DividedList>
+            <DividedRow layout="form">
+              <Label id="content-languages-label">
+                {t({ id: 'settings.contentLanguages', message: `Content languages` })}
+              </Label>
+              <ContentLanguagesField
+                labelId="content-languages-label"
+                selection={settings.contentLanguages}
+                onChange={(contentLanguages) => update({ contentLanguages })}
+                onInteractionEnd={onInteractionEnd}
+              />
+              <p className="text-sm text-muted-foreground">
+                {t({
+                  id: 'settings.contentLanguagesHelp',
+                  message: `Which chapter translations to show. A provider can override this, and a search filter applies only to that search.`,
+                })}
+              </p>
+            </DividedRow>
+
             <SettingToggleRow
               id="explicit-content"
               label={t({ id: 'settings.explicit', message: `Explicit content` })}
@@ -478,24 +534,6 @@ function LocalizedAppSettingsPage({
 
         <SettingsSection title={t({ id: 'settings.localization', message: `Localization` })}>
           <DividedList>
-            <DividedRow layout="form">
-              <Label id="preferred-languages-label">
-                {t({ id: 'settings.preferred', message: `Preferred languages` })}
-              </Label>
-              <PreferredLanguagesField
-                labelId="preferred-languages-label"
-                languages={settings.preferredLanguages}
-                onChange={(preferredLanguages) => update({ preferredLanguages })}
-                onInteractionEnd={onInteractionEnd}
-              />
-              <p className="text-sm text-muted-foreground">
-                {t({
-                  id: 'settings.preferredHelp',
-                  message: `Comma-separated ISO language codes used when ranking search and browse results.`,
-                })}
-              </p>
-            </DividedRow>
-
             <SettingRow
               as="li"
               label={t({ id: 'settings.locale', message: `Locale` })}

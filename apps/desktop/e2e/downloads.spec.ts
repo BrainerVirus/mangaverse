@@ -350,7 +350,7 @@ async function seedOrdinaryCache(
       JSON.stringify({
         explicitContent: false,
         showProviderErrors: true,
-        preferredLanguages: ['en'],
+        contentLanguages: { kind: 'only', tags: ['en'] },
         lowMemoryMode: false,
         reduceMotion: false,
         reduceTransparency: false,

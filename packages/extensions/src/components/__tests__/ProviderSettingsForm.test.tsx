@@ -80,7 +80,9 @@ describe('ProviderSettingsForm', () => {
 
   it('Given a provider with settings capabilities, Then only declared fields render', () => {
     renderForm();
-    expect(screen.getByLabelText('Preferred languages')).toBeInTheDocument();
+    expect(screen.getByLabelText('Content languages')).toBeInTheDocument();
+    // The list only appears once the override is explicit; inheriting shows none.
+    expect(screen.queryByLabelText('Selected languages')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Allow mature content')).toBeInTheDocument();
     expect(screen.getByLabelText('Safe')).toBeInTheDocument();
     expect(screen.getByLabelText('Included tags')).toBeInTheDocument();
@@ -95,14 +97,16 @@ describe('ProviderSettingsForm', () => {
     const user = userEvent.setup();
     const { onSave } = renderForm();
 
-    await user.type(screen.getByLabelText('Preferred languages'), 'en, ja');
+    await user.click(screen.getByLabelText('Content languages'));
+    await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
+    await user.type(screen.getByRole('textbox', { name: 'Selected languages' }), 'en, ja');
     await user.type(screen.getByLabelText('Included tags'), 'tag-a');
     await user.click(screen.getByLabelText('Allow mature content'));
     await user.type(screen.getByLabelText('Rate limit override (requests per minute)'), '60');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
 
     expect(onSave).toHaveBeenCalledWith({
-      preferredLanguages: ['en', 'ja'],
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
       nsfwAllowed: true,
       includedTags: ['tag-a'],
       rateLimitOverrideRpm: 60,
@@ -122,17 +126,17 @@ describe('ProviderSettingsForm', () => {
 
   it('Given saved settings, Then the draft is prefilled and can be reset', async () => {
     const user = userEvent.setup();
-    renderForm({ preferredLanguages: ['en', 'ja'] });
-    const input = screen.getByLabelText('Preferred languages');
+    renderForm({ contentSelection: { kind: 'only', tags: ['en', 'ja'] } });
+    const input = screen.getByRole('textbox', { name: 'Selected languages' });
     expect(input).toHaveValue('en, ja');
 
     await user.click(screen.getByRole('button', { name: 'Reset to defaults' }));
-    expect(input).toHaveValue('');
+    expect(screen.queryByLabelText('Selected languages')).not.toBeInTheDocument();
   });
 
   it('Given a save error, Then it is shown', () => {
-    renderForm({}, { errorMessage: 'Provider settings.preferredLanguages: invalid' });
+    renderForm({}, { errorMessage: 'Provider settings.contentSelection: invalid' });
     expect(screen.getByText('Settings not saved')).toBeInTheDocument();
-    expect(screen.getByText('Provider settings.preferredLanguages: invalid')).toBeInTheDocument();
+    expect(screen.getByText('Provider settings.contentSelection: invalid')).toBeInTheDocument();
   });
 });

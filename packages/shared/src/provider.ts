@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import {
+  providerContentSelectionSchema,
+  type ProviderContentSelection,
+} from './content-selection.js';
 import type { AppResult } from './result.js';
 import { createAppError, err, ok } from './result.js';
 import type { ContentRating, ProviderId } from './manga.js';
@@ -133,7 +137,12 @@ export interface ProviderManifest {
 
 export interface ProviderSettingsValues {
   readonly enabled?: boolean;
-  readonly preferredLanguages?: readonly string[];
+  /**
+   * What content languages this provider should request. `inherit` follows the
+   * app choice; there is no separate array to fall out of step with it. A
+   * legacy stored `preferredLanguages` array is read as an `only` override.
+   */
+  readonly contentSelection?: ProviderContentSelection;
   readonly nsfwAllowed?: boolean;
   readonly includedTags?: readonly string[];
   readonly excludedTags?: readonly string[];
@@ -351,6 +360,11 @@ const providerManifestSchema = z.object(
 
 export const providerSettingsSchema = z.object({
   enabled: z.boolean().exactOptional(),
+  contentSelection: providerContentSelectionSchema.exactOptional(),
+  /**
+   * Legacy input only. `validateProviderSettings` reads it as an `only`
+   * override and never writes it back; the stored key is `contentSelection`.
+   */
   preferredLanguages: z.array(z.string()).exactOptional(),
   nsfwAllowed: z.boolean().exactOptional(),
   includedTags: z.array(z.string()).exactOptional(),

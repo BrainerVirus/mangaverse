@@ -4,7 +4,7 @@ import type {
   ProviderManifest,
   ProviderSettingsValues,
 } from '@app/shared';
-import { createAppError } from '@app/shared';
+import { createAppError, onlyContentLanguages } from '@app/shared';
 
 /** Which provider settings this manifest can actually honor. */
 export interface ProviderSettingsSupportView {
@@ -53,7 +53,10 @@ export function hasEditableProviderSettings(support: ProviderSettingsSupportView
 }
 
 export interface ProviderSettingsDraft {
-  readonly preferredLanguages: string;
+  /** `inherit` follows the app-wide content choice; never stored as a copy of it. */
+  readonly contentSelection: 'inherit' | 'only' | 'all';
+  /** Comma-separated language codes; only used when `contentSelection` is `only`. */
+  readonly contentLanguages: string;
   readonly nsfwAllowed: boolean;
   readonly contentRatingFilters: readonly ContentRating[];
   readonly includedTags: string;
@@ -72,7 +75,10 @@ export function draftFromSettings(settings: ProviderSettingsValues): ProviderSet
     options[key] = typeof value === 'string' ? value : String(value);
   }
   return {
-    preferredLanguages: (settings.preferredLanguages ?? []).join(', '),
+    contentSelection:
+      settings.contentSelection === undefined ? 'inherit' : settings.contentSelection.kind,
+    contentLanguages:
+      settings.contentSelection?.kind === 'only' ? settings.contentSelection.tags.join(', ') : '',
     nsfwAllowed: settings.nsfwAllowed === true,
     contentRatingFilters: settings.contentRatingFilters ?? [],
     includedTags: (settings.includedTags ?? []).join(', '),
@@ -113,8 +119,22 @@ export function settingsFromDraft(
   const out: Mutable = {};
 
   if (support.languages) {
-    const languages = splitList(draft.preferredLanguages);
-    if (languages.length > 0) out.preferredLanguages = languages;
+    if (draft.contentSelection === 'all') {
+      out.contentSelection = { kind: 'all' };
+    } else if (draft.contentSelection === 'only') {
+      const selection = onlyContentLanguages(splitList(draft.contentLanguages));
+      if (selection === undefined) {
+        return {
+          ok: false,
+          error: createAppError({
+            code: 'extensions.core.settings.bad_languages',
+            message:
+              'Enter at least one language for a language list, or choose another language option.',
+          }),
+        };
+      }
+      out.contentSelection = selection;
+    }
   }
   if (support.nsfw) out.nsfwAllowed = draft.nsfwAllowed;
   if (support.ratings && draft.contentRatingFilters.length > 0) {

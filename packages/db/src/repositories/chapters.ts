@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, like, ne, or, type SQL } from 'drizzle-orm';
 import type { AppResult } from '@app/shared';
 import {
   createAppError,
@@ -11,6 +11,7 @@ import {
   toMangaId,
   toProviderId,
   toProviderMappingId,
+  UNKNOWN_LANGUAGE_TAG,
   type Chapter,
   type ChapterPage,
   type ChapterId,
@@ -557,7 +558,16 @@ export async function listChapterWindow(
     if (seek !== undefined) conditions.push(seek);
   }
   if (exactIndex !== undefined) conditions.push(eq(chapters.chapterIndex, exactIndex));
-  if (languages !== undefined) conditions.push(inArray(chapters.language, languages));
+  if (languages !== undefined) {
+    // Same rule as `contentLanguageMatches`: a base tag covers its script/region
+    // variants (`pt` finds `pt-BR`), a specific tag only itself, and `und` only itself.
+    const matches = languages.map((tag) => {
+      if (tag === UNKNOWN_LANGUAGE_TAG || tag.includes('-')) return eq(chapters.language, tag);
+      return or(eq(chapters.language, tag), like(chapters.language, `${tag}-%`));
+    });
+    const languageCondition = matches.length === 1 ? matches[0] : or(...matches);
+    if (languageCondition !== undefined) conditions.push(languageCondition);
+  }
   return db
     .select(chapterRowColumns)
     .from(chapters)

@@ -88,7 +88,8 @@ describe('settingsFromDraft', () => {
     const result = settingsFromDraft(
       {
         ...emptyProviderSettingsDraft(),
-        preferredLanguages: ' en, ja , en, ',
+        contentSelection: 'only',
+        contentLanguages: ' en, ja , en, ',
         includedTags: 'tag-a, tag-b',
         excludedTags: ' ',
         regionLocale: ' ',
@@ -101,11 +102,36 @@ describe('settingsFromDraft', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error('expected settings');
     expect(result.value).toEqual({
-      preferredLanguages: ['en', 'ja'],
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
       nsfwAllowed: false,
       includedTags: ['tag-a', 'tag-b'],
       providerOptions: { quality: 'high' },
     });
+  });
+
+  it('leaves the provider inheriting unless the user picks a scope', () => {
+    const support = providerSettingsSupport(manifest());
+    const result = settingsFromDraft(emptyProviderSettingsDraft(), support);
+    if (!result.ok) throw new Error('expected settings');
+    expect(result.value).not.toHaveProperty('contentSelection');
+  });
+
+  it('sends all languages or an explicit list, and refuses an empty list', () => {
+    const support = providerSettingsSupport(manifest());
+    const all = settingsFromDraft(
+      { ...emptyProviderSettingsDraft(), contentSelection: 'all' },
+      support,
+    );
+    if (!all.ok) throw new Error('expected settings');
+    expect(all.value.contentSelection).toEqual({ kind: 'all' });
+
+    const empty = settingsFromDraft(
+      { ...emptyProviderSettingsDraft(), contentSelection: 'only', contentLanguages: ' , ' },
+      support,
+    );
+    expect(empty.ok).toBe(false);
+    if (empty.ok) throw new Error('expected failure');
+    expect(empty.error.code).toBe('extensions.core.settings.bad_languages');
   });
 
   it('keeps an explicit nsfw off value and rating list', () => {
@@ -145,7 +171,8 @@ describe('settingsFromDraft', () => {
     const result = settingsFromDraft(
       {
         ...emptyProviderSettingsDraft(),
-        preferredLanguages: 'ja',
+        contentSelection: 'only',
+        contentLanguages: 'ja',
         nsfwAllowed: true,
         includedTags: 'tag-a',
         regionLocale: 'en-US',
@@ -155,12 +182,12 @@ describe('settingsFromDraft', () => {
       support,
     );
     if (!result.ok) throw new Error('expected settings');
-    expect(result.value).toEqual({ preferredLanguages: ['ja'] });
+    expect(result.value).toEqual({ contentSelection: { kind: 'only', tags: ['ja'] } });
   });
 
   it('round-trips saved settings into a draft', () => {
     const saved: ProviderSettingsValues = {
-      preferredLanguages: ['en', 'ja'],
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
       nsfwAllowed: true,
       contentRatingFilters: ['safe'],
       includedTags: ['a'],
@@ -171,7 +198,8 @@ describe('settingsFromDraft', () => {
       providerOptions: { quality: 'high' },
     };
     expect(draftFromSettings(saved)).toMatchObject({
-      preferredLanguages: 'en, ja',
+      contentSelection: 'only',
+      contentLanguages: 'en, ja',
       contentRatingFilters: ['safe'],
       rateLimitOverrideRpm: '30',
       providerOptions: { quality: 'high' },

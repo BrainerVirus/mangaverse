@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  chapterLanguageAllowed,
+  contentSelectionLanguages,
+  contentSelectionsEqual,
+  legacyContentSelection,
+  legacyLanguageProjection,
+  onlyContentLanguages,
+  parseContentSelection,
+  parseProviderContentSelection,
+  resolveContentSelection,
+} from './content-selection.js';
+
+describe('content selection', () => {
+  it('parses only and all without inventing a tag for all', () => {
+    expect(parseContentSelection({ kind: 'all' })).toEqual({ kind: 'all' });
+    expect(parseContentSelection({ kind: 'only', tags: ['EN', 'ja', 'en'] })).toEqual({
+      kind: 'only',
+      tags: ['en', 'ja'],
+    });
+    expect(contentSelectionLanguages({ kind: 'all' })).toBeUndefined();
+  });
+
+  it('rejects malformed or empty selections instead of broadening them', () => {
+    for (const value of [
+      undefined,
+      null,
+      'all',
+      [],
+      { kind: 'only' },
+      { kind: 'only', tags: [] },
+      { kind: 'only', tags: ['english'] },
+      { kind: 'inherit' },
+    ]) {
+      expect(parseContentSelection(value)).toBeUndefined();
+    }
+  });
+
+  it('bounds and deduplicates an ordered list, keeping priority order', () => {
+    const tags = Array.from({ length: 40 }, (_, index) => {
+      const first = String.fromCharCode(0x61 + Math.floor(index / 26));
+      const second = String.fromCharCode(0x61 + (index % 26));
+      return `${first}${second}`;
+    });
+    const parsed = parseContentSelection({ kind: 'only', tags });
+    expect(parsed?.kind).toBe('only');
+    expect(parsed?.kind === 'only' ? parsed.tags.length : 0).toBeLessThanOrEqual(32);
+    expect(onlyContentLanguages(['ja', 'en', 'ja'])).toEqual({ kind: 'only', tags: ['ja', 'en'] });
+  });
+
+  it('parses the provider override, where inherit is not a selection', () => {
+    expect(parseProviderContentSelection({ kind: 'inherit' })).toEqual({ kind: 'inherit' });
+    expect(parseProviderContentSelection({ kind: 'all' })).toEqual({ kind: 'all' });
+    expect(parseProviderContentSelection({ kind: 'only', tags: ['fr'] })).toEqual({
+      kind: 'only',
+      tags: ['fr'],
+    });
+    expect(parseProviderContentSelection({ kind: 'only', tags: [] })).toBeUndefined();
+  });
+
+  it('reads a legacy preferredLanguages array as coverage-golden only selections', () => {
+    expect(legacyContentSelection(['en'])).toEqual({ kind: 'only', tags: ['en'] });
+    expect(legacyContentSelection(['EN', 'ja', 'en'])).toEqual({
+      kind: 'only',
+      tags: ['en', 'ja'],
+    });
+    expect(legacyContentSelection([])).toBeUndefined();
+    expect(legacyContentSelection(['english'])).toBeUndefined();
+    expect(legacyContentSelection('en')).toBeUndefined();
+  });
+
+  it('projects a legacy array only when the projection is lossless', () => {
+    expect(legacyLanguageProjection({ kind: 'only', tags: ['en', 'pt-BR'] })).toEqual([
+      'en',
+      'pt-BR',
+    ]);
+    // "all" has no honest array form, and a tag outside the old pattern would be
+    // rejected by an older client, so neither is projected.
+    expect(legacyLanguageProjection({ kind: 'all' })).toBeUndefined();
+    expect(legacyLanguageProjection({ kind: 'only', tags: ['en', 'es-419'] })).toBeUndefined();
+  });
+
+  it('compares selections structurally, order included', () => {
+    expect(contentSelectionsEqual({ kind: 'all' }, { kind: 'all' })).toBe(true);
+    expect(contentSelectionsEqual({ kind: 'inherit' }, { kind: 'all' })).toBe(false);
+    expect(
+      contentSelectionsEqual(
+        { kind: 'only', tags: ['en', 'ja'] },
+        { kind: 'only', tags: ['en', 'ja'] },
+      ),
+    ).toBe(true);
+    expect(
+      contentSelectionsEqual(
+        { kind: 'only', tags: ['en', 'ja'] },
+        { kind: 'only', tags: ['ja', 'en'] },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('content selection resolution', () => {
+  const app = { kind: 'only', tags: ['en', 'ja'] } as const;
+
+  it('uses the app choice when the provider inherits or has no override', () => {
+    for (const override of [undefined, { kind: 'inherit' } as const]) {
+      expect(
+        resolveContentSelection({ app, override, declaredLanguages: ['en', 'ja', 'fr'] }),
+      ).toEqual({
+        selection: app,
+        source: 'app',
+        languages: ['en', 'ja'],
+        noMatch: false,
+        available: ['en', 'ja', 'fr'],
+      });
+    }
+  });
+
+  it('lets an explicit provider override win over the app choice', () => {
+    expect(
+      resolveContentSelection({
+        app,
+        override: { kind: 'only', tags: ['fr'] },
+        declaredLanguages: ['en', 'fr'],
+      }),
+    ).toMatchObject({ source: 'provider', languages: ['fr'], noMatch: false });
+    expect(
+      resolveContentSelection({ app, override: { kind: 'all' }, declaredLanguages: ['en'] }),
+    ).toMatchObject({ source: 'provider', selection: { kind: 'all' }, languages: undefined });
+  });
+
+  it('resolves all to no filter, including when the source declares nothing', () => {
+    for (const declaredLanguages of [undefined, [], ['en']]) {
+      expect(
+        resolveContentSelection({
+          app: { kind: 'all' },
+          override: { kind: 'inherit' },
+          declaredLanguages,
+        }),
+      ).toMatchObject({ languages: undefined, noMatch: false });
+    }
+  });
+
+  it('intersects only with declared options and reports a typed no-match', () => {
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['en', 'ja', 'fr'] },
+        declaredLanguages: ['en', 'fr'],
+      }),
+    ).toMatchObject({ languages: ['en', 'fr'], noMatch: false });
+
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['ko'] },
+        declaredLanguages: ['en', 'ja'],
+      }),
+    ).toMatchObject({ languages: [], noMatch: true, available: ['en', 'ja'] });
+  });
+
+  it('keeps an unknown declared set from narrowing the explicit choice', () => {
+    expect(
+      resolveContentSelection({ app: { kind: 'only', tags: ['ko'] }, declaredLanguages: [] }),
+    ).toMatchObject({ languages: ['ko'], noMatch: false });
+  });
+
+  it('matches a base tag to its variants in both directions', () => {
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['pt'] },
+        declaredLanguages: ['pt-BR'],
+      }).languages,
+    ).toEqual(['pt']);
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['pt-BR'] },
+        declaredLanguages: ['pt'],
+      }).languages,
+    ).toEqual(['pt-BR']);
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['pt-BR'] },
+        declaredLanguages: ['pt-PT'],
+      }).noMatch,
+    ).toBe(true);
+  });
+
+  it('never treats und as English or as all', () => {
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['en'] },
+        declaredLanguages: ['und'],
+      }).noMatch,
+    ).toBe(true);
+    expect(chapterLanguageAllowed(['und'], 'und')).toBe(true);
+    expect(chapterLanguageAllowed(['en'], 'und')).toBe(false);
+  });
+});
+
+describe('chapter language matching', () => {
+  it('mirrors the filter rule used by the chapter window', () => {
+    expect(chapterLanguageAllowed(undefined, 'ja')).toBe(true);
+    expect(chapterLanguageAllowed([], 'ja')).toBe(false);
+    expect(chapterLanguageAllowed(['pt'], 'pt-BR')).toBe(true);
+    expect(chapterLanguageAllowed(['pt-BR'], 'pt')).toBe(false);
+    expect(chapterLanguageAllowed(['en'], 'ja')).toBe(false);
+  });
+});

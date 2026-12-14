@@ -44,12 +44,12 @@ function renderPage(settings: AppSettings = getDefaultAppSettings()) {
           <button type="button">Elsewhere</button>
         </>,
       ),
-    editor: screen.getByRole('textbox', { name: 'Preferred languages' }),
+    editor: screen.getByRole('textbox', { name: 'Content languages' }),
   };
 }
 
-function withLanguages(preferredLanguages: string[]): AppSettings {
-  return { ...getDefaultAppSettings(), preferredLanguages };
+function withLanguages(tags: string[]): AppSettings {
+  return { ...getDefaultAppSettings(), contentLanguages: { kind: 'only', tags } };
 }
 
 function chips(): string[] {
@@ -83,7 +83,7 @@ async function focusAtEnd(user: ReturnType<typeof userEvent.setup>, editor: HTML
   caretAtEnd(editor);
 }
 
-describe('AppSettingsPage preferred languages', () => {
+describe('AppSettingsPage content languages', () => {
   it('shows the saved list as removable chips', () => {
     renderPage(withLanguages(['en', 'ja']));
 
@@ -113,7 +113,7 @@ describe('AppSettingsPage preferred languages', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ preferredLanguages: ['en', 'ja', 'ko'] }),
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'ko'] } }),
     );
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
     expect(chips()).toEqual(['en', 'ja', 'ko']);
@@ -131,7 +131,7 @@ describe('AppSettingsPage preferred languages', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ preferredLanguages: ['en', 'ja', 'pt-BR'] }),
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'pt-BR'] } }),
     );
   });
 
@@ -146,7 +146,7 @@ describe('AppSettingsPage preferred languages', () => {
     expect(chips()).toEqual(['en', 'ja', 'es']);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ preferredLanguages: ['en', 'ja', 'es'] }),
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'es'] } }),
     );
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
   });
@@ -156,7 +156,8 @@ describe('AppSettingsPage preferred languages', () => {
     const { editor, onChange, onInteractionEnd } = renderPage();
 
     await focusAtEnd(user, editor);
-    await user.keyboard('zzz{Enter}');
+    // `zzz` would be a legal three-letter language code; this shape is not.
+    await user.keyboard('zz9{Enter}');
 
     expect(chips()).toEqual(['en']);
     expect(onChange).not.toHaveBeenCalled();
@@ -165,7 +166,7 @@ describe('AppSettingsPage preferred languages', () => {
       screen
         .getAllByRole('status')
         .find((status) => status.textContent?.includes('Not language codes')),
-    ).toHaveTextContent('Not language codes, not added: zzz. Use codes like en or pt-BR.');
+    ).toHaveTextContent('Not language codes, not added: zz9. Use codes like en or pt-BR.');
     expect(editor).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -196,7 +197,9 @@ describe('AppSettingsPage preferred languages', () => {
     await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ preferredLanguages: ['ja'] }));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['ja'] } }),
+    );
   });
 
   it('saves a chip removed without focusing the field at once, since no blur follows', async () => {
@@ -207,7 +210,9 @@ describe('AppSettingsPage preferred languages', () => {
 
     expect(editor).not.toHaveFocus();
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ preferredLanguages: ['ja'] }));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['ja'] } }),
+    );
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
   });
 
@@ -237,7 +242,31 @@ describe('AppSettingsPage preferred languages', () => {
     fireEvent.compositionEnd(editor);
     await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ preferredLanguages: ['en', 'ja'] }),
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja'] } }),
+    );
+  });
+
+  it('switches the atomic value to all languages and back to a list', async () => {
+    const user = userEvent.setup();
+    const { onChange, onInteractionEnd, rerender } = renderPage();
+
+    await user.click(screen.getByRole('combobox', { name: 'Content language scope' }));
+    await user.click(await screen.findByRole('option', { name: 'All languages' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ contentLanguages: { kind: 'all' } }),
+    );
+    expect(onInteractionEnd).toHaveBeenCalledTimes(1);
+
+    rerender({ ...getDefaultAppSettings(), contentLanguages: { kind: 'all' } });
+    expect(screen.queryByRole('textbox', { name: 'Content languages' })).not.toBeInTheDocument();
+
+    onChange.mockClear();
+    await user.click(screen.getByRole('combobox', { name: 'Content language scope' }));
+    await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en'] } }),
     );
   });
 

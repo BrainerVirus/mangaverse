@@ -7,7 +7,15 @@
  * this filter. Settings that describe the machine (cache budget, memory profile, DNS
  * resolver) are device-only; presentation preferences a reader expects to follow them to
  * another device are shareable.
+ *
+ * Two rules keep the content-language choice honest:
+ * - `contentLanguages` is one atomic shareable value (proposal §5), not a kind field plus
+ *   a list that could arrive in a different order and restore a partial state.
+ * - The legacy `preferredLanguages` array is read-compat only and stays on the device, so
+ *   an older build cannot push a competing list over the atomic value.
  */
+
+import { parseContentSelection, parseProviderContentSelection } from '../content-selection.js';
 
 export type SettingSyncPolicy = 'share' | 'device';
 
@@ -15,7 +23,8 @@ export type SettingSyncPolicy = 'share' | 'device';
 const APP_SETTING_POLICY: Readonly<Record<string, SettingSyncPolicy>> = {
   explicitContent: 'share',
   showProviderErrors: 'share',
-  preferredLanguages: 'share',
+  contentLanguages: 'share',
+  preferredLanguages: 'device',
   reduceMotion: 'share',
   reduceTransparency: 'share',
   locale: 'share',
@@ -31,15 +40,62 @@ export function appSettingSyncPolicy(key: string): SettingSyncPolicy {
 }
 
 /**
- * provider_settings keys are provider-defined and have no schema marking yet, so every
- * key stays device-only (the safe default). A provider that later declares shareable
- * keys adds them here.
+ * Provider settings keys the host owns and shares, for every provider. A provider
+ * manifest can never declare a shareable key: only this list decides, and its values
+ * are validated on pull. Content selection is the one provider preference a reader
+ * expects to follow them to another device (proposal §5, §S16); enablement, health,
+ * credentials and rate limits stay local.
  */
-const PROVIDER_SETTING_POLICY: Readonly<
-  Record<string, Readonly<Record<string, SettingSyncPolicy>>>
-> = {};
+const PROVIDER_SETTING_POLICY: Readonly<Record<string, SettingSyncPolicy>> = {
+  contentSelection: 'share',
+};
 
-/** Unmarked provider keys stay on the device. */
-export function providerSettingSyncPolicy(providerId: string, key: string): SettingSyncPolicy {
-  return PROVIDER_SETTING_POLICY[providerId]?.[key] ?? 'device';
+/** Unmarked provider keys stay on the device, whatever the manifest declares. */
+export function providerSettingSyncPolicy(_providerId: string, key: string): SettingSyncPolicy {
+  return PROVIDER_SETTING_POLICY[key] ?? 'device';
+}
+
+/**
+ * A rejected field is recorded as seen: setting fields have no pending queue (unlike
+ * records), so leaving the state unrecorded would silently drop the value anyway and
+ * lose the HLC comparison a later local edit needs.
+ */
+export type SettingFieldValueCheck =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false };
+
+const ACCEPT_AS_IS = (value: unknown): SettingFieldValueCheck => ({ ok: true, value });
+
+/**
+ * Validates one pulled app setting field before it is merged into the blob.
+ *
+ * The blob is written whole, so an invalid structured value would discard every
+ * unrelated setting on the next read. A device-only or unmarked key is never applied
+ * (deny by default, matching upload), and the retired legacy array is acknowledged and
+ * ignored so it cannot compete with the atomic value. The atomic content selection is
+ * parsed and re-serialized (canonical tags, deduplicated, bounded); other shareable
+ * keys keep their historical passthrough behavior.
+ */
+export function checkPulledAppSettingField(key: string, value: unknown): SettingFieldValueCheck {
+  if (appSettingSyncPolicy(key) !== 'share') return { ok: false };
+  if (key !== 'contentLanguages') return { ok: true, value };
+  const selection = parseContentSelection(value);
+  return selection === undefined ? { ok: false } : { ok: true, value: selection };
+}
+
+/**
+ * Validates one pulled provider setting field. The policy gate already limits this to
+ * host-owned keys; the value must still parse as inherit/only/all before it reaches the
+ * provider settings record. An unshared key (including a manifest-declared one) is
+ * acknowledged and dropped, so an older client's row cannot replay on every pull.
+ */
+export function checkPulledProviderSettingField(
+  providerId: string,
+  key: string,
+  value: unknown,
+): SettingFieldValueCheck {
+  if (providerSettingSyncPolicy(providerId, key) !== 'share') return { ok: false };
+  if (key !== 'contentSelection') return ACCEPT_AS_IS(value);
+  const selection = parseProviderContentSelection(value);
+  return selection === undefined ? { ok: false } : { ok: true, value: selection };
 }

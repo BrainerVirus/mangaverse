@@ -1024,7 +1024,7 @@ describe('app settings backup', () => {
       explicitContent: true,
       reduceMotion: true,
       reduceTransparency: true,
-      preferredLanguages: ['en', 'ja'],
+      contentLanguages: { kind: 'only' as const, tags: ['en', 'ja'] },
       lowMemoryMode: true,
       imageCacheLimitBytes: 1_048_576_000,
       locale: 'ja',
@@ -1038,11 +1038,15 @@ describe('app settings backup', () => {
     expect(doc.appSettings).toEqual(saved);
     expect(validateBackupDocument(doc).ok).toBe(true);
 
-    await upsertAppSettings(db, { ...saved, explicitContent: false, preferredLanguages: ['en'] });
+    await upsertAppSettings(db, {
+      ...saved,
+      explicitContent: false,
+      contentLanguages: { kind: 'only', tags: ['en'] },
+    });
     expect(await getAppSettings(db)).toEqual({
       ...saved,
       explicitContent: false,
-      preferredLanguages: ['en'],
+      contentLanguages: { kind: 'only', tags: ['en'] },
     });
 
     const restored = await applyBackupRestore(db, doc);
@@ -1052,7 +1056,11 @@ describe('app settings backup', () => {
 
   it('leaves local app settings untouched when a v2 backup has none', async () => {
     const { db } = await createSqlJsHarness();
-    const local = { ...getDefaultAppSettings(), explicitContent: true, preferredLanguages: ['ja'] };
+    const local = {
+      ...getDefaultAppSettings(),
+      explicitContent: true,
+      contentLanguages: { kind: 'all' as const },
+    };
     await upsertAppSettings(db, local);
 
     const legacy = {

@@ -367,11 +367,57 @@ Recorded in the Workit ledger with `workit ledger list --type decision`, and in 
   validates and executes, and the digest still hashes only the recipe document. Golden fixtures pin
   `comick`/`html-fixture`/`mangaupdates` digests; the `mangadex` example's digest was re-pinned because
   that document now maps `language` and `releaseId`.
-- **Deferred.** The atomic content selection (`inherit`/`only`/`all`), provider overrides, settings and
-  sync policies (stage 2, §5); `ProviderDetails` original/available/translated languages, `{language}`
-  request parameters, v2 grammar and paged feeds (S9); the language-aware chapter UI, grouping alternate
-  releases and the window collection cursor (S12); typed backup language fields (S11); sync apply
-  matching by release when a source's raw id diverges (S16).
+- **Deferred.** The atomic content selection and settings landed in stage 2 (next section);
+  `ProviderDetails` original/available/translated languages, `{language}` request parameters, v2 grammar
+  and paged feeds (S9); the language-aware chapter UI, grouping alternate releases and the window
+  collection cursor (S12); typed backup language fields and the v5 codec (S11); sync apply matching by
+  release when a source's raw id diverges (S16).
+
+## Content selection and language settings (S8, stage 2)
+
+- **One atomic choice.** `@app/shared` `content-selection.ts` defines `ContentSelection = all | only <ordered
+  tags>` and `ProviderContentSelection = inherit | ContentSelection`. `all` is a discriminant, never an empty
+  list, an invented BCP-47 tag or `undefined`; `und` stays unknown. Parsing is total and returns `undefined`
+  for malformed input, and the app setting and provider setting are each one JSON value — one app-settings
+  field and one provider field — so no write or sync can leave a half-changed selection. A provider override
+  stores `inherit`, not a copy of the app list.
+- **Resolution.** `resolveContentSelection({ app, override, declaredLanguages })` collapses `inherit`, picks
+  the provider override over the app choice, intersects an explicit list with declared source languages
+  (symmetric base-tag overlap, so `pt` covers `pt-BR`), and returns a typed `noMatch` with the available
+  choices when an explicit list has no overlap. It returns `languages: undefined` for `all`. A temporary search
+  filter stays outside this function and applies on top of the result; it never writes back.
+- **Settings shape.** `AppSettings.contentLanguages` replaces `preferredLanguages`; the default is the existing
+  English `only` list. Reads adapt a stored legacy array to the `only` selection it meant (canonicalized,
+  deduplicated, order kept) and the atomic value always wins when both exist. Writes store the new field plus
+  a legacy array projection only while it is lossless (an explicit list whose tags are legal old codes); `all`
+  and tags such as `es-419` are omitted rather than flattened. Old clients can still read a lossless row;
+  a row with `all` is rejected by an old validator, which is a read failure, not silent data loss. No SQL
+  migration: the setting lives in the `app_settings` JSON blob, so the row is rewritten on the next save.
+- **Provider key.** `ProviderSettingsValues.contentSelection` (`inherit | all | only`) replaces the provider
+  `preferredLanguages` key. Records written before this stage are read as the `only` list they meant and
+  rewritten in the new shape on the next save, with the same lossless legacy projection. MangaDex reads
+  `contentSelection`: `only` filters collections and the chapter feed, `all` omits the language parameter for
+  the documented full feed, and an absent/inheriting value keeps the historical English feed until S12 wires
+  the app choice into provider calls.
+- **Sync policy.** `app_settings.contentLanguages` is share-eligible; the legacy `preferredLanguages` is
+  device-only. On the provider side only the host-owned `contentSelection` key is shareable (for every
+  provider); a manifest cannot declare one. Pulled app and provider fields are validated before merge: the
+  selection parses and is re-canonicalized, a retired/unshared key is acknowledged and dropped, and a value
+  this build cannot read is held for a newer client. Writes enqueue exactly one field row carrying the whole
+  value. Existing S4/S5 custody rules are untouched — no credentials, tokens, health or enablement enter the
+  new records, and no new wire collection or hosted migration was added.
+- **Consumers.** `listChapterWindow` matches each language filter tag like `contentLanguageMatches` (base tag
+  covers script/region variants, specific tag only itself, `und` only itself), and
+  `createChapterWindowCollection` accepts the resolved `languages` so the per-surface move in S12 can pass the
+  effective choice. The app settings page and onboarding edit the atomic choice (scope select plus the
+  existing chip editor), and the provider settings form edits inherit/only/all with the same rows and save
+  status patterns. W3.5's search language combobox remains a temporary filter; it is not persisted and does
+  not mutate either stored value.
+- **Left for later stages.** Per-operation recipe language modes, `{language}` parameters, v2 grammar and
+  paged results (S9); the app-level resolution injected into provider calls, language-aware chapter grouping
+  and the real chapter list binding (S12); backup v5 language fields and atomic choice (S11, which also makes
+  new-shape files readable by the prior release); sync apply matching by release where a source's raw id
+  diverges (S16).
 
 ## Waiting on the owner
 

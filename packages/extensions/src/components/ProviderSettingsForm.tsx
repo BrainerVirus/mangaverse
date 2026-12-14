@@ -139,16 +139,60 @@ function TextListField({
   );
 }
 
-function LanguagesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+type ContentSelectionMode = ProviderSettingsDraft['contentSelection'];
+
+function isContentSelectionMode(value: string): value is ContentSelectionMode {
+  return value === 'inherit' || value === 'only' || value === 'all';
+}
+
+function LanguagesField({
+  mode,
+  languages,
+  onChange,
+}: {
+  mode: ContentSelectionMode;
+  languages: string;
+  onChange: (
+    patch: Partial<Pick<ProviderSettingsDraft, 'contentSelection' | 'contentLanguages'>>,
+  ) => void;
+}) {
   return (
-    <TextListField
-      id="provider-preferred-languages"
-      label="Preferred languages"
-      description="Comma-separated language codes for chapters and translations. Empty uses the provider default."
-      placeholder="en, ja"
-      value={value}
-      onChange={onChange}
-    />
+    <div className="grid gap-3">
+      <div className="grid gap-2">
+        <Label htmlFor="provider-content-selection">Content languages</Label>
+        <p className="text-sm text-muted-foreground">
+          Inherit follows the app setting. A list requests only those translations; all accepts
+          every translation the provider publishes.
+        </p>
+        <Select
+          value={mode}
+          onValueChange={(value) => {
+            if (isContentSelectionMode(value)) onChange({ contentSelection: value });
+          }}
+        >
+          <SelectTrigger id="provider-content-selection" aria-label="Content languages">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="inherit">Use app setting</SelectItem>
+              <SelectItem value="only">Selected languages</SelectItem>
+              <SelectItem value="all">All languages</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
+      {mode === 'only' ? (
+        <TextListField
+          id="provider-preferred-languages"
+          label="Selected languages"
+          description="Comma-separated language codes for this provider's chapters and translations."
+          placeholder="en, ja"
+          value={languages}
+          onChange={(contentLanguages) => onChange({ contentLanguages })}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -255,8 +299,9 @@ function OptionalFields({
     <>
       {support.languages ? (
         <LanguagesField
-          value={draft.preferredLanguages}
-          onChange={(value) => update({ preferredLanguages: value })}
+          mode={draft.contentSelection}
+          languages={draft.contentLanguages}
+          onChange={update}
         />
       ) : null}
       {support.nsfw ? (

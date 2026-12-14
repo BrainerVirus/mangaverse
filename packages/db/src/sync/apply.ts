@@ -1,6 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import {
   categoryMembershipKey,
+  checkPulledAppSettingField,
+  checkPulledProviderSettingField,
   compareHlcOrder,
   keyParts,
   orderForApply,
@@ -989,6 +991,27 @@ export function applyPulledSettingField(
   ) {
     return;
   }
+  const check =
+    row.collection === 'app_settings'
+      ? checkPulledAppSettingField(row.field, row.value)
+      : checkPulledProviderSettingField(row.record_key, row.field, row.value);
+  if (!check.ok) {
+    // A rejected value (unshared key, retired legacy key or a shape this build cannot
+    // read) is recorded as seen and not merged: the blob is written whole, so one bad
+    // field would make every unrelated setting fall back to defaults on the next read.
+    markFieldApplied(
+      db,
+      session,
+      row.collection,
+      row.record_key,
+      row.field,
+      row.hlc,
+      row.device_id,
+      now,
+    );
+    return;
+  }
+  const value = check.value;
 
   withTransaction(db, (tx) => {
     if (row.collection === 'app_settings') {
@@ -1003,7 +1026,7 @@ export function applyPulledSettingField(
         existing?.valueJson !== null && typeof existing?.valueJson === 'object'
           ? (existing.valueJson as Record<string, unknown>)
           : { ...getDefaultAppSettings() };
-      const next = { ...base, [row.field]: row.value };
+      const next = { ...base, [row.field]: value };
       const updatedAt = new Date(now).toISOString();
       tx.insert(appSettings)
         .values({ key: record_key_or_global(row), valueJson: next, updatedAt })
@@ -1018,7 +1041,7 @@ export function applyPulledSettingField(
         .from(providerSettings)
         .where(eq(providerSettings.providerId, row.record_key))
         .get();
-      const next = { ...(existing?.settingsJson ?? {}), [row.field]: row.value };
+      const next = { ...(existing?.settingsJson ?? {}), [row.field]: value };
       const updatedAt = new Date(now).toISOString();
       tx.insert(providerSettings)
         .values({

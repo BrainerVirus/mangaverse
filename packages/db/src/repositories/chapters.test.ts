@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toChapterId, toChapterPageId, toProviderId } from '@app/shared';
+import { resolveContentSelection, toChapterId, toChapterPageId, toProviderId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
   getChapter,
@@ -450,6 +450,67 @@ describe('chapter release identity', () => {
     }
     const rows = await listChapterWindow(db, { mangaId, limit: 10, languages: ['en'] });
     expect(new Set(rows.map((row) => row.releaseId))).toEqual(new Set(['rel-a', 'rel-b', 'rel-c']));
+    raw.close();
+  });
+
+  it('Given an effective selection, When windowing, Then a base tag covers its variants and und stays separate', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    for (const [releaseId, language] of [
+      ['rel-pt', 'pt'],
+      ['rel-ptbr', 'pt-BR'],
+      ['rel-ptpt', 'pt-PT'],
+      ['rel-unknown', 'und'],
+      ['rel-en', 'en'],
+    ] as const) {
+      await upsertChapterMetadata(db, {
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-identity',
+        providerChapterId: releaseId,
+        releaseId,
+        language,
+        title: releaseId,
+        index: 1,
+      });
+    }
+
+    const resolved = resolveContentSelection({
+      app: { kind: 'only', tags: ['pt'] },
+      declaredLanguages: ['pt', 'pt-BR', 'und'],
+    });
+    const window = await listChapterWindow(db, {
+      mangaId,
+      limit: 10,
+      ...(resolved.languages === undefined ? {} : { languages: resolved.languages }),
+    });
+    expect(new Set(window.map((row) => row.releaseId))).toEqual(
+      new Set(['rel-pt', 'rel-ptbr', 'rel-ptpt']),
+    );
+
+    // A specific tag is narrower than the source it came from.
+    const specific = await listChapterWindow(db, { mangaId, limit: 10, languages: ['pt-BR'] });
+    expect(specific.map((row) => row.releaseId)).toEqual(['rel-ptbr']);
+
+    // Unknown is a real language, not a wildcard.
+    const unknown = await listChapterWindow(db, { mangaId, limit: 10, languages: ['und'] });
+    expect(unknown.map((row) => row.releaseId)).toEqual(['rel-unknown']);
+
+    // "all" carries no filter at all, and a typed no-match returns nothing.
+    const all = resolveContentSelection({ app: { kind: 'all' } });
+    expect(all.languages).toBeUndefined();
+    expect(await listChapterWindow(db, { mangaId, limit: 10 })).toHaveLength(5);
+    const noMatch = resolveContentSelection({
+      app: { kind: 'only', tags: ['ko'] },
+      declaredLanguages: ['pt', 'en'],
+    });
+    expect(noMatch.noMatch).toBe(true);
+    expect(
+      await listChapterWindow(db, {
+        mangaId,
+        limit: 10,
+        ...(noMatch.languages === undefined ? {} : { languages: noMatch.languages }),
+      }),
+    ).toEqual([]);
     raw.close();
   });
 });

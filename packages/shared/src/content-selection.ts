@@ -1,0 +1,218 @@
+/**
+ * The atomic content-language choice (proposal §5): one value, never a list
+ * plus flags that can disagree mid-write.
+ *
+ * An app choice is `only <languages>` or `all`. A provider override adds
+ * `inherit`, which follows the app choice; it is never stored as a copy of it,
+ * so changing the app choice still reaches an inheriting provider. `all` is a
+ * discriminant, never an empty list, a missing value or an invented BCP-47 tag:
+ * `und` stays the explicit unknown-language sentinel and is not "all".
+ *
+ * Every parse is total: malformed input returns `undefined` and the caller
+ * chooses the fallback, mirroring the language-tag codec.
+ *
+ * The legacy reads below exist only for data written before this shape. They
+ * are read adapters: the app writes the new field and keeps a legacy array
+ * projection only while that projection is lossless for an older client.
+ */
+
+import { z } from 'zod';
+
+import { contentLanguageMatches, normalizeContentLanguages } from './language-tags.js';
+
+/** Only these content languages, in the user's priority order. */
+export interface ContentSelectionOnly {
+  readonly kind: 'only';
+  readonly tags: readonly string[];
+}
+
+/** Every verified translation, including ones a source adds later. */
+export interface ContentSelectionAll {
+  readonly kind: 'all';
+}
+
+export type ContentSelection = ContentSelectionOnly | ContentSelectionAll;
+
+/** A provider override follows the app choice instead of pinning its own list. */
+export interface ContentSelectionInherit {
+  readonly kind: 'inherit';
+}
+
+export type ProviderContentSelection = ContentSelectionInherit | ContentSelection;
+
+export const ALL_CONTENT_LANGUAGES: ContentSelectionAll = { kind: 'all' };
+
+export const INHERIT_CONTENT_SELECTION: ContentSelectionInherit = { kind: 'inherit' };
+
+const CONTENT_SELECTION_MESSAGE =
+  'Content selection must be all languages or a non-empty list of language codes.';
+const PROVIDER_CONTENT_SELECTION_MESSAGE =
+  'Provider content selection must inherit, be all languages, or be a non-empty list of language codes.';
+
+/** `only <languages>` from an ordered list, or `undefined` when the list has no usable tag. */
+export function onlyContentLanguages(raw: readonly unknown[]): ContentSelectionOnly | undefined {
+  const tags = normalizeContentLanguages(raw);
+  return tags.length === 0 ? undefined : { kind: 'only', tags };
+}
+
+/**
+ * Parses the stored app value. An explicit `all` wins; `only` canonicalizes,
+ * deduplicates, bounds and requires at least one tag.
+ */
+export function parseContentSelection(raw: unknown): ContentSelection | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const record = raw as { readonly kind?: unknown; readonly tags?: unknown };
+  if (record.kind === 'all') return ALL_CONTENT_LANGUAGES;
+  if (record.kind !== 'only' || !Array.isArray(record.tags)) return undefined;
+  return onlyContentLanguages(record.tags);
+}
+
+/** Parses a stored provider override, where `inherit` is the "no override" value. */
+export function parseProviderContentSelection(raw: unknown): ProviderContentSelection | undefined {
+  if (typeof raw === 'object' && raw !== null && (raw as { kind?: unknown }).kind === 'inherit') {
+    return INHERIT_CONTENT_SELECTION;
+  }
+  return parseContentSelection(raw);
+}
+
+/** The SQL/window filter for a selection: `undefined` means every language. */
+export function contentSelectionLanguages(
+  selection: ContentSelection,
+): readonly string[] | undefined {
+  return selection.kind === 'all' ? undefined : selection.tags;
+}
+
+const LEGACY_LANGUAGE_LIST_PATTERN = /^[a-z]{2}(?:-[A-Z]{2})?$/;
+
+/**
+ * A pre-S8 `preferredLanguages` array as the selection it really meant. Both
+ * the app blob and a provider record used the same array shape. An empty or
+ * wholly malformed list is absent, not "all".
+ */
+export function legacyContentSelection(raw: unknown): ContentSelection | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return onlyContentLanguages(raw);
+}
+
+/**
+ * The legacy array projection of a selection, present only when it is lossless:
+ * an explicit `only` list whose every canonical tag is also a legal legacy code.
+ * `all` has no lossless array form (an empty or English list would lie).
+ */
+export function legacyLanguageProjection(
+  selection: ContentSelection,
+): readonly string[] | undefined {
+  if (selection.kind === 'all') return undefined;
+  if (selection.tags.length === 0) return undefined;
+  return selection.tags.every((tag) => LEGACY_LANGUAGE_LIST_PATTERN.test(tag))
+    ? [...selection.tags]
+    : undefined;
+}
+
+export interface ContentSelectionResolutionInput {
+  /** The app-wide choice (`app_settings.contentLanguages`). */
+  readonly app: ContentSelection;
+  /** A provider's stored override, if any. Absent means inherit. */
+  readonly override?: ProviderContentSelection | undefined;
+  /** Languages the provider/manifest declares; empty means "unknown, do not narrow". */
+  readonly declaredLanguages?: readonly string[] | undefined;
+}
+
+export interface ContentSelectionResolution {
+  /** The winning selection with `inherit` already collapsed. */
+  readonly selection: ContentSelection;
+  /** Where the winning value came from, for settings copy and diagnostics. */
+  readonly source: 'app' | 'provider';
+  /**
+   * The effective filter: `undefined` means every language (`all`), an empty
+   * list means the explicit choice has no overlap with the source.
+   */
+  readonly languages: readonly string[] | undefined;
+  /** True only for `only` with a known declared set and no overlap at all. */
+  readonly noMatch: boolean;
+  /** The normalized declared options, for a no-match message. */
+  readonly available: readonly string[];
+}
+
+function declaredLanguageMatches(declared: string, requested: string): boolean {
+  // Symmetric base-language overlap: a source declaring `pt` covers `pt-BR`, and
+  // a user asking for `pt-BR` still sees a source that only declares `pt`.
+  return contentLanguageMatches(declared, requested) || contentLanguageMatches(requested, declared);
+}
+
+/**
+ * One resolution used by every consumer (proposal §5 precedence): a provider's
+ * explicit override wins, otherwise the app choice. The temporary search filter
+ * is applied by the search surface on top of this result, never inside it.
+ */
+export function resolveContentSelection(
+  input: ContentSelectionResolutionInput,
+): ContentSelectionResolution {
+  const providerChoice =
+    input.override !== undefined && input.override.kind !== 'inherit' ? input.override : undefined;
+  const selection = providerChoice ?? input.app;
+  const available = normalizeContentLanguages(input.declaredLanguages ?? []);
+  if (selection.kind === 'all') {
+    return {
+      selection,
+      source: providerChoice === undefined ? 'app' : 'provider',
+      languages: undefined,
+      noMatch: false,
+      available,
+    };
+  }
+  const source = providerChoice === undefined ? 'app' : 'provider';
+  if (available.length === 0) {
+    return { selection, source, languages: selection.tags, noMatch: false, available };
+  }
+  const languages = selection.tags.filter((tag) =>
+    available.some((declared) => declaredLanguageMatches(declared, tag)),
+  );
+  if (languages.length === 0) {
+    return { selection, source, languages: [], noMatch: true, available };
+  }
+  return { selection, source, languages, noMatch: false, available };
+}
+
+/**
+ * Whether a stored chapter language is reachable by a resolved filter. Mirrors
+ * `contentLanguageMatches`: a base tag covers its script/region variants, a
+ * specific tag covers only itself, and `und` matches only `und`.
+ */
+export function chapterLanguageAllowed(
+  languages: readonly string[] | undefined,
+  chapterLanguage: string,
+): boolean {
+  if (languages === undefined) return true;
+  return languages.some((tag) => contentLanguageMatches(tag, chapterLanguage));
+}
+
+/** Structural equality for a selection or override (order included). */
+export function contentSelectionsEqual(
+  a: ContentSelection | ProviderContentSelection,
+  b: ContentSelection | ProviderContentSelection,
+): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind !== 'only' || b.kind !== 'only') return true;
+  return a.tags.length === b.tags.length && a.tags.every((tag, index) => tag === b.tags[index]);
+}
+
+/** The app setting: `{kind:'all'}` or `{kind:'only',tags:[...]}`. */
+export const contentSelectionSchema = z.unknown().transform((value, context) => {
+  const parsed = parseContentSelection(value);
+  if (parsed === undefined) {
+    context.addIssue({ code: 'custom', message: CONTENT_SELECTION_MESSAGE });
+    return z.NEVER;
+  }
+  return parsed;
+});
+
+/** The provider setting: `inherit`, `all` or `only <languages>`. */
+export const providerContentSelectionSchema = z.unknown().transform((value, context) => {
+  const parsed = parseProviderContentSelection(value);
+  if (parsed === undefined) {
+    context.addIssue({ code: 'custom', message: PROVIDER_CONTENT_SELECTION_MESSAGE });
+    return z.NEVER;
+  }
+  return parsed;
+});
