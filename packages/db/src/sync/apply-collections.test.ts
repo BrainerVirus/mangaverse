@@ -469,6 +469,34 @@ describe('apply library category memberships', () => {
 });
 
 describe('apply provider setting fields', () => {
+  const providerField = (
+    value: unknown,
+    ms: number,
+    field = 'contentSelection',
+    recordKey = 'mangadex',
+  ): SyncSettingFieldRow =>
+    ({
+      collection: 'provider_settings',
+      record_key: recordKey,
+      field,
+      hlc: encodeHlc(ms, 0),
+      device_id: 'dev-x',
+      value,
+      updated_at: new Date(ms).toISOString(),
+      server_seq: 1,
+    }) as SyncSettingFieldRow;
+
+  function storedSettings(harness: Awaited<ReturnType<typeof createSqlJsHarness>>, id: string) {
+    return JSON.parse(
+      String(
+        rows(
+          harness,
+          `SELECT settings_json FROM provider_settings WHERE provider_id = '${id}'`,
+        )[0]![0],
+      ),
+    );
+  }
+
   it('merges a pulled field into the stored settings and ignores a stale one', async () => {
     const harness = await createSqlJsHarness();
     const session = sessionOf(harness);
@@ -477,45 +505,32 @@ describe('apply provider setting fields', () => {
       label: 'My MangaDex',
       settings: { existing: 1 },
     });
-    const field = (value: string, ms: number): SyncSettingFieldRow =>
-      ({
-        collection: 'provider_settings',
-        record_key: 'mangadex',
-        field: 'language',
-        hlc: encodeHlc(ms, 0),
-        device_id: 'dev-x',
-        value,
-        updated_at: new Date(ms).toISOString(),
-        server_seq: 1,
-      }) as SyncSettingFieldRow;
 
-    applyPulledSettingField(harness.db, session, field('en', 9_100_000), NOW);
+    applyPulledSettingField(
+      harness.db,
+      session,
+      providerField({ kind: 'only', tags: ['EN', 'ja'] }, 9_100_000),
+      NOW,
+    );
     expect(
       rows(harness, "SELECT label FROM provider_settings WHERE provider_id = 'mangadex'"),
     ).toEqual([['My MangaDex']]);
-    expect(
-      JSON.parse(
-        String(
-          rows(
-            harness,
-            "SELECT settings_json FROM provider_settings WHERE provider_id = 'mangadex'",
-          )[0]![0],
-        ),
-      ),
-    ).toEqual({ existing: 1, language: 'en' });
+    expect(storedSettings(harness, 'mangadex')).toEqual({
+      existing: 1,
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
+    });
 
     // A stale field loses against the recorded setting state and changes nothing.
-    applyPulledSettingField(harness.db, session, field('fr', 9_000_000), NOW);
-    expect(
-      JSON.parse(
-        String(
-          rows(
-            harness,
-            "SELECT settings_json FROM provider_settings WHERE provider_id = 'mangadex'",
-          )[0]![0],
-        ),
-      ),
-    ).toEqual({ existing: 1, language: 'en' });
+    applyPulledSettingField(
+      harness.db,
+      session,
+      providerField({ kind: 'only', tags: ['fr'] }, 9_000_000),
+      NOW,
+    );
+    expect(storedSettings(harness, 'mangadex')).toEqual({
+      existing: 1,
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
+    });
   });
 
   it('creates the provider row when a field arrives before local settings', async () => {
@@ -524,28 +539,54 @@ describe('apply provider setting fields', () => {
     applyPulledSettingField(
       harness.db,
       session,
-      {
-        collection: 'provider_settings',
-        record_key: 'new-provider',
-        field: 'language',
-        hlc: encodeHlc(9_100_000, 0),
-        device_id: 'dev-x',
-        value: 'de',
-        updated_at: new Date(9_100_000).toISOString(),
-        server_seq: 1,
-      } as SyncSettingFieldRow,
+      providerField({ kind: 'inherit' }, 9_100_000, 'contentSelection', 'new-provider'),
+      NOW,
+    );
+    expect(storedSettings(harness, 'new-provider')).toEqual({
+      contentSelection: { kind: 'inherit' },
+    });
+  });
+
+  it('drops a manifest-declared or legacy key but acknowledges it once', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    applyPulledSettingField(
+      harness.db,
+      session,
+      providerField(['en'], 9_100_000, 'preferredLanguages'),
       NOW,
     );
     expect(
-      JSON.parse(
-        String(
-          rows(
-            harness,
-            "SELECT settings_json FROM provider_settings WHERE provider_id = 'new-provider'",
-          )[0]![0],
-        ),
+      rows(harness, "SELECT COUNT(*) FROM provider_settings WHERE provider_id = 'mangadex'"),
+    ).toEqual([[0]]);
+    // Acknowledged: the row is not replayed on a later pull.
+    applyPulledSettingField(
+      harness.db,
+      session,
+      providerField(['en'], 9_000_000, 'preferredLanguages'),
+      NOW,
+    );
+    expect(
+      rows(
+        harness,
+        "SELECT field FROM sync_setting_state WHERE collection = 'provider_settings' AND record_key = 'mangadex'",
       ),
-    ).toEqual({ language: 'de' });
+    ).toEqual([['preferredLanguages']]);
+  });
+
+  it('records but never merges a selection shape this build cannot read', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    applyPulledSettingField(
+      harness.db,
+      session,
+      providerField({ kind: 'bounded', tags: ['en'] }, 9_100_000),
+      NOW,
+    );
+    expect(
+      rows(harness, "SELECT COUNT(*) FROM provider_settings WHERE provider_id = 'mangadex'"),
+    ).toEqual([[0]]);
+    expect(rows(harness, 'SELECT COUNT(*) FROM sync_setting_state')).toEqual([[1]]);
   });
 });
 
@@ -781,5 +822,80 @@ describe('apply deletes per collection', () => {
       ),
     ).toBe(true);
     expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(1);
+  });
+});
+
+describe('apply app setting fields', () => {
+  const appField = (field: string, value: unknown, ms: number): SyncSettingFieldRow =>
+    ({
+      collection: 'app_settings',
+      record_key: '',
+      field,
+      hlc: encodeHlc(ms, 0),
+      device_id: 'dev-x',
+      value,
+      updated_at: new Date(ms).toISOString(),
+      server_seq: 1,
+    }) as SyncSettingFieldRow;
+
+  function storedAppSettings(harness: Awaited<ReturnType<typeof createSqlJsHarness>>) {
+    const value = rows(harness, "SELECT value_json FROM app_settings WHERE key = 'global'")[0]?.[0];
+    return value === undefined ? undefined : JSON.parse(String(value));
+  }
+
+  it('merges the whole atomic content selection as one field', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('contentLanguages', { kind: 'only', tags: ['JA', 'en', 'ja'] }, 9_100_000),
+      NOW,
+    );
+
+    expect(storedAppSettings(harness)?.contentLanguages).toEqual({
+      kind: 'only',
+      tags: ['ja', 'en'],
+    });
+    // Only the selection field was written; the rest of the blob is defaults.
+    expect(storedAppSettings(harness)?.preferredLanguages).toBeUndefined();
+  });
+
+  it('drops the retired legacy array and keeps the atomic value', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('contentLanguages', { kind: 'all' }, 9_100_000),
+      NOW,
+    );
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('preferredLanguages', ['en'], 9_200_000),
+      NOW,
+    );
+
+    expect(storedAppSettings(harness)?.contentLanguages).toEqual({ kind: 'all' });
+    expect(storedAppSettings(harness)?.preferredLanguages).toBeUndefined();
+  });
+
+  it('holds a malformed selection instead of writing a blob every read loses', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('contentLanguages', { kind: 'only', tags: [] }, 9_100_000),
+      NOW,
+    );
+
+    expect(storedAppSettings(harness)).toBeUndefined();
+    // Seen and recorded, so the field does not replay and the HLC stays comparable.
+    expect(rows(harness, 'SELECT COUNT(*) FROM sync_setting_state')).toEqual([[1]]);
   });
 });

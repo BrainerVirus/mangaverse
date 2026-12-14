@@ -158,6 +158,34 @@ describe('enqueueLocalSnapshot', () => {
     expect(db.select().from(syncOutbox).all()).toHaveLength(rows.length);
   });
 
+  it('expands the whole global settings blob into its shareable fields only', async () => {
+    const { db } = await seededHarness();
+    const session = { accountId: ACCOUNT, deviceId: DEVICE, expectedGeneration: 0 };
+    setSyncSession(db, session);
+    db.insert(appSettings)
+      .values({
+        key: 'global',
+        valueJson: {
+          contentLanguages: { kind: 'all' },
+          preferredLanguages: ['en'],
+          locale: 'pt-BR',
+          imageCacheLimitBytes: 1000,
+          lowMemoryMode: true,
+        },
+      })
+      .run();
+
+    enqueueLocalSnapshot(db, session);
+
+    const fields = db
+      .select()
+      .from(syncOutbox)
+      .all()
+      .filter((row) => row.collection === 'app_settings')
+      .map((row) => row.field);
+    expect(new Set(fields)).toEqual(new Set(['explicitContent', 'contentLanguages', 'locale']));
+  });
+
   it('does not enqueue device-only app settings', async () => {
     const { db } = await seededHarness();
     const session = { accountId: ACCOUNT, deviceId: DEVICE, expectedGeneration: 0 };

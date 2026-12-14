@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { getDefaultReaderSettings } from '@app/shared';
+import { getDefaultAppSettings, getDefaultReaderSettings } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
-import { readerPreferences } from '../schema.js';
+import { appSettings, readerPreferences } from '../schema.js';
 import {
   changeReaderSettings,
   deleteAppSetting,
+  getAppSettings,
   getAppSetting,
   getProviderSettingsRecord,
   getReaderSettings,
@@ -13,6 +14,7 @@ import {
   getTitleReaderSettingsLayers,
   resetTitleReaderSettings,
   upsertAppSetting,
+  upsertAppSettings,
   upsertProviderSettingsRecord,
   upsertReaderSettings,
   upsertTitleReaderSettings,
@@ -182,7 +184,7 @@ describe('provider settings records', () => {
     });
   });
 
-  it('never enqueues provider settings for sync: every key is device-only today', async () => {
+  it('enqueues only the host-owned content selection, never a legacy or arbitrary key', async () => {
     const harness = await createSqlJsHarness();
     setSyncSession(harness.db, {
       accountId: '11111111-1111-4111-8111-111111111111',
@@ -191,18 +193,110 @@ describe('provider settings records', () => {
     });
     await upsertProviderSettingsRecord(harness.db, {
       providerId: 'mangadex',
-      settings: { token: 'secret', language: 'en' },
+      settings: { token: 'secret', preferredLanguages: ['en'] },
     });
     await upsertProviderSettingsRecord(harness.db, {
       providerId: 'mangadex',
-      settings: { token: 'rotated', language: 'fr' },
+      settings: {
+        token: 'rotated',
+        preferredLanguages: ['en'],
+        contentSelection: { kind: 'only', tags: ['ja'] },
+      },
     });
-    const rows =
-      harness.raw.exec("SELECT COUNT(*) FROM sync_outbox WHERE collection = 'provider_settings'")[0]
-        ?.values[0]?.[0] ?? 0;
-    expect(Number(rows)).toBe(0);
+    const rows = harness.raw.exec(
+      "SELECT field, payload_json FROM sync_outbox WHERE collection = 'provider_settings'",
+    )[0]?.values;
+    // One field, carrying the whole atomic value; nothing device-local travels.
+    expect(rows?.map((row) => row[0])).toEqual(['contentSelection']);
+    expect(JSON.parse(String(rows?.[0]?.[1]))).toEqual({
+      value: { kind: 'only', tags: ['ja'] },
+    });
     expect(await getProviderSettingsRecord(harness.db, 'mangadex')).toEqual({
-      settings: { token: 'rotated', language: 'fr' },
+      settings: {
+        token: 'rotated',
+        preferredLanguages: ['en'],
+        contentSelection: { kind: 'only', tags: ['ja'] },
+      },
+    });
+  });
+});
+
+describe('app settings as one atomic content selection', () => {
+  const session = {
+    accountId: '11111111-1111-4111-8111-111111111111',
+    deviceId: 'dev-a',
+    expectedGeneration: 0,
+  } as const;
+
+  function storedBlob(harness: Awaited<ReturnType<typeof createSqlJsHarness>>) {
+    return harness.raw.exec("SELECT value_json FROM app_settings WHERE key = 'global'")[0]
+      ?.values[0]?.[0];
+  }
+
+  it('stores the new field and a lossless legacy projection without syncing the legacy key', async () => {
+    const harness = await createSqlJsHarness();
+    setSyncSession(harness.db, session);
+    // A first save of the defaults establishes the baseline for the diff.
+    await upsertAppSettings(harness.db, getDefaultAppSettings());
+    harness.raw.run('DELETE FROM sync_outbox');
+
+    await upsertAppSettings(harness.db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
+    });
+
+    expect(JSON.parse(String(storedBlob(harness)))).toMatchObject({
+      contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
+      preferredLanguages: ['en', 'ja'],
+    });
+    const outbox = harness.raw.exec(
+      "SELECT field FROM sync_outbox WHERE collection = 'app_settings'",
+    )[0]?.values;
+    expect(outbox?.map((row) => row[0])).toEqual(['contentLanguages']);
+  });
+
+  it('round-trips an all selection with no misleading legacy array', async () => {
+    const harness = await createSqlJsHarness();
+    setSyncSession(harness.db, session);
+
+    await upsertAppSettings(harness.db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'all' },
+    });
+
+    expect(JSON.parse(String(storedBlob(harness)))).toMatchObject({
+      contentLanguages: { kind: 'all' },
+    });
+    expect(JSON.parse(String(storedBlob(harness)))).not.toHaveProperty('preferredLanguages');
+    expect(await getAppSettings(harness.db)).toMatchObject({
+      contentLanguages: { kind: 'all' },
+    });
+  });
+
+  it('reads a legacy row without rewriting it and writes the new shape on the next save', async () => {
+    const harness = await createSqlJsHarness();
+    const legacy = {
+      ...getDefaultAppSettings(),
+      contentLanguages: undefined,
+      preferredLanguages: ['ja', 'en'],
+    };
+    await harness.db.insert(appSettings).values({
+      key: 'global',
+      valueJson: legacy,
+      updatedAt: now,
+    });
+
+    expect(await getAppSettings(harness.db)).toMatchObject({
+      contentLanguages: { kind: 'only', tags: ['ja', 'en'] },
+    });
+    // A read is not a write: a downgraded client can still read its own row.
+    expect(JSON.parse(String(storedBlob(harness)))).toMatchObject({
+      preferredLanguages: ['ja', 'en'],
+    });
+
+    await upsertAppSettings(harness.db, await getAppSettings(harness.db));
+    expect(JSON.parse(String(storedBlob(harness)))).toMatchObject({
+      contentLanguages: { kind: 'only', tags: ['ja', 'en'] },
     });
   });
 });

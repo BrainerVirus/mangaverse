@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import {
+  APP_SETTINGS_STORAGE_KEY,
   appSettingSyncPolicy,
   categoryMembershipKey,
   chapterReadStateKey,
@@ -71,12 +72,28 @@ export function totalLocalCounts(counts: SyncLocalCounts): number {
   );
 }
 
+/**
+ * Every shareable app setting field, from either shape a row can take: the whole
+ * `global` blob (what the settings page writes) or a single-key row. A blob is
+ * expanded into its fields so the first upload sends the same fields a live edit
+ * would enqueue, and a device-only key inside the blob still stays home.
+ */
 function shareableAppSettingRows(db: AppDrizzleDb): { key: string; value: unknown }[] {
-  return db
+  const out: { key: string; value: unknown }[] = [];
+  for (const row of db
     .select({ key: appSettings.key, value: appSettings.valueJson })
     .from(appSettings)
-    .all()
-    .filter((row) => appSettingSyncPolicy(row.key) === 'share');
+    .all()) {
+    if (row.key === APP_SETTINGS_STORAGE_KEY) {
+      if (typeof row.value !== 'object' || row.value === null || Array.isArray(row.value)) continue;
+      for (const [key, value] of Object.entries(row.value)) {
+        if (appSettingSyncPolicy(key) === 'share') out.push({ key, value });
+      }
+      continue;
+    }
+    if (appSettingSyncPolicy(row.key) === 'share') out.push({ key: row.key, value: row.value });
+  }
+  return out;
 }
 
 /** Read-only counts of the rows that Upload would enqueue, for the preview. */
