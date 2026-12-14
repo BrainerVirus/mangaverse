@@ -80,6 +80,9 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
 
+  // Duplicate review and provider mappings live on the Sources tab since the W3.2
+  // detail redesign (§3.5 tabs); the merge and split flows below run there.
+  await page.getByRole('tab', { name: 'Sources' }).click();
   const duplicates = page.getByRole('region', { name: 'Possible duplicates' });
   await expect(duplicates.getByRole('button', { name: 'Merge' })).toHaveCount(0);
   await duplicates.getByRole('button', { name: 'Possible duplicates' }).click();
@@ -119,6 +122,8 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
 
   await page.reload();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+  // The reload starts on the Chapters tab by default; reopen Sources to read the mappings.
+  await page.getByRole('tab', { name: 'Sources' }).click();
   await expect(page.getByRole('region', { name: 'Providers' }).locator('li')).toHaveCount(1);
 
   await page.goto('/library');
