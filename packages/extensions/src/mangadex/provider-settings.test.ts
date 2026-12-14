@@ -74,6 +74,84 @@ describe('MangaDex provider settings', () => {
     expect(lastParams().getAll('translatedLanguage[]')).toEqual([]);
   });
 
+  it('Given a resolved inherit selection, When reading a feed and searching, Then the app choice applies', async () => {
+    const { provider, lastParams, urls } = recordingProvider();
+    const resolved = {
+      ...baseCtx,
+      settings: { contentSelection: { kind: 'inherit' } } as ProviderSettingsValues,
+      contentSelection: { kind: 'only', tags: ['ja'] } as const,
+      contentSelectionResolution: {
+        selection: { kind: 'only', tags: ['ja', 'ko'] } as const,
+        source: 'app' as const,
+        languages: ['ja'],
+        noMatch: false,
+        available: ['en', 'ja'],
+      },
+    };
+    await provider.getChapters!(resolved, 'manga-1' as never);
+    expect(lastParams().getAll('translatedLanguage[]')).toEqual(['ja']);
+    await provider.search!(resolved, { query: 'test' });
+    expect(urls[urls.length - 1]).toContain('/manga?');
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['ja']);
+  });
+
+  it('Given a resolved all selection, When reading a feed, Then no language parameter is sent', async () => {
+    const { provider, lastParams } = recordingProvider();
+    const resolved = {
+      ...baseCtx,
+      settings: { contentSelection: { kind: 'inherit' } } as ProviderSettingsValues,
+      contentSelection: { kind: 'all' } as const,
+      contentSelectionResolution: {
+        selection: { kind: 'all' } as const,
+        source: 'app' as const,
+        languages: undefined,
+        noMatch: false,
+        available: ['en', 'ja'],
+      },
+    };
+    await provider.getChapters!(resolved, 'manga-1' as never);
+    expect(lastParams().getAll('translatedLanguage[]')).toEqual([]);
+  });
+
+  it('Given a typed no-match, When a language-dependent call runs, Then it refuses before fetching', async () => {
+    const { provider, urls } = recordingProvider();
+    const noMatch = {
+      ...baseCtx,
+      contentSelection: { kind: 'only', tags: ['haw'] } as const,
+      contentSelectionResolution: {
+        selection: { kind: 'only', tags: ['haw'] } as const,
+        source: 'app' as const,
+        languages: [],
+        noMatch: true,
+        available: ['en', 'ja'],
+      },
+    };
+    await expect(provider.getChapters!(noMatch, 'manga-1' as never)).rejects.toMatchObject({
+      code: 'provider.content.no_match',
+      details: { available: 'en,ja' },
+    });
+    await expect(provider.search!(noMatch, { query: 'test' })).rejects.toMatchObject({
+      code: 'provider.content.no_match',
+    });
+    expect(urls).toEqual([]);
+  });
+
+  it('Given a resolved selection, When pages are requested for a bookmarked chapter, Then the call still runs', async () => {
+    const { provider, urls } = recordingProvider();
+    const noMatch = {
+      ...baseCtx,
+      contentSelectionResolution: {
+        selection: { kind: 'only', tags: ['haw'] } as const,
+        source: 'app' as const,
+        languages: [],
+        noMatch: true,
+        available: ['en', 'ja'],
+      },
+    };
+    await provider.getPages!(noMatch, 'manga-1' as never, 'c7649b69-6d7a-466c-a428-ab9b086ebe35');
+    expect(urls.some((url) => url.includes('/at-home/server/'))).toBe(true);
+  });
+
   it('Given NSFW allowed, When searching, Then every MangaDex rating is requested', async () => {
     const { provider, lastParams } = recordingProvider();
     await provider.search!(ctxWith({ nsfwAllowed: true }), { query: 'test' });

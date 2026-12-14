@@ -1,6 +1,7 @@
 import type {
   ContentRating,
   ContentSelection,
+  ContentSelectionResolution,
   MangaTitle,
   ProviderManifest,
   ProviderMangaId,
@@ -47,10 +48,18 @@ export interface ProviderContext {
   /** User settings for this provider; providers fall back to their documented defaults. */
   readonly settings?: ProviderSettingsValues;
   /**
-   * The resolved atomic content choice for this call. A recipe provider passes
-   * it only to a v2 document; a code provider may read its own settings.
+   * The effective atomic content choice for this call, already narrowed to the
+   * source's declared languages. A recipe provider passes it only to a v2
+   * document; a code provider prefers it over its stored settings.
    */
   readonly contentSelection?: ContentSelection;
+  /**
+   * The full resolution behind `contentSelection`: winning selection, whether
+   * it came from the app or the provider override, the effective filter, the
+   * typed no-match flag and the source's available choices. Never sent to the
+   * recipe worker; it is host/provider data for the current call.
+   */
+  readonly contentSelectionResolution?: ContentSelectionResolution;
   readonly signal?: AbortSignal;
   /**
    * Interactive surfaces (Discover) bound the visible wait: the request fails
@@ -104,6 +113,7 @@ export interface ProviderChapter {
   readonly language?: string;
   readonly title: string;
   readonly index: number;
+  readonly volume?: string;
   readonly publishedAt?: string;
 }
 

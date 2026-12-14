@@ -149,6 +149,11 @@ export function toChapters(
           : {}),
         title: formatChapterTitle(entity.attributes),
         index: Number.isFinite(parsed) ? parsed : fallbackStart + offset,
+        ...(entity.attributes.volume !== undefined &&
+        entity.attributes.volume !== null &&
+        entity.attributes.volume.trim().length > 0
+          ? { volume: entity.attributes.volume.trim() }
+          : {}),
         ...(publishedAt !== undefined ? { publishedAt } : {}),
       } satisfies ProviderChapter;
     })

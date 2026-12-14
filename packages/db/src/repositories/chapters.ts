@@ -470,6 +470,7 @@ export async function getChapterProviderMappingId(
 export interface ChapterRow {
   readonly id: ChapterId;
   readonly mangaId: MangaId;
+  readonly providerMappingId: ProviderMappingId;
   readonly index: number;
   readonly title: string;
   readonly volume?: string;
@@ -496,11 +497,14 @@ export interface ChapterWindowRequest {
   readonly exactIndex?: number;
   /** Only these canonical content languages. An empty normalized list is no match. */
   readonly languages?: readonly string[];
+  /** Only chapters under this provider mapping; absent loads the title's active window. */
+  readonly providerMappingId?: ProviderMappingId;
 }
 
 const chapterRowColumns = {
   id: chapters.id,
   mangaId: chapters.mangaId,
+  providerMappingId: chapters.providerMappingId,
   index: chapters.chapterIndex,
   title: chapters.title,
   volume: chapters.volume,
@@ -512,6 +516,7 @@ const chapterRowColumns = {
 function toChapterRow(row: {
   id: string;
   mangaId: string;
+  providerMappingId: string;
   index: number;
   title: string;
   volume: string | null;
@@ -522,6 +527,7 @@ function toChapterRow(row: {
   return {
     id: toChapterId(row.id),
     mangaId: toMangaId(row.mangaId),
+    providerMappingId: toProviderMappingId(row.providerMappingId),
     index: row.index,
     title: row.title,
     language: row.language,
@@ -536,7 +542,7 @@ export async function listChapterWindow(
   db: AppDrizzleDb,
   request: ChapterWindowRequest,
 ): Promise<ChapterRow[]> {
-  const { mangaId, limit, afterIndex, afterId, exactIndex } = request;
+  const { mangaId, limit, afterIndex, afterId, exactIndex, providerMappingId } = request;
   if (!Number.isInteger(limit) || limit < 1 || limit > CHAPTER_WINDOW_MAX) {
     throw new RangeError(`A chapter window needs a limit from 1 to ${CHAPTER_WINDOW_MAX}.`);
   }
@@ -547,6 +553,9 @@ export async function listChapterWindow(
     request.languages === undefined ? undefined : normalizeContentLanguages(request.languages);
   if (languages !== undefined && languages.length === 0) return [];
   const conditions: SQL[] = [eq(chapters.mangaId, mangaId)];
+  if (providerMappingId !== undefined) {
+    conditions.push(eq(chapters.providerMappingId, providerMappingId));
+  }
   if (afterIndex !== undefined) {
     const seek =
       afterId === undefined

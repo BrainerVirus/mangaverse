@@ -85,6 +85,12 @@ export async function exportBackupDocumentV1(
       row.providerChapterId !== ''
         ? { providerChapterId: row.providerChapterId }
         : {}),
+      ...(row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
+        ? { releaseId: row.releaseId }
+        : {}),
+      ...(row.language !== null && row.language !== undefined && row.language !== ''
+        ? { language: row.language }
+        : {}),
       title: row.title,
       index: row.chapterIndex,
       ...(row.volume !== null && row.volume !== undefined && row.volume !== ''

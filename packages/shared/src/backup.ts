@@ -54,6 +54,10 @@ export interface BackupChapter {
   readonly providerMappingId: ProviderMappingId;
   readonly providerId?: ProviderId;
   readonly providerChapterId?: string;
+  /** Stable provider release identity within the mapping (S8). */
+  readonly releaseId?: string;
+  /** Canonical content language, `und` when unknown (S8). */
+  readonly language?: string;
   readonly title: string;
   readonly index: number;
   readonly volume?: string;

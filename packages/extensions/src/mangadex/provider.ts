@@ -8,8 +8,13 @@ import type { RequestGate } from '@app/extensions-sdk/request-gate';
 import { defineProvider } from '@app/extensions-sdk/define-provider';
 import { redactUrlForErrorDetails } from '@app/extensions-sdk/errors';
 import { createProviderRequestClient } from '@app/extensions-sdk/request-client';
-import type { ContentRating, ProviderSettingsValues } from '@app/shared';
-import { createAppError } from '@app/shared';
+import type {
+  ContentRating,
+  ContentSelection,
+  ContentSelectionResolution,
+  ProviderSettingsValues,
+} from '@app/shared';
+import { contentSelectionNoMatchError, createAppError } from '@app/shared';
 
 import { MANGADEX_MANIFEST } from './manifest.js';
 import { toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
@@ -54,11 +59,51 @@ function settingsOf(ctx: ProviderContext): ProviderSettingsValues {
   return ctx.settings ?? {};
 }
 
-function feedLanguages(settings: ProviderSettingsValues): readonly string[] | undefined {
-  // Inherit (or a record written before S8) keeps the historical English feed.
-  const selection = settings.contentSelection;
-  if (selection === undefined || selection.kind === 'inherit') return DEFAULT_LANGUAGES;
+function resolutionOf(ctx: ProviderContext): ContentSelectionResolution | undefined {
+  return ctx.contentSelectionResolution;
+}
+
+function selectionOf(ctx: ProviderContext): ContentSelection | undefined {
+  if (ctx.contentSelection !== undefined) return ctx.contentSelection;
+  const resolution = resolutionOf(ctx);
+  if (resolution !== undefined) {
+    return resolution.languages === undefined
+      ? { kind: 'all' }
+      : { kind: 'only', tags: [...resolution.languages] };
+  }
+  const stored = settingsOf(ctx).contentSelection;
+  // Inherit without a resolved app choice keeps the historical English feed for
+  // direct provider calls; the live binding always supplies the resolution.
+  if (stored === undefined || stored.kind === 'inherit') return undefined;
+  return stored;
+}
+
+function refuseNoMatch(ctx: ProviderContext): void {
+  const resolution = resolutionOf(ctx);
+  if (resolution?.noMatch === true) {
+    throw contentSelectionNoMatchError({
+      providerId: ctx.providerId,
+      available: resolution.available,
+    });
+  }
+}
+
+function feedLanguages(ctx: ProviderContext): readonly string[] | undefined {
+  refuseNoMatch(ctx);
+  const resolution = resolutionOf(ctx);
+  if (resolution !== undefined) return resolution.languages;
+  const selection = selectionOf(ctx);
+  if (selection === undefined) return DEFAULT_LANGUAGES;
   // `all` asks the documented full feed: no language parameter at all (proposal §5).
+  return selection.kind === 'all' ? undefined : selection.tags;
+}
+
+function searchLanguages(ctx: ProviderContext): readonly string[] | undefined {
+  refuseNoMatch(ctx);
+  const resolution = resolutionOf(ctx);
+  if (resolution !== undefined) return resolution.languages;
+  const selection = selectionOf(ctx);
+  if (selection === undefined) return undefined;
   return selection.kind === 'all' ? undefined : selection.tags;
 }
 
@@ -142,10 +187,8 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     }
   };
 
-  const collectionParams = (
-    input: ProviderSearchInput,
-    settings: ProviderSettingsValues,
-  ): URLSearchParams => {
+  const collectionParams = (input: ProviderSearchInput, ctx: ProviderContext): URLSearchParams => {
+    const settings = settingsOf(ctx);
     const limit = Math.min(Math.max(input.limit ?? 24, 1), 100);
     const page = Math.max(input.page ?? 1, 1);
     const params = new URLSearchParams();
@@ -153,10 +196,9 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     for (const rating of contentRatings(settings)) {
       params.append('contentRating[]', rating);
     }
-    // Only an explicit list filters collections; inheriting and "all" keep every
+    // Only a resolved explicit list narrows collections; `all` keeps every
     // language so search and browse do not silently lose catalog entries.
-    const collectionLanguages = settings.contentSelection;
-    for (const language of collectionLanguages?.kind === 'only' ? collectionLanguages.tags : []) {
+    for (const language of searchLanguages(ctx) ?? []) {
       params.append('availableTranslatedLanguage[]', language);
     }
     for (const tag of settings.includedTags ?? []) {
@@ -174,7 +216,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     ctx: ProviderContext,
     input: ProviderSearchInput,
   ): Promise<ProviderSearchResult> => {
-    const params = collectionParams(input, settingsOf(ctx));
+    const params = collectionParams(input, ctx);
     const trimmed = input.query.trim();
     if (trimmed.length > 0) {
       params.set('title', trimmed);
@@ -201,14 +243,13 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     limit: number | undefined,
     extraParams?: Readonly<Record<string, string>>,
   ): Promise<ProviderSearchResult> => {
-    const settings = settingsOf(ctx);
     const params = collectionParams(
       {
         query: '',
         ...(page !== undefined ? { page } : {}),
         ...(limit !== undefined ? { limit } : {}),
       },
-      settings,
+      ctx,
     );
     for (const [name, value] of Object.entries(extraParams ?? {})) params.set(name, value);
     params.set(order, 'desc');
@@ -224,7 +265,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
 
   const fetchChapterFeed = async (ctx: ProviderContext, providerMangaId: string) => {
     const chapters = [];
-    const languages = feedLanguages(settingsOf(ctx));
+    const languages = feedLanguages(ctx);
     for (let page = 0; page < FEED_MAX_PAGES; page += 1) {
       const params = new URLSearchParams();
       params.set('limit', String(FEED_PAGE_LIMIT));

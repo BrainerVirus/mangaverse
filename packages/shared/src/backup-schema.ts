@@ -156,6 +156,8 @@ const backupChapterSchema = z.object({
   providerMappingId: nonEmptyString,
   providerId: optionalString,
   providerChapterId: optionalString,
+  releaseId: optionalString,
+  language: optionalText,
   title: nonEmptyString,
   index: z.number().int(),
   volume: optionalText,

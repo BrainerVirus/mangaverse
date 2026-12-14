@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppResult } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
-import { validateRecipeDocument, type Recipe } from '@app/extensions-sdk';
+import { RECIPE_ERROR_CODES, validateRecipeDocument, type Recipe } from '@app/extensions-sdk';
 
 import { isRecipeStructuralFailure, createRecipeProvider } from './recipe-provider.js';
 import type { RecipeRuntimePort, RecipeRuntimeRunContext } from './recipe-runtime.js';
@@ -74,6 +74,38 @@ function providerFor(parsed: Recipe, runtimePort: RecipeRuntimePort) {
     runtime: runtimePort,
     onRuntimeFailure: () => undefined,
   });
+}
+
+function chaptersRecipe(): Recipe {
+  const parsed = validateRecipeDocument({
+    schemaVersion: 1,
+    id: 'chapters-recipe',
+    name: 'Chapters (recipe)',
+    version: '1.0.0',
+    source: 'https://comick.dev',
+    domains: ['api.comick.dev'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['chapters'],
+    operations: {
+      chapters: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.comick.dev/chapters/{mangaId}',
+          params: { mangaId: { type: 'string', minLength: 1, maxLength: 128 } },
+        },
+        items: 'json.data[]',
+        map: { chapterId: 'id', title: 'title', index: 'index' },
+      },
+    },
+  });
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  return parsed.value;
+}
+
+function chapter(id: string, index: number) {
+  return { id, releaseId: id, language: 'en', title: `Chapter ${index}`, index };
 }
 
 describe('createRecipeProvider', () => {
@@ -197,6 +229,118 @@ describe('createRecipeProvider', () => {
     expect(isRecipeStructuralFailure({ code: 'extensions.recipe.rpc.request_denied' })).toBe(true);
     expect(isRecipeStructuralFailure({ code: 'extensions.recipe.transport.failed' })).toBe(false);
     expect(isRecipeStructuralFailure({ code: 'extensions.recipe.rpc.timeout' })).toBe(false);
+    expect(isRecipeStructuralFailure({ code: 'extensions.recipe.continuation.limit' })).toBe(false);
     expect(isRecipeStructuralFailure(new Error('boom'))).toBe(false);
+  });
+
+  it('forwards the resolved content selection to the runtime', async () => {
+    const parsed = recipe();
+    const { port, run } = runtime(() => ok(SEARCH_RESULT));
+    const provider = providerFor(parsed, port);
+    await provider.search!(
+      {
+        manifest: provider.manifest,
+        providerId: 'comick-recipe',
+        contentSelection: { kind: 'only', tags: ['en', 'ja'] },
+      },
+      { query: 'solo' },
+    );
+    expect(run.mock.calls[0]?.[2]).toMatchObject({
+      contentSelection: { kind: 'only', tags: ['en', 'ja'] },
+    });
+  });
+
+  it('consumes v2 chapter continuations with dedupe and forwards each token', async () => {
+    const parsed = chaptersRecipe();
+    const contexts: RecipeRuntimeRunContext[] = [];
+    let pass = 0;
+    const { port, run } = runtime((_operation, _params, context) => {
+      contexts.push(context);
+      pass += 1;
+      if (pass === 1) {
+        return ok({
+          items: [chapter('a', 1)],
+          complete: false,
+          next: 'tok-1',
+          reason: 'page-limit',
+        });
+      }
+      return ok({
+        items: [chapter('a', 1), chapter('b', 2)],
+        complete: true,
+      });
+    });
+    const provider = providerFor(parsed, port);
+    const chapters = await provider.getChapters!(
+      {
+        manifest: provider.manifest,
+        providerId: 'chapters-recipe',
+        contentSelection: { kind: 'only', tags: ['en'] },
+      },
+      'remote-1' as never,
+    );
+    expect(chapters.map((item) => item.id)).toEqual(['a', 'b']);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(contexts[0]?.continuation).toBeUndefined();
+    expect(contexts[1]?.continuation).toBe('tok-1');
+    expect(contexts[0]?.contentSelection).toEqual({ kind: 'only', tags: ['en'] });
+  });
+
+  it('stops a repeated continuation with a typed error', async () => {
+    const parsed = chaptersRecipe();
+    const { port, run } = runtime(() =>
+      ok({ items: [chapter('a', 1)], complete: false, next: 'same-token' }),
+    );
+    const provider = providerFor(parsed, port);
+    await expect(
+      provider.getChapters!(
+        { manifest: provider.manifest, providerId: 'chapters-recipe' },
+        'remote-1' as never,
+      ),
+    ).rejects.toMatchObject({ code: RECIPE_ERROR_CODES.continuationInvalid });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('bounds continuation passes with a typed limit error', async () => {
+    const parsed = chaptersRecipe();
+    let token = 0;
+    const { port, run } = runtime(() => {
+      token += 1;
+      return ok({ items: [chapter('a', 1)], complete: false, next: `tok-${token}` });
+    });
+    const provider = providerFor(parsed, port);
+    await expect(
+      provider.getChapters!(
+        { manifest: provider.manifest, providerId: 'chapters-recipe' },
+        'remote-1' as never,
+      ),
+    ).rejects.toMatchObject({ code: RECIPE_ERROR_CODES.continuationLimit });
+    expect(run).toHaveBeenCalledTimes(5);
+  });
+
+  it('short-circuits a typed no-match before any network-backed operation runs', async () => {
+    const parsed = chaptersRecipe();
+    const { port, run } = runtime(() => ok({ items: [chapter('a', 1)], complete: true }));
+    const provider = providerFor(parsed, port);
+    await expect(
+      provider.getChapters!(
+        {
+          manifest: provider.manifest,
+          providerId: 'chapters-recipe',
+          contentSelectionResolution: {
+            selection: { kind: 'only', tags: ['ko'] },
+            source: 'app',
+            languages: [],
+            noMatch: true,
+            available: ['en', 'ja'],
+          },
+        },
+        'remote-1' as never,
+      ),
+    ).rejects.toMatchObject({
+      code: 'provider.content.no_match',
+      details: { available: 'en,ja' },
+    });
+    expect(run).not.toHaveBeenCalled();
   });
 });

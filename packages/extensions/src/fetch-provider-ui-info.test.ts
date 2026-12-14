@@ -20,7 +20,7 @@ function installed(
 ): ExtensionInstallMetadata {
   return {
     id,
-    manifest: { id, name, capabilities },
+    manifest: { id, name, capabilities, languages: ['en'] },
     sourceUrl: 'https://example.com/manifest.json',
     installedVersion: '1.0.0',
     enabled,
@@ -46,12 +46,14 @@ describe('fetchProviderUiInfo', () => {
         name: 'Alpha',
         enabled: false,
         capabilities: { 'metadata.relatedTitles': true },
+        languages: ['en'],
       },
       {
         id: 'z',
         name: 'Zeta',
         enabled: true,
         capabilities: { 'metadata.recommendations': true },
+        languages: ['en'],
       },
     ]);
   });
