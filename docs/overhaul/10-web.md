@@ -67,6 +67,10 @@ day. Workers Paid starts at $5 a month. Verify limits again when this starts.
 - Given an uninvited sign-up, When attempted, Then it is refused.
 - Given a disabled user, When their token is used, Then the gateway refuses it soon after.
 - Given a signed-in user with an expired session and no network, When the app opens, Then local content and downloads still open.
+- Given a session that expires or is revoked mid-chapter, When the same account signs in again, Then the same chapter and page resume and the local library was never removed.
+- Given that ended session, When a different account signs in, Then it is never handed the previous account's route.
+- Given a transient refresh outage, When a sync pass fails, Then the reader and the session stay and no sign-in is demanded.
+- Given two tabs and a sign-out in one, When the other sits on a private route, Then it closes to the landing without waiting for its own sync pass.
 - Given a gateway request to a host off the allowlist or a private address, When sent, Then it returns 4xx with no outbound request.
 - Given an upstream redirect off the allowlist, When followed, Then it is refused.
 - Given a 429 with `Retry-After`, When more requests arrive, Then that site is not called until that time.

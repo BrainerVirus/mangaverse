@@ -3,8 +3,25 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act, type ComponentProps, type ReactElement } from 'react';
 
 import { OnboardingGate as ActualOnboardingGate } from '../OnboardingGate.js';
+import { rememberAccountResumeTarget, takeAccountResumeTarget } from '../../lib/account-resume.js';
 
 const navigate = vi.fn<() => void>();
+const invalidateQueries = vi.fn<(options: unknown) => Promise<void>>(async () => undefined);
+const signal = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    listeners,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    announce: () => {
+      for (const listener of [...listeners]) listener();
+    },
+  };
+});
 let onboardingState: {
   status: 'not_started' | 'completed';
   currentStep: 'welcome' | 'provider';
@@ -19,6 +36,8 @@ let search: Record<string, unknown> = {};
 let dbStatus: 'loading' | 'ready' | 'error' = 'ready';
 let probeData: boolean | undefined = true;
 let signedIn: boolean | undefined;
+let accountId: string | null = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+let lastAccountId: string | null = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 let desktop = false;
 let syncConfigured = true;
 
@@ -31,10 +50,20 @@ vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => {
     if (queryKey[0] === 'local-data-probe') return { data: probeData };
     if (queryKey[0] === 'sync') {
-      return { data: signedIn === undefined ? undefined : { signedIn } };
+      return {
+        data:
+          signedIn === undefined
+            ? undefined
+            : { signedIn, accountId: signedIn ? accountId : null, lastAccountId },
+      };
     }
     return { data: dbStatus === 'ready' ? onboardingState : undefined };
   },
+  useQueryClient: () => ({ invalidateQueries }),
+}));
+
+vi.mock('../../lib/sync-session-signal.js', () => ({
+  subscribeSyncSessionChanged: signal.subscribe,
 }));
 
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -71,11 +100,16 @@ describe('OnboardingGate', () => {
 
   beforeEach(() => {
     navigate.mockReset();
+    invalidateQueries.mockClear();
+    signal.listeners.clear();
+    sessionStorage.clear();
     pathname = '/library';
     search = {};
     dbStatus = 'ready';
     probeData = true;
     signedIn = undefined;
+    accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    lastAccountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     desktop = false;
     syncConfigured = true;
     onboardingState = {
@@ -248,6 +282,106 @@ describe('OnboardingGate', () => {
         search: { signIn: true, redirect: '/library' },
         replace: true,
       });
+    });
+
+    it('checkpoints the reading route for its account before an expired session closes the gate', () => {
+      pathname = '/reader/dev-md-ch-1';
+      signedIn = true;
+      onboardingState = finishedState;
+      const renderGate = () =>
+        render(
+          <OnboardingGate>
+            <div>App content</div>
+          </OnboardingGate>,
+        );
+
+      renderGate();
+      expect(navigate).not.toHaveBeenCalled();
+
+      // A refused refresh or revocation: the local session is gone.
+      signedIn = false;
+      renderGate();
+
+      expect(navigate).toHaveBeenCalledWith({
+        to: '/',
+        search: { signIn: true, redirect: '/reader/dev-md-ch-1' },
+        replace: true,
+      });
+      // Scoped to the account that was reading there; nothing is left over.
+      expect(takeAccountResumeTarget('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toEqual({
+        kind: 'match',
+        path: '/reader/dev-md-ch-1',
+      });
+    });
+
+    it('hands a re-authenticated account back to its checkpointed route', () => {
+      rememberAccountResumeTarget('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '/reader/dev-md-ch-1');
+      pathname = '/';
+      signedIn = true;
+      onboardingState = finishedState;
+      // No route in the URL: a same-account hand-off does not depend on it.
+      search = { signIn: true };
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      expect(navigate).toHaveBeenCalledWith({ to: '/reader/dev-md-ch-1', replace: true });
+    });
+
+    it('never hands one account a route checkpointed by another', () => {
+      rememberAccountResumeTarget('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '/reader/dev-md-ch-1');
+      pathname = '/';
+      signedIn = true;
+      accountId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      onboardingState = finishedState;
+      // The ended session left its own path in the URL; it belongs to that session.
+      search = { signIn: true, redirect: '/search' };
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+    });
+
+    it('scopes a cold deep link to the account this profile last signed in with', () => {
+      // A reload can find the session already gone; the local profile still knows
+      // which account it belonged to, so the deep link is not left unscoped.
+      pathname = '/reader/dev-md-ch-1';
+      signedIn = false;
+      const renderGate = () =>
+        render(
+          <OnboardingGate>
+            <div>App content</div>
+          </OnboardingGate>,
+        );
+
+      renderGate();
+      expect(navigate).toHaveBeenCalledWith({
+        to: '/',
+        search: { signIn: true, redirect: '/reader/dev-md-ch-1' },
+        replace: true,
+      });
+
+      // A different account signs in with that path still in the URL.
+      pathname = '/';
+      signedIn = true;
+      accountId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      onboardingState = finishedState;
+      search = { signIn: true, redirect: '/reader/dev-md-ch-1' };
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      expect(navigate).toHaveBeenLastCalledWith({ to: '/library', replace: true });
+    });
+
+    it('re-reads the local session when another tab announces a session change', () => {
+      pathname = '/library';
+      signedIn = true;
+      onboardingState = finishedState;
+      render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      signal.announce();
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['sync', 'overview'] });
     });
 
     it('keeps the local-only app of a build without sync configured', () => {

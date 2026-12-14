@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   fetchOnboardingState,
@@ -14,7 +14,9 @@ import { loadSyncOverview, type SyncOverview } from '@/features/sync/status.js';
 
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { localDataProbe } from '../lib/local-data-probe.js';
+import { rememberAccountResumeTarget, takeAccountResumeTarget } from '../lib/account-resume.js';
 import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-cookie.js';
+import { subscribeSyncSessionChanged } from '../lib/sync-session-signal.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 /**
@@ -66,6 +68,10 @@ type GateNavigate = ReturnType<typeof useNavigate>;
 
 interface GateDecision {
   readonly accountGate: boolean;
+  /** The account the local session belongs to; null when signed out. */
+  readonly accountId: string | null;
+  /** The account this profile last signed in with; scopes a cold-load hand-off. */
+  readonly lastAccountId: string | null;
   /** A signed-out visitor (or a database that cannot prove a session). */
   readonly blocked: boolean;
   readonly dbAnswered: boolean;
@@ -106,6 +112,8 @@ function decideGate(input: GateInputs): GateDecision {
   const firstPaint = input.dbAnswered ? !input.dbFinished : input.initialCookie !== 'done';
   return {
     accountGate: input.accountGate,
+    accountId: input.session?.accountId ?? null,
+    lastAccountId: input.session?.lastAccountId ?? null,
     blocked,
     dbAnswered: input.dbAnswered,
     dbFinished: input.dbFinished,
@@ -121,6 +129,9 @@ function decideGate(input: GateInputs): GateDecision {
 }
 
 interface AccountGateRouting {
+  readonly accountId: string | null;
+  /** The account this profile last signed in with; scopes a cold-load hand-off. */
+  readonly lastAccountId: string | null;
   readonly blocked: boolean;
   readonly dbAnswered: boolean;
   readonly dbFinished: boolean;
@@ -132,6 +143,31 @@ interface AccountGateRouting {
   readonly signedIn: boolean;
   readonly leftLandingRef: { current: boolean };
   readonly dbFinishedSeenRef: { current: boolean };
+}
+
+/**
+ * Where a re-authenticated visitor continues, in precedence order.
+ *
+ * - A route recorded for *another* account is discarded with it (spec §S6: never
+ *   hand one account's private path to another), and the URL's `redirect` is
+ *   ignored for the same reason: it belonged to the ended session.
+ * - The URL's `redirect` is the cold signed-out deep link (a pathname only, see
+ *   `safeInternalPath`) and still wins over a stale same-account record, so a
+ *   deliberate deep link is not overtaken by an older hand-off.
+ * - A same-account record left by an expiry this tab saw (the `redirect` is the
+ *   same path anyway) is the fallback named by §S6.
+ */
+function landingDestination(
+  state: Pick<AccountGateRouting, 'accountId' | 'dbFinished' | 'redirectTarget'>,
+): string {
+  const fallback = state.dbFinished ? '/library' : '/onboarding';
+  const resume =
+    state.accountId === null
+      ? ({ kind: 'none' } as const)
+      : takeAccountResumeTarget(state.accountId);
+  if (resume.kind === 'other-account') return fallback;
+  if (state.redirectTarget !== null) return state.redirectTarget;
+  return resume.kind === 'match' ? resume.path : fallback;
 }
 
 /**
@@ -148,6 +184,13 @@ function routeAccountGate(state: AccountGateRouting): void {
     // only loop, and a stale match must not overwrite the preserved path with `/`
     // while the index route of a just-issued redirect is still loading.
     if (!state.isLandingRoute && state.pathname !== '/') {
+      // A cold load can find the session already gone (another tab expired it, or the
+      // browser restored after it ended). This profile still knows which account last
+      // signed in here, so the route being turned away is scoped to it instead of being
+      // left for whoever signs in next.
+      if (state.lastAccountId !== null) {
+        rememberAccountResumeTarget(state.lastAccountId, state.pathname);
+      }
       void state.navigate({
         to: '/',
         search: { signIn: true, redirect: state.pathname },
@@ -160,7 +203,7 @@ function routeAccountGate(state: AccountGateRouting): void {
 
   if (state.isLandingRoute) {
     if (!state.dbAnswered || state.leftLandingRef.current) return;
-    const destination = state.redirectTarget ?? (state.dbFinished ? '/library' : '/onboarding');
+    const destination = landingDestination(state);
     if (destination === state.pathname) return;
     state.leftLandingRef.current = true;
     void state.navigate({ to: destination, replace: true });
@@ -285,6 +328,7 @@ function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | n
 /** Runs the gate's one routing effect for both modes. */
 function useGateRouting(decision: GateDecision): void {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Where the probe redirect below sent us away from, if anywhere. The probe
   // can read "fresh" while the database turns out finished (Electron's native
@@ -305,10 +349,45 @@ function useGateRouting(decision: GateDecision): void {
   // a later return to `/` is a normal app visit, not another sign-in hand-off.
   const leftLandingRef = useRef(false);
 
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting and recording the routing hint are router/storage side effects that may only fire after the onboarding/session queries resolve; navigating during render is not allowed.
+  // The last committed session, so a transition to signed-out can checkpoint
+  // where this account was before the gate navigates away (spec §S6).
+  const previousSessionRef = useRef<{
+    readonly signedIn: boolean;
+    readonly accountId: string | null;
+    readonly pathname: string;
+  }>({
+    signedIn: decision.signedIn,
+    accountId: decision.accountId,
+    pathname: decision.pathname,
+  });
+
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-redirect: redirecting, recording the routing hint and subscribing to cross-tab session changes are router/storage/external-signal side effects that may only fire after the onboarding/session queries resolve; navigating during render is not allowed.
   useEffect(() => {
+    const previous = previousSessionRef.current;
+    if (previous.signedIn && !decision.signedIn && previous.accountId !== null) {
+      // The account that was reading here keeps its route: pathname only, so no
+      // private query string reaches storage or a URL, and scoped to the account
+      // so another account is never handed it. The chapter's page/offset is
+      // already checkpointed by the local progress store.
+      rememberAccountResumeTarget(previous.accountId, previous.pathname);
+    }
+    previousSessionRef.current = {
+      signedIn: decision.signedIn,
+      accountId: decision.accountId,
+      pathname: decision.pathname,
+    };
+
+    // An expiry or revocation found by another tab (or this tab's own sync pass)
+    // broadcasts through the session signal; re-reading the local overview closes
+    // the private routes here instead of waiting for this tab's next pass.
+    const unsubscribeSession = subscribeSyncSessionChanged(() => {
+      void queryClient.invalidateQueries({ queryKey: syncQueryKeys.overview() });
+    });
+
     if (decision.accountGate) {
       routeAccountGate({
+        accountId: decision.accountId,
+        lastAccountId: decision.lastAccountId,
         blocked: decision.blocked,
         dbAnswered: decision.dbAnswered,
         dbFinished: decision.dbFinished,
@@ -321,7 +400,7 @@ function useGateRouting(decision: GateDecision): void {
         leftLandingRef,
         dbFinishedSeenRef,
       });
-      return;
+      return unsubscribeSession;
     }
     routeDesktopGate({
       dbAnswered: decision.dbAnswered,
@@ -336,19 +415,23 @@ function useGateRouting(decision: GateDecision): void {
       dbFinishedSeenRef,
     });
     // `decision` is a fresh object every render; its fields are the real deps.
+    return unsubscribeSession;
   }, [
     decision.accountGate,
+    decision.accountId,
     decision.blocked,
     decision.dbAnswered,
     decision.dbFinished,
     decision.isLandingRoute,
     decision.isOnboardingRoute,
+    decision.lastAccountId,
     decision.offerLanding,
     decision.pathname,
     decision.probeFresh,
     decision.redirectTarget,
     decision.signedIn,
     navigate,
+    queryClient,
   ]);
 }
 

@@ -42,6 +42,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- when a sign-in expires mid-chapter you return to the same page after signing back in, a network hiccup no longer looks like being signed out, and signing out on one tab closes the reader on the others
 - backups preview in a fact list with a docked restore bar and inline retry on failure, onboarding shows step progress, and the sign-in page gets a single card with clearer field errors
 - on phones the reader controls sit in two rows at the thumb, quick settings and help use the dark reading surface in every theme, and pressing ? lists all keyboard shortcuts
 - search gets a sticky pill bar, filters in a phone sheet or wide-screen column, a proper language picker, removable summary chips for active filters, and one-stop keyboard navigation through results

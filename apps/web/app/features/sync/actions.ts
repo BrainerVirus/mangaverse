@@ -146,7 +146,15 @@ export async function runSyncNow(
     operationConfig(db, config),
     now,
   );
-  if (outcome.kind === 'signed-out') resetGatewayAccessToken();
+  if (outcome.kind === 'signed-out') {
+    resetGatewayAccessToken();
+    // An expiry or revocation this pass found ends the session for the whole
+    // device: announce it so every other tab closes its private routes now
+    // instead of serving them until its own next pass (spec §S6, two tabs).
+    // `signed-out` is also the never-signed-in answer; re-announcing it is
+    // idempotent and spends no refresh.
+    notifySyncSessionChanged(false);
+  }
   return outcome;
 }
 
@@ -242,6 +250,9 @@ export async function uploadAfterGenerationStop(
     operationConfig(db, config),
     now,
   );
-  if (outcome.kind === 'signed-out') resetGatewayAccessToken();
+  if (outcome.kind === 'signed-out') {
+    resetGatewayAccessToken();
+    notifySyncSessionChanged(false);
+  }
   return outcome;
 }
