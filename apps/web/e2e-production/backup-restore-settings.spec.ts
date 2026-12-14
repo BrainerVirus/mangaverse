@@ -89,10 +89,12 @@ test('Given a typed language list, When it is committed, Then invalid fragments 
 }) => {
   await page.goto('/settings/app');
 
-  const languages = page.getByLabel('Preferred languages');
+  const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
   await expect(chipsOf(languages)).toHaveText(['en']);
 
-  await retypeTokens(page, languages, 'en, zzz');
+  // `english` is not a code the language codec accepts: a primary subtag is 2–3 ASCII
+  // letters, so a 7-letter word is rejected (unlike `zzz`, which is a valid ISO 639-3 tag).
+  await retypeTokens(page, languages, 'en, english');
   await languages.press('Tab');
   await expect(chipsOf(languages)).toHaveText(['en']);
   // The rejected fragment is announced on the field instead of dropped silently.
@@ -100,7 +102,7 @@ test('Given a typed language list, When it is committed, Then invalid fragments 
   const describedBy = await languages.getAttribute('aria-describedby');
   expect(describedBy).toBeTruthy();
   await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(
-    'Not language codes, not added: zzz. Use codes like en or pt-BR.',
+    'Not language codes, not added: english. Use codes like en or pt-BR.',
   );
 
   const beforeCommit = await currentPing(page);
@@ -110,5 +112,7 @@ test('Given a typed language list, When it is committed, Then invalid fragments 
   await waitForNewPing(page, beforeCommit);
 
   await reloadDurable(page);
-  await expect(chipsOf(page.getByLabel('Preferred languages'))).toHaveText(['en', 'ja']);
+  await expect(
+    chipsOf(page.getByRole('textbox', { name: 'Content languages', exact: true })),
+  ).toHaveText(['en', 'ja']);
 });

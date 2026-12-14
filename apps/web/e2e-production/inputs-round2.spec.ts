@@ -381,7 +381,7 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   noServiceWorkerOnboarding,
 }) => {
   await page.goto('/settings/app');
-  const languages = page.getByLabel('Preferred languages', { exact: true });
+  const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
   const text = 'ja, en, es';
   const saved = tokenState(['ja', 'en', 'es']);
   await replaceTokensByTyping(page, languages, text, LANGUAGE_SEPARATOR);

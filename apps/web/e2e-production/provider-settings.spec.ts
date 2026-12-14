@@ -18,7 +18,11 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
     timeout: 20_000,
   });
 
-  await page.getByLabel('Preferred languages').fill('ja, en');
+  // The override starts as `inherit`, so the list only exists after an explicit scope.
+  await page.getByRole('combobox', { name: 'Content languages' }).click();
+  await page.getByRole('option', { name: 'Selected languages' }).click();
+  const languages = page.getByRole('textbox', { name: 'Selected languages' });
+  await languages.fill('ja, en');
   await page.getByRole('switch', { name: 'Allow mature content' }).click();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible({ timeout: 20_000 });
@@ -27,7 +31,10 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByLabel('Preferred languages')).toHaveValue('ja, en');
+  await expect(page.getByRole('combobox', { name: 'Content languages' })).toContainText(
+    'Selected languages',
+  );
+  await expect(page.getByRole('textbox', { name: 'Selected languages' })).toHaveValue('ja, en');
   await expect(page.getByRole('switch', { name: 'Allow mature content' })).toHaveAttribute(
     'aria-checked',
     'true',

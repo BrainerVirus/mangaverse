@@ -41,8 +41,8 @@ separately. The legacy `preferredLanguages` array stays device-only and is ignor
 cannot restore a competing list over the atomic value. On the provider side only the host-owned
 `provider_settings.contentSelection` field (`inherit`, `all`, or `only <languages>`) is shareable; a manifest
 cannot declare a shareable key. Pulled values are validated before they are merged into the settings record: a
-malformed value is held for a newer client, while a retired or unshared key is acknowledged and dropped so it
-cannot replay on every pull. Provider enablement, health, credentials and rate limits stay local.
+malformed value, and a retired or unshared key, is recorded as seen and dropped instead of being merged, so it
+cannot replay on every pull and one bad field cannot poison the whole blob. Provider enablement, health, credentials and rate limits stay local.
 
 ### Identity and references
 
