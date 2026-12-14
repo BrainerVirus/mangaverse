@@ -16,10 +16,13 @@ import {
   createClock,
   createHarness,
   createKeys,
+  createPolicyArtifact,
+  createQuotaNamespace,
   kvStub,
   mintToken,
   SUPABASE,
   targetRequest,
+  targetUrl,
   upstreamCalls,
   USER_ID,
 } from "./harness.mjs";
@@ -289,10 +292,18 @@ test("GW-JWT-27 a signing key removed from the JWKS stops verifying after the TT
       return new Response(JSON.stringify({ status: "active", required: false }));
     if (url.includes("/rest/v1/accounts"))
       return new Response(JSON.stringify([{ user_id: USER_ID }]));
-    return new Response("ok");
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
   };
   const gateway = createGateway(
-    { SUPABASE_URL: SUPABASE, SUPABASE_ANON_KEY: "k" },
+    {
+      SUPABASE_URL: SUPABASE,
+      SUPABASE_ANON_KEY: "k",
+      GATEWAY_KV: kvStub({}),
+      GATEWAY_QUOTA: createQuotaNamespace({}).namespace,
+    },
     { fetchImpl, now: clock.now },
   );
   const exp = Math.floor(clock.now() / 1000) + 3600;
@@ -398,11 +409,12 @@ test("GW-HTTP-06 only GET reaches the upstream; HEAD/PUT/DELETE are 405", async 
 
 test("GW-HTTP-07 a duplicated url parameter uses the first value only", async () => {
   const harness = await createHarness({});
+  const url = new URL(targetUrl(MANGADEX));
+  url.searchParams.append("url", "https://evil.com/");
   const response = await harness.gateway.handle(
-    new Request(
-      `https://gateway.test/fetch?url=${encodeURIComponent(MANGADEX)}&url=${encodeURIComponent("https://evil.com/")}`,
-      { headers: { authorization: `Bearer ${harness.token}` } },
-    ),
+    new Request(url.toString(), {
+      headers: { authorization: `Bearer ${harness.token}` },
+    }),
   );
   assert.equal(response.status, 200);
   assert.equal(
@@ -422,7 +434,7 @@ test("GW-HTTP-08 error oracle: refusal bodies differ by reason (documented, low 
   );
   assert.deepEqual(
     [off.status, (await off.json()).error, priv.status, (await priv.json()).error, killed.status],
-    [403, "not_allowlisted", 403, "blocked_address", 404],
+    [403, "plan_denied", 403, "blocked_address", 404],
   );
 });
 
@@ -553,14 +565,44 @@ test("GW-KV-03 a disabled user is refused before any upstream call", async () =>
 });
 
 test("GW-HDR-01 a proxied body cannot run as a page on the gateway origin", async () => {
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "html-test",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: {
+        schemaVersion: 2,
+        id: "html-test",
+        version: "1.0.0",
+        domains: ["api.mangadex.org"],
+        operations: {
+          search: {
+            response: "html",
+            contentTypes: ["text/html"],
+            request: { method: "GET", url: "https://api.mangadex.org/manga" },
+          },
+        },
+      },
+    },
+  ]);
   const harness = await createHarness({
+    policy,
     handler: () =>
       new Response("<script>alert(1)</script>", {
         status: 200,
         headers: { "content-type": "text/html" },
       }),
   });
-  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  const response = await harness.gateway.handle(
+    targetRequest(
+      "https://api.mangadex.org/manga",
+      harness.token,
+      {},
+      { providerId: "html-test", version: "1.0.0", operation: "search" },
+    ),
+  );
+  assert.equal(response.status, 200);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.match(response.headers.get("content-security-policy") ?? "", /sandbox/);
   assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'none'/);

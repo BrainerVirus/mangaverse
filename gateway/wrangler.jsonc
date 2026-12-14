@@ -10,6 +10,7 @@
     // Non-secret, owner-tunable limits. The daily budget is the free Workers
     // request allowance from docs/overhaul/10-web.md. USER_DAILY_BUDGET is one
     // user's share: 100000 / ~10 invite-only users; lower it as the user count grows.
+    // DAILY_BUDGET_RESERVE keeps room for revoke/health/operator checks.
     "USER_RPM": "60",
     "USER_DAILY_BUDGET": "10000",
     "HOST_RPM": "120",
@@ -17,6 +18,13 @@
   },
   // Production namespace (created 2026-12-09); the kill-switch binding for the deployed Worker.
   "kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "b13f835988f0417daf5ea498a15add34" }],
+  // One strongly coordinated Durable Object owns every quota counter across
+  // isolates (proposal §4 Gateway v2 item 6, S14). Free Workers supports the
+  // SQLite-backed Durable Object classes used here.
+  "durable_objects": {
+    "bindings": [{ "name": "GATEWAY_QUOTA", "class_name": "QuotaDurableObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuotaDurableObject"] }],
   // Deploy-time additions:
   //
   // SUPABASE_URL and SUPABASE_ANON_KEY are public values but project-specific:
