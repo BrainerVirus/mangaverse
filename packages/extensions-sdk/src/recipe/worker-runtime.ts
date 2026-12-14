@@ -11,7 +11,7 @@ import {
   type RecipeOperationName,
 } from './constants.js';
 import { recipeDocumentDigest } from './canonical.js';
-import { runRecipeOperation } from './engine.js';
+import { runRecipeOperation, runRecipeOperationPage } from './engine.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import {
   createRecipeRpcJobMessage,
@@ -92,6 +92,10 @@ const STRUCTURAL_HOST_CODES: ReadonlySet<string> = new Set([
   RECIPE_ERROR_CODES.rpcVersionMismatch,
   RECIPE_ERROR_CODES.responseLimit,
   RECIPE_ERROR_CODES.itemLimit,
+  RECIPE_ERROR_CODES.grantDenied,
+  RECIPE_ERROR_CODES.languageUnsupported,
+  RECIPE_ERROR_CODES.continuationInvalid,
+  RECIPE_ERROR_CODES.budgetLimit,
 ]);
 
 function cancelledError(): AppError {
@@ -304,10 +308,23 @@ export function createRecipeWorkerRuntime(
         });
       });
 
-    const result = await runRecipeOperation(record.recipe, operation, message.payload.params, {
+    const params =
+      message.payload.continuation === undefined
+        ? message.payload.params
+        : { ...message.payload.params, continuation: message.payload.continuation };
+    const deps = {
       request,
       now,
-    }).then(
+      ...(message.payload.contentSelection !== undefined
+        ? { contentSelection: message.payload.contentSelection }
+        : {}),
+    };
+    const paged = record.recipe.schemaVersion === 2 && operation === 'chapters';
+    const result = await (
+      paged
+        ? runRecipeOperationPage(record.recipe, operation, params, deps)
+        : runRecipeOperation(record.recipe, operation, params, deps)
+    ).then(
       (value) => value,
       (error: unknown): AppResult<never> =>
         err(fromRecipeRpcSafeError(toRecipeRpcSafeError(error))),

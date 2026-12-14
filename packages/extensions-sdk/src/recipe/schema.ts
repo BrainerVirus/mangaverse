@@ -10,6 +10,8 @@ import {
   RECIPE_OPERATIONS,
   RECIPE_PARAM_TYPES,
   RECIPE_SCHEMA_VERSION,
+  RECIPE_SCHEMA_VERSION_V1,
+  RECIPE_SUPPORTED_SCHEMA_VERSIONS,
   RECIPE_TRANSFORMS,
   type RecipeOperationName,
 } from './constants.js';
@@ -230,37 +232,112 @@ const headersSchema = z
     }
   });
 
+const requestShape = {
+  url: z
+    .string()
+    .min(1)
+    .max(RECIPE_LIMITS.urlLength)
+    .refine((value) => value.startsWith('https://'), {
+      error: 'must start with https:// (the scheme cannot be templated)',
+    }),
+  params: paramsSchema.default({}),
+  headers: headersSchema.optional(),
+  timeoutMs: z.number().int().min(1_000).max(RECIPE_MAX_TIMEOUT_MS).optional(),
+};
+
+function refineRequest(
+  request: { readonly url: string; readonly params: Readonly<Record<string, unknown>> },
+  ctx: z.RefinementCtx,
+): void {
+  const parsed = parseTemplate(request.url);
+  if (!parsed.ok) {
+    ctx.addIssue({ code: 'custom', message: parsed.reason, path: ['url'] });
+    return;
+  }
+  const declared = Object.keys(request.params);
+  for (const name of parsed.names) {
+    if (!declared.includes(name)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `placeholder {${name}} is not a declared param`,
+        path: ['url'],
+      });
+    }
+  }
+}
+
 const requestSchema = z
   .strictObject({
     method: z.literal('GET', { error: 'only GET is supported' }).default('GET'),
-    url: z
-      .string()
-      .min(1)
-      .max(RECIPE_LIMITS.urlLength)
-      .refine((value) => value.startsWith('https://'), {
-        error: 'must start with https:// (the scheme cannot be templated)',
-      }),
-    params: paramsSchema.default({}),
-    headers: headersSchema.optional(),
-    timeoutMs: z.number().int().min(1_000).max(RECIPE_MAX_TIMEOUT_MS).optional(),
+    ...requestShape,
+  })
+  .superRefine(refineRequest);
+
+/**
+ * A v2 request makes the method explicit (the host refuses anything but GET even
+ * if a future schema could name another) and refuses host interpolation and
+ * fragments. The path and query template is the operation's request plan.
+ */
+const requestV2Schema = z
+  .strictObject({
+    method: z.literal('GET', { error: 'only GET is supported' }),
+    ...requestShape,
   })
   .superRefine((request, ctx) => {
-    const parsed = parseTemplate(request.url);
-    if (!parsed.ok) {
-      ctx.addIssue({ code: 'custom', message: parsed.reason, path: ['url'] });
-      return;
+    refineRequest(request, ctx);
+    const authority = /^https:\/\/([^/?#]+)/.exec(request.url)?.[1];
+    if (authority === undefined || authority.includes('{')) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the request host must be a static https origin',
+        path: ['url'],
+      });
     }
-    const declared = Object.keys(request.params);
-    for (const name of parsed.names) {
-      if (!declared.includes(name)) {
+    if (request.url.includes('#')) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a request URL may not carry a fragment',
+        path: ['url'],
+      });
+    }
+    const query = request.url.includes('?') ? request.url.slice(request.url.indexOf('?') + 1) : '';
+    for (const part of query.split('&')) {
+      const name = part.split('=')[0] ?? '';
+      if (name.includes('{')) {
         ctx.addIssue({
           code: 'custom',
-          message: `placeholder {${name}} is not a declared param`,
+          message: 'a query parameter name may not be templated',
           path: ['url'],
         });
       }
     }
   });
+
+const languageQueryParamSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((name) => /^[A-Za-z0-9_.[\]]+$/.test(name), {
+    error: 'must be a query parameter name',
+  });
+
+const languagePlanSchema = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('none') }),
+  z.strictObject({
+    mode: z.literal('one'),
+    queryParam: languageQueryParamSchema,
+  }),
+  z.strictObject({
+    mode: z.literal('repeated'),
+    queryParam: languageQueryParamSchema,
+  }),
+  z.strictObject({
+    mode: z.literal('full-feed'),
+    localFilter: z.literal('chapter-language').optional(),
+  }),
+]);
+
+export type RecipeLanguagePlan = z.output<typeof languagePlanSchema>;
 
 const pagePaginationSchema = z.strictObject({
   mode: z.literal('page'),
@@ -332,10 +409,44 @@ const operationSchema = z.discriminatedUnion('response', [
   htmlOperationSchema,
 ]);
 
+const operationV2BaseFields = {
+  request: requestV2Schema,
+  baseUrl: httpsUrlSchema.optional(),
+  pagination: paginationSchema.optional(),
+  language: languagePlanSchema.optional(),
+};
+
+const jsonOperationV2Schema = z.strictObject({
+  response: z.literal('json'),
+  ...operationV2BaseFields,
+  items: rootPathSchema,
+  context: z
+    .record(contextNameSchema, rootPathSchema)
+    .refine((value) => Object.keys(value).length <= RECIPE_LIMITS.contextEntries, {
+      message: `context has more than ${RECIPE_LIMITS.contextEntries} entries`,
+    })
+    .optional(),
+  map: z.record(z.string(), jsonMapValueSchema),
+});
+
+const htmlOperationV2Schema = z.strictObject({
+  response: z.literal('html'),
+  ...operationV2BaseFields,
+  items: selectorSchema,
+  map: z.record(z.string(), htmlMapValueSchema),
+});
+
+const operationV2Schema = z.discriminatedUnion('response', [
+  jsonOperationV2Schema,
+  htmlOperationV2Schema,
+]);
+
 export type RecipePagination = z.output<typeof paginationSchema>;
 export type RecipeOperation = z.output<typeof operationSchema>;
+export type RecipeOperationV2 = z.output<typeof operationV2Schema>;
 export type RecipeParamSpec = z.output<typeof paramSpecSchema>;
 export type RecipeRequest = z.output<typeof requestSchema>;
+export type RecipeRequestV2 = z.output<typeof requestV2Schema>;
 export type RecipeMapEntry = z.output<typeof jsonMapValueSchema>;
 export type RecipeHtmlMapEntry = z.output<typeof htmlMapValueSchema>;
 
@@ -355,7 +466,7 @@ function addOperationIssue(
 function checkMapOperation(
   ctx: z.RefinementCtx,
   operation: RecipeOperationName,
-  op: RecipeOperation,
+  op: RecipeOperation | RecipeOperationV2,
 ): void {
   const fields = RECIPE_MAP_FIELDS[operation];
   const allowed = [...fields.required, ...fields.optional];
@@ -395,7 +506,7 @@ function checkMapOperation(
 function checkPaginationOperation(
   ctx: z.RefinementCtx,
   operation: RecipeOperationName,
-  op: RecipeOperation,
+  op: RecipeOperation | RecipeOperationV2,
 ): void {
   const pagination = op.pagination;
   if (pagination === undefined) return;
@@ -431,7 +542,7 @@ function checkPaginationOperation(
 function checkOperation(
   ctx: z.RefinementCtx,
   operation: RecipeOperationName,
-  op: RecipeOperation,
+  op: RecipeOperation | RecipeOperationV2,
   domains: readonly string[],
 ): void {
   checkMapOperation(ctx, operation, op);
@@ -472,11 +583,71 @@ function checkOperation(
   }
 }
 
+/**
+ * A v2 language grant is part of the request plan: its query name may not
+ * already be a declared request param or a literal query parameter, a chapter
+ * full feed must filter locally, and a local filter belongs only to chapters.
+ */
+function checkLanguagePlan(
+  ctx: z.RefinementCtx,
+  operation: RecipeOperationName,
+  op: RecipeOperationV2,
+): void {
+  const plan: RecipeLanguagePlan | undefined = op.language;
+  if (plan === undefined || plan.mode === 'none') return;
+  if (plan.mode === 'full-feed') {
+    if (plan.localFilter !== undefined && operation !== 'chapters') {
+      addOperationIssue(ctx, operation, 'localFilter is only supported for chapters', ['language']);
+    }
+    if (operation === 'chapters' && plan.localFilter === undefined) {
+      addOperationIssue(
+        ctx,
+        operation,
+        'a full-feed chapters operation must declare localFilter: chapter-language',
+        ['language'],
+      );
+    }
+    return;
+  }
+  if (Object.prototype.hasOwnProperty.call(op.request.params, plan.queryParam)) {
+    addOperationIssue(
+      ctx,
+      operation,
+      `language query param "${plan.queryParam}" is also a declared request param`,
+      ['language', 'queryParam'],
+    );
+    return;
+  }
+  const queryStart = op.request.url.indexOf('?');
+  if (queryStart >= 0) {
+    const query = op.request.url.slice(queryStart + 1);
+    const names = new URLSearchParams(query).keys();
+    for (const name of names) {
+      if (name === plan.queryParam) {
+        addOperationIssue(
+          ctx,
+          operation,
+          `language query param "${plan.queryParam}" already appears in the URL template`,
+          ['language', 'queryParam'],
+        );
+        return;
+      }
+    }
+  }
+}
+
 const operationsSchema = z.strictObject({
   search: operationSchema.optional(),
   detail: operationSchema.optional(),
   chapters: operationSchema.optional(),
   pages: operationSchema.optional(),
+});
+
+const operationsV2Schema = z.strictObject({
+  search: operationV2Schema.optional(),
+  detail: operationV2Schema.optional(),
+  chapters: operationV2Schema.optional(),
+  pages: operationV2Schema.optional(),
 });
 
 const LANGUAGE_SYNTAX = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
@@ -520,99 +691,164 @@ const languageAliasesSchema = z
     }
   });
 
-const recipeDocumentSchema = z
+const recipeLanguagesV1Schema = z
+  .array(z.string().min(2).max(35), { error: 'languages must be an array' })
+  .min(1, { error: 'languages must not be empty' });
+
+/**
+ * A v2 document declares canonical language codes only: they are the values a
+ * `repeated` all-languages request may put on the wire, so an upstream alias
+ * belongs in `languageAliases`, never in this list.
+ */
+const recipeLanguagesV2Schema = z
+  .array(z.string().min(2).max(MAX_LANGUAGE_TAG_LENGTH), { error: 'languages must be an array' })
+  .min(1, { error: 'languages must not be empty' })
+  .max(64, { error: 'languages has too many entries' })
+  .superRefine((languages, ctx) => {
+    const seen = new Set<string>();
+    languages.forEach((language, index) => {
+      const canonical = normalizeLanguageTag(language);
+      if (canonical === undefined || canonical !== language) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'must be a canonical language code',
+          path: [index],
+        });
+        return;
+      }
+      if (seen.has(language)) {
+        ctx.addIssue({ code: 'custom', message: 'duplicate language', path: [index] });
+        return;
+      }
+      seen.add(language);
+    });
+  });
+
+const contentFlagsSchema = z.strictObject({
+  nsfw: z.boolean(),
+  suggestive: z.boolean(),
+  violence: z.boolean(),
+});
+
+const capabilitiesSchema = z
+  .array(z.enum(RECIPE_OPERATIONS), { error: 'capabilities must be an array of operations' })
+  .min(1)
+  .max(RECIPE_OPERATIONS.length);
+
+const recipeIdentityShape = {
+  id: z.string().refine(isSlug, {
+    error: 'must be a lowercase slug (a-z, 0-9, single hyphens)',
+  }),
+  name: z.string().min(1).max(120),
+  version: z.string().refine(isSemver, { error: 'must be a three-part numeric version' }),
+  source: httpsUrlSchema,
+  domains: z
+    .array(z.string(), { error: 'domains must be an array' })
+    .min(1, { error: 'domains must not be empty' })
+    .max(32, { error: 'domains has too many entries' })
+    .superRefine((domains, ctx) => {
+      const seen = new Set<string>();
+      domains.forEach((domain, index) => {
+        if (domain !== domain.toLowerCase()) {
+          ctx.addIssue({ code: 'custom', message: 'must be lowercase', path: [index] });
+          return;
+        }
+        const normalized = normalizeRecipeDomain(domain);
+        if (!normalized.ok) {
+          ctx.addIssue({ code: 'custom', message: normalized.reason, path: [index] });
+          return;
+        }
+        if (seen.has(normalized.value)) {
+          ctx.addIssue({ code: 'custom', message: 'duplicate domain', path: [index] });
+          return;
+        }
+        seen.add(normalized.value);
+      });
+    }),
+  languageAliases: languageAliasesSchema.optional(),
+  contentFlags: contentFlagsSchema,
+  capabilities: capabilitiesSchema,
+};
+
+interface RecipeOperationSet {
+  readonly capabilities: readonly RecipeOperationName[];
+  readonly operations: Readonly<Record<string, RecipeOperation | RecipeOperationV2 | undefined>>;
+  readonly domains: readonly string[];
+}
+
+function checkRecipeOperations(
+  recipe: RecipeOperationSet,
+  ctx: z.RefinementCtx,
+  languagePlan: boolean,
+): void {
+  const declared = new Set(recipe.capabilities);
+  if (declared.size !== recipe.capabilities.length) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'capabilities must not repeat',
+      path: ['capabilities'],
+    });
+  }
+  const operationNames = RECIPE_OPERATIONS.filter((name) => recipe.operations[name] !== undefined);
+  for (const name of operationNames) {
+    if (!declared.has(name)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `operation "${name}" is not declared in capabilities`,
+        path: ['operations', name],
+      });
+    }
+  }
+  for (const name of recipe.capabilities) {
+    if (recipe.operations[name] === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `capability "${name}" has no operation`,
+        path: ['operations', name],
+      });
+    }
+  }
+  if (operationNames.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'at least one operation is required',
+      path: ['operations'],
+    });
+  }
+  for (const name of operationNames) {
+    const operation = recipe.operations[name];
+    if (operation === undefined) continue;
+    checkOperation(ctx, name, operation, recipe.domains);
+    if (languagePlan) checkLanguagePlan(ctx, name, operation as RecipeOperationV2);
+  }
+}
+
+const recipeDocumentV1Schema = z
+  .strictObject({
+    schemaVersion: z.literal(RECIPE_SCHEMA_VERSION_V1, {
+      error: `schemaVersion must be ${RECIPE_SCHEMA_VERSION_V1}`,
+    }),
+    ...recipeIdentityShape,
+    languages: recipeLanguagesV1Schema,
+    operations: operationsSchema,
+  })
+  .superRefine((recipe, ctx) => checkRecipeOperations(recipe, ctx, false));
+
+const recipeDocumentV2Schema = z
   .strictObject({
     schemaVersion: z.literal(RECIPE_SCHEMA_VERSION, {
       error: `schemaVersion must be ${RECIPE_SCHEMA_VERSION}`,
     }),
-    id: z.string().refine(isSlug, {
-      error: 'must be a lowercase slug (a-z, 0-9, single hyphens)',
-    }),
-    name: z.string().min(1).max(120),
-    version: z.string().refine(isSemver, { error: 'must be a three-part numeric version' }),
-    source: httpsUrlSchema,
-    domains: z
-      .array(z.string(), { error: 'domains must be an array' })
-      .min(1, { error: 'domains must not be empty' })
-      .max(32, { error: 'domains has too many entries' })
-      .superRefine((domains, ctx) => {
-        const seen = new Set<string>();
-        domains.forEach((domain, index) => {
-          if (domain !== domain.toLowerCase()) {
-            ctx.addIssue({ code: 'custom', message: 'must be lowercase', path: [index] });
-            return;
-          }
-          const normalized = normalizeRecipeDomain(domain);
-          if (!normalized.ok) {
-            ctx.addIssue({ code: 'custom', message: normalized.reason, path: [index] });
-            return;
-          }
-          if (seen.has(normalized.value)) {
-            ctx.addIssue({ code: 'custom', message: 'duplicate domain', path: [index] });
-            return;
-          }
-          seen.add(normalized.value);
-        });
-      }),
-    languages: z
-      .array(z.string().min(2).max(35), { error: 'languages must be an array' })
-      .min(1, { error: 'languages must not be empty' }),
-    languageAliases: languageAliasesSchema.optional(),
-    contentFlags: z.strictObject({
-      nsfw: z.boolean(),
-      suggestive: z.boolean(),
-      violence: z.boolean(),
-    }),
-    capabilities: z
-      .array(z.enum(RECIPE_OPERATIONS), { error: 'capabilities must be an array of operations' })
-      .min(1)
-      .max(RECIPE_OPERATIONS.length),
-    operations: operationsSchema,
+    ...recipeIdentityShape,
+    languages: recipeLanguagesV2Schema,
+    operations: operationsV2Schema,
   })
-  .superRefine((recipe, ctx) => {
-    const declared = new Set(recipe.capabilities);
-    if (declared.size !== recipe.capabilities.length) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'capabilities must not repeat',
-        path: ['capabilities'],
-      });
-    }
-    const operationNames = RECIPE_OPERATIONS.filter(
-      (name) => recipe.operations[name] !== undefined,
-    );
-    for (const name of operationNames) {
-      if (!declared.has(name)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `operation "${name}" is not declared in capabilities`,
-          path: ['operations', name],
-        });
-      }
-    }
-    for (const name of recipe.capabilities) {
-      if (recipe.operations[name] === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `capability "${name}" has no operation`,
-          path: ['operations', name],
-        });
-      }
-    }
-    if (operationNames.length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'at least one operation is required',
-        path: ['operations'],
-      });
-    }
-    for (const name of operationNames) {
-      const operation = recipe.operations[name];
-      if (operation !== undefined) checkOperation(ctx, name, operation, recipe.domains);
-    }
-  });
+  .superRefine((recipe, ctx) => checkRecipeOperations(recipe, ctx, true));
 
-export type Recipe = z.output<typeof recipeDocumentSchema>;
+export type RecipeV1 = z.output<typeof recipeDocumentV1Schema>;
+export type RecipeV2 = z.output<typeof recipeDocumentV2Schema>;
+/** One recipe document in either supported format. */
+export type Recipe = RecipeV1 | RecipeV2;
 
 function estimateDocumentBytes(value: unknown): number | 'cycle' {
   const seen = new WeakSet<object>();
@@ -672,19 +908,21 @@ function firstIssue(error: z.ZodError): { path: string; message: string } {
  * value the engine interprets; anything else never reaches a request.
  */
 export function validateRecipeDocument(input: unknown): AppResult<Recipe> {
+  const schemaVersion =
+    typeof input === 'object' && input !== null && !Array.isArray(input)
+      ? (input as { readonly schemaVersion?: unknown }).schemaVersion
+      : undefined;
   if (
     typeof input === 'object' &&
     input !== null &&
     !Array.isArray(input) &&
     'schemaVersion' in input &&
-    (input as { readonly schemaVersion?: unknown }).schemaVersion !== RECIPE_SCHEMA_VERSION
+    !(RECIPE_SUPPORTED_SCHEMA_VERSIONS as readonly unknown[]).includes(schemaVersion)
   ) {
     return err(
       recipeError(
         RECIPE_ERROR_CODES.unsupportedVersion,
-        `Recipe schemaVersion ${String(
-          (input as { readonly schemaVersion?: unknown }).schemaVersion,
-        )} is not supported (expected ${RECIPE_SCHEMA_VERSION}).`,
+        `Recipe schemaVersion ${String(schemaVersion)} is not supported (expected ${RECIPE_SUPPORTED_SCHEMA_VERSIONS.join(' or ')}).`,
         { path: 'schemaVersion' },
       ),
     );
@@ -706,7 +944,12 @@ export function validateRecipeDocument(input: unknown): AppResult<Recipe> {
       ),
     );
   }
-  const parsed = recipeDocumentSchema.safeParse(input);
+  const parsed =
+    schemaVersion === RECIPE_SCHEMA_VERSION_V1
+      ? recipeDocumentV1Schema.safeParse(input)
+      : schemaVersion === RECIPE_SCHEMA_VERSION
+        ? recipeDocumentV2Schema.safeParse(input)
+        : recipeDocumentV1Schema.safeParse(input);
   if (!parsed.success) {
     const issue = firstIssue(parsed.error);
     return err(
@@ -754,5 +997,13 @@ export function parseRecipeDocument(text: string): AppResult<Recipe> {
 }
 
 export function isRecipeDocument(input: unknown): input is Recipe {
-  return recipeDocumentSchema.safeParse(input).success;
+  const schemaVersion =
+    typeof input === 'object' && input !== null && !Array.isArray(input)
+      ? (input as { readonly schemaVersion?: unknown }).schemaVersion
+      : undefined;
+  if (schemaVersion === RECIPE_SCHEMA_VERSION_V1)
+    return recipeDocumentV1Schema.safeParse(input).success;
+  if (schemaVersion === RECIPE_SCHEMA_VERSION)
+    return recipeDocumentV2Schema.safeParse(input).success;
+  return false;
 }

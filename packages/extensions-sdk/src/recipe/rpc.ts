@@ -1,8 +1,9 @@
-import type { AppError, AppResult } from '@app/shared';
-import { createAppError, err, normalizeLanguageTag, ok } from '@app/shared';
+import type { AppError, AppResult, ContentSelection } from '@app/shared';
+import { createAppError, err, normalizeLanguageTag, ok, parseContentSelection } from '@app/shared';
 
 import {
   RECIPE_ALLOWED_HEADERS,
+  RECIPE_CHAPTER_FEED_REASONS,
   RECIPE_LIMITS,
   RECIPE_MAX_TIMEOUT_MS,
   RECIPE_OPERATIONS,
@@ -47,8 +48,10 @@ export const RECIPE_RPC_LIMITS = {
   messageBytes: 4 * 1024 * 1024,
   /** Largest `run` params object. */
   paramsBytes: 16 * 1024,
-  /** Most requests one job may make. v1 recipes make one; S9 extends this. */
-  requestsPerJob: 1,
+  /** Most requests one job may make. v1 recipes make one; a v2 feed may page. */
+  requestsPerJob: 20,
+  /** Most response bytes one job may receive across all its requests. */
+  responseBytesPerJob: 8 * 1024 * 1024,
   /** Most request headers one `request` message may carry. */
   requestHeaders: RECIPE_ALLOWED_HEADERS.length,
   /** Longest error text forwarded to the other side. */
@@ -119,7 +122,13 @@ export type RecipeRpcJobMessage =
   | (RecipeRpcJobFields & {
       readonly rpcVersion: number;
       readonly kind: 'run';
-      readonly payload: { readonly params: Readonly<Record<string, unknown>> };
+      readonly payload: {
+        readonly params: Readonly<Record<string, unknown>>;
+        /** The resolved atomic content choice, only for a v2 document. */
+        readonly contentSelection?: ContentSelection;
+        /** Opaque v2 chapter continuation from an incomplete feed pass. */
+        readonly continuation?: string;
+      };
     })
   | (RecipeRpcJobFields & {
       readonly rpcVersion: number;
@@ -578,6 +587,56 @@ function validateResultShape(operation: RecipeOperationName, value: unknown): Ap
     }
     return ok(undefined);
   }
+  if (operation === 'chapters') {
+    if (Array.isArray(value)) {
+      if (value.length > RECIPE_LIMITS.items) {
+        return err(
+          recipeError(RECIPE_ERROR_CODES.itemLimit, 'A chapters result has too many items.'),
+        );
+      }
+      return validateChapterItems(value);
+    }
+    if (!isRecord(value)) {
+      return err(payloadInvalid('A chapters result must be an array or a paged feed.', 'value'));
+    }
+    const items = value['items'];
+    if (!Array.isArray(items)) {
+      return err(payloadInvalid('A paged chapter feed needs an items array.', 'value.items'));
+    }
+    if (items.length > RECIPE_LIMITS.chapterRows) {
+      return err(
+        recipeError(RECIPE_ERROR_CODES.itemLimit, 'A paged chapter feed has too many items.'),
+      );
+    }
+    if (typeof value['complete'] !== 'boolean') {
+      return err(payloadInvalid('A paged chapter feed needs complete.', 'value.complete'));
+    }
+    if (value['next'] !== undefined) {
+      const next = value['next'];
+      if (
+        typeof next !== 'string' ||
+        next.length === 0 ||
+        next.length > RECIPE_LIMITS.continuationLength ||
+        !/^[A-Za-z0-9._~%!*'():-]+$/.test(next)
+      ) {
+        return err(payloadInvalid('A chapter continuation is invalid.', 'value.next'));
+      }
+    }
+    if (value['reason'] !== undefined) {
+      if (
+        typeof value['reason'] !== 'string' ||
+        !(RECIPE_CHAPTER_FEED_REASONS as readonly string[]).includes(value['reason'])
+      ) {
+        return err(payloadInvalid('A chapter feed reason is invalid.', 'value.reason'));
+      }
+    }
+    if (value['complete'] === true && value['next'] !== undefined) {
+      return err(
+        payloadInvalid('A complete chapter feed cannot carry a continuation.', 'value.next'),
+      );
+    }
+    return validateChapterItems(items);
+  }
   if (!Array.isArray(value)) {
     return err(payloadInvalid(`A ${operation} result must be an array.`, 'value'));
   }
@@ -586,7 +645,6 @@ function validateResultShape(operation: RecipeOperationName, value: unknown): Ap
       recipeError(RECIPE_ERROR_CODES.itemLimit, `A ${operation} result has too many items.`),
     );
   }
-  if (operation === 'chapters') return validateChapterItems(value);
   return ok(undefined);
 }
 
@@ -676,7 +734,32 @@ function parsePayload(
     if (!withinPayloadLimit(params, RECIPE_RPC_LIMITS.paramsBytes)) {
       return err(payloadInvalid('Run params are too large.', 'params'));
     }
-    return ok({ params });
+    let contentSelection: ContentSelection | undefined;
+    if (payload['contentSelection'] !== undefined) {
+      const parsed = parseContentSelection(payload['contentSelection']);
+      if (parsed === undefined) {
+        return err(payloadInvalid('A run content selection is invalid.', 'contentSelection'));
+      }
+      contentSelection = parsed;
+    }
+    let continuation: string | undefined;
+    if (payload['continuation'] !== undefined) {
+      const value = payload['continuation'];
+      if (
+        typeof value !== 'string' ||
+        value.length === 0 ||
+        value.length > RECIPE_LIMITS.continuationLength ||
+        !/^[A-Za-z0-9._~%!*'():-]+$/.test(value)
+      ) {
+        return err(payloadInvalid('A chapter continuation is invalid.', 'continuation'));
+      }
+      continuation = value;
+    }
+    return ok({
+      params,
+      ...(contentSelection !== undefined ? { contentSelection } : {}),
+      ...(continuation !== undefined ? { continuation } : {}),
+    });
   }
   if (kind === 'request') {
     const request = parseRequestPayload(payload);

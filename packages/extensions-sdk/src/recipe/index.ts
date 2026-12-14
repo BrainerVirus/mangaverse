@@ -1,7 +1,9 @@
 export {
   RECIPE_ALLOWED_HEADERS,
+  RECIPE_CHAPTER_FEED_REASONS,
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_ENGINE_VERSION,
+  RECIPE_LANGUAGE_MODES,
   RECIPE_LIMITS,
   RECIPE_MAP_FIELDS,
   RECIPE_MAX_TIMEOUT_MS,
@@ -10,10 +12,14 @@ export {
   RECIPE_RESPONSE_FORMATS,
   RECIPE_RPC_VERSION,
   RECIPE_SCHEMA_VERSION,
+  RECIPE_SCHEMA_VERSION_V1,
+  RECIPE_SUPPORTED_SCHEMA_VERSIONS,
   RECIPE_TRANSFORMS,
 } from './constants.js';
 export type {
   RecipeAllowedHeader,
+  RecipeChapterFeedReason,
+  RecipeLanguageMode,
   RecipeOperationName,
   RecipeParamType,
   RecipeResponseFormat,
@@ -27,13 +33,24 @@ export { parseRecipeDocument, isRecipeDocument, validateRecipeDocument } from '.
 export type {
   Recipe,
   RecipeHtmlMapEntry,
+  RecipeLanguagePlan,
   RecipeMapEntry,
   RecipeOperation,
+  RecipeOperationV2,
   RecipePagination,
   RecipeParamSpec,
   RecipeRequest,
+  RecipeRequestV2,
+  RecipeV1,
+  RecipeV2,
 } from './schema.js';
-export { runRecipeOperation } from './engine.js';
+export { runRecipeOperation, runRecipeOperationPage } from './engine.js';
+export { recipeWireCode, resolveRecipeLanguagePlan } from './language-plan.js';
+export type { ResolvedRecipeLanguagePlan } from './language-plan.js';
+export { encodeChapterContinuation, parseChapterContinuation } from './paging.js';
+export type { RecipeChapterFeed, RecipeChapterPageState } from './paging.js';
+export { validateRecipeRequestIntent } from './plan.js';
+export type { RecipeRequestIntent } from './plan.js';
 export { canonicalDocumentText, recipeDocumentDigest } from './canonical.js';
 export {
   createRecipeRpcJobMessage,
@@ -70,5 +87,6 @@ export type {
   RecipeEngineDeps,
   RecipeOperationResultMap,
   RecipePagesParams,
+  RecipeRuntimeResultMap,
   RecipeSearchParams,
 } from './engine.js';

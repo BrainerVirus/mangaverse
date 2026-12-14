@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { canonicalDocumentText, recipeDocumentDigest } from './canonical.js';
-import { RECIPE_ENGINE_VERSION, RECIPE_RPC_VERSION, RECIPE_SCHEMA_VERSION } from './constants.js';
+import {
+  RECIPE_ENGINE_VERSION,
+  RECIPE_RPC_VERSION,
+  RECIPE_SCHEMA_VERSION,
+  RECIPE_SCHEMA_VERSION_V1,
+} from './constants.js';
 import { validateRecipeDocument } from './schema.js';
 import { loadJson } from './__tests__/support.js';
 
@@ -36,12 +41,13 @@ describe('recipe digest stability', () => {
     expect(await recipeDocumentDigest(reordered)).toBe(GOLDEN_DIGESTS['comick.recipe.json']);
   });
 
-  it('Given a v1 document and an S8 document, When validated, Then both formats load on v1', () => {
+  it('Given a v1 document and an S8 document, When validated, Then both formats load on the same engine', () => {
     // The wire/result changes are additive: the document format, engine and RPC
-    // versions stay the same, and a document without the new map fields is valid.
-    expect(RECIPE_SCHEMA_VERSION).toBe(1);
+    // versions keep v1 documents valid; v2 is a new discriminated format.
+    expect(RECIPE_SCHEMA_VERSION).toBe(2);
+    expect(RECIPE_SCHEMA_VERSION_V1).toBe(1);
     expect(RECIPE_RPC_VERSION).toBe(1);
-    expect(RECIPE_ENGINE_VERSION).toBe(1);
+    expect(RECIPE_ENGINE_VERSION).toBe(2);
     expect(validateRecipeDocument(loadJson('../examples/comick.recipe.json')).ok).toBe(true);
     const mangadex = validateRecipeDocument(loadJson('../examples/mangadex.recipe.json'));
     expect(mangadex.ok).toBe(true);

@@ -1,11 +1,18 @@
-# Recipe format and engine (v1)
+# Recipe format and engine (v1 + v2)
 
 A recipe is **validated data, never code**. It declares what to request, where
 the items live and which named transform produces each provider field. The SDK
 engine interprets it through the injected request client; a recipe cannot run
 JavaScript, introduce a regular expression or reach the network directly.
 
-Issue: #217 (format + engine). Install, review and isolation are #218.
+Issue: #217 (format + engine). Install, review and isolation are #218. S9 adds
+the v2 contract.
+
+A document is discriminated by `schemaVersion`. A v1 document keeps its frozen
+S7/S8 shape and executes through the unchanged v1 path; a v2 document adds
+per-operation request grants, declared language modes and a paged chapter feed.
+Both formats are validated before any request, and the canonical digest still
+hashes the document only, so a v1 review pin never moves.
 
 ## Entry points
 
@@ -14,6 +21,7 @@ import {
   parseRecipeDocument,
   validateRecipeDocument,
   runRecipeOperation,
+  runRecipeOperationPage,
   RECIPE_ERROR_CODES,
 } from "@app/extensions-sdk";
 
@@ -24,14 +32,27 @@ const result = await runRecipeOperation(
   recipe.value,
   "search",
   { query: "black summoner", page: 1, limit: 20 },
-  { request: client.request }, // the injected ProviderRequestClient
+  {
+    request: client.request, // the injected ProviderRequestClient
+    contentSelection: { kind: "only", tags: ["en"] }, // v2 only
+  },
 );
+
+const feed = await runRecipeOperationPage(
+  recipe.value,
+  "chapters",
+  { mangaId: "m1" },
+  { request: client.request, contentSelection: { kind: "all" } },
+);
+// v2 chapters: { items, complete, next?, reason? }
 ```
 
 `runRecipeOperation` re-validates the document on every call, so a tampered or
 cast value never reaches the transport. `deps.request` is
 `ProviderRequestClient['request']`; the engine never imports `fetch`. An
 optional `now` clock lets a host test the cooperative time budget.
+`contentSelection` is the already-resolved atomic app/provider choice; the
+engine never reads raw language arrays.
 
 Operations return the same normalized shapes MangaDex uses:
 
@@ -73,6 +94,94 @@ names); a leading `*.` wildcard is allowed at or below a registrable domain,
 never above one (`*.example.com` yes, `*.co.uk` no). `capabilities` and
 `operations` must name the same set. Documents over 64 KiB are refused before
 parsing.
+
+## V2 operations (S9)
+
+A v2 document keeps the v1 document identity fields and adds an explicit
+`"schemaVersion": 2`, canonical `languages`, and a `language` declaration per
+operation when it needs one. The request is still GET-only, https-only and a
+static host; `method` is required. The URL path and query template is the
+operation plan the host enforces.
+
+```jsonc
+{
+  "schemaVersion": 2,
+  "id": "example-v2",
+  "languages": ["en", "es-419"],
+  "operations": {
+    "chapters": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/manga/{mangaId}/feed?limit={limit}&offset={offset}",
+        "params": {
+          "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 100 },
+          "page": { "type": "integer", "min": 1, "default": 1 },
+          "offset": { "type": "integer", "min": 0 },
+        },
+      },
+      "language": { "mode": "full-feed", "localFilter": "chapter-language" },
+      "pagination": {
+        "mode": "offset",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "offsetParam": "offset",
+      },
+      "items": "json.data[]",
+      "map": {
+        "chapterId": "id",
+        "releaseId": "id",
+        "language": "attributes.translatedLanguage",
+        "title": "title",
+        "index": { "path": "attributes.chapter", "transform": "number" },
+      },
+    },
+  },
+}
+```
+
+- **Grants.** Before I/O the host rebuilds the allowed path shape, literal query
+  values, query names, header names and language values from the reviewed
+  document. A path, query parameter, extra header or language count outside the
+  plan is `extensions.recipe.grant.denied`; the request is never sent. The host
+  still enforces the declared domains and GET-only transport independently.
+- **Language modes.** The engine consumes the resolved `ContentSelection`
+  (`only <tags>` or `all`), never a raw provider language array. A v2
+  `languages` list is canonical; `languageAliases` maps an upstream wire code to
+  its canonical value (`es-la` → `es-419`) and the reverse picks the wire code.
+
+| Mode        | `only` selection                                         | `all` selection                            |
+| ----------- | -------------------------------------------------------- | ------------------------------------------ |
+| `none`      | no language parameter, no local filter                   | no language parameter, no local filter     |
+| `one`       | exactly one tag → one query value                        | typed `language.unsupported` before I/O    |
+| `repeated`  | one query value per tag, bounded to 16                   | the document's declared languages, bounded |
+| `full-feed` | omit the parameter, filter mapped chapters by `language` | omit the parameter, keep every chapter     |
+
+A `full-feed` chapters operation must declare
+`localFilter: "chapter-language"`. A repeated/one language parameter may not
+also be a request param or a literal query value, and is appended
+structurally with `URLSearchParams`, never by concatenating query fragments.
+A `one`/`repeated` request that cannot express the selection fails with a
+typed error instead of falling back to English.
+
+- **Paged chapter feed.** A v2 `chapters` result is
+  `{ items, complete, next?, reason? }`. The engine follows page/offset/cursor
+  pagination for at most 20 requests and 2,000 raw rows per pass, deduplicates
+  every page by `releaseId` (falling back to `chapterId`), and returns a bounded
+  opaque `next` when it stops early. `reason` is one of `page-limit`,
+  `row-limit`, `no-progress`, `partial` or `cancelled`. A malformed
+  continuation is `extensions.recipe.continuation.invalid`; it is validated
+  against the operation's pagination mode before any request. A transport
+  failure after some rows returns the mapped rows with `reason: "partial"` and a
+  retry continuation for the failed page. A repeated cursor returns
+  `no-progress` with no continuation. The cap is not an error and does not
+  disable the provider.
+- **Budgets.** One job may make at most 20 requests across its pages, receive at
+  most 8 MiB of response bytes and run under the host watchdog. The host also
+  accounts a rolling per-provider request/byte window (60 requests and 32 MiB
+  per minute by default), so a page-heavy recipe cannot spend an unbounded
+  burst. The gate, cancellation, staleness and redirect checks are unchanged.
 
 ## Operation
 
@@ -165,27 +274,32 @@ declared. A mapped response cannot point an image at an undeclared host.
 | `cursor` | `cursorParam`, `nextPagePath`                                  | true when the next-cursor value is a non-empty string/number                                          |
 
 Pages are bounded to `RECIPE_LIMITS.page` (10 000) and page sizes to 100 before
-a request is made. `search` returns `hasMore`; the list operations return their
-array only.
+a request is made. `search` returns `hasMore`; v1 list operations return their
+array only; a v2 chapter feed returns `{ items, complete, next?, reason? }`
+across its bounded pages.
 
 ## Limits
 
 All values live in `RECIPE_LIMITS` and are enforced before or during the work:
 
-| Limit                           | Value        |
-| ------------------------------- | ------------ |
-| document bytes                  | 64 KiB       |
-| response bytes                  | 2 MiB        |
-| items per operation             | 250          |
-| mapped string length            | 8 KiB        |
-| path steps                      | 24           |
-| CSS selector length / steps     | 512 / 16     |
-| DOM nodes visited by a selector | 20 000       |
-| template length                 | 2 048        |
-| context entries                 | 16           |
-| built URL / header values       | 2 048 / 512  |
-| page / page size                | 10 000 / 100 |
-| synchronous operation budget    | 1 500 ms     |
+| Limit                                 | Value        |
+| ------------------------------------- | ------------ |
+| document bytes                        | 64 KiB       |
+| response bytes                        | 2 MiB        |
+| items per operation                   | 250          |
+| mapped string length                  | 8 KiB        |
+| path steps                            | 24           |
+| CSS selector length / steps           | 512 / 16     |
+| DOM nodes visited by a selector       | 20 000       |
+| template length                       | 2 048        |
+| context entries                       | 16           |
+| built URL / header values             | 2 048 / 512  |
+| page / page size                      | 10 000 / 100 |
+| v2 repeated language values           | 16           |
+| v2 chapter pages / raw rows           | 20 / 2 000   |
+| v2 continuation token length          | 512          |
+| synchronous operation budget          | 1 500 ms     |
+| RPC requests / response bytes per job | 20 / 8 MiB   |
 
 JSON parsing uses a bounded parser (no `JSON.parse` throw), and selection walks
 are capped. **The budget is cooperative, not preemptive**: the host must run the
@@ -200,7 +314,7 @@ Every failure is an `AppError` with one of these codes:
 | Code                                      | When                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
 | `extensions.recipe.invalid`               | schema/domain/path/template validation                                         |
-| `extensions.recipe.unsupported_version`   | `schemaVersion` is not 1                                                       |
+| `extensions.recipe.unsupported_version`   | `schemaVersion` is not 1 or 2                                                  |
 | `extensions.recipe.document_too_large`    | document over 64 KiB                                                           |
 | `extensions.recipe.domain.undeclared`     | request or image host outside `domains`                                        |
 | `extensions.recipe.params.missing`        | required param has no value                                                    |
@@ -215,6 +329,10 @@ Every failure is an `AppError` with one of these codes:
 | `extensions.recipe.limit.selector`        | selector walk exceeded its node cap                                            |
 | `extensions.recipe.limit.time`            | synchronous budget spent                                                       |
 | `extensions.recipe.operation.unsupported` | operation not declared                                                         |
+| `extensions.recipe.grant.denied`          | a v2 request path/query/header/language intent is outside its operation plan   |
+| `extensions.recipe.language.unsupported`  | the resolved selection cannot be expressed by the declared language mode       |
+| `extensions.recipe.continuation.invalid`  | an opaque chapter continuation is malformed or for another pagination mode     |
+| `extensions.recipe.limit.budget`          | a per-job or rolling provider request/byte budget is exhausted                 |
 | `extensions.recipe.transport.failed`      | injected client returned an error (transport code kept in `details.transport`) |
 
 Validation errors carry `details.path` (for example
@@ -237,10 +355,21 @@ Validation errors carry `details.path` (for example
   `https://www.mangaupdates.com/series/uikn3xv/villain-to-kill`, HTTP 200,
   mapped fields). Tests use the injected stub, never the network.
 
-## Limitations (what #218 still needs)
+## Limitations (what S9 follow-ups and #218 still need)
 
 - Install/review UI, signature/checksum, user confirmation and domain-change
   review are #218.
+- The v2 slice lands the discriminated format, per-operation request grants,
+  language modes, paged chapter feeds and safe budgets. Grammar extensions from
+  the proposal that are not here yet: `firstWhere`/`sortBy` relationship
+  selection, named path/split/base64 transforms, the extended CSS subset
+  (`:not`, `:nth-child`, sibling, `:contains`, `:has`), declared browse
+  latest/popular sections, multi-step request plans and POST/state/header
+  transport (S14b). `ProviderDetails` original/available/translated language
+  typing and metadata/cover relationship ordering are also follow-ups.
+- Expiring page-locator refresh (MangaDex at-home hosts) belongs to the
+  transport/image stage (S14b/S15): the engine returns stable release/page
+  identity and a volatile URL, never a persisted signed locator.
 - Redirects are the transport's responsibility: the engine sees the final body,
   not the final URL. Main-process SSRF/allowlist checks must reject a redirect
   off the declared domains before the body is used.

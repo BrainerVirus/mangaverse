@@ -1,19 +1,53 @@
-/** Version of the recipe document format. Old documents must keep validating. */
-export const RECIPE_SCHEMA_VERSION = 1;
+/**
+ * Latest recipe document format. It is discriminated by `schemaVersion`: a v1
+ * document keeps executing through the v1 path with identical results, and a v2
+ * document uses the declared operation grants and language modes.
+ */
+export const RECIPE_SCHEMA_VERSION = 2;
+/** The frozen first recipe format. Old documents keep validating unchanged. */
+export const RECIPE_SCHEMA_VERSION_V1 = 1;
+export const RECIPE_SUPPORTED_SCHEMA_VERSIONS = [
+  RECIPE_SCHEMA_VERSION_V1,
+  RECIPE_SCHEMA_VERSION,
+] as const;
 
 /**
  * Version of the shipped interpreter. It is part of the worker cache key and the
  * RPC handshake: a worker built for another interpreter version must not run a
- * job, even when the recipe digest matches.
+ * job, even when the recipe digest matches. Version 2 accepts v1 and v2
+ * documents; the v1 path itself is unchanged.
  */
-export const RECIPE_ENGINE_VERSION = 1;
+export const RECIPE_ENGINE_VERSION = 2;
 
-/** Version of the worker message envelope (`recipe/rpc.ts`). */
+/** Version of the worker message envelope (`recipe/rpc.ts`). Additions stay optional. */
 export const RECIPE_RPC_VERSION = 1;
 
 /** Operations a recipe may declare. */
 export const RECIPE_OPERATIONS = ['search', 'detail', 'chapters', 'pages'] as const;
 export type RecipeOperationName = (typeof RECIPE_OPERATIONS)[number];
+
+/**
+ * How one v2 operation consumes the resolved content-language selection
+ * (proposal §5 "Operation choices", §S9):
+ *
+ * - `none` sends no language parameter and applies no local filter.
+ * - `one` sends exactly one source wire code; it cannot express `all`.
+ * - `repeated` sends one repeated query value per selected language, bounded.
+ * - `full-feed` omits the parameter for a documented full feed and filters
+ *   mapped chapters locally by their language.
+ */
+export const RECIPE_LANGUAGE_MODES = ['none', 'one', 'repeated', 'full-feed'] as const;
+export type RecipeLanguageMode = (typeof RECIPE_LANGUAGE_MODES)[number];
+
+/** Why a paged chapter feed did not complete in one job. */
+export const RECIPE_CHAPTER_FEED_REASONS = [
+  'page-limit',
+  'row-limit',
+  'no-progress',
+  'partial',
+  'cancelled',
+] as const;
+export type RecipeChapterFeedReason = (typeof RECIPE_CHAPTER_FEED_REASONS)[number];
 
 /**
  * The closed transform set. A recipe names one of these; it never carries code.
@@ -80,6 +114,24 @@ export const RECIPE_LIMITS = {
   page: 10_000,
   /** Requested results per page. */
   pageLimit: 100,
+  /**
+   * Most repeated values one v2 language grant may put on a request. A larger
+   * selection is a typed unsupported mode before any request is made.
+   */
+  languageValues: 16,
+  /**
+   * Chapter pages one v2 feed job may fetch. It is the proposal's 20-request
+   * per-pass budget and shares the same host request accounting.
+   */
+  chapterPages: 20,
+  /**
+   * Raw chapter rows one v2 feed job may map across pages, before release
+   * dedupe. An explicit cap is not an error and never permanently disables the
+   * provider; the feed reports `complete: false` with a continuation.
+   */
+  chapterRows: 2_000,
+  /** Longest opaque chapter continuation token. */
+  continuationLength: 512,
   /**
    * Cooperative budget for the synchronous part of one operation (JSON parse,
    * selection, mapping). It is checked between steps; the network wait is
