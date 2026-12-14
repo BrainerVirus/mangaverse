@@ -68,7 +68,7 @@ for (const width of [390, 1440]) {
   }
 }
 
-test('Continue reading closes to library without pushing detail', async ({
+test('Up next closes to library without pushing detail', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -80,7 +80,7 @@ test('Continue reading closes to library without pushing detail', async ({
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(2500);
   await page.goto('/library');
-  const resume = page.getByRole('region', { name: 'Continue reading' }).getByRole('button').first();
+  const resume = page.getByRole('region', { name: 'Up next' }).getByRole('button').first();
   await expect(resume).toBeVisible({ timeout: 30_000 });
   const start = await index(page);
   await resume.click();

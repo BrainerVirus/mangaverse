@@ -195,7 +195,9 @@ test('mobile More and library filters retain their sheet surface and close contr
   await page.goto('/library');
   await page.getByRole('button', { name: /filters/i }).click();
   const filters = page.getByRole('dialog', { name: 'Filters' });
-  await expect(filters.getByRole('combobox', { name: 'Filter by status' })).toBeVisible();
+  // Status is a chip group in the sheet now (W3.3): radios, "All statuses" pinned first.
+  await expect(filters.getByRole('radio', { name: 'All statuses' })).toBeVisible();
+  await expect(filters.getByRole('radio', { name: 'Reading' })).toBeVisible();
   await expect(filters.locator('[data-glass-tier="thick"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('library-filters.png') });
   await page.keyboard.press('Escape');
