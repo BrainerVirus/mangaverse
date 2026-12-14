@@ -359,6 +359,10 @@ test('Given onboarding language preferences, When edited and cleared, Then the d
   await signInOnLanding(page);
   await openOnboarding(page);
   for (let step = 0; step < 3; step += 1) await clickContinue(page);
+  // Default scope is `all`, so the token field renders only after switching
+  // the scope to Selected languages (which seeds `en`; replaced below).
+  await page.getByRole('combobox', { name: 'Content language scope' }).click();
+  await page.getByRole('option', { name: 'Selected languages' }).click();
   const field = page.getByLabel('Preferred content languages');
   await expect(field).not.toHaveAttribute('aria-disabled', 'true');
 
@@ -381,6 +385,9 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   noServiceWorkerOnboarding,
 }) => {
   await page.goto('/settings/app');
+  // Default scope is `all`; switch to Selected languages so the token field renders.
+  await page.getByRole('combobox', { name: 'Content language scope' }).click();
+  await page.getByRole('option', { name: 'Selected languages' }).click();
   const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
   const text = 'ja, en, es';
   const saved = tokenState(['ja', 'en', 'es']);
