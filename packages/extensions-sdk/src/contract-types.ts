@@ -1,5 +1,6 @@
 import type {
   ContentRating,
+  ContentSelection,
   MangaTitle,
   ProviderManifest,
   ProviderMangaId,
@@ -45,6 +46,11 @@ export interface ProviderContext {
   readonly providerId: string;
   /** User settings for this provider; providers fall back to their documented defaults. */
   readonly settings?: ProviderSettingsValues;
+  /**
+   * The resolved atomic content choice for this call. A recipe provider passes
+   * it only to a v2 document; a code provider may read its own settings.
+   */
+  readonly contentSelection?: ContentSelection;
   readonly signal?: AbortSignal;
   /**
    * Interactive surfaces (Discover) bound the visible wait: the request fails

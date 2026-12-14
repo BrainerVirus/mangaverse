@@ -1,5 +1,5 @@
-import type { AppResult } from '@app/shared';
-import type { Recipe, RecipeOperationName, RecipeOperationResultMap } from '@app/extensions-sdk';
+import type { AppResult, ContentSelection } from '@app/shared';
+import type { Recipe, RecipeOperationName, RecipeRuntimeResultMap } from '@app/extensions-sdk';
 
 /**
  * The port a recipe-backed provider uses to execute one operation. The app's
@@ -15,6 +15,13 @@ export interface RecipeRuntimeRunContext {
   readonly maxGateWaitMs?: number;
   /** The user's per-request rate override, applied by the host's gate. */
   readonly requestsPerMinute?: number;
+  /**
+   * The resolved atomic content choice. Only a v2 document receives it; a v1
+   * job keeps its frozen request shape.
+   */
+  readonly contentSelection?: ContentSelection;
+  /** Opaque v2 chapter continuation for the next bounded feed pass. */
+  readonly continuation?: string;
 }
 
 export interface RecipeRuntimePort {
@@ -22,7 +29,7 @@ export interface RecipeRuntimePort {
     operation: K,
     params: Readonly<Record<string, unknown>>,
     context?: RecipeRuntimeRunContext,
-  ): Promise<AppResult<RecipeOperationResultMap[K]>>;
+  ): Promise<AppResult<RecipeRuntimeResultMap[K]>>;
 }
 
 export interface RecipeRuntimeInstallation {

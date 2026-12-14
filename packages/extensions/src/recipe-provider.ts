@@ -12,7 +12,7 @@ import {
   RECIPE_ERROR_CODES,
   type Recipe,
   type RecipeOperationName,
-  type RecipeOperationResultMap,
+  type RecipeRuntimeResultMap,
 } from '@app/extensions-sdk';
 
 import type { RecipeRuntimePort, RecipeRuntimeRunContext } from './recipe-runtime.js';
@@ -40,6 +40,10 @@ const STRUCTURAL_RECIPE_CODES = new Set<string>([
   RECIPE_ERROR_CODES.rpcDigestMismatch,
   RECIPE_ERROR_CODES.rpcRequestDenied,
   RECIPE_ERROR_CODES.rpcRequestLimit,
+  RECIPE_ERROR_CODES.grantDenied,
+  RECIPE_ERROR_CODES.languageUnsupported,
+  RECIPE_ERROR_CODES.continuationInvalid,
+  RECIPE_ERROR_CODES.budgetLimit,
 ]);
 
 /**
@@ -69,6 +73,7 @@ function runtimeContext(ctx: ProviderContext): RecipeRuntimeRunContext {
     ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
     ...(ctx.timeoutMs !== undefined ? { timeoutMs: ctx.timeoutMs } : {}),
     ...(ctx.maxGateWaitMs !== undefined ? { maxGateWaitMs: ctx.maxGateWaitMs } : {}),
+    ...(ctx.contentSelection !== undefined ? { contentSelection: ctx.contentSelection } : {}),
     ...(ctx.settings?.rateLimitOverrideRpm !== undefined
       ? { requestsPerMinute: ctx.settings.rateLimitOverrideRpm }
       : {}),
@@ -90,7 +95,7 @@ export function createRecipeProvider(
     operation: K,
     ctx: ProviderContext,
     params: Readonly<Record<string, unknown>>,
-  ): Promise<RecipeOperationResultMap[K]> => {
+  ): Promise<RecipeRuntimeResultMap[K]> => {
     const result = await options.runtime.run(operation, params, runtimeContext(ctx));
     if (!result.ok) {
       if (isRecipeStructuralFailure(result.error)) options.onRuntimeFailure?.(result.error);
@@ -98,6 +103,11 @@ export function createRecipeProvider(
     }
     return result.value;
   };
+
+  /** A v2 feed result is surfaced as its accumulated items until S12 consumes `next`. */
+  const chapterItems = (
+    value: readonly ProviderChapter[] | { readonly items: readonly ProviderChapter[] },
+  ): readonly ProviderChapter[] => ('items' in value ? value.items : value);
 
   /** Only params the recipe declares may reach the engine. */
   const declares = (operation: RecipeOperationName, name: string): boolean => {
@@ -135,7 +145,7 @@ export function createRecipeProvider(
     ...(recipe.operations['chapters'] !== undefined
       ? {
           getChapters: async (ctx: ProviderContext, mangaId): Promise<readonly ProviderChapter[]> =>
-            invoke('chapters', ctx, { mangaId: String(mangaId) }),
+            chapterItems(await invoke('chapters', ctx, { mangaId: String(mangaId) })),
         }
       : {}),
     ...(recipe.operations['pages'] !== undefined

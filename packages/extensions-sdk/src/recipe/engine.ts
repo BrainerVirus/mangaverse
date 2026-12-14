@@ -1,5 +1,12 @@
-import type { AppResult, ContentRating } from '@app/shared';
-import { createAppError, err, normalizeLanguageTag, ok, toProviderMangaId } from '@app/shared';
+import type { AppResult, ContentRating, ContentSelection } from '@app/shared';
+import {
+  chapterLanguageAllowed,
+  createAppError,
+  err,
+  normalizeLanguageTag,
+  ok,
+  toProviderMangaId,
+} from '@app/shared';
 import { type HTMLElement } from 'node-html-parser';
 
 import type {
@@ -16,20 +23,32 @@ import type { ProviderRequestClient } from '../request-client.js';
 import {
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_LIMITS,
+  type RecipeChapterFeedReason,
   type RecipeOperationName,
   type RecipeTransformName,
 } from './constants.js';
 import { isDeclaredRecipeHost } from './domain.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { parseBoundedJson, utf8ByteLength } from './json.js';
+import { resolveRecipeLanguagePlan, type ResolvedRecipeLanguagePlan } from './language-plan.js';
+import {
+  encodeChapterContinuation,
+  parseChapterContinuation,
+  type RecipeChapterFeed,
+  type RecipeChapterPageState,
+  type RecipeContinuationBinding,
+} from './paging.js';
 import { evaluateJsonPath, parseJsonPath } from './path.js';
 import {
   type Recipe,
   type RecipeHtmlMapEntry,
   type RecipeMapEntry,
   type RecipeOperation,
+  type RecipeOperationV2,
   type RecipeParamSpec,
   type RecipeRequest,
+  type RecipeV1,
+  type RecipeV2,
   validateRecipeDocument,
 } from './schema.js';
 import { parseSelector, selectElements } from './selectors.js';
@@ -40,6 +59,10 @@ import { applyTransform } from './transforms.js';
 export interface RecipeEngineDeps {
   readonly request: ProviderRequestClient['request'];
   readonly now?: () => number;
+  /** The resolved atomic content choice for a v2 operation (S8 stage 2). */
+  readonly contentSelection?: ContentSelection | undefined;
+  /** The installation tuple a v2 continuation token is bound to. */
+  readonly continuationBinding?: RecipeContinuationBinding;
 }
 
 export interface RecipeSearchParams extends Readonly<Record<string, unknown>> {
@@ -56,6 +79,8 @@ export interface RecipeChaptersParams extends Readonly<Record<string, unknown>> 
   readonly mangaId: string;
   readonly page?: number;
   readonly limit?: number;
+  /** Opaque v2 continuation from an earlier incomplete feed pass. */
+  readonly continuation?: string;
 }
 
 export interface RecipePagesParams extends Readonly<Record<string, unknown>> {
@@ -66,8 +91,19 @@ export interface RecipePagesParams extends Readonly<Record<string, unknown>> {
 export interface RecipeOperationResultMap {
   readonly search: ProviderSearchResult;
   readonly detail: ProviderDetails;
-  /** Each chapter carries its stable `releaseId` and canonical `language` (S8). */
+  /**
+   * A v1 document and `runRecipeOperation` keep the array shape (S8). A v2
+   * worker uses `runRecipeOperationPage` and the runtime result map below.
+   */
   readonly chapters: readonly ProviderChapter[];
+  readonly pages: readonly ProviderPage[];
+}
+
+/** Results a worker can send: v2 chapters may be a complete-or-resumable feed. */
+export interface RecipeRuntimeResultMap {
+  readonly search: ProviderSearchResult;
+  readonly detail: ProviderDetails;
+  readonly chapters: readonly ProviderChapter[] | RecipeChapterFeed;
   readonly pages: readonly ProviderPage[];
 }
 
@@ -81,6 +117,8 @@ interface JsonMapperContext {
 
 type JsonOperation = Extract<RecipeOperation, { response: 'json' }>;
 type HtmlOperation = Extract<RecipeOperation, { response: 'html' }>;
+type JsonOperationV2 = Extract<RecipeOperationV2, { response: 'json' }>;
+type HtmlOperationV2 = Extract<RecipeOperationV2, { response: 'html' }>;
 
 interface ItemMapper {
   readonly scalar: (field: string) => AppResult<unknown>;
@@ -831,6 +869,36 @@ function buildRequestUrl(
   return ok(url.toString());
 }
 
+/** Appends a declared v2 language grant structurally, never as a query fragment. */
+function applyLanguagePlan(url: string, plan: ResolvedRecipeLanguagePlan): AppResult<string> {
+  if (plan.queryParam === undefined || plan.values === undefined) return ok(url);
+  if (!URL.canParse(url)) {
+    return err(recipeError(RECIPE_ERROR_CODES.requestInvalid, 'Request URL is not valid.'));
+  }
+  const parsed = new URL(url);
+  if (parsed.searchParams.has(plan.queryParam)) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.requestInvalid,
+        `The language parameter "${plan.queryParam}" is already present.`,
+        { param: plan.queryParam },
+      ),
+    );
+  }
+  for (const value of plan.values) parsed.searchParams.append(plan.queryParam, value);
+  const text = parsed.toString();
+  if (text.length > RECIPE_LIMITS.urlLength) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.requestInvalid,
+        `Built request URL exceeds ${RECIPE_LIMITS.urlLength} characters.`,
+        { limit: RECIPE_LIMITS.urlLength },
+      ),
+    );
+  }
+  return ok(text);
+}
+
 function resolveContextValues(
   op: JsonOperation,
   root: unknown,
@@ -1223,7 +1291,7 @@ function runHtmlOperation(
 }
 
 async function runOperation(
-  recipe: Recipe,
+  recipe: RecipeV1,
   operation: RecipeOperationName,
   params: Readonly<Record<string, unknown>>,
   deps: RecipeEngineDeps,
@@ -1292,6 +1360,414 @@ async function runOperation(
 }
 
 /**
+ * Runs one v2 operation that is not a chapter feed. It resolves the language
+ * grant first, so an unsupported selection fails before the request, then uses
+ * the same parsing and mapping the v1 path uses.
+ */
+async function runV2SingleOperation(
+  recipe: RecipeV2,
+  operation: RecipeOperationName,
+  params: Readonly<Record<string, unknown>>,
+  deps: RecipeEngineDeps,
+): Promise<AppResult<RecipeOperationResult>> {
+  const op = recipe.operations[operation];
+  if (op === undefined) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.operationUnsupported,
+        `Recipe does not declare the ${operation} operation.`,
+        { operation },
+      ),
+    );
+  }
+  const now = deps.now ?? Date.now;
+  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const prepared = prepareParams(op, params);
+  if (!prepared.ok) return prepared;
+  const bounds = checkPaginationBounds(op, prepared.value);
+  if (!bounds.ok) return bounds;
+  const language = resolveRecipeLanguagePlan(recipe, op, deps.contentSelection);
+  if (!language.ok) return language;
+  const built = buildRequestUrl(op.request, prepared.value, recipe.domains);
+  if (!built.ok) return built;
+  const requestUrl = applyLanguagePlan(built.value, language.value);
+  if (!requestUrl.ok) return requestUrl;
+  if (now() > deadline) return timeLimited();
+
+  const request: ProviderRequest = {
+    url: requestUrl.value,
+    method: 'GET',
+    timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+    ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
+  };
+  const response = await deps.request(request);
+  if (!response.ok) return transportFailure(response.error);
+  if (now() > deadline) return timeLimited();
+  if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.responseLimit,
+        `Response body exceeds ${RECIPE_LIMITS.responseBytes} bytes.`,
+        { limit: RECIPE_LIMITS.responseBytes },
+      ),
+    );
+  }
+
+  if (op.response === 'json') {
+    return runJsonOperation(
+      recipe,
+      op as unknown as JsonOperation,
+      operation,
+      prepared.value,
+      requestUrl.value,
+      response.value.bodyText,
+      now,
+      deadline,
+    );
+  }
+  return runHtmlOperation(
+    recipe,
+    op as unknown as HtmlOperation,
+    operation,
+    prepared.value,
+    requestUrl.value,
+    response.value.bodyText,
+    now,
+    deadline,
+  );
+}
+
+interface ChapterPage {
+  readonly chapters: readonly ProviderChapter[];
+  readonly hasMore: boolean;
+  readonly nextCursor?: string;
+}
+
+function mapJsonChapterPage(
+  recipe: RecipeV2,
+  op: JsonOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  requestUrl: string,
+  bodyText: string,
+  now: () => number,
+  deadline: number,
+): AppResult<ChapterPage> {
+  const parsed = parseBoundedJson(bodyText, RECIPE_LIMITS.responseBytes);
+  if (!parsed.ok) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not valid JSON.', {
+        offset: parsed.offset,
+      }),
+    );
+  }
+  if (now() > deadline) return timeLimited();
+  const root = parsed.value;
+  const contextValues = resolveContextValues(op, root);
+  if (!contextValues.ok) return contextValues;
+  const selection = selectJsonItems(op, root);
+  if (!selection.ok) return selection;
+  const context: JsonMapperContext = {
+    domains: recipe.domains,
+    baseUrl: op.baseUrl ?? requestUrl,
+    contextValues: contextValues.value,
+  };
+  const managed: ProviderChapter[] = [];
+  for (let index = 0; index < selection.value.length; index += 1) {
+    if (now() > deadline) return timeLimited();
+    const mapped = normalizeChapter(
+      createJsonMapper(op, selection.value[index], context),
+      index,
+      recipe.languageAliases,
+    );
+    if (!mapped.ok) return mapped;
+    managed.push(mapped.value);
+  }
+  const hasMore = computeHasMore(op, params, root, selection.value.length);
+  if (!hasMore.ok) return hasMore;
+  let nextCursor: string | undefined;
+  if (op.pagination?.mode === 'cursor') {
+    const next = firstRootValue(root, op.pagination.nextPagePath);
+    if (!next.ok) return next;
+    const text = templateText(next.value);
+    if (text !== undefined && text.length > 0) nextCursor = text;
+  }
+  return ok({
+    chapters: managed,
+    hasMore: hasMore.value === true,
+    ...(nextCursor !== undefined ? { nextCursor } : {}),
+  });
+}
+
+function mapHtmlChapterPage(
+  recipe: RecipeV2,
+  op: HtmlOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  requestUrl: string,
+  bodyText: string,
+  now: () => number,
+  deadline: number,
+): AppResult<ChapterPage> {
+  const parsed = parseHtml(bodyText);
+  if (!parsed.ok) {
+    return err(recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not parseable HTML.'));
+  }
+  if (now() > deadline) return timeLimited();
+  const selection = selectHtmlItems(op, parsed.value);
+  if (!selection.ok) return selection;
+  const baseUrl = op.baseUrl ?? requestUrl;
+  const managed: ProviderChapter[] = [];
+  for (let index = 0; index < selection.value.length; index += 1) {
+    if (now() > deadline) return timeLimited();
+    const element = selection.value[index];
+    if (element === undefined) continue;
+    const mapped = normalizeChapter(
+      createHtmlMapper(op, element, baseUrl),
+      index,
+      recipe.languageAliases,
+    );
+    if (!mapped.ok) return mapped;
+    managed.push(mapped.value);
+  }
+  const hasMore = computeHasMore(op, params, undefined, selection.value.length);
+  if (!hasMore.ok) return hasMore;
+  return ok({ chapters: managed, hasMore: hasMore.value === true });
+}
+
+function nextPageState(
+  op: RecipeOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  page: ChapterPage,
+): RecipeChapterPageState | undefined {
+  if (!page.hasMore) return undefined;
+  const pagination = op.pagination;
+  if (pagination === undefined) return undefined;
+  if (pagination.mode === 'cursor') {
+    return page.nextCursor === undefined ? undefined : { mode: 'cursor', cursor: page.nextCursor };
+  }
+  const current = effectiveInteger(op.request.params, params, pagination.pageParam) ?? 1;
+  return { mode: pagination.mode, page: current + 1 };
+}
+
+function paramsWithPageState(
+  op: RecipeOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  state: RecipeChapterPageState | undefined,
+): Readonly<Record<string, unknown>> {
+  const pagination = op.pagination;
+  if (state === undefined || pagination === undefined) return params;
+  if (pagination.mode === 'cursor' && state.mode === 'cursor') {
+    return { ...params, [pagination.cursorParam]: state.cursor };
+  }
+  if (pagination.mode !== 'cursor' && state.mode !== 'cursor') {
+    return { ...params, [pagination.pageParam]: state.page };
+  }
+  return params;
+}
+
+function samePageState(
+  left: RecipeChapterPageState | undefined,
+  right: RecipeChapterPageState | undefined,
+): boolean {
+  if (left === undefined || right === undefined) return false;
+  if (left.mode !== right.mode) return false;
+  if (left.mode === 'cursor' && right.mode === 'cursor') return left.cursor === right.cursor;
+  if (left.mode !== 'cursor' && right.mode !== 'cursor') return left.page === right.page;
+  return false;
+}
+
+async function feedIncomplete(
+  items: readonly ProviderChapter[],
+  state: RecipeChapterPageState | undefined,
+  reason: RecipeChapterFeedReason,
+  binding: RecipeContinuationBinding,
+): Promise<RecipeChapterFeed> {
+  if (state === undefined) {
+    return { items: sortAndDedupeChapters(items), complete: false, reason };
+  }
+  const next = await encodeChapterContinuation(state, binding, 'chapters');
+  if (next === undefined) {
+    return {
+      items: sortAndDedupeChapters(items),
+      complete: false,
+      reason: 'continuation-too-long',
+    };
+  }
+  return { items: sortAndDedupeChapters(items), complete: false, next, reason };
+}
+
+/**
+ * Fetches a bounded v2 chapter feed. A request/page/row cap is an explicit
+ * partial result with a continuation, not a provider error. A repeated cursor
+ * stops with `no-progress`; a transport failure after some rows stops with
+ * `partial` (a mapping error still fails the operation).
+ */
+async function runV2ChapterFeed(
+  recipe: RecipeV2,
+  op: RecipeOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  deps: RecipeEngineDeps,
+): Promise<AppResult<RecipeChapterFeed>> {
+  const binding: RecipeContinuationBinding = deps.continuationBinding ?? {
+    providerId: '',
+    recipeDigest: '',
+  };
+  const continuationValue = params['continuation'];
+  const continuation = await parseChapterContinuation(continuationValue, op, binding, 'chapters');
+  if (!continuation.ok) return continuation;
+  const language = resolveRecipeLanguagePlan(recipe, op, deps.contentSelection);
+  if (!language.ok) return language;
+  const baseParams: Record<string, unknown> = { ...params };
+  delete baseParams['continuation'];
+  let state = continuation.value;
+  const collected: ProviderChapter[] = [];
+  let pages = 0;
+  let rawRows = 0;
+  const now = deps.now ?? Date.now;
+  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const filter = language.value.localFilter;
+
+  while (pages < RECIPE_LIMITS.chapterPages && rawRows < RECIPE_LIMITS.chapterRows) {
+    const pageState = state;
+    const pageParams = paramsWithPageState(op, baseParams, pageState);
+    const prepared = prepareParams(op, pageParams);
+    if (!prepared.ok) return prepared;
+    const bounds = checkPaginationBounds(op, prepared.value);
+    if (!bounds.ok) return bounds;
+    const built = buildRequestUrl(op.request, prepared.value, recipe.domains);
+    if (!built.ok) return built;
+    const requestUrl = applyLanguagePlan(built.value, language.value);
+    if (!requestUrl.ok) return requestUrl;
+    if (now() > deadline) return timeLimited();
+
+    const request: ProviderRequest = {
+      url: requestUrl.value,
+      method: 'GET',
+      timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+      ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
+    };
+    const response = await deps.request(request);
+    if (!response.ok) {
+      if (collected.length > 0) {
+        const cancelled =
+          response.error.code === RECIPE_ERROR_CODES.rpcCancelled ||
+          response.error.code === RECIPE_ERROR_CODES.rpcStale;
+        return ok(
+          await feedIncomplete(collected, pageState, cancelled ? 'cancelled' : 'partial', binding),
+        );
+      }
+      return transportFailure(response.error);
+    }
+    if (now() > deadline) return timeLimited();
+    if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.responseLimit,
+          `Response body exceeds ${RECIPE_LIMITS.responseBytes} bytes.`,
+          { limit: RECIPE_LIMITS.responseBytes },
+        ),
+      );
+    }
+
+    const page =
+      op.response === 'json'
+        ? mapJsonChapterPage(
+            recipe,
+            op as JsonOperationV2,
+            prepared.value,
+            requestUrl.value,
+            response.value.bodyText,
+            now,
+            deadline,
+          )
+        : mapHtmlChapterPage(
+            recipe,
+            op as HtmlOperationV2,
+            prepared.value,
+            requestUrl.value,
+            response.value.bodyText,
+            now,
+            deadline,
+          );
+    if (!page.ok) return page;
+    pages += 1;
+    rawRows += page.value.chapters.length;
+    for (const chapter of page.value.chapters) {
+      if (filter !== undefined && !chapterLanguageAllowed(filter, chapter.language ?? 'und')) {
+        continue;
+      }
+      collected.push(chapter);
+    }
+    if (!page.value.hasMore) {
+      return ok({ items: sortAndDedupeChapters(collected), complete: true });
+    }
+    const next = nextPageState(op, prepared.value, page.value);
+    if (next === undefined) return ok({ items: sortAndDedupeChapters(collected), complete: true });
+    if (samePageState(pageState, next)) {
+      return ok(await feedIncomplete(collected, undefined, 'no-progress', binding));
+    }
+    if (pages >= RECIPE_LIMITS.chapterPages) {
+      return ok(await feedIncomplete(collected, next, 'page-limit', binding));
+    }
+    if (rawRows >= RECIPE_LIMITS.chapterRows) {
+      return ok(await feedIncomplete(collected, next, 'row-limit', binding));
+    }
+    state = next;
+  }
+  return ok(
+    await feedIncomplete(
+      collected,
+      state,
+      rawRows >= RECIPE_LIMITS.chapterRows ? 'row-limit' : 'page-limit',
+      binding,
+    ),
+  );
+}
+
+/**
+ * The paged entry point (proposal §5 "Chapter feed result"). A v1 document
+ * still produces its exact array; a v2 chapter feed reports completeness and a
+ * continuation. `RECIPE_CHAPTER_FEED_REASONS` is the closed reason set.
+ */
+export async function runRecipeOperationPage<K extends RecipeOperationName>(
+  recipe: unknown,
+  operation: K,
+  params: Readonly<Record<string, unknown>>,
+  deps: RecipeEngineDeps,
+): Promise<AppResult<RecipeRuntimeResultMap[K]>> {
+  const validated = validateRecipeDocument(recipe);
+  if (!validated.ok) return err(validated.error);
+  if (validated.value.schemaVersion === 1) {
+    const result = await runOperation(validated.value, operation, params, deps);
+    if (!result.ok) return result;
+    if (operation === 'chapters') {
+      return ok({
+        items: result.value as readonly ProviderChapter[],
+        complete: true,
+      } as RecipeRuntimeResultMap[K]);
+    }
+    return result as AppResult<RecipeRuntimeResultMap[K]>;
+  }
+  if (operation === 'chapters') {
+    const op = validated.value.operations.chapters;
+    if (op === undefined) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.operationUnsupported,
+          'Recipe does not declare the chapters operation.',
+          { operation },
+        ),
+      );
+    }
+    return (await runV2ChapterFeed(validated.value, op, params, deps)) as AppResult<
+      RecipeRuntimeResultMap[K]
+    >;
+  }
+  return (await runV2SingleOperation(validated.value, operation, params, deps)) as AppResult<
+    RecipeRuntimeResultMap[K]
+  >;
+}
+
+/**
  * Runs one declared operation through the injected request client. The recipe
  * is validated on every call, so an unvalidated or tampered document can never
  * reach the transport. Mapping, parsing and selection are synchronous; the host
@@ -1306,6 +1782,25 @@ export async function runRecipeOperation<K extends RecipeOperationName>(
 ): Promise<AppResult<RecipeOperationResultMap[K]>> {
   const validated = validateRecipeDocument(recipe);
   if (!validated.ok) return err(validated.error);
-  const result = await runOperation(validated.value, operation, params, deps);
+  if (validated.value.schemaVersion === 1) {
+    const result = await runOperation(validated.value, operation, params, deps);
+    return result as AppResult<RecipeOperationResultMap[K]>;
+  }
+  if (operation === 'chapters') {
+    const op = validated.value.operations.chapters;
+    if (op === undefined) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.operationUnsupported,
+          'Recipe does not declare the chapters operation.',
+          { operation },
+        ),
+      );
+    }
+    const feed = await runV2ChapterFeed(validated.value, op, params, deps);
+    if (!feed.ok) return feed;
+    return ok(feed.value.items as RecipeOperationResultMap[K]);
+  }
+  const result = await runV2SingleOperation(validated.value, operation, params, deps);
   return result as AppResult<RecipeOperationResultMap[K]>;
 }

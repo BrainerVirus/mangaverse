@@ -78,7 +78,7 @@ describe('recipe schema', () => {
 
   it('rejects an unsupported schema version', () => {
     const recipe = minimalRecipe();
-    recipe['schemaVersion'] = 2;
+    recipe['schemaVersion'] = 3;
     const result = validateRecipeDocument(recipe);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected an invalid recipe');

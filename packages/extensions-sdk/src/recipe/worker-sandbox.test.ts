@@ -9,7 +9,16 @@ import { describe, expect, it } from 'vitest';
  * guard the proposal asks for beside the real egress tests.
  */
 
-const FILES = ['engine.ts', 'worker-runtime.ts', 'rpc.ts', 'canonical.ts'] as const;
+const FILES = [
+  'engine.ts',
+  'worker-runtime.ts',
+  'rpc.ts',
+  'canonical.ts',
+  'language-plan.ts',
+  'paging.ts',
+  'plan.ts',
+  'request-url.ts',
+] as const;
 
 const FORBIDDEN: readonly { readonly pattern: RegExp; readonly label: string }[] = [
   { pattern: /\bfetch\s*\(/, label: 'fetch' },

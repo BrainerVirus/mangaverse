@@ -80,7 +80,7 @@ describe('prepareRecipeInstall', () => {
   it('rejects an invalid document with a path-specific reason and installs nothing', async () => {
     const { db } = await createSqlJsHarness();
     const result = await prepareRecipeInstall(
-      { kind: 'document', document: baseRecipe({ schemaVersion: 2 }) },
+      { kind: 'document', document: baseRecipe({ schemaVersion: 3 }) },
       { db, policy },
     );
     expect(result.ok).toBe(false);

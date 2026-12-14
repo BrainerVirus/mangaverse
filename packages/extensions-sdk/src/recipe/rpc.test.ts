@@ -222,4 +222,68 @@ describe('recipe worker RPC contract', () => {
     );
     expectCode(longRelease, RECIPE_ERROR_CODES.rpcPayloadInvalid);
   });
+
+  it('accepts an optional v2 content selection and continuation, and refuses malformed ones', () => {
+    const run = (payload: unknown) =>
+      parseRecipeRpcMessage(createRecipeRpcJobMessage('run', FIELDS, payload));
+    expect(
+      run({
+        params: { mangaId: 'm1' },
+        contentSelection: { kind: 'only', tags: ['en', 'es'] },
+        continuation: 'rv1:p:2',
+      }).ok,
+    ).toBe(true);
+    expectCode(
+      run({ params: {}, contentSelection: { kind: 'only', tags: ['english'] } }),
+      RECIPE_ERROR_CODES.rpcPayloadInvalid,
+    );
+    expectCode(
+      run({ params: {}, continuation: 'a'.repeat(RECIPE_LIMITS.continuationLength + 1) }),
+      RECIPE_ERROR_CODES.rpcPayloadInvalid,
+    );
+    expectCode(
+      run({ params: {}, continuation: 'not a token' }),
+      RECIPE_ERROR_CODES.rpcPayloadInvalid,
+    );
+  });
+
+  it('accepts a v2 paged chapter feed and refuses a malformed completion marker', () => {
+    const chapters = { ...FIELDS, operation: 'chapters' as const };
+    const parsed = parseRecipeRpcMessage(
+      createRecipeRpcJobMessage('result', chapters, {
+        outcome: {
+          ok: true,
+          value: {
+            items: [{ id: 'ch-1', releaseId: 'r1', language: 'en', title: 'One', index: 1 }],
+            complete: false,
+            next: 'rv1:p:2',
+            reason: 'page-limit',
+          },
+        },
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    expectCode(
+      parseRecipeRpcMessage(
+        createRecipeRpcJobMessage('result', chapters, {
+          outcome: {
+            ok: true,
+            value: { items: [], complete: true, next: 'rv1:p:2' },
+          },
+        }),
+      ),
+      RECIPE_ERROR_CODES.rpcPayloadInvalid,
+    );
+    expectCode(
+      parseRecipeRpcMessage(
+        createRecipeRpcJobMessage('result', chapters, {
+          outcome: {
+            ok: true,
+            value: { items: [], complete: false, reason: 'forever' },
+          },
+        }),
+      ),
+      RECIPE_ERROR_CODES.rpcPayloadInvalid,
+    );
+  });
 });
