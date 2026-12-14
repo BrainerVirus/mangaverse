@@ -47,6 +47,42 @@ const RECIPE_JSON = {
 
 const SEARCH_BODY = JSON.stringify({ data: [{ id: 'm1', title: 'First' }] });
 
+const V2_RECIPE_JSON = {
+  schemaVersion: 2,
+  id: 'host-v2-recipe',
+  name: 'Host v2 fixture',
+  version: '2.0.0',
+  source: 'https://example.com',
+  domains: ['api.example.com'],
+  languages: ['en', 'es'],
+  contentFlags: { nsfw: false, suggestive: false, violence: false },
+  capabilities: ['search'],
+  operations: {
+    search: {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://api.example.com/search?q={query}',
+        params: { query: { type: 'string', required: false, default: '' } },
+      },
+      language: { mode: 'one', queryParam: 'language' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    },
+  },
+} as const;
+
+async function v2Installation(providerId = 'host-v2-recipe', revision = 1) {
+  const parsed = validateRecipeDocument(V2_RECIPE_JSON);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  return {
+    providerId,
+    recipe: parsed.value,
+    digest: await recipeDocumentDigest(parsed.value),
+    revision,
+  };
+}
+
 function parseRecipe(): Recipe {
   const parsed = validateRecipeDocument(RECIPE_JSON);
   if (!parsed.ok) throw new Error(parsed.error.message);
@@ -175,6 +211,11 @@ function hostFor(
     readonly isAuthorized?: (providerId: string, digest: string, revision: number) => boolean;
     readonly gate?: ReturnType<typeof gate>;
     readonly jobTimeoutMs?: number;
+    readonly providerBudget?: {
+      readonly requests: number;
+      readonly responseBytes: number;
+      readonly windowMs: number;
+    };
   } = {},
 ) {
   return createRecipeRuntimeHost({
@@ -188,6 +229,7 @@ function hostFor(
         }) as RecipeProviderFetch),
     gateFor: () => (options.gate ?? gate()) as never,
     ...(options.isAuthorized !== undefined ? { isAuthorized: options.isAuthorized } : {}),
+    ...(options.providerBudget !== undefined ? { providerBudget: options.providerBudget } : {}),
     idleTimeoutMs: 0,
     loadTimeoutMs: 500,
     jobTimeoutMs: options.jobTimeoutMs ?? 2_000,
@@ -494,6 +536,30 @@ describe('recipe runtime host', () => {
     host.dispose();
   });
 
+  it('passes a resolved content selection through the host to a v2 worker', async () => {
+    let requestedUrl: string | undefined;
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL) => {
+          requestedUrl = String(input);
+          onFinalUrl(String(input));
+          return new Response(SEARCH_BODY, { status: 200 });
+        }) as RecipeProviderFetch,
+    });
+    const target = await v2Installation();
+    const result = await host.runtimeFor(target).run(
+      'search',
+      { query: '' },
+      {
+        contentSelection: { kind: 'only', tags: ['en'] },
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(requestedUrl).toBeDefined();
+    expect(new URL(requestedUrl ?? '').searchParams.getAll('language')).toEqual(['en']);
+    host.dispose();
+  });
+
   it('rejects an oversized response at the host boundary', async () => {
     const body = 'x'.repeat(RECIPE_LIMITS.responseBytes + 1);
     const host = hostFor(() => loopbackWorker(), {
@@ -503,6 +569,133 @@ describe('recipe runtime host', () => {
     const result = await host.runtimeFor(target).run('search', { query: '' });
     expect(result.ok).toBe(false);
     expect(result).toMatchObject({ ok: false, error: { code: RECIPE_ERROR_CODES.responseLimit } });
+    host.dispose();
+  });
+
+  it.each<[string, string, Record<string, string> | undefined]>([
+    ['a path outside the operation', 'https://api.example.com/admin?q=x', undefined],
+    ['an undeclared query parameter', 'https://api.example.com/search?q=x&extra=1', undefined],
+    [
+      'a header the operation did not declare',
+      'https://api.example.com/search?q=x',
+      { accept: 'application/json' },
+    ],
+    [
+      'too many language values for a one-language grant',
+      'https://api.example.com/search?q=x&language=en&language=es',
+      undefined,
+    ],
+  ])('denies %s before I/O', async (_label, url, headers) => {
+    const fetchImpl = vi.fn<() => Promise<Response>>(async () => new Response(SEARCH_BODY));
+    let requested: RecipeRpcSafeError | undefined;
+    const worker = scriptedWorker((message, post) => {
+      respondLoaded(message, post);
+      if (message.kind === 'run') {
+        post(
+          createRecipeRpcJobMessage('request', fieldsOf(message), {
+            requestId: 'req-1',
+            url,
+            method: 'GET',
+            ...(headers !== undefined ? { headers } : {}),
+            timeoutMs: 1_000,
+          }),
+        );
+      }
+      if (message.kind === 'response' && !message.payload.outcome.ok) {
+        requested = message.payload.outcome.error;
+        respondResult(message, post, { ok: false, error: message.payload.outcome.error });
+      }
+    });
+    const host = hostFor(() => worker.transport, {
+      fetchFor: () => fetchImpl as RecipeProviderFetch,
+    });
+    const target = await v2Installation();
+    const result = await host.runtimeFor(target).run('search', { query: '' });
+
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.grantDenied },
+    });
+    expect(requested?.code).toBe(RECIPE_ERROR_CODES.grantDenied);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    host.dispose();
+  });
+
+  it('stops a single job at the raised per-job request cap', async () => {
+    let sent = 0;
+    let denied: RecipeRpcSafeError | undefined;
+    const worker = scriptedWorker((message, post) => {
+      respondLoaded(message, post);
+      if (message.kind === 'run') {
+        sent += 1;
+        post(
+          createRecipeRpcJobMessage('request', fieldsOf(message), {
+            requestId: `req-${sent}`,
+            url: 'https://api.example.com/search?q=x',
+            method: 'GET',
+            timeoutMs: 1_000,
+          }),
+        );
+      }
+      if (message.kind === 'response' && !message.payload.outcome.ok) {
+        denied = message.payload.outcome.error;
+        respondResult(message, post, { ok: false, error: message.payload.outcome.error });
+      } else if (message.kind === 'response') {
+        sent += 1;
+        post(
+          createRecipeRpcJobMessage('request', fieldsOf(message), {
+            requestId: `req-${sent}`,
+            url: 'https://api.example.com/search?q=x',
+            method: 'GET',
+            timeoutMs: 1_000,
+          }),
+        );
+      }
+    });
+    const host = hostFor(() => worker.transport);
+    const target = await installation();
+    const result = await host.runtimeFor(target).run('search', { query: '' });
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.rpcRequestLimit },
+    });
+    expect(denied?.code).toBe(RECIPE_ERROR_CODES.rpcRequestLimit);
+    expect(sent).toBe(21);
+    host.dispose();
+  });
+
+  it('enforces the provider rolling request budget across one job', async () => {
+    let sent = 0;
+    const worker = scriptedWorker((message, post) => {
+      respondLoaded(message, post);
+      if (message.kind === 'response' && !message.payload.outcome.ok) {
+        respondResult(message, post, { ok: false, error: message.payload.outcome.error });
+        return;
+      }
+      if (message.kind === 'run' || message.kind === 'response') {
+        sent += 1;
+        post(
+          createRecipeRpcJobMessage('request', fieldsOf(message), {
+            requestId: `req-${sent}`,
+            url: 'https://api.example.com/search?q=x',
+            method: 'GET',
+            timeoutMs: 1_000,
+          }),
+        );
+      }
+    });
+    const host = hostFor(() => worker.transport, {
+      providerBudget: { requests: 1, responseBytes: 1_000_000, windowMs: 60_000 },
+    });
+    const target = await installation();
+    const result = await host.runtimeFor(target).run('search', { query: '' });
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.budgetLimit },
+    });
     host.dispose();
   });
 });

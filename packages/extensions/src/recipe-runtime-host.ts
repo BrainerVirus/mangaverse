@@ -14,11 +14,12 @@ import {
   RECIPE_RPC_LIMITS,
   RECIPE_RPC_VERSION,
   toRecipeRpcSafeError,
+  validateRecipeRequestIntent,
   type ProviderRequestClient,
   type Recipe,
   type RecipeErrorCode,
   type RecipeOperationName,
-  type RecipeOperationResultMap,
+  type RecipeRuntimeResultMap,
   type RecipeRpcHostMessage,
   type RecipeRpcJobFields,
   type RecipeRpcMessage,
@@ -76,6 +77,17 @@ export interface RecipeRuntimeHostOptions {
   readonly loadTimeoutMs?: number;
   readonly idleTimeoutMs?: number;
   readonly requestTimeoutMs?: number;
+  /**
+   * A rolling per-provider accounting window across jobs. It is the host-side
+   * shared budget: one page-heavy recipe cannot spend an unbounded burst even
+   * when each individual job stays under its own cap. `requests` defaults to
+   * 60 and `responseBytes` to 32 MiB per minute.
+   */
+  readonly providerBudget?: {
+    readonly requests: number;
+    readonly responseBytes: number;
+    readonly windowMs: number;
+  };
   readonly now?: () => number;
   readonly createJobId?: () => string;
 }
@@ -106,9 +118,16 @@ interface Job {
   readonly resolve: (result: AppResult<unknown>) => void;
   readonly controller: AbortController;
   requestCount: number;
+  responseBytes: number;
   cancelled: boolean;
   settled: boolean;
   watchdog: ReturnType<typeof setTimeout> | null;
+}
+
+interface ProviderSpend {
+  windowStart: number;
+  requests: number;
+  responseBytes: number;
 }
 
 interface Entry {
@@ -157,6 +176,13 @@ function unavailableError(): ReturnType<typeof recipeError> {
   );
 }
 
+function budgetError(
+  message: string,
+  details?: Readonly<Record<string, number>>,
+): ReturnType<typeof recipeError> {
+  return recipeError(RECIPE_ERROR_CODES.budgetLimit, message, details);
+}
+
 function protocolError(message: string): ReturnType<typeof recipeError> {
   return recipeError(RECIPE_ERROR_CODES.rpcProtocol, message);
 }
@@ -181,9 +207,35 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
   const loadTimeoutMs = options.loadTimeoutMs ?? 10_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 60_000;
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+  const providerBudget = options.providerBudget ?? {
+    requests: 60,
+    responseBytes: 32 * 1024 * 1024,
+    windowMs: 60_000,
+  };
+  const providerSpend = new Map<string, ProviderSpend>();
   let jobCounter = 0;
   const nextJobId = (): string => options.createJobId?.() ?? `job-${++jobCounter}`;
   let disposed = false;
+
+  /**
+   * Accounts one request and/or response size against the provider's rolling
+   * window. The caller refuses the work when this returns false; a blocked,
+   * cancelled or stale job therefore cannot spend beyond the cap either.
+   */
+  const spendProvider = (providerId: string, requests: number, responseBytes: number): boolean => {
+    const at = now();
+    let spend = providerSpend.get(providerId);
+    if (spend === undefined || at - spend.windowStart >= providerBudget.windowMs) {
+      spend = { windowStart: at, requests: 0, responseBytes: 0 };
+      providerSpend.set(providerId, spend);
+    }
+    spend.requests += requests;
+    spend.responseBytes += responseBytes;
+    return (
+      spend.requests <= providerBudget.requests &&
+      spend.responseBytes <= providerBudget.responseBytes
+    );
+  };
 
   const authorized = (entry: Entry, revision: number): boolean => {
     if (options.isAuthorized === undefined) return true;
@@ -339,13 +391,23 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     if (entry.worker === null || !entry.loaded) return;
     const fields = fieldsFor(entry, job);
     job.requestCount = 0;
+    job.responseBytes = 0;
     job.requestIds.clear();
     job.finalUrls.length = 0;
     job.watchdog = setTimeout(() => {
       job.watchdog = null;
       failEntry(entry, timeoutError());
     }, jobTimeoutMs);
-    sendJob(entry, fields, 'run', { params: job.params });
+    const v2 = entry.recipe.schemaVersion === 2;
+    sendJob(entry, fields, 'run', {
+      params: job.params,
+      ...(v2 && job.context.contentSelection !== undefined
+        ? { contentSelection: job.context.contentSelection }
+        : {}),
+      ...(v2 && job.context.continuation !== undefined
+        ? { continuation: job.context.continuation }
+        : {}),
+    });
   };
 
   const ensureWorker = (entry: Entry, job: Job): void => {
@@ -434,6 +496,22 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
       return;
     }
+    const intent = validateRecipeRequestIntent(entry.recipe, job.operation, {
+      url: message.payload.url,
+      method: message.payload.method,
+      ...(message.payload.headers !== undefined ? { headers: message.payload.headers } : {}),
+      timeoutMs: message.payload.timeoutMs,
+    });
+    if (!intent.ok) {
+      respondError(
+        entry,
+        fields,
+        requestId,
+        intent.error.code as RecipeErrorCode,
+        intent.error.message,
+      );
+      return;
+    }
     const url = message.payload.url;
     const host = hostOf(url);
     if (host === undefined || !isDeclaredRecipeHost(entry.recipe.domains, host)) {
@@ -453,6 +531,16 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         requestId,
         RECIPE_ERROR_CODES.rpcStale,
         'This recipe was replaced.',
+      );
+      return;
+    }
+    if (!spendProvider(entry.providerId, 1, 0)) {
+      respondError(
+        entry,
+        fields,
+        requestId,
+        RECIPE_ERROR_CODES.budgetLimit,
+        'The provider rolling request budget is exhausted.',
       );
       return;
     }
@@ -516,6 +604,29 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
               ok: false,
               error: toRecipeRpcSafeError(
                 recipeError(RECIPE_ERROR_CODES.responseLimit, 'The response body is too large.'),
+              ),
+            });
+            return;
+          }
+          const bytes = utf8Length(result.value.bodyText);
+          job.responseBytes += bytes;
+          if (job.responseBytes > RECIPE_RPC_LIMITS.responseBytesPerJob) {
+            respondSafe(entry, fields, requestId, {
+              ok: false,
+              error: toRecipeRpcSafeError(
+                budgetError(
+                  `The job exceeded ${RECIPE_RPC_LIMITS.responseBytesPerJob} response bytes.`,
+                  { limit: RECIPE_RPC_LIMITS.responseBytesPerJob },
+                ),
+              ),
+            });
+            return;
+          }
+          if (!spendProvider(entry.providerId, 0, bytes)) {
+            respondSafe(entry, fields, requestId, {
+              ok: false,
+              error: toRecipeRpcSafeError(
+                budgetError('The provider rolling response-byte budget is exhausted.'),
               ),
             });
             return;
@@ -648,9 +759,9 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     params: Readonly<Record<string, unknown>>,
     context: RecipeRuntimeRunContext,
     revision: number,
-  ): Promise<AppResult<RecipeOperationResultMap[K]>> => {
+  ): Promise<AppResult<RecipeRuntimeResultMap[K]>> => {
     if (!authorized(entry, revision)) return Promise.resolve(err(staleError()));
-    return new Promise<AppResult<RecipeOperationResultMap[K]>>((resolve) => {
+    return new Promise<AppResult<RecipeRuntimeResultMap[K]>>((resolve) => {
       if (context.signal?.aborted === true) {
         resolve(err(cancelledError()));
         return;
@@ -666,6 +777,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         resolve: resolve as (result: AppResult<unknown>) => void,
         controller: new AbortController(),
         requestCount: 0,
+        responseBytes: 0,
         cancelled: false,
         settled: false,
         watchdog: null,
@@ -724,7 +836,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       return {
         run: (operation, params, context = {}) =>
           run(target, operation, params, context, revision) as Promise<
-            AppResult<RecipeOperationResultMap[typeof operation]>
+            AppResult<RecipeRuntimeResultMap[typeof operation]>
           >,
       };
     },
