@@ -145,11 +145,12 @@ operation plan the host enforces.
   port), decoded path shape, literal query values, query names, header names and
   language values from the reviewed document. Percent-encoded separators,
   double-encoded traversal, dot segments, extra ports, fragments, raw
-  whitespace/control characters, query semicolons/CRLF, credentials and extra
-  headers are `extensions.recipe.grant.denied` (or RPC payload-invalid at the
-  parse seam, mapped to the same grant refusal by the host); the request is
-  never sent. Redirect final URLs pass the same URL/origin rules and declared
-  domains. The host still enforces GET-only transport independently.
+  whitespace/control characters, query semicolons/CRLF (decoded up to 8 passes
+  with residual `%xx` rejected), credentials and extra headers are
+  `extensions.recipe.grant.denied` (or RPC payload-invalid at the parse seam,
+  mapped to the same grant refusal by the host); the request is never sent.
+  Redirect final URLs pass the same URL/origin rules and declared domains. The
+  host still enforces GET-only transport independently.
 - **Language modes.** The engine consumes the resolved `ContentSelection`
   (`only <tags>` or `all`), never a raw provider language array. A v2
   `languages` list is canonical; `languageAliases` maps an upstream wire code to

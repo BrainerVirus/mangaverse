@@ -58,13 +58,17 @@ function decodeFormPart(value: string): string {
 
 function queryPartIsSafe(value: string): boolean {
   let decoded = value;
-  for (let pass = 0; pass < 3; pass += 1) {
+  for (let pass = 0; pass < 8; pass += 1) {
     if (hasQueryForbidden(decoded)) return false;
     const next = decodeFormPart(decoded);
     if (next === decoded) break;
     decoded = next;
   }
-  return !hasQueryForbidden(decoded);
+  if (hasQueryForbidden(decoded)) return false;
+  // Residual percent-encoded sequences after repeated decoding cannot be
+  // trusted for separators/controls (a literal `%25` has already become `%`).
+  if (/%[0-9a-f]{2}/i.test(decoded)) return false;
+  return true;
 }
 
 /** Parses one intent/final URL with the shared origin, query and fragment rules. */

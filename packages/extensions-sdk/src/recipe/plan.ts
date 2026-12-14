@@ -147,11 +147,11 @@ export function validateRecipeRequestIntent(
   }
   const parsed = parseRecipeIntentUrl(intent.url);
   if (!parsed.ok) return parsed;
-  const url = parsed.value;
+  const url: URL = parsed.value;
   if (url.origin !== template.origin) {
     return denied(operation, 'path', 'The request origin is outside the declared operation plan.');
   }
-  const host = url.hostname;
+  const host: string = url.hostname;
   if (!isDeclaredRecipeHost(recipe.domains, host)) {
     return denied(operation, 'path', `The request host "${host}" is not declared.`);
   }
@@ -167,7 +167,8 @@ export function validateRecipeRequestIntent(
   ) {
     grants.set(languagePlan.queryParam, { literalValues: [], dynamic: true });
   }
-  for (const name of new Set(url.searchParams.keys())) {
+  const queryNames: readonly string[] = [...url.searchParams.keys()];
+  for (const name of queryNames) {
     const grant = grants.get(name);
     if (grant === undefined) {
       return denied(operation, 'query', `The query parameter "${name}" is not declared.`);

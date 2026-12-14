@@ -121,6 +121,9 @@ describe('request grant probes', () => {
     'https://api.example.com/search?q=x;undeclared=2',
     'https://api.example.com/search?q=x%3Bundeclared=2',
     'https://api.example.com/search?q=x%253Bundeclared=2',
+    'https://api.example.com/search?q=x%252525253Bundeclared=2',
+    'https://api.example.com/search?q=x%252525250d%252525250aSet-Cookie:1',
+    'https://api.example.com/search?q=x%252525255csmuggle',
     'https://api.example.com/search?q=x%0d%0aSet-Cookie:1',
     'https://api.example.com/search?q=x y',
     'https://api.example.com/search?q=x\ty',
@@ -132,6 +135,12 @@ describe('request grant probes', () => {
     );
   });
 
+  it('allows a legitimate literal percent in a query value', () => {
+    const url = 'https://api.example.com/search?q=50%25%20off';
+    expect(planDenialCode(url, 'https://api.example.com/search?q={query}')).toBe('allowed');
+    expect(parseRecipeRpcMessage(requestMessage(url)).ok).toBe(true);
+  });
+
   it('denies extra ports, fragments, semicolons and control characters at RPC parse', () => {
     const queryRecipe = validated('https://api.example.com/search?q={query}');
     if (!queryRecipe.ok) throw new Error(queryRecipe.error.message);
@@ -140,6 +149,10 @@ describe('request grant probes', () => {
       'https://api.example.com/search?q=x#frag',
       'https://api.example.com/search?q=x;undeclared=2',
       'https://api.example.com/search?q=x%3Bundeclared=2',
+      'https://api.example.com/search?q=x%253Bundeclared=2',
+      'https://api.example.com/search?q=x%252525253Bundeclared=2',
+      'https://api.example.com/search?q=x%252525250d%252525250aSet-Cookie:1',
+      'https://api.example.com/search?q=x%252525255csmuggle',
       'https://api.example.com/search?q=x%0d%0aSet-Cookie:1',
       'https://api.example.com/search?q=x y',
       'https://api.example.com/search?q=x\ty',
