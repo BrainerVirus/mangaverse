@@ -43,6 +43,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- chapter lists and provider searches now honor your content-language choice everywhere, with a clear message when a source has none of your languages, and continuing a series stays in the same language
 - the gateway now enforces your reviewed source plans itself with shared per-account limits that hold across all servers, and turning a source off stops it everywhere immediately
 - chapters are now tracked by their stable release identity instead of chapter numbers, so reordering, retitling or a source renumbering no longer mixes up reading progress, and chapter languages are finally recorded and filterable
 - content languages are one choice — every language, or an ordered list — that each source can inherit or override, with a chapter list that filters by the language you actually chose; lists saved before this change keep their meaning
