@@ -9,7 +9,16 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, test, type Browser, type Page, type Worker } from '@playwright/test';
+
+import {
+  driveShippedWorker,
+  installParityRecipe,
+  parityEngineVersion,
+  parityFixture,
+  parityRecipeDigest,
+  workerHeapBytes,
+} from './recipe-parity.js';
 
 // #215 live proof on the packaged macOS app: launch MangaVerse.app from release/ (not the
 // dev build), then observe app:// deep routes, the data host and one-way renderer import,
@@ -495,6 +504,75 @@ test('the packaged app loads app://, imports legacy data and serves page://', as
     return loaded;
   }, stored.value);
   expect(rendered).toBeGreaterThan(0);
+});
+
+/**
+ * S7b packaged parity: inside the packaged app (offline, app:// from the
+ * asar), install the fixture recipe through the real dialog/registry, then
+ * run the shipped engine-worker chunk as a module Worker under the packaged
+ * CSP and answer its one bounded request intent with the recorded fixture
+ * body. The result must equal the Node golden. The registry path itself
+ * (provider-registry -> host -> main fixture transport) is proven at golden
+ * equality by the unpackaged recipe-worker.spec.ts; a packaged build must
+ * ignore that fixture seam (launchPackaged deletes its env var), so the
+ * packaged proof isolates exactly the previously unproven surface: does the
+ * shipped worker chunk load and execute inside the packaged Electron shell?
+ */
+test('the packaged app installs a fixture recipe and runs the shipped worker to the golden result', async () => {
+  const { userDataDir } = await seedLegacyProfile();
+  const { page } = await launchPackaged(userDataDir);
+  await expect.poll(() => existsSync(join(userDataDir, MARKER)), { timeout: 60_000 }).toBe(true);
+
+  const workers: Worker[] = [];
+  page.on('worker', (worker) => {
+    if (worker.url().includes('engine-worker-')) workers.push(worker);
+  });
+
+  // Real install path in the packaged renderer; the review checksum is the
+  // canonical digest the worker load handshake binds to.
+  await installParityRecipe(page);
+
+  const result = await page.evaluate(driveShippedWorker, {
+    recipe: parityFixture.recipe,
+    recipeDigest: parityRecipeDigest,
+    bodyText: parityFixture.bodyText,
+    engineVersion: parityEngineVersion,
+  });
+  expect(result.helloEngineVersion).toBe(parityEngineVersion);
+  expect(result.requestUrl).toBe('https://example.com/search?q=first');
+  expect(result.outcome).toEqual({ ok: true, value: parityFixture.golden });
+
+  // Worker-response CSP on the chunk, and same-origin-only worker-src on the
+  // page policy that governs creating workers (no blob loophole).
+  const policies = await page.evaluate(async (workerUrl) => {
+    const chunk = await fetch(workerUrl);
+    const bytes = (await chunk.arrayBuffer()).byteLength;
+    const shell = await fetch('/library');
+    return {
+      chunkCsp: chunk.headers.get('content-security-policy'),
+      bytes,
+      pageCsp: shell.headers.get('content-security-policy'),
+    };
+  }, result.workerUrl);
+  expect(policies.chunkCsp).toBe(
+    "default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'",
+  );
+  expect(policies.pageCsp?.split('; ')).toContain("worker-src 'self'");
+
+  test.info().annotations.push({ type: 'worker-chunk-bytes', description: String(policies.bytes) });
+  const captured = workers[0];
+  if (captured !== undefined) {
+    const heap = await workerHeapBytes(captured).catch(() => null);
+    if (heap !== null) {
+      test.info().annotations.push({
+        type: 'worker-heap-bytes',
+        description: `used=${heap.used} total=${heap.total}`,
+      });
+    }
+  }
+  process.stdout.write(
+    `[recipe-worker-parity] packaged chunk=${result.workerUrl} bytes=${policies.bytes} digest=${parityRecipeDigest}\n`,
+  );
 });
 
 test('the packaged app opens a cached chapter, turns a page, and resumes it offline', async () => {

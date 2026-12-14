@@ -1,0 +1,27 @@
+{
+  "recipe": {
+    "schemaVersion": 1,
+    "id": "parity-recipe",
+    "name": "Parity Recipe",
+    "version": "1.0.0",
+    "source": "https://example.com",
+    "domains": ["example.com"],
+    "languages": ["en"],
+    "contentFlags": { "nsfw": false, "suggestive": false, "violence": false },
+    "capabilities": ["search"],
+    "operations": {
+      "search": {
+        "response": "json",
+        "request": {
+          "method": "GET",
+          "url": "https://example.com/search?q={query}",
+          "params": { "query": { "type": "string", "required": false, "default": "" } }
+        },
+        "items": "json.data[]",
+        "map": { "mangaId": "id", "title": "title" }
+      }
+    }
+  },
+  "bodyText": "{\"data\":[{\"id\":\"m1\",\"title\":\"Parity Fixture Title\"}]}",
+  "golden": { "items": [{ "providerMangaId": "m1", "title": "Parity Fixture Title" }] }
+}
