@@ -294,6 +294,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
       afterId: id.optional(),
       exactIndex: count.optional(),
       languages: z.array(text).max(32).optional(),
+      providerMappingId: id.optional(),
     }),
   ]),
   getChapterRows: z.tuple([ids.max(CHAPTER_WINDOW_MAX * 4)]),

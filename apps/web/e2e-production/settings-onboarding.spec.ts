@@ -158,6 +158,10 @@ test('Given the phone preferences step, When content languages are typed, Then t
   page,
 }) => {
   await openPreferencesStep(page);
+  // The default scope is `all` (no narrowing), so the token field only renders
+  // once the scope is switched to Selected languages (which seeds `en`).
+  await page.getByRole('combobox', { name: 'Content language scope' }).click();
+  await page.getByRole('option', { name: 'Selected languages' }).click();
   const field = page.getByLabel('Preferred content languages');
   await field.click();
   await field.selectText();

@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ExtensionsModule from '@app/extensions';
 import { err, ok, toMangaId, UserFacingError } from '@app/shared';
 import type { MigrationCandidate, MigrationProviderOption } from '@/features/migration/index.js';
 import type * as MigrationModule from '@/features/migration/index.js';
@@ -25,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   rollbackMigration: vi.fn<(...args: never[]) => Promise<unknown>>(),
   getMangaIdentities: vi.fn<(...args: never[]) => Promise<unknown[]>>(),
   resolveInstalledProvider: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   providerSearch:
     vi.fn<(ctx: never, input: { query: string; limit: number }) => Promise<unknown>>(),
 }));
@@ -44,6 +46,10 @@ vi.mock('@/features/migration/index.js', async (importOriginal) => {
 
 vi.mock('@app/db', () => ({
   getMangaIdentities: mocks.getMangaIdentities,
+  getAppSettings: async () => ({
+    contentLanguages: { kind: 'all' },
+    explicitContent: false,
+  }),
 }));
 
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -55,6 +61,11 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 vi.mock('../../lib/provider-registry.js', () => ({
   resolveInstalledProvider: mocks.resolveInstalledProvider,
 }));
+
+vi.mock('@app/extensions', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExtensionsModule>();
+  return { ...actual, loadProviderSettings: mocks.loadProviderSettings };
+});
 
 import { useMigrationController } from '../use-migration-controller.js';
 import type { MigrationSearch } from '../../lib/migration-search.js';
@@ -132,6 +143,7 @@ beforeEach(() => {
   mocks.applyMigration.mockReset();
   mocks.rollbackMigration.mockReset();
   mocks.getMangaIdentities.mockReset().mockResolvedValue([]);
+  mocks.loadProviderSettings.mockReset().mockResolvedValue({});
   mocks.providerSearch
     .mockReset()
     .mockImplementation(async (_ctx: never, { query }: { query: string }) => ({

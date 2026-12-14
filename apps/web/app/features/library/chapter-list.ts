@@ -1,4 +1,10 @@
-import type { Chapter, ChapterId, ChapterReadState, ProviderMappingId } from '@app/shared';
+import {
+  chapterGroupKey,
+  type Chapter,
+  type ChapterId,
+  type ChapterReadState,
+  type ProviderMappingId,
+} from '@app/shared';
 
 export type ChapterSort = 'number' | 'latest' | 'unread';
 export type ChapterFilter = 'all' | 'unread' | 'read';
@@ -23,7 +29,14 @@ export function countUnreadChapters(
   chapters: readonly Chapter[],
   readIds: ReadonlySet<ChapterId>,
 ): number {
-  return chapters.filter((chapter) => !readIds.has(chapter.id)).length;
+  // Alternate releases in the same (mapping, volume, number, language) group
+  // are one story chapter; the storage rows all remain visible.
+  const groups = new Set<string>();
+  for (const chapter of chapters) {
+    if (readIds.has(chapter.id)) continue;
+    groups.add(chapterGroupKey(chapter));
+  }
+  return groups.size;
 }
 
 function chapterTimestamp(chapter: Chapter): string | undefined {

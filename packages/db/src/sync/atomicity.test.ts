@@ -444,7 +444,10 @@ const cases: readonly AtomicCase[] = [
   {
     name: 'upsertAppSettings (atomic content selection)',
     setup: async (h) => {
-      await upsertAppSettings(h.db, getDefaultAppSettings());
+      await upsertAppSettings(h.db, {
+        ...getDefaultAppSettings(),
+        contentLanguages: { kind: 'only', tags: ['en'] },
+      });
     },
     run: (h) =>
       upsertAppSettings(h.db, {

@@ -111,4 +111,17 @@ describe('chapter list selection', () => {
     expect(countUnreadChapters(chaptersForMapping(chapters, MAPPING_A), readIds)).toBe(3);
     expect(countUnreadChapters(chaptersForMapping(chapters, MAPPING_B), readIds)).toBe(0);
   });
+
+  it('counts alternate releases in one language and number group as one unread story chapter', () => {
+    const sameLanguage = [
+      { ...chapter('alt-a', 7, MAPPING_A), language: 'en', releaseId: 'rel-a' },
+      { ...chapter('alt-b', 7, MAPPING_A), language: 'en', releaseId: 'rel-b' },
+    ];
+    expect(countUnreadChapters(sameLanguage, new Set())).toBe(1);
+    const translated = [
+      ...sameLanguage,
+      { ...chapter('alt-es', 7, MAPPING_A), language: 'es', releaseId: 'rel-es' },
+    ];
+    expect(countUnreadChapters(translated, new Set())).toBe(2);
+  });
 });

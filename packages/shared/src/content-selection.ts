@@ -19,6 +19,7 @@
 import { z } from 'zod';
 
 import { contentLanguageMatches, normalizeContentLanguages } from './language-tags.js';
+import { createAppError, type AppError } from './result.js';
 
 /** Only these content languages, in the user's priority order. */
 export interface ContentSelectionOnly {
@@ -134,7 +135,22 @@ export interface ContentSelectionResolution {
   readonly available: readonly string[];
 }
 
+function scriptSubtag(tag: string): string | undefined {
+  const script = tag.split('-')[1];
+  return script !== undefined && /^[A-Za-z]{4}$/.test(script) ? script.toLowerCase() : undefined;
+}
+
 function declaredLanguageMatches(declared: string, requested: string): boolean {
+  const requestedScript = scriptSubtag(requested);
+  // A script-specific choice (`zh-Hans`) needs a declaration with that script:
+  // a base or region tag (`zh`, `zh-TW`) does not promise the script, and sending
+  // a script wire code to a source that validates region-only codes is invalid.
+  if (requestedScript !== undefined) {
+    return (
+      scriptSubtag(declared) === requestedScript &&
+      declared.split('-')[0] === requested.split('-')[0]
+    );
+  }
   // Symmetric base-language overlap: a source declaring `pt` covers `pt-BR`, and
   // a user asking for `pt-BR` still sees a source that only declares `pt`.
   return contentLanguageMatches(declared, requested) || contentLanguageMatches(requested, declared);
@@ -172,6 +188,70 @@ export function resolveContentSelection(
     return { selection, source, languages: [], noMatch: true, available };
   }
   return { selection, source, languages, noMatch: false, available };
+}
+
+/** The typed refusal a provider call returns when the explicit choice has no declared match. */
+export const CONTENT_SELECTION_NO_MATCH_CODE = 'provider.content.no_match' as const;
+
+export function isContentSelectionNoMatch(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { readonly code?: unknown }).code === CONTENT_SELECTION_NO_MATCH_CODE
+  );
+}
+
+export function contentSelectionNoMatchError(
+  input: {
+    readonly providerId?: string;
+    readonly available?: readonly string[];
+  } = {},
+): AppError {
+  return createAppError({
+    code: CONTENT_SELECTION_NO_MATCH_CODE,
+    message: 'No content matches the selected content languages on this source.',
+    retryable: false,
+    ...(input.providerId !== undefined ? { providerId: input.providerId } : {}),
+    details: { available: (input.available ?? []).join(',') },
+  });
+}
+
+export interface ProviderCallSelection {
+  /**
+   * The effective selection a provider consumes: the winning choice narrowed to
+   * the source's declared languages (ordered, deduplicated). `noMatch` keeps the
+   * original explicit choice so the wiring stays inspectable, while callers stop
+   * before any language-dependent request.
+   */
+  readonly contentSelection: ContentSelection;
+  /** The full resolution: winning selection, source, effective filter and available options. */
+  readonly resolution: ContentSelectionResolution;
+}
+
+/**
+ * The provider-call half of the one resolution function: resolve the app choice
+ * with a provider override and declared source languages, then give providers a
+ * selection they can pass through unchanged to v2 language modes.
+ */
+export function resolveProviderCallSelection(
+  input: ContentSelectionResolutionInput,
+): ProviderCallSelection {
+  const resolution = resolveContentSelection(input);
+  if (resolution.selection.kind === 'all') {
+    return { contentSelection: ALL_CONTENT_LANGUAGES, resolution };
+  }
+  if (resolution.noMatch) {
+    return { contentSelection: resolution.selection, resolution };
+  }
+  const languages = resolution.languages ?? resolution.selection.tags;
+  return {
+    contentSelection:
+      languages === resolution.selection.tags
+        ? resolution.selection
+        : { kind: 'only', tags: [...languages] },
+    resolution,
+  };
 }
 
 /**

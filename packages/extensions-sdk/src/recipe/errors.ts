@@ -25,6 +25,7 @@ export const RECIPE_ERROR_CODES = {
   grantDenied: 'extensions.recipe.grant.denied',
   languageUnsupported: 'extensions.recipe.language.unsupported',
   continuationInvalid: 'extensions.recipe.continuation.invalid',
+  continuationLimit: 'extensions.recipe.continuation.limit',
   budgetLimit: 'extensions.recipe.limit.budget',
   transportFailed: 'extensions.recipe.transport.failed',
   rpcVersionMismatch: 'extensions.recipe.rpc.version_mismatch',

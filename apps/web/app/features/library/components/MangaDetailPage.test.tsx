@@ -15,6 +15,7 @@ import {
   toProviderMappingId,
   type CategoryId,
   type Chapter,
+  type ChapterId,
   type LibraryStatus,
   type MangaProviderMapping,
 } from '@app/shared';
@@ -1486,5 +1487,128 @@ describe('MangaDetailPage identity merge failure copy', () => {
       'Could not split the provider source.',
     );
     expect(dialog).not.toHaveTextContent('INTERNAL_SECRET');
+  });
+
+  it('Given a live window, Then the chapter list shows those rows and their language', () => {
+    const data = makeDetail({
+      manga: {
+        ...makeDetail().manga,
+        providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+      },
+      chapters: [chapter('c-en', 1, 'map-1')],
+    });
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={data}
+        isLoading={false}
+        isError={false}
+        chapterWindow={{
+          chapters: [
+            {
+              ...chapter('c-es', 2, 'map-1'),
+              title: 'Capítulo 2',
+              language: 'es',
+            },
+          ],
+        }}
+        onOpenChapter={() => {}}
+      />,
+    );
+    expect(screen.getByText('Capítulo 2')).toBeInTheDocument();
+    expect(screen.queryByText('Chapter 1')).not.toBeInTheDocument();
+    expect(screen.getByText('es')).toBeInTheDocument();
+  });
+
+  it('Given a typed no-match, Then it shows available choices while the last-read chapter stays addressable', () => {
+    const data = makeDetail({
+      manga: {
+        ...makeDetail().manga,
+        providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+      },
+      chapters: [chapter('c-1', 1, 'map-1')],
+      libraryEntry: { ...inLibrary, lastReadChapterId: toChapterId('c-1') },
+    });
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={data}
+        isLoading={false}
+        isError={false}
+        chapterWindow={{ chapters: [], noMatch: { available: ['en', 'ja'] } }}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const alert = screen.getByTestId('chapter-no-match');
+    expect(alert).toHaveTextContent('1 chapter has unknown language (und).');
+    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(screen.getByRole('button', { name: 'Continue Ch. 1' })).toBeEnabled();
+  });
+
+  it('Given a filtered window and a foreign-language lastRead, Then Continue pins the stored chapter and opens it', () => {
+    const onOpenChapter = vi.fn<(chapterId: ChapterId) => void>();
+    const data = makeDetail({
+      manga: {
+        ...makeDetail().manga,
+        providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+      },
+      chapters: [
+        { ...chapter('c-en-1', 1, 'map-1'), title: 'Chapter 1', language: 'en' },
+        { ...chapter('c-es-2', 2, 'map-1'), title: 'Capítulo 2', language: 'es' },
+      ],
+      libraryEntry: { ...inLibrary, lastReadChapterId: toChapterId('c-en-1') },
+    });
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={data}
+        isLoading={false}
+        isError={false}
+        chapterWindow={{
+          chapters: [{ ...chapter('c-es-2', 2, 'map-1'), title: 'Capítulo 2', language: 'es' }],
+          filteredByLanguage: true,
+          availableLanguages: ['en', 'es'],
+        }}
+        onOpenChapter={onOpenChapter}
+      />,
+    );
+    expect(screen.getByText('Capítulo 2')).toBeInTheDocument();
+    const continueButton = screen.getByRole('button', { name: 'Continue Ch. 1' });
+    fireEvent.click(continueButton);
+    expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('c-en-1'));
+  });
+
+  it('Given an explicit language filter and only unknown-language local chapters, Then the alert lists the und count', () => {
+    const data = makeDetail({
+      manga: {
+        ...makeDetail().manga,
+        providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+      },
+      chapters: [
+        { ...chapter('c-und-1', 1, 'map-1'), title: 'Legacy 1', language: 'und' },
+        { ...chapter('c-und-2', 2, 'map-1'), title: 'Legacy 2', language: 'und' },
+      ],
+    });
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={data}
+        isLoading={false}
+        isError={false}
+        chapterWindow={{
+          chapters: [],
+          filteredByLanguage: true,
+          availableLanguages: ['en', 'ja'],
+        }}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const alert = screen.getByTestId('chapter-no-match');
+    expect(alert).toHaveTextContent('2 chapters have unknown language (und).');
+    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(screen.queryByText('No chapters available')).not.toBeInTheDocument();
+    expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
+      '2 chapters have unknown language.',
+    );
   });
 });

@@ -13,6 +13,7 @@ import type { ProviderSettingsValues } from '@app/shared';
 import { hasProviderCapability } from '@app/shared';
 import { useState } from 'react';
 import { searchQueryKeys } from '@/features/search';
+import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
@@ -61,12 +62,17 @@ function ProviderDetailRoute() {
     void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.detail(providerId) });
   }
 
+  const appSettings = useQuery({
+    ...appSettingsQueryOptions(db!),
+    enabled: dbStatus === 'ready' && db !== null,
+  });
   const activity = useProviderActivity(db, providerId, dbStatus === 'ready');
   const health = useProviderHealth(db, providerId, {
     enabled: dbStatus === 'ready',
     manifest: data?.provider.manifest,
     canRunNetworkCheck: canProbeNetwork(data),
     lastCheckedAt: activity.lastHealthCheckAt,
+    explicitContent: appSettings.data?.settings.explicitContent ?? false,
   });
   const update = useProviderUpdate(db, providerId, dbStatus === 'ready');
   const unreachable = useProviderUnreachable(providerId);

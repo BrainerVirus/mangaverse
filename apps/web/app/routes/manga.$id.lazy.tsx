@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
   createLazyFileRoute,
   useNavigate,
@@ -7,9 +8,13 @@ import {
 } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  chapterRowToChapter,
   findDuplicateCandidates,
   libraryQueryKeys,
   MangaDetailPage,
+  useChapterWindow,
+  type ChapterWindowProps,
+  type ChapterWindowState,
   type DuplicateCandidatesState,
   type MangaDetailData,
   type MergeDuplicateInput,
@@ -21,7 +26,12 @@ import {
   useDownloadProgress,
   type DownloadCommand,
 } from '@/features/downloads';
-import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
+import {
+  extensionsQueryKeys,
+  fetchProviderUiInfo,
+  loadProviderSettings,
+  type ProviderUiInfo,
+} from '@app/extensions';
 import {
   mergeMangaIdentities,
   previewMergeMangaIdentities,
@@ -32,6 +42,8 @@ import {
   toLibraryEntryId,
   toMangaId,
   type ChapterId,
+  type ContentSelectionResolution,
+  type MangaId,
   type MangaProviderMapping,
   type ProviderMappingId,
 } from '@app/shared';
@@ -60,12 +72,14 @@ import {
   chapterHydrationQueryKey,
   countChaptersForMapping,
   detailOrNull,
+  detailSelectionFor,
   goBackOrLibrary,
   invalidateIdentityMergeCaches,
   invalidateMangaCaches,
   isDbReady,
   isPageError,
   isPageLoading,
+  localChapterLanguagesFor,
   buildMigrationHandoff,
   pickRelatedProps,
   providerCapability,
@@ -79,6 +93,7 @@ import {
 import { saveFeedback } from '../lib/feedback.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { failureMessage } from '../lib/app-feedback.js';
+import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/manga/$id')({
@@ -128,6 +143,74 @@ function readerLocation(chapterId: string) {
       ...readerSessionState,
     }),
   };
+}
+
+function chapterWindowPropsFor(
+  selection: ContentSelectionResolution | undefined,
+  window: ChapterWindowState,
+): ChapterWindowProps | undefined {
+  if (selection === undefined) return undefined;
+  const filteredByLanguage = selection.selection.kind === 'only';
+  if (selection.noMatch) {
+    return {
+      chapters: [],
+      noMatch: { available: selection.available },
+      availableLanguages: selection.available,
+      filteredByLanguage,
+    };
+  }
+  // Keep the local detail snapshot visible until the live window has rows:
+  // a transient empty override unmounts the hero Continue action and remounts
+  // it under the sticky observer.
+  if (window.isLoading && window.rows.length === 0) return undefined;
+  return {
+    chapters: window.rows.map(chapterRowToChapter),
+    availableLanguages: selection.available,
+    filteredByLanguage,
+    ...(window.isLoading ? { isLoading: true } : {}),
+    ...(window.isError ? { error: 'Could not load chapters.' } : {}),
+  };
+}
+
+function useDetailChapterWindow(input: {
+  readonly db: LocalDataHandle | null;
+  readonly ready: boolean;
+  readonly mangaId: MangaId;
+  readonly activeMapping: MangaProviderMapping | undefined;
+  readonly activeProvider: ProviderUiInfo | undefined;
+  readonly providerInfo: readonly ProviderUiInfo[] | undefined;
+  readonly localLanguages: readonly string[];
+}): { readonly chapterWindowProps: ChapterWindowProps | undefined } {
+  const activeProviderId =
+    input.activeMapping === undefined ? undefined : String(input.activeMapping.providerId);
+  const appSettingsQuery = useQuery({
+    ...appSettingsQueryOptions(input.db!),
+    enabled: input.ready && input.db !== null,
+  });
+  const providerSettingsQuery = useQuery({
+    queryKey: extensionsQueryKeys.providerSettings(activeProviderId ?? 'none'),
+    queryFn: () => loadProviderSettings(input.db!, activeProviderId!),
+    enabled: input.ready && input.db !== null && activeProviderId !== undefined,
+  });
+  const selection = detailSelectionFor({
+    appSettings: appSettingsQuery.data?.settings,
+    providerInfo: input.providerInfo,
+    providerSettings: providerSettingsQuery.data,
+    mapping: input.activeMapping,
+    provider: input.activeProvider,
+    localLanguages: input.localLanguages,
+  });
+  const noMatch = selection?.noMatch === true;
+  const window = useChapterWindow({
+    db: input.ready ? input.db : null,
+    mangaId: input.mangaId,
+    // The page's viewed mapping can switch optimistically before the active
+    // row lands; keep the window across the title and let the view filter it.
+    mappingId: undefined,
+    languages: selection !== undefined && !noMatch ? selection.languages : undefined,
+    enabled: input.ready && selection !== undefined && !noMatch,
+  });
+  return { chapterWindowProps: chapterWindowPropsFor(selection, window) };
 }
 
 function MangaDetailRoute() {
@@ -228,6 +311,17 @@ function useMangaDetailRouteElement() {
   const activeProvider = providerInfoQuery.data?.find(
     (provider) => provider.id === activeMapping?.providerId,
   );
+  const localChapterLanguages = localChapterLanguagesFor(data?.chapters ?? [], activeMapping?.id);
+
+  const { chapterWindowProps: chapterWindowProp } = useDetailChapterWindow({
+    db,
+    ready,
+    mangaId,
+    activeMapping,
+    activeProvider,
+    providerInfo: providerInfoQuery.data,
+    localLanguages: localChapterLanguages,
+  });
 
   const recommendationsQuery = useQuery({
     queryKey: relatedQueryKey(mangaId, 'recommendations', activeMapping),
@@ -382,6 +476,7 @@ function useMangaDetailRouteElement() {
       }
       isChapterActionPending={chapterMutation.isPending}
       isChaptersLoading={chapterHydrationQuery.isFetching}
+      chapterWindow={chapterWindowProp}
       {...(chaptersError === undefined ? {} : { chaptersError })}
       onRetryChapters={() => void chapterHydrationQuery.refetch()}
       onSetChapterRead={(chapterId, read) =>

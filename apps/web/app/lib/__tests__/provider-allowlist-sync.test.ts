@@ -128,7 +128,7 @@ describe('provider allowlist sync', () => {
         providerId: 'mangadex',
         domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
         approvedForWeb: true,
-        gateway: { version: '0.1.1' },
+        gateway: { version: MANGADEX_MANIFEST.version },
       },
     ]);
   });

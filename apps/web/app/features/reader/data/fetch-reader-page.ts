@@ -7,8 +7,17 @@ import {
   listInstalledExtensions,
   listMangaTagLabels,
 } from '@/data/reader-repository';
-import { getTitleReaderSettingsLayers } from '@/data/settings-repository';
-import type { ChapterId } from '@app/shared';
+import { getAppSettings, getTitleReaderSettingsLayers } from '@/data/settings-repository';
+import { loadProviderSettings } from '@app/extensions';
+import {
+  chapterLanguageAllowed,
+  getDefaultAppSettings,
+  resolveContentSelection,
+  selectNextChapter,
+  selectPreviousChapter,
+  type ChapterId,
+  type ProviderSettingsValues,
+} from '@app/shared';
 import {
   mapChapterToReaderChapter,
   toReaderEngineSettings,
@@ -50,10 +59,26 @@ export async function fetchReaderPage(
     pages: readerChapter.pages,
   });
   const sourceChapters = chapters.filter((item) => item.providerId === chapter.providerId);
-  const position = sourceChapters.findIndex((item) => item.id === chapter.id);
-  const sourceName = installed.find(
-    (extension) => String(extension.manifest.id) === String(chapter.providerId ?? ''),
-  )?.manifest.name;
+  const sourceProviderId = String(chapter.providerId ?? '');
+  const sourceExtension = installed.find(
+    (extension) => String(extension.manifest.id) === sourceProviderId,
+  );
+  const appSettings = await getAppSettings(db).catch(() => getDefaultAppSettings());
+  const providerSettings: ProviderSettingsValues =
+    sourceProviderId.length > 0 ? await loadProviderSettings(db, sourceProviderId) : {};
+  const resolution = resolveContentSelection({
+    app: appSettings.contentLanguages,
+    override: providerSettings.contentSelection,
+    declaredLanguages: sourceExtension?.manifest.languages ?? [],
+  });
+  const eligibleChapters = resolution.noMatch
+    ? []
+    : sourceChapters.filter((item) =>
+        chapterLanguageAllowed(resolution.languages, item.language ?? 'und'),
+      );
+  const nextChapter = selectNextChapter(chapter, eligibleChapters);
+  const previousChapter = selectPreviousChapter(chapter, eligibleChapters);
+  const sourceName = sourceExtension?.manifest.name;
 
   return {
     chapter: readerChapter,
@@ -69,7 +94,7 @@ export async function fetchReaderPage(
     titleOverrides,
     titleTags,
     engineSettings,
-    previousChapterId: sourceChapters[position - 1]?.id,
-    nextChapterId: sourceChapters[position + 1]?.id,
+    ...(previousChapter !== undefined ? { previousChapterId: previousChapter.id } : {}),
+    ...(nextChapter !== undefined ? { nextChapterId: nextChapter.id } : {}),
   };
 }

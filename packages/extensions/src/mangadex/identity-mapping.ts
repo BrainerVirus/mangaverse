@@ -85,6 +85,7 @@ export function providerChapterToChapter(
     language: normalizeChapterLanguage(chapter.language),
     title: chapter.title,
     index: chapter.index,
+    ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),
     ...(chapter.publishedAt !== undefined ? { publishedAt: chapter.publishedAt } : {}),
     pages: [],
   };

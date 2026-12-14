@@ -15,6 +15,7 @@ import {
   createAppError,
   dedupeBackupLibrary,
   err,
+  normalizeChapterLanguage,
   ok,
   validateAppSettings,
   validateBackupDocument,
@@ -217,6 +218,10 @@ function insertChapterRowSync(tx: AppDrizzleDb, chapter: BackupChapter): void {
       ...(chapter.providerChapterId !== undefined
         ? { providerChapterId: chapter.providerChapterId }
         : {}),
+      ...(chapter.releaseId !== undefined && chapter.releaseId.trim() !== ''
+        ? { releaseId: chapter.releaseId.trim() }
+        : {}),
+      language: normalizeChapterLanguage(chapter.language),
       title: chapter.title,
       chapterIndex: chapter.index,
       ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),
@@ -239,6 +244,12 @@ function backupChapterFromRow(row: typeof chapters.$inferSelect): BackupChapter 
     row.providerChapterId !== undefined &&
     row.providerChapterId !== ''
       ? { providerChapterId: row.providerChapterId }
+      : {}),
+    ...(row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
+      ? { releaseId: row.releaseId }
+      : {}),
+    ...(row.language !== null && row.language !== undefined && row.language !== ''
+      ? { language: row.language }
       : {}),
     title: row.title,
     index: row.chapterIndex,

@@ -1,4 +1,5 @@
 import type { ProviderManifest } from '@app/shared';
+import { contentSelectionNoMatchError } from '@app/shared';
 import type {
   ProviderChapter,
   ProviderContext,
@@ -10,6 +11,7 @@ import type {
 import {
   defineProvider,
   RECIPE_ERROR_CODES,
+  recipeError,
   type Recipe,
   type RecipeOperationName,
   type RecipeRuntimeResultMap,
@@ -68,7 +70,10 @@ export interface CreateRecipeProviderOptions {
   readonly onRuntimeFailure?: (error: unknown) => void;
 }
 
-function runtimeContext(ctx: ProviderContext): RecipeRuntimeRunContext {
+/** Bounded continuation passes one provider call may follow; each pass has its own engine budget. */
+const MAX_CHAPTER_FEED_PASSES = 5;
+
+function runtimeContext(ctx: ProviderContext, continuation?: string): RecipeRuntimeRunContext {
   return {
     ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
     ...(ctx.timeoutMs !== undefined ? { timeoutMs: ctx.timeoutMs } : {}),
@@ -77,6 +82,7 @@ function runtimeContext(ctx: ProviderContext): RecipeRuntimeRunContext {
     ...(ctx.settings?.rateLimitOverrideRpm !== undefined
       ? { requestsPerMinute: ctx.settings.rateLimitOverrideRpm }
       : {}),
+    ...(continuation !== undefined ? { continuation } : {}),
   };
 }
 
@@ -95,8 +101,16 @@ export function createRecipeProvider(
     operation: K,
     ctx: ProviderContext,
     params: Readonly<Record<string, unknown>>,
+    continuation?: string,
   ): Promise<RecipeRuntimeResultMap[K]> => {
-    const result = await options.runtime.run(operation, params, runtimeContext(ctx));
+    const resolution = ctx.contentSelectionResolution;
+    if (resolution?.noMatch === true && (operation === 'search' || operation === 'chapters')) {
+      throw contentSelectionNoMatchError({
+        providerId: ctx.providerId,
+        available: resolution.available,
+      });
+    }
+    const result = await options.runtime.run(operation, params, runtimeContext(ctx, continuation));
     if (!result.ok) {
       if (isRecipeStructuralFailure(result.error)) options.onRuntimeFailure?.(result.error);
       throw result.error;
@@ -104,10 +118,50 @@ export function createRecipeProvider(
     return result.value;
   };
 
-  /** A v2 feed result is surfaced as its accumulated items until S12 consumes `next`. */
-  const chapterItems = (
-    value: readonly ProviderChapter[] | { readonly items: readonly ProviderChapter[] },
-  ): readonly ProviderChapter[] => ('items' in value ? value.items : value);
+  /**
+   * A v2 paged feed is consumed across bounded continuations, deduplicated by
+   * release. An explicit pass cap or a repeated continuation is a typed error,
+   * never an unbounded fetch loop; rows accumulated before a cap stay returned
+   * only when the worker reported no continuation.
+   */
+  const chapterItems = async (
+    ctx: ProviderContext,
+    mangaId: string,
+  ): Promise<readonly ProviderChapter[]> => {
+    const byRelease = new Map<string, ProviderChapter>();
+    const seenContinuations = new Set<string>();
+    let continuation: string | undefined;
+    const collect = (items: readonly ProviderChapter[]): void => {
+      for (const chapter of items) {
+        const key = chapter.releaseId ?? chapter.id;
+        if (!byRelease.has(key)) byRelease.set(key, chapter);
+      }
+    };
+    for (let pass = 0; pass < MAX_CHAPTER_FEED_PASSES; pass += 1) {
+      const value = await invoke('chapters', ctx, { mangaId }, continuation);
+      if (!('items' in value)) {
+        collect(value);
+        return [...byRelease.values()];
+      }
+      collect(value.items);
+      if (value.complete) return [...byRelease.values()];
+      if (value.next === undefined) return [...byRelease.values()];
+      if (value.next === continuation || seenContinuations.has(value.next)) {
+        throw recipeError(
+          RECIPE_ERROR_CODES.continuationInvalid,
+          'A chapter feed continuation repeated without progress.',
+          { providerId: ctx.providerId },
+        );
+      }
+      seenContinuations.add(value.next);
+      continuation = value.next;
+    }
+    throw recipeError(
+      RECIPE_ERROR_CODES.continuationLimit,
+      `A chapter feed did not finish within ${MAX_CHAPTER_FEED_PASSES} bounded passes.`,
+      { providerId: ctx.providerId },
+    );
+  };
 
   /** Only params the recipe declares may reach the engine. */
   const declares = (operation: RecipeOperationName, name: string): boolean => {
@@ -145,7 +199,7 @@ export function createRecipeProvider(
     ...(recipe.operations['chapters'] !== undefined
       ? {
           getChapters: async (ctx: ProviderContext, mangaId): Promise<readonly ProviderChapter[]> =>
-            chapterItems(await invoke('chapters', ctx, { mangaId: String(mangaId) })),
+            chapterItems(ctx, String(mangaId)),
         }
       : {}),
     ...(recipe.operations['pages'] !== undefined

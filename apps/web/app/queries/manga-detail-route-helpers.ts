@@ -19,13 +19,19 @@ import {
 } from '@app/db';
 import {
   classifyAppError,
+  normalizeChapterLanguage,
+  normalizeContentLanguages,
+  resolveContentSelection,
+  type AppSettings,
   type CategoryId,
   type ChapterId,
+  type ContentSelectionResolution,
   type MangaId,
   type MangaIdentity,
   type MangaProviderMapping,
   type ProviderCapabilityKey,
   type ProviderMappingId,
+  type ProviderSettingsValues,
 } from '@app/shared';
 import { failureMessage } from '../lib/app-feedback.js';
 import type { ProviderRelatedKind } from './provider-query-options.js';
@@ -309,4 +315,42 @@ export function buildMigrationHandoff(
   sourceProviderId: string,
 ): MigrationHandoffSearch {
   return { ids: [String(mangaId)], source: sourceProviderId };
+}
+
+export function localChapterLanguagesFor(
+  chapters: MangaDetailData['chapters'],
+  mappingId: ProviderMappingId | undefined,
+): readonly string[] {
+  const relevant =
+    mappingId === undefined
+      ? chapters
+      : chapters.filter((chapter) => chapter.providerMappingId === mappingId);
+  return normalizeContentLanguages(
+    relevant.map((chapter) => normalizeChapterLanguage(chapter.language)),
+  );
+}
+
+export function detailSelectionFor(input: {
+  readonly appSettings: AppSettings | undefined;
+  readonly providerInfo: readonly ProviderUiInfo[] | undefined;
+  readonly providerSettings: ProviderSettingsValues | undefined;
+  readonly mapping: MangaProviderMapping | undefined;
+  readonly provider: ProviderUiInfo | undefined;
+  readonly localLanguages?: readonly string[] | undefined;
+}): ContentSelectionResolution | undefined {
+  if (input.appSettings === undefined) return undefined;
+  if (
+    input.mapping !== undefined &&
+    (input.providerInfo === undefined || input.providerSettings === undefined)
+  ) {
+    return undefined;
+  }
+  return resolveContentSelection({
+    app: input.appSettings.contentLanguages,
+    override: input.providerSettings?.contentSelection,
+    declaredLanguages: normalizeContentLanguages([
+      ...(input.provider?.languages ?? []),
+      ...(input.localLanguages ?? []),
+    ]),
+  });
 }

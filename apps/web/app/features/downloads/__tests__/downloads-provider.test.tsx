@@ -235,9 +235,11 @@ describe('useDownloadProgress', () => {
     mocks.dbStatus = 'ready';
     const { unmount } = renderProvider();
     await waitFor(() => expect(probe()).toHaveAttribute('data-engine', 'ready'));
-    expect(fake.listeners.size).toBeGreaterThan(0);
+    // useSyncExternalStore attaches/detaches in effects, which can flush after
+    // the DOM paint committed the probe under CPU contention.
+    await waitFor(() => expect(fake.listeners.size).toBeGreaterThan(0));
 
     unmount();
-    expect(fake.listeners.size).toBe(0);
+    await waitFor(() => expect(fake.listeners.size).toBe(0));
   });
 });

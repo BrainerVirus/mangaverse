@@ -38,6 +38,19 @@ export interface MangaDetailData {
   readonly readStates?: readonly ChapterReadState[];
 }
 
+/** The live windowed chapter list resolved for the active mapping and content selection. */
+export interface ChapterWindowProps {
+  readonly chapters: readonly Chapter[];
+  readonly isLoading?: boolean;
+  readonly error?: string;
+  /** Typed no-match: the explicit choice has no overlap with the source's declared languages. */
+  readonly noMatch?: { readonly available: readonly string[] };
+  /** Declared options from the resolution, for the empty-filter surface. */
+  readonly availableLanguages?: readonly string[];
+  /** True when an explicit `only` selection is filtering this window. */
+  readonly filteredByLanguage?: boolean;
+}
+
 /** Every write the library page can trigger, applied by `applyLibraryOrganizationAction`. */
 export type LibraryOrganizationAction =
   | { readonly type: 'create_category'; readonly name: string; readonly color?: string }

@@ -6,6 +6,8 @@ export interface ProviderUiInfo {
   readonly name: string;
   readonly enabled: boolean;
   readonly capabilities: ProviderCapabilityMap;
+  /** The source's declared content languages, for selection resolution. */
+  readonly languages: readonly string[];
 }
 
 /**
@@ -21,6 +23,7 @@ export async function fetchProviderUiInfo(db: AppDrizzleDb): Promise<ProviderUiI
       name: provider.manifest.name,
       enabled: provider.enabled,
       capabilities: provider.manifest.capabilities,
+      languages: provider.manifest.languages ?? [],
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
 }

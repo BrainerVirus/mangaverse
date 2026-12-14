@@ -111,6 +111,59 @@ describe('MangaChapterList', () => {
     expect(screen.getAllByText('Unread')).toHaveLength(3);
   });
 
+  it('Given a typed no-match, Then it lists the available languages instead of an empty list', () => {
+    render(
+      <MangaChapterList
+        chapters={[]}
+        mappingId={MAPPING_ID}
+        contentNoMatch={{ available: ['en', 'ja'] }}
+        onOpenChapter={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
+      'No chapters in the selected languages.',
+    );
+    const alert = screen.getByTestId('chapter-no-match');
+    expect(alert).toHaveTextContent('No chapters in your selected languages');
+    expect(alert).toHaveTextContent('This source offers: en, ja.');
+    expect(screen.queryByText('No chapters available')).not.toBeInTheDocument();
+  });
+
+  it('Given an empty filtered window with unknown-language local rows, Then it lists und and the count', () => {
+    render(
+      <MangaChapterList
+        chapters={[]}
+        mappingId={MAPPING_ID}
+        filteredByLanguage
+        localChapterCount={2}
+        unknownLanguageCount={2}
+        availableLanguages={['en', 'ja']}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const alert = screen.getByTestId('chapter-no-match');
+    expect(alert).toHaveTextContent('2 chapters have unknown language (und).');
+    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
+      '2 chapters have unknown language.',
+    );
+  });
+
+  it('shows the chapter language on a release row', () => {
+    render(
+      <MangaChapterList
+        chapters={[
+          { ...chapter('c-en', 1), language: 'en' },
+          { ...chapter('c-es', 2), language: 'es' },
+        ]}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+      />,
+    );
+    expect(screen.getByText('en')).toBeInTheDocument();
+    expect(screen.getByText('es')).toBeInTheDocument();
+  });
+
   it('shows download status and sends the matching per-row command', async () => {
     const onDownloadCommand = vi.fn<(chapterId: string, command: string) => void>();
     render(

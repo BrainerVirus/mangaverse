@@ -27,6 +27,10 @@ vi.mock('@/features/migration/index.js', async (importOriginal) => {
 
 vi.mock('@app/db', () => ({
   getMangaIdentities: mocks.getMangaIdentities,
+  getAppSettings: async () => ({
+    contentLanguages: { kind: 'all' },
+    explicitContent: false,
+  }),
 }));
 
 vi.mock('../../providers/local-db-provider.js', () => ({

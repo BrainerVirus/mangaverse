@@ -13,7 +13,7 @@ afterEach(() => {
   cleanup();
 });
 
-function renderPage(settings: AppSettings = getDefaultAppSettings()) {
+function renderPage(settings: AppSettings = withLanguages(['en'])) {
   const onChange = vi.fn<(next: AppSettings) => void>();
   const onInteractionEnd = vi.fn<() => void>();
   const view = render(
@@ -260,6 +260,8 @@ describe('AppSettingsPage content languages', () => {
 
     rerender({ ...getDefaultAppSettings(), contentLanguages: { kind: 'all' } });
     expect(screen.queryByRole('textbox', { name: 'Content languages' })).not.toBeInTheDocument();
+    // A fresh profile starts on all languages, not an implicit English list.
+    expect(getDefaultAppSettings().contentLanguages).toEqual({ kind: 'all' });
 
     onChange.mockClear();
     await user.click(screen.getByRole('combobox', { name: 'Content language scope' }));

@@ -39,6 +39,7 @@ describe('MangaDex mapping', () => {
     // only the readable unique chapter survives.
     expect(chapters).toHaveLength(1);
     expect(chapters[0]?.index).toBe(1);
+    expect(chapters[0]?.volume).toBe('1');
     expect(chapters[0]?.title).toBe('Ch. 1 - The Summoner');
     for (const chapter of chapters) {
       expect(chapter.id).toMatch(/^[0-9a-f-]{36}$/);

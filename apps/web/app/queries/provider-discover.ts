@@ -6,11 +6,12 @@ import {
 } from '@app/extensions';
 import type { ProviderContract } from '@app/extensions-sdk';
 import { createAppError } from '@app/shared';
-import type { MangaIdentity, ProviderSettingsValues } from '@app/shared';
+import type { MangaIdentity, ProviderCallSelection, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
 
 import { providerCallError } from '../lib/provider-failure.js';
 import { markProviderReachable } from '../lib/provider-reachability.js';
+import { loadProviderCallSelection } from '../lib/provider-selection.js';
 import {
   listProviderBindings,
   readInstalledExtensions,
@@ -49,6 +50,7 @@ async function fetchSection(
   page: number,
   limit: number,
   settings: ProviderSettingsValues,
+  selection: ProviderCallSelection,
   signal?: AbortSignal,
 ) {
   const section = binding.sections.find((entry) => entry.id === sectionId);
@@ -60,6 +62,8 @@ async function fetchSection(
     manifest: provider.manifest,
     providerId: binding.providerId,
     settings,
+    contentSelection: selection.contentSelection,
+    contentSelectionResolution: selection.resolution,
     ...(signal !== undefined ? { signal } : {}),
     timeoutMs: DISCOVER_REQUEST_TIMEOUT_MS,
     maxGateWaitMs: DISCOVER_GATE_WAIT_MS,
@@ -101,6 +105,14 @@ export async function fetchProviderSectionPage(
     await loadProviderSettings(db, binding.providerId),
     explicitContent,
   );
+  const selection = await loadProviderCallSelection({
+    db,
+    manifestLanguages: provider.manifest.languages,
+    settings,
+  });
+  if (selection.resolution.noMatch) {
+    return { results: [], hasMore: false, offset };
+  }
   const fetched = await fetchSection(
     provider,
     binding,
@@ -108,6 +120,7 @@ export async function fetchProviderSectionPage(
     page,
     limit,
     settings,
+    selection,
     signal,
   ).catch(async (error: unknown) => {
     await recordProviderFailure(db, {
@@ -172,6 +185,20 @@ async function fetchSectionPreviewFor(
     await loadProviderSettings(db, binding.providerId),
     explicitContent,
   );
+  const selection = await loadProviderCallSelection({
+    db,
+    manifestLanguages: provider.manifest.languages,
+    settings,
+  });
+  if (selection.resolution.noMatch) {
+    return {
+      id: section.id,
+      title: section.title,
+      capability: section.capability,
+      results: [],
+      status: 'empty',
+    };
+  }
   const fetched = await fetchSection(
     provider,
     binding,
@@ -179,6 +206,7 @@ async function fetchSectionPreviewFor(
     1,
     PROVIDER_SECTION_PREVIEW_SIZE,
     settings,
+    selection,
     signal,
   ).catch(async (error: unknown) => {
     await recordProviderFailure(db, {

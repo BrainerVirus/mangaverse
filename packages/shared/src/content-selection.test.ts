@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   chapterLanguageAllowed,
   contentSelectionLanguages,
+  contentSelectionNoMatchError,
   contentSelectionsEqual,
+  isContentSelectionNoMatch,
   legacyContentSelection,
   legacyLanguageProjection,
   onlyContentLanguages,
   parseContentSelection,
   parseProviderContentSelection,
   resolveContentSelection,
+  resolveProviderCallSelection,
 } from './content-selection.js';
 
 describe('content selection', () => {
@@ -184,6 +187,19 @@ describe('content selection resolution', () => {
     ).toBe(true);
   });
 
+  it('requires a matching script declaration for a script-specific choice', () => {
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['zh-Hans'] },
+        declaredLanguages: ['zh', 'zh-HK', 'zh-TW'],
+      }),
+    ).toMatchObject({
+      noMatch: true,
+      languages: [],
+      available: ['zh', 'zh-HK', 'zh-TW'],
+    });
+  });
+
   it('never treats und as English or as all', () => {
     expect(
       resolveContentSelection({
@@ -193,6 +209,78 @@ describe('content selection resolution', () => {
     ).toBe(true);
     expect(chapterLanguageAllowed(['und'], 'und')).toBe(true);
     expect(chapterLanguageAllowed(['en'], 'und')).toBe(false);
+  });
+});
+
+describe('provider call selection', () => {
+  it('narrows the effective selection to declared languages while keeping the resolution', () => {
+    const call = resolveProviderCallSelection({
+      app: { kind: 'only', tags: ['ja', 'fr', 'en'] },
+      override: { kind: 'inherit' },
+      declaredLanguages: ['en', 'ja'],
+    });
+    expect(call.contentSelection).toEqual({ kind: 'only', tags: ['ja', 'en'] });
+    expect(call.resolution).toMatchObject({
+      source: 'app',
+      selection: { kind: 'only', tags: ['ja', 'fr', 'en'] },
+      languages: ['ja', 'en'],
+      noMatch: false,
+      available: ['en', 'ja'],
+    });
+  });
+
+  it('lets an explicit provider override choose all or its own list over the app choice', () => {
+    const app = { kind: 'only', tags: ['en'] } as const;
+    const all = resolveProviderCallSelection({
+      app,
+      override: { kind: 'all' },
+      declaredLanguages: ['en', 'ja'],
+    });
+    expect(all.contentSelection).toEqual({ kind: 'all' });
+    expect(all.resolution).toMatchObject({ source: 'provider', languages: undefined });
+
+    const providerList = resolveProviderCallSelection({
+      app,
+      override: { kind: 'only', tags: ['ja'] },
+      declaredLanguages: ['en', 'ja'],
+    });
+    expect(providerList.contentSelection).toEqual({ kind: 'only', tags: ['ja'] });
+    expect(providerList.resolution.source).toBe('provider');
+  });
+
+  it('keeps the original choice on no-match and carries the typed refusal', () => {
+    const call = resolveProviderCallSelection({
+      app: { kind: 'all' },
+      override: { kind: 'only', tags: ['ko'] },
+      declaredLanguages: ['en', 'ja'],
+    });
+    expect(call.contentSelection).toEqual({ kind: 'only', tags: ['ko'] });
+    expect(call.resolution).toMatchObject({
+      source: 'provider',
+      languages: [],
+      noMatch: true,
+      available: ['en', 'ja'],
+    });
+    const error = contentSelectionNoMatchError({
+      providerId: 'prov',
+      available: call.resolution.available,
+    });
+    expect(isContentSelectionNoMatch(error)).toBe(true);
+    expect(error).toMatchObject({
+      code: 'provider.content.no_match',
+      retryable: false,
+      details: { available: 'en,ja' },
+    });
+    expect(isContentSelectionNoMatch(new Error('other'))).toBe(false);
+  });
+
+  it('treats an empty declared list as unknown and keeps the explicit choice', () => {
+    const call = resolveProviderCallSelection({
+      app: { kind: 'only', tags: ['ko'] },
+      declaredLanguages: [],
+    });
+    expect(call.contentSelection).toEqual({ kind: 'only', tags: ['ko'] });
+    expect(call.resolution).toMatchObject({ languages: ['ko'], noMatch: false, available: [] });
   });
 });
 

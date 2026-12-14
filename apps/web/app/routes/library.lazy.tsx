@@ -25,6 +25,7 @@ import {
   libraryOverviewQueryOptions,
   libraryUpdateReportQueryOptions,
 } from '../queries/library-query-options.js';
+import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import {
   createLibraryOrganizationMutationOptions,
   createRemoveFromLibraryMutationOptions,
@@ -47,10 +48,11 @@ async function runLibraryUpdates(
   controller: AbortController,
   entryIds: readonly LibraryEntryId[] | undefined,
   onProgress: (report: LibraryUpdateReport) => void,
+  explicitContent: boolean,
 ): Promise<void> {
   try {
     await runLibraryUpdateQueue(db, {
-      resolveProvider: createLibraryUpdateProviderResolver(db),
+      resolveProvider: createLibraryUpdateProviderResolver(db, explicitContent),
       signal: controller.signal,
       onProgress,
       ...(entryIds === undefined ? {} : { entryIds }),
@@ -160,6 +162,11 @@ function LibraryRouteContent({
     ...libraryUpdateReportQueryOptions(db!),
     enabled: dbStatus === 'ready' && db !== null,
   });
+  const appSettings = useQuery({
+    ...appSettingsQueryOptions(db!),
+    enabled: dbStatus === 'ready' && db !== null,
+  });
+  const explicitContent = appSettings.data?.settings.explicitContent ?? false;
   const providerInfo = useQuery({
     queryKey: extensionsQueryKeys.ui(),
     queryFn: () => fetchProviderUiInfo(db!),
@@ -177,11 +184,11 @@ function LibraryRouteContent({
       const controller = new AbortController();
       abortRef.current = controller;
       setIsChecking(true);
-      await runLibraryUpdates(db, queryClient, controller, entryIds, setProgress);
+      await runLibraryUpdates(db, queryClient, controller, entryIds, setProgress, explicitContent);
       abortRef.current = null;
       setIsChecking(false);
     },
-    [db, queryClient],
+    [db, queryClient, explicitContent],
   );
 
   /**

@@ -434,6 +434,132 @@ describe('chapter release identity', () => {
     raw.close();
   });
 
+  it('Given reorder, insert and delete between windows, When the tuple cursor continues, Then no held or deleted row is repeated', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    const seedRows = [
+      ['ch-a', 1],
+      ['ch-b', 1],
+      ['ch-c', 1],
+      ['ch-d', 2],
+      ['ch-e', 3],
+    ] as const;
+    for (const [chapterId, index] of seedRows) {
+      await upsertChapterMetadata(db, {
+        chapterId: toChapterId(chapterId),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-identity',
+        providerChapterId: chapterId,
+        releaseId: chapterId,
+        language: 'en',
+        title: chapterId,
+        index,
+      });
+    }
+    const first = await listChapterWindow(db, { mangaId, limit: 2 });
+    expect(first.map((row) => row.id)).toEqual([toChapterId('ch-a'), toChapterId('ch-b')]);
+    const cursor = first[1]!;
+
+    // Reorder one row before the cursor, insert a tie before the cursor and a
+    // new row after it, and delete a row that was past the cursor.
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('ch-e'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'ch-e',
+      releaseId: 'ch-e',
+      language: 'en',
+      title: 'ch-e',
+      index: 0,
+    });
+    raw.run('DELETE FROM chapters WHERE id = ?', ['ch-c']);
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('ch-aa'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'ch-aa',
+      releaseId: 'ch-aa',
+      language: 'en',
+      title: 'ch-aa',
+      index: 1,
+    });
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('ch-f'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'ch-f',
+      releaseId: 'ch-f',
+      language: 'en',
+      title: 'ch-f',
+      index: 2,
+    });
+
+    const rest = await listChapterWindow(db, {
+      mangaId,
+      limit: 10,
+      afterIndex: cursor.index,
+      afterId: cursor.id,
+    });
+    expect(rest.map((row) => row.id)).toEqual([toChapterId('ch-d'), toChapterId('ch-f')]);
+
+    const fresh = await listChapterWindow(db, { mangaId, limit: 10 });
+    expect(fresh.map((row) => row.id)).toEqual([
+      toChapterId('ch-e'),
+      toChapterId('ch-a'),
+      toChapterId('ch-aa'),
+      toChapterId('ch-b'),
+      toChapterId('ch-d'),
+      toChapterId('ch-f'),
+    ]);
+    expect(new Set(fresh.map((row) => row.id)).size).toBe(fresh.length);
+    raw.close();
+  });
+
+  it('Given a language filter and ties, When one-row windows walk the tuple cursor, Then every selected release appears once', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    for (const [chapterId, index, language] of [
+      ['ch-a', 5, 'es'],
+      ['ch-b', 5, 'en'],
+      ['ch-c', 5, 'en'],
+      ['ch-d', 6, 'en'],
+      ['ch-e', 6, 'es'],
+    ] as const) {
+      await upsertChapterMetadata(db, {
+        chapterId: toChapterId(chapterId),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-identity',
+        providerChapterId: chapterId,
+        releaseId: chapterId,
+        language,
+        title: chapterId,
+        index,
+      });
+    }
+    const seen: string[] = [];
+    let afterIndex: number | undefined;
+    let afterId = undefined as ReturnType<typeof toChapterId> | undefined;
+    for (let step = 0; step < 10; step += 1) {
+      const rows = await listChapterWindow(db, {
+        mangaId,
+        limit: 1,
+        languages: ['en'],
+        ...(afterIndex === undefined ? {} : { afterIndex }),
+        ...(afterId === undefined ? {} : { afterId }),
+      });
+      const row = rows[0];
+      if (row === undefined) break;
+      seen.push(row.id);
+      afterIndex = row.index;
+      afterId = row.id;
+    }
+    expect(seen).toEqual([toChapterId('ch-b'), toChapterId('ch-c'), toChapterId('ch-d')]);
+    raw.close();
+  });
+
   it('Given equal numbers, When the window filters a language, Then order stays deterministic', async () => {
     const { db, raw, mangaId, mappingId } = await seedMapping();
     for (const releaseId of ['rel-b', 'rel-a', 'rel-c']) {
