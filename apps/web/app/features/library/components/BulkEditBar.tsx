@@ -23,7 +23,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@app/design-system';
-import { ArrowRightLeft, CheckSquare, Heart, HeartOff, ListChecks, Tags } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  CheckSquare,
+  Heart,
+  HeartOff,
+  ListChecks,
+  MoreHorizontal,
+  Tags,
+} from 'lucide-react';
 import type { CategoryId, LibraryCategory, LibraryEntryId, LibraryStatus } from '@app/shared';
 
 import type { LibraryOrganizationAction } from '../types.js';
@@ -177,7 +185,7 @@ export function BulkEditBar({
             }
           >
             <Heart aria-hidden className="size-4" />
-            Favorite
+            <span className="max-sm:sr-only">Favorite</span>
           </ActionBarButton>
 
           <Select
@@ -194,7 +202,7 @@ export function BulkEditBar({
               });
             }}
           >
-            <SelectTrigger className="w-36" aria-label="Set status for selected">
+            <SelectTrigger className="w-28 sm:w-36" aria-label="Set status for selected">
               <SelectValue placeholder="Set status…" />
             </SelectTrigger>
             <SelectContent>
@@ -212,10 +220,17 @@ export function BulkEditBar({
             onClick={() => setCategoryDialogOpen(true)}
           >
             <Tags aria-hidden className="size-4" />
-            Categories
+            <span className="max-sm:sr-only">Categories</span>
           </ActionBarButton>
 
+          {/*
+            The menu popover, not the sheet: the sheet's thick glass cannot nest inside the
+            floating ActionBar's regular glass (DESIGN.md §2.5, GlassSurface refuses it), so a
+            phone would get no actions at all. A menu is the allowed layer and its items keep
+            44px coarse targets.
+          */}
           <ActionMenu
+            presentation="menu"
             label={`Actions for ${selectedCount} selected ${selectedCount === 1 ? 'title' : 'titles'}`}
             description="More bulk actions for the selected titles."
             items={[
@@ -247,7 +262,8 @@ export function BulkEditBar({
             }}
             trigger={
               <Button type="button" variant="ghost" aria-label="More selection actions">
-                More
+                <MoreHorizontal aria-hidden className="size-4" />
+                <span className="max-sm:sr-only">More</span>
               </Button>
             }
           />
