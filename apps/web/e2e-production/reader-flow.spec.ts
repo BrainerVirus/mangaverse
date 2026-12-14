@@ -29,12 +29,20 @@ async function openReader(page: Page) {
 /** Toggles the installed MangaDex provider from the Extensions page. */
 async function setProviderEnabled(page: Page, enabled: boolean) {
   await page.goto('/extensions');
-  const button = page.getByRole('button', { name: enabled ? 'Enable' : 'Disable' });
+  // Exact provider-action names: the summary row's "Enabled" badge button also
+  // contains the Enable substring, so a substring match would skip the wait.
+  const button = page.getByRole('button', {
+    name: enabled ? 'Enable provider' : 'Disable provider',
+    exact: true,
+  });
   await expect(button).toBeVisible({ timeout: 20_000 });
   await button.click();
-  await expect(page.getByRole('button', { name: enabled ? 'Disable' : 'Enable' })).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(
+    page.getByRole('button', {
+      name: enabled ? 'Disable provider' : 'Enable provider',
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 20_000 });
 }
 
 /** Blocks IndexedDB opens for the local snapshot store while the flag is set. */
