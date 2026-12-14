@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ChapterId, LibraryEntry, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import {
@@ -311,7 +311,12 @@ describe('LibraryPage', () => {
       />,
     );
 
-    const progress = screen.getByRole('progressbar', { name: 'Title 1 reading progress' });
+    // The same title is also in the collection grid with its own progress bar (the DS
+    // `Progress`), so the continue card's native bar is asserted inside its own region.
+    const continueReading = screen.getByRole('region', { name: 'Continue reading' });
+    const progress = within(continueReading).getByRole('progressbar', {
+      name: 'Title 1 reading progress',
+    });
     expect(progress).toHaveAttribute('value', '42');
     expect(progress).toHaveAttribute('max', '100');
 
