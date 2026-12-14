@@ -1252,7 +1252,13 @@ function DetailPrimaryActions({
   );
 }
 
-/** The sticky continuation (m15): rises when the hero action scrolls off, inert while closed. */
+/**
+ * The sticky continuation (m15): rises when the hero action scrolls off, inert while closed.
+ * It mounts lazily on first show: mounted from page load, its fixed positioner is trapped by
+ * the route outlet's enter transform (a transformed ancestor is the containing block for
+ * fixed descendants), so it tracks the outlet's bottom as async content lands and registers
+ * as a layout shift. Mounting on first show — after the outlet settles — avoids the trap.
+ */
 function StickyContinueCta({
   props,
   view,
@@ -1262,8 +1268,10 @@ function StickyContinueCta({
   readonly view: MangaDetailView;
   readonly open: boolean;
 }) {
+  const [everOpened, setEverOpened] = useStateReducer<boolean, boolean>((_, next) => next, false);
+  if (open && !everOpened) setEverOpened(true);
   const chapter = view.continueChapter;
-  if (chapter === undefined) return null;
+  if (chapter === undefined || (!open && !everOpened)) return null;
   const isContinue = view.lastReadChapter !== undefined;
   return (
     <ActionBar

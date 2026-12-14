@@ -86,7 +86,8 @@ test('Given a phone viewport, When the hero action scrolls off, Then the sticky 
   await waitForPingQuiet(page);
 
   const sticky = page.locator('[data-detail-sticky-cta]');
-  await expect(sticky).toHaveAttribute('data-state', 'closed');
+  // Mounts lazily on first show (see StickyContinueCta): nothing to duplicate the hero action.
+  await expect(sticky).toHaveCount(0);
 
   await scrollDetailTo(page, 'bottom');
   await expect(sticky).toHaveAttribute('data-state', 'open', { timeout: 10_000 });

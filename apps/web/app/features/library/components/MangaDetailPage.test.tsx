@@ -803,7 +803,7 @@ describe('MangaDetailPage', () => {
     expect(onStatusChange).toHaveBeenCalledWith('completed');
   });
 
-  it('marks the hero cover for the morph and mounts the sticky CTA closed while the hero action is in view', () => {
+  it('marks the hero cover for the morph and mounts the sticky CTA lazily while the hero action is in view', () => {
     const { container } = render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -825,14 +825,10 @@ describe('MangaDetailPage', () => {
     expect(
       container.querySelector('[data-flip-id="dev-md-dc332d04-d3b0-413c-a767-70f5e451b031"]'),
     ).not.toBeNull();
-    // The sticky continuation exists but stays closed (and out of the tab order) at the hero.
-    const sticky = screen.getByRole('region', { name: 'Continue reading' });
-    expect(sticky.querySelector('[data-slot="action-bar"]')).toHaveAttribute(
-      'data-state',
-      'closed',
-    );
+    // The sticky continuation mounts lazily on first show, so at the hero it is absent
+    // entirely (no duplicate action, nothing in the tab order).
+    expect(screen.queryByRole('region', { name: 'Continue reading' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start reading' })).toBeInTheDocument();
-    // Closed, the bar's own button is out of the accessibility tree (no duplicate action).
     expect(screen.queryByRole('button', { name: 'Start reading · Ch. 1' })).toBeNull();
   });
 });
