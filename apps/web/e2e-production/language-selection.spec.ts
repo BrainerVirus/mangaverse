@@ -48,6 +48,12 @@ async function mockMixedLanguageFeed(page: Page): Promise<void> {
 
 async function setContentLanguages(page: Page, value: string): Promise<void> {
   await page.goto('/settings/app');
+  const scope = page.getByRole('combobox', { name: 'Content language scope' });
+  await expect(scope).toBeVisible({ timeout: 30_000 });
+  if ((await scope.textContent())?.includes('All languages') === true) {
+    await scope.click();
+    await page.getByRole('option', { name: 'Selected languages' }).click();
+  }
   const field = page.getByRole('textbox', { name: 'Content languages', exact: true });
   await expect(field).toBeVisible({ timeout: 30_000 });
   await field.click();
@@ -68,9 +74,10 @@ test('Given mixed-language chapters, When the app content language changes, Then
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   const list = page.getByRole('list', { name: 'Chapters' });
+  // Fresh profile: no stored content choice resolves all languages.
   await expect(list.getByText('Ch. 1 - English One')).toBeVisible({ timeout: 20_000 });
   await expect(list.getByText('Ch. 2 - English Two')).toBeVisible();
-  await expect(list.getByText('Ch. 1 - Spanish One')).toHaveCount(0);
+  await expect(list.getByText('Ch. 1 - Spanish One')).toBeVisible();
 
   await setContentLanguages(page, 'es');
   await page.goto(MANGA_PATH);

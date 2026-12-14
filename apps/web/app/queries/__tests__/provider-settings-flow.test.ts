@@ -114,7 +114,7 @@ describe('provider calls receive saved settings', () => {
     expect(contexts[1]?.settings).toMatchObject(onlyJapanese);
   });
 
-  it('Given an inheriting provider, When searching, Then the resolved app choice and resolution reach the context', async () => {
+  it('Given an inheriting provider on a fresh profile, When searching, Then the unset app choice resolves all languages', async () => {
     const { provider, contexts } = providerWithSettingsCapture();
     (provider.manifest as { languages?: readonly string[] }).languages = ['en', 'ja'];
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
@@ -124,13 +124,13 @@ describe('provider calls receive saved settings', () => {
 
     await fetchProviderSearchIdentities(db, 'fake', 'query');
 
-    expect(contexts[0]?.contentSelection).toEqual({ kind: 'only', tags: ['en'] });
+    expect(contexts[0]?.contentSelection).toEqual({ kind: 'all' });
     expect(contexts[0]?.contentSelectionResolution).toMatchObject({
       source: 'app',
-      languages: ['en'],
       noMatch: false,
       available: ['en', 'ja'],
     });
+    expect(contexts[0]?.contentSelectionResolution?.languages).toBeUndefined();
   });
 
   it('Given a typed no-match, When searching, Then the provider is not called', async () => {

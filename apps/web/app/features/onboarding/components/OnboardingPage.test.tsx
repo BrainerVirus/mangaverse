@@ -295,6 +295,34 @@ describe('OnboardingPage', () => {
       );
     });
 
+    it('starts on all languages and writes only en when Selected languages is chosen', async () => {
+      const user = userEvent.setup();
+      const onAppSettingsChange = vi.fn<(next: AppSettings) => void>();
+      render(
+        <OnboardingPage
+          {...baseProps}
+          state={{ ...getDefaultOnboardingState(), currentStep: 'preferences' }}
+          appSettings={getDefaultAppSettings()}
+          onAppSettingsChange={onAppSettingsChange}
+        />,
+      );
+
+      expect(screen.getByRole('combobox', { name: 'Content language scope' })).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Content language scope' })).toHaveTextContent(
+        'All languages',
+      );
+      expect(
+        screen.queryByRole('textbox', { name: 'Preferred content languages' }),
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('combobox', { name: 'Content language scope' }));
+      await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
+
+      expect(onAppSettingsChange).toHaveBeenCalledWith(
+        expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en'] } }),
+      );
+    });
+
     it('announces an invalid code and restores the saved list when left empty', async () => {
       const user = userEvent.setup();
       const { editor, onAppSettingsChange } = renderPreferences(['en', 'ja']);

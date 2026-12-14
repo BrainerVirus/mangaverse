@@ -19,6 +19,7 @@ import {
   toMangaId,
   toProviderId,
   toProviderMappingId,
+  getDefaultAppSettings,
   UserFacingError,
   type Chapter,
   type MangaId,
@@ -37,12 +38,14 @@ import {
   categoriesChangeHandler,
   countChaptersForMapping,
   detailOrNull,
+  detailSelectionFor,
   goBackOrLibrary,
   invalidateIdentityMergeCaches,
   invalidateMangaCaches,
   isDbReady,
   isPageError,
   isPageLoading,
+  localChapterLanguagesFor,
   pickRelatedProps,
   queryErrorMessage,
   relatedQueryKey,
@@ -707,5 +710,58 @@ describe('goBackOrLibrary', () => {
     goBackOrLibrary({ canGoBack: () => false, back, openLibrary });
     expect(openLibrary).toHaveBeenCalledTimes(1);
     expect(back).not.toHaveBeenCalled();
+  });
+});
+
+describe('detail content selection', () => {
+  it('Given unknown-language local rows, Then available lists und and only und selects them', () => {
+    const mapping = {
+      id: toProviderMappingId('map-1'),
+      mangaId: MANGA_ID,
+      providerId: toProviderId('prov-b'),
+      providerMangaId: 'remote-1',
+      createdAt: '2026-01-01T00:00:00Z',
+    } as MangaProviderMapping;
+    const chapters = [
+      { ...chapterFor(mapping, 'c-und', 1), language: 'und' },
+      { ...chapterFor(mapping, 'c-en', 2), language: 'en' },
+    ];
+    const localLanguages = localChapterLanguagesFor(chapters, mapping.id);
+    expect(localLanguages).toEqual(['und', 'en']);
+    const info: ProviderUiInfo = { ...provider, languages: ['en', 'ja'] };
+
+    const englishOnly = detailSelectionFor({
+      appSettings: {
+        ...getDefaultAppSettings(),
+        contentLanguages: { kind: 'only', tags: ['en'] },
+      },
+      providerInfo: [info],
+      providerSettings: {},
+      mapping,
+      provider: info,
+      localLanguages,
+    });
+    expect(englishOnly).toMatchObject({
+      noMatch: false,
+      languages: ['en'],
+      available: ['en', 'ja', 'und'],
+    });
+
+    const unknownOnly = detailSelectionFor({
+      appSettings: {
+        ...getDefaultAppSettings(),
+        contentLanguages: { kind: 'only', tags: ['und'] },
+      },
+      providerInfo: [info],
+      providerSettings: {},
+      mapping,
+      provider: info,
+      localLanguages,
+    });
+    expect(unknownOnly).toMatchObject({
+      noMatch: false,
+      languages: ['und'],
+      available: ['en', 'ja', 'und'],
+    });
   });
 });

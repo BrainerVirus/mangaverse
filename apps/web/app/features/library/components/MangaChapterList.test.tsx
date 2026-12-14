@@ -129,6 +129,26 @@ describe('MangaChapterList', () => {
     expect(screen.queryByText('No chapters available')).not.toBeInTheDocument();
   });
 
+  it('Given an empty filtered window with unknown-language local rows, Then it lists und and the count', () => {
+    render(
+      <MangaChapterList
+        chapters={[]}
+        mappingId={MAPPING_ID}
+        filteredByLanguage
+        localChapterCount={2}
+        unknownLanguageCount={2}
+        availableLanguages={['en', 'ja']}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const alert = screen.getByTestId('chapter-no-match');
+    expect(alert).toHaveTextContent('2 chapters have unknown language (und).');
+    expect(alert).toHaveTextContent('This source offers: en, ja, und.');
+    expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
+      '2 chapters have unknown language.',
+    );
+  });
+
   it('shows the chapter language on a release row', () => {
     render(
       <MangaChapterList

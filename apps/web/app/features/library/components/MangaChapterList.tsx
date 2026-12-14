@@ -79,6 +79,10 @@ export interface MangaChapterListProps {
   readonly loadError?: string;
   /** Typed no-match from the one content-selection resolution. */
   readonly contentNoMatch?: { readonly available: readonly string[] } | undefined;
+  readonly availableLanguages?: readonly string[] | undefined;
+  readonly unknownLanguageCount?: number | undefined;
+  readonly localChapterCount?: number | undefined;
+  readonly filteredByLanguage?: boolean | undefined;
   onOpenChapter: (chapterId: ChapterId) => void;
   onRetryLoad?: () => void;
   onSetChapterRead?: (chapterId: ChapterId, read: boolean) => Promise<void> | void;
@@ -466,6 +470,65 @@ function chapterSummaryText(isLoading: boolean, unreadCount: number, chapterCoun
   return chapterCount === 0 ? 'No chapters from this source yet.' : 'All chapters read.';
 }
 
+interface LanguageNotice {
+  readonly summary: string;
+  readonly description: string;
+}
+
+function languageNoticeFor(input: {
+  readonly contentNoMatch: { readonly available: readonly string[] } | undefined;
+  readonly availableLanguages: readonly string[] | undefined;
+  readonly unknownLanguageCount: number;
+  readonly localChapterCount: number;
+  readonly filteredByLanguage: boolean;
+  readonly isLoading: boolean;
+  readonly loadError: string | undefined;
+  readonly mappingChapterCount: number;
+}): LanguageNotice | undefined {
+  const show =
+    input.contentNoMatch !== undefined ||
+    (input.filteredByLanguage &&
+      input.localChapterCount > 0 &&
+      input.mappingChapterCount === 0 &&
+      !input.isLoading &&
+      input.loadError === undefined);
+  if (!show) return undefined;
+  const choices = [
+    ...new Set([
+      ...(input.contentNoMatch?.available ?? []),
+      ...(input.availableLanguages ?? []),
+      ...(input.unknownLanguageCount > 0 ? ['und'] : []),
+    ]),
+  ];
+  const unknownCount = input.unknownLanguageCount;
+  const unknownNoun = unknownCount === 1 ? 'chapter has' : 'chapters have';
+  const unknownSentence =
+    unknownCount > 0 ? `${unknownCount} ${unknownNoun} unknown language (und).` : '';
+  const description = [
+    unknownSentence,
+    choices.length > 0
+      ? `This source offers: ${choices.join(', ')}.`
+      : 'This source does not declare any content languages.',
+    "Change the content languages in app settings or this source's settings to see chapters.",
+  ]
+    .filter((part) => part.length > 0)
+    .join(' ');
+  const summary =
+    unknownCount > 0 && input.contentNoMatch === undefined
+      ? `${unknownCount} ${unknownNoun} unknown language.`
+      : 'No chapters in the selected languages.';
+  return { summary, description };
+}
+
+function ChapterLanguageNotice({ notice }: { readonly notice: LanguageNotice }) {
+  return (
+    <Alert data-testid="chapter-no-match">
+      <AlertTitle>No chapters in your selected languages</AlertTitle>
+      <AlertDescription>{notice.description}</AlertDescription>
+    </Alert>
+  );
+}
+
 interface ChapterRowsProps {
   readonly rows: readonly ChapterListRow[];
   readonly totalCount: number;
@@ -635,6 +698,10 @@ export function MangaChapterList({
   isDownloadPending = false,
   loadError,
   contentNoMatch,
+  availableLanguages,
+  unknownLanguageCount = 0,
+  localChapterCount = 0,
+  filteredByLanguage = false,
   onOpenChapter,
   onRetryLoad,
   onSetChapterRead,
@@ -655,6 +722,16 @@ export function MangaChapterList({
   const readIds = readChapterIds(readStates);
   const unreadCount = countUnreadChapters(mappingChapters, readIds);
   const visibleChapters = selectChapters(chapters, { mappingId, sort, filter, readIds });
+  const languageNotice = languageNoticeFor({
+    contentNoMatch,
+    availableLanguages,
+    unknownLanguageCount,
+    localChapterCount,
+    filteredByLanguage,
+    isLoading,
+    loadError,
+    mappingChapterCount: mappingChapters.length,
+  });
   const lastReadChapter = chapters.find((chapter) => chapter.id === lastReadChapterId);
   const downloaded = new Map(downloads.map((state) => [state.chapterId, state]));
   if (downloadProgress !== null) {
@@ -825,9 +902,8 @@ export function MangaChapterList({
         <div className="flex flex-col gap-1">
           <h2 className="type-heading">Chapters</h2>
           <p className="text-sm text-muted-foreground" data-testid="chapter-summary">
-            {contentNoMatch !== undefined
-              ? 'No chapters in the selected languages.'
-              : chapterSummaryText(isLoading, unreadCount, mappingChapters.length)}
+            {languageNotice?.summary ??
+              chapterSummaryText(isLoading, unreadCount, mappingChapters.length)}
             {lastReadChapter !== undefined ? ` · Last read: ${lastReadChapter.title}` : null}
           </p>
         </div>
@@ -874,15 +950,8 @@ export function MangaChapterList({
         </p>
       ) : null}
 
-      {contentNoMatch !== undefined ? (
-        <Alert data-testid="chapter-no-match">
-          <AlertTitle>No chapters in your selected languages</AlertTitle>
-          <AlertDescription>
-            {contentNoMatch.available.length > 0
-              ? `This source offers: ${contentNoMatch.available.join(', ')}. Change the content languages in app settings or this source's settings to see them.`
-              : "This source does not declare any content languages. Change the content languages in app settings or this source's settings to see chapters."}
-          </AlertDescription>
-        </Alert>
+      {languageNotice !== undefined ? (
+        <ChapterLanguageNotice notice={languageNotice} />
       ) : (
         <ChapterBody
           chapterCount={mappingChapters.length}

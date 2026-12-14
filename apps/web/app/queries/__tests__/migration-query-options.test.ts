@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { resolveInstalledProvider } = vi.hoisted(() => ({
+const { resolveInstalledProvider, loadProviderSettings } = vi.hoisted(() => ({
   resolveInstalledProvider: vi.fn<(...args: unknown[]) => unknown>(),
+  loadProviderSettings: vi.fn<(...args: unknown[]) => unknown>(),
 }));
 
 vi.mock('../../lib/provider-registry.js', () => ({ resolveInstalledProvider }));
+vi.mock('@app/extensions', () => ({ loadProviderSettings }));
 
 import {
   migrationTargetSearchQueryOptions,
@@ -13,13 +15,17 @@ import {
 
 const db = { id: 'fake-db' } as never;
 
-function provider(search?: (...args: unknown[]) => unknown) {
-  return { manifest: { id: 'target' }, ...(search !== undefined ? { search } : {}) };
+function provider(
+  search?: (...args: unknown[]) => unknown,
+  manifest: Record<string, unknown> = { id: 'target' },
+) {
+  return { manifest, ...(search !== undefined ? { search } : {}) };
 }
 
 describe('searchProviderMangaTargets', () => {
   beforeEach(() => {
     resolveInstalledProvider.mockReset();
+    loadProviderSettings.mockReset().mockResolvedValue({});
   });
 
   it('maps provider search items to raw target ids', async () => {
@@ -30,6 +36,49 @@ describe('searchProviderMangaTargets', () => {
     const results = await searchProviderMangaTargets(db, 'target', '  one piece  ');
 
     expect(results).toEqual([{ providerMangaId: 'remote-1', title: 'One Piece' }]);
+  });
+
+  it('passes the resolved content selection and settings into migration search', async () => {
+    const search = vi.fn<(...args: unknown[]) => unknown>(async () => ({ items: [] }));
+    resolveInstalledProvider.mockResolvedValue(
+      provider(search, { id: 'target', languages: ['en', 'ja'] }),
+    );
+    loadProviderSettings.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ja', 'fr'] },
+    });
+
+    await searchProviderMangaTargets(db, 'target', 'Naruto');
+
+    expect(search).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerId: 'target',
+        settings: { contentSelection: { kind: 'only', tags: ['ja', 'fr'] } },
+        contentSelection: { kind: 'only', tags: ['ja'] },
+        contentSelectionResolution: expect.objectContaining({
+          source: 'provider',
+          languages: ['ja'],
+          noMatch: false,
+          available: ['en', 'ja'],
+        }),
+      }),
+      { query: 'Naruto', limit: 12 },
+    );
+  });
+
+  it('refuses a typed no-match before any provider search call', async () => {
+    const search = vi.fn<(...args: unknown[]) => unknown>(async () => ({ items: [] }));
+    resolveInstalledProvider.mockResolvedValue(
+      provider(search, { id: 'target', languages: ['en'] }),
+    );
+    loadProviderSettings.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ko'] },
+    });
+
+    await expect(searchProviderMangaTargets(db, 'target', 'Naruto')).rejects.toMatchObject({
+      code: 'provider.content.no_match',
+      details: { available: 'en' },
+    });
+    expect(search).not.toHaveBeenCalled();
   });
 
   it('rejects when the target provider is not installed or disabled', async () => {
@@ -94,6 +143,7 @@ describe('searchProviderMangaTargets', () => {
 describe('migrationTargetSearchQueryOptions', () => {
   beforeEach(() => {
     resolveInstalledProvider.mockReset();
+    loadProviderSettings.mockReset().mockResolvedValue({});
   });
 
   it('stays disabled without a provider or query', () => {

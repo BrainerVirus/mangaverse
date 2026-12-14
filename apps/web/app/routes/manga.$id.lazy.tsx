@@ -39,16 +39,13 @@ import {
   unmergeProviderMapping,
 } from '@/data/manga-detail-repository';
 import {
-  resolveContentSelection,
   toLibraryEntryId,
   toMangaId,
-  type AppSettings,
   type ChapterId,
   type ContentSelectionResolution,
   type MangaId,
   type MangaProviderMapping,
   type ProviderMappingId,
-  type ProviderSettingsValues,
 } from '@app/shared';
 import { notify } from '@app/design-system';
 import {
@@ -75,12 +72,14 @@ import {
   chapterHydrationQueryKey,
   countChaptersForMapping,
   detailOrNull,
+  detailSelectionFor,
   goBackOrLibrary,
   invalidateIdentityMergeCaches,
   invalidateMangaCaches,
   isDbReady,
   isPageError,
   isPageLoading,
+  localChapterLanguagesFor,
   buildMigrationHandoff,
   pickRelatedProps,
   providerCapability,
@@ -146,37 +145,28 @@ function readerLocation(chapterId: string) {
   };
 }
 
-function detailSelectionFor(input: {
-  readonly appSettings: AppSettings | undefined;
-  readonly providerInfo: readonly ProviderUiInfo[] | undefined;
-  readonly providerSettings: ProviderSettingsValues | undefined;
-  readonly mapping: MangaProviderMapping | undefined;
-  readonly provider: ProviderUiInfo | undefined;
-}): ContentSelectionResolution | undefined {
-  if (input.appSettings === undefined) return undefined;
-  if (
-    input.mapping !== undefined &&
-    (input.providerInfo === undefined || input.providerSettings === undefined)
-  ) {
-    return undefined;
-  }
-  return resolveContentSelection({
-    app: input.appSettings.contentLanguages,
-    override: input.providerSettings?.contentSelection,
-    declaredLanguages: input.provider?.languages ?? [],
-  });
-}
-
 function chapterWindowPropsFor(
   selection: ContentSelectionResolution | undefined,
   window: ChapterWindowState,
 ): ChapterWindowProps | undefined {
   if (selection === undefined) return undefined;
+  const filteredByLanguage = selection.selection.kind === 'only';
   if (selection.noMatch) {
-    return { chapters: [], noMatch: { available: selection.available } };
+    return {
+      chapters: [],
+      noMatch: { available: selection.available },
+      availableLanguages: selection.available,
+      filteredByLanguage,
+    };
   }
+  // Keep the local detail snapshot visible until the live window has rows:
+  // a transient empty override unmounts the hero Continue action and remounts
+  // it under the sticky observer.
+  if (window.isLoading && window.rows.length === 0) return undefined;
   return {
     chapters: window.rows.map(chapterRowToChapter),
+    availableLanguages: selection.available,
+    filteredByLanguage,
     ...(window.isLoading ? { isLoading: true } : {}),
     ...(window.isError ? { error: 'Could not load chapters.' } : {}),
   };
@@ -189,6 +179,7 @@ function useDetailChapterWindow(input: {
   readonly activeMapping: MangaProviderMapping | undefined;
   readonly activeProvider: ProviderUiInfo | undefined;
   readonly providerInfo: readonly ProviderUiInfo[] | undefined;
+  readonly localLanguages: readonly string[];
 }): { readonly chapterWindowProps: ChapterWindowProps | undefined } {
   const activeProviderId =
     input.activeMapping === undefined ? undefined : String(input.activeMapping.providerId);
@@ -207,6 +198,7 @@ function useDetailChapterWindow(input: {
     providerSettings: providerSettingsQuery.data,
     mapping: input.activeMapping,
     provider: input.activeProvider,
+    localLanguages: input.localLanguages,
   });
   const noMatch = selection?.noMatch === true;
   const window = useChapterWindow({
@@ -319,6 +311,7 @@ function useMangaDetailRouteElement() {
   const activeProvider = providerInfoQuery.data?.find(
     (provider) => provider.id === activeMapping?.providerId,
   );
+  const localChapterLanguages = localChapterLanguagesFor(data?.chapters ?? [], activeMapping?.id);
 
   const { chapterWindowProps: chapterWindowProp } = useDetailChapterWindow({
     db,
@@ -327,6 +320,7 @@ function useMangaDetailRouteElement() {
     activeMapping,
     activeProvider,
     providerInfo: providerInfoQuery.data,
+    localLanguages: localChapterLanguages,
   });
 
   const recommendationsQuery = useQuery({

@@ -57,6 +57,8 @@ import {
   getMangaCoverUrl,
   libraryStatusLabel,
   mangaStatusLabel,
+  normalizeChapterLanguage,
+  normalizeContentLanguages,
   providerDisplayName,
   toReadableDescription,
   type CategoryId,
@@ -532,15 +534,17 @@ function buildMangaDetailView(
     mappings[0];
   const activeMappingId = activeMapping?.id;
   const activeChapters = chaptersForMapping(chapters, activeMappingId);
-  const lastReadInActive = activeChapters.find(
-    (chapter) => chapter.id === libraryEntry?.lastReadChapterId,
-  );
-  // A migrated mapping may have no local chapters yet, or the language filter
-  // may hide them: the stored last read still opens, exactly as before.
+  // Continue pins the stored last-read chapter by exact id, independent of the
+  // active mapping or the language-filtered window. Only a profile with no
+  // stored last read falls back to the first eligible chapter in the window.
+  const lastReadId = libraryEntry?.lastReadChapterId;
   const lastReadChapter =
-    allChapters.find((chapter) => chapter.id === libraryEntry?.lastReadChapterId) ??
-    chapters.find((chapter) => chapter.id === libraryEntry?.lastReadChapterId);
-  const continueChapter = lastReadInActive ?? activeChapters[0] ?? lastReadChapter;
+    lastReadId === undefined
+      ? undefined
+      : (allChapters.find((chapter) => chapter.id === lastReadId) ??
+        chapters.find((chapter) => chapter.id === lastReadId));
+  const continueChapter =
+    lastReadChapter ?? (lastReadId === undefined ? activeChapters[0] : undefined);
   const customCoverUrl = manga.userOverrides?.coverImageUrl;
   const coverUrl = getMangaCoverUrl(manga);
 
@@ -699,6 +703,8 @@ function MangaChaptersSection({
   isLoading,
   loadError,
   contentNoMatch,
+  availableLanguages,
+  filteredByLanguage,
   onOpenChapter,
   onRetryLoad,
   onSetChapterRead,
@@ -713,6 +719,8 @@ function MangaChaptersSection({
   readonly isLoading: boolean;
   readonly loadError: string | undefined;
   readonly contentNoMatch: { readonly available: readonly string[] } | undefined;
+  readonly availableLanguages: readonly string[] | undefined;
+  readonly filteredByLanguage: boolean;
   onOpenChapter: (chapterId: ChapterId) => void;
   onRetryLoad: (() => void) | undefined;
   onSetChapterRead: ((chapterId: ChapterId, read: boolean) => Promise<void> | void) | undefined;
@@ -724,6 +732,20 @@ function MangaChaptersSection({
 }) {
   const { data, activeMappingId } = view;
   const lastReadChapterId = data.libraryEntry?.lastReadChapterId;
+  const localChapters =
+    activeMappingId === undefined
+      ? view.allChapters
+      : view.allChapters.filter((chapter) => chapter.providerMappingId === activeMappingId);
+  const chapterLanguages = localChapters.map((chapter) =>
+    normalizeChapterLanguage(chapter.language),
+  );
+  const localLanguages = normalizeContentLanguages(chapterLanguages);
+  const unknownLanguageCount = chapterLanguages.filter((language) => language === 'und').length;
+  const mergedAvailable = normalizeContentLanguages([
+    ...(availableLanguages ?? []),
+    ...localLanguages,
+  ]);
+  const localChapterCount = localChapters.length;
 
   return (
     <MangaChapterList
@@ -738,6 +760,10 @@ function MangaChaptersSection({
       isDownloadPending={isDownloadPending}
       {...(loadError === undefined ? {} : { loadError })}
       {...(contentNoMatch === undefined ? {} : { contentNoMatch })}
+      availableLanguages={mergedAvailable}
+      unknownLanguageCount={unknownLanguageCount}
+      localChapterCount={localChapterCount}
+      filteredByLanguage={filteredByLanguage}
       onOpenChapter={onOpenChapter}
       {...(onRetryLoad === undefined ? {} : { onRetryLoad })}
       {...(onSetChapterRead === undefined ? {} : { onSetChapterRead })}
@@ -936,6 +962,8 @@ function MangaChaptersHost({ props, view }: DetailHostProps) {
       isLoading={(props.isChaptersLoading ?? false) || windowState?.isLoading === true}
       loadError={loadError}
       contentNoMatch={windowState?.noMatch}
+      availableLanguages={windowState?.availableLanguages}
+      filteredByLanguage={windowState?.filteredByLanguage === true}
       onOpenChapter={props.onOpenChapter}
       onRetryLoad={props.onRetryChapters}
       onSetChapterRead={props.onSetChapterRead}
@@ -1388,7 +1416,10 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
         return;
       }
       const observer = new IntersectionObserver(([entry]) => {
-        if (entry !== undefined) setShowStickyCta(!entry.isIntersecting);
+        // A queued callback for a node that already unmounted must not latch the
+        // sticky bar open at the top of the page.
+        if (entry === undefined || !heroCtaNode.isConnected) return;
+        setShowStickyCta(!entry.isIntersecting);
       });
       observer.observe(heroCtaNode);
       return () => observer.disconnect();

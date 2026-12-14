@@ -1,9 +1,12 @@
 import type { AppDrizzleDb } from '@app/db';
+import { loadProviderSettings } from '@app/extensions';
+import { contentSelectionNoMatchError } from '@app/shared';
 import type { MigrationSearchCandidate } from '@/features/migration/index.js';
 import { migrationQueryKeys, searchMigrationTargets } from '@/features/migration/index.js';
 import { queryOptions } from '@tanstack/react-query';
 
 import { resolveInstalledProvider } from '../lib/provider-registry.js';
+import { loadProviderCallSelection } from '../lib/provider-selection.js';
 import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from './query-timing.js';
 
 /** Candidates shown per target title; enough to rank, few enough to scan. */
@@ -51,12 +54,27 @@ export async function searchProviderMangaTargets(
   if (search === undefined) {
     throw new Error(`${providerId} does not support search.`);
   }
+  const settings = await loadProviderSettings(db, providerId);
+  const selection = await loadProviderCallSelection({
+    db,
+    manifestLanguages: provider.manifest.languages,
+    settings,
+  });
+  if (selection.resolution.noMatch) {
+    throw contentSelectionNoMatchError({
+      providerId,
+      available: selection.resolution.available,
+    });
+  }
 
   const result = await withTargetSearchSlot(() =>
     search(
       {
         manifest: provider.manifest,
         providerId,
+        settings,
+        contentSelection: selection.contentSelection,
+        contentSelectionResolution: selection.resolution,
         ...(signal !== undefined ? { signal } : {}),
       },
       { query: trimmed, limit: TARGET_SEARCH_LIMIT },

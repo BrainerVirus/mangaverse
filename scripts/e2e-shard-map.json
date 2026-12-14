@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "playwright-json",
-  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient. manga-detail-w32.spec.ts appended to shard 2 with a 45s local estimate (W3.2); regenerate from telemetry when convenient.",
+  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient. manga-detail-w32.spec.ts appended to shard 2 with a 45s local estimate (W3.2); regenerate from telemetry when convenient. language-selection.spec.ts appended to shard 4 with a 20s local estimate (S12); regenerate from telemetry when convenient.",
   "shards": 8,
   "assignments": [
     {
@@ -59,7 +59,7 @@
     },
     {
       "shard": 4,
-      "estimatedSeconds": 447.22,
+      "estimatedSeconds": 467.22,
       "files": [
         "e2e-production/challenge-shell.spec.ts",
         "e2e-production/diagnostics.spec.ts",
@@ -71,7 +71,8 @@
         "e2e-production/reader-settings-layout.spec.ts",
         "e2e-production/shell-layout.spec.ts",
         "e2e-production/ui-sdk-agent.spec.ts",
-        "e2e-production/web-offline.spec.ts"
+        "e2e-production/web-offline.spec.ts",
+        "e2e-production/language-selection.spec.ts"
       ]
     },
     {
