@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, type AppResult } from '@app/shared';
+import { err, ok, type AppResult } from '@app/shared';
 import type { PlatformAdapter, PlatformNetworkFetchOptions } from '@app/platform';
 import { createSqlJsHarness } from '@app/db/testing';
 
@@ -7,6 +7,7 @@ import {
   getCachedCoverObjectUrl,
   getCoverCacheUsage,
   resolveCoverObjectUrl,
+  resolveCoverUrl,
   storeCoverInCache,
 } from './cover-cache-store.js';
 import { evictCacheToLimit, runCacheMaintenance } from './cache-maintenance.js';
@@ -534,5 +535,328 @@ describe('cover cache store with a main-side fetch-and-store', () => {
     expect(fetchBytes).toHaveBeenCalledWith('https://uploads.mangadex.org/cover.jpg', {
       providerId: 'mangadex',
     });
+  });
+});
+
+describe('cover cache store failure paths and concurrency', () => {
+  it('Given a store URL lookup that fails, When a cover row exists, Then it falls back to blob bytes', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'fallback-url',
+      remoteUrl: 'https://example.com/cover.jpg',
+      data: new Uint8Array([1, 2]).buffer,
+      mimeType: 'image/jpeg',
+    });
+    const originalGet = adapter.blobStorage.get.bind(adapter.blobStorage);
+    const getSpy = vi.fn<typeof adapter.blobStorage.get>(originalGet);
+    adapter.blobStorage.get = getSpy;
+    adapter.blobStorage.resolveUrl = async () => err({ code: 'page.missing', message: 'gone' });
+
+    const cached = await getCachedCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'fallback-url',
+      remoteUrl: 'https://example.com/cover.jpg',
+    });
+
+    expect(cached?.fromCache).toBe(true);
+    expect(cached?.objectUrl).toMatch(/^blob:mock-/);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a store URL that resolves to nothing, When cached, Then the cover is a miss without reading bytes', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'missing-file',
+      remoteUrl: 'https://example.com/cover.jpg',
+      data: new Uint8Array([1]).buffer,
+      mimeType: 'image/jpeg',
+    });
+    adapter.blobStorage.resolveUrl = async () => ok(undefined);
+    const originalGet = adapter.blobStorage.get.bind(adapter.blobStorage);
+    const getSpy = vi.fn<typeof adapter.blobStorage.get>(originalGet);
+    adapter.blobStorage.get = getSpy;
+
+    const cached = await getCachedCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'missing-file',
+      remoteUrl: 'https://example.com/cover.jpg',
+    });
+
+    expect(cached).toBeUndefined();
+    expect(getSpy).not.toHaveBeenCalled();
+  });
+
+  it('Given a blob read fails or returns nothing, When cached, Then the result is a miss', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'blob-missing',
+      remoteUrl: 'https://example.com/cover.jpg',
+      data: new Uint8Array([1]).buffer,
+      mimeType: 'image/jpeg',
+    });
+    const input = {
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'blob-missing',
+      remoteUrl: 'https://example.com/cover.jpg',
+    };
+
+    adapter.blobStorage.get = async () => ok(undefined);
+    expect(await getCachedCoverObjectUrl(input)).toBeUndefined();
+    adapter.blobStorage.get = async () => err({ code: 'blob.read_failed', message: 'boom' });
+    expect(await getCachedCoverObjectUrl(input)).toBeUndefined();
+  });
+
+  it('Given object URL creation fails while reading or storing, When resolving, Then it reports no cover', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    adapter.blobStorage.createObjectUrl = async () =>
+      err({ code: 'blob.create_failed', message: 'no URL' });
+
+    const stored = await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'no-url',
+      remoteUrl: 'https://example.com/cover.jpg',
+      data: new Uint8Array([1]).buffer,
+      mimeType: 'image/jpeg',
+    });
+    expect(stored).toBeUndefined();
+    expect((await getCoverCacheUsage(db)).totalCount).toBe(1);
+
+    expect(
+      await getCachedCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'no-url',
+        remoteUrl: 'https://example.com/cover.jpg',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('Given the blob write fails, When storing a cover, Then no row is written and nothing is returned', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    adapter.blobStorage.put = async () => err({ code: 'blob.put_failed', message: 'full disk' });
+
+    const stored = await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'put-failed',
+      remoteUrl: 'https://example.com/cover.jpg',
+      data: new Uint8Array([1]).buffer,
+      mimeType: 'image/jpeg',
+    });
+
+    expect(stored).toBeUndefined();
+    expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
+  });
+
+  it('Given web cover bytes cannot be fetched, When resolving, Then nothing is stored', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const stored = new Map<string, { data: ArrayBuffer; mimeType: string }>();
+    adapter.blobStorage.put = async (key, data, mimeType) => {
+      stored.set(key, { data, mimeType });
+      return ok(undefined);
+    };
+    adapter.network.fetchBytes = async () => err({ code: 'network.failed', message: 'offline' });
+
+    const resolved = await resolveCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'fetch-err',
+      remoteUrl: 'https://uploads.mangadex.org/cover.jpg',
+    });
+
+    expect(resolved).toBeUndefined();
+    expect(stored.size).toBe(0);
+    expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
+  });
+
+  it('Given two concurrent resolutions of one cover, When the fetch is in flight, Then they share one download and one object URL', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    let fetchBytes = 0;
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    adapter.network.fetchBytes = async () => {
+      fetchBytes += 1;
+      started();
+      await gate;
+      return ok({ data: new Uint8Array([5, 6]).buffer, mimeType: 'image/png' });
+    };
+    const input = {
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'dedupe',
+      remoteUrl: 'https://uploads.mangadex.org/dedupe.png',
+    };
+
+    const first = resolveCoverObjectUrl(input);
+    await fetchStarted;
+    const second = resolveCoverObjectUrl(input);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(fetchBytes).toBe(1);
+    expect(a?.objectUrl).toBe(b?.objectUrl);
+    expect(a?.fromCache).toBe(false);
+    expect(b?.fromCache).toBe(false);
+
+    const cached = await resolveCoverObjectUrl(input);
+    expect(cached).toMatchObject({ fromCache: true });
+    expect(cached?.objectUrl).toMatch(/^blob:mock-/);
+  });
+
+  it('Given an in-flight cover fetch fails, When it settles, Then waiters get no cover and the next call retries', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    let fetchBytes = 0;
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    adapter.network.fetchBytes = async () => {
+      fetchBytes += 1;
+      started();
+      await gate;
+      return ok(undefined);
+    };
+    const input = {
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'dedupe-fail',
+      remoteUrl: 'https://uploads.mangadex.org/missing.jpg',
+    };
+
+    const first = resolveCoverObjectUrl(input);
+    await fetchStarted;
+    const second = resolveCoverObjectUrl(input);
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+    expect(fetchBytes).toBe(1);
+
+    adapter.network.fetchBytes = async () => {
+      fetchBytes += 1;
+      return ok({ data: new Uint8Array([7]).buffer, mimeType: 'image/jpeg' });
+    };
+    const retried = await resolveCoverObjectUrl(input);
+    expect(retried?.fromCache).toBe(false);
+    expect(fetchBytes).toBe(2);
+  });
+
+  it('Given main refuses to store a cover, When resolving, Then no cache row is written', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    let calls = 0;
+    Object.assign(adapter.providerNetwork, {
+      fetchAndStore: async () => {
+        calls += 1;
+        if (calls === 1) return err({ code: 'provider.rejected', message: 'too large' });
+        return ok(undefined);
+      },
+    });
+
+    for (const mangaId of ['main-err', 'main-empty']) {
+      const resolved = await resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId,
+        remoteUrl: 'https://uploads.mangadex.org/cover.jpg',
+      });
+      expect(resolved).toBeUndefined();
+    }
+    expect(calls).toBe(2);
+    expect((await getCoverCacheUsage(db)).totalCount).toBe(0);
+  });
+
+  it('Given a user-provided cover on web, When resolving, Then the provider allowlist is bypassed and no provider id is sent', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    Object.assign(adapter.providerNetwork, {
+      isAllowedHost: () => false,
+    });
+    const originalFetchBytes = adapter.network.fetchBytes.bind(adapter.network);
+    const fetchBytes = vi.fn<typeof adapter.network.fetchBytes>(originalFetchBytes);
+    adapter.network.fetchBytes = fetchBytes;
+
+    const resolved = await resolveCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'web-custom',
+      remoteUrl: 'https://custom.example/cover.jpg',
+      userProvided: true,
+    });
+
+    expect(resolved?.fromCache).toBe(false);
+    expect(fetchBytes).toHaveBeenCalledWith('https://custom.example/cover.jpg', undefined);
+    const cached = await getCachedCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'web-custom',
+      remoteUrl: 'https://custom.example/cover.jpg',
+      userProvided: true,
+    });
+    expect(cached?.fromCache).toBe(true);
+  });
+
+  it('Given resolveCoverUrl, When the cover resolves or fails, Then it returns only the local object URL', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const resolved = await resolveCoverUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'cover-url-helper',
+      remoteUrl: 'https://uploads.mangadex.org/helper.jpg',
+    });
+    expect(resolved).toMatch(/^blob:mock-/);
+
+    adapter.network.fetchBytes = async () => ok(undefined);
+    const failed = await resolveCoverUrl({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'cover-url-fail',
+      remoteUrl: 'https://uploads.mangadex.org/fail.jpg',
+    });
+    expect(failed).toBeUndefined();
   });
 });

@@ -27,7 +27,8 @@ class FakeCanvas {
   ) {
     canvases.push(this);
   }
-  getContext(): { drawImage: (image: unknown) => void } {
+  getContext(): { drawImage: (image: unknown) => void } | null {
+    if (!contextAvailable) return null;
     return { drawImage: (image) => this.drawn.push(image) };
   }
   convertToBlob(options?: { type?: string; quality?: number }): Promise<Blob> {
@@ -41,6 +42,7 @@ class FakeCanvas {
 
 let sourceSize = { width: 0, height: 0 };
 let encodeFails = false;
+let contextAvailable = true;
 let canvases: FakeCanvas[] = [];
 let encodeCalls: { type?: string; quality?: number }[] = [];
 let bitmaps: FakeBitmap[] = [];
@@ -67,6 +69,7 @@ const createImageBitmapStub = vi.fn<
 beforeEach(() => {
   sourceSize = { width: 0, height: 0 };
   encodeFails = false;
+  contextAvailable = true;
   canvases = [];
   encodeCalls = [];
   bitmaps = [];
@@ -185,6 +188,27 @@ describe('downscaleForDisplay', () => {
 
     expect(await downscaleForDisplay(opaque(), 'image/jpeg', 2048)).toBeUndefined();
   });
+
+  it('Given the resize step rejects, When downscaled, Then the original is kept and the decoded bitmap is closed', async () => {
+    sourceSize = { width: 4000, height: 6000 };
+    const decoded = new FakeBitmap(4000, 6000);
+    createImageBitmapStub.mockResolvedValueOnce(decoded);
+    createImageBitmapStub.mockRejectedValueOnce(new Error('resize failed'));
+
+    expect(await downscaleForDisplay(opaque(), 'image/jpeg', 2048)).toBeUndefined();
+    expect(canvases).toEqual([]);
+    expect(decoded.closed).toBe(true);
+  });
+
+  it('Given a canvas without a 2D context, When downscaled, Then the original is kept and the resized bitmap is closed', async () => {
+    sourceSize = { width: 4000, height: 6000 };
+    contextAvailable = false;
+
+    expect(await downscaleForDisplay(opaque(), 'image/jpeg', 2048)).toBeUndefined();
+    expect(canvases).toHaveLength(1);
+    expect(bitmaps).toHaveLength(2);
+    expect(bitmaps.every((bitmap) => bitmap.closed)).toBe(true);
+  });
 });
 
 describe('page object URLs with a display cap', () => {
@@ -289,5 +313,22 @@ describe('page object URLs with a display cap', () => {
     expect(result?.objectUrl).toBe('blob:url-1');
     expect(bytes(urls[0]?.data)).toEqual([...ORIGINAL]);
     expect(bytes(puts[0]?.data)).toEqual([...ORIGINAL]);
+  });
+
+  it('Given a display copy that cannot be read back, When resolved, Then the URL falls back to the stored bytes', async () => {
+    sourceSize = { width: 4000, height: 6000 };
+    const { input, urls } = await page(2048);
+    const readSpy = vi
+      .spyOn(Blob.prototype, 'arrayBuffer')
+      .mockRejectedValueOnce(new Error('blob read failed'));
+    try {
+      const result = await resolvePageObjectUrl(input);
+
+      expect(result?.objectUrl).toBe('blob:url-1');
+      expect(bytes(urls[0]?.data)).toEqual([...ORIGINAL]);
+      expect(urls[0]?.mimeType).toBe('image/jpeg');
+    } finally {
+      readSpy.mockRestore();
+    }
   });
 });

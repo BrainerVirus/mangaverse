@@ -8,6 +8,7 @@ import { createSqlJsHarness } from '@app/db/testing';
 import {
   createCacheMaintenanceScheduler,
   evictCacheToLimit,
+  requestCacheMaintenance,
   runCacheMaintenance,
 } from './cache-maintenance.js';
 import { getCoverCacheUsage, storeCoverInCache } from './cover-cache-store.js';
@@ -17,7 +18,7 @@ import {
   buildPageBlobKey,
   COVER_CACHE_KIND,
 } from './constants.js';
-import { blobLockName } from './blob-writes.js';
+import { blobLockName, withBlobWrite } from './blob-writes.js';
 import {
   getCachedPageObjectUrl,
   listCachedChapterPageIndexes,
@@ -770,3 +771,162 @@ describe('cache maintenance scheduler', () => {
     }
   });
 });
+
+describe('cache maintenance ordering, guards and scheduling resilience', () => {
+  let fakeLocks: ReturnType<typeof installFakeWebLocks>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    fakeLocks = installFakeWebLocks();
+  });
+
+  afterEach(() => {
+    fakeLocks.restore();
+    vi.useRealTimers();
+  });
+
+  it('Given a chapter with one recently touched page, When evicting, Then the chapter is ordered by its newest page', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, blobs } = createAdapter();
+
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    await seedChapter(db, adapter, CHAPTER_1);
+    vi.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
+    await seedCover(db, adapter, 'dev-md-abc');
+    vi.setSystemTime(new Date('2026-01-01T00:00:02.000Z'));
+    await resolveCachedPage(db, adapter, CHAPTER_1, 0);
+
+    const eviction = await evictCacheToLimit(db, adapter, { limitBytes: 100 });
+
+    // The chapter's newest access is after the cover's, so the cover goes first.
+    expect(eviction.evictedCount).toBe(1);
+    expect(blobs.has(buildCoverBlobKey('mangadex', 'dev-md-abc'))).toBe(false);
+    expect(await listCachedChapterPageIndexes(db, CHAPTER_1)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('Given a download-retention row outside the page filter, When evicting, Then its bytes are still protected', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, blobs } = createAdapter();
+    const pinnedKey = buildCoverBlobKey('mangadex', 'pinned');
+    blobs.set(pinnedKey, new Uint8Array(100).buffer);
+    await upsertCacheEntry(db, {
+      id: buildCoverCacheEntryId('mangadex', 'pinned'),
+      providerId: 'mangadex',
+      mangaId: 'pinned',
+      cacheKind: COVER_CACHE_KIND,
+      byteSize: 100,
+      blobKey: pinnedKey,
+      metadata: { retention: 'download' },
+    });
+    await seedChapter(db, adapter, CHAPTER_1);
+
+    const eviction = await evictCacheToLimit(db, adapter, { limitBytes: 0 });
+
+    expect(eviction.evictedCount).toBe(6);
+    expect(blobs.has(pinnedKey)).toBe(true);
+    expect(await listCachedChapterPageIndexes(db, CHAPTER_1)).toEqual([]);
+  });
+
+  it('Given an in-flight cover write, When eviction reaches its blob, Then the delete skips the guarded blob', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, blobs } = createAdapter();
+    const coverKey = buildCoverBlobKey('mangadex', 'dev-md-inflight');
+    await seedCover(db, adapter, 'dev-md-inflight');
+    const originalDelete = adapter.blobStorage.delete.bind(adapter.blobStorage);
+    const deleteSpy = vi.fn<typeof adapter.blobStorage.delete>(originalDelete);
+    adapter.blobStorage.delete = deleteSpy;
+    let releaseWrite!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+
+    const write = withBlobWrite(coverKey, async () => {
+      await gate;
+    });
+    const eviction = evictCacheToLimit(db, adapter, { limitBytes: 0 });
+    await vi.waitFor(async () => {
+      expect((await fakeLocks.fake.locks.query()).pending).toContainEqual({
+        name: blobLockName(coverKey),
+        mode: 'exclusive',
+      });
+    });
+    releaseWrite();
+    await write;
+    const outcome = await eviction;
+
+    expect(outcome).toEqual({ evictedCount: 1, failedBlobKeys: [] });
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(blobs.has(coverKey)).toBe(true);
+  });
+
+  it('Given eviction and sweep both fail to delete one blob, When maintaining, Then the failure is reported', async () => {
+    const { db } = await createSqlJsHarness();
+    const failedKey = buildCoverBlobKey('mangadex', 'dev-md-abc');
+    const { adapter, blobs } = createAdapter(() => true);
+    await seedCover(db, adapter, 'dev-md-abc');
+
+    const outcome = await runCacheMaintenance(db, adapter, 0);
+
+    expect(outcome.evictedCount).toBe(1);
+    expect(outcome.reclaimedBlobs).toBe(0);
+    expect(outcome.failedBlobDeletes).toBe(1);
+    expect(blobs.has(failedKey)).toBe(true);
+  });
+
+  it('Given a throwing maintenance run, When the scheduler recovers, Then the next request still runs', async () => {
+    vi.useFakeTimers();
+    try {
+      const run = vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValueOnce(new Error('maintenance failed'))
+        .mockResolvedValueOnce(undefined);
+      const scheduler = createCacheMaintenanceScheduler(run, 250);
+      const adapter = {} as PlatformAdapter;
+      const db = {} as AppDrizzleDb;
+
+      scheduler.request({ db, adapter, limitBytes: 1 });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(run).toHaveBeenCalledTimes(1);
+
+      scheduler.request({ db, adapter, limitBytes: 2 });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(run).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Given requestCacheMaintenance, When the timer fires, Then the public entry actually runs a maintenance pass', async () => {
+    vi.useFakeTimers();
+    try {
+      const { db } = await createSqlJsHarness();
+      const { adapter } = createAdapter();
+      await seedCover(db, adapter, 'dev-md-requested');
+
+      requestCacheMaintenance({ db, adapter, limitBytes: 0 });
+      expect((await getCoverCacheUsage(db)).totalCount).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(250);
+      await vi.waitFor(async () => {
+        expect(await getCoverCacheUsage(db)).toMatchObject({ totalBytes: 0, totalCount: 0 });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+async function resolveCachedPage(
+  db: AppDrizzleDb,
+  adapter: PlatformAdapter,
+  chapter: typeof CHAPTER_1,
+  pageIndex: number,
+): Promise<void> {
+  await getCachedPageObjectUrl({
+    db,
+    adapter,
+    ...chapter,
+    pageIndex,
+    remoteUrl: `https://example.com/${chapter.chapterId}/${pageIndex}.jpg`,
+  });
+}
