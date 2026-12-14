@@ -15,6 +15,7 @@ export default defineConfig({
         '**/e2e*/**',
         '**/dist/**',
       ],
+      thresholds: { statements: 91, branches: 87, functions: 93, lines: 94 },
     },
 
     // Concurrent runs race on node_modules/.vitest-cache cleanup (ENOTEMPTY, #261).
