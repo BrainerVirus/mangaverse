@@ -336,6 +336,43 @@ Recorded in the Workit ledger with `workit ledger list --type decision`, and in 
 - S1 policy is unchanged: recipes stay desktop-only, so the app never constructs a recipe worker on the web. The RPC/runtime code itself is environment-agnostic and is tested in Node against a loopback worker.
 - Deferred to follow-up stages: a packaged Electron renderer Worker E2E and a real browser-Worker harness (the web app cannot run a recipe through the product path), moving install-document parsing into the worker, per-operation path/parameter grants (S9/S14), multi-request budgets (S9), and the low-memory one-worker pool measurement.
 
+## Chapter identity and content language (S8, stage 1)
+
+- **One language codec.** `@app/shared` `language-tags.ts` canonicalizes the narrow BCP-47 shape the app
+  accepts (language, optional script, optional region, up to two variants) without `Intl` exceptions, so a
+  display name like `Spanish` is never stored as a code and `unknown` becomes the explicit `und` sentinel.
+  It normalizes ordered lists, matches a base filter to its script/region variants, and never treats `und`
+  as English or as "all". Provider quirks stay in provider data: a recipe declares `languageAliases`
+  (e.g. `es-la` → `es-419`) and the app keeps no table.
+- **Release identity.** `ProviderChapter` and the app `Chapter` gained optional `releaseId` and
+  `language`; recipe chapter maps accept `releaseId` and `language`. The engine deduplicates by release
+  (falling back to the request id), sorts by number then release for a deterministic result, and
+  canonicalizes the language at the boundary. MangaDex code/recipe mapping now carries
+  `translatedLanguage` and stops collapsing equal numbers. App chapter ids are minted from the release
+  inside the provider namespace; page ids key on the release, not the raw request id.
+- **Storage.** Migration `0013_chapter_release_identity` adds `chapters.release_id` (backfilled from
+  `provider_chapter_id`) and `chapters.language` (`und` by default), drops the unique
+  `(mapping, index)` index and adds a partial unique `(mapping, release_id)`, plus `(mapping, index, id)`,
+  `(manga, index, id)` and `(mapping, language)` indexes. A legacy row whose provider id repeats at
+  another number is kept but left unresolved instead of being deleted; the upsert adopts a sole
+  unresolved row at the same number, never retargets a resolved release, and refuses to guess between
+  several releases. A matching release keeps the local id and its progress.
+- **Windows.** `listChapterWindow` takes a tuple cursor (`afterIndex` + `afterId`) so one-row windows
+  visit every release exactly once across ties, and an optional `languages` filter. The data-host
+  procedure schema carries both. `createChapterWindowCollection` still sends only the index cursor until
+  the per-surface migration moves a real chapter list onto it.
+- **Sync.** The portable `chapter_read_state` key now uses the release id when a row has one; the payload
+  keeps the raw request id for local attachment. The key builder and wire shape are otherwise unchanged.
+- **v1 compatibility.** RPC/result changes are additive: a v1 chapter result with neither field still
+  validates and executes, and the digest still hashes only the recipe document. Golden fixtures pin
+  `comick`/`html-fixture`/`mangaupdates` digests; the `mangadex` example's digest was re-pinned because
+  that document now maps `language` and `releaseId`.
+- **Deferred.** The atomic content selection (`inherit`/`only`/`all`), provider overrides, settings and
+  sync policies (stage 2, §5); `ProviderDetails` original/available/translated languages, `{language}`
+  request parameters, v2 grammar and paged feeds (S9); the language-aware chapter UI, grouping alternate
+  releases and the window collection cursor (S12); typed backup language fields (S11); sync apply
+  matching by release when a source's raw id diverges (S16).
+
 ## Waiting on the owner
 
 | Needed                                              | Blocks                    |

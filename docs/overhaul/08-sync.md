@@ -37,19 +37,19 @@ release, because progress covers the need and history grows quickly.
 
 ### Identity and references
 
-| Record                                                         | Stable key                                                                 |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Manga identity, category, custom theme, saved search, registry | UUID created once by the device that made it                               |
-| Provider mapping                                               | Provider ID plus provider manga ID, pointing to an identity UUID           |
-| Chapter read state                                             | Mapping key plus provider chapter ID, so it can arrive before chapter rows |
-| Library entry, overrides                                       | Identity UUID                                                              |
-| Category membership                                            | Identity UUID plus category UUID                                           |
-| Installed extension                                            | Provider ID                                                                |
-| Alternate title                                                | Identity UUID plus locale plus value                                       |
-| Tracking link                                                  | Identity UUID plus service                                                 |
-| Reader or theme preferences                                    | Row ID: the global ID, or the per-title ID derived from identity UUID      |
-| App setting                                                    | Setting key                                                                |
-| Provider setting                                               | Provider ID plus setting key                                               |
+| Record                                                         | Stable key                                                                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Manga identity, category, custom theme, saved search, registry | UUID created once by the device that made it                                          |
+| Provider mapping                                               | Provider ID plus provider manga ID, pointing to an identity UUID                      |
+| Chapter read state                                             | Mapping key plus the stable provider release ID, so it can arrive before chapter rows |
+| Library entry, overrides                                       | Identity UUID                                                                         |
+| Category membership                                            | Identity UUID plus category UUID                                                      |
+| Installed extension                                            | Provider ID                                                                           |
+| Alternate title                                                | Identity UUID plus locale plus value                                                  |
+| Tracking link                                                  | Identity UUID plus service                                                            |
+| Reader or theme preferences                                    | Row ID: the global ID, or the per-title ID derived from identity UUID                 |
+| App setting                                                    | Setting key                                                                           |
+| Provider setting                                               | Provider ID plus setting key                                                          |
 
 - **Same manga added on two devices:** both create an identity with the same mapping key. The lowest UUID
   wins on every device, and the other identity becomes a redirect to it, so dependents remap automatically.

@@ -31,6 +31,8 @@ export async function persistMangaDetailToDb(
         ...(chapter.providerChapterId !== undefined
           ? { providerChapterId: chapter.providerChapterId }
           : {}),
+        ...(chapter.releaseId !== undefined ? { releaseId: chapter.releaseId } : {}),
+        ...(chapter.language !== undefined ? { language: chapter.language } : {}),
         title: chapter.title,
         index: chapter.index,
         ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),
@@ -69,6 +71,8 @@ export async function persistChapterPagesToDb(
     ...(chapter.providerChapterId !== undefined
       ? { providerChapterId: chapter.providerChapterId }
       : {}),
+    ...(chapter.releaseId !== undefined ? { releaseId: chapter.releaseId } : {}),
+    ...(chapter.language !== undefined ? { language: chapter.language } : {}),
     title: chapter.title,
     index: chapter.index,
     ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),

@@ -6,9 +6,11 @@ import {
   getChapterRows,
   listChapterWindow,
   updateChapterPageDimensions,
+  upsertChapterMetadata,
   upsertChapterWithPages,
 } from './chapters.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
+import { listChapterReadStatesForManga, upsertChapterReadState } from './read-state.js';
 
 async function seed() {
   const { db, raw } = await createSqlJsHarness();
@@ -178,6 +180,276 @@ describe('getChapterRows', () => {
     );
     expect(rows.find((row) => row.id === ids[0])?.title).toBe('Chapter 1');
     expect(await getChapterRows(db, [])).toEqual([]);
+    raw.close();
+  });
+});
+
+describe('chapter release identity', () => {
+  async function seedMapping() {
+    const harness = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(harness.db, {
+      canonicalTitle: 'Identity fixture',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-identity'),
+      providerMangaId: 'identity-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    return { ...harness, ...created.value };
+  }
+
+  it('Given two translations at one number, When stored, Then both rows exist with their languages', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    const first = await upsertChapterWithPages(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-en',
+      releaseId: 'rel-en',
+      language: 'en',
+      title: 'Seven',
+      index: 7,
+      pages: [],
+    });
+    const second = await upsertChapterWithPages(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-es',
+      releaseId: 'rel-es',
+      language: 'es-419',
+      title: 'Siete',
+      index: 7,
+      pages: [],
+    });
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(first.value).not.toBe(second.value);
+
+    const rows = await listChapterWindow(db, { mangaId, limit: 10 });
+    expect(new Set(rows.map((row) => row.releaseId))).toEqual(new Set(['rel-en', 'rel-es']));
+    expect(new Set(rows.map((row) => row.language))).toEqual(new Set(['en', 'es-419']));
+    raw.close();
+  });
+
+  it('Given a reordered and retitled release, When stored again, Then the local id and its progress survive', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    const first = await upsertChapterWithPages(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-1',
+      releaseId: 'rel-stable',
+      language: 'en',
+      title: 'Original',
+      index: 1,
+      pages: [
+        {
+          id: toChapterPageId('page-1'),
+          index: 0,
+          image: { url: 'https://example.com/1.png' },
+        },
+      ],
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    await upsertChapterReadState(db, {
+      chapterId: first.value,
+      mangaId,
+      providerMappingId: mappingId,
+      progress: { readPercent: 0.5, lastPageIndex: 0, completed: false },
+    });
+
+    const again = await upsertChapterWithPages(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-1b',
+      releaseId: 'rel-stable',
+      language: 'en',
+      title: 'Renamed',
+      index: 9,
+      pages: [],
+    });
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.value).toBe(first.value);
+
+    const rows = await listChapterWindow(db, { mangaId, limit: 10 });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: first.value, index: 9, title: 'Renamed' });
+    const chapter = await getChapter(db, first.value);
+    expect(chapter?.providerChapterId).toBe('raw-1b');
+    expect(chapter?.releaseId).toBe('rel-stable');
+    const states = await listChapterReadStatesForManga(db, mangaId);
+    expect(states.find((state) => state.chapterId === first.value)?.progress.readPercent).toBe(0.5);
+    raw.close();
+  });
+
+  it('Given an unresolved legacy row, When its release arrives, Then the row is adopted, not duplicated', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    const legacy = await upsertChapterMetadata(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      title: 'Legacy',
+      index: 3,
+    });
+    expect(legacy.ok).toBe(true);
+    if (!legacy.ok) return;
+    const resolved = await upsertChapterMetadata(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-3',
+      releaseId: 'rel-3',
+      language: 'pt-br',
+      title: 'Legacy renamed',
+      index: 3,
+    });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value).toEqual({ chapterId: legacy.value.chapterId, created: false });
+    const rows = await listChapterWindow(db, { mangaId, limit: 10 });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: legacy.value.chapterId,
+      releaseId: 'rel-3',
+      language: 'pt-BR',
+    });
+    raw.close();
+  });
+
+  it('Given several releases at one number, When an input has no release, Then it is refused instead of guessed', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    for (const releaseId of ['rel-a', 'rel-b']) {
+      await upsertChapterMetadata(db, {
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-identity',
+        providerChapterId: releaseId,
+        releaseId,
+        title: releaseId,
+        index: 4,
+      });
+    }
+    const refused = await upsertChapterMetadata(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      title: 'No identity',
+      index: 4,
+    });
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.error.code).toBe('db.chapters.ambiguous_index');
+    raw.close();
+  });
+
+  it('Given a resolved row, When another release claims its local id, Then it is refused', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    const first = await upsertChapterMetadata(db, {
+      chapterId: toChapterId('app-ch-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-a',
+      releaseId: 'rel-a',
+      title: 'A',
+      index: 1,
+    });
+    expect(first.ok).toBe(true);
+    const conflict = await upsertChapterMetadata(db, {
+      chapterId: toChapterId('app-ch-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-b',
+      releaseId: 'rel-b',
+      title: 'B',
+      index: 2,
+    });
+    expect(conflict.ok).toBe(false);
+    if (conflict.ok) return;
+    expect(conflict.error.code).toBe('db.chapters.release_conflict');
+    raw.close();
+  });
+
+  it('Given equal numbers, When one-row windows walk the cursor, Then every release appears once', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    for (const [releaseId, language] of [
+      ['rel-a', 'en'],
+      ['rel-b', 'es'],
+      ['rel-c', 'en'],
+    ] as const) {
+      await upsertChapterMetadata(db, {
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-identity',
+        providerChapterId: releaseId,
+        releaseId,
+        language,
+        title: releaseId,
+        index: 5,
+      });
+    }
+    await upsertChapterMetadata(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'rel-d',
+      releaseId: 'rel-d',
+      language: 'es',
+      title: 'rel-d',
+      index: 6,
+    });
+
+    const seen: string[] = [];
+    let afterIndex: number | undefined;
+    let afterId = undefined as ReturnType<typeof toChapterId> | undefined;
+    for (let step = 0; step < 10; step += 1) {
+      const rows = await listChapterWindow(db, {
+        mangaId,
+        limit: 1,
+        ...(afterIndex === undefined ? {} : { afterIndex }),
+        ...(afterId === undefined ? {} : { afterId }),
+      });
+      const row = rows[0];
+      if (row === undefined) break;
+      seen.push(row.releaseId ?? row.id);
+      afterIndex = row.index;
+      afterId = row.id;
+    }
+    expect(new Set(seen)).toEqual(new Set(['rel-a', 'rel-b', 'rel-c', 'rel-d']));
+    expect(new Set(seen).size).toBe(seen.length);
+
+    const spanish = await listChapterWindow(db, { mangaId, limit: 10, languages: ['es'] });
+    expect(new Set(spanish.map((row) => row.releaseId))).toEqual(new Set(['rel-b', 'rel-d']));
+    expect(await listChapterWindow(db, { mangaId, limit: 10, languages: [] })).toEqual([]);
+
+    await expect(
+      listChapterWindow(db, { mangaId, limit: 1, afterId: toChapterId('rel-a') }),
+    ).rejects.toThrow(/cursor id/);
+    raw.close();
+  });
+
+  it('Given equal numbers, When the window filters a language, Then order stays deterministic', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    for (const releaseId of ['rel-b', 'rel-a', 'rel-c']) {
+      await upsertChapterMetadata(db, {
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-identity',
+        providerChapterId: releaseId,
+        releaseId,
+        language: 'en',
+        title: releaseId,
+        index: 2,
+      });
+    }
+    const rows = await listChapterWindow(db, { mangaId, limit: 10, languages: ['en'] });
+    expect(new Set(rows.map((row) => row.releaseId))).toEqual(new Set(['rel-a', 'rel-b', 'rel-c']));
     raw.close();
   });
 });

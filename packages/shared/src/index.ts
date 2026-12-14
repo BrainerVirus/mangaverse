@@ -8,6 +8,7 @@ export * from './title-match.js';
 export * from './description.js';
 export * from './provider.js';
 export * from './chapter.js';
+export * from './language-tags.js';
 export * from './reader-settings.js';
 export * from './reader-settings-presentation.js';
 export * from './display-downscale.js';

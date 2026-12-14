@@ -3,6 +3,8 @@ import type { AppResult } from '@app/shared';
 import {
   createAppError,
   err,
+  normalizeChapterLanguage,
+  normalizeContentLanguages,
   ok,
   toChapterId,
   toChapterPageId,
@@ -30,15 +32,92 @@ export interface ChapterMetadataInput {
   readonly providerMappingId: ProviderMappingId;
   readonly providerId?: string;
   readonly providerChapterId?: string;
+  /** Stable provider release identity; defaults to `providerChapterId`. */
+  readonly releaseId?: string;
+  /** Canonical content language; `und` when unknown. */
+  readonly language?: string;
   readonly title: string;
   readonly index: number;
   readonly volume?: string;
   readonly publishedAt?: string;
 }
 
+function cleanReleaseId(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed;
+}
+
+interface StoredChapterKey {
+  readonly id: string;
+  readonly releaseId: string | null;
+  readonly providerChapterId: string | null;
+}
+
+function chapterKeyByRelease(
+  db: AppDrizzleDb,
+  providerMappingId: ProviderMappingId,
+  releaseId: string,
+): StoredChapterKey | undefined {
+  return db
+    .select({
+      id: chapters.id,
+      releaseId: chapters.releaseId,
+      providerChapterId: chapters.providerChapterId,
+    })
+    .from(chapters)
+    .where(
+      and(eq(chapters.providerMappingId, providerMappingId), eq(chapters.releaseId, releaseId)),
+    )
+    .get();
+}
+
+async function updateChapterRow(
+  db: AppDrizzleDb,
+  existing: StoredChapterKey,
+  input: ChapterMetadataInput,
+  releaseId: string | undefined,
+  language: string,
+  now: string,
+): Promise<AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }>> {
+  // A resolved release is never retargeted to another one: that would let a new
+  // remote id take over an existing row's progress.
+  if (releaseId !== undefined && existing.releaseId !== null && existing.releaseId !== releaseId) {
+    return err(
+      createAppError({
+        code: 'db.chapters.release_conflict',
+        message: 'That local chapter already belongs to a different provider release.',
+      }),
+    );
+  }
+  await db
+    .update(chapters)
+    .set({
+      title: input.title,
+      chapterIndex: input.index,
+      ...(input.providerId !== undefined ? { providerId: input.providerId } : {}),
+      ...(input.providerChapterId !== undefined
+        ? { providerChapterId: input.providerChapterId }
+        : {}),
+      ...(releaseId !== undefined && existing.releaseId === null ? { releaseId } : {}),
+      language,
+      volume: input.volume,
+      publishedAt: input.publishedAt,
+      updatedAt: now,
+    })
+    .where(eq(chapters.id, existing.id));
+  return ok({ chapterId: toChapterId(existing.id), created: false });
+}
+
 /**
- * Inserts or updates one chapter row without touching its pages. Update checks
- * use this: the provider page list is the only path allowed to rewrite pages.
+ * Inserts or updates one chapter row without touching its pages. Identity is the
+ * stable release (S8), never the display number alone:
+ *
+ * 1. a matching `(mapping, release id)` keeps the existing local id;
+ * 2. an explicit app id matches that row and never retargets its release;
+ * 3. a release with exactly one unresolved legacy row at the same number adopts
+ *    it, so an old profile keeps its progress;
+ * 4. an input with no release identity falls back to the one row at that number,
+ *    and refuses to guess between several.
  */
 export async function upsertChapterMetadata(
   db: AppDrizzleDb,
@@ -66,49 +145,103 @@ export async function upsertChapterMetadata(
     );
   }
 
-  const chapterId = input.chapterId ?? toChapterId(newId());
+  const releaseId = cleanReleaseId(input.releaseId ?? input.providerChapterId);
+  const language = normalizeChapterLanguage(input.language);
   const now = new Date().toISOString();
 
-  const existing = db
-    .select({ id: chapters.id })
-    .from(chapters)
-    .where(
-      and(
-        eq(chapters.providerMappingId, input.providerMappingId),
-        eq(chapters.chapterIndex, input.index),
-      ),
-    )
-    .get();
-
-  if (existing === undefined) {
-    await db.insert(chapters).values({
-      id: chapterId,
-      mangaId: input.mangaId,
-      providerMappingId: input.providerMappingId,
-      providerId: input.providerId,
-      providerChapterId: input.providerChapterId,
-      title: input.title,
-      chapterIndex: input.index,
-      volume: input.volume,
-      publishedAt: input.publishedAt,
-      createdAt: now,
-      updatedAt: now,
-    });
-    return ok({ chapterId, created: true });
+  if (releaseId !== undefined) {
+    const byRelease = chapterKeyByRelease(db, input.providerMappingId, releaseId);
+    if (byRelease !== undefined) {
+      return updateChapterRow(db, byRelease, input, releaseId, language, now);
+    }
   }
 
-  await db
-    .update(chapters)
-    .set({
-      title: input.title,
-      providerId: input.providerId,
-      providerChapterId: input.providerChapterId,
-      volume: input.volume,
-      publishedAt: input.publishedAt,
-      updatedAt: now,
-    })
-    .where(eq(chapters.id, existing.id));
-  return ok({ chapterId: toChapterId(existing.id), created: false });
+  const explicit =
+    input.chapterId === undefined
+      ? undefined
+      : db
+          .select({
+            id: chapters.id,
+            releaseId: chapters.releaseId,
+            providerChapterId: chapters.providerChapterId,
+          })
+          .from(chapters)
+          .where(eq(chapters.id, input.chapterId))
+          .get();
+  if (explicit !== undefined) {
+    return updateChapterRow(db, explicit, input, releaseId, language, now);
+  }
+
+  if (releaseId !== undefined) {
+    const unresolved = db
+      .select({
+        id: chapters.id,
+        releaseId: chapters.releaseId,
+        providerChapterId: chapters.providerChapterId,
+      })
+      .from(chapters)
+      .where(
+        and(
+          eq(chapters.providerMappingId, input.providerMappingId),
+          eq(chapters.chapterIndex, input.index),
+          isNull(chapters.releaseId),
+          or(isNull(chapters.providerChapterId), eq(chapters.providerChapterId, '')),
+        ),
+      )
+      .all();
+    const only = unresolved[0];
+    if (unresolved.length === 1 && only !== undefined) {
+      return updateChapterRow(db, only, input, releaseId, language, now);
+    }
+  }
+
+  if (releaseId === undefined) {
+    const atIndex = db
+      .select({
+        id: chapters.id,
+        releaseId: chapters.releaseId,
+        providerChapterId: chapters.providerChapterId,
+      })
+      .from(chapters)
+      .where(
+        and(
+          eq(chapters.providerMappingId, input.providerMappingId),
+          eq(chapters.chapterIndex, input.index),
+        ),
+      )
+      .all();
+    const only = atIndex[0];
+    if (atIndex.length === 1 && only !== undefined) {
+      return updateChapterRow(db, only, input, undefined, language, now);
+    }
+    if (atIndex.length > 1) {
+      return err(
+        createAppError({
+          code: 'db.chapters.ambiguous_index',
+          message:
+            'More than one release shares that chapter number; a stable release id is required.',
+        }),
+      );
+    }
+  }
+
+  const chapterId = input.chapterId ?? toChapterId(newId());
+  await db.insert(chapters).values({
+    id: chapterId,
+    mangaId: input.mangaId,
+    providerMappingId: input.providerMappingId,
+    providerId: input.providerId,
+    providerChapterId: input.providerChapterId,
+    releaseId,
+    language,
+    title: input.title,
+    chapterIndex: input.index,
+    volume: input.volume,
+    publishedAt: input.publishedAt,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return ok({ chapterId, created: true });
 }
 
 export async function upsertChapterWithPages(
@@ -209,6 +342,8 @@ export interface ChapterHeader {
   readonly index: number;
   readonly title: string;
   readonly publishedAt?: string;
+  readonly releaseId?: string;
+  readonly language?: string;
 }
 
 /** Chapter identity and metadata for one provider mapping, used to diff update checks. */
@@ -222,6 +357,8 @@ export async function listChapterHeadersForMapping(
       index: chapters.chapterIndex,
       title: chapters.title,
       publishedAt: chapters.publishedAt,
+      releaseId: chapters.releaseId,
+      language: chapters.language,
     })
     .from(chapters)
     .where(eq(chapters.providerMappingId, providerMappingId))
@@ -230,6 +367,8 @@ export async function listChapterHeadersForMapping(
       id: toChapterId(row.id),
       index: row.index,
       title: row.title,
+      language: row.language,
+      ...(row.releaseId !== null && row.releaseId !== '' ? { releaseId: row.releaseId } : {}),
       ...(row.publishedAt !== null && row.publishedAt !== undefined && row.publishedAt !== ''
         ? { publishedAt: row.publishedAt }
         : {}),
@@ -269,6 +408,7 @@ export async function getChapter(
     id: toChapterId(row.id),
     mangaId: toMangaId(row.mangaId),
     providerMappingId: toProviderMappingId(row.providerMappingId),
+    language: row.language,
     title: row.title,
     index: row.chapterIndex,
     pages: chapterPagesOut,
@@ -279,6 +419,9 @@ export async function getChapter(
     row.providerChapterId !== undefined &&
     row.providerChapterId !== ''
       ? { providerChapterId: row.providerChapterId }
+      : {}),
+    ...(row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
+      ? { releaseId: row.releaseId }
       : {}),
     ...(row.volume !== null && row.volume !== undefined && row.volume !== ''
       ? { volume: row.volume }
@@ -330,6 +473,9 @@ export interface ChapterRow {
   readonly title: string;
   readonly volume?: string;
   readonly publishedAt?: string;
+  readonly releaseId?: string;
+  /** Canonical content language, always present (`und` when unknown). */
+  readonly language: string;
 }
 
 /** The most chapters one window request may load. */
@@ -339,10 +485,16 @@ export interface ChapterWindowRequest {
   readonly mangaId: MangaId;
   /** Required: a whole-table or whole-title scan is refused. */
   readonly limit: number;
-  /** Only chapters after this index, for the next window. */
+  /**
+   * Tuple cursor: only chapters after `(afterIndex, afterId)` in index order.
+   * The id half is required to visit every release exactly once across ties.
+   */
   readonly afterIndex?: number;
+  readonly afterId?: ChapterId;
   /** Only chapters at this index, for ties at a window's edge. */
   readonly exactIndex?: number;
+  /** Only these canonical content languages. An empty normalized list is no match. */
+  readonly languages?: readonly string[];
 }
 
 const chapterRowColumns = {
@@ -352,6 +504,8 @@ const chapterRowColumns = {
   title: chapters.title,
   volume: chapters.volume,
   publishedAt: chapters.publishedAt,
+  releaseId: chapters.releaseId,
+  language: chapters.language,
 };
 
 function toChapterRow(row: {
@@ -361,12 +515,16 @@ function toChapterRow(row: {
   title: string;
   volume: string | null;
   publishedAt: string | null;
+  releaseId: string | null;
+  language: string;
 }): ChapterRow {
   return {
     id: toChapterId(row.id),
     mangaId: toMangaId(row.mangaId),
     index: row.index,
     title: row.title,
+    language: row.language,
+    ...(row.releaseId !== null && row.releaseId !== '' ? { releaseId: row.releaseId } : {}),
     ...(row.volume !== null && row.volume !== '' ? { volume: row.volume } : {}),
     ...(row.publishedAt !== null && row.publishedAt !== '' ? { publishedAt: row.publishedAt } : {}),
   };
@@ -377,13 +535,29 @@ export async function listChapterWindow(
   db: AppDrizzleDb,
   request: ChapterWindowRequest,
 ): Promise<ChapterRow[]> {
-  const { mangaId, limit, afterIndex, exactIndex } = request;
+  const { mangaId, limit, afterIndex, afterId, exactIndex } = request;
   if (!Number.isInteger(limit) || limit < 1 || limit > CHAPTER_WINDOW_MAX) {
     throw new RangeError(`A chapter window needs a limit from 1 to ${CHAPTER_WINDOW_MAX}.`);
   }
+  if (afterId !== undefined && afterIndex === undefined) {
+    throw new RangeError('A chapter window cursor id needs the index it continues from.');
+  }
+  const languages =
+    request.languages === undefined ? undefined : normalizeContentLanguages(request.languages);
+  if (languages !== undefined && languages.length === 0) return [];
   const conditions: SQL[] = [eq(chapters.mangaId, mangaId)];
-  if (afterIndex !== undefined) conditions.push(gt(chapters.chapterIndex, afterIndex));
+  if (afterIndex !== undefined) {
+    const seek =
+      afterId === undefined
+        ? gt(chapters.chapterIndex, afterIndex)
+        : or(
+            gt(chapters.chapterIndex, afterIndex),
+            and(eq(chapters.chapterIndex, afterIndex), gt(chapters.id, afterId)),
+          );
+    if (seek !== undefined) conditions.push(seek);
+  }
   if (exactIndex !== undefined) conditions.push(eq(chapters.chapterIndex, exactIndex));
+  if (languages !== undefined) conditions.push(inArray(chapters.language, languages));
   return db
     .select(chapterRowColumns)
     .from(chapters)

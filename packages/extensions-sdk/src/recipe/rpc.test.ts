@@ -145,4 +145,81 @@ describe('recipe worker RPC contract', () => {
   it('derives one stable key per provider and digest', () => {
     expect(recipeRuntimeKey('p', 'd')).toBe('p:d');
   });
+
+  it('round-trips the S8 chapter identity fields without changing v1 results', () => {
+    const chapters = {
+      ...FIELDS,
+      operation: 'chapters' as const,
+    };
+    const withIdentity = createRecipeRpcJobMessage('result', chapters, {
+      outcome: {
+        ok: true,
+        value: [
+          {
+            id: 'ch-en',
+            releaseId: 'rel-en',
+            language: 'en',
+            title: 'One',
+            index: 1,
+            publishedAt: '2026-01-01T00:00:00.000Z',
+          },
+          { id: 'ch-es', language: 'es', title: 'Uno', index: 1 },
+        ],
+      },
+    });
+    const parsed = parseRecipeRpcMessage(withIdentity);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok || parsed.value.kind !== 'result') return;
+    expect(parsed.value.payload.outcome).toEqual({
+      ok: true,
+      value: [
+        {
+          id: 'ch-en',
+          releaseId: 'rel-en',
+          language: 'en',
+          title: 'One',
+          index: 1,
+          publishedAt: '2026-01-01T00:00:00.000Z',
+        },
+        { id: 'ch-es', language: 'es', title: 'Uno', index: 1 },
+      ],
+    });
+
+    // A v1 chapter result has neither field and still validates.
+    expect(
+      parseRecipeRpcMessage(
+        createRecipeRpcJobMessage('result', chapters, {
+          outcome: { ok: true, value: [{ id: 'ch-1', title: 'One', index: 1 }] },
+        }),
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('refuses a chapter result with a non-canonical language or an oversized release', () => {
+    const chapters = { ...FIELDS, operation: 'chapters' as const };
+    const invalidLanguage = parseRecipeRpcMessage(
+      createRecipeRpcJobMessage('result', chapters, {
+        outcome: { ok: true, value: [{ id: 'ch-1', language: 'pt-br', title: 'One', index: 1 }] },
+      }),
+    );
+    expectCode(invalidLanguage, RECIPE_ERROR_CODES.rpcPayloadInvalid);
+    expect(invalidLanguage.ok).toBe(false);
+
+    const longRelease = parseRecipeRpcMessage(
+      createRecipeRpcJobMessage('result', chapters, {
+        outcome: {
+          ok: true,
+          value: [
+            {
+              id: 'ch-1',
+              releaseId: 'r'.repeat(RECIPE_LIMITS.releaseIdLength + 1),
+              title: 'One',
+              index: 1,
+            },
+          ],
+        },
+      }),
+    );
+    expectCode(longRelease, RECIPE_ERROR_CODES.rpcPayloadInvalid);
+  });
 });

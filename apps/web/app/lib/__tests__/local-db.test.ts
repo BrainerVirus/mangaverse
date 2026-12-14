@@ -33,6 +33,8 @@ const SYNC_OUTBOX_MIGRATION_HASH =
   '81233dafe7f9aadff06255ca257407ddd97d24ba93c08de7b11e92f007242326';
 const SYNC_DEVICE_TIEBREAK_MIGRATION_HASH =
   '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e';
+const CHAPTER_RELEASE_IDENTITY_MIGRATION_HASH =
+  'f655b10e2a6d198320a7a24bfc91906c5f8b3b364041a14ff8d21d083afc3bd4';
 
 function loadBundledMigrationFixtures() {
   const testDir = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +72,10 @@ function loadBundledMigrationFixtures() {
     syncOutboxSql: readFileSync(join(migrationsRoot, '0011_sync_outbox.sql'), 'utf8'),
     syncDeviceTiebreakSql: readFileSync(
       join(migrationsRoot, '0012_sync_device_tiebreak.sql'),
+      'utf8',
+    ),
+    chapterReleaseIdentitySql: readFileSync(
+      join(migrationsRoot, '0013_chapter_release_identity.sql'),
       'utf8',
     ),
     journal: JSON.parse(readFileSync(join(migrationsRoot, 'meta/_journal.json'), 'utf8')),
@@ -135,6 +141,7 @@ describe('local-db bundled migration path', () => {
       dropUnusedLibraryIndexesSql,
       syncOutboxSql,
       syncDeviceTiebreakSql,
+      chapterReleaseIdentitySql,
       journal,
     } = loadBundledMigrationFixtures();
     const SQL = await initSqlJs();
@@ -205,6 +212,11 @@ describe('local-db bundled migration path', () => {
         tag: '0012_sync_device_tiebreak',
         sql: syncDeviceTiebreakSql,
         hash: SYNC_DEVICE_TIEBREAK_MIGRATION_HASH,
+      },
+      {
+        tag: '0013_chapter_release_identity',
+        sql: chapterReleaseIdentitySql,
+        hash: CHAPTER_RELEASE_IDENTITY_MIGRATION_HASH,
       },
     ]);
 

@@ -39,6 +39,17 @@ export interface Chapter {
   readonly providerMappingId?: ProviderMappingId;
   readonly providerId?: ProviderId;
   readonly providerChapterId?: string;
+  /**
+   * The provider's stable release identity within this mapping. A matching
+   * release keeps the existing local row (and its progress) even when the
+   * request id, title or ordering changes. Defaults to `providerChapterId`.
+   */
+  readonly releaseId?: string;
+  /**
+   * Canonical content language of this release (BCP-47-shaped, `und` when the
+   * source does not say). Never a display name and never inferred from a title.
+   */
+  readonly language?: string;
   readonly title: string;
   readonly index: number;
   readonly volume?: string;

@@ -5,7 +5,12 @@ import type {
   ProviderSearchResultItem,
 } from '@app/extensions-sdk';
 import type { Chapter, ChapterPage, MangaIdentity } from '@app/shared';
-import { toProviderId, toProviderMangaId, toProviderMappingId } from '@app/shared';
+import {
+  normalizeChapterLanguage,
+  toProviderId,
+  toProviderMangaId,
+  toProviderMappingId,
+} from '@app/shared';
 
 import { toMangadexAppChapterId, toMangadexAppMangaId, toMangadexChapterPageId } from './ids.js';
 
@@ -76,6 +81,8 @@ export function providerChapterToChapter(
     mangaId: toMangadexAppMangaId(mangadexMangaId),
     providerId: MANGADEX_PROVIDER_ID,
     providerChapterId: chapter.id,
+    releaseId: chapter.releaseId ?? chapter.id,
+    language: normalizeChapterLanguage(chapter.language),
     title: chapter.title,
     index: chapter.index,
     ...(chapter.publishedAt !== undefined ? { publishedAt: chapter.publishedAt } : {}),

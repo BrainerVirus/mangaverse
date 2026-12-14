@@ -1,4 +1,5 @@
 import type { ThemeDefinition } from '@app/shared';
+import { sql } from 'drizzle-orm';
 import {
   index,
   integer,
@@ -203,6 +204,14 @@ export const chapters = sqliteTable(
       .references(() => mangaProviderMappings.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
     providerId: text('provider_id'),
     providerChapterId: text('provider_chapter_id'),
+    /**
+     * Stable provider release identity within this mapping (S8). A row matched
+     * by release keeps its local id and progress; `NULL` marks an unresolved
+     * legacy row whose provider did not record one.
+     */
+    releaseId: text('release_id'),
+    /** Canonical content language; `und` when the source does not say. */
+    language: text('language').notNull().default('und'),
     title: text('title').notNull(),
     chapterIndex: integer('chapter_index').notNull(),
     volume: text('volume'),
@@ -211,10 +220,18 @@ export const chapters = sqliteTable(
     updatedAt: text('updated_at'),
   },
   (t) => [
-    uniqueIndex('chapters_mapping_index_uidx').on(t.providerMappingId, t.chapterIndex),
+    // Identity is the release, not the number: equal numbers are legal rows.
+    uniqueIndex('chapters_mapping_release_uidx')
+      .on(t.providerMappingId, t.releaseId)
+      .where(sql`${t.releaseId} IS NOT NULL`),
     index('chapters_manga_idx').on(t.mangaId),
     // Unread counts group a page's titles per provider mapping.
     index('chapters_manga_mapping_idx').on(t.mangaId, t.providerMappingId),
+    // Deterministic order and tuple-seek windows: index, then id.
+    index('chapters_mapping_index_id_idx').on(t.providerMappingId, t.chapterIndex, t.id),
+    index('chapters_manga_index_id_idx').on(t.mangaId, t.chapterIndex, t.id),
+    // Content-language filters per mapping.
+    index('chapters_mapping_language_idx').on(t.providerMappingId, t.language),
   ],
 );
 

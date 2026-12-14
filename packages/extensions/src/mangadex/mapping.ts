@@ -128,8 +128,9 @@ function formatChapterTitle(attributes: MdChapterEntity['attributes']): string {
 
 /**
  * Maps feed entities to chapters. Unreadable entries (`pages: 0`) are dropped —
- * they cannot be opened — and duplicate chapter indices are collapsed because
- * the app stores one chapter per (provider mapping, index).
+ * they cannot be opened. Identity is the exact release (`entity.id`), never the
+ * chapter number: same-number translations and same-language groups are distinct
+ * rows, and the number is display order only (S8).
  */
 export function toChapters(
   entities: readonly MdChapterEntity[],
@@ -142,17 +143,21 @@ export function toChapters(
       const publishedAt = entity.attributes.publishAt;
       return {
         id: entity.id,
+        releaseId: entity.id,
+        ...(entity.attributes.translatedLanguage !== undefined
+          ? { language: entity.attributes.translatedLanguage }
+          : {}),
         title: formatChapterTitle(entity.attributes),
         index: Number.isFinite(parsed) ? parsed : fallbackStart + offset,
         ...(publishedAt !== undefined ? { publishedAt } : {}),
       } satisfies ProviderChapter;
     })
-    .sort((a, b) => a.index - b.index);
+    .sort((a, b) => a.index - b.index || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-  const seenIndices = new Set<number>();
+  const seenReleases = new Set<string>();
   return sorted.filter((chapter) => {
-    if (seenIndices.has(chapter.index)) return false;
-    seenIndices.add(chapter.index);
+    if (seenReleases.has(chapter.id)) return false;
+    seenReleases.add(chapter.id);
     return true;
   });
 }

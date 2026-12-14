@@ -92,6 +92,13 @@
       "when": 1795651200000,
       "tag": "0012_sync_device_tiebreak",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795737600000,
+      "tag": "0013_chapter_release_identity",
+      "breakpoints": true
     }
   ]
 }
