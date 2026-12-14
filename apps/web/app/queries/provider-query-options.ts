@@ -267,6 +267,8 @@ export async function ensureProviderChaptersForMapping(
         ...(mapped.providerChapterId !== undefined
           ? { providerChapterId: mapped.providerChapterId }
           : {}),
+        ...(mapped.releaseId !== undefined ? { releaseId: mapped.releaseId } : {}),
+        ...(mapped.language !== undefined ? { language: mapped.language } : {}),
         title: mapped.title,
         index: mapped.index,
         ...(mapped.volume !== undefined ? { volume: mapped.volume } : {}),
@@ -383,5 +385,9 @@ export async function ensureProviderChapterPages(
     throw providerCallError(error, binding.providerId);
   }
 
-  await persistChapterPagesToDb(db, chapter, binding.toChapterPages(providerChapterId, pages));
+  await persistChapterPagesToDb(
+    db,
+    chapter,
+    binding.toChapterPages(chapter.releaseId ?? providerChapterId, pages),
+  );
 }

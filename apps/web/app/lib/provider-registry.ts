@@ -75,7 +75,7 @@ export interface ProviderAppBinding {
   ) => MangaDetailData;
   readonly toChapter: (providerMangaId: string, chapter: ProviderChapter) => Chapter;
   readonly toChapterPages: (
-    providerChapterId: string,
+    releaseId: string,
     pages: readonly ProviderPage[],
   ) => readonly ChapterPage[];
 }

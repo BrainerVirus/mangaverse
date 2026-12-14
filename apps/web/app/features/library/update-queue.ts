@@ -8,6 +8,8 @@ export const LIBRARY_UPDATE_REPORT_KEY = 'library.update-report';
 /** One provider chapter, structurally compatible with the extension SDK's value. */
 export interface LibraryUpdateProviderChapter {
   readonly id: string;
+  readonly releaseId?: string;
+  readonly language?: string;
   readonly title: string;
   readonly index: number;
   readonly publishedAt?: string;
@@ -337,17 +339,33 @@ export async function runLibraryUpdateQueue(
       }
 
       const existing = await listChapterHeadersForMapping(db, job.mappingId);
-      const existingByIndex = new Map(existing.map((header) => [header.index, header]));
+      // Diff by stable release, not by number: a translation or group can share
+      // a number, and a reordered feed must not count every row as new. An
+      // unresolved legacy row (no release yet) is still matched by its number,
+      // which is exactly how the upsert adopts it.
+      const existingByRelease = new Map(
+        existing
+          .filter((header) => header.releaseId !== undefined)
+          .map((header) => [header.releaseId as string, header] as const),
+      );
+      const unresolvedByIndex = new Map(
+        existing
+          .filter((header) => header.releaseId === undefined)
+          .map((header) => [header.index, header] as const),
+      );
       let newChapterCount = 0;
       let updatedChapterCount = 0;
 
       for (const chapter of chapters) {
-        const before = existingByIndex.get(chapter.index);
+        const releaseId = chapter.releaseId ?? chapter.id;
+        const before = existingByRelease.get(releaseId) ?? unresolvedByIndex.get(chapter.index);
         const saved = await upsertChapterMetadata(db, {
           mangaId: job.mangaId,
           providerMappingId: job.mappingId,
           providerId: String(job.providerId),
           providerChapterId: chapter.id,
+          releaseId,
+          ...(chapter.language === undefined ? {} : { language: chapter.language }),
           title: chapter.title,
           index: chapter.index,
           ...(chapter.publishedAt === undefined ? {} : { publishedAt: chapter.publishedAt }),
@@ -355,7 +373,11 @@ export async function runLibraryUpdateQueue(
         if (!saved.ok) throw new Error(saved.error.message);
         if (before === undefined) {
           newChapterCount += 1;
-        } else if (before.title !== chapter.title || before.publishedAt !== chapter.publishedAt) {
+        } else if (
+          before.title !== chapter.title ||
+          before.publishedAt !== chapter.publishedAt ||
+          before.language !== (chapter.language ?? before.language)
+        ) {
           updatedChapterCount += 1;
         }
       }

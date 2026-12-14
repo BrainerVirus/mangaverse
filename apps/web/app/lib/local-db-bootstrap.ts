@@ -79,6 +79,9 @@ const SYNC_OUTBOX_MIGRATION_HASH =
 const SYNC_DEVICE_TIEBREAK_MIGRATION_HASH =
   '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e';
 
+const CHAPTER_RELEASE_IDENTITY_MIGRATION_HASH =
+  'f655b10e2a6d198320a7a24bfc91906c5f8b3b364041a14ff8d21d083afc3bd4';
+
 export interface BundledMigrations {
   readonly journal: BundledMigrationJournal;
   readonly files: readonly BundledMigrationFile[];
@@ -100,6 +103,7 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     { default: dropUnusedLibraryIndexesMigrationSql },
     { default: syncOutboxMigrationSql },
     { default: syncDeviceTiebreakMigrationSql },
+    { default: chapterReleaseIdentityMigrationSql },
     { default: migrationJournal },
   ] = await Promise.all([
     import('@app/db/migrations/0000_initial.sql?raw'),
@@ -115,6 +119,7 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     import('@app/db/migrations/0010_drop_unused_library_indexes.sql?raw'),
     import('@app/db/migrations/0011_sync_outbox.sql?raw'),
     import('@app/db/migrations/0012_sync_device_tiebreak.sql?raw'),
+    import('@app/db/migrations/0013_chapter_release_identity.sql?raw'),
     import('@app/db/migrations/meta/_journal.json'),
   ]);
 
@@ -169,6 +174,11 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
         tag: '0012_sync_device_tiebreak',
         sql: syncDeviceTiebreakMigrationSql,
         hash: SYNC_DEVICE_TIEBREAK_MIGRATION_HASH,
+      },
+      {
+        tag: '0013_chapter_release_identity',
+        sql: chapterReleaseIdentityMigrationSql,
+        hash: CHAPTER_RELEASE_IDENTITY_MIGRATION_HASH,
       },
     ],
   };
