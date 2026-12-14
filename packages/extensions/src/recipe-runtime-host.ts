@@ -4,6 +4,8 @@ import {
   createProviderRequestClient,
   fromRecipeRpcSafeError,
   isDeclaredRecipeHost,
+  parseChapterContinuation,
+  parseRecipeIntentUrl,
   parseRecipeRpcMessage,
   recipeDocumentDigest,
   recipeError,
@@ -19,6 +21,7 @@ import {
   type Recipe,
   type RecipeErrorCode,
   type RecipeOperationName,
+  type RecipeOperationV2,
   type RecipeRuntimeResultMap,
   type RecipeRpcHostMessage,
   type RecipeRpcJobFields,
@@ -124,10 +127,10 @@ interface Job {
   watchdog: ReturnType<typeof setTimeout> | null;
 }
 
-interface ProviderSpend {
-  windowStart: number;
-  requests: number;
-  responseBytes: number;
+interface ProviderSpendEvent {
+  readonly at: number;
+  readonly requests: number;
+  readonly bytes: number;
 }
 
 interface Entry {
@@ -192,11 +195,50 @@ function hostRefusal(code: RecipeErrorCode, message: string): ReturnType<typeof 
 }
 
 function hostOf(url: string): string | undefined {
-  if (!URL.canParse(url)) return undefined;
-  const parsed = new URL(url);
-  if (parsed.protocol !== 'https:') return undefined;
-  if (parsed.username.length > 0 || parsed.password.length > 0) return undefined;
-  return parsed.hostname;
+  const parsed = parseRecipeIntentUrl(url);
+  return parsed.ok ? parsed.value.hostname : undefined;
+}
+
+interface CappedBody {
+  readonly bytes: number;
+  readonly text: string;
+  readonly truncated: boolean;
+}
+
+/** Reads at most `cap` body bytes without buffering an unbounded response. */
+async function readResponseCapped(response: Response, cap: number): Promise<CappedBody> {
+  if (response.body === null) return { bytes: 0, text: '', truncated: false };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  let truncated = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+    const remaining = cap - bytes;
+    if (chunk.byteLength > remaining) {
+      if (remaining > 0) chunks.push(chunk.slice(0, remaining));
+      bytes += Math.max(0, remaining);
+      truncated = true;
+      void reader.cancel();
+      break;
+    }
+    chunks.push(chunk);
+    bytes += chunk.byteLength;
+    if (bytes >= cap) {
+      truncated = true;
+      void reader.cancel();
+      break;
+    }
+  }
+  const combined = new Uint8Array(bytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { bytes, text: new TextDecoder().decode(combined), truncated };
 }
 
 export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): RecipeRuntimeHost {
@@ -212,29 +254,54 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     responseBytes: 32 * 1024 * 1024,
     windowMs: 60_000,
   };
-  const providerSpend = new Map<string, ProviderSpend>();
+  const providerSpend = new Map<string, ProviderSpendEvent[]>();
   let jobCounter = 0;
   const nextJobId = (): string => options.createJobId?.() ?? `job-${++jobCounter}`;
   let disposed = false;
 
-  /**
-   * Accounts one request and/or response size against the provider's rolling
-   * window. The caller refuses the work when this returns false; a blocked,
-   * cancelled or stale job therefore cannot spend beyond the cap either.
-   */
-  const spendProvider = (providerId: string, requests: number, responseBytes: number): boolean => {
-    const at = now();
-    let spend = providerSpend.get(providerId);
-    if (spend === undefined || at - spend.windowStart >= providerBudget.windowMs) {
-      spend = { windowStart: at, requests: 0, responseBytes: 0 };
-      providerSpend.set(providerId, spend);
+  const providerEvents = (providerId: string): ProviderSpendEvent[] => {
+    const existing = providerSpend.get(providerId);
+    if (existing === undefined) return [];
+    const cutoff = now() - providerBudget.windowMs;
+    let first = 0;
+    while (first < existing.length && (existing[first]?.at ?? 0) <= cutoff) first += 1;
+    if (first === 0) return existing;
+    const kept = existing.slice(first);
+    if (kept.length === 0) providerSpend.delete(providerId);
+    else providerSpend.set(providerId, kept);
+    return kept;
+  };
+
+  const providerTotals = (
+    providerId: string,
+  ): { readonly requests: number; readonly bytes: number } => {
+    let requests = 0;
+    let bytes = 0;
+    for (const event of providerEvents(providerId)) {
+      requests += event.requests;
+      bytes += event.bytes;
     }
-    spend.requests += requests;
-    spend.responseBytes += responseBytes;
-    return (
-      spend.requests <= providerBudget.requests &&
-      spend.responseBytes <= providerBudget.responseBytes
-    );
+    return { requests, bytes };
+  };
+
+  /** True sliding window: every request/byte event decays independently as it ages out. */
+  const admitProviderRequest = (providerId: string): boolean => {
+    const totals = providerTotals(providerId);
+    if (totals.requests + 1 > providerBudget.requests) return false;
+    const events = providerSpend.get(providerId) ?? [];
+    events.push({ at: now(), requests: 1, bytes: 0 });
+    providerSpend.set(providerId, events);
+    return true;
+  };
+
+  const providerRemainingBytes = (providerId: string): number =>
+    Math.max(0, providerBudget.responseBytes - providerTotals(providerId).bytes);
+
+  const recordProviderBytes = (providerId: string, bytes: number): void => {
+    if (bytes <= 0) return;
+    const events = providerSpend.get(providerId) ?? [];
+    events.push({ at: now(), requests: 0, bytes });
+    providerSpend.set(providerId, events);
   };
 
   const authorized = (entry: Entry, revision: number): boolean => {
@@ -534,7 +601,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
       return;
     }
-    if (!spendProvider(entry.providerId, 1, 0)) {
+    if (!admitProviderRequest(entry.providerId)) {
       respondError(
         entry,
         fields,
@@ -544,13 +611,58 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
       return;
     }
+    const jobRemaining = Math.max(0, RECIPE_RPC_LIMITS.responseBytesPerJob - job.responseBytes);
+    const providerRemaining = providerRemainingBytes(entry.providerId);
+    const budgetRemaining = Math.min(jobRemaining, providerRemaining);
+    if (budgetRemaining <= 0) {
+      respondError(
+        entry,
+        fields,
+        requestId,
+        RECIPE_ERROR_CODES.budgetLimit,
+        'The recipe response-byte budget is exhausted.',
+      );
+      return;
+    }
     job.requestIds.add(requestId);
     job.requestCount += 1;
     job.finalUrls.length = 0;
 
-    const fetchImpl = options.fetchFor(entry.providerId, (finalUrl) => {
+    const rawFetch = options.fetchFor(entry.providerId, (finalUrl) => {
       job.finalUrls.push(finalUrl);
     });
+    const fetchImpl: RecipeProviderFetch = async (input, init) => {
+      const response = await rawFetch(input, init);
+      const currentJobRemaining = Math.max(
+        0,
+        RECIPE_RPC_LIMITS.responseBytesPerJob - job.responseBytes,
+      );
+      const currentBudgetRemaining = Math.min(
+        currentJobRemaining,
+        providerRemainingBytes(entry.providerId),
+      );
+      const readCap = Math.min(
+        RECIPE_LIMITS.responseBytes + 1,
+        Math.max(1, currentBudgetRemaining + 1),
+      );
+      const body = await readResponseCapped(response, readCap);
+      job.responseBytes += body.bytes;
+      recordProviderBytes(entry.providerId, body.bytes);
+      if (body.bytes > currentBudgetRemaining) {
+        throw budgetError('The recipe response-byte budget is exhausted.', {
+          limit: currentBudgetRemaining,
+        });
+      }
+      if (body.truncated && body.bytes > RECIPE_LIMITS.responseBytes) {
+        throw recipeError(RECIPE_ERROR_CODES.responseLimit, 'The response body is too large.');
+      }
+      const noBody = response.status === 204 || response.status === 205 || response.status === 304;
+      return new Response(noBody ? null : body.text, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    };
     const client: ProviderRequestClient = createProviderRequestClient({
       fetchImpl,
       gate: options.gateFor(entry.providerId),
@@ -599,38 +711,6 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
             });
             return;
           }
-          if (utf8Length(result.value.bodyText) > RECIPE_LIMITS.responseBytes) {
-            respondSafe(entry, fields, requestId, {
-              ok: false,
-              error: toRecipeRpcSafeError(
-                recipeError(RECIPE_ERROR_CODES.responseLimit, 'The response body is too large.'),
-              ),
-            });
-            return;
-          }
-          const bytes = utf8Length(result.value.bodyText);
-          job.responseBytes += bytes;
-          if (job.responseBytes > RECIPE_RPC_LIMITS.responseBytesPerJob) {
-            respondSafe(entry, fields, requestId, {
-              ok: false,
-              error: toRecipeRpcSafeError(
-                budgetError(
-                  `The job exceeded ${RECIPE_RPC_LIMITS.responseBytesPerJob} response bytes.`,
-                  { limit: RECIPE_RPC_LIMITS.responseBytesPerJob },
-                ),
-              ),
-            });
-            return;
-          }
-          if (!spendProvider(entry.providerId, 0, bytes)) {
-            respondSafe(entry, fields, requestId, {
-              ok: false,
-              error: toRecipeRpcSafeError(
-                budgetError('The provider rolling response-byte budget is exhausted.'),
-              ),
-            });
-            return;
-          }
           if (!authorized(entry, job.revision)) {
             respondError(
               entry,
@@ -656,10 +736,6 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         },
       );
   };
-
-  function utf8Length(value: string): number {
-    return new TextEncoder().encode(value).byteLength;
-  }
 
   const respondSafe = (
     entry: Entry,
@@ -695,7 +771,18 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     if (disposed || entry.worker?.generation !== handle.generation) return;
     const parsed = parseRecipeRpcMessage(raw);
     if (!parsed.ok) {
-      failEntry(entry, parsed.error);
+      const urlRejection =
+        parsed.error.code === RECIPE_ERROR_CODES.rpcPayloadInvalid &&
+        parsed.error.details?.['field'] === 'url';
+      failEntry(
+        entry,
+        urlRejection
+          ? recipeError(RECIPE_ERROR_CODES.grantDenied, parsed.error.message, {
+              grant: 'path',
+              field: 'url',
+            })
+          : parsed.error,
+      );
       return;
     }
     const message = parsed.value;
@@ -753,14 +840,37 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     }
   };
 
-  const run = <K extends RecipeOperationName>(
+  const run = async <K extends RecipeOperationName>(
     entry: Entry,
     operation: K,
     params: Readonly<Record<string, unknown>>,
     context: RecipeRuntimeRunContext,
     revision: number,
   ): Promise<AppResult<RecipeRuntimeResultMap[K]>> => {
-    if (!authorized(entry, revision)) return Promise.resolve(err(staleError()));
+    if (!authorized(entry, revision)) return err(staleError());
+    if (
+      entry.recipe.schemaVersion === 2 &&
+      operation === 'chapters' &&
+      context.continuation !== undefined
+    ) {
+      const op = entry.recipe.operations.chapters;
+      if (op === undefined) {
+        return err(
+          recipeError(
+            RECIPE_ERROR_CODES.operationUnsupported,
+            'Recipe does not declare the chapters operation.',
+            { operation },
+          ),
+        );
+      }
+      const parsed = await parseChapterContinuation(
+        context.continuation,
+        op as RecipeOperationV2,
+        { providerId: entry.providerId, recipeDigest: entry.digest },
+        operation,
+      );
+      if (!parsed.ok) return parsed;
+    }
     return new Promise<AppResult<RecipeRuntimeResultMap[K]>>((resolve) => {
       if (context.signal?.aborted === true) {
         resolve(err(cancelledError()));
