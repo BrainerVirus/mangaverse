@@ -66,7 +66,7 @@ describe('provider calls receive saved settings', () => {
     mocks.loadProviderSettings.mockReset().mockResolvedValue({
       nsfwAllowed: true,
       contentRatingFilters: ['safe', 'explicit'],
-      preferredLanguages: ['ja'],
+      contentSelection: { kind: 'only', tags: ['ja'] },
     });
     mocks.resolveInstalledProviderFrom.mockReset();
     mocks.resolveInstalledProvider.mockReset();
@@ -83,7 +83,7 @@ describe('provider calls receive saved settings', () => {
     expect(contexts[0]?.settings).toEqual({
       nsfwAllowed: false,
       contentRatingFilters: ['safe'],
-      preferredLanguages: ['ja'],
+      contentSelection: { kind: 'only', tags: ['ja'] },
     });
   });
 
@@ -96,7 +96,7 @@ describe('provider calls receive saved settings', () => {
     expect(contexts[0]?.settings).toEqual({
       nsfwAllowed: true,
       contentRatingFilters: ['safe', 'explicit'],
-      preferredLanguages: ['ja'],
+      contentSelection: { kind: 'only', tags: ['ja'] },
     });
   });
 
@@ -109,7 +109,8 @@ describe('provider calls receive saved settings', () => {
     await fetchProviderSectionPage(db, binding, 'latest', 0, 6);
 
     expect(contexts).toHaveLength(2);
-    expect(contexts[0]?.settings).toMatchObject({ preferredLanguages: ['ja'] });
-    expect(contexts[1]?.settings).toMatchObject({ preferredLanguages: ['ja'] });
+    const onlyJapanese = { contentSelection: { kind: 'only', tags: ['ja'] } };
+    expect(contexts[0]?.settings).toMatchObject(onlyJapanese);
+    expect(contexts[1]?.settings).toMatchObject(onlyJapanese);
   });
 });

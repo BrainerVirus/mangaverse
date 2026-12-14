@@ -20,7 +20,13 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
-import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
+import {
+  normalizeLanguageTag,
+  type AppSettings,
+  type ContentSelection,
+  type ReaderSettings,
+  type ThemeSettings,
+} from '@app/shared';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import {
   getThemePreset,
@@ -65,15 +71,12 @@ const PAGE_LAYOUT_OPTIONS = [
   { value: 'smartSpread', label: 'Smart spread' },
 ] as const;
 
-const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
-
-/** A language code like `en` or `pt-BR`, or null so the field announces it. */
+/** A single canonical language code (`en`, `es-419`), or null so the field announces it. */
 function normalizeLanguage(fragment: string): string | null {
-  const code = fragment.trim();
-  return LANGUAGE_PATTERN.test(code) ? code : null;
+  return normalizeLanguageTag(fragment) ?? null;
 }
 
-const EDITOR_ID = 'onboarding-preferred-languages';
+const EDITOR_ID = 'onboarding-content-languages';
 
 function isFocused(id: string): boolean {
   return document.activeElement?.id === id;
@@ -92,16 +95,19 @@ interface LanguagesDraft {
  * Chips are a draft until blur or Enter, like the Settings field: a typed
  * separator makes a chip but does not save, because each save disables the
  * field, which closed a phone keyboard. An empty list reverts to the saved one.
+ * The scope select writes the same atomic value: `all`, or the explicit list.
  */
-function PreferredLanguagesField({
-  languages,
+function ContentLanguagesField({
+  selection,
   disabled,
   onChange,
 }: {
-  languages: readonly string[];
+  selection: ContentSelection;
   disabled: boolean | undefined;
-  onChange: (next: readonly string[]) => void;
+  onChange: (next: ContentSelection) => void;
 }) {
+  const rejectedLanguages = useRejectedLanguages();
+  const languages = selection.kind === 'only' ? selection.tags : [];
   const committed = languages.join(', ');
   const [draft, setDraft] = useStateReducer(
     (_previous: LanguagesDraft, next: LanguagesDraft) => next,
@@ -115,7 +121,10 @@ function PreferredLanguagesField({
         : { base: committed, items: null, sent: null },
     );
   }
-  const shown = draft.base === committed && draft.items !== null ? draft.items : languages;
+  const shown =
+    selection.kind === 'only' && draft.base === committed && draft.items !== null
+      ? draft.items
+      : languages;
   // The editor reports its chips and then commits in one event, before a re-render.
   const latest = useRef<readonly string[] | null>(null);
 
@@ -127,32 +136,50 @@ function PreferredLanguagesField({
     }
     if (next.join(', ') !== committed) {
       setDraft({ base: committed, items: next, sent: next.join(', ') });
-      onChange(next);
+      onChange({ kind: 'only', tags: next });
     }
   };
 
   return (
-    <TokenInput
-      id={EDITOR_ID}
-      aria-labelledby="onboarding-preferred-languages-label"
-      aria-describedby="onboarding-preferred-languages-help"
-      {...(disabled !== undefined ? { disabled } : {})}
-      value={shown}
-      normalize={normalizeLanguage}
-      describeRejected={useRejectedLanguages()}
-      onValueChange={(next) => {
-        latest.current = next;
-        setDraft({ base: committed, items: next, sent: draft.sent });
-        // A chip removed without focusing the field gets no blur to commit it. A
-        // blur also lands here, then commits itself: defer, and skip if it did.
-        if (!isFocused(EDITOR_ID)) {
-          queueMicrotask(() => {
-            if (latest.current === next) commit(next);
-          });
-        }
-      }}
-      onCommit={() => commit(latest.current ?? shown)}
-    />
+    <div className="flex flex-col gap-3">
+      <SettingsSelectField
+        id="onboarding-content-language-mode"
+        label="Content language scope"
+        value={selection.kind}
+        {...(disabled !== undefined ? { disabled } : {})}
+        options={[
+          { value: 'only', label: 'Selected languages' },
+          { value: 'all', label: 'All languages' },
+        ]}
+        onChange={(kind) => {
+          if (kind === selection.kind) return;
+          onChange(kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: ['en'] });
+        }}
+      />
+      {selection.kind === 'only' ? (
+        <TokenInput
+          id={EDITOR_ID}
+          aria-labelledby="onboarding-content-languages-label"
+          aria-describedby="onboarding-content-languages-help"
+          {...(disabled !== undefined ? { disabled } : {})}
+          value={shown}
+          normalize={normalizeLanguage}
+          describeRejected={rejectedLanguages}
+          onValueChange={(next) => {
+            latest.current = next;
+            setDraft({ base: committed, items: next, sent: draft.sent });
+            // A chip removed without focusing the field gets no blur to commit it. A
+            // blur also lands here, then commits itself: defer, and skip if it did.
+            if (!isFocused(EDITOR_ID)) {
+              queueMicrotask(() => {
+                if (latest.current === next) commit(next);
+              });
+            }
+          }}
+          onCommit={() => commit(latest.current ?? shown)}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -355,15 +382,15 @@ function PreferencesStep({
         />
 
         <div className="flex flex-col gap-2">
-          <Label id="onboarding-preferred-languages-label">
+          <Label id="onboarding-content-languages-label">
             {t({ id: 'setup.preferred', message: `Preferred content languages` })}
           </Label>
-          <PreferredLanguagesField
-            languages={settings.preferredLanguages}
+          <ContentLanguagesField
+            selection={settings.contentLanguages}
             disabled={disabled}
-            onChange={(preferredLanguages) => onChange({ ...settings, preferredLanguages })}
+            onChange={(contentLanguages) => onChange({ ...settings, contentLanguages })}
           />
-          <p id="onboarding-preferred-languages-help" className="type-body text-muted-foreground">
+          <p id="onboarding-content-languages-help" className="type-body text-muted-foreground">
             {t({
               id: 'setup.codes',
               message: `Language codes separated by commas, for example en, ja, es.`,

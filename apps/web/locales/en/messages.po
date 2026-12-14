@@ -644,3 +644,27 @@ msgstr "Save name"
 msgid "sync.devices.show"
 msgstr "Show signed-in devices"
 
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentLanguages"
+msgstr "Content languages"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentLanguagesHelp"
+msgstr "Which chapter translations to show. A provider can override this, and a search filter applies only to that search."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScope"
+msgstr "Content language scope"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScopeOnly"
+msgstr "Selected languages"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScopeAll"
+msgstr "All languages"

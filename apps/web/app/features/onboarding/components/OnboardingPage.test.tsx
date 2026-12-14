@@ -237,14 +237,14 @@ describe('OnboardingPage', () => {
   });
 
   describe('preferred content languages', () => {
-    function renderPreferences(preferredLanguages: string[] = ['en']) {
+    function renderPreferences(tags: string[] = ['en']) {
       const onAppSettingsChange = vi.fn<(next: AppSettings) => void>();
       render(
         <>
           <OnboardingPage
             {...baseProps}
             state={{ ...getDefaultOnboardingState(), currentStep: 'preferences' }}
-            appSettings={{ ...getDefaultAppSettings(), preferredLanguages }}
+            appSettings={{ ...getDefaultAppSettings(), contentLanguages: { kind: 'only', tags } }}
             onAppSettingsChange={onAppSettingsChange}
           />
           <button type="button">Elsewhere</button>
@@ -291,7 +291,7 @@ describe('OnboardingPage', () => {
       expect(chips(editor)).toEqual(['en', 'ja', 'es']);
       expect(onAppSettingsChange).toHaveBeenCalledOnce();
       expect(onAppSettingsChange).toHaveBeenCalledWith(
-        expect.objectContaining({ preferredLanguages: ['en', 'ja', 'es'] }),
+        expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'es'] } }),
       );
     });
 
@@ -328,7 +328,7 @@ describe('OnboardingPage', () => {
       fireEvent.compositionEnd(editor);
       await user.keyboard('{Enter}');
       expect(onAppSettingsChange).toHaveBeenCalledWith(
-        expect.objectContaining({ preferredLanguages: ['en', 'ja'] }),
+        expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja'] } }),
       );
     });
   });

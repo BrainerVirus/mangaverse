@@ -558,3 +558,28 @@ msgstr ""
 #: app/features/sync/components/SyncStatusPanel.tsx:89
 msgid "sync.deleted"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentLanguages"
+msgstr "Çöñţéñţ ĺáñğûáğéš"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentLanguagesHelp"
+msgstr "Ŵĥïçĥ çĥáþţéŕ ţŕáñšĺáţïöñš ţö šĥöŵ. Á þŕöVïdéŕ çáñ öVéŕŕïdé ţĥïš, áñd á šéáŕçĥ fïĺţéŕ áþþĺïéš öñĺý ţö ţĥáţ šéáŕçĥ."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScope"
+msgstr "Çöñţéñţ ĺáñğûáğé šçöþé"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScopeOnly"
+msgstr "Šéĺéçţéd ĺáñğûáğéš"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.contentScopeAll"
+msgstr "Áĺĺ ĺáñğûáğéš"
