@@ -44,6 +44,10 @@ const syncDeviceTiebreakSql = readFileSync(
   `${migrationsRoot}/0012_sync_device_tiebreak.sql`,
   'utf8',
 );
+const chapterReleaseIdentitySql = readFileSync(
+  `${migrationsRoot}/0013_chapter_release_identity.sql`,
+  'utf8',
+);
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -111,6 +115,11 @@ const migrationFiles = [
     tag: '0012_sync_device_tiebreak',
     sql: syncDeviceTiebreakSql,
     hash: '7b01a9c146a6f5613fcd23cd237507696b7a582438486f80e017c354b929708e',
+  },
+  {
+    tag: '0013_chapter_release_identity',
+    sql: chapterReleaseIdentitySql,
+    hash: 'f655b10e2a6d198320a7a24bfc91906c5f8b3b364041a14ff8d21d083afc3bd4',
   },
 ];
 
@@ -356,5 +365,94 @@ describe('bundled migrations', () => {
     // A third run is a no-op.
     migrateDatabaseFromBundled(raw, partialJournal, [first, fixedSecond]);
     expect(ids(raw, 'SELECT id FROM partial_test ORDER BY rowid')).toEqual(['first', 'second']);
+  });
+});
+
+describe('0013 chapter release identity', () => {
+  it('Given a pre-S8 profile, When migrated, Then ids, pages and progress survive and collisions are held', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    // A profile stopped at 0012, with rows already in it.
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 13) },
+      migrationFiles.slice(0, 13),
+    );
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('manga-1', 'Legacy', 'ongoing', 'safe', 0, 'map-1')`,
+    );
+    raw.run(
+      `INSERT INTO manga_provider_mappings
+        (id, manga_id, provider_id, provider_manga_id)
+       VALUES ('map-1', 'manga-1', 'prov-1', 'legacy-1')`,
+    );
+    const insertChapter = (id: string, index: number, providerChapterId: string | null): void => {
+      raw.run(
+        `INSERT INTO chapters
+          (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, title, chapter_index)
+         VALUES (?, 'manga-1', 'map-1', 'prov-1', ?, ?, ?)`,
+        [id, providerChapterId, id, index],
+      );
+    };
+    insertChapter('legacy-a', 1, 'rel-a');
+    // The same release recorded at two numbers: a genuine legacy collision.
+    insertChapter('legacy-b', 2, 'rel-a');
+    // No provider id at all: an unresolved legacy row.
+    insertChapter('legacy-c', 3, null);
+    insertChapter('legacy-d', 4, 'rel-d');
+    raw.run(
+      `INSERT INTO chapter_pages (id, chapter_id, page_index, image_url)
+       VALUES ('page-1', 'legacy-a', 0, 'https://example.com/1.png'),
+              ('page-2', 'legacy-a', 1, 'https://example.com/2.png')`,
+    );
+    raw.run(
+      `INSERT INTO chapter_read_state
+        (chapter_id, manga_id, provider_mapping_id, read_percent, last_page_index, completed, updated_at)
+       VALUES ('legacy-a', 'manga-1', 'map-1', 0.5, 1, 0, '2026-01-01T00:00:00.000Z'),
+              ('legacy-c', 'manga-1', 'map-1', 0.25, 0, 0, '2026-01-01T00:00:00.000Z')`,
+    );
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    const rows = (
+      raw.exec(`SELECT id, release_id, language, chapter_index FROM chapters ORDER BY id`)[0]
+        ?.values ?? []
+    ).map((row) => [row[0], row[1], row[2], row[3]]);
+    expect(rows).toEqual([
+      ['legacy-a', 'rel-a', 'und', 1],
+      // The collision keeps its row but stays unresolved rather than being deleted.
+      ['legacy-b', null, 'und', 2],
+      ['legacy-c', null, 'und', 3],
+      ['legacy-d', 'rel-d', 'und', 4],
+    ]);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM chapter_pages')).toBe(2);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(2);
+    expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
+    expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
+
+    const indexes = (raw.exec("PRAGMA index_list('chapters')")[0]?.values ?? []).map(
+      (row) => row[1],
+    );
+    expect(indexes).toContain('chapters_mapping_release_uidx');
+    expect(indexes).toContain('chapters_manga_index_id_idx');
+    expect(indexes).not.toContain('chapters_mapping_index_uidx');
+
+    // A resolved release is unique per mapping; the partial index allows the
+    // unresolved legacy row above to keep its null release.
+    expect(() =>
+      raw.run(
+        `INSERT INTO chapters
+          (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, release_id, title, chapter_index)
+         VALUES ('legacy-e', 'manga-1', 'map-1', 'prov-1', 'rel-a', 'rel-a', 'dup', 9)`,
+      ),
+    ).toThrow(/UNIQUE constraint failed/);
+
+    // Running the migration again changes nothing.
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM chapters')).toBe(4);
+    expect(singleValue(raw, "SELECT release_id FROM chapters WHERE id = 'legacy-a'")).toBe('rel-a');
+    raw.close();
   });
 });

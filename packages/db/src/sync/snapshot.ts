@@ -172,6 +172,7 @@ export function enqueueLocalSnapshot(
       .select({
         readState: chapterReadState,
         providerChapterId: chapters.providerChapterId,
+        releaseId: chapters.releaseId,
         providerId: chapters.providerId,
         mappingProviderId: mangaProviderMappings.providerId,
         providerMangaId: mangaProviderMappings.providerMangaId,
@@ -192,7 +193,7 @@ export function enqueueLocalSnapshot(
         chapterReadStateKey(
           row.mappingProviderId,
           row.providerMangaId,
-          row.providerChapterId ?? '',
+          row.releaseId ?? row.providerChapterId ?? '',
         ),
         payload,
         now,

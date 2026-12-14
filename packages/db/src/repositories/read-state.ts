@@ -41,6 +41,7 @@ export async function upsertChapterReadState(
       mangaId: chapters.mangaId,
       providerMappingId: chapters.providerMappingId,
       providerChapterId: chapters.providerChapterId,
+      releaseId: chapters.releaseId,
     })
     .from(chapters)
     .where(eq(chapters.id, input.chapterId))
@@ -115,9 +116,10 @@ export async function upsertChapterReadState(
 }
 
 /**
- * Records the chapter's portable read state keyed by mapping + provider chapter id, so a
+ * Records the chapter's portable read state keyed by mapping + stable release id, so a
  * second device can attach it once its own chapter rows exist (spec: state may arrive
- * before its chapter). A chapter with no provider id cannot be keyed and is skipped.
+ * before its chapter). The raw request id is only a fallback for an unresolved legacy
+ * row; a chapter with neither cannot be keyed and is skipped.
  */
 function enqueueChapterReadState(
   tx: AppDrizzleDb,
@@ -125,9 +127,14 @@ function enqueueChapterReadState(
     readonly id: string;
     readonly providerMappingId: string;
     readonly providerChapterId: string | null;
+    readonly releaseId?: string | null;
   },
 ): void {
-  if (chapter.providerChapterId === null || chapter.providerChapterId === '') return;
+  const stableReleaseId =
+    chapter.releaseId !== null && chapter.releaseId !== undefined && chapter.releaseId !== ''
+      ? chapter.releaseId
+      : chapter.providerChapterId;
+  if (stableReleaseId === null || stableReleaseId === undefined || stableReleaseId === '') return;
   const mapping = tx
     .select()
     .from(mangaProviderMappings)
@@ -146,10 +153,12 @@ function enqueueChapterReadState(
     { providerId: mapping.providerId, providerMangaId: mapping.providerMangaId },
   );
   if (payload === undefined) return;
+  // The record key is the stable release; the payload keeps the raw request id
+  // so a device attaches it to the chapter row its own provider response names.
   enqueueRecordUpsert(
     tx,
     'chapter_read_state',
-    chapterReadStateKey(mapping.providerId, mapping.providerMangaId, chapter.providerChapterId),
+    chapterReadStateKey(mapping.providerId, mapping.providerMangaId, stableReleaseId),
     payload,
   );
 }
