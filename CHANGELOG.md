@@ -43,6 +43,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- the gateway now enforces your reviewed source plans itself with shared per-account limits that hold across all servers, and turning a source off stops it everywhere immediately
 - chapters are now tracked by their stable release identity instead of chapter numbers, so reordering, retitling or a source renumbering no longer mixes up reading progress, and chapter languages are finally recorded and filterable
 - content languages are one choice — every language, or an ordered list — that each source can inherit or override, with a chapter list that filters by the language you actually chose; lists saved before this change keep their meaning
 - provider recipes now run in a background worker behind a strict checked interface, so a misbehaving source page load can no longer freeze or crash reading, and installed recipes are verified by the same fingerprint at install and at run time
