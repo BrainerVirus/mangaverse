@@ -20,6 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Badge,
   Button,
   ActionMenu,
@@ -74,6 +77,8 @@ export interface MangaChapterListProps {
   readonly isLoading?: boolean;
   readonly isDownloadPending?: boolean;
   readonly loadError?: string;
+  /** Typed no-match from the one content-selection resolution. */
+  readonly contentNoMatch?: { readonly available: readonly string[] } | undefined;
   onOpenChapter: (chapterId: ChapterId) => void;
   onRetryLoad?: () => void;
   onSetChapterRead?: (chapterId: ChapterId, read: boolean) => Promise<void> | void;
@@ -384,6 +389,11 @@ function ChapterRowContent({
             {chapter.title}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {chapter.language !== undefined && chapter.language !== 'und' ? (
+              <Badge as="span" variant="outline" title="Content language">
+                {chapter.language}
+              </Badge>
+            ) : null}
             {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume)}</span> : null}
             {chapter.publishedAt !== undefined ? (
               <time dateTime={chapter.publishedAt}>{chapterDateLabel(chapter.publishedAt)}</time>
@@ -624,6 +634,7 @@ export function MangaChapterList({
   isLoading = false,
   isDownloadPending = false,
   loadError,
+  contentNoMatch,
   onOpenChapter,
   onRetryLoad,
   onSetChapterRead,
@@ -814,7 +825,9 @@ export function MangaChapterList({
         <div className="flex flex-col gap-1">
           <h2 className="type-heading">Chapters</h2>
           <p className="text-sm text-muted-foreground" data-testid="chapter-summary">
-            {chapterSummaryText(isLoading, unreadCount, mappingChapters.length)}
+            {contentNoMatch !== undefined
+              ? 'No chapters in the selected languages.'
+              : chapterSummaryText(isLoading, unreadCount, mappingChapters.length)}
             {lastReadChapter !== undefined ? ` · Last read: ${lastReadChapter.title}` : null}
           </p>
         </div>
@@ -861,29 +874,40 @@ export function MangaChapterList({
         </p>
       ) : null}
 
-      <ChapterBody
-        chapterCount={mappingChapters.length}
-        visibleCount={visibleChapters.length}
-        filter={filter}
-        isLoading={isLoading}
-        loadError={loadError}
-        onRetryLoad={onRetryLoad}
-        rows={listRows}
-        mappingChapters={mappingChapters}
-        readIds={readIds}
-        downloaded={downloaded}
-        containerRef={containerRef}
-        isVirtualized={isVirtualized}
-        totalSize={totalSize}
-        isPending={isPending}
-        isDownloadPending={isDownloadPending}
-        onFocusRow={focusRow}
-        onOpenChapter={onOpenChapter}
-        onSetChapterRead={onSetChapterRead}
-        onMarkPreviousRead={onMarkPreviousRead}
-        onDownloadCommand={onDownloadCommand}
-        run={run}
-      />
+      {contentNoMatch !== undefined ? (
+        <Alert data-testid="chapter-no-match">
+          <AlertTitle>No chapters in your selected languages</AlertTitle>
+          <AlertDescription>
+            {contentNoMatch.available.length > 0
+              ? `This source offers: ${contentNoMatch.available.join(', ')}. Change the content languages in app settings or this source's settings to see them.`
+              : "This source does not declare any content languages. Change the content languages in app settings or this source's settings to see chapters."}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <ChapterBody
+          chapterCount={mappingChapters.length}
+          visibleCount={visibleChapters.length}
+          filter={filter}
+          isLoading={isLoading}
+          loadError={loadError}
+          onRetryLoad={onRetryLoad}
+          rows={listRows}
+          mappingChapters={mappingChapters}
+          readIds={readIds}
+          downloaded={downloaded}
+          containerRef={containerRef}
+          isVirtualized={isVirtualized}
+          totalSize={totalSize}
+          isPending={isPending}
+          isDownloadPending={isDownloadPending}
+          onFocusRow={focusRow}
+          onOpenChapter={onOpenChapter}
+          onSetChapterRead={onSetChapterRead}
+          onMarkPreviousRead={onMarkPreviousRead}
+          onDownloadCommand={onDownloadCommand}
+          run={run}
+        />
+      )}
     </section>
   );
 }

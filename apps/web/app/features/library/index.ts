@@ -44,6 +44,8 @@ export {
 } from './fetch-library-page.js';
 export { editEntriesOptimistically } from './library-collections.js';
 export { useLibraryList, type LibraryList } from './hooks/use-library-list.js';
+export { useChapterWindow, type ChapterWindowState } from './hooks/use-chapter-window.js';
+export { chapterRowToChapter } from './chapter-collection.js';
 export {
   CONTINUE_READING_LIMIT,
   RECENTLY_UPDATED_LIMIT,
@@ -103,6 +105,7 @@ export {
 export { libraryQueryKeys } from './query-keys.js';
 export { DEFAULT_LIBRARY_VIEW_STATE, hasLibraryFilters, withLibraryLayout } from './view-state.js';
 export type {
+  ChapterWindowProps,
   LibraryItem,
   LibraryOrganizationAction,
   LibraryPageData,

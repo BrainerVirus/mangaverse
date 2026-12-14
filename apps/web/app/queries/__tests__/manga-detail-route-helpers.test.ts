@@ -59,6 +59,7 @@ const provider: ProviderUiInfo = {
   name: 'Provider B',
   enabled: true,
   capabilities: { 'metadata.chapters': true },
+  languages: ['en'],
 };
 
 function chapterFor(mapping: MangaProviderMapping, id: string, index: number): Chapter {
@@ -544,6 +545,7 @@ describe('related-title gates and keys', () => {
     name: 'Provider B',
     enabled: true,
     capabilities: { 'metadata.recommendations': true, 'metadata.relatedTitles': true },
+    languages: ['en'],
   };
 
   it('loads recommendations only with readiness, a mapping and the recommendations capability', () => {

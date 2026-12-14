@@ -9,6 +9,7 @@ import {
   type ProviderManifest,
 } from '@app/shared';
 import { getProviderBinding } from './provider-registry.js';
+import { loadProviderCallSelection } from './provider-selection.js';
 import { reportBackgroundProviderFailure } from './provider-failure-report.js';
 import { markProviderReachable } from './provider-reachability.js';
 
@@ -63,6 +64,17 @@ export function createLibraryUpdateProviderResolver(
     if (!(rpm > 0)) {
       return { status: 'unavailable', reason: 'Provider rate limit is set to zero.' };
     }
+    const selection = await loadProviderCallSelection({
+      db,
+      manifestLanguages: entry.manifest.languages,
+      settings,
+    });
+    if (selection.resolution.noMatch) {
+      return {
+        status: 'unavailable',
+        reason: 'No chapters match the selected content languages for this provider.',
+      };
+    }
 
     const updateProvider: LibraryUpdateProvider = {
       requestIntervalMs: Math.ceil(60_000 / rpm),
@@ -73,6 +85,8 @@ export function createLibraryUpdateProviderResolver(
               manifest: entry.manifest,
               providerId: String(providerId),
               settings,
+              contentSelection: selection.contentSelection,
+              contentSelectionResolution: selection.resolution,
               signal,
             },
             toProviderMangaId(providerMangaId),

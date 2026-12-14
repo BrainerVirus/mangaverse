@@ -273,7 +273,20 @@ describe('useProviderHealth', () => {
     await call[1].networkProbe(signal);
     expect(mocks.loadSettings).toHaveBeenCalledWith(db, 'mangadex');
     expect(search).toHaveBeenCalledWith(
-      { manifest: MANIFEST, providerId: 'mangadex', settings: { languages: ['en'] }, signal },
+      {
+        manifest: MANIFEST,
+        providerId: 'mangadex',
+        settings: { languages: ['en'] },
+        contentSelection: { kind: 'only', tags: ['en'] },
+        contentSelectionResolution: {
+          selection: { kind: 'only', tags: ['en'] },
+          source: 'app',
+          languages: ['en'],
+          noMatch: false,
+          available: [],
+        },
+        signal,
+      },
       { query: 'MangaDex', limit: 1 },
     );
   });

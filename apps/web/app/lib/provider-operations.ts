@@ -22,6 +22,7 @@ import { actionFailureMessage } from './app-feedback.js';
 import { syncProviderNetworkAllowlist } from './provider-allowlist-sync.js';
 import { createUserInitiatedFetch } from './provider-fetch.js';
 import { getProviderBinding } from './provider-registry.js';
+import { loadProviderCallSelection } from './provider-selection.js';
 import { flushLocalDb } from './local-db.js';
 
 export interface ProviderActivityOperations {
@@ -93,8 +94,21 @@ async function probeHealth(
     search !== undefined && manifest !== undefined
       ? async (signal: AbortSignal) => {
           const settings = await loadProviderSettings(db, providerId);
+          const selection = await loadProviderCallSelection({
+            db,
+            manifestLanguages: manifest.languages,
+            settings,
+          });
+          if (selection.resolution.noMatch) return;
           await search(
-            { manifest, providerId, settings, signal },
+            {
+              manifest,
+              providerId,
+              settings,
+              contentSelection: selection.contentSelection,
+              contentSelectionResolution: selection.resolution,
+              signal,
+            },
             { query: manifest.name, limit: 1 },
           );
         }

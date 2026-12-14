@@ -44,6 +44,7 @@ import {
   resolveInstalledProvider,
   type ProviderAppBinding,
 } from '../lib/provider-registry.js';
+import { loadProviderCallSelection } from '../lib/provider-selection.js';
 
 /** App search page size for remote results, kept in step with the discover grid. */
 const REMOTE_SEARCH_LIMIT = 24;
@@ -62,10 +63,17 @@ async function providerContext(
     await loadProviderSettings(db, providerId),
     explicitContent,
   );
+  const selection = await loadProviderCallSelection({
+    db,
+    manifestLanguages: provider.manifest.languages,
+    settings,
+  });
   const ctx: ProviderContext = {
     manifest: provider.manifest,
     providerId,
     settings,
+    contentSelection: selection.contentSelection,
+    contentSelectionResolution: selection.resolution,
     ...(signal !== undefined ? { signal } : {}),
   };
   return { ctx, provider };
@@ -113,6 +121,7 @@ export async function fetchProviderSearchIdentities(
   const context = await providerContext(db, providerId, signal, explicitContent);
   const binding = getProviderBinding(providerId);
   if (context === null || binding === null || context.provider.search === undefined) return [];
+  if (context.ctx.contentSelectionResolution?.noMatch === true) return [];
 
   try {
     const result = await context.provider.search(context.ctx, {
@@ -166,8 +175,11 @@ export async function fetchProviderMangaDetail(
     });
     throw providerCallError(error, binding.providerId);
   }
-  let chapters: readonly ProviderChapter[];
-  if (context.provider.getChapters !== undefined) {
+  let chapters: readonly ProviderChapter[] = [];
+  if (
+    context.provider.getChapters !== undefined &&
+    context.ctx.contentSelectionResolution?.noMatch !== true
+  ) {
     try {
       chapters = await context.provider.getChapters(context.ctx, providerId);
       markProviderReachable(binding.providerId);
@@ -180,8 +192,6 @@ export async function fetchProviderMangaDetail(
       });
       throw providerCallError(error, binding.providerId);
     }
-  } else {
-    chapters = [];
   }
 
   const remote = binding.toMangaDetailData(providerMangaId, details, chapters);
@@ -217,6 +227,7 @@ export async function fetchProviderRelatedTitles(
 
   const context = await providerContext(db, binding.providerId, signal);
   if (context === null) return [];
+  if (context.ctx.contentSelectionResolution?.noMatch === true) return [];
   if (!hasProviderCapability(context.provider.manifest, RELATED_CAPABILITY[kind])) return [];
 
   const method =
@@ -252,6 +263,7 @@ export async function ensureProviderChaptersForMapping(
   const context = await providerContext(db, binding.providerId, signal);
   if (context === null || context.provider.getChapters === undefined) return 0;
   if (!hasProviderCapability(context.provider.manifest, 'metadata.chapters')) return 0;
+  if (context.ctx.contentSelectionResolution?.noMatch === true) return 0;
 
   try {
     const chapters = await context.provider.getChapters(context.ctx, mapping.providerMangaId);

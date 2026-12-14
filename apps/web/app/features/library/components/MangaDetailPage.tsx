@@ -73,7 +73,7 @@ import {
 } from '@app/shared';
 import { chaptersForMapping } from '../chapter-list.js';
 import { userFailureMessage } from '../failure-message.js';
-import type { MangaDetailData } from '../types.js';
+import type { ChapterWindowProps, MangaDetailData } from '../types.js';
 import type {
   ChapterDownloadState,
   DownloadCommand,
@@ -128,6 +128,8 @@ export interface MangaDetailPageProps {
   isChapterActionPending?: boolean;
   isChaptersLoading?: boolean;
   chaptersError?: string;
+  /** The live windowed chapter list for the active mapping and content selection. */
+  chapterWindow?: ChapterWindowProps | undefined;
   onRetryChapters?: () => void;
   downloads?: readonly ChapterDownloadState[];
   downloadProgress?: DownloadProgress | null;
@@ -501,6 +503,8 @@ interface MangaDetailView {
   readonly data: MangaDetailData;
   readonly activeMapping?: MangaProviderMapping;
   readonly activeMappingId?: ProviderMappingId;
+  readonly chapters: readonly Chapter[];
+  readonly allChapters: readonly Chapter[];
   readonly activeChapters: readonly Chapter[];
   readonly continueChapter?: Chapter;
   readonly lastReadChapter?: Chapter;
@@ -512,8 +516,11 @@ interface MangaDetailView {
 function buildMangaDetailView(
   data: MangaDetailData,
   viewedMappingId: ProviderMappingId | null,
+  chaptersOverride?: readonly Chapter[],
 ): MangaDetailView {
-  const { manga, chapters, libraryEntry } = data;
+  const { manga, libraryEntry } = data;
+  const allChapters = data.chapters;
+  const chapters = chaptersOverride ?? allChapters;
   const mappings = manga.providerMappings;
   const persistedMappingId =
     libraryEntry?.activeProviderMappingId ??
@@ -528,17 +535,19 @@ function buildMangaDetailView(
   const lastReadInActive = activeChapters.find(
     (chapter) => chapter.id === libraryEntry?.lastReadChapterId,
   );
-  // A migrated mapping may have no local chapters yet; the stored last read
-  // still has to open, exactly as it did before the mapping split.
-  const lastReadChapter = chapters.find(
-    (chapter) => chapter.id === libraryEntry?.lastReadChapterId,
-  );
+  // A migrated mapping may have no local chapters yet, or the language filter
+  // may hide them: the stored last read still opens, exactly as before.
+  const lastReadChapter =
+    allChapters.find((chapter) => chapter.id === libraryEntry?.lastReadChapterId) ??
+    chapters.find((chapter) => chapter.id === libraryEntry?.lastReadChapterId);
   const continueChapter = lastReadInActive ?? activeChapters[0] ?? lastReadChapter;
   const customCoverUrl = manga.userOverrides?.coverImageUrl;
   const coverUrl = getMangaCoverUrl(manga);
 
   return {
     data,
+    chapters,
+    allChapters,
     activeChapters,
     ...(activeMapping === undefined ? {} : { activeMapping }),
     ...(activeMappingId === undefined ? {} : { activeMappingId }),
@@ -689,6 +698,7 @@ function MangaChaptersSection({
   isPending,
   isLoading,
   loadError,
+  contentNoMatch,
   onOpenChapter,
   onRetryLoad,
   onSetChapterRead,
@@ -702,6 +712,7 @@ function MangaChaptersSection({
   readonly isPending: boolean;
   readonly isLoading: boolean;
   readonly loadError: string | undefined;
+  readonly contentNoMatch: { readonly available: readonly string[] } | undefined;
   onOpenChapter: (chapterId: ChapterId) => void;
   onRetryLoad: (() => void) | undefined;
   onSetChapterRead: ((chapterId: ChapterId, read: boolean) => Promise<void> | void) | undefined;
@@ -716,7 +727,7 @@ function MangaChaptersSection({
 
   return (
     <MangaChapterList
-      chapters={data.chapters}
+      chapters={view.chapters}
       {...(data.readStates === undefined ? {} : { readStates: data.readStates })}
       {...(downloads === undefined ? {} : { downloads })}
       {...(downloadProgress === undefined ? {} : { downloadProgress })}
@@ -726,6 +737,7 @@ function MangaChaptersSection({
       isLoading={isLoading}
       isDownloadPending={isDownloadPending}
       {...(loadError === undefined ? {} : { loadError })}
+      {...(contentNoMatch === undefined ? {} : { contentNoMatch })}
       onOpenChapter={onOpenChapter}
       {...(onRetryLoad === undefined ? {} : { onRetryLoad })}
       {...(onSetChapterRead === undefined ? {} : { onSetChapterRead })}
@@ -915,12 +927,15 @@ function MangaProvidersHost({
 }
 
 function MangaChaptersHost({ props, view }: DetailHostProps) {
+  const windowState = props.chapterWindow;
+  const loadError = windowState?.error ?? props.chaptersError;
   return (
     <MangaChaptersSection
       view={view}
       isPending={props.isChapterActionPending ?? false}
-      isLoading={props.isChaptersLoading ?? false}
-      loadError={props.chaptersError}
+      isLoading={(props.isChaptersLoading ?? false) || windowState?.isLoading === true}
+      loadError={loadError}
+      contentNoMatch={windowState?.noMatch}
       onOpenChapter={props.onOpenChapter}
       onRetryLoad={props.onRetryChapters}
       onSetChapterRead={props.onSetChapterRead}
@@ -1336,7 +1351,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     ...(props.loadUnmergePreview === undefined ? {} : { loadPreview: props.loadUnmergePreview }),
     ...(props.onUnmerge === undefined ? {} : { onUnmerge: props.onUnmerge }),
   });
-  const view = buildMangaDetailView(props.data, viewedMappingId);
+  const view = buildMangaDetailView(props.data, viewedMappingId, props.chapterWindow?.chapters);
   const { manga, libraryEntry } = view.data;
   const isLibraryPending = props.isLibraryActionPending ?? false;
 
@@ -1419,7 +1434,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
       ) : null}
 
       {libraryEntry !== undefined ? (
-        <ReadingFacts entry={libraryEntry} chapters={view.data.chapters} />
+        <ReadingFacts entry={libraryEntry} chapters={view.allChapters} />
       ) : null}
 
       <DetailTabs

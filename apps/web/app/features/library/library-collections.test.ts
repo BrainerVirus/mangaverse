@@ -28,6 +28,7 @@ import { persistReaderProgress } from '@/features/reader';
 import { createLiveQueryCollection, eq } from '@tanstack/db';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  toChapterId,
   toLibraryEntryId,
   type LibraryEntryId,
   type LibrarySortKey,
@@ -458,6 +459,120 @@ describe('chapter window collection', () => {
     expect(page.toArray.map((row) => row.index)).toEqual(Array.from({ length: 50 }, (_, i) => i));
     // Only the window is in memory, not the title's 200 chapters.
     expect(chapters.size).toBeLessThanOrEqual(51);
+  });
+
+  it('walks a compound (index, id) cursor across a tie page edge without skipping or repeating rows', async () => {
+    const { windows, calls } = await hostWithWindows();
+    const [a] = windows;
+    const { mangaId, mappingId } = await seedTitle(a.handle, 'Long tie series');
+    for (let index = 0; index < 199; index += 1) {
+      const id = `ch-${String(index).padStart(3, '0')}`;
+      const created = await upsertChapterMetadata(a.handle, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId: mappingId,
+        providerChapterId: id,
+        releaseId: id,
+        language: 'en',
+        title: `Chapter ${index}`,
+        index,
+      });
+      if (!created.ok) throw new Error(created.error.message);
+    }
+    for (let tie = 0; tie < 10; tie += 1) {
+      const id = `ch-tie-${String(tie).padStart(2, '0')}`;
+      const created = await upsertChapterMetadata(a.handle, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId: mappingId,
+        providerChapterId: id,
+        releaseId: id,
+        language: 'en',
+        title: `Tie ${tie}`,
+        index: 199,
+      });
+      if (!created.ok) throw new Error(created.error.message);
+    }
+    calls[0].length = 0;
+    const chapters = createChapterWindowCollection(
+      a.handle,
+      (listener) => a.onChange(listener),
+      'chapters-compound-cursor',
+      { mappingId },
+    );
+    const page = createLiveQueryCollection((q) =>
+      q
+        .from({ chapter: chapters })
+        .where(({ chapter }) => eq(chapter.mangaId, mangaId))
+        .orderBy(({ chapter }) => chapter.index, 'asc')
+        .orderBy(({ chapter }) => chapter.id, 'asc')
+        .limit(500),
+    );
+    await page.preload();
+    const rows = page.toArray;
+    expect(rows).toHaveLength(209);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(209);
+    expect(rows.filter((row) => row.index === 199)).toHaveLength(10);
+    expect(
+      calls[0].filter((call) => call.method === 'listChapterWindow').length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it('follows reorder and insert changes in the live window and applies the language filter', async () => {
+    const { windows } = await hostWithWindows();
+    const [a] = windows;
+    const { mangaId, mappingId } = await seedTitle(a.handle, 'Live series');
+    const seed = async (id: string, index: number, language: string) => {
+      const created = await upsertChapterMetadata(a.handle, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId: mappingId,
+        providerChapterId: id,
+        releaseId: id,
+        language,
+        title: id,
+        index,
+      });
+      if (!created.ok) throw new Error(created.error.message);
+    };
+    await seed('ch-a', 1, 'en');
+    await seed('ch-b', 2, 'es');
+    await seed('ch-c', 3, 'en');
+    const chapters = createChapterWindowCollection(
+      a.handle,
+      (listener) => a.onChange(listener),
+      'chapters-live-window',
+      { mappingId, languages: ['es'] },
+    );
+    const page = createLiveQueryCollection((q) =>
+      q
+        .from({ chapter: chapters })
+        .where(({ chapter }) => eq(chapter.mangaId, mangaId))
+        .orderBy(({ chapter }) => chapter.index, 'asc')
+        .orderBy(({ chapter }) => chapter.id, 'asc')
+        .limit(500),
+    );
+    await page.preload();
+    expect(page.toArray.map((row) => row.id)).toEqual([toChapterId('ch-b')]);
+
+    await seed('ch-d', 0, 'es');
+    await expect
+      .poll(() => page.toArray.map((row) => row.id))
+      .toEqual([toChapterId('ch-d'), toChapterId('ch-b')]);
+    const moved = await upsertChapterMetadata(a.handle, {
+      chapterId: toChapterId('ch-d'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerChapterId: 'ch-d',
+      releaseId: 'ch-d',
+      language: 'es',
+      title: 'ch-d',
+      index: 4,
+    });
+    expect(moved.ok).toBe(true);
+    await expect
+      .poll(() => page.toArray.map((row) => row.id))
+      .toEqual([toChapterId('ch-b'), toChapterId('ch-d')]);
   });
 
   it('refuses a load that names no title', async () => {

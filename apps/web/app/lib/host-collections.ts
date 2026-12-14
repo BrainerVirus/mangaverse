@@ -297,12 +297,21 @@ export interface WindowedOptions<T> {
   /** The column a window is ordered by, and the field that names its parent. */
   readonly orderField: keyof T & string;
   readonly parentField: keyof T & string;
+  /**
+   * Optional ascending tie-breaker after `orderField`. With it, prefix loads
+   * walk the compound `(orderField, keyField)` cursor instead of relying on an
+   * index-only cursor that can skip or repeat ties across page edges.
+   */
+  readonly keyField?: keyof T & string;
+  /** Rows per compound-cursor page; defaults to the requested window limit. */
+  readonly pageSize?: number;
   readonly maxWindow: number;
   readonly keyOf: (value: T) => string;
   readonly loadWindow: (request: {
     readonly parent: string;
     readonly limit: number;
     readonly after?: number;
+    readonly afterKey?: string;
     readonly exact?: number;
   }) => Promise<readonly T[]>;
   readonly loadKeys: (keys: readonly string[]) => Promise<readonly T[]>;
@@ -338,8 +347,18 @@ function comparisonValue(
 export function createWindowedCollection<T extends object>(
   options: WindowedOptions<T>,
 ): Collection<T, string> {
-  const { orderField, parentField, maxWindow, keyOf, loadWindow, loadKeys, table, subscribe } =
-    options;
+  const {
+    orderField,
+    parentField,
+    keyField,
+    pageSize,
+    maxWindow,
+    keyOf,
+    loadWindow,
+    loadKeys,
+    table,
+    subscribe,
+  } = options;
 
   return createCollection<T, string>({
     id: options.id,
@@ -408,14 +427,72 @@ export function createWindowedCollection<T extends object>(
             if (!isExact && (subset.limit === undefined || subset.limit > maxWindow)) {
               throw new UnboundedLoadError(`A ${table} window needs a limit up to ${maxWindow}.`);
             }
-            const rows = await loadWindow({
-              parent: parent.value,
-              limit: Math.min(subset.limit ?? maxWindow, maxWindow),
-              ...(isExact ? { exact: exact.value as number } : {}),
-              ...(from?.operator === 'gt' && typeof from.value === 'number'
-                ? { after: from.value }
-                : {}),
-            });
+            const requested = Math.min(subset.limit ?? maxWindow, maxWindow);
+            let rows: readonly T[];
+            if (isExact) {
+              rows = await loadWindow({
+                parent: parent.value,
+                limit: requested,
+                exact: exact.value as number,
+              });
+            } else if (keyField !== undefined && from === undefined) {
+              const collected: T[] = [];
+              const chunk = Math.max(1, Math.min(pageSize ?? requested, requested, maxWindow));
+              const maxPages = Math.ceil(maxWindow / chunk) + 2;
+              let after: number | undefined;
+              let afterKey: string | undefined;
+              let lastSignature: string | undefined;
+              for (let page = 0; page < maxPages && collected.length < requested; page += 1) {
+                const pageLimit = Math.min(chunk, requested - collected.length);
+                const batch = await loadWindow({
+                  parent: parent.value,
+                  limit: pageLimit,
+                  ...(after !== undefined ? { after } : {}),
+                  ...(after !== undefined && afterKey !== undefined ? { afterKey } : {}),
+                });
+                if (stopped) return;
+                collected.push(...batch);
+                if (batch.length < pageLimit) break;
+                const last = batch[batch.length - 1];
+                if (last === undefined) break;
+                const raw = last as Record<string, unknown>;
+                const rawIndex = raw[orderField];
+                const rawKey = raw[keyField];
+                if (typeof rawIndex !== 'number' || rawKey === undefined) break;
+                const signature = `${rawIndex}:${String(rawKey)}`;
+                if (signature === lastSignature) break;
+                lastSignature = signature;
+                after = rawIndex;
+                afterKey = String(rawKey);
+              }
+              rows = collected;
+            } else {
+              let afterKey: string | undefined;
+              if (
+                keyField !== undefined &&
+                from?.operator === 'gt' &&
+                typeof from.value === 'number'
+              ) {
+                for (const row of collection.values()) {
+                  const raw = row as Record<string, unknown>;
+                  if (raw[orderField] !== from.value) continue;
+                  const rawKey = raw[keyField];
+                  if (rawKey === undefined) continue;
+                  const candidate = String(rawKey);
+                  if (afterKey === undefined || candidate > afterKey) afterKey = candidate;
+                }
+              }
+              rows = await loadWindow({
+                parent: parent.value,
+                limit: requested,
+                ...(from?.operator === 'gt' && typeof from.value === 'number'
+                  ? {
+                      after: from.value,
+                      ...(afterKey !== undefined ? { afterKey } : {}),
+                    }
+                  : {}),
+              });
+            }
             if (stopped) return;
             begin();
             for (const row of rows) {

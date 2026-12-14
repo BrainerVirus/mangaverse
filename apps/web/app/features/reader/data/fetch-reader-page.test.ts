@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { getChapterReadState, upsertChapterReadState } from '@/data/reader-repository';
-import { getReaderSettings } from '@/data/settings-repository';
+import { getReaderSettings, upsertAppSettings } from '@/data/settings-repository';
 import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
@@ -12,7 +12,13 @@ import {
   upsertReaderSettings,
   upsertTitleReaderSettings,
 } from '@/data/testing';
-import { toChapterId, toChapterPageId, toExtensionInstallId, toProviderId } from '@app/shared';
+import {
+  getDefaultAppSettings,
+  toChapterId,
+  toChapterPageId,
+  toExtensionInstallId,
+  toProviderId,
+} from '@app/shared';
 import { fetchReaderPage } from './fetch-reader-page.js';
 
 describe('fetchReaderPage', () => {
@@ -43,6 +49,7 @@ describe('fetchReaderPage', () => {
       chapterId,
       mangaId,
       providerMappingId: mappingId,
+      language: 'en',
       title: 'Chapter 1',
       index: 1,
       pages: [
@@ -65,6 +72,7 @@ describe('fetchReaderPage', () => {
       chapterId: nextChapterId,
       mangaId,
       providerMappingId: mappingId,
+      language: 'en',
       title: 'Chapter 2',
       index: 2,
       pages: [],
@@ -133,6 +141,7 @@ describe('fetchReaderPage', () => {
       chapterId,
       mangaId: created.value.mangaId,
       providerMappingId: created.value.mappingId,
+      language: 'en',
       title: 'Chapter 1',
       index: 1,
       pages: [{ id: toChapterPageId('tagged-1'), index: 0, image: { url: 'https://x/1.jpg' } }],
@@ -165,6 +174,7 @@ describe('fetchReaderPage', () => {
       mangaId: created.value.mangaId,
       providerMappingId: created.value.mappingId,
       providerId: 'prov-a',
+      language: 'en',
       title: 'Chapter 1',
       index: 1,
       pages: [],
@@ -193,5 +203,49 @@ describe('fetchReaderPage', () => {
     expect(installed.ok).toBe(true);
 
     expect((await fetchReaderPage(db, chapterId))?.sourceName).toBe('Provider A');
+  });
+
+  it('Given a same-language next chapter, Then next does not jump to a nearer translation', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Language chain',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-a'),
+      providerMangaId: 'language-chain',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const setup = await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'all' },
+    });
+    expect(setup.ok).toBe(true);
+    const { mangaId, mappingId } = created.value;
+    for (const [id, index, language] of [
+      ['ch-es-1', 1, 'es'],
+      ['ch-en-2', 2, 'en'],
+      ['ch-es-3', 3, 'es'],
+      ['ch-en-4', 4, 'en'],
+    ] as const) {
+      await upsertChapterWithPages(db, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-a',
+        language,
+        title: id,
+        index,
+        pages: [],
+      });
+    }
+    const page = await fetchReaderPage(db, toChapterId('ch-es-1'));
+    expect(page?.nextChapterId).toBe(toChapterId('ch-es-3'));
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'only', tags: ['es'] },
+    });
+    const spanishOnly = await fetchReaderPage(db, toChapterId('ch-es-3'));
+    expect(spanishOnly?.nextChapterId).toBeUndefined();
+    expect(spanishOnly?.previousChapterId).toBe(toChapterId('ch-es-1'));
   });
 });
