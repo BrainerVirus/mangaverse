@@ -187,6 +187,19 @@ describe('content selection resolution', () => {
     ).toBe(true);
   });
 
+  it('requires a matching script declaration for a script-specific choice', () => {
+    expect(
+      resolveContentSelection({
+        app: { kind: 'only', tags: ['zh-Hans'] },
+        declaredLanguages: ['zh', 'zh-HK', 'zh-TW'],
+      }),
+    ).toMatchObject({
+      noMatch: true,
+      languages: [],
+      available: ['zh', 'zh-HK', 'zh-TW'],
+    });
+  });
+
   it('never treats und as English or as all', () => {
     expect(
       resolveContentSelection({

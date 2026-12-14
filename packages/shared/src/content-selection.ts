@@ -135,7 +135,22 @@ export interface ContentSelectionResolution {
   readonly available: readonly string[];
 }
 
+function scriptSubtag(tag: string): string | undefined {
+  const script = tag.split('-')[1];
+  return script !== undefined && /^[A-Za-z]{4}$/.test(script) ? script.toLowerCase() : undefined;
+}
+
 function declaredLanguageMatches(declared: string, requested: string): boolean {
+  const requestedScript = scriptSubtag(requested);
+  // A script-specific choice (`zh-Hans`) needs a declaration with that script:
+  // a base or region tag (`zh`, `zh-TW`) does not promise the script, and sending
+  // a script wire code to a source that validates region-only codes is invalid.
+  if (requestedScript !== undefined) {
+    return (
+      scriptSubtag(declared) === requestedScript &&
+      declared.split('-')[0] === requested.split('-')[0]
+    );
+  }
   // Symmetric base-language overlap: a source declaring `pt` covers `pt-BR`, and
   // a user asking for `pt-BR` still sees a source that only declares `pt`.
   return contentLanguageMatches(declared, requested) || contentLanguageMatches(requested, declared);

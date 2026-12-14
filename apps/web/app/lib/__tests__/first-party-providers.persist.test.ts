@@ -16,14 +16,14 @@ describe('installFirstPartyProviders persistence', () => {
     const { db } = await createSqlJsHarness();
     const oldManifest = {
       ...MANGADEX_MANIFEST,
-      version: '0.1.1',
-      languages: ['en'],
+      version: '0.1.2',
+      languages: ['en', 'zh-Hans', 'zh-Hant'],
     };
     const seeded = await upsertInstalledExtension(db, {
       id: toExtensionInstallId('mangadex'),
       manifest: oldManifest,
       sourceUrl: 'https://mangadex.org',
-      installedVersion: '0.1.1',
+      installedVersion: '0.1.2',
       enabled: false,
       installedAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
@@ -45,6 +45,8 @@ describe('installFirstPartyProviders persistence', () => {
     expect(entry?.manifest.version).toBe(MANGADEX_MANIFEST.version);
     expect(entry?.manifest.languages).toEqual(MANGADEX_MANIFEST.languages);
     expect(entry?.manifest.languages).toContain('es-419');
+    expect(entry?.manifest.languages).toContain('zh-HK');
+    expect(entry?.manifest.languages).not.toContain('zh-Hans');
     expect(entry?.enabled).toBe(false);
     const settings = await getProviderSettingsRecord(db, 'mangadex');
     expect(settings?.settings).toEqual({

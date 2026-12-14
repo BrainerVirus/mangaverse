@@ -8,7 +8,7 @@ import { toProviderId } from '@app/shared';
 export const MANGADEX_MANIFEST: ProviderManifest = {
   id: toProviderId('mangadex'),
   name: 'MangaDex',
-  version: '0.1.2',
+  version: '0.1.3',
   description: 'Official MangaDex API provider (search, details, chapters, pages).',
   source: {
     url: 'https://mangadex.org',
@@ -57,8 +57,9 @@ export const MANGADEX_MANIFEST: ProviderManifest = {
     'en',
     'ja',
     'ko',
-    'zh-Hans',
-    'zh-Hant',
+    'zh',
+    'zh-HK',
+    'zh-TW',
     'es',
     'es-419',
     'pt',

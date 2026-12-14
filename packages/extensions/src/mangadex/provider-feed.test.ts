@@ -66,8 +66,8 @@ describe('MangaDex chapter feed pagination', () => {
     );
   });
 
-  it('Given upstream es-la / pt-br / zh-hans rows, When chapters are mapped, Then their stored languages are canonical', async () => {
-    const languages = ['es-la', 'pt-br', 'zh-hans'];
+  it('Given upstream es-la / pt-br / zh-hk / zh-tw / zh rows, When chapters are mapped, Then their stored languages are canonical', async () => {
+    const languages = ['es-la', 'pt-br', 'zh-hk', 'zh-tw', 'zh'];
     const provider = createMangaDexProvider({
       fetchImpl: async () =>
         new Response(
@@ -86,7 +86,13 @@ describe('MangaDex chapter feed pagination', () => {
         ),
     });
     const chapters = await provider.getChapters!(ctx, 'manga-1' as never);
-    expect(chapters.map((chapter) => chapter.language)).toEqual(['es-419', 'pt-BR', 'zh-Hans']);
+    expect(chapters.map((chapter) => chapter.language)).toEqual([
+      'es-419',
+      'pt-BR',
+      'zh-HK',
+      'zh-TW',
+      'zh',
+    ]);
   });
 
   it('Given a full page followed by a partial page, When chapters are requested, Then both pages are fetched and merged in order', async () => {

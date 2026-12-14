@@ -4,16 +4,18 @@ import { normalizeChapterLanguage } from '@app/shared';
 /**
  * MangaDex's upstream language codes that do not mean what their BCP-47
  * spelling says. `es-la` is Spanish (Latin America), not Spanish (Laos), and
- * `pt-br` / `zh-hans` / `zh-hant` are lower-case wire spellings of canonical
- * tags. The same map is applied in both directions: requests send the upstream
- * code, and mapped chapters store the canonical shared tag so selection filters
- * match (proposal §5 "Tags" / S9 languageAliases discipline).
+ * `pt-br` / `zh-hk` / `zh-tw` are lower-case wire spellings of canonical
+ * region tags (`zh` itself is direct). The API validates codes against
+ * `^[a-z]{2}(-[a-z]{2})?$`, so script tags such as `zh-hans` are not declared.
+ * The same map is applied in both directions: requests send the upstream code,
+ * and mapped chapters store the canonical shared tag so selection filters match
+ * (proposal §5 "Tags" / S9 languageAliases discipline).
  */
 const MANGADEX_LANGUAGE_ALIASES: LanguageAliases = {
   'es-la': 'es-419',
   'pt-br': 'pt-BR',
-  'zh-hans': 'zh-Hans',
-  'zh-hant': 'zh-Hant',
+  'zh-hk': 'zh-HK',
+  'zh-tw': 'zh-TW',
 };
 
 const WIRE_BY_CANONICAL = new Map<string, string>(

@@ -3,6 +3,8 @@ import type { ProviderContext, RequestGate } from '@app/extensions-sdk';
 import { createRequestGate } from '@app/extensions-sdk';
 import type { ProviderSettingsValues } from '@app/shared';
 
+import { mangadexCanonicalLanguage, mangadexWireLanguage } from './language-aliases.js';
+
 import { MANGADEX_MANIFEST } from './manifest.js';
 import { createMangaDexProvider } from './provider.js';
 import { createFixtureFetch } from './testing/fixture-fetch.js';
@@ -95,9 +97,9 @@ describe('MangaDex provider settings', () => {
     expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['ja']);
   });
 
-  it('Given canonical es-419, pt-BR and zh-Hans, When searching and reading a feed, Then MangaDex wire aliases are sent', async () => {
+  it('Given canonical es-419, pt-BR, zh-HK and zh-TW, When searching and reading a feed, Then MangaDex wire aliases are sent', async () => {
     const { provider, lastParams } = recordingProvider();
-    const tags = ['es-419', 'pt-BR', 'zh-Hans'] as const;
+    const tags = ['es-419', 'pt-BR', 'zh-HK', 'zh-TW'] as const;
     const resolved = {
       ...baseCtx,
       contentSelection: { kind: 'only', tags } as const,
@@ -113,10 +115,25 @@ describe('MangaDex provider settings', () => {
     expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual([
       'es-la',
       'pt-br',
-      'zh-hans',
+      'zh-hk',
+      'zh-tw',
     ]);
     await provider.getChapters!(resolved, 'manga-1' as never);
-    expect(lastParams().getAll('translatedLanguage[]')).toEqual(['es-la', 'pt-br', 'zh-hans']);
+    expect(lastParams().getAll('translatedLanguage[]')).toEqual([
+      'es-la',
+      'pt-br',
+      'zh-hk',
+      'zh-tw',
+    ]);
+  });
+
+  it('Given every declared language, When converted to its wire form, Then it matches the API validation pattern and round-trips', () => {
+    const pattern = /^[a-z]{2}(-[a-z]{2})?$/;
+    for (const canonical of MANGADEX_MANIFEST.languages) {
+      const wire = mangadexWireLanguage(canonical);
+      expect(wire).toMatch(pattern);
+      expect(mangadexCanonicalLanguage(wire)).toBe(canonical);
+    }
   });
 
   it('Given a resolved all selection, When reading a feed, Then no language parameter is sent', async () => {

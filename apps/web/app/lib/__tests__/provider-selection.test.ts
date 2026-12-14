@@ -157,6 +157,19 @@ describe('loadProviderCallSelection', () => {
     await provider.getChapters!(ctx, 'manga-1' as never);
     expect(new URL(urls[2]!).searchParams.getAll('translatedLanguage[]')).toEqual(['en']);
   });
+  it('Given zh-Hans selected, When MangaDex declares zh / zh-HK / zh-TW, Then resolution is an honest no-match', async () => {
+    const { db } = await harnessWithAppSelection({ kind: 'only', tags: ['zh-Hans'] });
+    const selected = await loadProviderCallSelection({
+      db,
+      manifestLanguages: MANGADEX_MANIFEST.languages,
+      settings: {},
+    });
+    expect(selected.resolution).toMatchObject({ noMatch: true, languages: [] });
+    expect(selected.resolution.available).toEqual(expect.arrayContaining(['zh', 'zh-HK', 'zh-TW']));
+    expect(selected.resolution.available).not.toContain('zh-Hans');
+    expect(selected.resolution.available).not.toContain('zh-Hant');
+  });
+
   it('Given es-419 selected, When the feed returns es-la and es rows, Then only the mapped es-419 row is eligible', async () => {
     const { db } = await harnessWithAppSelection({ kind: 'only', tags: ['es-419'] });
     const selected = await loadProviderCallSelection({
