@@ -23,6 +23,19 @@ export const RECIPE_ERROR_CODES = {
   timeLimit: 'extensions.recipe.limit.time',
   operationUnsupported: 'extensions.recipe.operation.unsupported',
   transportFailed: 'extensions.recipe.transport.failed',
+  rpcVersionMismatch: 'extensions.recipe.rpc.version_mismatch',
+  rpcProtocol: 'extensions.recipe.rpc.protocol',
+  rpcMessageTooLarge: 'extensions.recipe.rpc.message_too_large',
+  rpcPayloadInvalid: 'extensions.recipe.rpc.payload_invalid',
+  rpcDigestMismatch: 'extensions.recipe.rpc.digest_mismatch',
+  rpcRequestDenied: 'extensions.recipe.rpc.request_denied',
+  rpcRequestLimit: 'extensions.recipe.rpc.request_limit',
+  rpcLoadFailed: 'extensions.recipe.rpc.load_failed',
+  rpcCancelled: 'extensions.recipe.rpc.cancelled',
+  rpcTimeout: 'extensions.recipe.rpc.timeout',
+  rpcStale: 'extensions.recipe.rpc.stale',
+  rpcWorkerUnavailable: 'extensions.recipe.rpc.worker_unavailable',
+  rpcWorkerCrashed: 'extensions.recipe.rpc.worker_crashed',
 } as const;
 
 export type RecipeErrorCode = (typeof RECIPE_ERROR_CODES)[keyof typeof RECIPE_ERROR_CODES];

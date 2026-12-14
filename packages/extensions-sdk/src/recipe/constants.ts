@@ -1,6 +1,16 @@
 /** Version of the recipe document format. Old documents must keep validating. */
 export const RECIPE_SCHEMA_VERSION = 1;
 
+/**
+ * Version of the shipped interpreter. It is part of the worker cache key and the
+ * RPC handshake: a worker built for another interpreter version must not run a
+ * job, even when the recipe digest matches.
+ */
+export const RECIPE_ENGINE_VERSION = 1;
+
+/** Version of the worker message envelope (`recipe/rpc.ts`). */
+export const RECIPE_RPC_VERSION = 1;
+
 /** Operations a recipe may declare. */
 export const RECIPE_OPERATIONS = ['search', 'detail', 'chapters', 'pages'] as const;
 export type RecipeOperationName = (typeof RECIPE_OPERATIONS)[number];
