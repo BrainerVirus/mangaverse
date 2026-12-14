@@ -39,10 +39,18 @@ describe('MangaDex provider settings', () => {
     expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual([]);
   });
 
-  it('Given preferred languages, When searching, Then they filter available translations', async () => {
+  it('Given an only selection, When searching, Then it filters available translations', async () => {
     const { provider, lastParams } = recordingProvider();
-    await provider.search!(ctxWith({ preferredLanguages: ['en', 'ja'] }), { query: 'test' });
+    await provider.search!(ctxWith({ contentSelection: { kind: 'only', tags: ['en', 'ja'] } }), {
+      query: 'test',
+    });
     expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['en', 'ja']);
+  });
+
+  it('Given all languages, When searching, Then no translation filter is sent', async () => {
+    const { provider, lastParams } = recordingProvider();
+    await provider.search!(ctxWith({ contentSelection: { kind: 'all' } }), { query: 'test' });
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual([]);
   });
 
   it('Given no settings, When reading a feed, Then English chapters are requested', async () => {
@@ -51,10 +59,19 @@ describe('MangaDex provider settings', () => {
     expect(lastParams().getAll('translatedLanguage[]')).toEqual(['en']);
   });
 
-  it('Given preferred languages, When reading a feed, Then every language is requested', async () => {
+  it('Given an only selection, When reading a feed, Then those languages are requested', async () => {
     const { provider, lastParams } = recordingProvider();
-    await provider.getChapters!(ctxWith({ preferredLanguages: ['ja', 'ko'] }), 'manga-1' as never);
+    await provider.getChapters!(
+      ctxWith({ contentSelection: { kind: 'only', tags: ['ja', 'ko'] } }),
+      'manga-1' as never,
+    );
     expect(lastParams().getAll('translatedLanguage[]')).toEqual(['ja', 'ko']);
+  });
+
+  it('Given all languages, When reading a feed, Then the full feed is requested', async () => {
+    const { provider, lastParams } = recordingProvider();
+    await provider.getChapters!(ctxWith({ contentSelection: { kind: 'all' } }), 'manga-1' as never);
+    expect(lastParams().getAll('translatedLanguage[]')).toEqual([]);
   });
 
   it('Given NSFW allowed, When searching, Then every MangaDex rating is requested', async () => {

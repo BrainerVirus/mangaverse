@@ -4,6 +4,7 @@ import type { ProviderManifest } from '@app/shared';
 import { createSqlJsHarness } from '@app/db/testing';
 
 import { getProviderSettings, saveProviderSettings } from './settings-persistence';
+import { getProviderSettingsRecord } from '@app/db';
 import { recordToSettings } from './settings-persistence.js';
 
 function makeBaseRecord(): Record<string, unknown> {
@@ -38,11 +39,13 @@ const manifest = (): ProviderManifest => ({
 });
 
 describe('recordToSettings sanitization', () => {
-  it('omits preferredLanguages when array contains non-string values', () => {
+  it('keeps the usable tags when the legacy array holds junk entries', () => {
     const record = makeBaseRecord();
     record['preferredLanguages'] = ['en', 1, 'fr'] as unknown[];
     const result = recordToSettings(record);
-    expect(result.preferredLanguages).toBeUndefined();
+    // The codec drops the malformed entry; a stored list is not reinterpreted as a
+    // different language and does not lose its valid tags.
+    expect(result.contentSelection).toEqual({ kind: 'only', tags: ['en', 'fr'] });
   });
 
   it('omits includedTags when array contains null', () => {
@@ -73,11 +76,26 @@ describe('recordToSettings sanitization', () => {
     expect(result.contentRatingFilters).toEqual(['safe', 'suggestive']);
   });
 
-  it('keeps preferredLanguages when all elements are strings', () => {
+  it('reads a legacy preferredLanguages array as the only selection it meant', () => {
     const record = makeBaseRecord();
-    record['preferredLanguages'] = ['en', 'fr', 'ja'] as unknown[];
+    record['preferredLanguages'] = ['en', 'FR', 'ja'] as unknown[];
     const result = recordToSettings(record);
-    expect(result.preferredLanguages).toEqual(['en', 'fr', 'ja']);
+    expect(result.contentSelection).toEqual({ kind: 'only', tags: ['en', 'fr', 'ja'] });
+  });
+
+  it('lets the atomic provider key win over a stale legacy array', () => {
+    const record = makeBaseRecord();
+    record['contentSelection'] = { kind: 'all' };
+    const result = recordToSettings(record);
+    expect(result.contentSelection).toEqual({ kind: 'all' });
+  });
+
+  it('drops a malformed atomic provider key instead of guessing', () => {
+    const record = makeBaseRecord();
+    delete record['preferredLanguages'];
+    record['contentSelection'] = { kind: 'only', tags: [] };
+    const result = recordToSettings(record);
+    expect(result.contentSelection).toBeUndefined();
   });
 
   it('keeps includedTags when all elements are strings', () => {
@@ -94,7 +112,7 @@ describe('saveProviderSettings / getProviderSettings', () => {
     const m = manifest();
     const write = await saveProviderSettings(
       m,
-      { preferredLanguages: ['en'], nsfwAllowed: true },
+      { contentSelection: { kind: 'only', tags: ['en'] }, nsfwAllowed: true },
       { db },
     );
     expect(write.ok).toBe(true);
@@ -103,8 +121,27 @@ describe('saveProviderSettings / getProviderSettings', () => {
     if (!read.ok) {
       throw new Error('expected read.ok to be true');
     }
-    expect(read.value.preferredLanguages).toEqual(['en']);
+    expect(read.value.contentSelection).toEqual({ kind: 'only', tags: ['en'] });
     expect(read.value.nsfwAllowed).toBe(true);
+  });
+
+  it('writes the new key and a lossless legacy projection, and no stale legacy key for all', async () => {
+    const { db } = await createSqlJsHarness();
+    const m = manifest();
+    await saveProviderSettings(m, { contentSelection: { kind: 'all' } }, { db });
+    expect((await getProviderSettingsRecord(db, String(m.id)))?.settings).toEqual({
+      contentSelection: { kind: 'all' },
+    });
+
+    await saveProviderSettings(
+      m,
+      { contentSelection: { kind: 'only', tags: ['en', 'pt-BR'] } },
+      { db },
+    );
+    expect((await getProviderSettingsRecord(db, String(m.id)))?.settings).toEqual({
+      contentSelection: { kind: 'only', tags: ['en', 'pt-BR'] },
+      preferredLanguages: ['en', 'pt-BR'],
+    });
   });
 
   it('does not persist invalid settings', async () => {

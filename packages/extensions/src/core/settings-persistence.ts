@@ -1,5 +1,11 @@
 import type { AppResult } from '@app/shared';
-import { err, ok } from '@app/shared';
+import {
+  err,
+  legacyContentSelection,
+  legacyLanguageProjection,
+  ok,
+  parseProviderContentSelection,
+} from '@app/shared';
 import type { ContentRating, ProviderManifest } from '@app/shared';
 import type { AppDrizzleDb } from '@app/db';
 import { getProviderSettingsRecord, upsertProviderSettingsRecord } from '@app/db';
@@ -14,8 +20,14 @@ export interface ExtensionSettingsDependencies {
 function settingsToRecord(values: ProviderSettingsValues): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (values.enabled !== undefined) out['enabled'] = values.enabled;
-  if (values.preferredLanguages !== undefined)
-    out['preferredLanguages'] = [...values.preferredLanguages];
+  if (values.contentSelection !== undefined) {
+    out['contentSelection'] = { ...values.contentSelection };
+    const legacy =
+      values.contentSelection.kind === 'inherit'
+        ? undefined
+        : legacyLanguageProjection(values.contentSelection);
+    if (legacy !== undefined) out['preferredLanguages'] = [...legacy];
+  }
   if (values.nsfwAllowed !== undefined) out['nsfwAllowed'] = values.nsfwAllowed;
   if (values.includedTags !== undefined) out['includedTags'] = [...values.includedTags];
   if (values.excludedTags !== undefined) out['excludedTags'] = [...values.excludedTags];
@@ -56,8 +68,12 @@ export function recordToSettings(record: Record<string, unknown>): ProviderSetti
   if (typeof record['enabled'] === 'boolean') {
     out.enabled = record['enabled'];
   }
-  if (isStringArray(record['preferredLanguages'])) {
-    out.preferredLanguages = record['preferredLanguages'];
+  // The atomic key wins; the legacy array is the value an older build stored.
+  const contentSelection =
+    parseProviderContentSelection(record['contentSelection']) ??
+    legacyContentSelection(record['preferredLanguages']);
+  if (contentSelection !== undefined) {
+    out.contentSelection = contentSelection;
   }
   if (typeof record['nsfwAllowed'] === 'boolean') {
     out.nsfwAllowed = record['nsfwAllowed'];

@@ -163,7 +163,7 @@ describe('applyProviderUpdate', () => {
     await install(db);
     const saved = await saveProviderSettings(
       manifestV1,
-      { preferredLanguages: ['ja'], enabled: true },
+      { contentSelection: { kind: 'only', tags: ['ja'] }, enabled: true },
       { db },
     );
     expect(saved.ok).toBe(true);
@@ -186,7 +186,7 @@ describe('applyProviderUpdate', () => {
     const settings = await getProviderSettings(providerId, { db });
     expect(settings.ok).toBe(true);
     if (!settings.ok) return;
-    expect(settings.value.preferredLanguages).toEqual(['ja']);
+    expect(settings.value.contentSelection).toEqual({ kind: 'only', tags: ['ja'] });
 
     const activity = await listProviderActivity(db, providerId);
     expect(activity[0]?.code).toBe('extensions.ops.updated');

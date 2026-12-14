@@ -54,9 +54,12 @@ function settingsOf(ctx: ProviderContext): ProviderSettingsValues {
   return ctx.settings ?? {};
 }
 
-function preferredLanguages(settings: ProviderSettingsValues): readonly string[] {
-  const configured = settings.preferredLanguages?.filter((value) => value.trim().length > 0) ?? [];
-  return configured.length > 0 ? configured : DEFAULT_LANGUAGES;
+function feedLanguages(settings: ProviderSettingsValues): readonly string[] | undefined {
+  // Inherit (or a record written before S8) keeps the historical English feed.
+  const selection = settings.contentSelection;
+  if (selection === undefined || selection.kind === 'inherit') return DEFAULT_LANGUAGES;
+  // `all` asks the documented full feed: no language parameter at all (proposal §5).
+  return selection.kind === 'all' ? undefined : selection.tags;
 }
 
 function contentRatings(settings: ProviderSettingsValues): readonly string[] {
@@ -150,9 +153,10 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     for (const rating of contentRatings(settings)) {
       params.append('contentRating[]', rating);
     }
-    // Only an explicit preference filters collections; the default keeps every
+    // Only an explicit list filters collections; inheriting and "all" keep every
     // language so search and browse do not silently lose catalog entries.
-    for (const language of settings.preferredLanguages ?? []) {
+    const collectionLanguages = settings.contentSelection;
+    for (const language of collectionLanguages?.kind === 'only' ? collectionLanguages.tags : []) {
       params.append('availableTranslatedLanguage[]', language);
     }
     for (const tag of settings.includedTags ?? []) {
@@ -220,13 +224,13 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
 
   const fetchChapterFeed = async (ctx: ProviderContext, providerMangaId: string) => {
     const chapters = [];
-    const languages = preferredLanguages(settingsOf(ctx));
+    const languages = feedLanguages(settingsOf(ctx));
     for (let page = 0; page < FEED_MAX_PAGES; page += 1) {
       const params = new URLSearchParams();
       params.set('limit', String(FEED_PAGE_LIMIT));
       params.set('offset', String(page * FEED_PAGE_LIMIT));
       params.set('order[chapter]', 'asc');
-      for (const language of languages) {
+      for (const language of languages ?? []) {
         params.append('translatedLanguage[]', language);
       }
       const url = `${apiBase}/manga/${providerMangaId}/feed?${params.toString()}`;
