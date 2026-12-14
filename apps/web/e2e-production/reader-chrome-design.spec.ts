@@ -70,7 +70,7 @@ test('Given the reader chrome, Then it floats as inset 24px stage plates with ne
   );
 });
 
-test('Given a phone, Then the chrome keeps one inset stage plate and no coral', async ({
+test('Given a phone, Then the chrome is two bottom rows, each on its own inset stage plate', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -81,13 +81,45 @@ test('Given a phone, Then the chrome keeps one inset stage plate and no coral', 
   await page.waitForTimeout(600);
   await page.screenshot({ path: testInfo.outputPath('reader-chrome-390.png') });
 
-  const phonePlate = page.getByTestId('reader-chrome-plate-phone');
-  const surface = phonePlate.locator('[data-glass-tier="stage"]');
-  await expect(phonePlate).toBeVisible();
-  await expect(surface).toHaveCSS('border-radius', '24px');
-  const box = await phonePlate.boundingBox();
-  expect(box!.x).toBeGreaterThanOrEqual(16);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(390 - 16);
+  const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+  const plates = [
+    page.getByTestId('reader-chrome-plate-phone-rail'),
+    page.getByTestId('reader-chrome-plate-phone-actions'),
+  ];
+  for (const plate of plates) {
+    const surface = plate.locator('[data-glass-tier="stage"]');
+    await expect(plate).toBeVisible();
+    await expect(surface).toHaveCSS('border-radius', '24px');
+    const box = await plate.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(16);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390 - 16);
+    // Bottom-anchored (§7.6): both plates sit in the last 140px of the viewport.
+    expect(box!.y + box!.height).toBeGreaterThan(844 - 140);
+  }
+  // The rail plate sits above the actions plate, and the two together are the
+  // 112px band plus the wrapper's bottom breathing room and the safe inset.
+  const railBox = await plates[0]!.boundingBox();
+  const actionsBox = await plates[1]!.boundingBox();
+  expect(railBox!.y).toBeLessThan(actionsBox!.y);
+  const bandHeight = actionsBox!.y + actionsBox!.height - railBox!.y;
+  expect(bandHeight).toBeGreaterThanOrEqual(112);
+  expect(bandHeight).toBeLessThanOrEqual(140);
+
+  // Row 1: the full-width rail with its page counter. Row 2: the five controls.
+  await expect(toolbar.getByRole('slider', { name: 'Page slider' })).toBeVisible();
+  await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
+  for (const name of [
+    'Previous chapter',
+    'Settings',
+    'Chapters',
+    'More reader controls',
+    'Next chapter',
+  ]) {
+    await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  // Mouse-only controls stay desktop-only.
+  await expect(toolbar.getByRole('button', { name: 'Previous page' })).toBeHidden();
+  await expect(toolbar.getByRole('button', { name: 'Next page' })).toBeHidden();
   // The desktop split plates stay hidden at this width.
   await expect(page.getByTestId('reader-chrome-stage')).toBeHidden();
   await expect(page.getByTestId('reader-chrome-plate-rail')).toBeHidden();
@@ -164,9 +196,104 @@ test('Given keyboard focus on the chrome, Then each control rings in stage ink a
   await expect(mode).toHaveCSS('font-size', '14px');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const plate = await page.getByTestId('reader-chrome-plate-phone').boundingBox();
+  const plate = await page.getByTestId('reader-chrome-plate-phone-rail').boundingBox();
   const rail = await toolbar.getByRole('slider', { name: 'Page slider' }).boundingBox();
   if (plate === null || rail === null) throw new Error('phone chrome has no box');
-  // The rail ends 12px inside the plate's rounded end instead of running into it.
-  expect(plate.x + plate.width - (rail.x + rail.width)).toBeGreaterThanOrEqual(12);
+  // The rail spans the plate's width (the counter follows it), never running into
+  // the plate's rounded end.
+  expect(rail.x).toBeGreaterThanOrEqual(plate.x);
+  expect(rail.x + rail.width).toBeLessThanOrEqual(plate.x + plate.width);
+  expect(rail.width).toBeGreaterThan(plate.width * 0.5);
 });
+
+test('Given the reader, When ? is pressed, Then the shortcuts help opens on the stage tone and Escape closes it', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openReader(page);
+
+  await page.keyboard.press('?');
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(help).toBeVisible();
+  await expect(help.getByRole('region', { name: 'Navigation' })).toBeVisible();
+  await expect(help.getByRole('region', { name: 'Chrome' })).toBeVisible();
+  await expect(help.getByRole('region', { name: 'Chapter' })).toBeVisible();
+  await expect(help.getByText('Show or hide controls')).toBeVisible();
+  // Stage material in both app themes: the panel is stage glass, whatever the theme.
+  const surface = help.locator('[data-glass-tier="stage"]').first();
+  await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
+  await page.screenshot({ path: testInfo.outputPath('reader-shortcuts-help.png') });
+
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  // Reading still works after the help: arrows page again.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('toolbar', { name: 'Reader controls' })).toBeVisible();
+});
+
+test('Given the quick settings, When opened, Then the sheet paints the stage tier in both app themes', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openReader(page);
+
+  const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+  await toolbar.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(sheet).toBeVisible();
+  const panel = sheet.locator('[data-glass-tier="stage"]').first();
+  await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
+  await expect(sheet.getByRole('button', { name: /Keyboard shortcuts/ })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('reader-settings-stage-light.png') });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  // Dark appearance: the stage tier does not follow the app theme (O4).
+  await page.goto('/theme');
+  await page.getByRole('button', { name: 'Select Minimal Dark theme' }).click();
+  await page.waitForTimeout(300);
+  await openReader(page);
+  const darkToolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+  await darkToolbar.getByRole('button', { name: 'Settings', exact: true }).click();
+  const darkSheet = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(darkSheet).toBeVisible();
+  await expect(darkSheet.locator('[data-glass-tier="stage"]').first()).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0.78)',
+  );
+  await page.screenshot({ path: testInfo.outputPath('reader-settings-stage-dark.png') });
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`Given a phone in ${scheme} appearance, Then the reader chrome stays on dark stage plates and the stage stays black`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await stubCapableHardware(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/theme');
+    await page
+      .getByRole('button', {
+        name: scheme === 'light' ? 'Select Minimal Light theme' : 'Select Minimal Dark theme',
+      })
+      .click();
+    await page.waitForTimeout(300);
+    await openReader(page);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: testInfo.outputPath(`reader-chrome-390-${scheme}.png`) });
+
+    const stage = page.getByTestId('reader-surface');
+    await expect(stage).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
+      const surface = page.getByTestId(testId).locator('[data-glass-tier="stage"]');
+      await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
+    }
+  });
+}

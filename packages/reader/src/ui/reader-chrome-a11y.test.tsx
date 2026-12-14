@@ -176,6 +176,9 @@ describe('ReaderChrome Accessibility', () => {
   it('page information is displayed clearly', () => {
     render(<ReaderChrome visible={true} currentPage={7} totalPages={15} />);
 
+    // One counter node per breakpoint, so the page text is never duplicated
+    // for assistive tech.
     expect(screen.getByText('7 / 15')).toBeInTheDocument();
+    expect(screen.getByTestId('reader-page-number')).toHaveTextContent('7 / 15');
   });
 });

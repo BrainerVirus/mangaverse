@@ -233,14 +233,13 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await page.screenshot({ path: testInfo.outputPath('chapter-transition.png') });
   await transition.getByRole('button', { name: 'Read next chapter' }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
-  // At 390px the back pill leads with the chapter number; the full title is for `sm` up.
-  // A chapter change is a route navigation, so the controls hide again (R8): the pill
-  // exists with the new chapter's label but is not painted until the chrome is shown.
-  const chapterPill = page.getByText(/^Ch\. 2 · /);
-  await expect(chapterPill).toHaveCount(1);
-  await expect(chapterPill).toBeHidden();
+  // On phones the chrome is the two bottom rows (§7.6): no title pill. The phone
+  // counter back at page 1 and the now-enabled Previous chapter button prove the
+  // new chapter landed.
+  const phoneCount = page.getByTestId('reader-phone-page-count');
   await showReaderControls(page);
-  await expect(chapterPill).toBeVisible();
+  await expect(phoneCount).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous chapter' })).toBeEnabled();
   await waitForPingQuiet(page);
 
   await blurControl(page);
@@ -261,7 +260,8 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  await page.getByRole('button', { description: 'Closes the reader' }).click();
+  // The phone return path is the Chapters control (the pill is desktop/tablet).
+  await page.getByRole('button', { name: 'Chapters' }).click();
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`));
 });
 

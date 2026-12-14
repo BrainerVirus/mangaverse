@@ -86,6 +86,24 @@ describe('ToggleGroup', () => {
     expect(disabled).toHaveFocus();
   });
 
+  it('Given the stage tone, When rendered, Then items paint in stage ink with an inverted pressed choice', () => {
+    render(
+      <ToggleGroup label="Reading mode" value="single" onChange={vi.fn<(value: string) => void>()}>
+        <ToggleGroupItem value="single" size="sm" tone="stage">
+          Single
+        </ToggleGroupItem>
+        <ToggleGroupItem value="double" size="sm" tone="stage">
+          Double
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    const single = screen.getByRole('button', { name: 'Single' });
+    expect(single).toHaveClass('text-stage-foreground', 'bg-glass-plate');
+    expect(single.className).toContain('data-[pressed]:bg-stage-selected');
+    expect(single).not.toHaveClass('bg-primary');
+  });
+
   it('calls onChange only with a concrete value', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn<(value: string) => void>();

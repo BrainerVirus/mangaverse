@@ -41,7 +41,8 @@ interface SliderProps {
   readonly format?: (value: number) => string;
   /** A display override when the visible readout represents more than the slider's value; it also becomes the accessible value text. */
   readonly valueText?: string | undefined;
-  readonly valueTone?: 'default' | 'glass';
+  /** `stage` reads the value in the reader stage ink, for the stage sheet (§7.6). */
+  readonly valueTone?: 'default' | 'glass' | 'stage';
   readonly onValueChange?: (value: number) => void;
   /** A pointer or assistive-technology edit ended; keyboard steps save through the caller's debounce. */
   readonly onValueCommit?: ((value: number) => void) | undefined;
@@ -58,7 +59,7 @@ function SliderLabelRow({
   readonly accessibleLabel: string;
   readonly valueText: string | undefined;
   readonly format: ((value: number) => string) | undefined;
-  readonly valueTone: 'default' | 'glass';
+  readonly valueTone: 'default' | 'glass' | 'stage';
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -76,7 +77,11 @@ function SliderLabelRow({
         <SliderValue
           className={cn(
             'text-sm tabular-nums',
-            valueTone === 'glass' ? 'text-glass-muted-foreground' : 'text-muted-foreground',
+            valueTone === 'stage'
+              ? 'text-stage-muted-foreground'
+              : valueTone === 'glass'
+                ? 'text-glass-muted-foreground'
+                : 'text-muted-foreground',
           )}
           aria-hidden
         >

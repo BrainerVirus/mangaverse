@@ -79,6 +79,29 @@ export async function showReaderControls(page: Page): Promise<void> {
 }
 
 /**
+ * The reader's page counter, whichever breakpoint renders it: the badge in the
+ * `md` top bar, or the text beside the phone rail (DESIGN.md §7.6). Exactly one
+ * exists at any width, so a locator may assert on the union.
+ */
+export function readerPageCounter(page: Page): Locator {
+  return page.getByTestId('reader-page-number').or(page.getByTestId('reader-phone-page-count'));
+}
+
+/**
+ * Closes the reader from visible chrome: the title pill on `md` and up, or the
+ * phone row's Chapters control, which is the phone's way out (§7.6). Call
+ * `showReaderControls` first.
+ */
+export async function closeReader(page: Page): Promise<void> {
+  const pill = page.getByRole('button', { description: 'Closes the reader' });
+  if (await pill.isVisible()) {
+    await pill.click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Chapters' }).click();
+}
+
+/**
  * CI runners report few cores, which resolves the shell's cheap glass profile.
  * Tests that assert full glass must pin capable hardware before the app loads.
  */

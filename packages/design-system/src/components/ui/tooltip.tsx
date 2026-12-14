@@ -13,6 +13,13 @@ interface TooltipProps {
   content: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** Placement of the bubble. Defaults to `right` (the collapsed rail). */
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  /**
+   * `reader` paints the bubble in the dark stage tier and hides it on coarse
+   * pointers, for reader chrome buttons (§7.6). The shell never uses it.
+   */
+  tone?: 'default' | 'reader';
 }
 
 // The behavior engine (hover and focus opening, Escape, the `role="tooltip"`
@@ -112,10 +119,11 @@ function repeatsTriggerName(children: React.ReactNode, content: React.ReactNode)
  * edge on its two outer sides only, so its inner half merges with the bubble's fill.
  */
 const BUBBLE =
-  'pointer-events-none z-50 whitespace-nowrap rounded-control edge bg-popover px-3 py-1.5 text-sm text-popover-foreground shadow-md transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:transition-none motion-reduce:transition-none';
+  'pointer-events-none z-50 whitespace-nowrap rounded-control edge px-3 py-1.5 text-sm shadow-md transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:transition-none motion-reduce:transition-none';
 
 const TAIL = cn(
-  'edge size-2.5 rotate-45 bg-popover',
+  // The tail inherits the bubble's fill, so the reader tone needs no second tail recipe.
+  'edge size-2.5 rotate-45 bg-inherit',
   'data-[side=right]:left-0 data-[side=right]:-translate-x-1/2 data-[side=right]:border-t-0 data-[side=right]:border-r-0',
   'data-[side=left]:right-0 data-[side=left]:translate-x-1/2 data-[side=left]:border-b-0 data-[side=left]:border-l-0',
   'data-[side=bottom]:top-0 data-[side=bottom]:-translate-y-1/2 data-[side=bottom]:border-r-0 data-[side=bottom]:border-b-0',
@@ -125,19 +133,22 @@ const TAIL = cn(
 // The bubble is a real popup: hidden until the trigger is hovered or focused,
 // and connected to it as its label or description. The trigger element is the
 // child itself, so a button or link is never nested in another control.
-// shortcut: right-edge placement only (the collapsed sidebar rail); add side variants
-// when a consumer needs another edge.
 const Tooltip = React.forwardRef<HTMLSpanElement, TooltipProps>(
-  ({ className, content, children }, ref) => (
+  ({ className, content, children, side, tone }, ref) => (
     <span ref={ref} className={cn('relative flex', className)}>
       <BehaviorTooltip
         content={content}
-        side="right"
+        side={side ?? 'right'}
         sideOffset={8}
         delay={0}
         disabled={isDisabledTrigger(children)}
         type={repeatsTriggerName(children, content) ? 'label' : undefined}
-        contentClassName={BUBBLE}
+        contentClassName={cn(
+          BUBBLE,
+          tone === 'reader'
+            ? 'glass-stage text-stage-foreground pointer-coarse:hidden'
+            : 'bg-popover text-popover-foreground',
+        )}
         arrowClassName={TAIL}
       >
         {children}

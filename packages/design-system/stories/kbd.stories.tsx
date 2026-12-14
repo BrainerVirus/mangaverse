@@ -58,3 +58,17 @@ export const Gallery: Story = {
 
 /** The same set under the dark token set. */
 export const Dark: Story = { ...Gallery, globals: { theme: 'dark' } };
+
+/** The stage tone (§7.6): stage ink on a glass plate, for reader chrome hints. */
+export const Stage: Story = {
+  render: () => (
+    <div className="glass-stage flex max-w-sm items-center gap-2 p-4 type-body text-stage-foreground">
+      Next page <Kbd tone="stage">→</Kbd>
+      Help <Kbd tone="stage">?</Kbd>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const kbd = within(canvasElement).getByText('?');
+    await expect(kbd).toHaveClass('text-stage-foreground', 'bg-glass-plate');
+  },
+};

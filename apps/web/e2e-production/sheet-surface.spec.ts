@@ -41,12 +41,21 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Reader settings' });
     await expect(sheet).toBeVisible();
+    // The quick settings sheet is stage material at every viewport (§7.6, O4),
+    // never the app's thick glass.
+    await expect(sheet.locator('[data-glass-tier="stage"]')).toBeVisible();
     await waitForSheetAtRest(page, sheet);
     if (viewport.width === 900) {
       await page.evaluate(() => {
         document.documentElement.dataset.transparency = 'solid';
       });
-      await expect(sheet.locator('[data-glass-tier="thick"]')).toHaveCSS('backdrop-filter', 'none');
+      // The reader sheet paints the stage tier (§7.6, O4); the solid resolution
+      // still drops its blur and repaints the opaque stage fill.
+      await expect(sheet.locator('[data-glass-tier="stage"]')).toHaveCSS('backdrop-filter', 'none');
+      await expect(sheet.locator('[data-glass-tier="stage"]')).toHaveCSS(
+        'background-color',
+        'rgba(0, 0, 0, 0.88)',
+      );
     }
     for (const fraction of [0, 0.5, 1]) {
       await sheet.evaluate((el, position) => {
@@ -66,7 +75,7 @@ for (const viewport of [
       expect(closeGeometry.hit).toBe(true);
       await close.click({ trial: true });
       const geometry = await sheet.evaluate((el) => {
-        const surface = el.querySelector<HTMLElement>('[data-glass-tier="thick"]')!;
+        const surface = el.querySelector<HTMLElement>('[data-glass-tier="stage"]')!;
         const bounds = surface.getBoundingClientRect();
         const viewport = el.getBoundingClientRect();
         const controls = [...el.querySelectorAll<HTMLElement>('fieldset, input, button')]

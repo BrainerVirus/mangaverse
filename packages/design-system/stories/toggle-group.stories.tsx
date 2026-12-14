@@ -15,6 +15,7 @@ type GroupStoryProps = Omit<ToggleGroupProps<Mode>, 'value' | 'children'> & {
   readonly initial?: Mode | undefined;
   readonly variant?: ToggleGroupItemProps['variant'];
   readonly size?: ToggleGroupItemProps['size'];
+  readonly tone?: ToggleGroupItemProps['tone'];
   readonly scrollDisabled?: boolean | undefined;
   readonly labels?: Readonly<Record<Mode, string>> | undefined;
 };
@@ -31,6 +32,7 @@ function ReadingModeGroup({
   onChange,
   variant = 'outline',
   size = 'sm',
+  tone,
   scrollDisabled = false,
   labels = MODE_LABELS,
   ...props
@@ -51,6 +53,7 @@ function ReadingModeGroup({
           value={mode}
           variant={variant}
           size={size}
+          {...(tone !== undefined ? { tone } : {})}
           disabled={mode === 'scroll' && scrollDisabled}
         >
           {labels[mode]}
@@ -78,6 +81,21 @@ type Story = StoryObj<typeof meta>;
 
 /** The reader's mode picker with single page pressed. */
 export const Default: Story = {};
+
+/** The stage tone (§7.6): stage ink on stage glass, the pressed choice inverted. */
+export const Stage: Story = {
+  args: { tone: 'stage' },
+  render: (args) => (
+    <div className="glass-stage p-4">
+      <ReadingModeGroup {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const item = within(canvasElement).getByRole('button', { name: 'Single page' });
+    await expect(item).toHaveClass('text-stage-foreground');
+    await expect(item.className).toContain('data-[pressed]:bg-stage-selected');
+  },
+};
 
 /** Every `buttonVariants` entry at every text size, iterated from the maps. */
 export const Variants: Story = {

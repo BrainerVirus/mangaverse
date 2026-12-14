@@ -106,6 +106,40 @@ export const Variants: Story = {
   },
 };
 
+/**
+ * The reader tone (§7.6): stage glass and ink, no theme texture, and opacity-only
+ * presence — the panel neither rises nor scales.
+ */
+export const ReaderTone: Story = {
+  render: (args) => (
+    <Dialog {...args}>
+      <DialogTrigger render={<Button variant="outline" />}>Keyboard shortcuts</DialogTrigger>
+      <DialogContent tone="reader" size="md">
+        <DialogHeader>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription>Your configured keys.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="ghost">Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Keyboard shortcuts' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    const surface = dialog.querySelector<HTMLElement>('[data-glass-tier="stage"]');
+    await expect(surface).not.toBeNull();
+    await expect(surface!.className).not.toContain('zoom-in-97');
+    await expect(surface!.className).not.toContain('slide-in-from-bottom-2');
+    await expect(dialog.querySelector('[data-overlay-texture]')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  },
+};
+
 function NestedDialogs() {
   const [innerOpen, setInnerOpen] = useStateReducer((_: boolean, next: boolean) => next, false);
   return (

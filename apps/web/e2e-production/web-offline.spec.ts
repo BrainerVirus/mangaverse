@@ -3,6 +3,7 @@ import {
   MANGADEX_APP_MANGA_ID,
   clickContinue,
   openOnboarding,
+  readerPageCounter,
   signInOnLanding,
   waitForPingQuiet,
   test,
@@ -303,17 +304,17 @@ test('Given a downloaded chapter, When it is reopened offline after a reload, Th
   // Open once online: the shell caches the reader route's hashed chunk so the offline
   // reload can load it. A route never visited has no cached chunk.
   await chapter.click({ force: true });
-  await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37', { timeout: 30_000 });
+  await expect(readerPageCounter(page)).toHaveText('1 / 37', { timeout: 30_000 });
   const readerUrl = page.url();
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37', { timeout: 30_000 });
+  await expect(readerPageCounter(page)).toHaveText('1 / 37', { timeout: 30_000 });
 
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 
   await expect(page).toHaveURL(readerUrl);
-  await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37', { timeout: 30_000 });
+  await expect(readerPageCounter(page)).toHaveText('1 / 37', { timeout: 30_000 });
   const image = page.getByTestId('reader-surface').locator('img').first();
   await expect
     .poll(async () => image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0), {
@@ -388,7 +389,7 @@ test('Given a new shell version, When dismissed or accepted from the shell, Then
 }, testInfo) => {
   await warmShell(page, `/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: CHAPTER_BUTTON }).click({ force: true });
-  await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37');
+  await expect(readerPageCounter(page)).toHaveText('1 / 37');
 
   const shell = await context.newPage();
   await warmShell(shell, '/library');
@@ -433,7 +434,7 @@ test('Given a new shell version, When dismissed or accepted from the shell, Then
   expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(
     original.current,
   );
-  await expect(page.getByTestId('reader-page-number')).toHaveText('1 / 37');
+  await expect(readerPageCounter(page)).toHaveText('1 / 37');
   await page.close();
 
   let navigations = 0;

@@ -179,6 +179,23 @@ export const States: Story = {
   },
 };
 
+/** The reader surface (§7.6): the GSAP path on the stage tier, in stage ink. */
+export const ReaderSurface: Story = {
+  render: () => <DemoSheet label="Reader settings" surface="reader" />,
+  play: async ({ canvasElement }) => {
+    const sheet = await openSheet(canvasElement, 'Reader settings');
+    const stage = sheet.dialog.querySelector<HTMLElement>('[data-glass-tier="stage"]');
+    await expect(stage).not.toBeNull();
+    await expect(stage).toHaveAttribute('data-glass-tone', 'reader');
+    await expect(stage!.className).toContain('text-stage-foreground');
+    await userEvent.click(within(sheet.dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Reader settings' })).toBeNull(),
+    );
+    await waitFor(() => expect(sheet.trigger).toHaveFocus());
+  },
+};
+
 /** The open and close flow under the dark token set. */
 export const Dark: Story = {
   ...States,

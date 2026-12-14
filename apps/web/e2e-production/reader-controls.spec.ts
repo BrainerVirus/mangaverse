@@ -65,7 +65,8 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('[data-glass-tier="thick"]')).toBeVisible();
+  // O4: the quick-settings sheet paints the stage tier, not app glass.
+  await expect(dialog.locator('[data-glass-tier="stage"]')).toBeVisible();
   // Focus moves into the sheet on open: the first choice is Auto, the default.
   await expect(dialog.getByRole('button', { name: 'Auto' }).first()).toBeFocused();
 
@@ -100,9 +101,9 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
 }) => {
   await openReader(page);
   await showReaderControls(page);
-  // Three stage plates now float the chrome: the phone plate (hidden at this width) plus the
-  // desktop top bar and rail plates.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
+  // Four stage plates float the chrome: the two phone plates (hidden at this width)
+  // plus the desktop top bar and rail plates.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
   const rail = page.getByRole('slider', { name: 'Page slider' });
   const box = await settledBox(rail);
 
@@ -110,7 +111,8 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
   const preview = page.getByTestId('reader-rail-preview');
   await expect(preview).toBeVisible();
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
+  // The four chrome plates plus the preview's own stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(5);
   await expect(preview.locator('img')).toBeVisible({ timeout: 20_000 });
   await expect(preview).toContainText('19');
 

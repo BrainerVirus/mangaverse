@@ -3,7 +3,7 @@ import { MANGADEX_APP_MANGA_ID, settledBox, showReaderControls, test } from './h
 
 test.describe.configure({ timeout: 90_000 });
 
-test('Given a phone width, the reader has one toolbar row with 44px targets and accessible overflow', async ({
+test('Given a phone width, the reader chrome is two bottom rows with 44px targets and accessible overflow', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -16,11 +16,16 @@ test('Given a phone width, the reader has one toolbar row with 44px targets and 
   });
   await showReaderControls(page);
 
+  // §7.6 phone chrome: row 1 is the rail with its counter; row 2 holds the five
+  // 44px controls. The title back pill is a desktop/tablet affordance; on phones
+  // the Chapters control exits, and the hidden-chrome round exit stays top-left.
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
   const controls = [
-    toolbar.getByRole('button', { description: 'Closes the reader' }),
+    toolbar.getByRole('button', { name: 'Previous chapter' }),
     toolbar.getByRole('button', { name: 'Settings', exact: true }),
+    toolbar.getByRole('button', { name: 'Chapters' }),
     toolbar.getByRole('button', { name: 'More reader controls' }),
+    toolbar.getByRole('button', { name: 'Next chapter' }),
     toolbar.getByRole('slider', { name: 'Page slider' }),
   ];
   const bounds = await Promise.all(controls.map(settledBox));
@@ -30,17 +35,11 @@ test('Given a phone width, the reader has one toolbar row with 44px targets and 
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   }
-  const centers = bounds.map((box) => box.y + box.height / 2);
-  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
-  // The back pill leads with the chapter on a phone, so truncation only eats the series title.
-  const back = controls[0]!;
-  await expect(back).toHaveAccessibleName(/^Ch\. 1 · \S/);
-  const compactLabel = back.getByText(/^Ch\. 1 · /);
-  await expect(compactLabel).toBeVisible();
-  await expect(back.getByText(/Ch\. 1 - The Summoner$/)).toBeHidden();
-  const labelBox = await settledBox(compactLabel);
-  expect(labelBox.x).toBeGreaterThanOrEqual(0);
-  expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(390);
+  // The five buttons share one row; the rail row sits above them.
+  const buttonCenters = bounds.slice(0, 5).map((box) => box.y + box.height / 2);
+  expect(Math.max(...buttonCenters) - Math.min(...buttonCenters)).toBeLessThanOrEqual(1);
+  expect(bounds[5]!.y).toBeLessThan(bounds[0]!.y);
+  await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('compact-reader-chrome.png') });
 
   const overflow = toolbar.getByRole('button', { name: 'More reader controls' });

@@ -2,8 +2,10 @@ import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import {
   Button,
   Input,
+  Kbd,
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   Slider,
@@ -42,6 +44,8 @@ export interface ReaderSettingsSheetProps {
   onClose: () => void;
   settingsButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
   moreSettingsLink?: ReactNode;
+  /** Opens the `?` shortcuts help; the sheet closes first (top-layer stacking). */
+  onOpenShortcuts?: (() => void) | undefined;
 }
 
 function formatBytes(bytes: number): string {
@@ -86,7 +90,7 @@ function ChoiceGroup<T extends string>({
   const labelId = useId();
   return (
     <div>
-      <p id={labelId} className="mb-2 text-sm font-medium">
+      <p id={labelId} className="mb-2 text-sm font-medium text-stage-foreground">
         {label}
       </p>
       <ToggleGroup
@@ -98,18 +102,13 @@ function ChoiceGroup<T extends string>({
         className="flex-wrap"
       >
         {choices.map(([choice, text]) => (
-          <ToggleGroupItem
-            key={choice}
-            value={choice}
-            size="sm"
-            variant={value === choice ? 'default' : 'outline'}
-          >
+          <ToggleGroupItem key={choice} value={choice} size="sm" tone="stage">
             {text}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
       {currentText ? (
-        <p className="mt-2 text-sm text-glass-muted-foreground">{currentText}</p>
+        <p className="mt-2 text-sm text-stage-muted-foreground">{currentText}</p>
       ) : null}
     </div>
   );
@@ -141,7 +140,7 @@ function SliderRow({
       max={max}
       step={step}
       format={format}
-      valueTone="glass"
+      valueTone="stage"
       onValueChange={onChange}
     />
   );
@@ -160,7 +159,7 @@ function ColorRow({
   const id = useId();
   return (
     <div className="flex items-center justify-between gap-4">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-medium text-stage-foreground">
         {label}
       </label>
       <Input
@@ -183,6 +182,7 @@ export function ReaderSettingsSheet({
   onClose,
   settingsButtonRef,
   moreSettingsLink,
+  onOpenShortcuts,
 }: ReaderSettingsSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRequestedRef = useRef(false);
@@ -220,7 +220,7 @@ export function ReaderSettingsSheet({
         ref={sheetRef}
         side="right"
         aria-label="Reader settings"
-        surface="glass"
+        surface="reader"
         className="overflow-y-auto"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -229,6 +229,7 @@ export function ReaderSettingsSheet({
       >
         <SheetHeader>
           <SheetTitle>Reader settings</SheetTitle>
+          <SheetDescription>Quick choices for this title, on the reading stage.</SheetDescription>
         </SheetHeader>
         <QuickSettings
           settings={settings}
@@ -236,6 +237,7 @@ export function ReaderSettingsSheet({
           onChangeSettings={onChangeSettings}
           onResetTitleSettings={onResetTitleSettings}
           moreSettingsLink={moreSettingsLink}
+          onOpenShortcuts={onOpenShortcuts}
         />
       </SheetContent>
     </Sheet>
@@ -252,12 +254,14 @@ function QuickSettings({
   onChangeSettings,
   onResetTitleSettings,
   moreSettingsLink,
+  onOpenShortcuts,
 }: {
   readonly settings: ReaderSettings;
   readonly globalSettings: ReaderSettings;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
   readonly moreSettingsLink: ReactNode;
+  readonly onOpenShortcuts: (() => void) | undefined;
 }) {
   const [scope, setScope] = useStateReducer<ReaderSettingsScope, ReaderSettingsScope>(
     (_current, next) => next,
@@ -307,18 +311,35 @@ function QuickSettings({
       />
       <div className="flex flex-col gap-2">
         <ChoiceGroup label="Applies to" choices={SCOPE_CHOICES} value={scope} onChoose={setScope} />
-        <p className="text-sm text-glass-muted-foreground">
+        <p className="text-sm text-stage-muted-foreground">
           {scope === 'title'
             ? 'Changes apply to this title only.'
             : 'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.'}
         </p>
         {/* Only the title is reset here; the defaults reset lives in More settings. */}
         {scope === 'title' && onResetTitleSettings ? (
-          <Button variant="outline" size="sm" className="self-start" onClick={onResetTitleSettings}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+            onClick={onResetTitleSettings}
+          >
             Reset title settings
           </Button>
         ) : null}
       </div>
+      {onOpenShortcuts ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start gap-2 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+          aria-keyshortcuts="?"
+          onClick={onOpenShortcuts}
+        >
+          Keyboard shortcuts
+          <Kbd tone="stage">?</Kbd>
+        </Button>
+      ) : null}
       {moreSettingsLink}
     </div>
   );
@@ -352,15 +373,15 @@ export function ReaderDiagnosticsPanel({
       className="flex flex-col gap-3"
     >
       <div>
-        <p className="text-sm font-medium">Reader diagnostics</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm font-medium text-stage-foreground">Reader diagnostics</p>
+        <p className="text-sm text-stage-muted-foreground">
           Page, cache, and prefetch timings for this reading session.
         </p>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-2">
-            <dt className="text-muted-foreground">{label}</dt>
+            <dt className="text-stage-muted-foreground">{label}</dt>
             <dd className="tabular-nums">{value}</dd>
           </div>
         ))}
@@ -377,7 +398,7 @@ export function ReaderDiagnosticsPanel({
                   ? `Page ${event.pageIndex !== undefined ? event.pageIndex + 1 : '?'}`
                   : `Prefetch ${event.pages ?? 0}`}
               </span>
-              <span className="text-muted-foreground tabular-nums">
+              <span className="text-stage-muted-foreground tabular-nums">
                 {event.status} · {event.durationMs} ms
               </span>
             </li>
@@ -385,7 +406,12 @@ export function ReaderDiagnosticsPanel({
         </ol>
       ) : null}
       {onClear ? (
-        <Button variant="outline" size="sm" className="self-start" onClick={onClear}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+          onClick={onClear}
+        >
           Clear diagnostics
         </Button>
       ) : null}

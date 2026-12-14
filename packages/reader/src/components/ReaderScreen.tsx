@@ -7,14 +7,18 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { EmptyState, ErrorState, GlassSurface } from '@app/design-system';
+import { EmptyState, ErrorState, GlassSurface, useStateReducer } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { useReducedMotion } from '@app/design-system/motion';
-import type { ReaderSettings } from '@app/shared';
+import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
-import { READER_CHROME_INSETS, resolvePagedFitInput } from '../core/page-fit.js';
+import {
+  isPhoneViewportWidth,
+  resolvePagedFitInput,
+  resolveReaderChromeInsets,
+} from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { withPagedDirectionOnLeavingStrip } from '../core/reader-settings-change.js';
 import { ReaderOverlays } from './ReaderOverlays.js';
@@ -45,6 +49,7 @@ import { useReaderZoom } from './use-reader-zoom.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
 import type {
   ReaderNavigationAction,
+  ReaderOverlayInsets,
   ReaderPage,
   ReaderProgressEvent,
   ReaderSessionInput,
@@ -90,6 +95,16 @@ function readingModeChangePatch(
 ): Partial<ReaderSettings> {
   if (mode === 'scroll') return { readingMode: 'vertical' };
   return { pageLayout: mode === 'double' ? 'double' : 'single' };
+}
+
+/** The bindings the reader honours: the saved set, or the direction-aware defaults. */
+function resolveEffectiveShortcuts(
+  settings: ReaderSettings,
+  engine: ReaderState['settings'],
+): ReaderSettings['keyboardShortcuts'] {
+  return settings.keyboardShortcuts.length > 0
+    ? settings.keyboardShortcuts
+    : defaultKeyboardShortcuts(engine.readingMode, engine.navigationDirection);
 }
 
 /** One chapter action, one status line: persistence failures must never be silent. */
@@ -397,8 +412,18 @@ function ReaderReadyView({
 }: ReaderReadyProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chapterActionsOpen, setChapterActionsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useStateReducer<boolean, boolean>(
+    (_current, next) => next,
+    false,
+  );
   const [status, setStatus] = useState<string | null>(null);
-  const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen;
+  const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen;
+  // From the settings sheet the help opens after the sheet closes: the sheet
+  // popup lives in the top layer, so a stacked dialog would paint under it.
+  const handleOpenShortcuts = useCallback(() => {
+    setSettingsOpen(false);
+    setShortcutsOpen(true);
+  }, [setSettingsOpen, setShortcutsOpen]);
   const scrollHandleRef = useRef<ReaderScrollViewHandle | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const pageTransitionLayerRef = useRef<HTMLDivElement | null>(null);
@@ -433,44 +458,21 @@ function ReaderReadyView({
   });
   const offlineNote = useOfflinePagesNote(data, cacheContext, isOffline);
 
-  // Budget clocks: a chapter opens once per chapter, a page turn once per
-  // navigation, and both end on the frame after the page's image loads.
-  const chapterOpenPendingRef = useRef(false);
-  useLayoutEffect(() => {
-    if (data.chapter.pageCount === 0) return;
-    markReaderChapterOpen();
-    chapterOpenPendingRef.current = true;
-  }, [data.chapter.id, data.chapter.pageCount]);
-  const handlePageMetric = useCallback(
-    (metric: {
-      readonly pageIndex: number;
-      readonly status: 'loaded' | 'failed';
-      readonly fromCache: boolean;
-      readonly durationMs: number;
-    }) => {
-      diagnostics.recordPageLoad(metric);
-      if (metric.status !== 'loaded') return;
-      if (!readerState.visiblePageIndexes.includes(metric.pageIndex)) return;
-      requestAnimationFrame(() => {
-        if (chapterOpenPendingRef.current) {
-          chapterOpenPendingRef.current = false;
-          endReaderChapterOpen({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
-        }
-        endReaderPageTurn({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
-      });
-    },
-    [diagnostics, readerState.visiblePageIndexes],
-  );
+  const handlePageMetric = useReaderChapterTiming({ data, readerState, diagnostics });
 
   // Zoom lives in a ref between gestures: pointer frames write the layer style
   // directly and only the gesture's final value becomes React state.
   const zoom = useReaderZoom({ readerState, setReaderState });
+  // The chrome band follows the viewport class (phone bottom rows vs the `md`
+  // top bars); it is the same whether the chrome shows, so a toggle never
+  // resizes the page under the finger.
+  const chromeInsets = resolveReaderChromeInsets(viewport.width);
   const { handleZoomPointerDown, handleZoomPointerMove, handleZoomPointerUp, handlePointerUp } =
     useReaderGestures({
       sessionInput,
       readerState,
       surface,
-      overlayInsets: READER_CHROME_INSETS,
+      overlayInsets: chromeInsets,
       navigate,
       onToggleChrome,
       zoom,
@@ -492,6 +494,7 @@ function ReaderReadyView({
     onToggleFullscreen: toggleFullscreen,
     onPreviousChapter,
     onNextChapter,
+    onShowShortcuts: handleOpenShortcuts,
   });
   useReaderPageTransition({
     pageLayer: pageTransitionLayerRef,
@@ -502,8 +505,182 @@ function ReaderReadyView({
   });
 
   const settings = data.settings;
+  const effectiveShortcuts = resolveEffectiveShortcuts(settings, readerState.settings);
   const isScrollMode = readerState.mode === 'scroll';
   const chromeMode = resolveChromeMode(readerState);
+  const { handleChangeSettings, handleResetTitleSettings, handleModeChange } =
+    useReaderSettingsChange({
+      data,
+      readerState,
+      onChangeSettings,
+      onResetTitleSettings,
+      setStatus,
+    });
+  const handleMarkRead = useCallback(
+    (completed: boolean) =>
+      runReaderAction(
+        onMarkRead === undefined ? undefined : () => onMarkRead(completed),
+        completed ? 'Chapter marked read' : 'Chapter marked unread',
+        setStatus,
+        progress.cancelPendingCheckpoint,
+      ),
+    [onMarkRead, progress.cancelPendingCheckpoint],
+  );
+  const handleMarkPreviousRead = useCallback(
+    () =>
+      runReaderAction(
+        onMarkPreviousRead,
+        'Previous chapters marked read',
+        setStatus,
+        progress.cancelPendingCheckpoint,
+      ),
+    [onMarkPreviousRead, progress.cancelPendingCheckpoint],
+  );
+
+  const { visiblePages, fitInput } = resolveVisibleFit(data, readerState, viewport, chromeInsets);
+
+  return (
+    <>
+      {/*
+        The tap handler lives on the surface alone: the chrome and the settings
+        sheet are siblings, so their pointer events can never reach the tap-zone
+        logic and skip a page while the user adjusts settings.
+      */}
+      <ReaderStage
+        data={data}
+        readerState={readerState}
+        sessionInput={sessionInput}
+        cacheContext={cacheContext}
+        reducedMotion={reducedMotion}
+        fitInput={fitInput}
+        visiblePages={visiblePages}
+        overlayInsets={chromeInsets}
+        containerRef={containerRef}
+        scrollHandleRef={scrollHandleRef}
+        verticalTargetRef={verticalTargetRef}
+        verticalTargetPendingRef={verticalTargetPendingRef}
+        setReaderState={setReaderState}
+        navigate={navigate}
+        onClose={onClose}
+        onToggleChrome={onToggleChrome}
+        onScrollChapterEnd={modalOpen ? undefined : onChapterEnd}
+        onPointerUp={handlePointerUp}
+        onZoomPointerDown={handleZoomPointerDown}
+        onZoomPointerMove={handleZoomPointerMove}
+        onZoomPointerUp={handleZoomPointerUp}
+        setPagedLayer={zoom.setZoomLayer}
+        setPageTransitionLayer={setPageTransitionLayer}
+        onPageMetric={handlePageMetric}
+        onPageMeasured={onPageMeasured}
+      />
+
+      <OfflineNote note={offlineNote} />
+
+      <ReaderOverlays
+        chapterTitle={data.chapter.title}
+        seriesTitle={data.seriesTitle}
+        sourceName={data.sourceName}
+        currentPage={readerState.activePageIndex + 1}
+        totalPages={data.chapter.pageCount}
+        visible={resolveChromeVisible(settings, chromeVisible)}
+        phoneLayout={isPhoneViewportWidth(viewport.width)}
+        mode={chromeMode}
+        settingsOpen={settingsOpen}
+        shortcutsOpen={shortcutsOpen}
+        settings={settings}
+        globalSettings={data.globalSettings}
+        moreSettingsLink={moreSettingsLink}
+        status={status}
+        chapterEndOpen={chapterEndOpen}
+        chapterActionsOpen={chapterActionsOpen}
+        diagnostics={diagnosticsEnabled ? diagnostics.snapshot : undefined}
+        settingsButtonRef={settingsButtonRef}
+        onClose={onClose}
+        onPageChange={(page) =>
+          isScrollMode
+            ? scrollHandleRef.current?.scrollToPage(page - 1)
+            : navigate({ type: 'goToPage', pageIndex: page - 1 })
+        }
+        renderPagePreview={(page) => (
+          <PagePreview data={data} page={page} cacheReady={cacheContext !== null} />
+        )}
+        onModeChange={handleModeChange}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenChapterActions={() => setChapterActionsOpen(true)}
+        onToggleFullscreen={toggleFullscreen}
+        shortcuts={effectiveShortcuts}
+        onCloseSettings={() => setSettingsOpen(false)}
+        onShortcutsOpenChange={setShortcutsOpen}
+        onOpenShortcuts={handleOpenShortcuts}
+        onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
+        onResetTitleSettings={
+          onResetTitleSettings === undefined ? undefined : handleResetTitleSettings
+        }
+        onClearDiagnostics={diagnostics.clear}
+        onChapterEndOpenChange={onChapterEndOpenChange}
+        onChapterActionsOpenChange={setChapterActionsOpen}
+        onNextChapter={onNextChapter}
+        onPreviousChapter={onPreviousChapter}
+        onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
+        onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
+      />
+    </>
+  );
+}
+
+/** Budget clocks: a chapter opens once per chapter, a page turn once per
+ * navigation, and both end on the frame after the page's image loads. */
+function useReaderChapterTiming({
+  data,
+  readerState,
+  diagnostics,
+}: {
+  readonly data: ReaderPageData;
+  readonly readerState: ReaderState;
+  readonly diagnostics: ReturnType<typeof useReaderDiagnostics>;
+}) {
+  const chapterOpenPendingRef = useRef(false);
+  useLayoutEffect(() => {
+    if (data.chapter.pageCount === 0) return;
+    markReaderChapterOpen();
+    chapterOpenPendingRef.current = true;
+  }, [data.chapter.id, data.chapter.pageCount]);
+  return useCallback(
+    (metric: {
+      readonly pageIndex: number;
+      readonly status: 'loaded' | 'failed';
+      readonly fromCache: boolean;
+      readonly durationMs: number;
+    }) => {
+      diagnostics.recordPageLoad(metric);
+      if (metric.status !== 'loaded') return;
+      if (!readerState.visiblePageIndexes.includes(metric.pageIndex)) return;
+      requestAnimationFrame(() => {
+        if (chapterOpenPendingRef.current) {
+          chapterOpenPendingRef.current = false;
+          endReaderChapterOpen({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
+        }
+        endReaderPageTurn({ pageIndex: metric.pageIndex, fromCache: metric.fromCache });
+      });
+    },
+    [diagnostics, readerState.visiblePageIndexes],
+  );
+}
+
+/** The chrome's quick settings writes, with the strip-exit announcement. */
+function useReaderSettingsChange({
+  data,
+  readerState,
+  onChangeSettings,
+  onResetTitleSettings,
+  setStatus,
+}: {
+  readonly data: ReaderPageData;
+  readonly readerState: ReaderState;
+  readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
+  readonly onResetTitleSettings: (() => void) | undefined;
+  readonly setStatus: (message: string) => void;
+}) {
   // The paged direction shown before the strip, kept only for this session:
   // leaving the strip through a layout choice returns to it (#224).
   const lastPagedDirectionRef = useRef<'rtl' | 'ltr' | null>(null);
@@ -538,39 +715,28 @@ function ReaderReadyView({
         );
       }
     },
-    [data.globalSettings, data.settings, onChangeSettings, shownMode],
+    [data.globalSettings, data.settings, onChangeSettings, setStatus, shownMode],
   );
   const handleResetTitleSettings = useCallback(() => {
     if (!onResetTitleSettings) return;
     onResetTitleSettings();
     setStatus('This title now uses your default settings.');
-  }, [onResetTitleSettings]);
+  }, [onResetTitleSettings, setStatus]);
   const handleModeChange = useCallback(
     (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
       handleChangeSettings(readingModeChangePatch(mode), 'title'),
     [handleChangeSettings],
   );
-  const handleMarkRead = useCallback(
-    (completed: boolean) =>
-      runReaderAction(
-        onMarkRead === undefined ? undefined : () => onMarkRead(completed),
-        completed ? 'Chapter marked read' : 'Chapter marked unread',
-        setStatus,
-        progress.cancelPendingCheckpoint,
-      ),
-    [onMarkRead, progress.cancelPendingCheckpoint],
-  );
-  const handleMarkPreviousRead = useCallback(
-    () =>
-      runReaderAction(
-        onMarkPreviousRead,
-        'Previous chapters marked read',
-        setStatus,
-        progress.cancelPendingCheckpoint,
-      ),
-    [onMarkPreviousRead, progress.cancelPendingCheckpoint],
-  );
+  return { handleChangeSettings, handleResetTitleSettings, handleModeChange };
+}
 
+/** The visible pages and the paged fit input for the current viewport band. */
+function resolveVisibleFit(
+  data: ReaderPageData,
+  readerState: ReaderState,
+  viewport: ReaderViewport,
+  chromeInsets: ReaderOverlayInsets,
+) {
   const visiblePages = readerState.visiblePageIndexes
     .map((index) => data.chapter.pages[index])
     .filter((page) => page !== undefined);
@@ -579,90 +745,9 @@ function ReaderReadyView({
     fitMode: readerState.settings.fitMode,
     pageCount: visiblePages.length,
     naturalSize: resolveNaturalSize(data.chapter.pages[readerState.activePageIndex]),
+    insets: chromeInsets,
   });
-
-  return (
-    <>
-      {/*
-        The tap handler lives on the surface alone: the chrome and the settings
-        sheet are siblings, so their pointer events can never reach the tap-zone
-        logic and skip a page while the user adjusts settings.
-      */}
-      <ReaderStage
-        data={data}
-        readerState={readerState}
-        sessionInput={sessionInput}
-        cacheContext={cacheContext}
-        reducedMotion={reducedMotion}
-        fitInput={fitInput}
-        visiblePages={visiblePages}
-        overlayInsets={READER_CHROME_INSETS}
-        containerRef={containerRef}
-        scrollHandleRef={scrollHandleRef}
-        verticalTargetRef={verticalTargetRef}
-        verticalTargetPendingRef={verticalTargetPendingRef}
-        setReaderState={setReaderState}
-        navigate={navigate}
-        onClose={onClose}
-        onToggleChrome={onToggleChrome}
-        onScrollChapterEnd={modalOpen ? undefined : onChapterEnd}
-        onPointerUp={handlePointerUp}
-        onZoomPointerDown={handleZoomPointerDown}
-        onZoomPointerMove={handleZoomPointerMove}
-        onZoomPointerUp={handleZoomPointerUp}
-        setPagedLayer={zoom.setZoomLayer}
-        setPageTransitionLayer={setPageTransitionLayer}
-        onPageMetric={handlePageMetric}
-        onPageMeasured={onPageMeasured}
-      />
-
-      <OfflineNote note={offlineNote} />
-
-      <ReaderOverlays
-        chapterTitle={data.chapter.title}
-        seriesTitle={data.seriesTitle}
-        sourceName={data.sourceName}
-        currentPage={readerState.activePageIndex + 1}
-        totalPages={data.chapter.pageCount}
-        visible={resolveChromeVisible(settings, chromeVisible)}
-        mode={chromeMode}
-        settingsOpen={settingsOpen}
-        settings={settings}
-        globalSettings={data.globalSettings}
-        moreSettingsLink={moreSettingsLink}
-        status={status}
-        chapterEndOpen={chapterEndOpen}
-        chapterActionsOpen={chapterActionsOpen}
-        diagnostics={diagnosticsEnabled ? diagnostics.snapshot : undefined}
-        settingsButtonRef={settingsButtonRef}
-        onClose={onClose}
-        onPageChange={(page) =>
-          isScrollMode
-            ? scrollHandleRef.current?.scrollToPage(page - 1)
-            : navigate({ type: 'goToPage', pageIndex: page - 1 })
-        }
-        renderPagePreview={(page) => (
-          <PagePreview data={data} page={page} cacheReady={cacheContext !== null} />
-        )}
-        onModeChange={handleModeChange}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenChapterActions={() => setChapterActionsOpen(true)}
-        onToggleFullscreen={toggleFullscreen}
-        onCloseSettings={() => setSettingsOpen(false)}
-        onChangeSettings={onChangeSettings === undefined ? undefined : handleChangeSettings}
-        onResetTitleSettings={
-          onResetTitleSettings === undefined ? undefined : handleResetTitleSettings
-        }
-        onClearDiagnostics={diagnostics.clear}
-        onChapterEndOpenChange={onChapterEndOpenChange}
-        onChapterActionsOpenChange={setChapterActionsOpen}
-        onNextChapter={onNextChapter}
-        onPreviousChapter={onPreviousChapter}
-        onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
-        onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
-      />
-    </>
-  );
+  return { visiblePages, fitInput };
 }
 
 function OfflineNote({ note }: { note: string | null }) {

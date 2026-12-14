@@ -4,19 +4,21 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   GlassSurface,
 } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { ReaderChrome, readerModes } from '../ui/reader-chrome.js';
-import type { ReaderSettings } from '@app/shared';
+import type { KeyboardShortcut, ReaderSettings } from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import {
   ReaderDiagnosticsPanel,
   ReaderSettingsSheet,
   type ReaderSettingsChangeHandler,
 } from './reader-settings-sheet.js';
+import { ReaderShortcutsDialog } from './reader-shortcuts-dialog.js';
 
 export interface ReaderOverlaysProps {
   readonly chapterTitle: string;
@@ -25,6 +27,8 @@ export interface ReaderOverlaysProps {
   readonly currentPage: number;
   readonly totalPages: number;
   readonly visible: boolean;
+  /** The phone class (< `md`) from the measured viewport; see ReaderChrome. */
+  readonly phoneLayout: boolean;
   readonly mode: 'single' | 'double' | 'scroll';
   readonly settingsOpen: boolean;
   readonly settings: ReaderSettings;
@@ -33,6 +37,7 @@ export interface ReaderOverlaysProps {
   readonly status: string | null;
   readonly chapterEndOpen: boolean;
   readonly chapterActionsOpen: boolean;
+  readonly shortcutsOpen: boolean;
   readonly diagnostics: ReaderMetricsSnapshot | undefined;
   readonly settingsButtonRef: RefObject<HTMLButtonElement | null>;
   readonly onClose: (() => void) | undefined;
@@ -42,7 +47,11 @@ export interface ReaderOverlaysProps {
   readonly onOpenSettings: () => void;
   readonly onOpenChapterActions: () => void;
   readonly onToggleFullscreen: () => void;
+  /** The configured bindings (defaults filled in) behind the chrome Kbd hints. */
+  readonly shortcuts: readonly KeyboardShortcut[];
   readonly onCloseSettings: () => void;
+  readonly onShortcutsOpenChange: (open: boolean) => void;
+  readonly onOpenShortcuts: () => void;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
   readonly onClearDiagnostics: () => void;
@@ -70,7 +79,9 @@ export function ReaderOverlays({
   status,
   chapterEndOpen,
   chapterActionsOpen,
+  shortcutsOpen,
   diagnostics,
+  phoneLayout,
   settingsButtonRef,
   onClose,
   onPageChange,
@@ -79,7 +90,10 @@ export function ReaderOverlays({
   onOpenSettings,
   onOpenChapterActions,
   onToggleFullscreen,
+  shortcuts,
   onCloseSettings,
+  onShortcutsOpenChange,
+  onOpenShortcuts,
   onChangeSettings,
   onResetTitleSettings,
   onClearDiagnostics,
@@ -95,6 +109,7 @@ export function ReaderOverlays({
     <>
       <ReaderChrome
         visible={visible}
+        phoneLayout={phoneLayout}
         onClose={onClose}
         // With the transition screen off, the last page's Next has nowhere to go.
         onChapterEnd={
@@ -115,6 +130,10 @@ export function ReaderOverlays({
         chapterActionsButtonRef={chapterActionsButtonRef}
         settingsButtonRef={settingsButtonRef}
         onToggleFullscreen={onToggleFullscreen}
+        onPreviousChapter={onPreviousChapter}
+        onNextChapter={onNextChapter}
+        onOpenShortcuts={onOpenShortcuts}
+        shortcuts={shortcuts}
       />
 
       <ReaderSettingsSheet
@@ -126,6 +145,12 @@ export function ReaderOverlays({
         onClose={onCloseSettings}
         settingsButtonRef={settingsButtonRef}
         moreSettingsLink={moreSettingsLink}
+        onOpenShortcuts={onOpenShortcuts}
+      />
+      <ReaderShortcutsDialog
+        open={shortcutsOpen}
+        shortcuts={shortcuts}
+        onOpenChange={onShortcutsOpenChange}
       />
       <ReaderStatus message={status} />
       <ChapterActions
@@ -160,6 +185,7 @@ export function ReaderOverlays({
           onNextChapter={onNextChapter}
           onPreviousChapter={onPreviousChapter}
           onClose={onClose}
+          onMarkRead={onMarkRead}
         />
       ) : null}
     </>
@@ -193,8 +219,12 @@ function CompactReaderActions({
           {readerModes.map(({ value, label }) => (
             <Button
               key={value}
-              variant={mode === value ? 'default' : 'outline'}
-              className="min-h-11"
+              variant={mode === value ? 'default' : 'ghost'}
+              className={
+                mode === value
+                  ? 'min-h-11'
+                  : 'min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'
+              }
               aria-pressed={mode === value}
               onClick={() => run(() => onModeChange(value))}
             >
@@ -205,22 +235,26 @@ function CompactReaderActions({
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="outline"
-          className="min-h-11"
+          variant="ghost"
+          className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
           disabled={!onPrevious}
           onClick={() => run(onPrevious)}
         >
           Previous page
         </Button>
         <Button
-          variant="outline"
-          className="min-h-11"
+          variant="ghost"
+          className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
           disabled={!onNext}
           onClick={() => run(onNext)}
         >
           Next page
         </Button>
-        <Button variant="outline" className="min-h-11" onClick={() => run(onToggleFullscreen)}>
+        <Button
+          variant="ghost"
+          className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+          onClick={() => run(onToggleFullscreen)}
+        >
           Maximize
         </Button>
       </div>
@@ -286,7 +320,7 @@ function ChapterActions({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="md" finalFocus={trigger}>
+      <DialogContent tone="reader" size="md" finalFocus={trigger}>
         <DialogHeader>
           <DialogTitle>Chapter actions</DialogTitle>
         </DialogHeader>
@@ -295,7 +329,8 @@ function ChapterActions({
           {onMarkRead ? (
             <>
               <Button
-                variant="outline"
+                variant="ghost"
+                className={'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'}
                 onClick={() => {
                   void onMarkRead(true);
                   onOpenChange(false);
@@ -304,7 +339,8 @@ function ChapterActions({
                 Mark chapter read
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
+                className={'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'}
                 onClick={() => {
                   void onMarkRead(false);
                   onOpenChange(false);
@@ -316,7 +352,8 @@ function ChapterActions({
           ) : null}
           {onMarkPreviousRead ? (
             <Button
-              variant="outline"
+              variant="ghost"
+              className={'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'}
               onClick={() => {
                 void onMarkPreviousRead();
                 onOpenChange(false);
@@ -328,7 +365,11 @@ function ChapterActions({
           {diagnostics ? (
             <ReaderDiagnosticsPanel diagnostics={diagnostics} onClear={onClearDiagnostics} />
           ) : null}
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="ghost"
+            className="text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
         </div>
@@ -342,15 +383,18 @@ function ChapterTransition({
   onNextChapter,
   onPreviousChapter,
   onClose,
+  onMarkRead,
 }: {
   onOpenChange: (open: boolean) => void;
   onNextChapter: (() => void) | undefined;
   onPreviousChapter: (() => void) | undefined;
   onClose: (() => void) | undefined;
+  onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
 }) {
+  const stageButton = 'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground';
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent size="sm">
+      <DialogContent tone="reader" size="sm">
         <DialogHeader>
           <DialogTitle>Chapter complete</DialogTitle>
           <DialogDescription>
@@ -359,22 +403,34 @@ function ChapterTransition({
               : 'You reached the last available chapter.'}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-wrap gap-2">
-          {onNextChapter ? <Button onClick={onNextChapter}>Read next chapter</Button> : null}
-          {onPreviousChapter ? (
-            <Button variant="outline" onClick={onPreviousChapter}>
-              Previous chapter
+        <DialogFooter>
+          {onMarkRead ? (
+            <Button
+              variant="ghost"
+              className={stageButton}
+              onClick={() => {
+                void onMarkRead(true);
+                onOpenChange(false);
+              }}
+            >
+              Mark read &amp; close
             </Button>
           ) : null}
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Back to chapter
-          </Button>
           {onClose ? (
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="ghost" className={stageButton} onClick={onClose}>
               Close reader
             </Button>
           ) : null}
-        </div>
+          <Button variant="ghost" className={stageButton} onClick={() => onOpenChange(false)}>
+            Back to chapter
+          </Button>
+          {onPreviousChapter ? (
+            <Button variant="ghost" className={stageButton} onClick={onPreviousChapter}>
+              Previous chapter
+            </Button>
+          ) : null}
+          {onNextChapter ? <Button onClick={onNextChapter}>Read next chapter</Button> : null}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

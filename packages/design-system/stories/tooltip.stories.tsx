@@ -146,6 +146,30 @@ export const Bubble: Story = {
   },
 };
 
+/**
+ * Caller placement and the reader tone: the bubble opens above its trigger in stage glass.
+ * The padded frame leaves clear room above (bubble ~36px + 8px offset), so the requested
+ * `top` side fits without a collision flip.
+ */
+export const Placement: Story = {
+  args: { side: 'top', tone: 'reader', content: 'Next page' },
+  render: (args) => (
+    <div className="flex pt-24">
+      <Tooltip {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Toggle sidebar' });
+    await userEvent.hover(trigger);
+    await waitFor(() => expect(openTooltip()).not.toBeNull());
+    const bubble = openTooltip();
+    if (bubble === null) throw new Error('The tooltip did not open.');
+    await expect(bubble).toHaveAttribute('data-side', 'top');
+    await expect(bubble).toHaveClass('glass-stage');
+    await expect(bubble).not.toHaveClass('bg-popover');
+  },
+};
+
 /** The open bubble under the dark token set. */
 export const Dark: Story = {
   ...Default,
