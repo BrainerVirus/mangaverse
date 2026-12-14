@@ -66,6 +66,29 @@ describe('MangaDex chapter feed pagination', () => {
     );
   });
 
+  it('Given upstream es-la / pt-br / zh-hans rows, When chapters are mapped, Then their stored languages are canonical', async () => {
+    const languages = ['es-la', 'pt-br', 'zh-hans'];
+    const provider = createMangaDexProvider({
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            data: languages.map((language, index) => ({
+              id: `00000000-0000-4000-8000-00000000020${index + 1}`,
+              attributes: {
+                chapter: String(index + 1),
+                title: language,
+                translatedLanguage: language,
+                pages: 5,
+              },
+            })),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    const chapters = await provider.getChapters!(ctx, 'manga-1' as never);
+    expect(chapters.map((chapter) => chapter.language)).toEqual(['es-419', 'pt-BR', 'zh-Hans']);
+  });
+
   it('Given a full page followed by a partial page, When chapters are requested, Then both pages are fetched and merged in order', async () => {
     const first = Array.from({ length: 100 }, (_v, index) => chapterEntity(index + 1));
     const second = [chapterEntity(101), chapterEntity(102)];

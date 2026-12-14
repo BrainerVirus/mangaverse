@@ -99,7 +99,9 @@ export function getDefaultAppSettings(): AppSettings {
   return {
     explicitContent: false,
     showProviderErrors: true,
-    contentLanguages: { kind: 'only', tags: ['en'] },
+    // A never-chosen profile accepts every verified translation. An explicit
+    // app choice (including a migrated legacy ['en']) is stored and applies.
+    contentLanguages: { kind: 'all' },
     lowMemoryMode: false,
     reduceMotion: false,
     reduceTransparency: false,

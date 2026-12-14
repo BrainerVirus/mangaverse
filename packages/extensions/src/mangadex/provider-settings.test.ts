@@ -95,6 +95,30 @@ describe('MangaDex provider settings', () => {
     expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['ja']);
   });
 
+  it('Given canonical es-419, pt-BR and zh-Hans, When searching and reading a feed, Then MangaDex wire aliases are sent', async () => {
+    const { provider, lastParams } = recordingProvider();
+    const tags = ['es-419', 'pt-BR', 'zh-Hans'] as const;
+    const resolved = {
+      ...baseCtx,
+      contentSelection: { kind: 'only', tags } as const,
+      contentSelectionResolution: {
+        selection: { kind: 'only', tags } as const,
+        source: 'provider' as const,
+        languages: tags,
+        noMatch: false,
+        available: tags,
+      },
+    };
+    await provider.search!(resolved, { query: 'test' });
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual([
+      'es-la',
+      'pt-br',
+      'zh-hans',
+    ]);
+    await provider.getChapters!(resolved, 'manga-1' as never);
+    expect(lastParams().getAll('translatedLanguage[]')).toEqual(['es-la', 'pt-br', 'zh-hans']);
+  });
+
   it('Given a resolved all selection, When reading a feed, Then no language parameter is sent', async () => {
     const { provider, lastParams } = recordingProvider();
     const resolved = {

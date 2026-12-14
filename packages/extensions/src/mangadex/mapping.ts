@@ -8,6 +8,7 @@ import type {
   ProviderTag,
 } from '@app/extensions-sdk';
 
+import { mangadexCanonicalLanguage } from './language-aliases.js';
 import type { MdAtHome, MdChapterEntity, MdMangaEntity } from './schemas.js';
 
 const COVER_BASE = 'https://uploads.mangadex.org/covers';
@@ -145,7 +146,7 @@ export function toChapters(
         id: entity.id,
         releaseId: entity.id,
         ...(entity.attributes.translatedLanguage !== undefined
-          ? { language: entity.attributes.translatedLanguage }
+          ? { language: mangadexCanonicalLanguage(entity.attributes.translatedLanguage) }
           : {}),
         title: formatChapterTitle(entity.attributes),
         index: Number.isFinite(parsed) ? parsed : fallbackStart + offset,

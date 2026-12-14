@@ -16,6 +16,7 @@ import type {
 } from '@app/shared';
 import { contentSelectionNoMatchError, createAppError } from '@app/shared';
 
+import { mangadexWireLanguage } from './language-aliases.js';
 import { MANGADEX_MANIFEST } from './manifest.js';
 import { toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
 import {
@@ -199,7 +200,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     // Only a resolved explicit list narrows collections; `all` keeps every
     // language so search and browse do not silently lose catalog entries.
     for (const language of searchLanguages(ctx) ?? []) {
-      params.append('availableTranslatedLanguage[]', language);
+      params.append('availableTranslatedLanguage[]', mangadexWireLanguage(language));
     }
     for (const tag of settings.includedTags ?? []) {
       params.append('includedTags[]', tag);
@@ -272,7 +273,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
       params.set('offset', String(page * FEED_PAGE_LIMIT));
       params.set('order[chapter]', 'asc');
       for (const language of languages ?? []) {
-        params.append('translatedLanguage[]', language);
+        params.append('translatedLanguage[]', mangadexWireLanguage(language));
       }
       const url = `${apiBase}/manga/${providerMangaId}/feed?${params.toString()}`;
       const feed = parseFeedResponse(await requestJson(ctx, url), '/manga/{id}/feed');

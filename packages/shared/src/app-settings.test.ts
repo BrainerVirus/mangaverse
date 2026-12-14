@@ -13,7 +13,7 @@ describe('app settings', () => {
     expect(getDefaultAppSettings()).toEqual({
       explicitContent: false,
       showProviderErrors: true,
-      contentLanguages: { kind: 'only', tags: ['en'] },
+      contentLanguages: { kind: 'all' },
       lowMemoryMode: false,
       reduceMotion: false,
       reduceTransparency: false,
@@ -157,10 +157,7 @@ describe('app settings', () => {
     });
 
     // The new field wins; an old writer's stray value does not break the read.
-    expect(result.ok ? result.value.contentLanguages : undefined).toEqual({
-      kind: 'only',
-      tags: ['en'],
-    });
+    expect(result.ok ? result.value.contentLanguages : undefined).toEqual({ kind: 'all' });
   });
 
   it('rejects a malformed legacy language list', () => {
