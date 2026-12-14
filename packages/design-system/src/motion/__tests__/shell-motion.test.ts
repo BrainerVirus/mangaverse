@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { gsap } from 'gsap';
 import { commandPaletteEnter, commandPaletteExit } from '../shell/command-palette.js';
-import { gridStaggerReveal } from '../shell/grid-stagger-reveal.js';
+import { gridStaggerReveal, REVEAL_START_OPACITY } from '../shell/grid-stagger-reveal.js';
 import { landingRise } from '../shell/landing-rise.js';
 import { pillGlide } from '../shell/pill-glide.js';
 import { routeEnter, routeExit } from '../route-transitions/route-enter-exit.js';
@@ -52,14 +52,16 @@ describe('shell motion helpers', () => {
     expect(gsap.fromTo).not.toHaveBeenCalled();
   });
 
-  it('gridStaggerReveal staggers cards when motion is enabled', () => {
+  it('gridStaggerReveal staggers cards from a visible floor when motion is enabled', () => {
     gridStaggerReveal('.cards', { reducedMotion: false });
     expect(gsap.fromTo).toHaveBeenCalledWith(
       '.cards',
-      { y: 8, autoAlpha: 0 },
+      // Opacity only, never autoAlpha: the first painted frame of a new result set must stay
+      // visible (a hidden card where the skeleton was is the paint-continuity flicker).
+      { y: 8, opacity: REVEAL_START_OPACITY },
       expect.objectContaining({
         y: 0,
-        autoAlpha: 1,
+        opacity: 1,
         duration: 0.22,
         ease: 'power1.out',
         stagger: expect.any(Function),
