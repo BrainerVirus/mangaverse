@@ -213,3 +213,172 @@ describe('reader locks', () => {
     }
   });
 });
+
+async function withNavigatorValue<T>(value: unknown, run: () => T | Promise<T>): Promise<T> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value });
+  try {
+    return await run();
+  } finally {
+    if (original === undefined) Reflect.deleteProperty(globalThis, 'navigator');
+    else Object.defineProperty(globalThis, 'navigator', original);
+  }
+}
+
+describe('reader lock parsing and failure resilience', () => {
+  it('Given malformed chapter lock names alongside a valid one, When probing, Then malformed locks are ignored', async () => {
+    const { fake, restore } = installFakeWebLocks();
+    const releasePresence = fake.hold(READER_PRESENCE_LOCK);
+    const releaseShort = fake.hold(`${READER_PRESENCE_LOCK}:only-two`);
+    const releaseBadEncoding = fake.hold(`${READER_PRESENCE_LOCK}:%E0%A4%A:manga:chapter`);
+    const releaseValid = fake.hold(readerChapterLockName(CHAPTER_1));
+    try {
+      expect(await probeReaderPresence()).toEqual({
+        status: 'readers',
+        chapters: [CHAPTER_1],
+      });
+    } finally {
+      releaseValid();
+      releaseBadEncoding();
+      releaseShort();
+      releasePresence();
+      restore();
+    }
+  });
+
+  it('Given only malformed chapter locks with a reader present, When probing, Then the result is unknown', async () => {
+    const { fake, restore } = installFakeWebLocks();
+    const releasePresence = fake.hold(READER_PRESENCE_LOCK);
+    const releaseBad = fake.hold(`${READER_PRESENCE_LOCK}:a:b:c:d`);
+    try {
+      expect(await probeReaderPresence()).toEqual({ status: 'unknown' });
+    } finally {
+      releaseBad();
+      releasePresence();
+      restore();
+    }
+  });
+
+  it('Given a lock manager whose request throws synchronously, When probing and holding, Then both fail safe', async () => {
+    await withNavigatorValue(
+      {
+        locks: {
+          query: async () => ({ held: [] }),
+          request: () => {
+            throw new Error('synchronous refusal');
+          },
+        },
+      },
+      async () => {
+        expect(await probeReaderPresence()).toEqual({ status: 'unknown' });
+        const onUnavailable = vi.fn<() => void>();
+        const release = holdReaderLocks(CHAPTER_1, onUnavailable);
+        expect(onUnavailable).toHaveBeenCalledTimes(1);
+        expect(release()).toBeUndefined();
+      },
+    );
+  });
+
+  it('Given the exclusive probe is busy but query omits the presence lock, When probing, Then the result is unknown', async () => {
+    await withNavigatorValue(
+      {
+        locks: {
+          query: async () => ({ held: [{ name: 'unrelated:lock', mode: 'shared' }] }),
+          request: (
+            _name: string,
+            options: { ifAvailable?: boolean },
+            callback: (lock: unknown) => void,
+          ) => {
+            if (options.ifAvailable === true) {
+              callback(null);
+              return Promise.resolve();
+            }
+            return Promise.resolve();
+          },
+        },
+      },
+      async () => {
+        expect(await probeReaderPresence()).toEqual({ status: 'unknown' });
+      },
+    );
+  });
+
+  it('Given queried locks include one without a name, When probing, Then it is skipped and the chapter is reported', async () => {
+    await withNavigatorValue(
+      {
+        locks: {
+          query: async () => ({
+            held: [
+              { name: READER_PRESENCE_LOCK, mode: 'shared' },
+              { mode: 'shared' },
+              { name: readerChapterLockName(CHAPTER_1), mode: 'shared' },
+            ],
+          }),
+          request: (
+            _name: string,
+            options: { ifAvailable?: boolean },
+            callback: (lock: unknown) => void,
+          ) => {
+            if (options.ifAvailable === true) {
+              callback(null);
+              return Promise.resolve();
+            }
+            return Promise.resolve();
+          },
+        },
+      },
+      async () => {
+        expect(await probeReaderPresence()).toEqual({
+          status: 'readers',
+          chapters: [CHAPTER_1],
+        });
+      },
+    );
+  });
+
+  it('Given a reader releases before presence is granted, When the grant arrives, Then no chapter lock is requested', async () => {
+    const requests: { name: string; options: { mode?: string } }[] = [];
+    let grantPresence: () => void = () => {};
+    await withNavigatorValue(
+      {
+        locks: {
+          query: async () => ({ held: [] }),
+          request: (
+            name: string,
+            options: { mode?: string },
+            callback: (lock: { name: string; mode: 'shared' | 'exclusive' } | null) => void,
+          ) => {
+            requests.push({ name, options });
+            return new Promise<void>((resolve) => {
+              grantPresence = () => {
+                void Promise.resolve(callback({ name, mode: 'shared' })).then(
+                  () => resolve(),
+                  () => resolve(),
+                );
+              };
+            });
+          },
+        },
+      },
+      async () => {
+        const release = holdReaderLocks(CHAPTER_1);
+        release();
+        grantPresence();
+        await vi.waitFor(() => expect(requests).toHaveLength(1));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(requests.map((request) => request.name)).toEqual([READER_PRESENCE_LOCK]);
+      },
+    );
+  });
+
+  it('Given no navigator at all, When probing and holding, Then presence is unknown and the caller is told', async () => {
+    await withNavigatorValue(undefined, async () => {
+      expect(typeof navigator).toBe('undefined');
+      expect(await probeReaderPresence()).toEqual({ status: 'unknown' });
+      const onUnavailable = vi.fn<() => void>();
+      holdReaderLocks(CHAPTER_1, onUnavailable)();
+      expect(onUnavailable).toHaveBeenCalledTimes(1);
+    });
+  });
+});

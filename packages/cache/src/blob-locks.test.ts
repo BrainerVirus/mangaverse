@@ -179,3 +179,56 @@ describe('per-key blob locks', () => {
     ).resolves.toBe('stored');
   });
 });
+
+describe('withBlobWrite error and ref-count semantics', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('Given the write fails after the lock was granted, When withBlobWrite settles, Then the error propagates, the write runs once, and the key is released', async () => {
+    installFakeWebLocks();
+    const key = 'page:prov-a:manga-1:chapter-1:0';
+    let writes = 0;
+
+    await expect(
+      withBlobWrite(key, async () => {
+        writes += 1;
+        throw new Error('write failed');
+      }),
+    ).rejects.toThrow('write failed');
+
+    expect(writes).toBe(1);
+    expect(isBlobWriteInFlight(key)).toBe(false);
+  });
+
+  it('Given two overlapping writes of one key, When the first finishes, Then the key stays guarded until the last finishes', async () => {
+    installFakeWebLocks();
+    const key = 'cover:prov-a:manga-1';
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+
+    const first = withBlobWrite(
+      key,
+      () =>
+        new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        }),
+    );
+    const second = withBlobWrite(
+      key,
+      () =>
+        new Promise<void>((resolve) => {
+          releaseSecond = resolve;
+        }),
+    );
+    expect(isBlobWriteInFlight(key)).toBe(true);
+
+    releaseFirst();
+    await first;
+    expect(isBlobWriteInFlight(key)).toBe(true);
+
+    releaseSecond();
+    await second;
+    expect(isBlobWriteInFlight(key)).toBe(false);
+  });
+});
