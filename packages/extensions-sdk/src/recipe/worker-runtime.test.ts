@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { recipeDocumentDigest } from './canonical';
 import { RECIPE_ENGINE_VERSION } from './constants';
+import { runRecipeOperation } from './engine';
 import { RECIPE_ERROR_CODES } from './errors';
+import { createStubRequest, singleResponse } from './__tests__/support';
 import {
   createRecipeRpcJobMessage,
   type RecipeRpcJobFields,
@@ -172,6 +174,27 @@ async function runSearch(
 }
 
 describe('recipe worker runtime', () => {
+  it('returns the same normalized result as the direct engine for the same fixture', async () => {
+    const link = loopback();
+    const recipeDigest = await digestOf();
+    serve(link, SEARCH_BODY);
+    await load(link, recipeDigest);
+    const workerResult = await runSearch(link, recipeDigest, 'first');
+
+    const direct = await runRecipeOperation(
+      RECIPE,
+      'search',
+      { query: 'first' },
+      { request: createStubRequest(singleResponse(SEARCH_BODY)).request },
+    );
+
+    expect(workerResult).toMatchObject({
+      kind: 'result',
+      payload: { outcome: { ok: true, value: direct.ok ? direct.value : null } },
+    });
+    link.dispose();
+  });
+
   it('loads a reviewed recipe and maps a search response', async () => {
     const link = loopback();
     const recipeDigest = await digestOf();
