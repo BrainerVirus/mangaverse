@@ -15,7 +15,11 @@ interface MangaCardPressButtonProps {
 export interface MangaCardProps {
   manga: MangaIdentity;
   onClick?: () => void;
-  /** Spread on the pressable face when a roving grid owns the card's tab stop. */
+  /**
+   * Spread on the pressable face when a roving grid owns the card's tab stop (one tab stop
+   * per grid, see `useRovingGrid`). The card's own Shift+F10 / context-menu handling still
+   * runs first.
+   */
   pressButtonProps?: MangaCardPressButtonProps;
   variant?: 'grid' | 'rail' | 'list' | 'compact';
   coverSlot?: React.ReactNode;
@@ -31,6 +35,8 @@ export interface MangaCardProps {
   menuItems?: readonly ActionMenuEntry[];
   showOverflow?: boolean;
   libraryItem?: boolean;
+  /** Shift+Click shortcut on the press button; plain click still runs `onClick`. */
+  onShiftClick?: (() => void) | undefined;
 }
 
 type Density = NonNullable<MangaCardProps['variant']>;
@@ -349,6 +355,18 @@ interface CardPressAreaProps {
   inLibrary: boolean;
   rating?: string;
   menuTrigger: React.RefObject<HTMLButtonElement | null>;
+  onShiftClick?: (() => void) | undefined;
+}
+
+/** The roving attributes for the press button, omitting whatever the caller did not supply. */
+function buttonRovingProps(props: MangaCardProps['pressButtonProps']) {
+  return {
+    ...(props?.tabIndex === undefined ? {} : { tabIndex: props.tabIndex }),
+    ...(props?.['data-roving-index'] === undefined
+      ? {}
+      : { 'data-roving-index': props['data-roving-index'] }),
+    ...(props?.onFocus === undefined ? {} : { onFocus: props.onFocus }),
+  };
 }
 
 /**
@@ -369,18 +387,25 @@ function CardPressArea({
   inLibrary,
   rating,
   menuTrigger,
+  onShiftClick,
 }: CardPressAreaProps) {
   const coverDensity = isCoverDensity(density);
   const openMenu = () => menuTrigger.current?.click();
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
       event.preventDefault();
       openMenu();
     }
+    pressButtonProps?.onKeyDown?.(event);
   };
   // The cover morph (m7): capture this cover's Flip state on press, before the route
   // commits, so the detail hero can land from here. Capture never blocks the press.
   const handlePress = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.shiftKey && onShiftClick !== undefined) {
+      event.preventDefault();
+      onShiftClick();
+      return;
+    }
     const cover = event.currentTarget.querySelector('[data-flip-id]');
     if (cover !== null) captureCoverFlip(cover);
     onClick?.();
@@ -389,19 +414,12 @@ function CardPressArea({
     <button
       type="button"
       onClick={handlePress}
-      {...(pressButtonProps?.tabIndex !== undefined ? { tabIndex: pressButtonProps.tabIndex } : {})}
-      {...(pressButtonProps?.['data-roving-index'] !== undefined
-        ? { 'data-roving-index': pressButtonProps['data-roving-index'] }
-        : {})}
-      onFocus={pressButtonProps?.onFocus}
       onContextMenu={(event) => {
         event.preventDefault();
         openMenu();
       }}
-      onKeyDown={(event) => {
-        pressButtonProps?.onKeyDown?.(event);
-        handleKeyDown(event);
-      }}
+      {...buttonRovingProps(pressButtonProps)}
+      onKeyDown={handleKeyDown}
       className={cn(
         'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
         coverDensity && 'min-h-0',
@@ -468,6 +486,7 @@ export function MangaCard({
   menuItems = DEFAULT_ACTIONS,
   showOverflow = true,
   libraryItem = false,
+  onShiftClick,
 }: MangaCardProps) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rating = ratingLabel(manga);
@@ -507,6 +526,7 @@ export function MangaCard({
           offline={offline}
           inLibrary={inLibrary}
           menuTrigger={menuTrigger}
+          onShiftClick={onShiftClick}
         />
         {showOverflow ? (
           <OverflowMenu

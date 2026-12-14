@@ -35,10 +35,18 @@ async function measureGrid(page: Page): Promise<GridGeometry> {
 
     const firstRow = section.querySelector<HTMLElement>('[data-index="0"]');
     const firstCard = section.querySelector<HTMLElement>('[data-library-card]');
-    const rowHeight =
-      rows.length > 1
-        ? Math.abs((rowTops[1]?.top ?? 0) - (rowTops[0]?.top ?? 0))
-        : (rows[0]?.getBoundingClientRect().height ?? 1);
+    // The roving grid's rangeExtractor keeps the active row mounted outside the window
+    // (the useRovingGrid contract), so mounted rows are not contiguous: pitch must come
+    // from a pair of adjacent indices, not from the first two mounted rows.
+    const topByIndex = new Map(rowTops.map((row) => [row.index, row.top]));
+    let rowHeight = rows[0]?.getBoundingClientRect().height ?? 1;
+    for (const [index, top] of topByIndex) {
+      const next = topByIndex.get(index + 1);
+      if (next !== undefined) {
+        rowHeight = Math.abs(next - top);
+        break;
+      }
+    }
 
     const sectionAbsTop = section.getBoundingClientRect().top + main.scrollTop;
 

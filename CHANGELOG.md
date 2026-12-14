@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows
 - backups preview in a fact list with a docked restore bar and inline retry on failure, onboarding shows step progress, and the sign-in page gets a single card with clearer field errors
 - on phones the reader controls sit in two rows at the thumb, quick settings and help use the dark reading surface in every theme, and pressing ? lists all keyboard shortcuts
 - search gets a sticky pill bar, filters in a phone sheet or wide-screen column, a proper language picker, removable summary chips for active filters, and one-stop keyboard navigation through results
+- the library leads with an Up next rail and an updates digest, category and status filters become chips, selecting titles summons a floating action bar, and the whole grid is one keyboard stop
 - extensions get a two-pane layout on wide screens, one Add source menu, and fuller install previews showing permissions, languages and checksums
 - settings get a two-pane layout on wide screens with live summaries, clearer rows, and retry buttons when something fails to load
 - Discover leads with a featured pick and horizontally scrolling shelves per provider, with one clear retry when everything fails to load

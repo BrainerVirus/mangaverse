@@ -1,5 +1,5 @@
 import { formatters } from '@/i18n/formatters';
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { EmptyState, ErrorState, PageContainer, PageHeader } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import {
@@ -20,7 +20,7 @@ import {
   type LibraryMigrationSelection,
 } from '../migration-selection.js';
 import { hasLibraryFilters } from '../view-state.js';
-import { BulkEditBar } from './BulkEditBar.js';
+import { BulkEditBar, SelectTitlesButton } from './BulkEditBar.js';
 import { LibraryLoadingRegion } from './LibraryLoadingRegion.js';
 import { LibraryPaginator } from './LibraryPaginator.js';
 import { LibraryToolbar } from './LibraryToolbar.js';
@@ -145,6 +145,12 @@ function useLibrarySelection(items: readonly LibraryItem[]) {
     setSelectedIds(new Set());
   }, []);
 
+  /** Shift+Click on a card: enter selection mode with that card already selected. */
+  const enterSelectionMode = useCallback((entryId: LibraryEntryId) => {
+    setSelectionMode(true);
+    setSelectedIds(new Set([entryId]));
+  }, []);
+
   return {
     selectionMode,
     selectedIds,
@@ -154,6 +160,7 @@ function useLibrarySelection(items: readonly LibraryItem[]) {
     clearSelection,
     selectAllVisible,
     toggleSelectionMode,
+    enterSelectionMode,
   };
 }
 
@@ -214,19 +221,44 @@ function LibraryUpdatesSection({
   isError,
   itemCount,
   providerLabels,
+  overview,
+  onOpenManga,
+  onOpenChapter,
 }: {
   updates: LibraryPageProps['updates'];
   isLoading: boolean;
   isError: boolean;
   itemCount: number;
   providerLabels: Readonly<Record<string, string>> | undefined;
+  overview: LibraryOverviewData | undefined;
+  onOpenManga: (mangaId: MangaId) => void;
+  onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
 }) {
+  const digestChapters = useMemo(() => {
+    const chapters = new Map<
+      LibraryEntryId,
+      { readonly chapterId: ChapterId; readonly chapterTitle: string }
+    >();
+    for (const item of overview?.recentlyUpdated ?? []) {
+      if (item.latestChapter !== undefined) {
+        chapters.set(item.item.entry.id, {
+          chapterId: item.latestChapter.id,
+          chapterTitle: item.latestChapter.title,
+        });
+      }
+    }
+    return chapters;
+  }, [overview]);
+
   if (isLoading || isError || updates === undefined) return null;
   if (itemCount === 0 && updates.report === undefined) return null;
   return (
     <LibraryUpdatePanel
       updates={updates}
+      onOpenManga={onOpenManga}
+      digestChapters={digestChapters}
       {...(providerLabels === undefined ? {} : { providerLabels })}
+      {...(onOpenChapter === undefined ? {} : { onOpenChapter })}
     />
   );
 }
@@ -346,6 +378,7 @@ interface LibraryCollectionProps {
   readonly onMigrateSelected: () => void;
   readonly onLoadMore?: (() => Promise<void>) | undefined;
   readonly sourceLabels?: Readonly<Record<string, string>> | undefined;
+  readonly updates?: LibraryPageProps['updates'];
 }
 
 /** The settled collection: overview shelves, bulk bar and the virtual grid. */
@@ -370,19 +403,33 @@ function LibraryCollection({
   onMigrateSelected,
   onLoadMore,
   sourceLabels,
+  updates,
 }: LibraryCollectionProps) {
   if (itemCount === 0 || regionLoading || isError) return null;
   return (
-    <div ref={revealRef} className="flex flex-col gap-6">
+    <div
+      ref={revealRef}
+      className={selection.selectionMode ? 'flex flex-col gap-6 pb-24' : 'flex flex-col gap-6'}
+    >
       {overview !== undefined ? (
-        <>
-          <ContinueReadingSection
-            items={overview.continueReading}
-            onResume={(chapterId) => onOpenChapter?.(chapterId)}
-            showEmpty={!filtersActive}
-          />
-          <RecentlyUpdatedSection items={overview.recentlyUpdated} onOpenManga={onOpenManga} />
-        </>
+        <ContinueReadingSection
+          items={overview.continueReading}
+          onResume={(chapterId) => onOpenChapter?.(chapterId)}
+          showEmpty={!filtersActive}
+        />
+      ) : null}
+      <LibraryUpdatesSection
+        updates={updates}
+        isLoading={regionLoading}
+        isError={isError}
+        itemCount={itemCount}
+        providerLabels={sourceLabels}
+        overview={overview}
+        onOpenManga={onOpenManga}
+        onOpenChapter={onOpenChapter}
+      />
+      {overview !== undefined ? (
+        <RecentlyUpdatedSection items={overview.recentlyUpdated} onOpenManga={onOpenManga} />
       ) : null}
       <BulkEditBar
         selectionMode={selection.selectionMode}
@@ -410,6 +457,7 @@ function LibraryCollection({
         selectionMode={selection.selectionMode}
         selectedIds={selection.selectedIds}
         onToggleSelected={selection.toggleSelected}
+        onEnterSelectionMode={selection.enterSelectionMode}
         {...(sourceLabels === undefined ? {} : { sourceLabels })}
       />
       <LibraryPaginator
@@ -484,6 +532,13 @@ export function LibraryPage({
           title="Library"
           description="Your saved manga, comics, and webtoons"
           {...headerCount(isLoading, itemCount)}
+          {...(!selection.selectionMode && (itemCount > 0 || isLoading)
+            ? {
+                actions: (
+                  <SelectTitlesButton onClick={toggleSelectionMode} disabled={itemCount === 0} />
+                ),
+              }
+            : {})}
         />
 
         <LibraryToolbarRegion
@@ -511,14 +566,6 @@ export function LibraryPage({
           onClearFilters={() => handleFilterChange({})}
         />
 
-        <LibraryUpdatesSection
-          updates={updates}
-          isLoading={regionLoading}
-          isError={isError}
-          itemCount={itemCount}
-          providerLabels={sourceLabels}
-        />
-
         <LibraryCollection
           items={items}
           itemCount={itemCount}
@@ -540,6 +587,7 @@ export function LibraryPage({
           onMigrateSelected={migrateSelected}
           {...(onLoadMore === undefined ? {} : { onLoadMore })}
           {...(sourceLabels === undefined ? {} : { sourceLabels })}
+          {...(updates === undefined ? {} : { updates })}
         />
       </section>
     </PageContainer>

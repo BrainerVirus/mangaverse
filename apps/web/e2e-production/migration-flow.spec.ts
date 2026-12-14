@@ -105,12 +105,23 @@ async function addToLibrary(page: Page, id: string, title: string) {
   await waitForPingQuiet(page);
 }
 
-/** Reloads the library so only committed adds can seed a later migration batch. */
+/**
+ * Reloads the library so only committed adds can seed a later migration batch. The cover
+ * grid is virtualized (W3.3 roving window, overscan 3), so a title in a row below the first
+ * viewport mounts when its row scrolls in: step the scroller until each title is present
+ * before asserting it visible, keeping "every add was committed" intact.
+ */
 async function expectLibraryTitles(page: Page, titles: readonly string[]) {
   await page.goto('/library');
   const libraryTitles = page.getByRole('region', { name: 'Library titles' });
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
   for (const title of titles) {
-    await expect(libraryTitles.getByText(title, { exact: true })).toBeVisible({ timeout: 20_000 });
+    const card = libraryTitles.getByText(title, { exact: true });
+    for (let attempt = 0; attempt < 24 && (await card.count()) === 0; attempt += 1) {
+      await page.locator('main').evaluate((element) => element.scrollBy(0, 240));
+      await page.waitForTimeout(100);
+    }
+    await expect(card).toBeVisible({ timeout: 20_000 });
   }
 }
 
@@ -244,15 +255,26 @@ test('Given two library titles and a target provider without search, When migrat
 async function migrateSelectionFromLibrary(page: Page, titles: readonly string[]) {
   await page.goto('/library');
   await page.getByRole('button', { name: 'Select titles' }).click();
+  // The windowed grid mounts a selection frame only for rows on screen (W3.3), so start
+  // from the grid's top and step down until each title's checkbox is mounted.
+  await page.locator('main').evaluate((element) => element.scrollTo(0, 0));
   for (const title of titles) {
-    await page.getByLabel(`Select ${title}`).check();
+    const box = page.getByLabel(`Select ${title}`);
+    for (let attempt = 0; attempt < 24 && (await box.count()) === 0; attempt += 1) {
+      await page.locator('main').evaluate((element) => element.scrollBy(0, 240));
+      await page.waitForTimeout(100);
+    }
+    await box.check();
   }
+  // Migrate lives in the bulk bar's More menu now (W3.3): not a top-level button,
+  // and the menu item only exists once More opens (a sheet row on coarse pointers).
   await expect(page.getByRole('button', { name: 'Migrate selected' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Migrate selected' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More selection actions' }).click();
   await page
-    .getByRole('region', { name: 'Bulk edit' })
-    .getByText('Advanced', { exact: true })
+    .getByRole('menuitem', { name: 'Migrate selected' })
+    .or(page.getByRole('button', { name: 'Migrate selected' }))
     .click();
-  await page.getByRole('button', { name: 'Migrate selected' }).click();
   await expect(page).toHaveURL(/\/advanced\/migration\?ids=/, { timeout: 20_000 });
 }
 
@@ -612,12 +634,15 @@ test('Given a hand-off whose source provider is not installed, When migration op
   await page.goto('/library');
   await page.getByRole('button', { name: 'Select titles' }).click();
   await page.getByLabel(`Select ${TITLES[0].title}`).check();
+  // Migrate lives in the bulk bar's More menu now (W3.3): not a top-level button,
+  // and the menu item only exists once More opens (a sheet row on coarse pointers).
   await expect(page.getByRole('button', { name: 'Migrate selected' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Migrate selected' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More selection actions' }).click();
   await page
-    .getByRole('region', { name: 'Bulk edit' })
-    .getByText('Advanced', { exact: true })
+    .getByRole('menuitem', { name: 'Migrate selected' })
+    .or(page.getByRole('button', { name: 'Migrate selected' }))
     .click();
-  await page.getByRole('button', { name: 'Migrate selected' }).click();
   await expect(page).toHaveURL(/\/advanced\/migration\?ids=/, { timeout: 20_000 });
 
   const url = new URL(page.url());

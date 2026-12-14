@@ -64,7 +64,7 @@ async function createPinnedCategory(page: Page): Promise<void> {
   await page.getByRole('button', { name: `Pin ${CATEGORY}` }).click();
   await expect(page.getByRole('button', { name: `Unpin ${CATEGORY}` })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('button', { name: CATEGORY, exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: CATEGORY, exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Select titles' }).click();
   await page.getByLabel(`Select ${TITLE}`).check();
@@ -80,7 +80,7 @@ async function deleteCategory(page: Page): Promise<void> {
   await page.getByRole('button', { name: `Confirm delete ${CATEGORY}` }).click();
   await expect(page.getByRole('button', { name: `Delete ${CATEGORY}` })).toHaveCount(0);
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('button', { name: CATEGORY, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: CATEGORY, exact: true })).toHaveCount(0);
   await waitForPingQuiet(page);
 }
 
@@ -242,9 +242,9 @@ test('Given a backup with categories, read state and migration history, When loc
   // Category definitions, pin and membership come back.
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
-  await page.getByRole('button', { name: CATEGORY, exact: true }).click();
+  await page.getByRole('radio', { name: CATEGORY, exact: true }).click();
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
-  await page.getByRole('button', { name: 'All titles' }).click();
+  await page.getByRole('radio', { name: 'All titles' }).click();
   await openCategoryManager(page);
   await expect(page.getByRole('button', { name: `Unpin ${CATEGORY}` })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();

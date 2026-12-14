@@ -3,7 +3,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import type * as DesignSystem from '@app/design-system';
 import type {
   LibraryEntry,
   LibraryEntryId,
@@ -19,12 +20,24 @@ import type { LibraryItem } from '../types.js';
 
 const { cardRenderSpy, virtualizerOptions } = vi.hoisted(() => ({
   cardRenderSpy: vi.fn<() => void>(),
-  virtualizerOptions: { scrollMargin: undefined as number | undefined },
+  virtualizerOptions: {
+    scrollMargin: undefined as number | undefined,
+    rangeExtractor: undefined as
+      | ((range: { startIndex: number; endIndex: number; count: number }) => number[])
+      | undefined,
+    scrollToIndex: vi.fn<(index: number) => void>(),
+  },
 }));
 
 vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: (options: { count: number; enabled?: boolean; scrollMargin?: number }) => {
+  useVirtualizer: (options: {
+    count: number;
+    enabled?: boolean;
+    scrollMargin?: number;
+    rangeExtractor?: (range: { startIndex: number; endIndex: number; count: number }) => number[];
+  }) => {
     virtualizerOptions.scrollMargin = options.scrollMargin;
+    virtualizerOptions.rangeExtractor = options.rangeExtractor;
     return {
       getTotalSize: () => options.count * 200,
       getVirtualItems: () => {
@@ -41,13 +54,17 @@ vi.mock('@tanstack/react-virtual', () => ({
         }));
       },
       measureElement: vi.fn<(...args: unknown[]) => unknown>(),
+      scrollToIndex: virtualizerOptions.scrollToIndex,
     };
   },
 }));
 
-// The selection overlay renders the real design-system Checkbox.
-vi.mock('@app/design-system', () => {
+// Everything real except the selection overlay's Checkbox (the mock renders a native input,
+// as before) and the browse-grid classes, so the real `useRovingGrid` drives roving here.
+vi.mock('@app/design-system', async (importOriginal) => {
+  const actual = await importOriginal<typeof DesignSystem>();
   return {
+    ...actual,
     Checkbox: ({
       id,
       checked,
@@ -73,26 +90,56 @@ vi.mock('@app/design-system', () => {
       const minCoverWidth = tabletOrDesktop ? 168 : 148;
       return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
     },
-    cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' '),
   };
 });
 vi.mock('@/components/manga/manga-card.js', () => ({
   MangaCard: ({
     manga,
     onClick,
+    onShiftClick,
     unreadCount,
     sourceLabel,
+    pressButtonProps,
   }: {
     manga: { canonicalTitle: string };
     onClick?: () => void;
+    onShiftClick?: () => void;
     unreadCount?: number;
     sourceLabel?: string;
+    pressButtonProps?: {
+      tabIndex?: number;
+      'data-roving-index'?: number;
+      onFocus?: () => void;
+      onKeyDown?: (event: KeyboardEvent) => void;
+    };
   }) => {
     cardRenderSpy();
 
     return (
       <>
-        <button type="button" onClick={onClick}>
+        <button
+          type="button"
+          onClick={(event) => {
+            if (event.shiftKey && onShiftClick !== undefined) {
+              event.preventDefault();
+              onShiftClick();
+              return;
+            }
+            onClick?.();
+          }}
+          {...(pressButtonProps?.tabIndex === undefined
+            ? {}
+            : { tabIndex: pressButtonProps.tabIndex })}
+          {...(pressButtonProps?.['data-roving-index'] === undefined
+            ? {}
+            : { 'data-roving-index': pressButtonProps['data-roving-index'] })}
+          {...(pressButtonProps?.onFocus === undefined
+            ? {}
+            : { onFocus: pressButtonProps.onFocus })}
+          {...(pressButtonProps?.onKeyDown === undefined
+            ? {}
+            : { onKeyDown: pressButtonProps.onKeyDown })}
+        >
           {manga.canonicalTitle}
           {unreadCount !== undefined && unreadCount > 0 ? <span>{unreadCount} unread</span> : null}
         </button>
@@ -395,5 +442,62 @@ describe('VirtualLibraryGrid', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Title 2' }));
     expect(onToggleSelected).toHaveBeenLastCalledWith('entry-2');
+  });
+
+  it('Given the cover grid, Then only the active card is a tab stop and arrows rove focus', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    render(
+      <VirtualLibraryGrid
+        items={createItems(3)}
+        layout="grid"
+        onOpenManga={vi.fn<(mangaId: string) => void>()}
+      />,
+    );
+
+    const first = screen.getByRole('button', { name: 'Title 1' });
+    const second = screen.getByRole('button', { name: 'Title 2' });
+    expect(first).toHaveAttribute('tabIndex', '0');
+    expect(second).toHaveAttribute('tabIndex', '-1');
+
+    first.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute('tabIndex', '0');
+    expect(first).toHaveAttribute('tabIndex', '-1');
+  });
+
+  it('Given a windowed range, Then the rangeExtractor keeps the active row mounted', () => {
+    render(
+      scrollContainer(
+        <VirtualLibraryGrid
+          items={createItems(120)}
+          layout="grid"
+          onOpenManga={vi.fn<(mangaId: string) => void>()}
+        />,
+      ),
+    );
+
+    const extractor = virtualizerOptions.rangeExtractor;
+    expect(extractor).toBeDefined();
+    // The active row starts at 0: a window scrolled far down must still mount it.
+    expect(extractor?.({ startIndex: 5, endIndex: 7, count: 20 })).toEqual([0, 5, 6, 7]);
+  });
+
+  it('Given a shift-click on a card, Then selection mode is entered with that card selected', () => {
+    const onOpenManga = vi.fn<(mangaId: string) => void>();
+    const onEnterSelectionMode = vi.fn<(entryId: LibraryEntryId) => void>();
+    render(
+      <VirtualLibraryGrid
+        items={[createItem('1', 'Title 1')]}
+        layout="grid"
+        onOpenManga={onOpenManga}
+        onEnterSelectionMode={onEnterSelectionMode}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Title 1' }), { shiftKey: true });
+    expect(onEnterSelectionMode).toHaveBeenCalledWith('entry-1');
+    expect(onOpenManga).not.toHaveBeenCalled();
   });
 });

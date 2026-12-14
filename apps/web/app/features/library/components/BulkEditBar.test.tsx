@@ -38,26 +38,26 @@ function renderBulk(overrides: Partial<Parameters<typeof BulkEditBar>[0]> = {}) 
 }
 
 describe('BulkEditBar', () => {
-  it('enters selection mode from the passive state', async () => {
-    const user = userEvent.setup();
-    const props = renderBulk({ selectionMode: false });
+  it('renders no selection chrome in the passive state (the header carries Select titles)', () => {
+    renderBulk({ selectionMode: false });
 
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
-    expect(props.onToggleSelectionMode).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('region', { name: 'Bulk edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Favorite selected' })).toBeNull();
   });
 
   it('favorites the selected titles', async () => {
     const user = userEvent.setup();
     const props = renderBulk();
 
-    await user.click(screen.getByRole('button', { name: 'Favorite selected' }));
+    await user.click(await screen.findByRole('button', { name: 'Favorite selected' }));
     expect(props.onOrganize).toHaveBeenCalledWith({
       type: 'set_entries_favorite',
       entryIds: selected,
       favorite: true,
     });
 
-    await user.click(screen.getByRole('button', { name: 'Unfavorite selected' }));
+    await user.click(await screen.findByRole('button', { name: 'More selection actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Unfavorite selected' }));
     expect(props.onOrganize).toHaveBeenCalledWith({
       type: 'set_entries_favorite',
       entryIds: selected,
@@ -91,7 +91,7 @@ describe('BulkEditBar', () => {
       }),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Bulk categories' }));
+    await user.click(await screen.findByRole('button', { name: 'Bulk categories' }));
     await user.click(screen.getByLabelText('Drama'));
     await user.click(screen.getByRole('button', { name: 'Add to selected' }));
     expect(props.onOrganize).toHaveBeenCalledWith({
@@ -105,7 +105,7 @@ describe('BulkEditBar', () => {
     const user = userEvent.setup();
     const props = renderBulk();
 
-    await user.click(screen.getByRole('button', { name: 'Bulk categories' }));
+    await user.click(await screen.findByRole('button', { name: 'Bulk categories' }));
     await user.click(screen.getByLabelText('Action'));
     await user.click(screen.getByRole('button', { name: 'Remove from selected' }));
     expect(props.onOrganize).toHaveBeenCalledWith({
@@ -125,7 +125,7 @@ describe('BulkEditBar', () => {
     });
     renderBulk({ onOrganize });
 
-    await user.click(screen.getByRole('button', { name: 'Bulk categories' }));
+    await user.click(await screen.findByRole('button', { name: 'Bulk categories' }));
     await user.click(screen.getByLabelText('Drama'));
     await user.click(screen.getByRole('button', { name: 'Add to selected' }));
 
@@ -146,7 +146,7 @@ describe('BulkEditBar', () => {
     });
     renderBulk({ onOrganize });
 
-    await user.click(screen.getByRole('button', { name: 'Favorite selected' }));
+    await user.click(await screen.findByRole('button', { name: 'Favorite selected' }));
 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -205,7 +205,7 @@ describe('BulkEditBar', () => {
     const user = userEvent.setup();
     const props = renderBulk();
 
-    await user.click(screen.getByRole('button', { name: 'Bulk categories' }));
+    await user.click(await screen.findByRole('button', { name: 'Bulk categories' }));
     const action = screen.getByRole('checkbox', { name: 'Action' });
     const drama = screen.getByRole('checkbox', { name: 'Drama' });
     expect(action).not.toBeChecked();
@@ -224,15 +224,13 @@ describe('BulkEditBar', () => {
     });
   });
 
-  it('hands the selection to migration when the action is available', async () => {
+  it('hands the selection to migration from the More menu when the action is available', async () => {
     const user = userEvent.setup();
     const onMigrateSelected = vi.fn<() => void>();
     renderBulk({ onMigrateSelected });
 
-    const advanced = screen.getByText('Advanced').closest('details');
-    expect(advanced).not.toHaveAttribute('open');
-    await user.click(screen.getByText('Advanced'));
-    await user.click(screen.getByRole('button', { name: 'Migrate selected' }));
+    await user.click(await screen.findByRole('button', { name: 'More selection actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Migrate selected' }));
     expect(onMigrateSelected).toHaveBeenCalledTimes(1);
   });
 });

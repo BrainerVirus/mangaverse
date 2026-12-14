@@ -147,6 +147,11 @@ test('Given a provider update fails, When Details closes, Then the original cont
   await page.route(/\/manga\/[^/?]+\/feed/, (route) =>
     route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
   );
+  // The phone digest (W3.3) is a Review row whose sheet holds "Check for updates", so the
+  // check starts from the inline digest at tablet width: opening the failure sheet over the
+  // digest sheet would stack two panels and break this spec's one-panel invariant. The sheet
+  // under test ("Provider unreachable") is a right Sheet at every width.
+  await page.setViewportSize({ width: 900, height: 700 });
   await page.goto('/library');
   const updates = page.getByRole('region', { name: 'Library updates' });
   await updates.getByRole('button', { name: 'Check for updates' }).click();

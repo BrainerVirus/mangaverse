@@ -94,7 +94,7 @@ test('Given the local database is slow, When /library loads, Then only the neutr
   await expect(title).toBeVisible({ timeout: 30_000 });
   const filters = page.getByRole('button', { name: /^Filters/ });
   const updates = page.getByRole('region', { name: 'Library updates' });
-  const continueHeading = page.getByRole('heading', { level: 2, name: 'Continue reading' });
+  const continueHeading = page.getByRole('heading', { level: 2, name: 'Up next' });
   const selectTitles = page.getByRole('button', { name: 'Select titles' });
   await expect(filters).toBeVisible();
   await expect(updates).toBeVisible();

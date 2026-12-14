@@ -183,7 +183,11 @@ describe('LibraryPage', () => {
     });
     await user.keyboard('{Escape}');
     expect(screen.getByText('0 selected')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Favorite selected' })).toBeDisabled();
+    // Toolbar buttons keep focusability with aria-disabled instead of the disabled attribute.
+    expect(screen.getByRole('button', { name: 'Favorite selected' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('Given selection mode, When Escape is pressed in the page, Then selection mode exits', async () => {
@@ -258,7 +262,7 @@ describe('LibraryPage', () => {
       />,
     );
 
-    expect(screen.getByRole('region', { name: 'Continue reading' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument();
     expect(screen.getByText(/Nothing in progress yet/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Recently updated' })).toBeNull();
   });
@@ -312,21 +316,20 @@ describe('LibraryPage', () => {
     );
 
     // The same title is also in the collection grid with its own progress bar (the DS
-    // `Progress`), so the continue card's native bar is asserted inside its own region.
-    const continueReading = screen.getByRole('region', { name: 'Continue reading' });
-    const progress = within(continueReading).getByRole('progressbar', {
+    // `Progress`), so the continue card's bar is asserted inside its own region.
+    const upNext = screen.getByRole('region', { name: 'Up next' });
+    const progress = within(upNext).getByRole('progressbar', {
       name: 'Title 1 reading progress',
     });
-    expect(progress).toHaveAttribute('value', '42');
-    expect(progress).toHaveAttribute('max', '100');
+    expect(progress).toHaveAttribute('aria-valuenow', '42');
+    expect(progress).toHaveAttribute('aria-valuemax', '100');
 
     await user.click(screen.getByRole('button', { name: 'Resume Title 1' }));
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('ch-1'));
 
     const recent = screen.getByRole('region', { name: 'Recently updated' });
-    expect(recent).toHaveTextContent('2 new');
-    expect(recent).toHaveTextContent('Not started');
-    await user.click(screen.getByRole('button', { name: /Latest: Chapter 3/ }));
+    expect(recent).toHaveTextContent('2 unread');
+    await user.click(within(recent).getByRole('button', { name: /Title 2/ }));
     expect(onOpenManga).toHaveBeenCalledWith(beta.manga.id);
   });
 
@@ -435,8 +438,8 @@ describe('LibraryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Select titles' }));
     await user.click(screen.getByLabelText('Select Title 1'));
     await user.click(screen.getByLabelText('Select Title 2'));
-    await user.click(screen.getByText('Advanced'));
-    await user.click(screen.getByRole('button', { name: 'Migrate selected' }));
+    await user.click(await screen.findByRole('button', { name: 'More selection actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Migrate selected' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Select at most 1 title per migration batch; 2 are selected.',

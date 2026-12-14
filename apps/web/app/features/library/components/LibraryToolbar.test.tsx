@@ -38,11 +38,15 @@ describe('LibraryToolbar', () => {
     const props = renderToolbar();
 
     const chips = screen
-      .getAllByRole('button')
-      .filter((button) => ['All titles', 'Pinned', 'Later'].includes(button.textContent ?? ''));
-    expect(chips.map((button) => button.textContent)).toEqual(['All titles', 'Pinned', 'Later']);
+      .getAllByRole('radio')
+      .filter((chip) => ['All titles', 'Pinned', 'Later'].includes(chip.textContent ?? ''));
+    expect(chips.map((chip) => chip.textContent)).toEqual(['All titles', 'Pinned', 'Later']);
+    expect(screen.getByRole('radio', { name: 'All titles' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Pinned' }));
     expect(props.onFilterChange).toHaveBeenCalledWith({
       categoryIds: [toCategoryId('pinned')],
     });
@@ -80,7 +84,7 @@ describe('LibraryToolbar', () => {
     expect(search).toHaveValue('kur');
     expect(search).toHaveClass('rounded-badge');
     expect(search).not.toHaveClass('rounded-control');
-    expect(screen.queryByLabelText('Sort library')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sort library' })).toBeInTheDocument();
 
     const toolbar = screen.getByTestId('library-toolbar');
     expect(toolbar).toHaveAttribute('data-glass-tier', 'regular');
@@ -132,10 +136,10 @@ describe('LibraryToolbar', () => {
       },
     });
 
-    // status, provider, favorites and a non-default sort; the query is not counted.
+    // status, provider and favorites; the query and sort are visible in the row, not counted.
     const filters = screen.getByRole('button', { name: /^Filters/ });
-    expect(filters).toHaveTextContent('4');
-    const count = screen.getByLabelText('4 active');
+    expect(filters).toHaveTextContent('3');
+    const count = screen.getByLabelText('3 active');
     expect(count).toHaveClass('bg-primary', 'text-primary-foreground');
     expect(count).not.toHaveClass('bg-secondary');
   });
@@ -149,21 +153,18 @@ describe('LibraryToolbar', () => {
     const user = userEvent.setup();
     renderToolbar({ categories: [] });
 
-    expect(screen.queryByRole('button', { name: 'All titles' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'All titles' })).toBeNull();
     await openFilters(user);
     await user.click(screen.getByRole('button', { name: 'Manage categories' }));
     expect(screen.getByLabelText('New category')).toBeInTheDocument();
   });
 
-  it('changes the sort through the select', async () => {
+  it('changes the sort through the toolbar sort menu', async () => {
     const user = userEvent.setup();
     const props = renderToolbar();
 
-    await openFilters(user);
-    const trigger = screen.getByLabelText('Sort library');
-    trigger.focus();
-    await user.keyboard('{ArrowDown}');
-    await user.keyboard('{ArrowDown}{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Sort library' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Date added · oldest' }));
 
     expect(props.onViewStateChange).toHaveBeenCalledWith({
       ...DEFAULT_LIBRARY_VIEW_STATE,
@@ -251,9 +252,7 @@ describe('LibraryToolbar', () => {
     });
 
     await openFilters(user);
-    const status = screen.getByLabelText('Filter by status');
-    fireEvent.keyDown(status, { key: 'ArrowDown' });
-    await user.click(screen.getByRole('option', { name: 'All statuses' }));
+    await user.click(screen.getByRole('radio', { name: 'All statuses' }));
     expect(props.onFilterChange).toHaveBeenCalledWith({ providerIds: [toProviderId('prov-a')] });
 
     const provider = screen.getByLabelText('Filter by provider');
@@ -266,18 +265,18 @@ describe('LibraryToolbar', () => {
     const user = userEvent.setup();
     const props = renderToolbar();
 
-    await openFilters(user);
-    const trigger = screen.getByLabelText('Sort library');
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-    await user.click(screen.getByRole('option', { name: 'Unread · most' }));
+    await user.click(screen.getByRole('button', { name: 'Sort library' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Unread · most' }));
     expect(props.onViewStateChange).toHaveBeenCalledWith({
       ...DEFAULT_LIBRARY_VIEW_STATE,
       sort: { key: 'unread', direction: 'desc' },
     });
 
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-    expect(screen.getByRole('option', { name: 'Last read · recent' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Provider · A–Z' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sort library' }));
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Last read · recent' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: 'Provider · A–Z' })).toBeInTheDocument();
   });
 
   it('pins and confirms deletion from the manager dialog', async () => {

@@ -1,38 +1,29 @@
+import { useCallback, useId, useSyncExternalStore } from 'react';
 import { formatters } from '@/i18n/formatters';
-import { Badge, Button, Card, ListRow } from '@app/design-system';
-import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
+import {
+  Badge,
+  Button,
+  Card,
+  ListRow,
+  Rail,
+  RailControls,
+  RailItem,
+  SectionHeader,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  useRailController,
+  useStateReducer,
+} from '@app/design-system';
+import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
-import { humanizeProviderId, libraryStatusLabel, providerDisplayName } from '@app/shared';
-import { Play, RefreshCw } from 'lucide-react';
+import { humanizeProviderId, providerDisplayName } from '@app/shared';
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
-
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
-}
-
-function progressPercent(percent: number | undefined): number | undefined {
-  if (percent === undefined) return undefined;
-  return Math.round(Math.min(100, Math.max(0, percent)));
-}
-
-function progressLabel(percent: number | undefined): string | undefined {
-  const value = progressPercent(percent);
-  return value === undefined ? undefined : `${value}% read`;
-}
-
-interface CoverThumbProps {
-  item: LibraryOverviewItem;
-}
-
-function CoverThumb({ item }: CoverThumbProps) {
-  return (
-    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-control bg-muted">
-      <CachedMangaCardCover manga={item.item.manga} className="h-full w-full object-cover" />
-    </div>
-  );
-}
+import { ContinueCard } from './ContinueCard.js';
 
 /** A shelf's heading; the loading placeholder shows the same one, so its line box is shared. */
 export function ShelfHeading({ children }: { readonly children: string }) {
@@ -46,71 +37,45 @@ export interface ContinueReadingSectionProps {
   readonly showEmpty?: boolean;
 }
 
-/** Resumes the exact chapter the reader last touched, from local data only. */
+/**
+ * "Up next" (proposal §3.5): the resume queue as one rail of ContinueCards, ordered by the
+ * last accepted read event. One row tall, so the collection's first cover row stays visible
+ * on a phone even with every shelf populated.
+ */
 export function ContinueReadingSection({
   items,
   onResume,
   showEmpty = false,
 }: ContinueReadingSectionProps) {
+  const headingId = useId();
+  const controller = useRailController();
   if (items.length === 0 && !showEmpty) return null;
 
   return (
-    <section aria-label="Continue reading" className="flex flex-col gap-3">
-      <ShelfHeading>Continue reading</ShelfHeading>
+    <section aria-label="Up next" className="flex flex-col gap-3">
+      <SectionHeader
+        title="Up next"
+        id={headingId}
+        action={
+          <RailControls
+            controller={controller}
+            previousLabel="Previous up next title"
+            nextLabel="Next up next title"
+          />
+        }
+      />
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing in progress yet. Open a chapter from your library to start.
         </p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((item) => {
-            const chapter = item.lastReadChapter;
-            const progress = progressLabel(item.item.entry.progressPercent);
-            const progressValue = progressPercent(item.item.entry.progressPercent);
-            return (
-              <li key={item.item.entry.id}>
-                <Card>
-                  <div className="flex items-center gap-3 p-3">
-                    <CoverThumb item={item} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <p className="truncate font-medium">{item.item.manga.canonicalTitle}</p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {chapter?.title ?? 'Chapter no longer available'}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <Badge variant="secondary">
-                          {libraryStatusLabel(item.item.entry.status)}
-                        </Badge>
-                        {progress !== undefined ? <span>{progress}</span> : null}
-                        {item.unreadCount > 0 ? <span>{item.unreadCount} unread</span> : null}
-                      </div>
-                      {progressValue !== undefined ? (
-                        <progress
-                          aria-label={`${item.item.manga.canonicalTitle} reading progress`}
-                          className="mt-1 h-1.5 w-full appearance-none overflow-hidden rounded-badge bg-muted accent-primary [&::-moz-progress-bar]:rounded-badge [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:rounded-badge [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-badge [&::-webkit-progress-value]:bg-primary"
-                          max={100}
-                          value={progressValue}
-                        />
-                      ) : null}
-                    </div>
-                    <Button
-                      type="button"
-                      size="icon"
-                      className="shrink-0"
-                      aria-label={`Resume ${item.item.manga.canonicalTitle}`}
-                      disabled={chapter === undefined}
-                      onClick={() => {
-                        if (chapter !== undefined) onResume(chapter.id);
-                      }}
-                    >
-                      <Play aria-hidden className="fill-current" />
-                    </Button>
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
+        <Rail labelledBy={headingId} size="card" controller={controller}>
+          {items.map((item) => (
+            <RailItem key={item.item.entry.id}>
+              <ContinueCard item={item} onResume={onResume} />
+            </RailItem>
+          ))}
+        </Rail>
       )}
     </section>
   );
@@ -122,55 +87,41 @@ export interface RecentlyUpdatedSectionProps {
 }
 
 /**
- * Titles with chapters past the last read one, newest persisted chapter first.
- * Times come from stored chapter rows; a title with no timestamp shows none.
+ * Titles with chapters past the last read one, newest persisted chapter first, as a rail of
+ * cover cards. The per-title backlog detail lives on the title page and in the update digest.
  */
 export function RecentlyUpdatedSection({ items, onOpenManga }: RecentlyUpdatedSectionProps) {
+  const headingId = useId();
+  const controller = useRailController();
   if (items.length === 0) return null;
 
   return (
     <section aria-label="Recently updated" className="flex flex-col gap-3">
-      <ShelfHeading>Recently updated</ShelfHeading>
-      <ul className="divide-y divide-border rounded-box border border-border bg-card">
-        {items.map((item) => {
-          const latest = item.latestChapter;
-          const updatedAt =
-            latest === undefined ? undefined : (latest.publishedAt ?? latest.addedAt);
-          return (
-            <li key={item.item.entry.id}>
-              <button
-                type="button"
-                className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                onClick={() => onOpenManga(item.item.manga.id)}
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">
-                    {item.item.manga.canonicalTitle}
-                  </span>
-                  <span className="block truncate text-sm text-muted-foreground">
-                    {latest === undefined ? 'No chapters yet' : `Latest: ${latest.title}`}
-                  </span>
-                </span>
-                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {item.unreadCount > 0 ? (
-                    <>
-                      <Badge as="span">{item.unreadCount} new</Badge>{' '}
-                    </>
-                  ) : null}
-                  {item.lastReadChapter !== undefined ? (
-                    <span>Read: {item.lastReadChapter.title}</span>
-                  ) : (
-                    <span>Not started</span>
-                  )}
-                  {updatedAt !== undefined ? (
-                    <time dateTime={updatedAt}>{formatDate(updatedAt)}</time>
-                  ) : null}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <SectionHeader
+        title="Recently updated"
+        id={headingId}
+        action={
+          <RailControls
+            controller={controller}
+            previousLabel="Previous recently updated title"
+            nextLabel="Next recently updated title"
+          />
+        }
+      />
+      <Rail labelledBy={headingId} size="cover-md" controller={controller}>
+        {items.map((item) => (
+          <RailItem key={item.item.entry.id}>
+            <CachedMangaCard
+              manga={item.item.manga}
+              variant="rail"
+              showOverflow={false}
+              libraryItem
+              {...(item.unreadCount > 0 ? { unreadCount: item.unreadCount } : {})}
+              onClick={() => onOpenManga(item.item.manga.id)}
+            />
+          </RailItem>
+        ))}
+      </Rail>
     </section>
   );
 }
@@ -186,12 +137,24 @@ export interface LibraryUpdatesControl {
   readonly onClearReport: () => void;
 }
 
+/** The latest unread chapter per entry, for the digest's "Read Ch. …" actions. */
+interface DigestChapterRef {
+  readonly chapterId: ChapterId;
+  readonly chapterTitle: string;
+}
+
 export interface LibraryUpdatePanelProps {
   readonly updates: LibraryUpdatesControl;
   /** The panel is static chrome and shows while the library loads; a check needs the database. */
   readonly disabled?: boolean;
   /** Registered provider names keyed by provider id, for the failure rows. */
   readonly providerLabels?: Readonly<Record<string, string>>;
+  /** Opens a digest title's page from its row. */
+  readonly onOpenManga?: ((mangaId: MangaId) => void) | undefined;
+  /** Resumes a digest title's latest chapter from its row action. */
+  readonly onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
+  /** Latest unread chapter per entry, keyed by library entry id. */
+  readonly digestChapters?: ReadonlyMap<LibraryEntryId, DigestChapterRef> | undefined;
 }
 
 /** A failure row names the provider it asked, never its raw id. */
@@ -246,59 +209,119 @@ function summarize(report: LibraryUpdateReport | undefined, running: boolean): s
   return `${report.status === 'cancelled' ? 'Cancelled · ' : ''}${parts.join(' · ')}`;
 }
 
-/** User-triggered library update check: progress, cancel and the failure report. */
-export function LibraryUpdatePanel({
+/** "checked 2 hours ago" from the report's finish time; absent on a running or dateless report. */
+function checkedLabel(
+  report: LibraryUpdateReport | undefined,
+  running: boolean,
+): string | undefined {
+  if (running || report?.finishedAt === undefined) return undefined;
+  const finished = new Date(report.finishedAt);
+  if (Number.isNaN(finished.getTime())) return undefined;
+  const diffMinutes = Math.round((finished.getTime() - Date.now()) / 60_000);
+  const relative = formatters().relative;
+  const formatted =
+    diffMinutes <= -1440
+      ? relative.format(Math.round(diffMinutes / 1440), 'day')
+      : diffMinutes <= -60
+        ? relative.format(Math.round(diffMinutes / 60), 'hour')
+        : relative.format(diffMinutes, 'minute');
+  return `Checked ${formatted}`;
+}
+
+/** Below the `sm` breakpoint the digest collapses to one line; Tailwind's `sm` is 640px. */
+const PHONE_QUERY = '(max-width: 639.98px)';
+
+function usePhonePresentation(): boolean {
+  const subscribe = useCallback((onChange: () => void) => {
+    if (typeof window.matchMedia !== 'function') return () => {};
+    const query = window.matchMedia(PHONE_QUERY);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  const read = useCallback(
+    () =>
+      typeof window.matchMedia === 'function' ? window.matchMedia(PHONE_QUERY).matches : false,
+    [],
+  );
+  return useSyncExternalStore(subscribe, read, () => false);
+}
+
+interface DigestBodyProps {
+  readonly updates: LibraryUpdatesControl;
+  readonly disabled: boolean;
+  readonly providerLabels: Readonly<Record<string, string>> | undefined;
+  readonly onOpenManga: ((mangaId: MangaId) => void) | undefined;
+  readonly onOpenChapter: ((chapterId: ChapterId) => void) | undefined;
+  readonly digestChapters: ReadonlyMap<LibraryEntryId, DigestChapterRef> | undefined;
+}
+
+/** The digest itself: status line, new-chapter titles, failures and the check actions. */
+function DigestBody({
   updates,
-  disabled = false,
+  disabled,
   providerLabels,
-}: LibraryUpdatePanelProps) {
+  onOpenManga,
+  onOpenChapter,
+  digestChapters,
+}: DigestBodyProps) {
   const { report, status, onCheck, onCancel, onRetry, onClearReport } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
   const failed = problems.filter((item) => item.status === 'failed');
+  const fresh = (report?.items ?? []).filter((item) => item.newChapterCount > 0);
+  const checked = checkedLabel(report, running);
 
   return (
-    <ListRow
-      as="section"
-      aria-label="Library updates"
-      tone="outline"
-      padding="md"
-      className="flex flex-col gap-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="type-heading">Updates</h2>
-          <output aria-live="polite" className="block text-sm text-muted-foreground">
-            {summarize(report, running)}
-          </output>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {running ? (
-            <Button type="button" size="sm" variant="outline" onClick={onCancel}>
-              Cancel updates
-            </Button>
-          ) : null}
-          {!running && failed.length > 0 ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onRetry(failed.map((item) => item.entryId))}
-            >
-              Retry failed
-            </Button>
-          ) : null}
-          {!running && report !== undefined ? (
-            <Button type="button" size="sm" variant="ghost" onClick={onClearReport}>
-              Clear report
-            </Button>
-          ) : null}
-          <Button type="button" size="sm" onClick={onCheck} disabled={running || disabled}>
-            <RefreshCw aria-hidden className="size-4" />
-            Check for updates
-          </Button>
-        </div>
+    <>
+      <div className="flex flex-col gap-1">
+        <output aria-live="polite" className="block text-sm text-muted-foreground">
+          {summarize(report, running)}
+          {checked === undefined ? null : ` · ${checked}`}
+        </output>
       </div>
+
+      {fresh.length > 0 ? (
+        <ul aria-label="New chapters" className="flex flex-col divide-y divide-border">
+          {fresh.map((item) => {
+            const chapter = digestChapters?.get(item.entryId);
+            return (
+              <li key={item.entryId} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  {onOpenManga === undefined ? (
+                    <p className="truncate type-label">{item.title}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="w-full truncate text-left type-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      onClick={() => onOpenManga(item.mangaId)}
+                    >
+                      {item.title}
+                    </button>
+                  )}
+                  <p className="truncate type-meta text-muted-foreground">
+                    {chapter?.chapterTitle ??
+                      (item.newChapterCount === 1
+                        ? '1 new chapter'
+                        : `${item.newChapterCount} new chapters`)}
+                  </p>
+                </div>
+                <Badge as="span">{item.newChapterCount} new</Badge>
+                {chapter !== undefined && onOpenChapter !== undefined ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`Read ${chapter.chapterTitle} of ${item.title}`}
+                    onClick={() => onOpenChapter(chapter.chapterId)}
+                  >
+                    Read {chapter.chapterTitle}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
 
       {problems.length > 0 ? (
         <ul aria-label="Update failures" className="flex flex-col gap-2">
@@ -333,6 +356,108 @@ export function LibraryUpdatePanel({
           ))}
         </ul>
       ) : null}
-    </ListRow>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {running ? (
+          <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+            Cancel updates
+          </Button>
+        ) : null}
+        {!running && failed.length > 0 ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onRetry(failed.map((item) => item.entryId))}
+          >
+            Retry failed
+          </Button>
+        ) : null}
+        {!running && report !== undefined ? (
+          <Button type="button" size="sm" variant="ghost" onClick={onClearReport}>
+            Clear report
+          </Button>
+        ) : null}
+        <Button type="button" size="sm" onClick={onCheck} disabled={running || disabled}>
+          <RefreshCw aria-hidden className="size-4" />
+          Check for updates
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The update digest (proposal §3.5): one card on tablet and up; on a phone a single line
+ * ("3 new chapters · checked 2h ago · Review") that opens the same digest in a sheet, so the
+ * collection's first cover row stays in the first viewport.
+ */
+export function LibraryUpdatePanel({
+  updates,
+  disabled = false,
+  providerLabels,
+  onOpenManga,
+  onOpenChapter,
+  digestChapters,
+}: LibraryUpdatePanelProps) {
+  const [reviewOpen, setReviewOpen] = useStateReducer(
+    (_open: boolean, next: boolean) => next,
+    false,
+  );
+  const phone = usePhonePresentation();
+  const { report, status } = updates;
+  const running = status === 'running';
+  const checked = checkedLabel(report, running);
+  const body = (
+    <DigestBody
+      updates={updates}
+      disabled={disabled}
+      providerLabels={providerLabels}
+      onOpenManga={onOpenManga}
+      onOpenChapter={onOpenChapter}
+      digestChapters={digestChapters}
+    />
+  );
+
+  if (!phone) {
+    return (
+      <Card>
+        <section aria-label="Library updates" className="flex flex-col gap-4 p-4">
+          <h2 className="type-heading">Updates</h2>
+          {body}
+        </section>
+      </Card>
+    );
+  }
+
+  return (
+    <section aria-label="Library updates">
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 rounded-control px-1 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        onClick={() => setReviewOpen(true)}
+      >
+        <span className="min-w-0 flex-1 truncate type-meta text-muted-foreground">
+          {summarize(report, running)}
+          {checked === undefined ? null : ` · ${checked}`}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 type-label">
+          Review
+          <ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" />
+        </span>
+      </button>
+      <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
+        <SheetContent side="bottom">
+          <SheetHeader>
+            <SheetTitle>Updates</SheetTitle>
+            <SheetDescription>
+              {summarize(report, running)}
+              {checked === undefined ? null : ` · ${checked}`}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">{body}</div>
+        </SheetContent>
+      </Sheet>
+    </section>
   );
 }

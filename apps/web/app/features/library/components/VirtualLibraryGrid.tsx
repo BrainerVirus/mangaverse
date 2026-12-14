@@ -1,7 +1,7 @@
-import { memo, useId, useMemo, useRef } from 'react';
-import { BROWSE_GRID_CLASSES, Checkbox } from '@app/design-system';
+import { memo, useCallback, useId, useMemo, useRef } from 'react';
+import { BROWSE_GRID_CLASSES, Checkbox, cn, useRovingGrid } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import type {
   LibraryEntry,
@@ -26,6 +26,23 @@ import { useLayoutStore } from '@/stores/useLayoutStore.js';
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
 
+/**
+ * Keeps the roving active row mounted while it scrolls out of the window, so the grid never
+ * loses its one tab stop (`useRovingGrid` contract). The active row is tracked in a ref the
+ * roving change callback writes, because the virtualizer is created before the hook.
+ */
+function keepActiveRowMounted(
+  range: { readonly startIndex: number; readonly endIndex: number; readonly count: number },
+  activeRow: number,
+): number[] {
+  const rows: number[] = [];
+  for (let index = range.startIndex; index <= range.endIndex; index += 1) rows.push(index);
+  if (range.count > 0 && activeRow >= 0 && activeRow < range.count && !rows.includes(activeRow)) {
+    rows.push(activeRow);
+  }
+  return rows.sort((a, b) => a - b);
+}
+
 export interface VirtualLibraryGridProps {
   items: readonly LibraryItem[];
   layout: LibraryLayoutMode;
@@ -35,6 +52,8 @@ export interface VirtualLibraryGridProps {
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<LibraryEntryId>;
   onToggleSelected?: (entryId: LibraryEntryId) => void;
+  /** Shift+Click on a card enters selection mode with that card selected. */
+  onEnterSelectionMode?: (entryId: LibraryEntryId) => void;
   /** Registered provider names keyed by provider id; omitted labels print nothing. */
   sourceLabels?: Readonly<Record<string, string>>;
 }
@@ -43,12 +62,17 @@ interface LibraryCardProps {
   entry: LibraryEntry;
   manga: MangaIdentity;
   variant: LibraryLayoutMode;
+  index: number;
+  tabIndex: 0 | -1;
   selectionMode: boolean;
   selected: boolean;
   sourceLabel: string | undefined;
   onOpenManga: (mangaId: MangaId) => void;
   onCardAction: ((manga: MangaIdentity, action: string) => void) | undefined;
   onToggleSelected: ((entryId: LibraryEntryId) => void) | undefined;
+  onRovingFocus: (index: number) => void;
+  onRovingKeyDown: (index: number, event: React.KeyboardEvent<HTMLElement>) => void;
+  onEnterSelectionMode: ((entryId: LibraryEntryId) => void) | undefined;
 }
 
 /** Cards read the entry's display fields; the entry id only keys the list. */
@@ -56,18 +80,29 @@ const LibraryCard = memo(function LibraryCard({
   entry,
   manga,
   variant,
+  index,
+  tabIndex,
   selectionMode,
   selected,
   sourceLabel,
   onOpenManga,
   onCardAction,
   onToggleSelected,
+  onRovingFocus,
+  onRovingKeyDown,
+  onEnterSelectionMode,
 }: LibraryCardProps) {
   const entryId = entry.id;
   const toggle = () => onToggleSelected?.(entryId);
   const checkboxId = useId();
   return (
-    <div data-library-card className="relative">
+    <div
+      data-library-card
+      className={cn(
+        'relative',
+        selected && 'rounded-box ring-2 ring-primary ring-offset-2 ring-offset-background',
+      )}
+    >
       {selectionMode ? (
         <label
           htmlFor={checkboxId}
@@ -84,6 +119,12 @@ const LibraryCard = memo(function LibraryCard({
       <CachedMangaCard
         manga={manga}
         variant={variant}
+        pressButtonProps={{
+          tabIndex,
+          'data-roving-index': index,
+          onFocus: () => onRovingFocus(index),
+          onKeyDown: (event) => onRovingKeyDown(index, event),
+        }}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
         statusLabel={libraryStatusLabel(entry.status)}
         {...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent })}
@@ -93,6 +134,9 @@ const LibraryCard = memo(function LibraryCard({
         // checkbox; in selection mode the checkbox owns it.
         {...(selectionMode ? {} : { unreadCount: entry.unreadCount })}
         onClick={selectionMode ? toggle : () => onOpenManga(manga.id)}
+        {...(selectionMode || onEnterSelectionMode === undefined
+          ? {}
+          : { onShiftClick: () => onEnterSelectionMode(entryId) })}
         {...(onCardAction === undefined
           ? {}
           : { onAction: (action: string) => onCardAction(manga, action) })}
@@ -109,6 +153,7 @@ export function VirtualLibraryGrid({
   selectionMode = false,
   selectedIds,
   onToggleSelected,
+  onEnterSelectionMode,
   sourceLabels,
 }: VirtualLibraryGridProps) {
   const containerRef = useRef<HTMLElement>(null);
@@ -127,6 +172,10 @@ export function VirtualLibraryGrid({
     () => estimateRowHeight(layout, containerWidth, columnCount, rowGap),
     [layout, containerWidth, columnCount, rowGap],
   );
+  const activeRowRef = useRef(0);
+  // The roving callbacks read the virtualizer through a ref set by the section's ref
+  // callback, so they stay stable (and memoised cards stay memoised) across renders.
+  const virtualizerRef = useRef<Virtualizer<HTMLElement, Element> | null>(null);
 
   // oxlint-disable-next-line react/incompatible-library, react-hooks-js/incompatible-library -- TanStack Virtual returns imperative measure/getVirtualItems closures; skipping compiler memoization of this grid is the intended, documented behaviour (ruling recorded)
   const virtualizer = useVirtualizer({
@@ -136,12 +185,81 @@ export function VirtualLibraryGrid({
     gap: rowGap,
     overscan: 3,
     scrollMargin,
+    rangeExtractor: (range) => keepActiveRowMounted(range, activeRowRef.current),
     enabled: rowCount > 0 && scrollParent !== null && containerWidth > 0,
   });
+
+  // One tab stop for the whole grid: arrows move by column, Home/End stay in the row,
+  // PageUp/PageDown move by the rows the scroller shows. The virtualizer scrolls the
+  // target row in before focus lands (mounted via `rangeExtractor` above). The callbacks
+  // stay stable across renders so unchanged cards keep their memo.
+  const pageRows = useCallback(() => {
+    const visibleHeight = scrollParent?.clientHeight ?? 0;
+    const rowHeight = estimateRowSize + rowGap;
+    return visibleHeight > 0 && rowHeight > 0
+      ? Math.max(1, Math.floor(visibleHeight / rowHeight))
+      : 1;
+  }, [scrollParent, estimateRowSize, rowGap]);
+  const scrollToRovingIndex = useCallback(
+    (index: number) => {
+      virtualizerRef.current?.scrollToIndex(Math.floor(index / columnCount));
+    },
+    [columnCount],
+  );
+  const handleActiveIndexChange = useCallback(
+    (index: number) => {
+      activeRowRef.current = Math.floor(index / columnCount);
+    },
+    [columnCount],
+  );
+  const roving = useRovingGrid({
+    containerRef,
+    count: items.length,
+    columns: columnCount,
+    pageRows,
+    scrollToIndex: scrollToRovingIndex,
+    onActiveIndexChange: handleActiveIndexChange,
+  });
+  const { getItemProps } = roving;
+  const handleRovingFocus = useCallback(
+    (index: number) => {
+      getItemProps(index).onFocus();
+    },
+    [getItemProps],
+  );
+  const handleRovingKeyDown = useCallback(
+    (index: number, event: React.KeyboardEvent<HTMLElement>) => {
+      getItemProps(index).onKeyDown(event);
+    },
+    [getItemProps],
+  );
 
   const isVirtualized = scrollParent !== null && containerWidth > 0;
   const fallbackItems = isMeasured ? items : items.slice(0, FALLBACK_CARD_LIMIT);
   const revealRef = useGridStaggerReveal(itemsKey, items.length > 0);
+
+  const renderCard = (item: LibraryItem, index: number) => {
+    const { entry, manga } = item;
+    return (
+      <LibraryCard
+        key={entry.id}
+        entry={entry}
+        manga={manga}
+        variant={layout}
+        index={index}
+        tabIndex={index === roving.activeIndex ? 0 : -1}
+        selectionMode={selectionMode}
+        selected={selectedIds?.has(entry.id) ?? false}
+        sourceLabel={librarySourceLabel(manga, sourceLabels)}
+        onOpenManga={onOpenManga}
+        onCardAction={onCardAction}
+        onToggleSelected={onToggleSelected}
+        onRovingFocus={handleRovingFocus}
+        onRovingKeyDown={handleRovingKeyDown}
+        onEnterSelectionMode={onEnterSelectionMode}
+      />
+    );
+  };
 
   // Both branches sit in the same `@container` wrapper: the fallback's columns read the content
   // column like the virtualized rows (`getColumnCount`), not the viewport.
@@ -152,6 +270,7 @@ export function VirtualLibraryGrid({
           ref={(node) => {
             containerRef.current = node;
             revealRef.current = node;
+            virtualizerRef.current = virtualizer;
           }}
           aria-label="Library titles"
           className={
@@ -162,20 +281,7 @@ export function VirtualLibraryGrid({
                 : 'grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3'
           }
         >
-          {fallbackItems.map(({ entry, manga }) => (
-            <LibraryCard
-              key={entry.id}
-              entry={entry}
-              manga={manga}
-              variant={layout}
-              selectionMode={selectionMode}
-              selected={selectedIds?.has(entry.id) ?? false}
-              sourceLabel={librarySourceLabel(manga, sourceLabels)}
-              onOpenManga={onOpenManga}
-              onCardAction={onCardAction}
-              onToggleSelected={onToggleSelected}
-            />
-          ))}
+          {fallbackItems.map((item, index) => renderCard(item, index))}
         </section>
       </div>
     );
@@ -187,6 +293,7 @@ export function VirtualLibraryGrid({
         ref={(node) => {
           containerRef.current = node;
           revealRef.current = node;
+          virtualizerRef.current = virtualizer;
         }}
         aria-label="Library titles"
       >
@@ -217,20 +324,7 @@ export function VirtualLibraryGrid({
                   gap: `${rowGap}px`,
                 }}
               >
-                {rowItems.map(({ entry, manga }) => (
-                  <LibraryCard
-                    key={entry.id}
-                    entry={entry}
-                    manga={manga}
-                    variant={layout}
-                    selectionMode={selectionMode}
-                    selected={selectedIds?.has(entry.id) ?? false}
-                    sourceLabel={librarySourceLabel(manga, sourceLabels)}
-                    onOpenManga={onOpenManga}
-                    onCardAction={onCardAction}
-                    onToggleSelected={onToggleSelected}
-                  />
-                ))}
+                {rowItems.map((item, offset) => renderCard(item, startIndex + offset))}
               </div>
             );
           })}

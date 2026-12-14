@@ -1,7 +1,11 @@
 import { compareCategories } from '@/i18n/formatters';
 import { useId, useState } from 'react';
 import {
-  Badge,
+  ActionBar,
+  ActionBarButton,
+  ActionBarCount,
+  ActionBarGroup,
+  ActionMenu,
   Button,
   Checkbox,
   type CheckedState,
@@ -13,14 +17,21 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  ListRow,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@app/design-system';
-import { ArrowRightLeft, CheckSquare, Heart, HeartOff, ListChecks, Tags } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  CheckSquare,
+  Heart,
+  HeartOff,
+  ListChecks,
+  MoreHorizontal,
+  Tags,
+} from 'lucide-react';
 import type { CategoryId, LibraryCategory, LibraryEntryId, LibraryStatus } from '@app/shared';
 
 import type { LibraryOrganizationAction } from '../types.js';
@@ -48,7 +59,7 @@ export interface BulkEditBarProps {
   onMigrateSelected?: () => void;
 }
 
-/** The bar's resting state; the library's loading placeholder shows the same button, disabled. */
+/** The resting entry to bulk mode; the page header carries it while titles are loaded. */
 export function SelectTitlesButton({
   onClick,
   disabled,
@@ -57,15 +68,18 @@ export function SelectTitlesButton({
   readonly disabled: boolean;
 }) {
   return (
-    <div className="flex justify-end">
-      <Button type="button" variant="outline" size="sm" onClick={onClick} disabled={disabled}>
-        <CheckSquare aria-hidden className="size-4" />
-        Select titles
-      </Button>
-    </div>
+    <Button type="button" variant="outline" size="sm" onClick={onClick} disabled={disabled}>
+      <CheckSquare aria-hidden className="size-4" />
+      Select titles
+    </Button>
   );
 }
 
+/**
+ * Selection mode (proposal §3.5): a compact header row above the grid ("Select all loaded"
+ * plus "Done") and the floating ActionBar above the bottom navigation. Migration lives in
+ * the bar's More menu, out of the old Advanced disclosure.
+ */
 export function BulkEditBar({
   selectionMode,
   selectedEntryIds,
@@ -122,141 +136,139 @@ export function BulkEditBar({
     }
   }
 
-  if (!selectionMode) {
-    return <SelectTitlesButton onClick={onToggleSelectionMode} disabled={visibleCount === 0} />;
-  }
+  const nothingSelected = selectedCount === 0;
 
   return (
-    <ListRow
-      as="section"
-      aria-label="Bulk edit"
-      tone="accent"
-      padding="md"
-      className="flex flex-col gap-4"
-    >
-      {/* The selection state reads first; the actions it unlocks wrap underneath. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <label
-          htmlFor={selectAllId}
-          className="flex min-h-11 items-center gap-2 text-sm font-medium"
-        >
-          <Checkbox
-            id={selectAllId}
-            aria-label={`Select all loaded titles (${loadedCount} of ${visibleCount} matching)`}
-            checked={selectAllState}
-            onCheckedChange={onSelectAllLoaded}
-          />
-          Select all loaded
-        </label>
-        <Badge variant="secondary">{selectedCount} selected</Badge>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={selectedCount === 0}
-          onClick={() =>
-            void run({
-              type: 'set_entries_favorite',
-              entryIds: selectedEntryIds,
-              favorite: true,
-            })
-          }
-        >
-          <Heart aria-hidden className="size-4" />
-          Favorite selected
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={selectedCount === 0}
-          onClick={() =>
-            void run({
-              type: 'set_entries_favorite',
-              entryIds: selectedEntryIds,
-              favorite: false,
-            })
-          }
-        >
-          <HeartOff aria-hidden className="size-4" />
-          Unfavorite selected
-        </Button>
-
-        <Select
-          value={null}
-          disabled={selectedCount === 0}
-          onValueChange={(value) => {
-            if (selectedCount === 0) return;
-            const status = STATUS_OPTIONS.find((option) => option.value === value);
-            if (status === undefined) return;
-            void run({
-              type: 'set_entries_status',
-              entryIds: selectedEntryIds,
-              status: status.value,
-            });
-          }}
-        >
-          <SelectTrigger className="w-40" aria-label="Set status for selected">
-            <SelectValue placeholder="Set status…" />
-          </SelectTrigger>
-          <SelectContent>
-            {STATUS_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label="Bulk categories"
-          disabled={selectedCount === 0 || categories.length === 0}
-          onClick={() => setCategoryDialogOpen(true)}
-        >
-          <Tags aria-hidden className="size-4" />
-          Categories
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={selectedCount === 0}
-          onClick={onClearSelection}
-        >
-          Clear selection
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onToggleSelectionMode}>
-          <ListChecks aria-hidden className="size-4" />
-          Done selecting
-        </Button>
-      </div>
-
-      {onMigrateSelected !== undefined ? (
-        <details>
-          <summary className="w-fit cursor-pointer rounded-control text-sm font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-            Advanced
-          </summary>
-          <div className="mt-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={selectedCount === 0}
-              onClick={onMigrateSelected}
-            >
-              <ArrowRightLeft aria-hidden className="size-4" />
-              Migrate selected
-            </Button>
-          </div>
-        </details>
+    <>
+      {selectionMode ? (
+        <section aria-label="Bulk edit" className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor={selectAllId}
+            className="flex min-h-11 items-center gap-2 text-sm font-medium"
+          >
+            <Checkbox
+              id={selectAllId}
+              aria-label={`Select all loaded titles (${loadedCount} of ${visibleCount} matching)`}
+              checked={selectAllState}
+              onCheckedChange={onSelectAllLoaded}
+            />
+            Select all loaded
+          </label>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={nothingSelected}
+            onClick={onClearSelection}
+          >
+            Clear selection
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={onToggleSelectionMode}>
+            <ListChecks aria-hidden className="size-4" />
+            Done selecting
+          </Button>
+        </section>
       ) : null}
+
+      <ActionBar label="Selection actions" open={selectionMode}>
+        <ActionBarCount>{`${selectedCount} selected`}</ActionBarCount>
+        <ActionBarGroup label="Bulk actions">
+          <ActionBarButton
+            aria-label="Favorite selected"
+            disabled={nothingSelected}
+            onClick={() =>
+              void run({
+                type: 'set_entries_favorite',
+                entryIds: selectedEntryIds,
+                favorite: true,
+              })
+            }
+          >
+            <Heart aria-hidden className="size-4" />
+            <span className="max-sm:sr-only">Favorite</span>
+          </ActionBarButton>
+
+          <Select
+            value={null}
+            disabled={nothingSelected}
+            onValueChange={(value) => {
+              if (nothingSelected) return;
+              const status = STATUS_OPTIONS.find((option) => option.value === value);
+              if (status === undefined) return;
+              void run({
+                type: 'set_entries_status',
+                entryIds: selectedEntryIds,
+                status: status.value,
+              });
+            }}
+          >
+            <SelectTrigger className="w-28 sm:w-36" aria-label="Set status for selected">
+              <SelectValue placeholder="Set status…" />
+            </SelectTrigger>
+            <SelectContent>
+              {STATUS_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <ActionBarButton
+            aria-label="Bulk categories"
+            disabled={nothingSelected || categories.length === 0}
+            onClick={() => setCategoryDialogOpen(true)}
+          >
+            <Tags aria-hidden className="size-4" />
+            <span className="max-sm:sr-only">Categories</span>
+          </ActionBarButton>
+
+          {/*
+            The menu popover, not the sheet: the sheet's thick glass cannot nest inside the
+            floating ActionBar's regular glass (DESIGN.md §2.5, GlassSurface refuses it), so a
+            phone would get no actions at all. A menu is the allowed layer and its items keep
+            44px coarse targets.
+          */}
+          <ActionMenu
+            presentation="menu"
+            label={`Actions for ${selectedCount} selected ${selectedCount === 1 ? 'title' : 'titles'}`}
+            description="More bulk actions for the selected titles."
+            items={[
+              {
+                value: 'unfavorite',
+                label: 'Unfavorite selected',
+                icon: <HeartOff aria-hidden className="size-4" />,
+              },
+              ...(onMigrateSelected === undefined
+                ? []
+                : [
+                    {
+                      value: 'migrate',
+                      label: 'Migrate selected',
+                      icon: <ArrowRightLeft aria-hidden className="size-4" />,
+                    },
+                  ]),
+            ]}
+            onAction={(value) => {
+              if (value === 'unfavorite') {
+                void run({
+                  type: 'set_entries_favorite',
+                  entryIds: selectedEntryIds,
+                  favorite: false,
+                });
+              } else if (value === 'migrate') {
+                onMigrateSelected?.();
+              }
+            }}
+            trigger={
+              <Button type="button" variant="ghost" aria-label="More selection actions">
+                <MoreHorizontal aria-hidden className="size-4" />
+                <span className="max-sm:sr-only">More</span>
+              </Button>
+            }
+          />
+        </ActionBarGroup>
+      </ActionBar>
 
       <Dialog open={categoryDialogOpen} onOpenChange={closeCategoryDialog} presentation="auto">
         <DialogContent size="md">
@@ -288,7 +300,7 @@ export function BulkEditBar({
                     <label
                       key={category.id}
                       htmlFor={`${categoryIdPrefix}-${category.id}`}
-                      className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-muted/50"
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-sm hover:bg-muted/50"
                     >
                       <Checkbox
                         id={`${categoryIdPrefix}-${category.id}`}
@@ -340,6 +352,6 @@ export function BulkEditBar({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </ListRow>
+    </>
   );
 }

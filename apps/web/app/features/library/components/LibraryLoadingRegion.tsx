@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, CardContent, LoadingState, Skeleton } from '@app/design-system';
 import type { LibraryLayoutMode } from '@app/shared';
-import { SelectTitlesButton } from './BulkEditBar.js';
 import { LibraryUpdatePanel, ShelfHeading, type LibraryUpdatesControl } from './LibrarySections.js';
 
 /** A line of text as a bar: the box is the line's own height, the bar sits inside it. */
@@ -22,7 +21,7 @@ function TextLine({
 /** One "Continue reading" card: the cover thumbnail beside three lines, in the card's own box. */
 function ContinueReadingCardSkeleton({ className }: { readonly className?: string }) {
   return (
-    <li className={className}>
+    <li className={className === undefined ? 'w-70 shrink-0' : `${className} w-70 shrink-0`}>
       <Card>
         <CardContent className="flex items-center gap-3 p-3">
           <Skeleton className="h-20 w-14 shrink-0" />
@@ -46,29 +45,32 @@ function ContinueReadingCardSkeleton({ className }: { readonly className?: strin
 /** The shelves' headings are static; only the rows under them wait for the database. */
 function OverviewSkeleton() {
   return (
-    <>
-      <section aria-label="Continue reading" className="flex flex-col gap-3">
-        <ShelfHeading>Continue reading</ShelfHeading>
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <ContinueReadingCardSkeleton />
-          <ContinueReadingCardSkeleton className="hidden md:block" />
-          <ContinueReadingCardSkeleton className="hidden xl:block" />
-        </ul>
-      </section>
-      <section aria-label="Recently updated" className="flex flex-col gap-3">
-        <ShelfHeading>Recently updated</ShelfHeading>
-        <Card>
-          <CardContent className="px-4 py-3">
-            <TextLine height="h-6">
-              <Skeleton className="h-3 w-48" />
-            </TextLine>
+    <section aria-label="Up next" className="flex flex-col gap-3">
+      <ShelfHeading>Up next</ShelfHeading>
+      <ul className="flex gap-3 overflow-hidden">
+        <ContinueReadingCardSkeleton />
+        <ContinueReadingCardSkeleton className="hidden sm:block" />
+        <ContinueReadingCardSkeleton className="hidden md:block" />
+      </ul>
+    </section>
+  );
+}
+
+function RecentlyUpdatedSkeleton() {
+  return (
+    <section aria-label="Recently updated" className="flex flex-col gap-3">
+      <ShelfHeading>Recently updated</ShelfHeading>
+      <ul className="flex gap-3 overflow-hidden">
+        {[0, 1, 2].map((index) => (
+          <li key={index} className="w-37 shrink-0">
+            <Skeleton className="h-49 w-full" />
             <TextLine height="h-5">
-              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-3 w-24" />
             </TextLine>
-          </CardContent>
-        </Card>
-      </section>
-    </>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -126,16 +128,16 @@ export interface LibraryLoadingRegionProps {
 
 /**
  * Everything under the toolbar while the library's rows load, in the order and at the sizes the
- * loaded page uses. Static chrome (the update panel, the "Select titles" button, the shelf
- * headings) is the real thing, disabled where it needs the database; only the rows are
+ * loaded page uses. Static chrome (the update panel and the shelf headings) is the real
+ * thing, disabled where it needs the database; only the rows are
  * placeholders. The grid placeholder follows the loaded grid's columns and card ratio.
  */
 export function LibraryLoadingRegion({ layout, updates }: LibraryLoadingRegionProps) {
   return (
     <div aria-busy="true" data-library-loading className="flex flex-col gap-6">
-      {updates === undefined ? null : <LibraryUpdatePanel updates={updates} disabled />}
       <OverviewSkeleton />
-      <SelectTitlesButton disabled />
+      {updates === undefined ? null : <LibraryUpdatePanel updates={updates} disabled />}
+      <RecentlyUpdatedSkeleton />
       <TitlesSkeleton layout={layout} />
     </div>
   );

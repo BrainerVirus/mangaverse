@@ -98,16 +98,17 @@ async function readFirstChapter(page: Page, path: string): Promise<void> {
 }
 
 async function expectSortLabel(page: Page, label: string): Promise<void> {
-  await openLibraryFilters(page);
-  await expect(page.getByLabel('Sort library')).toContainText(label);
-  await closeLibraryFilters(page);
+  await page.getByRole('button', { name: 'Sort library' }).click();
+  await expect(page.getByRole('menuitemradio', { name: label })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('Escape');
 }
 
 async function selectSort(page: Page, label: string): Promise<void> {
-  await openLibraryFilters(page);
-  await page.getByLabel('Sort library').click();
-  await page.getByRole('option', { name: label }).click();
-  await closeLibraryFilters(page);
+  await page.getByRole('button', { name: 'Sort library' }).click();
+  await page.getByRole('menuitemradio', { name: label }).click();
 }
 
 async function expectCardTitles(page: Page, titles: readonly string[]): Promise<void> {
@@ -123,7 +124,7 @@ async function createCategory(page: Page, name: string, pin = true): Promise<voi
     await expect(page.getByRole('button', { name: `Unpin ${name}` })).toBeVisible();
   }
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('radio', { name, exact: true })).toBeVisible({ timeout: 20_000 });
 }
 
 async function assignCategoryToTitle(page: Page, name: string): Promise<void> {
@@ -154,7 +155,7 @@ test('Given a library title, When a category is created, assigned, filtered, sor
   await assignCategoryToTitle(page, 'Fantasy');
 
   // Category filter narrows the library to the assigned title.
-  await page.getByRole('button', { name: 'Fantasy', exact: true }).click();
+  await page.getByRole('radio', { name: 'Fantasy', exact: true }).click();
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
   await expect(page.getByText('1 title')).toBeVisible();
 
@@ -173,20 +174,24 @@ test('Given a library title, When a category is created, assigned, filtered, sor
   await page.getByRole('button', { name: 'Favorite selected', exact: true }).click();
   await page.getByLabel('Set status for selected').click();
   await page.getByRole('option', { name: 'Completed' }).click();
-  await expect(page.getByRole('button', { name: 'Unfavorite selected' })).toBeEnabled();
+  await page.getByRole('button', { name: 'More selection actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Unfavorite selected' })).toBeEnabled();
+  await page.keyboard.press('Escape');
   await waitForPingQuiet(page);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
 
   // Pinned category and filters survive with the stored data.
-  await expect(page.getByRole('button', { name: 'Fantasy', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Fantasy', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Fantasy', exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: 'Fantasy', exact: true }).click();
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
 
   await openLibraryFilters(page);
-  await page.getByLabel('Filter by status').click();
-  await page.getByRole('option', { name: 'Completed' }).click();
+  await page
+    .getByRole('dialog', { name: 'Filters' })
+    .getByRole('radio', { name: 'Completed' })
+    .click();
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await closeLibraryFilters(page);
   await expect(page.locator('[data-library-card]').first()).toBeVisible();
@@ -273,13 +278,13 @@ test('Given a phone viewport, When categories are organized, Then the toolbar wr
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   await assignCategoryToTitle(page, 'Mobile shelf');
-  await page.getByRole('button', { name: 'Mobile shelf', exact: true }).click();
+  await page.getByRole('radio', { name: 'Mobile shelf', exact: true }).click();
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
 
   await waitForPingQuiet(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Mobile shelf', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Mobile shelf', exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
