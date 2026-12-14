@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- recipe v2: a discriminated document format with per-operation GET request grants, declared one/repeated/full-feed language modes, paged chapter feeds with validated continuations and release dedupe, and bounded per-job and rolling provider request/byte budgets, while v1 recipes keep their exact results and digests
 - a devices list in sync settings where each sign-in can be revoked individually, taking effect everywhere that session is used
 - themed combobox with typeahead and removable chips, glass popovers, and arrow-key navigation for large cover grids
 - floating action bars for selections and sticky actions, sized dialogs with sticky footers, safer destructive confirmations, and bottom-drawer dialogs on phones

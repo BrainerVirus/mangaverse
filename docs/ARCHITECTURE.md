@@ -380,6 +380,8 @@ The worker's sole capability is a bounded, versioned RPC (`packages/extensions-s
 
 This worker is not a sandbox for downloaded JavaScript. It exists to keep untrusted recipe data and parsing off the UI thread while the transport remains the security boundary. A future code-provider sandbox is separate work (proposal §A.5 T5).
 
+The document is now discriminated by `schemaVersion`. A v1 document keeps its frozen path; a v2 document declares an explicit GET request plan per operation, a language mode (`none`, `one`, `repeated` or `full-feed` with a local chapter filter), and may page a chapter feed. Before I/O the host rebuilds the allowed path shape, query names and literal values, header names and language value count from the reviewed document; a request outside that plan fails as `extensions.recipe.grant.denied` without touching the transport. The engine consumes the resolved `ContentSelection`, never a raw language array, and appends repeated values with `URLSearchParams`. A v2 chapter feed follows page/offset/cursor pagination for at most 20 requests and 2,000 raw rows, deduplicates by release identity, and returns `{items, complete, next?, reason?}` with an opaque, validated continuation; a malformed or repeated cursor is a typed result, not an unbounded loop. The job budget is 20 requests and 8 MiB, plus a rolling per-provider request/byte window in the host; the watchdog, cancellation, staleness and redirect checks are unchanged. The canonical digest still hashes the document only, so a v1 review pin is untouched by result, RPC or v2 additions.
+
 ## Extension SDK Model
 
 Provider authors implement a typed provider contract and manifest. The SDK validates provider shape and supports contract tests.

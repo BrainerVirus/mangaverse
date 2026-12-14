@@ -321,6 +321,14 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 - Chapter lists filter by the effective choice, matching a base tag to its script/region variants (`pt` covers `pt-BR`, `pt-BR` covers only itself). A bookmarked chapter or download stays addressable after the choice changes.
 - Existing saved language lists are read as the `only` choice they meant, canonicalized and in order; the new field is the only one written afterwards.
 
+### Recipe v2 contract
+
+- Recipe documents are discriminated by `schemaVersion`: v1 keeps its frozen validation and results, while v2 adds explicit GET request plans, declared language modes and paged chapter feeds. Both are validated before any request and share one canonical document digest.
+- Each v2 operation declares its language mode. `none` sends no parameter; `one` sends exactly one resolved language and refuses `all` or a longer list; `repeated` sends bounded repeated query values (for `all`, the document's declared canonical languages); `full-feed` omits the parameter for a documented complete feed and filters mapped chapters locally by canonical language and alias.
+- The host checks the operation's method, path shape, query names/literal values, headers and language value count before I/O. A request outside the plan is a typed grant refusal and makes no network call. Capability declarations cannot widen transport policy beyond GET/https and declared hosts.
+- A v2 chapter feed follows page, offset or cursor pagination within 20 requests and 2,000 raw rows per pass, deduplicates by release identity across pages and returns `{items, complete, next?, reason?}`. Continuations are opaque, bounded and validated before any request; a repeated cursor stops with a typed reason; a partial transport failure keeps mapped rows with a retry continuation. An explicit cap never permanently disables a provider.
+- A job may make at most 20 requests and receive at most 8 MiB; the host also accounts a rolling per-provider request/byte window. The host watchdog, gate, cancellation, staleness and redirect checks still bound the work, and blocked/cancelled/stale jobs emit no writes.
+
 ### Library
 
 The library must support:
