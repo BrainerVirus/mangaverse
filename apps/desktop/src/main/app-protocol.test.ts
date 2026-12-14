@@ -17,6 +17,7 @@ beforeAll(async () => {
   canonicalRoot = realpathSync.native(root);
   await writeFile(join(root, 'index.html'), '<!doctype html><title>shell</title>');
   await writeFile(join(root, 'assets', 'index-abc.js'), 'export {};');
+  await writeFile(join(root, 'assets', 'engine-worker-abc.js'), 'export {};');
   await writeFile(join(root, 'assets', 'index-abc.css'), 'body{}');
   await writeFile(join(root, 'assets', 'sql-wasm.wasm'), new Uint8Array([0, 97, 115, 109]));
   await writeFile(join(root, 'assets', 'inter.woff2'), 'font');
@@ -135,6 +136,25 @@ describe('createAppProtocolHandler', () => {
     expect(response.headers.get('content-security-policy')).toBe(csp);
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(await response.text()).toContain('<title>shell</title>');
+  });
+
+  it('serves the recipe worker chunk with its worker CSP, not the page CSP', async () => {
+    const workerCsp = "default-src 'none'; connect-src 'none'";
+    const withWorker = createAppProtocolHandler({
+      root,
+      contentSecurityPolicy: csp,
+      workerContentSecurityPolicy: workerCsp,
+    });
+    const worker = await withWorker(new Request('app://app/assets/engine-worker-abc.js'));
+    expect(worker.status).toBe(200);
+    expect(worker.headers.get('content-security-policy')).toBe(workerCsp);
+
+    const page = await withWorker(new Request('app://app/assets/index-abc.js'));
+    expect(page.headers.get('content-security-policy')).toBe(csp);
+
+    // Without the option the worker chunk keeps the page policy.
+    const plain = await handler()(new Request('app://app/assets/engine-worker-abc.js'));
+    expect(plain.headers.get('content-security-policy')).toBe(csp);
   });
 
   it('keeps the CSP on refusals and serves no bytes', async () => {

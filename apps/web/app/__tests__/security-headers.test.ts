@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RECIPE_WORKER_CONTENT_SECURITY_POLICY,
   buildContentSecurityPolicy,
   buildSecurityHeaders,
   httpOrigin,
+  isRecipeWorkerPath,
   requestProtocol,
 } from '../../server/security-headers.js';
 
@@ -77,6 +79,16 @@ describe('web security headers (SEC-WEB-1)', () => {
       buildContentSecurityPolicy({ SUPABASE_URL: 'nope', GATEWAY_URL: '  ' }),
     ).get('connect-src');
     expect(connect).toBe("'self' https:");
+  });
+
+  it('denies ambient connections on the recipe worker response and names only its chunk', () => {
+    expect(RECIPE_WORKER_CONTENT_SECURITY_POLICY).toBe(
+      "default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'",
+    );
+    expect(isRecipeWorkerPath('/assets/engine-worker-DNkHJHNc.js')).toBe(true);
+    expect(isRecipeWorkerPath('/assets/worker-ZkekQ0EU.js')).toBe(false);
+    expect(isRecipeWorkerPath('/assets/index-abc.js')).toBe(false);
+    expect(isRecipeWorkerPath('/engine-worker-abc.js/extra')).toBe(false);
   });
 
   it('prefers a forwarded proto and falls back to the request URL scheme', () => {
