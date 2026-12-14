@@ -20,6 +20,7 @@ import {
 import { fetchThroughGateway } from './gateway.js';
 import {
   isStorageFullFailure,
+  platformGatewayRefused,
   platformInvalidUrl,
   platformIoFailed,
   platformPermissionDenied,
@@ -53,11 +54,22 @@ import { isSafeExternalUrl } from './url-protocol.js';
  * sees the last snapshot the app synced.
  */
 const providerDomainsByProvider = new Map<string, readonly string[]>();
-const BUNDLED_GATEWAY_PROVIDER = 'mangadex';
+/** Providers whose registration names a reviewed gateway identity (S14). */
+const gatewayByProvider = new Map<
+  string,
+  { readonly version?: string; readonly digest?: string }
+>();
 
-/** A gateway request's config with the session token it sends. */
-interface GatewayAccess {
+/** A gateway-eligible provider: the config plus its server-checked lookup keys. */
+interface GatewayTarget {
   readonly config: WebGatewayConfig;
+  readonly providerId: string;
+  readonly version?: string;
+  readonly digest?: string;
+}
+
+/** A gateway request's target with the session token it sends. */
+interface GatewayAccess extends GatewayTarget {
   readonly accessToken: string;
 }
 
@@ -95,13 +107,22 @@ type GatewayAttempt =
   | { readonly kind: 'expired' };
 
 async function gatewayAttempt(
-  config: WebGatewayConfig,
-  input: { readonly targetUrl: string; readonly accessToken: string; readonly init?: RequestInit },
+  access: GatewayAccess,
+  input: {
+    readonly targetUrl: string;
+    readonly accessToken: string;
+    readonly operation?: string;
+    readonly init?: RequestInit;
+  },
   fetchImpl: typeof fetch,
 ): Promise<GatewayAttempt> {
   const send = (accessToken: string) =>
-    fetchThroughGateway(config, {
+    fetchThroughGateway(access.config, {
       targetUrl: input.targetUrl,
+      providerId: access.providerId,
+      ...(access.version !== undefined ? { version: access.version } : {}),
+      ...(access.digest !== undefined ? { digest: access.digest } : {}),
+      ...(input.operation !== undefined ? { operation: input.operation } : {}),
       accessToken,
       fetchImpl,
       ...(input.init === undefined ? {} : { init: input.init }),
@@ -109,7 +130,7 @@ async function gatewayAttempt(
   const first = await send(input.accessToken);
   if (first.status !== 401) return { kind: 'response', response: first };
   if (first.body !== null) await first.body.cancel().catch(() => undefined);
-  const source = config.getAccessToken as GatewayTokenSource;
+  const source = access.config.getAccessToken as GatewayTokenSource;
   const replacement = await Promise.resolve()
     .then(() => source({ refusedToken: input.accessToken }))
     .catch(() => undefined);
@@ -159,16 +180,93 @@ function isProviderHostAllowed(providerId: string, url: string): boolean {
   return host !== undefined && providerDomainsAllowHost(domains, host);
 }
 
+function normalizeGatewayIdentity(
+  value: ProviderNetworkRegistration['gateway'],
+): { readonly version?: string; readonly digest?: string } | undefined {
+  if (value === undefined) return undefined;
+  const version =
+    typeof value.version === 'string' &&
+    value.version.trim().length > 0 &&
+    value.version.length <= 64
+      ? value.version.trim()
+      : undefined;
+  const digest =
+    typeof value.digest === 'string' && /^[a-f0-9]{64}$/.test(value.digest.toLowerCase())
+      ? value.digest.toLowerCase()
+      : undefined;
+  return {
+    ...(version !== undefined ? { version } : {}),
+    ...(digest !== undefined ? { digest } : {}),
+  };
+}
+
 function replaceProviderDomains(providers: readonly ProviderNetworkRegistration[]): void {
   const next = new Map<string, readonly string[]>();
+  const nextGateway = new Map<string, { readonly version?: string; readonly digest?: string }>();
   for (const registration of providers) {
     const providerId = normalizeProviderId(registration.providerId);
     next.set(providerId, normalizeProviderDomains(registration.domains));
+    const identity = normalizeGatewayIdentity(registration.gateway);
+    if (identity !== undefined) nextGateway.set(providerId, identity);
   }
   providerDomainsByProvider.clear();
+  gatewayByProvider.clear();
   for (const [providerId, domains] of next) {
     providerDomainsByProvider.set(providerId, domains);
   }
+  for (const [providerId, identity] of nextGateway) {
+    gatewayByProvider.set(providerId, identity);
+  }
+}
+
+const GATEWAY_REFUSAL_ERRORS = new Set<string>([
+  'plan_required',
+  'plan_not_found',
+  'plan_mismatch',
+  'plan_verification_failed',
+  'policy_unavailable',
+  'route_disabled',
+  'plan_denied',
+  'not_available',
+  'gateway_disabled',
+  'gateway_unavailable',
+  'limiter_unavailable',
+  'budget_reached',
+  'rate_limited',
+  'not_invited',
+]);
+
+function gatewayRefusalMessage(error: string): string {
+  if (error === 'rate_limited' || error === 'budget_reached') {
+    return 'The shared gateway is busy or at its limit. Try again later.';
+  }
+  if (
+    error === 'gateway_unavailable' ||
+    error === 'gateway_disabled' ||
+    error === 'limiter_unavailable' ||
+    error === 'policy_unavailable'
+  ) {
+    return 'The source gateway is unavailable. Try again later.';
+  }
+  if (error === 'not_invited') return 'This account is not active for the gateway.';
+  return "This source isn't available on web right now.";
+}
+
+async function gatewayRefusalFromResponse(
+  status: number,
+  bodyText: string,
+): Promise<AppError | undefined> {
+  if (status < 400) return undefined;
+  const parsed = await Promise.resolve()
+    .then(() => JSON.parse(bodyText) as unknown)
+    .catch(() => undefined);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+  const error = (parsed as { readonly error?: unknown }).error;
+  if (typeof error !== 'string' || !GATEWAY_REFUSAL_ERRORS.has(error)) return undefined;
+  return platformGatewayRefused(gatewayRefusalMessage(error), {
+    status,
+    gatewayError: error,
+  });
 }
 
 function deriveWebEnvironment(): WebPlatformEnvironment {
@@ -284,15 +382,18 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
    * approved for the web or no gateway is configured. Synchronous and free: the
    * token is only asked for once a gateway request is actually about to be made.
    */
-  const gatewayConfigFor = (providerId: string): WebGatewayConfig | undefined => {
+  const gatewayConfigFor = (providerId: string): GatewayTarget | undefined => {
     const config = env.gateway;
     if (config === undefined || config.url.trim().length === 0) return undefined;
-    if (
-      !providerDomainsByProvider.has(BUNDLED_GATEWAY_PROVIDER) ||
-      normalizeProviderId(providerId) !== BUNDLED_GATEWAY_PROVIDER
-    )
-      return undefined;
-    return config;
+    const normalized = normalizeProviderId(providerId);
+    const identity = gatewayByProvider.get(normalized);
+    if (identity === undefined) return undefined;
+    return {
+      config,
+      providerId: normalized,
+      ...(identity.version !== undefined ? { version: identity.version } : {}),
+      ...(identity.digest !== undefined ? { digest: identity.digest } : {}),
+    };
   };
 
   /**
@@ -301,14 +402,14 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
    * server-side; this only avoids a doomed request.
    */
   const gatewayAccess = async (
-    config: WebGatewayConfig | undefined,
+    target: GatewayTarget | undefined,
   ): Promise<GatewayAccess | undefined> => {
-    if (config === undefined) return undefined;
+    if (target === undefined) return undefined;
     const accessToken = await Promise.resolve()
-      .then(() => config.getAccessToken())
+      .then(() => target.config.getAccessToken())
       .catch(() => undefined);
     if (accessToken === undefined || accessToken.length === 0) return undefined;
-    return { config, accessToken };
+    return { ...target, accessToken };
   };
 
   const sharedFetch =
@@ -321,10 +422,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 30_000);
     return gatewayAttempt(
-      access.config,
+      access,
       {
         targetUrl: input.url,
         accessToken: access.accessToken,
+        ...(input.operation !== undefined ? { operation: input.operation } : {}),
         init: { signal: controller.signal },
       },
       sharedFetch,
@@ -333,6 +435,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         if (attempt.kind === 'expired') return err(gatewaySessionExpired());
         const response = attempt.response;
         const bodyText = await response.text();
+        const refusal = await gatewayRefusalFromResponse(response.status, bodyText);
+        if (refusal !== undefined) return err(refusal);
         const headers: Record<string, string> = {};
         response.headers.forEach((value, name) => {
           headers[name.toLowerCase()] = value;
@@ -354,28 +458,33 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   function fetchBytesThroughGateway(
     url: string,
     access: GatewayAccess,
-  ): Promise<PlatformNetworkFetchResult | undefined> {
+  ): Promise<AppResult<PlatformNetworkFetchResult | undefined>> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
     return gatewayAttempt(
-      access.config,
+      access,
       { targetUrl: url, accessToken: access.accessToken, init: { signal: controller.signal } },
       sharedFetch,
     )
-      .then(async (attempt): Promise<PlatformNetworkFetchResult | undefined> => {
-        // An image request has no error surface: an expired session means "no bytes",
-        // and the cover stays on whatever the direct path produced.
-        if (attempt.kind === 'expired') return undefined;
+      .then(async (attempt): Promise<AppResult<PlatformNetworkFetchResult | undefined>> => {
+        if (attempt.kind === 'expired') return err(gatewaySessionExpired());
         const response = attempt.response;
-        if (!response.ok) return undefined;
+        if (!response.ok) {
+          const bodyText = await response.text();
+          const refusal = await gatewayRefusalFromResponse(response.status, bodyText);
+          if (refusal !== undefined) return err(refusal);
+          return ok(undefined);
+        }
         const data = await response.arrayBuffer();
-        if (data.byteLength === 0) return undefined;
-        return {
+        if (data.byteLength === 0) return ok(undefined);
+        return ok({
           data,
           mimeType: response.headers.get('content-type') ?? 'application/octet-stream',
-        };
+        });
       })
-      .catch(() => undefined)
+      .catch((error: unknown) =>
+        err(platformIoFailed('Image request failed through the gateway.', error)),
+      )
       .finally(() => clearTimeout(timer));
   }
 
@@ -683,11 +792,18 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         }
 
         const gateway = providerId === undefined ? undefined : gatewayConfigFor(providerId);
-        if (gateway?.preferGateway === true) {
+        if (gateway?.config.preferGateway === true) {
+          // Gateway-first is authoritative: a refusal or outage never falls
+          // through to a direct browser fetch that would evade owner policy.
           const access = await gatewayAccess(gateway);
-          const viaGateway =
-            access === undefined ? undefined : await fetchBytesThroughGateway(url, access);
-          if (viaGateway !== undefined) return ok(viaGateway);
+          if (access === undefined) {
+            return err(
+              platformGatewayRefused('Sign in to load this source.', {
+                gatewayError: 'signed_out',
+              }),
+            );
+          }
+          return fetchBytesThroughGateway(url, access);
         }
 
         let refused: { readonly url: string | undefined } | undefined;
@@ -707,17 +823,17 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             host: refusedHost(refused.url),
             reason: 'redirected-host',
           });
-          // A redirect the browser hides cannot be checked, but the gateway sees
-          // and validates it: the bundled MangaDex provider may still load through there.
-          const access = refused.url === undefined ? await gatewayAccess(gateway) : undefined;
-          if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
+          // An opaque redirect cannot be checked in the page; the gateway sees
+          // and validates it. A gateway refusal stays typed, never direct.
+          if (refused.url === undefined && gateway !== undefined) {
+            const access = await gatewayAccess(gateway);
+            if (access !== undefined) return fetchBytesThroughGateway(url, access);
+          }
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        if (result === undefined) {
-          // A CORS or network failure looks the same as "no bytes"; only the
-          // bundled MangaDex provider with a session token may fall back to the gateway.
+        if (result === undefined && gateway !== undefined) {
           const access = await gatewayAccess(gateway);
-          if (access !== undefined) return ok(await fetchBytesThroughGateway(url, access));
+          if (access !== undefined) return fetchBytesThroughGateway(url, access);
         }
         return ok(result);
       },
@@ -774,16 +890,18 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
     },
 
     providerNetwork: {
-      // The browser has no main process: the page's own fetch is the transport,
-      // but the manifest domain table still gates every provider request. The
-      // bundled MangaDex provider with a session token may retry through the
-      // gateway when the direct CORS request cannot work (spec W4).
+      // The browser has no main process. A provider whose registration names a
+      // reviewed gateway identity goes through the gateway only (owner policy,
+      // kill switches and quotas apply; a refusal never falls back to direct).
+      // Other providers keep the page fetch under the manifest domain table.
       replaceProviders: async (providers: readonly ProviderNetworkRegistration[]) => {
         replaceProviderDomains(providers);
         return ok(undefined);
       },
       revokeProvider: async (providerId: string) => {
-        providerDomainsByProvider.delete(normalizeProviderId(providerId));
+        const normalized = normalizeProviderId(providerId);
+        providerDomainsByProvider.delete(normalized);
+        gatewayByProvider.delete(normalized);
         return ok(undefined);
       },
       nextRevision: async () => ok(Date.now()),
@@ -798,16 +916,31 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           });
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
-        const gateway =
-          (input.method === undefined || input.method === 'GET') && input.body === undefined
-            ? gatewayConfigFor(input.providerId)
-            : undefined;
-        if (gateway?.preferGateway === true) {
-          const access = await gatewayAccess(gateway);
-          const viaGateway =
-            access === undefined ? undefined : await providerRequestThroughGateway(input, access);
-          if (viaGateway?.ok === true) return viaGateway;
+        const gateway = gatewayConfigFor(input.providerId);
+        if (gateway !== undefined) {
+          // S14a web provider traffic is GET-only; POST/HEAD/state belongs to
+          // desktop transport (S14b), never a GET-tunnelling bridge.
+          if ((input.method !== undefined && input.method !== 'GET') || input.body !== undefined) {
+            return err(
+              platformGatewayRefused('This source only supports GET on web.', {
+                status: 405,
+                gatewayError: 'method_not_allowed',
+              }),
+            );
+          }
+          if (gateway.config.preferGateway === true) {
+            const access = await gatewayAccess(gateway);
+            if (access === undefined) {
+              return err(
+                platformGatewayRefused('Sign in to use this source.', {
+                  gatewayError: 'signed_out',
+                }),
+              );
+            }
+            return providerRequestThroughGateway(input, access);
+          }
         }
+
         const fetchImpl =
           env.fetch ??
           ((left: RequestInfo | URL, right?: RequestInit) => globalThis.fetch(left, right));
@@ -839,9 +972,9 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         );
         clearTimeout(timer);
         if (!direct.ok) {
-          // A CORS or network failure rejects; only the bundled MangaDex provider
-          // may retry through the gateway, and only while the user holds a token. A direct
-          // timeout is not retried: it already spent the caller's budget.
+          // A CORS or network failure may retry through the gateway once, and
+          // only with a session. A gateway refusal is returned typed; there is
+          // never a second direct attempt after the gateway answered.
           const access = controller.signal.aborted ? undefined : await gatewayAccess(gateway);
           if (access !== undefined) return providerRequestThroughGateway(input, access);
           return err(platformIoFailed('Provider request failed.', direct.error));
@@ -854,9 +987,12 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
             host: refusedHost(outcome.url),
             reason: 'redirected-host',
           });
-          // An opaque redirect (url undefined) is the browser hiding a CORS
-          // redirect; the gateway can see and validate it.
-          const access = outcome.url === undefined ? await gatewayAccess(gateway) : undefined;
+          // An opaque redirect is the browser hiding a CORS redirect; the
+          // gateway can see and validate it. A refusal is never retried direct.
+          const access =
+            outcome.url === undefined && gateway !== undefined
+              ? await gatewayAccess(gateway)
+              : undefined;
           if (access !== undefined) return providerRequestThroughGateway(input, access);
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
@@ -865,11 +1001,9 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         // refuses non-localhost browser origins this way. An approved provider
         // with a session token may still reach the host through the gateway, so
         // retry once there and surface its result. A 401 is deliberately not
-        // retried: every provider API here is unauthenticated, so a 401 is not a
-        // cross-origin refusal the gateway can cure. `preferGateway` already made
-        // its one gateway attempt above; do not spend a second.
+        // retried: every provider API here is unauthenticated.
         const access =
-          gateway !== undefined && gateway.preferGateway !== true && response.status === 403
+          gateway !== undefined && gateway.config.preferGateway !== true && response.status === 403
             ? await gatewayAccess(gateway)
             : undefined;
         if (access !== undefined) {

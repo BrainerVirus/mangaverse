@@ -87,6 +87,8 @@ export interface PlatformProviderRequest {
   readonly method?: PlatformProviderRequestMethod;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
+  /** Typed reviewed operation (search/detail/chapters/pages) when the caller knows it. */
+  readonly operation?: string;
   /** Bounded by main to 60 s; the caller's own abort only stops waiting. */
   readonly timeoutMs?: number;
 }
@@ -116,10 +118,20 @@ export interface ProviderNetworkRegistration {
   readonly domains: readonly string[];
   /**
    * Legacy web-approval flag, kept only so older payloads and stored manifests
-   * still parse. No routing reads it: the web adapter accepts only the bundled
-   * MangaDex provider, and desktop ignores it.
+   * still parse. No routing reads it: gateway eligibility is the server-owned
+   * reviewed plan plus the explicit gateway metadata below, and desktop ignores it.
    */
   readonly approvedForWeb?: boolean;
+  /**
+   * Optional gateway routing identity for this provider. Presence means the
+   * provider's requests are routed through the configured gateway (never a
+   * direct CORS fallback); the gateway still independently verifies the plan by
+   * `(providerId, version, digest, operation)` and refuses unknown values.
+   */
+  readonly gateway?: {
+    readonly version?: string;
+    readonly digest?: string;
+  };
 }
 
 /**

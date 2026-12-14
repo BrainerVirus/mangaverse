@@ -99,9 +99,18 @@ const providerNetworkRegistration = z
   .object({
     providerId: providerNetworkProviderId,
     domains: z.array(providerNetworkDomain).max(32),
-    // Web-only routing metadata (spec W5): the renderer sends it on every
+    // Web-only routing metadata (spec W5/S14): the renderer sends it on every
     // registration; desktop main ignores it but must not reject the payload.
     approvedForWeb: z.boolean().exactOptional(),
+    gateway: z
+      .strictObject({
+        version: z.string().max(64).exactOptional(),
+        digest: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .exactOptional(),
+      })
+      .exactOptional(),
   })
   .strict();
 
@@ -173,6 +182,10 @@ const providerNetworkRequest = z
       .refine((value) => Object.keys(value).length <= 32, { error: 'too many request headers' })
       .optional(),
     body: z.string().max(MAX_PROVIDER_REQUEST_BODY).optional(),
+    operation: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,63}$/)
+      .optional(),
     timeoutMs: z.number().int().min(1).max(MAX_PROVIDER_REQUEST_TIMEOUT_MS).optional(),
   })
   .strict();

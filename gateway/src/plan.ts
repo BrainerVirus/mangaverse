@@ -1,0 +1,1010 @@
+/**
+ * Server-side plan compilation and boundary enforcement (proposal S14a/§4
+ * "Gateway v2", §A.5 T4 web).
+ *
+ * The gateway policy artifact contains reviewed descriptor documents. This
+ * module compiles each one into the same per-operation shape S9 froze for the
+ * host: a static or wildcard HTTPS origin, a path template, permitted query
+ * names and literal values, a declared header subset, an optional language
+ * mode/count, response content types and bounded byte/time limits.
+ *
+ * The compile output is the authority. A caller's provider/version/digest/
+ * operation/url values only *select* a compiled plan; every request is checked
+ * against that plan again before any outbound request, so a forged client claim
+ * can narrow a request but never widen one.
+ *
+ * This file is plain TypeScript with erasable syntax only: `node --test` runs
+ * it with type stripping and wrangler bundles it without a build step.
+ */
+import { hostMatches, isBlockedNetworkHost } from './policy.ts';
+
+export const PLAN_OPERATIONS = ['search', 'detail', 'chapters', 'pages'] as const;
+export type PlanOperationName = (typeof PLAN_OPERATIONS)[number];
+
+/** The header names S9 lets a recipe declare. The gateway never forwards them. */
+export const PLAN_ALLOWED_HEADERS = ['accept', 'accept-language', 'user-agent'] as const;
+
+const PLAN_LIMITS = {
+  urlLength: 4096,
+  headerLength: 512,
+  languageValues: 16,
+  maxBytes: 32 * 1024 * 1024,
+  minBytes: 1,
+  maxTimeoutMs: 30_000,
+  minTimeoutMs: 1_000,
+  maxRedirects: 5,
+} as const;
+
+const WIRE_LANGUAGE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+const PLACEHOLDER_ANY = /\{[A-Za-z_][A-Za-z0-9_]*\}/g;
+const DOMAIN_PATTERN =
+  /^(\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
+const RESOURCE_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
+
+export type PlanConstraint =
+  | 'method'
+  | 'url'
+  | 'origin'
+  | 'domain'
+  | 'path'
+  | 'query'
+  | 'header'
+  | 'language';
+
+export interface QueryGrant {
+  readonly literalValues: readonly string[];
+  readonly dynamic: boolean;
+}
+
+export interface LanguageConstraint {
+  readonly mode: 'one' | 'repeated';
+  readonly queryParam: string;
+  readonly min: number;
+  readonly max: number;
+}
+
+export interface CompiledOperationPlan {
+  readonly name: string;
+  /** HTTPS origin patterns. A recipe operation has one; a resource may have several. */
+  readonly origins: readonly string[];
+  readonly paths: readonly string[];
+  readonly query: ReadonlyMap<string, QueryGrant>;
+  readonly headers: readonly string[];
+  readonly language: LanguageConstraint | undefined;
+  readonly contentTypes: readonly string[];
+}
+
+export interface CompiledRedirectEdge {
+  readonly from: string;
+  readonly toOrigins: readonly string[];
+  readonly paths: readonly string[];
+  readonly contentTypes: readonly string[];
+}
+
+export interface CompiledDocument {
+  readonly providerId: string;
+  readonly version: string;
+  readonly schemaVersion: number;
+  readonly domains: readonly string[];
+  readonly operations: ReadonlyMap<string, CompiledOperationPlan>;
+  readonly resources: ReadonlyMap<string, CompiledOperationPlan>;
+  readonly redirects: readonly CompiledRedirectEdge[];
+  readonly maxBytes: number | undefined;
+  readonly timeoutMs: number | undefined;
+  readonly maxRedirects: number | undefined;
+}
+
+export interface PlanCompileError {
+  readonly code: 'invalid_document' | 'invalid_operation' | 'invalid_language';
+  readonly message: string;
+  readonly path: string;
+}
+
+export type PlanCompileResult =
+  | { readonly ok: true; readonly value: CompiledDocument }
+  | { readonly ok: false; readonly error: PlanCompileError };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function field(record: Readonly<Record<string, unknown>>, key: string): unknown {
+  return record[key];
+}
+
+function invalid(path: string, message: string): PlanCompileResult {
+  return { ok: false, error: { code: 'invalid_document', message, path } };
+}
+
+/** Whether a declared domain/host pattern is a public hostname (wildcard subdomains only). */
+export function isPublicHostPattern(value: string): boolean {
+  if (value.length === 0 || value.length > 253) return false;
+  if (value !== value.toLowerCase()) return false;
+  if (!DOMAIN_PATTERN.test(value)) return false;
+  if (value.startsWith('*.')) {
+    const suffix = value.slice(2);
+    // A wildcard must stand for at least one label below a registrable-ish suffix:
+    // `*.mangadex.network` is allowed, `*.com` is not.
+    if (!suffix.includes('.')) return false;
+  }
+  return !isBlockedNetworkHost(value.replace(/^\*\./, 'x.'));
+}
+
+function normalizeDomain(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const host = value.trim().toLowerCase();
+  return isPublicHostPattern(host) ? host : undefined;
+}
+
+function decodeQueryPart(value: string): string {
+  return new URLSearchParams(`v=${value}`).get('v') ?? '';
+}
+
+function queryGrantMap(query: string): Map<string, { literalValues: string[]; dynamic: boolean }> {
+  const grants = new Map<string, { literalValues: string[]; dynamic: boolean }>();
+  if (query.length === 0) return grants;
+  for (const part of query.split('&')) {
+    if (part.length === 0) continue;
+    const equals = part.indexOf('=');
+    const rawName = equals >= 0 ? part.slice(0, equals) : part;
+    const rawValue = equals >= 0 ? part.slice(equals + 1) : '';
+    if (rawName.includes('{')) {
+      throw new Error('a query parameter name may not be templated');
+    }
+    const name = decodeQueryPart(rawName);
+    const existing = grants.get(name) ?? { literalValues: [], dynamic: false };
+    if (rawValue.includes('{')) existing.dynamic = true;
+    else existing.literalValues.push(decodeQueryPart(rawValue));
+    grants.set(name, existing);
+  }
+  return grants;
+}
+
+interface TemplateParts {
+  readonly origins: readonly string[];
+  readonly path: string;
+  readonly query: string;
+}
+
+/**
+ * Parses one reviewed request template. Placeholders are only allowed in the
+ * path and query; the authority is static and carries no port/credentials.
+ * A resource template may declare a wildcard host pattern, but the same scheme,
+ * default-port and no-fragment rules apply.
+ */
+function templateParts(raw: string): TemplateParts | undefined {
+  if (raw.length === 0 || raw.length > PLAN_LIMITS.urlLength) return undefined;
+  if (raw.includes('#') || raw.includes('\\')) return undefined;
+  const replaced = raw.replace(PLACEHOLDER_ANY, 'x');
+  if (!URL.canParse(replaced)) return undefined;
+  const parsed = new URL(replaced);
+  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
+    return undefined;
+  }
+  if (parsed.port !== '') return undefined;
+  const authority = /^https:\/\/([^/?#]+)/.exec(raw)?.[1];
+  if (authority === undefined || authority.length === 0) return undefined;
+  const host = authority.toLowerCase();
+  const pathStart = raw.indexOf('/', 'https://'.length);
+  const queryStart = raw.indexOf('?');
+  const pathEnd = queryStart >= 0 ? queryStart : raw.length;
+  const rawPath = pathStart >= 0 && pathStart < pathEnd ? raw.slice(pathStart, pathEnd) : '/';
+  return {
+    origins: [`https://${host}`],
+    path: rawPath === '' ? '/' : rawPath,
+    query: queryStart >= 0 ? raw.slice(queryStart + 1) : '',
+  };
+}
+
+function queryGrantMapOrError(
+  query: string,
+):
+  | { readonly ok: true; readonly value: Map<string, QueryGrant> }
+  | { readonly ok: false; readonly message: string } {
+  try {
+    return { ok: true, value: queryGrantMap(query) };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'query template is invalid',
+    };
+  }
+}
+
+function headersFrom(
+  value: unknown,
+):
+  | { readonly ok: true; readonly value: string[] }
+  | { readonly ok: false; readonly message: string } {
+  if (value === undefined) return { ok: true, value: [] };
+  if (!isRecord(value)) return { ok: false, message: 'headers must be an object' };
+  const out: string[] = [];
+  for (const [rawName, rawValue] of Object.entries(value)) {
+    const name = rawName.toLowerCase();
+    if (!(PLAN_ALLOWED_HEADERS as readonly string[]).includes(name)) {
+      return { ok: false, message: `header "${name}" is not a recipe header` };
+    }
+    if (typeof rawValue !== 'string' || rawValue.length > PLAN_LIMITS.headerLength) {
+      return { ok: false, message: `header "${name}" has an invalid value` };
+    }
+    for (let index = 0; index < rawValue.length; index += 1) {
+      const code = rawValue.charCodeAt(index);
+      if (code < 0x20 || code === 0x7f) {
+        return { ok: false, message: `header "${name}" has a control character` };
+      }
+    }
+    if (!out.includes(name)) out.push(name);
+  }
+  return { ok: true, value: out };
+}
+
+function contentTypesFrom(
+  value: unknown,
+  fallbackResponse: unknown,
+):
+  | { readonly ok: true; readonly value: string[] }
+  | { readonly ok: false; readonly message: string } {
+  if (value !== undefined) {
+    if (!Array.isArray(value) || value.length === 0 || value.length > 16) {
+      return { ok: false, message: 'contentTypes must be a non-empty bounded array' };
+    }
+    const out: string[] = [];
+    for (const entry of value) {
+      if (typeof entry !== 'string' || entry.length === 0 || entry.length > 80) {
+        return { ok: false, message: 'a content type is invalid' };
+      }
+      const normalized = entry.trim().toLowerCase();
+      if (!/^[a-z0-9*]+\/[a-z0-9.*+-]+$/.test(normalized)) {
+        return { ok: false, message: 'a content type is invalid' };
+      }
+      out.push(normalized);
+    }
+    return { ok: true, value: out };
+  }
+  if (fallbackResponse === 'html') return { ok: true, value: ['text/html'] };
+  if (fallbackResponse === 'json') return { ok: true, value: ['application/json'] };
+  return { ok: true, value: [] };
+}
+
+function languageFrom(
+  value: unknown,
+  operationName: string,
+  query: Map<string, QueryGrant>,
+  path: string,
+):
+  | { readonly ok: true; readonly value: LanguageConstraint | undefined }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (!isRecord(value)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_language', message: 'language must be an object', path },
+    };
+  }
+  const mode = field(value, 'mode');
+  if (mode === 'none') return { ok: true, value: undefined };
+  if (mode === 'full-feed') {
+    if (operationName !== 'chapters') {
+      return {
+        ok: false,
+        error: {
+          code: 'invalid_language',
+          message: 'full-feed is only supported for chapters',
+          path,
+        },
+      };
+    }
+    if (field(value, 'localFilter') !== 'chapter-language') {
+      return {
+        ok: false,
+        error: {
+          code: 'invalid_language',
+          message: 'a full-feed chapters operation must declare localFilter: chapter-language',
+          path,
+        },
+      };
+    }
+    return { ok: true, value: undefined };
+  }
+  if (mode !== 'one' && mode !== 'repeated') {
+    return {
+      ok: false,
+      error: { code: 'invalid_language', message: 'language mode is invalid', path },
+    };
+  }
+  const queryParam = field(value, 'queryParam');
+  if (
+    typeof queryParam !== 'string' ||
+    queryParam.length === 0 ||
+    queryParam.length > 64 ||
+    !/^[A-Za-z0-9_.[\]]+$/.test(queryParam)
+  ) {
+    return {
+      ok: false,
+      error: { code: 'invalid_language', message: 'language queryParam is invalid', path },
+    };
+  }
+  if (query.has(queryParam)) {
+    return {
+      ok: false,
+      error: {
+        code: 'invalid_language',
+        message: `language query param "${queryParam}" also appears in the request template`,
+        path,
+      },
+    };
+  }
+  query.set(queryParam, { literalValues: [], dynamic: true });
+  return {
+    ok: true,
+    value: {
+      mode,
+      queryParam,
+      min: 1,
+      max: mode === 'one' ? 1 : PLAN_LIMITS.languageValues,
+    },
+  };
+}
+
+function parseOperation(
+  name: string,
+  raw: unknown,
+  domains: readonly string[],
+  path: string,
+):
+  | { readonly ok: true; readonly value: CompiledOperationPlan }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  if (!isRecord(raw)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'operation must be an object', path },
+    };
+  }
+  const request = field(raw, 'request');
+  if (!isRecord(request)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'request must be an object', path },
+    };
+  }
+  const method = field(request, 'method') ?? 'GET';
+  if (method !== 'GET') {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'only GET is allowed', path },
+    };
+  }
+  const url = field(request, 'url');
+  if (typeof url !== 'string') {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'request.url is required', path },
+    };
+  }
+  const template = templateParts(url);
+  if (template === undefined) {
+    return {
+      ok: false,
+      error: {
+        code: 'invalid_operation',
+        message: 'request.url is not a static https template',
+        path,
+      },
+    };
+  }
+  const origin = template.origins[0] as string;
+  const host = origin.slice('https://'.length);
+  if (host.includes('{') || !isPublicHostPattern(host) || !hostMatches(domains, host)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'request host is not declared', path },
+    };
+  }
+  const queryResult = queryGrantMapOrError(template.query);
+  if (!queryResult.ok) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: queryResult.message, path },
+    };
+  }
+  const language = languageFrom(
+    field(raw, 'language'),
+    name,
+    queryResult.value,
+    `${path}.language`,
+  );
+  if (!language.ok) return { ok: false, error: language.error };
+  const headers = headersFrom(field(request, 'headers'));
+  if (!headers.ok) {
+    return { ok: false, error: { code: 'invalid_operation', message: headers.message, path } };
+  }
+  const contentTypes = contentTypesFrom(field(raw, 'contentTypes'), field(raw, 'response'));
+  if (!contentTypes.ok) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: contentTypes.message, path },
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      name,
+      origins: template.origins,
+      paths: [template.path],
+      query: queryResult.value,
+      headers: headers.value,
+      language: language.value,
+      contentTypes: contentTypes.value,
+    },
+  };
+}
+
+function parseResource(
+  name: string,
+  raw: unknown,
+  domains: readonly string[],
+  path: string,
+):
+  | { readonly ok: true; readonly value: CompiledOperationPlan }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  if (!isRecord(raw)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'resource must be an object', path },
+    };
+  }
+  const originsRaw = field(raw, 'origins');
+  if (!Array.isArray(originsRaw) || originsRaw.length === 0 || originsRaw.length > 16) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'resource origins are required', path },
+    };
+  }
+  const origins: string[] = [];
+  for (const entry of originsRaw) {
+    if (typeof entry !== 'string' || !entry.startsWith('https://')) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'resource origin is invalid', path },
+      };
+    }
+    const host = entry.slice('https://'.length).toLowerCase();
+    if (host.includes('/') || host.includes(':') || host.includes('?') || host.includes('#')) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'resource origin is invalid', path },
+      };
+    }
+    if (!isPublicHostPattern(host) || !hostMatches(domains, host)) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'resource origin is not declared', path },
+      };
+    }
+    origins.push(`https://${host}`);
+  }
+  const pathsRaw = field(raw, 'pathTemplates');
+  if (!Array.isArray(pathsRaw) || pathsRaw.length === 0 || pathsRaw.length > 16) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'resource pathTemplates are required', path },
+    };
+  }
+  const paths: string[] = [];
+  for (const entry of pathsRaw) {
+    if (
+      typeof entry !== 'string' ||
+      !entry.startsWith('/') ||
+      entry.includes('?') ||
+      entry.includes('#') ||
+      entry.includes('\\') ||
+      entry.length > PLAN_LIMITS.urlLength
+    ) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'resource path template is invalid', path },
+      };
+    }
+    paths.push(entry);
+  }
+  const contentTypes = contentTypesFrom(field(raw, 'contentTypes'), undefined);
+  if (!contentTypes.ok) {
+    return { ok: false, error: { code: 'invalid_operation', message: contentTypes.message, path } };
+  }
+  return {
+    ok: true,
+    value: {
+      name,
+      origins,
+      paths,
+      query: new Map(),
+      headers: [],
+      language: undefined,
+      contentTypes: contentTypes.value,
+    },
+  };
+}
+
+function parseRedirect(
+  raw: unknown,
+  domains: readonly string[],
+  path: string,
+):
+  | { readonly ok: true; readonly value: CompiledRedirectEdge }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  if (!isRecord(raw)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'redirect must be an object', path },
+    };
+  }
+  const from = normalizeDomain(field(raw, 'from'));
+  if (from === undefined) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'redirect.from is invalid', path },
+    };
+  }
+  const to = field(raw, 'to');
+  if (typeof to !== 'string' || !to.startsWith('https://')) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'redirect.to is invalid', path },
+    };
+  }
+  const host = to.slice('https://'.length).toLowerCase();
+  if (host.includes('/') || host.includes(':') || host.includes('?') || host.includes('#')) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'redirect.to must be an origin', path },
+    };
+  }
+  if (!isPublicHostPattern(host) || !hostMatches(domains, host)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'redirect.to is not declared', path },
+    };
+  }
+  const pathsRaw = field(raw, 'pathTemplates');
+  if (!Array.isArray(pathsRaw) || pathsRaw.length === 0 || pathsRaw.length > 16) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'redirect pathTemplates are required', path },
+    };
+  }
+  const paths: string[] = [];
+  for (const entry of pathsRaw) {
+    if (
+      typeof entry !== 'string' ||
+      !entry.startsWith('/') ||
+      entry.includes('?') ||
+      entry.includes('#') ||
+      entry.includes('\\') ||
+      entry.length > PLAN_LIMITS.urlLength
+    ) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'redirect path template is invalid', path },
+      };
+    }
+    paths.push(entry);
+  }
+  const contentTypes = contentTypesFrom(field(raw, 'contentTypes'), 'json');
+  if (!contentTypes.ok) {
+    return { ok: false, error: { code: 'invalid_operation', message: contentTypes.message, path } };
+  }
+  return {
+    ok: true,
+    value: { from, toOrigins: [`https://${host}`], paths, contentTypes: contentTypes.value },
+  };
+}
+
+function boundNumber(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
+    return undefined;
+  }
+  return value;
+}
+
+/**
+ * Compiles one reviewed document. It accepts either a v1/v2 recipe document
+ * (operations only) or an owner gateway descriptor (operations plus `resources`
+ * and `redirects`). Any structural ambiguity is a compile error, which the
+ * policy registry turns into a fail-closed entry rather than a permissive one.
+ */
+export function compileReviewedDocument(document: unknown): PlanCompileResult {
+  if (!isRecord(document)) return invalid('', 'document must be an object');
+  const schemaVersion = field(document, 'schemaVersion');
+  if (schemaVersion !== 1 && schemaVersion !== 2) {
+    return invalid('schemaVersion', 'schemaVersion must be 1 or 2');
+  }
+  const providerId = field(document, 'id');
+  if (typeof providerId !== 'string' || !PROVIDER_ID_PATTERN.test(providerId)) {
+    return invalid('id', 'id must be a provider slug');
+  }
+  const version = field(document, 'version');
+  if (typeof version !== 'string' || !SEMVER_PATTERN.test(version)) {
+    return invalid('version', 'version must be a three-part numeric version');
+  }
+  const domainsRaw = field(document, 'domains');
+  if (!Array.isArray(domainsRaw) || domainsRaw.length === 0 || domainsRaw.length > 32) {
+    return invalid('domains', 'domains must be a non-empty bounded array');
+  }
+  const domains: string[] = [];
+  for (const entry of domainsRaw) {
+    const domain = normalizeDomain(entry);
+    if (domain === undefined) return invalid('domains', 'a declared domain is invalid');
+    if (!domains.includes(domain)) domains.push(domain);
+  }
+  const operationsRaw = field(document, 'operations');
+  if (!isRecord(operationsRaw)) return invalid('operations', 'operations must be an object');
+  const operations = new Map<string, CompiledOperationPlan>();
+  for (const [name, raw] of Object.entries(operationsRaw)) {
+    if (!(PLAN_OPERATIONS as readonly string[]).includes(name)) {
+      return invalid(`operations.${name}`, 'unknown operation name');
+    }
+    const compiled = parseOperation(name, raw, domains, `operations.${name}`);
+    if (!compiled.ok) return { ok: false, error: compiled.error };
+    operations.set(name, compiled.value);
+  }
+  if (operations.size === 0) return invalid('operations', 'at least one operation is required');
+
+  const resources = new Map<string, CompiledOperationPlan>();
+  const resourcesRaw = field(document, 'resources');
+  if (resourcesRaw !== undefined) {
+    if (!isRecord(resourcesRaw)) return invalid('resources', 'resources must be an object');
+    for (const [name, raw] of Object.entries(resourcesRaw)) {
+      if (!RESOURCE_ID_PATTERN.test(name)) {
+        return invalid(`resources.${name}`, 'resource name is invalid');
+      }
+      const compiled = parseResource(name, raw, domains, `resources.${name}`);
+      if (!compiled.ok) return { ok: false, error: compiled.error };
+      resources.set(name, compiled.value);
+    }
+  }
+
+  const redirects: CompiledRedirectEdge[] = [];
+  const redirectsRaw = field(document, 'redirects');
+  if (redirectsRaw !== undefined) {
+    if (!Array.isArray(redirectsRaw)) return invalid('redirects', 'redirects must be an array');
+    for (const [index, raw] of redirectsRaw.entries()) {
+      const compiled = parseRedirect(raw, domains, `redirects.${index}`);
+      if (!compiled.ok) return { ok: false, error: compiled.error };
+      redirects.push(compiled.value);
+    }
+  }
+
+  const limitsRaw = field(document, 'limits');
+  let maxBytes: number | undefined;
+  let timeoutMs: number | undefined;
+  let maxRedirects: number | undefined;
+  if (limitsRaw !== undefined) {
+    if (!isRecord(limitsRaw)) return invalid('limits', 'limits must be an object');
+    const declaredBytes = field(limitsRaw, 'maxBytes');
+    if (declaredBytes !== undefined) {
+      maxBytes = boundNumber(declaredBytes, PLAN_LIMITS.minBytes, PLAN_LIMITS.maxBytes);
+      if (maxBytes === undefined) return invalid('limits.maxBytes', 'maxBytes is out of bounds');
+    }
+    const declaredTimeout = field(limitsRaw, 'timeoutMs');
+    if (declaredTimeout !== undefined) {
+      timeoutMs = boundNumber(declaredTimeout, PLAN_LIMITS.minTimeoutMs, PLAN_LIMITS.maxTimeoutMs);
+      if (timeoutMs === undefined) return invalid('limits.timeoutMs', 'timeoutMs is out of bounds');
+    }
+    const declaredRedirects = field(limitsRaw, 'maxRedirects');
+    if (declaredRedirects !== undefined) {
+      maxRedirects = boundNumber(declaredRedirects, 0, PLAN_LIMITS.maxRedirects);
+      if (maxRedirects === undefined) {
+        return invalid('limits.maxRedirects', 'maxRedirects is out of bounds');
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    value: {
+      providerId,
+      version,
+      schemaVersion,
+      domains,
+      operations,
+      resources,
+      redirects,
+      maxBytes,
+      timeoutMs,
+      maxRedirects,
+    },
+  };
+}
+
+// --- Intent URL parsing (mirrors S9 `request-url.ts`) ------------------------
+
+function hasRawUrlForbidden(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function hasQueryForbidden(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const char = value[index];
+    if (code <= 0x1f || code === 0x7f || char === ';' || char === '\\') return true;
+  }
+  return false;
+}
+
+function hasPathForbidden(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const char = value[index];
+    if (code <= 0x1f || code === 0x7f || char === '/' || char === '\\') return true;
+  }
+  return false;
+}
+
+function queryPart(raw: string): string {
+  const index = raw.indexOf('?');
+  return index < 0 ? '' : raw.slice(index + 1);
+}
+
+function decodeFormPart(value: string): string {
+  return new URLSearchParams(`v=${value.replaceAll('+', '%2B')}`).get('v') ?? '';
+}
+
+function queryPartIsSafe(value: string): boolean {
+  let decoded = value;
+  for (let pass = 0; pass < 8; pass += 1) {
+    if (hasQueryForbidden(decoded)) return false;
+    const next = decodeFormPart(decoded);
+    if (next === decoded) break;
+    decoded = next;
+  }
+  if (hasQueryForbidden(decoded)) return false;
+  if (/%[0-9a-f]{2}/i.test(decoded)) return false;
+  return true;
+}
+
+/** Parses one emitted request URL with the S9 origin/query/fragment rules. */
+export function parseIntentUrl(
+  raw: string,
+): { readonly ok: true; readonly value: URL } | { readonly ok: false; readonly reason: string } {
+  if (raw.length === 0 || raw.length > PLAN_LIMITS.urlLength) {
+    return { ok: false, reason: 'length' };
+  }
+  if (hasRawUrlForbidden(raw)) return { ok: false, reason: 'control' };
+  if (raw.includes('#')) return { ok: false, reason: 'fragment' };
+  if (raw.includes('\\')) return { ok: false, reason: 'backslash' };
+  if (queryPart(raw).includes(';')) return { ok: false, reason: 'semicolon' };
+  if (!URL.canParse(raw)) return { ok: false, reason: 'malformed' };
+  const url = new URL(raw);
+  if (url.protocol !== 'https:') return { ok: false, reason: 'protocol' };
+  if (url.username.length > 0 || url.password.length > 0)
+    return { ok: false, reason: 'credentials' };
+  if (url.port !== '') return { ok: false, reason: 'port' };
+  if (url.hash !== '') return { ok: false, reason: 'fragment' };
+  for (const [name, value] of url.searchParams.entries()) {
+    if (!queryPartIsSafe(name) || !queryPartIsSafe(value)) {
+      return { ok: false, reason: 'query_separator' };
+    }
+  }
+  return { ok: true, value: url };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function decodePathSegment(segment: string): string {
+  return new URLSearchParams(`v=${segment.replaceAll('+', '%2B')}`).get('v') ?? '';
+}
+
+function decodedSegmentIsSafe(rawSegment: string): boolean {
+  let decoded = rawSegment;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = decodePathSegment(decoded);
+    if (next === decoded) break;
+    decoded = next;
+  }
+  if (decoded === '.' || decoded === '..') return false;
+  if (hasPathForbidden(decoded)) return false;
+  if (/%[0-9a-f]{2}/i.test(decoded)) return false;
+  return true;
+}
+
+/** Compares raw path segments against a reviewed path template. */
+export function matchesPathTemplate(actualPathname: string, templatePath: string): boolean {
+  const actualSegments = actualPathname.split('/');
+  const templateSegments = (templatePath === '' ? '/' : templatePath).split('/');
+  if (actualSegments.length !== templateSegments.length) return false;
+  for (let index = 0; index < templateSegments.length; index += 1) {
+    const templateSegment = templateSegments[index] ?? '';
+    const actualSegment = actualSegments[index] ?? '';
+    let pattern = '^';
+    let last = 0;
+    for (const match of templateSegment.matchAll(PLACEHOLDER)) {
+      const at = match.index ?? 0;
+      pattern += escapeRegExp(templateSegment.slice(last, at));
+      pattern += '[^/]+';
+      last = at + match[0].length;
+    }
+    pattern += escapeRegExp(templateSegment.slice(last));
+    pattern += '$';
+    if (!new RegExp(pattern).test(actualSegment)) return false;
+    if (actualSegment.length > 0 && !decodedSegmentIsSafe(actualSegment)) return false;
+  }
+  return true;
+}
+
+function originMatches(origins: readonly string[], url: URL): boolean {
+  for (const origin of origins) {
+    const host = origin.slice('https://'.length);
+    if (hostMatches([host], url.hostname)) return true;
+  }
+  return false;
+}
+
+function queryValues(url: URL, name: string): readonly string[] {
+  return url.searchParams.getAll(name);
+}
+
+export interface RequestIntent {
+  readonly url: string;
+  readonly method: string;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+export type PlanValidation =
+  | { readonly ok: true; readonly url: URL }
+  | {
+      readonly ok: false;
+      readonly constraint: PlanConstraint;
+      readonly reason: string;
+    };
+
+function denied(constraint: PlanConstraint, reason: string): PlanValidation {
+  return { ok: false, constraint, reason };
+}
+
+function headerIntentIsSafe(headers: Readonly<Record<string, string>>): boolean {
+  const seen = new Set<string>();
+  for (const [rawName, rawValue] of Object.entries(headers)) {
+    const name = rawName.toLowerCase();
+    if (seen.has(name)) return false;
+    seen.add(name);
+    if (rawValue.length > PLAN_LIMITS.headerLength) return false;
+    for (let index = 0; index < rawValue.length; index += 1) {
+      const code = rawValue.charCodeAt(index);
+      if (code < 0x20 || code === 0x7f) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Independently re-checks one request intent against one compiled plan. The
+ * plan map is rebuilt from the reviewed document; no value on the caller's
+ * request can add an origin, path, query name, header or language value.
+ */
+export function validatePlanIntent(
+  document: CompiledDocument,
+  plan: CompiledOperationPlan,
+  intent: RequestIntent,
+): PlanValidation {
+  if (intent.method !== 'GET') return denied('method', 'Only GET is permitted.');
+  const parsed = parseIntentUrl(intent.url);
+  if (!parsed.ok) return denied('url', parsed.reason);
+  const url = parsed.value;
+  if (!originMatches(plan.origins, url)) {
+    return denied('origin', 'The request origin is outside the reviewed plan.');
+  }
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (!hostMatches(document.domains, host)) {
+    return denied('domain', 'The request host is not declared.');
+  }
+  if (!plan.paths.some((template) => matchesPathTemplate(url.pathname, template))) {
+    return denied('path', 'The request path is outside the reviewed plan.');
+  }
+  const names = [...url.searchParams.keys()];
+  for (const name of names) {
+    const grant = plan.query.get(name);
+    if (grant === undefined) return denied('query', 'A query parameter is not declared.');
+    const values = queryValues(url, name);
+    if (values.length > PLAN_LIMITS.languageValues) {
+      return denied('query', 'A query parameter has too many values.');
+    }
+    if (!grant.dynamic) {
+      if (values.length > grant.literalValues.length) {
+        return denied('query', 'A query parameter is repeated.');
+      }
+      for (const value of values) {
+        if (!grant.literalValues.includes(value)) {
+          return denied('query', 'A query parameter changed its reviewed value.');
+        }
+      }
+    }
+  }
+  const headers = intent.headers ?? {};
+  if (!headerIntentIsSafe(headers)) return denied('header', 'A request header is invalid.');
+  for (const name of Object.keys(headers)) {
+    if (!plan.headers.includes(name.toLowerCase())) {
+      return denied('header', 'A request header is not declared.');
+    }
+  }
+  const language = plan.language;
+  if (language !== undefined) {
+    const values = queryValues(url, language.queryParam);
+    if (values.length < language.min || values.length > language.max) {
+      return denied('language', 'A language parameter has an invalid value count.');
+    }
+    for (const value of values) {
+      if (value.length > 35 || !WIRE_LANGUAGE.test(value)) {
+        return denied('language', 'A language value is not a bounded wire code.');
+      }
+    }
+  }
+  return { ok: true, url };
+}
+
+/** True when a reviewed plan's response content type is allowed. */
+export function contentTypeAllowed(patterns: readonly string[], header: string | null): boolean {
+  if (patterns.length === 0) return true;
+  if (header === null) return false;
+  const mediaType = header.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (mediaType.length === 0) return false;
+  const slash = mediaType.indexOf('/');
+  if (slash <= 0) return false;
+  const type = mediaType.slice(0, slash);
+  for (const pattern of patterns) {
+    if (pattern === '*/*' || pattern === mediaType) return true;
+    if (pattern.endsWith('/*') && pattern.slice(0, -2) === type) return true;
+  }
+  return false;
+}
+
+export type RedirectMatch =
+  | { readonly ok: true; readonly contentTypes: readonly string[] }
+  | { readonly ok: false; readonly reason: string };
+
+/**
+ * Checks one redirect hop. Same-plan hops are allowed; a cross-origin hop must
+ * match an explicit reviewed redirect edge, so a CDN or signed URL is never
+ * followed merely because its host is declared somewhere else in the document.
+ */
+export function matchRedirect(
+  document: CompiledDocument,
+  activePlan: CompiledOperationPlan,
+  currentHost: string,
+  nextRaw: string,
+): RedirectMatch {
+  const parsed = parseIntentUrl(nextRaw);
+  if (!parsed.ok) return { ok: false, reason: parsed.reason };
+  const url = parsed.value;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (!hostMatches(document.domains, host)) {
+    return { ok: false, reason: 'domain' };
+  }
+  const sameOrigin = originMatches(activePlan.origins, url);
+  if (sameOrigin) {
+    const same = validatePlanIntent(document, activePlan, {
+      url: nextRaw,
+      method: 'GET',
+    });
+    if (same.ok) return { ok: true, contentTypes: activePlan.contentTypes };
+  }
+  for (const edge of document.redirects) {
+    if (!hostMatches([edge.from], currentHost)) continue;
+    if (!hostMatches([edge.toOrigins[0]?.slice('https://'.length) ?? ''], host)) continue;
+    if (url.search.length > 0) continue;
+    if (!edge.paths.some((template) => matchesPathTemplate(url.pathname, template))) continue;
+    return {
+      ok: true,
+      contentTypes: edge.contentTypes.length > 0 ? edge.contentTypes : activePlan.contentTypes,
+    };
+  }
+  return { ok: false, reason: 'not_declared' };
+}

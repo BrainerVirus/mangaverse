@@ -48,8 +48,13 @@ async function waitForHealth(deadlineMs = 90_000) {
   throw new Error("wrangler dev did not answer /health in time");
 }
 
-async function fetchThrough(token, target) {
-  return fetch(`${origin}/fetch?url=${encodeURIComponent(target)}`, {
+async function fetchThrough(token, target, operation) {
+  const url = new URL(`${origin}/fetch`);
+  url.searchParams.set("provider", "mangadex");
+  url.searchParams.set("version", "0.1.1");
+  if (operation !== undefined) url.searchParams.set("operation", operation);
+  url.searchParams.set("url", target);
+  return fetch(url, {
     headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
   });
 }
@@ -61,6 +66,11 @@ async function main() {
     if (url.pathname === "/auth/v1/.well-known/jwks.json") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ keys: keys.jwks }));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/session_state") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ status: "active", required: false }));
       return;
     }
     if (url.pathname === "/rest/v1/accounts") {
@@ -141,16 +151,16 @@ async function main() {
     const unauthHealth = await fetch(`${origin}/health`);
     check("health without the token is 401", unauthHealth.status === 401);
 
-    const noToken = await fetchThrough(undefined, "https://api.mangadex.org/manga");
+    const noToken = await fetchThrough(undefined, "https://api.mangadex.org/manga?limit=1");
     check("no token is 401", noToken.status === 401);
 
-    const garbage = await fetchThrough("garbage", "https://api.mangadex.org/manga");
+    const garbage = await fetchThrough("garbage", "https://api.mangadex.org/manga?limit=1");
     check("garbage token is 401", garbage.status === 401);
 
     const offAllowlist = await fetchThrough(token, "https://evil.example.com/steal");
     check("off-allowlist is 403", offAllowlist.status === 403);
     const offAllowlistBody = await offAllowlist.json();
-    check("off-allowlist says not_allowlisted", offAllowlistBody.error === "not_allowlisted");
+    check("off-allowlist says plan_denied", offAllowlistBody.error === "plan_denied");
 
     const privateLiteral = await fetchThrough(token, "https://169.254.169.254/latest/meta-data");
     check("private literal is 403", privateLiteral.status === 403);
@@ -165,11 +175,12 @@ async function main() {
     // A real allowlisted request proves streamed bytes leave the Worker. The
     // sandbox used while building this may have no internet; report a skip.
     try {
-      const real = await fetchThrough(token, "https://api.mangadex.org/manga?limit=1");
+      const real = await fetchThrough(token, "https://api.mangadex.org/manga?limit=1", "search");
+      const realDetail = real.status === 200 ? "" : await real.clone().text();
       check(
         "allowlisted host answers through the Worker",
         real.status === 200,
-        String(real.status),
+        `${real.status} ${realDetail}`,
       );
       const text = await real.text();
       check("allowlisted body is streamed", text.length > 0);
@@ -205,9 +216,17 @@ async function main() {
     const kvExit = await waitForExit(kvPut);
     check("kill-switch key can be written locally", kvExit === 0, kvLog.trim());
     if (kvExit === 0) {
+      // The Worker caches one successful KV snapshot for up to 30 s (free KV
+      // read budget); the smoke waits out that documented bound.
+      await new Promise((resolve) => setTimeout(resolve, 31_000));
       const killedHost = await fetchThrough(token, "https://cdn.mangadex.network/data/a/1.jpg");
-      check("disabled wildcard host is 404", killedHost.status === 404);
-      const stillAllowed = await fetchThrough(token, "https://api.mangadex.org/manga");
+      const killedDetail = killedHost.status === 404 ? "" : await killedHost.clone().text();
+      check(
+        "disabled wildcard host is 404",
+        killedHost.status === 404,
+        `${killedHost.status} ${killedDetail}`,
+      );
+      const stillAllowed = await fetchThrough(token, "https://api.mangadex.org/manga?limit=1");
       check("a non-disabled host is still allowed", stillAllowed.status !== 404);
     }
   } finally {

@@ -2,14 +2,20 @@
  * Local test harness for the gateway Worker. No network, no Cloudflare account:
  * a fake `fetch` answers JWKS, the PostgREST account marker and the upstream
  * hosts, and the tests mint a real ES256 token with Node's WebCrypto so the
- * signature path is exercised for real.
+ * signature path is exercised for real. Quotas share one in-memory Durable
+ * Object (the same class production binds), so a test can point two gateway
+ * instances at it and model two isolates.
  */
+import { documentDigest } from "../src/canonical.ts";
 import { createGateway } from "../src/gateway.ts";
+import { QuotaDurableObject } from "../src/quota-do.ts";
 
 export const SUPABASE = "https://project.test";
 export const KID = "test-key";
 export const USER_ID = "11111111-1111-4111-8111-111111111111";
 export const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
+export const POLICY_PROVIDER = "mangadex";
+export const POLICY_VERSION = "0.1.1";
 
 function base64Url(bytes) {
   return Buffer.from(bytes).toString("base64url");
@@ -103,6 +109,22 @@ export function createFakeFetch(options) {
   return { fetchImpl, calls };
 }
 
+/** Builds a reviewable policy artifact for custom plan cases; fills each digest. */
+export async function createPolicyArtifact(entries, options = {}) {
+  const normalized = [];
+  for (const entry of entries) {
+    normalized.push({
+      ...entry,
+      digest: entry.digest ?? (await documentDigest(entry.document)),
+    });
+  }
+  return {
+    policyVersion: 1,
+    minimumClientVersion: options.minimumClientVersion ?? 2,
+    entries: normalized,
+  };
+}
+
 export function createClock(start = 1_780_000_000_000) {
   let current = start;
   return {
@@ -112,6 +134,45 @@ export function createClock(start = 1_780_000_000_000) {
     },
     set(value) {
       current = value;
+    },
+  };
+}
+
+function memoryStorage() {
+  const values = new Map();
+  return {
+    async get(key) {
+      return values.get(key);
+    },
+    async put(key, value) {
+      values.set(key, value);
+    },
+  };
+}
+
+/**
+ * One shared in-memory Durable Object namespace. `restart()` reuses the same
+ * storage with a fresh object, which models an eviction without losing counters.
+ */
+export function createQuotaNamespace(env, storage = memoryStorage()) {
+  let object = new QuotaDurableObject({ storage }, env);
+  const stub = {
+    fetch(request) {
+      return object.fetch(request);
+    },
+  };
+  const namespace = {
+    idFromName(name) {
+      return name;
+    },
+    get() {
+      return stub;
+    },
+  };
+  return {
+    namespace,
+    restart() {
+      object = new QuotaDurableObject({ storage }, env);
     },
   };
 }
@@ -128,17 +189,26 @@ export async function createHarness(options) {
   };
   const fake = createFakeFetch(fakeOptions);
   const logs = [];
+  const env = {
+    SUPABASE_URL: SUPABASE,
+    SUPABASE_ANON_KEY: "test-anon-key",
+    ...(options.env ?? {}),
+  };
+  const quota =
+    options.quota === null
+      ? undefined
+      : (options.quotaNamespace ?? createQuotaNamespace(env, options.quotaStorage).namespace);
+  const kv = options.kv === null ? undefined : (options.kv ?? kvStub({}));
   const gateway = createGateway(
     {
-      SUPABASE_URL: SUPABASE,
-      SUPABASE_ANON_KEY: "test-anon-key",
-      ...(options.kv !== undefined ? { GATEWAY_KV: options.kv } : {}),
-      ...(options.env ?? {}),
+      ...env,
+      ...(kv !== undefined ? { GATEWAY_KV: kv } : {}),
+      ...(quota !== undefined ? { GATEWAY_QUOTA: quota } : {}),
     },
     {
       fetchImpl: fake.fetchImpl,
       now: clock.now,
-      ...(options.allowlist !== undefined ? { allowlist: options.allowlist } : {}),
+      ...(options.policy !== undefined ? { policy: options.policy } : {}),
       log: (event) => logs.push(event),
     },
   );
@@ -148,11 +218,31 @@ export async function createHarness(options) {
   return { gateway, keys, clock, fake, fakeOptions, calls: fake.calls, logs, token, otherToken };
 }
 
-export function targetRequest(target, token, init = {}) {
-  const url = `https://gateway.test/fetch?url=${encodeURIComponent(target)}`;
+/** Builds one reviewed gateway request URL with the S14 plan identity. */
+export function targetUrl(target, identity = {}, extra = {}) {
+  const url = new URL("https://gateway.test/fetch");
+  const providerId = identity.providerId ?? POLICY_PROVIDER;
+  if (identity.legacy !== true) {
+    url.searchParams.set("provider", providerId);
+    const version = identity.version ?? POLICY_VERSION;
+    if (version !== null) url.searchParams.set("version", version);
+    if (identity.operation !== undefined) url.searchParams.set("operation", identity.operation);
+    if (identity.digest !== undefined) url.searchParams.set("digest", identity.digest);
+    if (identity.headersParam !== undefined) {
+      url.searchParams.set("headers", JSON.stringify(identity.headersParam));
+    }
+  }
+  for (const [name, value] of Object.entries(extra)) {
+    if (value !== undefined) url.searchParams.set(name, String(value));
+  }
+  url.searchParams.set("url", target);
+  return url.toString();
+}
+
+export function targetRequest(target, token, init = {}, identity = {}) {
   const headers = new Headers(init.headers ?? {});
   if (token !== undefined && token !== null) headers.set("authorization", `Bearer ${token}`);
-  return new Request(url, { ...init, headers });
+  return new Request(targetUrl(target, identity), { ...init, headers });
 }
 
 export function healthRequest(token) {

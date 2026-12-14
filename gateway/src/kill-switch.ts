@@ -1,23 +1,21 @@
 /**
- * The KV kill switch (spec: "Takedown request — recipe disabled at once by a KV
- * kill switch"). Two keys, read on every request:
+ * The KV kill switch (proposal §4 Gateway v2 item 7, S14).
  *
- *   disabled-hosts  a JSON array (or newline list) of hosts / wildcard patterns
- *   disabled-users  a JSON array (or newline list) of Supabase user ids (`sub`)
+ * KV is emergency deny/configuration with known propagation, never a strict
+ * counter:
  *
- * The binding is optional: local `wrangler dev` runs without a KV namespace and
- * the switch then disables nothing. In production, create the namespace, bind it
- * as `GATEWAY_KV`, and write the keys (see gateway/README.md).
+ *   disabled-gateway    truthy value disables the whole proxy
+ *   disabled-hosts      hosts/wildcards (existing takedown)
+ *   disabled-providers  providerId, providerId@version or providerId#digest
+ *   disabled-routes     the same tokens with `:operation`
+ *   disabled-users      Supabase user ids (`sub`)
+ *   disabled-sessions   `sub:session_id` pairs
  *
- * A KV read failure keeps the last good values instead of failing every request
- * open or closed: a takedown stays applied from the previous read, and a cold
- * isolate with no successful read yet disables nothing. That trade-off is
- * documented in the README.
- *
- * A successful read is reused for `KILL_SWITCH_CACHE_MS`. Free KV allows 100,000
- * reads a day, and reading both keys on every request would spend that at 50,000
- * requests, half the Workers allowance (#500). KV itself propagates a write within
- * about 60 s, so the isolate cache adds at most 30 s to a takedown.
+ * A successful read is reused for `KILL_SWITCH_CACHE_MS` (30 s) to stay inside
+ * the free KV read allowance. A failed refresh keeps the last good snapshot so
+ * an applied takedown is never invalidated by a KV blip. A cold isolate with no
+ * successful read refuses closed (`available:false`); a missing binding also
+ * refuses closed instead of silently disabling every control.
  */
 import { hostMatches } from './policy.ts';
 
@@ -34,18 +32,56 @@ export interface KillSwitchState {
   readonly disabledUsers: readonly string[];
   /** `sub:sid` pairs (lowercased): the emergency per-session kill (S5). */
   readonly disabledSessions: readonly string[];
+  /** Provider/version/digest tokens (lowercased). */
+  readonly disabledProviders: readonly string[];
+  /** Provider/version/digest plus `:operation` tokens (lowercased). */
+  readonly disabledRoutes: readonly string[];
+  /** Whole-proxy emergency stop. */
+  readonly gatewayDisabled: boolean;
+  /** False only before any successful read; the gateway then fails closed. */
+  readonly available: boolean;
 }
 
 export interface KillSwitch {
-  /** Reads both lists and caches the last good snapshot for a failed read. */
+  /** Reads every list once per cache window and keeps the last good snapshot. */
   read(): Promise<KillSwitchState>;
-  /** Whether `host` is disabled by pattern. */
   isHostDisabled(state: KillSwitchState, host: string): boolean;
-  /** Whether `userId` is disabled exactly. */
   isUserDisabled(state: KillSwitchState, userId: string): boolean;
-  /** Whether the `(userId, sessionId)` pair is disabled exactly. */
   isSessionDisabled(state: KillSwitchState, userId: string, sessionId: string | undefined): boolean;
+  isProviderDisabled(
+    state: KillSwitchState,
+    providerId: string,
+    version: string | undefined,
+    digest: string | undefined,
+  ): boolean;
+  isRouteDisabled(
+    state: KillSwitchState,
+    providerId: string,
+    version: string | undefined,
+    digest: string | undefined,
+    operation: string | undefined,
+  ): boolean;
+  isGatewayDisabled(state: KillSwitchState): boolean;
 }
+
+const EMPTY_STATE: KillSwitchState = {
+  disabledHosts: [],
+  disabledUsers: [],
+  disabledSessions: [],
+  disabledProviders: [],
+  disabledRoutes: [],
+  gatewayDisabled: false,
+  available: false,
+};
+
+const KILL_KEYS = [
+  'disabled-gateway',
+  'disabled-hosts',
+  'disabled-providers',
+  'disabled-routes',
+  'disabled-users',
+  'disabled-sessions',
+] as const;
 
 function parseList(raw: string | null): readonly string[] {
   if (raw === null) return [];
@@ -70,45 +106,93 @@ function parseList(raw: string | null): readonly string[] {
     .filter((entry) => entry.length > 0);
 }
 
+function parseGatewayDisabled(raw: string | null): boolean {
+  if (raw === null) return false;
+  const value = raw.trim().toLowerCase();
+  if (value.length === 0) return false;
+  return !(value === '0' || value === 'false' || value === 'off' || value === 'no');
+}
+
 /** How long one successful KV read is reused by this isolate. */
 export const KILL_SWITCH_CACHE_MS = 30_000;
+
+function providerKeys(
+  providerId: string,
+  version: string | undefined,
+  digest: string | undefined,
+): readonly string[] {
+  const base = providerId.trim().toLowerCase();
+  const keys = [base];
+  const normalizedVersion = version?.trim().toLowerCase();
+  const normalizedDigest = digest?.trim().toLowerCase();
+  if (normalizedVersion !== undefined && normalizedVersion.length > 0) {
+    keys.push(`${base}@${normalizedVersion}`);
+  }
+  if (normalizedDigest !== undefined && normalizedDigest.length > 0) {
+    keys.push(`${base}#${normalizedDigest}`);
+  }
+  if (
+    normalizedVersion !== undefined &&
+    normalizedVersion.length > 0 &&
+    normalizedDigest !== undefined &&
+    normalizedDigest.length > 0
+  ) {
+    keys.push(`${base}@${normalizedVersion}#${normalizedDigest}`);
+  }
+  return keys;
+}
+
+function routeKeys(
+  providerId: string,
+  version: string | undefined,
+  digest: string | undefined,
+  operation: string | undefined,
+): readonly string[] {
+  const keys = providerKeys(providerId, version, digest);
+  if (operation === undefined || operation.length === 0) return keys;
+  const normalized = operation.trim().toLowerCase();
+  return keys.map((key) => `${key}:${normalized}`);
+}
 
 export function createKillSwitch(
   env: KillSwitchEnv,
   now: () => number = () => Date.now(),
 ): KillSwitch {
-  let lastGood: KillSwitchState = { disabledHosts: [], disabledUsers: [], disabledSessions: [] };
+  let lastGood: KillSwitchState | null = null;
   /** When `lastGood` was last read successfully; a failed read never refreshes it. */
   let readAt: number | null = null;
   let readInflight: Promise<KillSwitchState> | null = null;
 
   async function load(): Promise<KillSwitchState> {
     const kv = env.GATEWAY_KV;
-    if (kv === undefined) return lastGood;
+    if (kv === undefined) {
+      return lastGood ?? EMPTY_STATE;
+    }
     const startedAt = now();
     try {
-      const [hosts, users, sessions] = await Promise.all([
-        kv.get('disabled-hosts'),
-        kv.get('disabled-users'),
-        kv.get('disabled-sessions'),
-      ]);
+      const values = await Promise.all(KILL_KEYS.map((key) => kv.get(key)));
       lastGood = {
-        disabledHosts: parseList(hosts),
-        disabledUsers: parseList(users),
-        disabledSessions: parseList(sessions),
+        disabledGateway: parseGatewayDisabled(values[0] ?? null),
+        disabledHosts: parseList(values[1] ?? null),
+        disabledProviders: parseList(values[2] ?? null),
+        disabledRoutes: parseList(values[3] ?? null),
+        disabledUsers: parseList(values[4] ?? null),
+        disabledSessions: parseList(values[5] ?? null),
+        available: true,
       };
       readAt = startedAt;
+      return lastGood;
     } catch {
-      // Keep the previous snapshot; never invalidate an applied takedown. The next
-      // request retries, because `readAt` is unchanged.
+      // A failed refresh keeps the previous snapshot, never invalidates an applied
+      // takedown. A cold isolate has nothing to keep and the caller must fail closed.
+      return lastGood ?? EMPTY_STATE;
     }
-    return lastGood;
   }
 
   return {
     read() {
       if (readAt !== null && now() - readAt < KILL_SWITCH_CACHE_MS) {
-        return Promise.resolve(lastGood);
+        return Promise.resolve(lastGood ?? EMPTY_STATE);
       }
       if (readInflight !== null) return readInflight;
       readInflight = load().finally(() => {
@@ -127,6 +211,17 @@ export function createKillSwitch(
       return state.disabledSessions.includes(
         `${userId.trim().toLowerCase()}:${sessionId.trim().toLowerCase()}`,
       );
+    },
+    isProviderDisabled(state, providerId, version, digest) {
+      const keys = providerKeys(providerId, version, digest);
+      return keys.some((key) => state.disabledProviders.includes(key));
+    },
+    isRouteDisabled(state, providerId, version, digest, operation) {
+      const keys = routeKeys(providerId, version, digest, operation);
+      return keys.some((key) => state.disabledRoutes.includes(key));
+    },
+    isGatewayDisabled(state) {
+      return state.disabledGateway;
     },
   };
 }

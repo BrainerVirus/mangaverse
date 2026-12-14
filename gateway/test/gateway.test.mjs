@@ -152,7 +152,7 @@ test("a request to an off-allowlist host is 403 with zero outbound requests", as
     targetRequest("https://evil.example.com/steal", harness.token),
   );
   assert.equal(response.status, 403);
-  assert.equal((await response.json()).error, "not_allowlisted");
+  assert.equal((await response.json()).error, "plan_denied");
   assert.equal(upstreamCalls(harness.calls, "evil.example.com").length, 0);
 });
 
@@ -293,7 +293,7 @@ test("a stream that crosses the cap is aborted mid-stream", async () => {
             controller.close();
           },
         }),
-        { status: 200, headers: { "content-type": "image/jpeg" } },
+        { status: 200, headers: { "content-type": "application/json" } },
       ),
   });
   const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
@@ -313,7 +313,7 @@ test("a declared content-length within the cap is passed through natively", asyn
     handler: () =>
       new Response(stream, {
         status: 200,
-        headers: { "content-type": "image/jpeg", "content-length": String(bytes.byteLength) },
+        headers: { "content-type": "application/json", "content-length": String(bytes.byteLength) },
       }),
   });
   const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
@@ -332,7 +332,8 @@ test("a chunked body with no declared length keeps the counted stream", async ()
     },
   });
   const harness = await createHarness({
-    handler: () => new Response(stream, { status: 200, headers: { "content-type": "image/jpeg" } }),
+    handler: () =>
+      new Response(stream, { status: 200, headers: { "content-type": "application/json" } }),
   });
   const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
   assert.equal(response.status, 200);
@@ -440,7 +441,13 @@ test("a per-user bucket stops one user without affecting another", async () => {
 test("a per-host bucket stops one host without affecting another", async () => {
   const harness = await createHarness({
     env: { USER_RPM: "20", HOST_RPM: "1" },
-    handler: () => jsonResponse({ ok: true }),
+    handler: (url) =>
+      url.startsWith("https://uploads.mangadex.org/")
+        ? new Response(new Uint8Array([1, 2, 3]), {
+            status: 200,
+            headers: { "content-type": "image/jpeg" },
+          })
+        : jsonResponse({ ok: true }),
   });
   assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
   assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 429);
@@ -513,6 +520,11 @@ test("the KV kill switch disables one user immediately with 404", async () => {
 test("a wildcard kill-switch pattern disables subdomains only", async () => {
   const harness = await createHarness({
     kv: kvStub({ "disabled-hosts": JSON.stringify(["*.mangadex.network"]) }),
+    handler: () =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      }),
   });
   const allowed = await harness.gateway.handle(
     targetRequest("https://uploads.mangadex.org/data/abc/1.jpg", harness.token),
@@ -560,9 +572,11 @@ test("log events carry the host and status, never the URL or token", async () =>
 
 test("community recipe hosts are refused without an upstream request", async () => {
   const harness = await createHarness({ handler: () => jsonResponse({ data: [] }) });
-  const response = await harness.gateway.handle(targetRequest(COMICK, harness.token));
+  const response = await harness.gateway.handle(
+    targetRequest(COMICK, harness.token, {}, { providerId: "comick-recipe", version: null }),
+  );
   assert.equal(response.status, 403);
-  assert.equal((await response.json()).error, "not_allowlisted");
+  assert.equal((await response.json()).error, "plan_not_found");
   assert.equal(upstreamCalls(harness.calls, "api.comick.dev").length, 0);
 });
 
@@ -586,10 +600,10 @@ test("the kill switch reads KV at most once per cache window, not on every reque
       200,
     );
   }
-  assert.equal(reads, 3);
+  assert.equal(reads, 6);
   harness.clock.advance(31_000);
   await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
-  assert.equal(reads, 6);
+  assert.equal(reads, 12);
 });
 
 test("a takedown written to KV applies within the cache window", async () => {
@@ -601,18 +615,24 @@ test("a takedown written to KV applies within the cache window", async () => {
   assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 404);
 });
 
-test("a failed KV read is retried on the next request instead of cached", async () => {
+test("a cold KV read failure fails closed, then a successful read applies", async () => {
   let fail = true;
+  let reads = 0;
   const kv = {
     async get(key) {
+      reads += 1;
       if (fail) throw new Error("kv quota exceeded");
       return key === "disabled-hosts" ? JSON.stringify(["api.mangadex.org"]) : null;
     },
   };
   const harness = await createHarness({ kv });
-  assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 200);
+  const cold = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(cold.status, 503);
+  assert.equal((await cold.json()).error, "gateway_unavailable");
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
   fail = false;
   assert.equal((await harness.gateway.handle(targetRequest(MANGADEX, harness.token))).status, 404);
+  assert.ok(reads > 0);
 });
 
 test("a CORS preflight counts against the daily budget like any Worker request", async () => {
