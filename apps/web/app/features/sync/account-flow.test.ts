@@ -249,6 +249,8 @@ describe('first sign-in preview', () => {
     expect(countPendingOutbox(harness.db, USER_A)).toBe(0);
     const overview = await loadSyncOverview(harness.db, true);
     expect(overview.signedIn).toBe(true);
+    // The account-scoped hand-off needs the account the local session belongs to.
+    expect(overview.accountId).toBe(USER_A);
     expect(overview.email).toBe('a@test');
     expect(overview.pending).toBe(0);
     expect(overview.lastSyncedAt).not.toBeNull();
@@ -326,6 +328,7 @@ describe('sign-out and local removal', () => {
     expect(readAuthSession(harness.db)).toBeUndefined();
     expect(currentSyncSession(harness.db)).toBeUndefined();
     expect((await loadSyncOverview(harness.db, true)).signedIn).toBe(false);
+    expect((await loadSyncOverview(harness.db, true)).accountId).toBeNull();
     expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
     expect(countPendingOutbox(harness.db, USER_A)).toBe(1);
   });

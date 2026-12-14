@@ -56,6 +56,14 @@ export interface SyncOverview {
   readonly configured: boolean;
   readonly available: boolean;
   readonly signedIn: boolean;
+  /** Current account, used only to scope a local recovery hand-off. */
+  readonly accountId: string | null;
+  /**
+   * The account this device last signed in with, kept across sign-out like
+   * `known-account`; null on a profile that never signed in. Used only to scope a
+   * local reading-route hand-off after an expiry (spec §S6).
+   */
+  readonly lastAccountId: string | null;
   readonly email: string | null;
   readonly lastSyncedAt: string | null;
   readonly pending: number;
@@ -68,6 +76,8 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   configured: false,
   available: false,
   signedIn: false,
+  accountId: null,
+  lastAccountId: null,
   email: null,
   lastSyncedAt: null,
   pending: 0,
@@ -299,13 +309,20 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
   const auth = readAuthSession(db);
   const session = getSyncSession(db);
   if (auth === undefined || session === undefined) {
-    return { ...EMPTY_SYNC_OVERVIEW, configured, available: true };
+    return {
+      ...EMPTY_SYNC_OVERVIEW,
+      configured,
+      available: true,
+      lastAccountId: readKnownAccount(db)?.accountId ?? null,
+    };
   }
   const state = readSyncState(db, session.accountId);
   return {
     configured,
     available: true,
     signedIn: true,
+    accountId: session.accountId,
+    lastAccountId: session.accountId,
     email: auth.email,
     lastSyncedAt: state.lastSyncedAt,
     pending: countPendingOutbox(db, session.accountId),

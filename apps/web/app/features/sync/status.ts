@@ -14,6 +14,8 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   configured: false,
   available: false,
   signedIn: false,
+  accountId: null,
+  lastAccountId: null,
   email: null,
   lastSyncedAt: null,
   pending: 0,
