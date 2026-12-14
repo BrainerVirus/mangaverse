@@ -22,6 +22,7 @@ async function setup(options: {
           ? ['api.comick.dev', 'meo.comick.pictures']
           : ['api.mangadex.org', 'uploads.mangadex.org'],
         ...(options.approvedForWeb === undefined ? {} : { approvedForWeb: options.approvedForWeb }),
+        ...(options.communityRecipe ? {} : { gateway: { version: '0.1.1' } }),
       },
     ],
     1,
@@ -442,6 +443,143 @@ describe('web gateway routing', () => {
     });
 
     expect(result.ok).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('sends the reviewed provider plan identity and keeps the gateway bearer token-free', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith(API_ORIGIN)) throw new TypeError('Failed to fetch');
+      return new Response('{"via":"gateway"}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+    const result = await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: API_URL,
+      operation: 'search',
+    });
+    expect(result.ok).toBe(true);
+    const gatewayCall = fetchImpl.mock.calls.find(([input]) =>
+      String(input).startsWith('https://gateway.test/fetch'),
+    );
+    expect(gatewayCall).toBeDefined();
+    const gatewayUrl = new URL(String(gatewayCall?.[0]));
+    expect(gatewayUrl.searchParams.get('provider')).toBe('mangadex');
+    expect(gatewayUrl.searchParams.get('version')).toBe('0.1.1');
+    expect(gatewayUrl.searchParams.get('operation')).toBe('search');
+    expect(gatewayUrl.searchParams.get('url')).toBe(API_URL);
+    const headers = new Headers(gatewayCall?.[1]?.headers);
+    expect(headers.get('authorization')).toBe('Bearer session-token');
+    expect(headers.get('cookie')).toBeNull();
+  });
+
+  it.each([
+    ['route_disabled', 403, "This source isn't available on web right now."],
+    ['plan_not_found', 403, "This source isn't available on web right now."],
+    ['plan_denied', 403, "This source isn't available on web right now."],
+    ['gateway_disabled', 503, 'The source gateway is unavailable. Try again later.'],
+    ['limiter_unavailable', 503, 'The source gateway is unavailable. Try again later.'],
+    ['budget_reached', 503, 'The shared gateway is busy or at its limit. Try again later.'],
+  ])(
+    'maps a gateway %s refusal to a typed failure and never retries direct',
+    async (gatewayError, status, message) => {
+      const directCalls: string[] = [];
+      const fetchImpl = vi.fn<FetchFn>(async (input) => {
+        if (String(input).startsWith(API_ORIGIN)) {
+          directCalls.push(String(input));
+          return new Response('forbidden', { status: 403 });
+        }
+        return new Response(JSON.stringify({ error: gatewayError }), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        });
+      });
+      const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+      const result = await adapter.providerNetwork.request({
+        providerId: 'mangadex',
+        url: API_URL,
+      });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) throw new Error('expected a gateway refusal');
+      expect(result.error.code).toBe('platform.gateway-refused');
+      expect(result.error.message).toBe(message);
+      expect(result.error.details).toMatchObject({ status, gatewayError });
+      expect(directCalls).toHaveLength(1);
+      const gatewayCalls = fetchImpl.mock.calls.filter(([input]) =>
+        String(input).startsWith('https://gateway.test/fetch'),
+      );
+      expect(gatewayCalls).toHaveLength(1);
+    },
+  );
+
+  it('never falls back to direct when gateway-first preferGateway is refused', async () => {
+    const directCalls: string[] = [];
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith(API_ORIGIN)) {
+        directCalls.push(String(input));
+        return new Response('{"direct":true}', { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'gateway_disabled' }), {
+        status: 503,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ preferGateway: true }),
+    });
+    const result = await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: API_URL,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected a gateway refusal');
+    expect(result.error.code).toBe('platform.gateway-refused');
+    expect(directCalls).toHaveLength(0);
+  });
+
+  it('never falls back to direct when gateway-first image bytes are refused', async () => {
+    const directCalls: string[] = [];
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (!String(input).startsWith('https://gateway.test/')) {
+        directCalls.push(String(input));
+        return new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { 'content-type': 'image/jpeg' },
+        });
+      }
+      return new Response(JSON.stringify({ error: 'route_disabled' }), {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ preferGateway: true }),
+    });
+    const result = await adapter.network.fetchBytes(IMAGE_URL, { providerId: 'mangadex' });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected a gateway refusal');
+    expect(result.error.code).toBe('platform.gateway-refused');
+    expect(directCalls).toHaveLength(0);
+  });
+
+  it('refuses POST to a gateway-eligible provider before any network call', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response('{}', { status: 200 }));
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+    const result = await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: API_URL,
+      method: 'POST',
+      body: '{}',
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected POST refusal');
+    expect(result.error.code).toBe('platform.gateway-refused');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

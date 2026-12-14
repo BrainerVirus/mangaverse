@@ -184,8 +184,42 @@ function seedBatch(deviceId) {
   ];
 }
 
+// This proof exercises auth/offboarding, not quota behaviour: give the
+// in-process gateway a minimal coordinated binding so its S14 fail-closed
+// limiter/KV checks can pass. It never reaches a fetch.
+function testKv() {
+  return {
+    async get() {
+      return null;
+    },
+  };
+}
+function testQuota() {
+  const stub = {
+    async fetch(request) {
+      const body = JSON.parse(await request.text());
+      return Response.json({
+        ok: true,
+        action: body.action,
+        budgetSpent: false,
+        budgetRemaining: 1,
+        retryAfterMs: 60_000,
+      });
+    },
+  };
+  return { idFromName: (name) => name, get: () => stub };
+}
+
 function newGateway(now = () => Date.now()) {
-  return createGateway({ SUPABASE_URL: apiUrl, SUPABASE_ANON_KEY: anonKey }, { now });
+  return createGateway(
+    {
+      SUPABASE_URL: apiUrl,
+      SUPABASE_ANON_KEY: anonKey,
+      GATEWAY_KV: testKv(),
+      GATEWAY_QUOTA: testQuota(),
+    },
+    { now },
+  );
 }
 
 async function gatewayStatus(gateway, token) {

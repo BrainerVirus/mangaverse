@@ -67,6 +67,24 @@ export function platformCancelled(message: string): AppError {
   return createAppError({ code: 'platform.cancelled', message });
 }
 
+/**
+ * The gateway refused a provider request under owner policy (unknown/forged
+ * plan, disabled route/provider, kill switch, quota or limiter outage). The
+ * caller must not evade it with a direct fetch; the failure is typed so the UI
+ * can say the source is unavailable on web.
+ */
+export function platformGatewayRefused(
+  message: string,
+  details: Readonly<Record<string, string | number | boolean | null>> = {},
+): AppError {
+  return createAppError({
+    code: 'platform.gateway-refused',
+    message,
+    retryable: false,
+    ...(Object.keys(details).length > 0 ? { details } : {}),
+  });
+}
+
 export function platformUnexpected(message: string, cause?: unknown): AppError {
   return createAppError({
     code: 'platform.unexpected',
