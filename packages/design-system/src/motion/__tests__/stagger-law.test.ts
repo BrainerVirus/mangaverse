@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { gsap } from 'gsap';
 import { describeMotionModes } from '../../__tests__/motion-modes.js';
-import { gridStaggerReveal } from '../shell/grid-stagger-reveal.js';
+import { gridStaggerReveal, REVEAL_START_OPACITY } from '../shell/grid-stagger-reveal.js';
 import { cappedStagger, STAGGER } from '../tokens/stagger.js';
 import { getReducedMotionPreference } from '../utils/reduced-motion-preference.js';
 
@@ -51,6 +51,24 @@ describeMotionModes('gridStaggerReveal', (mode) => {
     expect(grid.every((item) => opacity(item) === 1)).toBe(true);
     expect(tween.totalDuration()).toBe(0);
   });
+
+  it.runIf(!mode.reduced)(
+    'starts every item visible: a reveal never publishes a hidden card',
+    () => {
+      const grid = items(6);
+      const reveal = gridStaggerReveal(grid);
+      const tween = Array.isArray(reveal) ? reveal[0]! : reveal;
+      // The first painted frame of a new result set is the tween's from-state (useGSAP runs as a
+      // layout effect), so the cards must already be visible there: the mobile paint-continuity
+      // contract treats an invisible card where the skeleton just was as flicker.
+      for (const item of grid) {
+        expect(opacity(item)).toBeGreaterThanOrEqual(REVEAL_START_OPACITY);
+        expect(opacity(item)).toBeGreaterThan(0);
+        expect(getComputedStyle(item).visibility).not.toBe('hidden');
+      }
+      tween.kill();
+    },
+  );
 
   it.runIf(!mode.reduced)('lands a large set within the capped spread', () => {
     const { grid, tween } = revealTwenty();

@@ -32,7 +32,11 @@ export interface VirtualSearchGridProps {
   readonly gridProps?: HTMLAttributes<HTMLElement>;
   /** One tab stop for the whole grid, arrow-key roving. Off keeps the plain tab walk. */
   readonly roving?: boolean;
-  /** Stagger-reveal a new result set (m10); off leaves mounting to the caller. */
+  /**
+   * Stagger-reveal a new result set (m10). The reveal starts from a visible floor (the card
+   * never paints an invisible frame between the skeleton and the results); off leaves
+   * mounting to the caller.
+   */
   readonly reveal?: boolean;
 }
 
@@ -128,8 +132,8 @@ export function VirtualSearchGrid({
     },
     [revealRef],
   );
-  // No reveal: cards that start hidden leave a frame where the page background shows through
-  // between the loading state and the results.
+  // Before the first measurement only the first screenful can be trusted; the cap keeps a
+  // large set from mounting every card for a frame.
   const fallbackResults = isMeasured ? results : results.slice(0, FALLBACK_CARD_LIMIT);
 
   const renderCard = (manga: MangaIdentity, index: number) => {
