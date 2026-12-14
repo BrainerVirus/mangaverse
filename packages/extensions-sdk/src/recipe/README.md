@@ -42,8 +42,13 @@ Operations return the same normalized shapes MangaDex uses:
 | `chapters` | `readonly ProviderChapter[]` |
 | `pages`    | `readonly ProviderPage[]`    |
 
-`ProviderChapter[]` is sorted by index and duplicate indices are dropped, like
-the code-first MangaDex provider.
+`ProviderChapter[]` is sorted by chapter number and deduplicated by stable release
+identity (`releaseId`, falling back to `chapterId`), never by number: equal numbers
+are separate releases, and a reordered feed changes order but not identity. A
+chapter map may also declare `language` (canonicalized to a BCP-47-shaped code) and
+`releaseId`; a recipe whose upstream language codes mean something other than their
+BCP-47 reading declares `languageAliases` at the document root (for example
+`{ "es-la": "es-419" }`). The app stores `und` when a source does not say.
 
 ## Document
 

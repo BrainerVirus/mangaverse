@@ -71,6 +71,8 @@
       "items": "json.data[]",
       "map": {
         "chapterId": "id",
+        "releaseId": "id",
+        "language": "attributes.translatedLanguage",
         "title": "attributes.title",
         "index": { "path": "attributes.chapter", "transform": "number" },
         "publishedAt": { "path": "attributes.publishAt", "transform": "date-iso" }

@@ -1,5 +1,5 @@
 import type { AppResult, ContentRating } from '@app/shared';
-import { createAppError, err, ok, toProviderMangaId } from '@app/shared';
+import { createAppError, err, normalizeLanguageTag, ok, toProviderMangaId } from '@app/shared';
 import { type HTMLElement } from 'node-html-parser';
 
 import type {
@@ -66,6 +66,7 @@ export interface RecipePagesParams extends Readonly<Record<string, unknown>> {
 export interface RecipeOperationResultMap {
   readonly search: ProviderSearchResult;
   readonly detail: ProviderDetails;
+  /** Each chapter carries its stable `releaseId` and canonical `language` (S8). */
   readonly chapters: readonly ProviderChapter[];
   readonly pages: readonly ProviderPage[];
 }
@@ -485,7 +486,11 @@ function normalizeDetail(
   });
 }
 
-function normalizeChapter(mapper: ItemMapper, index: number): AppResult<ProviderChapter> {
+function normalizeChapter(
+  mapper: ItemMapper,
+  index: number,
+  languageAliases: Readonly<Record<string, string>> | undefined,
+): AppResult<ProviderChapter> {
   const chapterId = requiredText(mapper, 'chapterId', index);
   if (!chapterId.ok) return chapterId;
   const title = requiredText(mapper, 'title', index);
@@ -495,10 +500,33 @@ function normalizeChapter(mapper: ItemMapper, index: number): AppResult<Provider
   const parsedIndex = asNumber(indexRaw.value);
   const publishedAt = optionalText(mapper, 'publishedAt', index);
   if (!publishedAt.ok) return publishedAt;
+  const language = mapper.scalar('language');
+  if (!language.ok) return language;
+  const releaseId = mapper.scalar('releaseId');
+  if (!releaseId.ok) return releaseId;
+  const normalizedLanguage =
+    language.value === undefined
+      ? undefined
+      : normalizeLanguageTag(language.value, languageAliases);
+  const normalizedRelease =
+    releaseId.value === undefined ? undefined : templateText(releaseId.value)?.trim();
+  if (normalizedRelease !== undefined && normalizedRelease.length > RECIPE_LIMITS.releaseIdLength) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.stringLimit,
+        `Release id exceeds ${RECIPE_LIMITS.releaseIdLength} characters.`,
+        { field: 'releaseId', size: normalizedRelease.length },
+      ),
+    );
+  }
   return ok({
     id: chapterId.value,
     title: title.value,
     index: parsedIndex !== undefined ? parsedIndex : index + 1,
+    ...(normalizedRelease !== undefined && normalizedRelease.length > 0
+      ? { releaseId: normalizedRelease }
+      : {}),
+    ...(normalizedLanguage !== undefined ? { language: normalizedLanguage } : {}),
     ...(publishedAt.value !== undefined ? { publishedAt: publishedAt.value } : {}),
   });
 }
@@ -513,12 +541,32 @@ function normalizePage(
   return ok({ index, imageUrl: imageUrl.value });
 }
 
+/**
+ * Release identity, not the array ordinal or the display number: two
+ * translations/groups can share a number, and a re-ordered feed must not change
+ * which rows exist. `id` is the fallback for sources with one identity.
+ */
+function chapterReleaseId(chapter: ProviderChapter): string {
+  return chapter.releaseId ?? chapter.id;
+}
+
+function compareReleases(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
+ * One entry per exact release. Number order is display order only; the release
+ * id is the deterministic tie-breaker, so equal numbers never collapse.
+ */
 function sortAndDedupeChapters(chapters: readonly ProviderChapter[]): readonly ProviderChapter[] {
-  const sorted = [...chapters].sort((a, b) => a.index - b.index);
-  const seen = new Set<number>();
+  const sorted = [...chapters].sort(
+    (a, b) => a.index - b.index || compareReleases(chapterReleaseId(a), chapterReleaseId(b)),
+  );
+  const seen = new Set<string>();
   return sorted.filter((chapter) => {
-    if (seen.has(chapter.index)) return false;
-    seen.add(chapter.index);
+    const release = chapterReleaseId(chapter);
+    if (seen.has(release)) return false;
+    seen.add(release);
     return true;
   });
 }
@@ -1057,7 +1105,11 @@ async function runJsonOperation(
     const mapped: ProviderChapter[] = [];
     for (let index = 0; index < items.length; index += 1) {
       if (now() > deadline) return timeLimited();
-      const result = normalizeChapter(createJsonMapper(op, items[index], context), index);
+      const result = normalizeChapter(
+        createJsonMapper(op, items[index], context),
+        index,
+        recipe.languageAliases,
+      );
       if (!result.ok) return result;
       mapped.push(result.value);
     }
@@ -1151,7 +1203,7 @@ function runHtmlOperation(
       if (now() > deadline) return timeLimited();
       const element = items[index];
       if (element === undefined) continue;
-      const result = normalizeChapter(mapperFor(element), index);
+      const result = normalizeChapter(mapperFor(element), index, recipe.languageAliases);
       if (!result.ok) return result;
       mapped.push(result.value);
     }

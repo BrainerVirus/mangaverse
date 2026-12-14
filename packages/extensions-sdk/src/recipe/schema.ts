@@ -1,5 +1,5 @@
 import type { AppResult } from '@app/shared';
-import { err, ok } from '@app/shared';
+import { err, MAX_LANGUAGE_TAG_LENGTH, normalizeLanguageTag, ok } from '@app/shared';
 import * as z from 'zod';
 
 import {
@@ -479,6 +479,47 @@ const operationsSchema = z.strictObject({
   pages: operationSchema.optional(),
 });
 
+const LANGUAGE_SYNTAX = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+/**
+ * Upstream codes that do not mean what `Intl` reads (`es-la` → `es-419`).
+ * Provider-specific by design: the app keeps no table, and a recipe that does
+ * not declare an alias gets plain canonicalization.
+ */
+const languageAliasesSchema = z
+  .record(
+    z.string().min(1).max(MAX_LANGUAGE_TAG_LENGTH),
+    z.string().min(1).max(MAX_LANGUAGE_TAG_LENGTH),
+  )
+  .superRefine((aliases, ctx) => {
+    const entries = Object.entries(aliases);
+    if (entries.length > 32) {
+      ctx.addIssue({ code: 'custom', message: 'languageAliases has too many entries' });
+      return;
+    }
+    const seen = new Set<string>();
+    for (const [raw, target] of entries) {
+      if (!LANGUAGE_SYNTAX.test(raw)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'must be a language-tag-shaped code',
+          path: [raw],
+        });
+        continue;
+      }
+      const lowered = raw.toLowerCase();
+      if (seen.has(lowered)) {
+        ctx.addIssue({ code: 'custom', message: 'duplicate alias', path: [raw] });
+        continue;
+      }
+      seen.add(lowered);
+      const canonical = normalizeLanguageTag(target);
+      if (canonical === undefined || canonical !== target) {
+        ctx.addIssue({ code: 'custom', message: 'must be a canonical language code', path: [raw] });
+      }
+    }
+  });
+
 const recipeDocumentSchema = z
   .strictObject({
     schemaVersion: z.literal(RECIPE_SCHEMA_VERSION, {
@@ -516,6 +557,7 @@ const recipeDocumentSchema = z
     languages: z
       .array(z.string().min(2).max(35), { error: 'languages must be an array' })
       .min(1, { error: 'languages must not be empty' }),
+    languageAliases: languageAliasesSchema.optional(),
     contentFlags: z.strictObject({
       nsfw: z.boolean(),
       suggestive: z.boolean(),

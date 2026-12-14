@@ -1,5 +1,5 @@
 import type { AppError, AppResult } from '@app/shared';
-import { createAppError, err, ok } from '@app/shared';
+import { createAppError, err, normalizeLanguageTag, ok } from '@app/shared';
 
 import {
   RECIPE_ALLOWED_HEADERS,
@@ -525,6 +525,40 @@ function parseRunOutcome(value: unknown): AppResult<RecipeRpcRunOutcome> {
   return ok({ ok: true, value: value['value'] });
 }
 
+/**
+ * The chapter result carries S8 identity fields. They are optional on the wire
+ * (a v1 result has neither), but when present they must be bounded and, for
+ * `language`, already canonical: the host never repairs a worker's value.
+ */
+function validateChapterItems(value: readonly unknown[]): AppResult<void> {
+  for (const [index, item] of value.entries()) {
+    if (!isRecord(item)) {
+      return err(
+        payloadInvalid('A chapter result item must be an object.', `value.items[${index}]`),
+      );
+    }
+    const language = item['language'];
+    if (language !== undefined) {
+      if (typeof language !== 'string' || normalizeLanguageTag(language) !== language) {
+        return err(
+          payloadInvalid('A chapter language must be a canonical code.', `value.items[${index}]`),
+        );
+      }
+    }
+    const releaseId = item['releaseId'];
+    if (releaseId !== undefined) {
+      if (
+        typeof releaseId !== 'string' ||
+        releaseId.length === 0 ||
+        releaseId.length > RECIPE_LIMITS.releaseIdLength
+      ) {
+        return err(payloadInvalid('A chapter release id is invalid.', `value.items[${index}]`));
+      }
+    }
+  }
+  return ok(undefined);
+}
+
 function validateResultShape(operation: RecipeOperationName, value: unknown): AppResult<void> {
   if (operation === 'search') {
     if (!isRecord(value) || !Array.isArray(value['items'])) {
@@ -552,6 +586,7 @@ function validateResultShape(operation: RecipeOperationName, value: unknown): Ap
       recipeError(RECIPE_ERROR_CODES.itemLimit, `A ${operation} result has too many items.`),
     );
   }
+  if (operation === 'chapters') return validateChapterItems(value);
   return ok(undefined);
 }
 

@@ -58,6 +58,8 @@ export const RECIPE_LIMITS = {
   items: 250,
   /** Longest string a map field may produce. */
   stringLength: 8 * 1024,
+  /** Longest stable release id a chapter map may produce. */
+  releaseIdLength: 256,
   /** Path steps (`.key`, `[0]`, `[]`) in one expression. */
   pathSteps: 24,
   /** Characters in a CSS selector. */
@@ -103,6 +105,9 @@ export const RECIPE_MAP_FIELDS: Readonly<
     required: ['mangaId', 'title'],
     optional: ['description', 'coverUrl', 'contentRating', 'tags'],
   },
-  chapters: { required: ['chapterId', 'title', 'index'], optional: ['publishedAt'] },
+  chapters: {
+    required: ['chapterId', 'title', 'index'],
+    optional: ['publishedAt', 'language', 'releaseId'],
+  },
   pages: { required: ['imageUrl'], optional: [] },
 };

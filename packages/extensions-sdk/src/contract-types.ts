@@ -88,6 +88,14 @@ export interface ProviderDetails {
 
 export interface ProviderChapter {
   readonly id: string;
+  /**
+   * Stable release identity within the provider manga mapping. It must survive
+   * provider edits, reordering and pagination; it defaults to `id` when a source
+   * only has one identity. Two releases may share `index`; they are never merged.
+   */
+  readonly releaseId?: string;
+  /** Canonical content language (S8 codec), `und` when the source does not say. */
+  readonly language?: string;
   readonly title: string;
   readonly index: number;
   readonly publishedAt?: string;

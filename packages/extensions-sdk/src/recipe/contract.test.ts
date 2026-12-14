@@ -75,7 +75,7 @@ describe('MangaDex recipe contract', () => {
     expect(result.value.tags?.map((tag) => tag.label)).toContain('Reincarnation');
   });
 
-  it('maps chapters, dropping the duplicate index', async () => {
+  it('maps chapters by release, keeping same-number releases', async () => {
     const result = await runRecipeOperation(
       recipe,
       'chapters',
@@ -86,9 +86,21 @@ describe('MangaDex recipe contract', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
+    // Both entries share chapter 1; one has 0 pages but the recipe maps data,
+    // and S8 identity keeps them: the number is display order, not identity.
     expect(result.value).toEqual([
       {
+        id: '50164f0f-49e2-42d2-a677-981a3b71f4ef',
+        releaseId: '50164f0f-49e2-42d2-a677-981a3b71f4ef',
+        language: 'en',
+        title: 'Summoner',
+        index: 1,
+        publishedAt: '2023-08-26T19:12:45.000Z',
+      },
+      {
         id: MANGADEX_CHAPTER_ID,
+        releaseId: MANGADEX_CHAPTER_ID,
+        language: 'en',
         title: 'The Summoner',
         index: 1,
         publishedAt: '2018-01-30T06:52:54.000Z',
