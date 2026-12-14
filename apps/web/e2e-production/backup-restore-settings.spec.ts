@@ -89,6 +89,11 @@ test('Given a typed language list, When it is committed, Then invalid fragments 
 }) => {
   await page.goto('/settings/app');
 
+  // The fresh default is `all` (no narrowing), so the token field only renders once
+  // the scope is switched to Selected languages — which seeds the list with `en`.
+  await page.getByRole('combobox', { name: 'Content language scope' }).click();
+  await page.getByRole('option', { name: 'Selected languages' }).click();
+
   const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
   await expect(chipsOf(languages)).toHaveText(['en']);
 
