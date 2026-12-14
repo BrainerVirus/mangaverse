@@ -25,6 +25,7 @@ import {
   prepareExtensionImport,
 } from './registry-import.js';
 import { createRecipeProvider } from '../recipe-provider.js';
+import type { RecipeRuntimePort } from '../recipe-runtime.js';
 
 const policy = { runtime: 'desktop' as const, appVersion: '0.0.1' };
 
@@ -220,17 +221,25 @@ describe('confirmRecipeInstall', () => {
     const [entry] = listed.value;
     const reviewed = await checkInstalledRecipe(entry, policy);
     if (!reviewed.ok) throw new Error(reviewed.error.message);
-    const fetchImpl = vi.fn<typeof globalThis.fetch>(
-      async () => new Response(JSON.stringify({ data: [{ hid: 'solo', title: 'Solo Leveling' }] })),
-    );
-    const provider = createRecipeProvider(reviewed.value, { manifest: entry.manifest, fetchImpl });
+    if (entry.checksum === undefined) throw new Error('missing checksum');
+    const run: RecipeRuntimePort['run'] = async (operation) =>
+      operation === 'search'
+        ? {
+            ok: true,
+            value: { items: [{ providerMangaId: 'solo', title: 'Solo Leveling' }] } as never,
+          }
+        : { ok: false, error: { code: 'test.unsupported', message: 'no' } };
+    const provider = createRecipeProvider(reviewed.value, {
+      manifest: entry.manifest,
+      digest: entry.checksum,
+      runtime: { run },
+    });
     if (!provider.search) throw new Error('missing search operation');
     const results = await provider.search(
       { manifest: entry.manifest, providerId: String(entry.id) },
       { query: 'solo', limit: 20 },
     );
     expect(results.items).toMatchObject([{ title: 'Solo Leveling' }]);
-    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
   it('refuses to enable or check updates on web even with a historical approval', async () => {

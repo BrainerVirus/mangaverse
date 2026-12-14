@@ -50,7 +50,19 @@ function abortFailure(signal: AbortSignal | undefined): unknown {
  * The returned `Response` carries main's filtered headers and bounded body, so the
  * SDK's request client, per-provider request gate and error normalization are unchanged.
  */
-export function createProviderFetch(providerId: string): typeof fetch {
+export interface ProviderFetchOptions {
+  /**
+   * Called with the URL the transport finished at, after any redirects. The
+   * recipe host re-checks this host against the declared domains; MangaDex
+   * callers can ignore it.
+   */
+  readonly onFinalUrl?: (url: string) => void;
+}
+
+export function createProviderFetch(
+  providerId: string,
+  options: ProviderFetchOptions = {},
+): typeof fetch {
   const adapter = createAppPlatformAdapter();
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -83,6 +95,7 @@ export function createProviderFetch(providerId: string): typeof fetch {
       throw result.error;
     }
 
+    options.onFinalUrl?.(result.value.finalUrl);
     const { status, headers: responseHeaders, bodyText } = result.value;
     // A 204/205/304 response may not carry a body.
     const responseBody = status === 204 || status === 205 || status === 304 ? null : bodyText;
