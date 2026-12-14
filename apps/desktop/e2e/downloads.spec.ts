@@ -196,6 +196,20 @@ function hasPageFiles(userDataDir: string, ids: readonly string[]): boolean {
 
 const readerImage = (page: Page) => page.getByTestId('reader-surface').locator('img').first();
 
+/** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
+function overflowAction(page: Page, name: string) {
+  return page
+    .getByRole('menuitem', { name, exact: true })
+    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
+}
+
+/** Download chapter 1 from its row overflow (the row's single-chapter Download item). */
+async function downloadChapter(page: Page): Promise<void> {
+  const row = page.locator('ol[aria-label="Chapters"] > li').filter({ hasText: CHAPTER_TITLE });
+  await row.getByRole('button', { name: 'More actions for chapter 1' }).click();
+  await overflowAction(page, 'Download').click();
+}
+
 async function expectPageRendered(page: Page): Promise<string> {
   const image = readerImage(page);
   await expect
@@ -223,7 +237,7 @@ test('Given a download interrupted by a kill, When the app reopens, Then it resu
   const first = await launch(userDataDir, fixtureServer.origin);
 
   await openTitle(first.page, mangaId);
-  await first.page.getByRole('button', { name: 'Download chapter 1' }).click();
+  await downloadChapter(first.page);
 
   // Kill while pages are still landing: at least one, not the whole chapter.
   await expect
@@ -356,7 +370,7 @@ test('Given downloads over the cache limit, When the app opens, Then ordinary pa
   const first = await launch(userDataDir, fixtureServer.origin);
 
   await openTitle(first.page, mangaId);
-  await first.page.getByRole('button', { name: 'Download chapter 1' }).click();
+  await downloadChapter(first.page);
   await expect
     .poll(() => downloadRows(userDataDir)[0]?.status, { timeout: 60_000 })
     .toBe('complete');

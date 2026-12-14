@@ -97,7 +97,8 @@ for (const themeName of ['light', 'dark'] as const) {
     expect(coverShadow).toContain('inset');
 
     // The primary reading action carries the theme's stamp ink and button radius.
-    const primary = page.getByRole('button', { name: /^(Continue reading|Start reading)$/ });
+    // (Proposal §3.5 renames it "Continue Ch. N" / "Start reading" — superseded assertion.)
+    const primary = page.getByRole('button', { name: /^(Continue Ch\. \d+|Start reading)$/ });
     await expect(primary).toHaveCSS('background-color', theme.coral);
     await expect(primary).toHaveCSS('color', theme.onCoral);
     await expect(primary).toHaveCSS('border-radius', '14px');
@@ -109,11 +110,15 @@ for (const themeName of ['light', 'dark'] as const) {
     await expect(secondary).not.toHaveCSS('background-color', theme.coral);
 
     // §7.3 — providers and chapters stay solid card surfaces, not glass.
+    // (Providers now live on the Sources tab — proposal §3.5 tab supersedes the stacked card.)
+    await page.getByRole('tab', { name: 'Sources' }).click();
     const providers = page
       .getByRole('region', { name: 'Providers' })
       .locator('[data-providers-panel]');
+    await expect(providers).toBeVisible();
     await expect(providers).toHaveCSS('background-color', theme.card);
     await expect(providers).toHaveCSS('backdrop-filter', 'none');
+    await page.getByRole('tab', { name: 'Chapters' }).click();
     const chapters = page.locator('ol[aria-label="Chapters"]');
     await expect(chapters).toHaveCSS('background-color', theme.card);
     await expect(chapters).toHaveCSS('backdrop-filter', 'none');
@@ -133,6 +138,7 @@ for (const themeName of ['light', 'dark'] as const) {
     );
     expect(contrast(titleColor, plateColor)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(descriptionColor, plateColor)).toBeGreaterThanOrEqual(4.5);
+    await page.getByRole('tab', { name: 'Sources' }).click();
     const providerName = providers.getByText('MangaDex', { exact: true }).first();
     const panelTextColor = await providerName.evaluate(
       (element) => getComputedStyle(element).color,
@@ -160,6 +166,7 @@ for (const themeName of ['light', 'dark'] as const) {
     if (process.env.DESIGN_DETAIL_SCREENSHOTS) {
       await page.screenshot({ path: testInfo.outputPath(`detail-${themeName}-1440.png`) });
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
       await expect(primary).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`detail-${themeName}-390.png`) });
     }

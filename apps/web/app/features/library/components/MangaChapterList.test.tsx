@@ -14,6 +14,13 @@ import {
 } from '@app/shared';
 import { MangaChapterList } from './MangaChapterList.js';
 
+if (typeof HTMLElement.prototype.scrollIntoView !== 'function') {
+  HTMLElement.prototype.scrollIntoView = vi.fn<(...args: unknown[]) => void>();
+}
+if (typeof window.scrollTo !== 'function') {
+  window.scrollTo = vi.fn<(...args: unknown[]) => void>();
+}
+
 // Deterministic window: the real virtualizer needs a laid-out scroll parent,
 // which jsdom does not have. These fake rows prove the component renders only
 // the window and keeps the remaining total addressable through aria.
@@ -104,7 +111,7 @@ describe('MangaChapterList', () => {
     expect(screen.getAllByText('Unread')).toHaveLength(3);
   });
 
-  it('shows download status and sends the matching per-row command', () => {
+  it('shows download status and sends the matching per-row command', async () => {
     const onDownloadCommand = vi.fn<(chapterId: string, command: string) => void>();
     render(
       <MangaChapterList
@@ -140,13 +147,22 @@ describe('MangaChapterList', () => {
     // Live engine progress replaces the persisted count while it downloads.
     expect(screen.getByText('Downloading 7/10')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry download: chapter 1' }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+    await screen.findByRole('menuitem', { name: 'Retry' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Retry' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'retry');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove download: chapter 1' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+    await screen.findByRole('menuitem', { name: 'Remove' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'remove');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel download: chapter 2' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for chapter 2' }));
+    await screen.findByRole('menuitem', { name: 'Cancel' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-2'), 'cancel');
-    fireEvent.click(screen.getByRole('button', { name: 'Download chapter 3' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for chapter 3' }));
+    await screen.findByRole('menuitem', { name: 'Download' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-3'), 'download');
   });
 
@@ -160,11 +176,11 @@ describe('MangaChapterList', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }));
     expect(screen.queryByText('Chapter 1')).toBeNull();
     expect(screen.getByText('Chapter 2')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }));
     expect(screen.getByText('Chapter 1')).toBeInTheDocument();
     expect(screen.queryByText('Chapter 2')).toBeNull();
   });
@@ -224,13 +240,16 @@ describe('MangaChapterList', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark unread: chapter 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark unread' }));
     expect(onSetChapterRead).toHaveBeenCalledWith(toChapterId('c-1'), false);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark read: chapter 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for chapter 2' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark read' }));
     expect(onSetChapterRead).toHaveBeenCalledWith(toChapterId('c-2'), true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark previous chapters read: chapter 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for chapter 3' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark previous read' }));
     expect(onMarkPreviousRead).toHaveBeenCalledWith(toChapterId('c-3'));
   });
 
@@ -275,7 +294,8 @@ describe('MangaChapterList', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark read: chapter 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark read' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not update reading state.');
     expect(screen.queryByText(/INTERNAL_SECRET/)).toBeNull();
@@ -293,6 +313,54 @@ describe('MangaChapterList', () => {
     fireEvent.keyDown(rows[0]!, { key: 'Tab' });
 
     expect(within(rows[1]!).getAllByRole('button')[0]).toHaveFocus();
+  });
+
+  it('Given the toolbar Download menu, When Next 5 unread is chosen, Then only unread chapters download', async () => {
+    const user = userEvent.setup();
+    const onDownloadCommand = vi.fn<(chapterId: string, command: string) => void>();
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        readStates={readStates}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        onDownloadCommand={onDownloadCommand}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Download chapters' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Next 5 unread' }));
+
+    expect(onDownloadCommand).toHaveBeenCalledTimes(2);
+    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-2'), 'download');
+    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-3'), 'download');
+  });
+
+  it('shows the published date as a time element in the row meta', () => {
+    const { container } = render(
+      <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
+    );
+    const time = container.querySelector('time[datetime="2024-03-01T00:00:00Z"]');
+    expect(time).not.toBeNull();
+  });
+
+  it('Given read and download actions are available, When a chapter row is tabbed, Then it has only the open and overflow tab stops', () => {
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        readStates={readStates}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        onSetChapterRead={() => {}}
+        onDownloadCommand={() => {}}
+      />,
+    );
+    const firstRow = screen.getAllByRole('listitem')[0]!;
+    expect(within(firstRow).getAllByRole('button')).toHaveLength(2);
+    expect(within(firstRow).getByRole('button', { name: 'Open Chapter 1' })).toBeInTheDocument();
+    expect(
+      within(firstRow).getByRole('button', { name: 'More actions for chapter 1' }),
+    ).toBeInTheDocument();
   });
 
   it('Given a focused chapter row, When ArrowDown is pressed, Then focus moves to the next row', () => {

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useMatches } from '@tanstack/react-router';
+import { useGSAP } from '@gsap/react';
 import { Toaster, useStateReducer } from '@app/design-system';
+import { registerGsapPlugins } from '@app/design-system/motion';
 import type { PlatformCapabilities } from '@app/platform';
 import { QueryProvider } from '../providers/query-provider.js';
 import { LocalDbProvider } from '../providers/local-db-provider.js';
@@ -111,9 +113,22 @@ function KeyboardShortcuts() {
   return null;
 }
 
+/**
+ * Registers the GSAP plugins once at shell boot (M0 guidance; W3.2 lands the call for the
+ * cover morph, m7). Idempotent: the motion helpers call it too, so a lazy chunk landing
+ * first is harmless. `useGSAP` never runs during SSR.
+ */
+function MotionBoot() {
+  useGSAP(() => {
+    registerGsapPlugins();
+  }, []);
+  return null;
+}
+
 function ShellLayout({ children }: { readonly children: ReactNode }) {
   return (
     <>
+      <MotionBoot />
       <KeyboardShortcuts />
       <DeferredOverlays />
       <AppLayout>{children}</AppLayout>

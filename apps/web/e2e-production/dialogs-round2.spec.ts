@@ -142,7 +142,7 @@ test('Given a provider update fails, When Details closes, Then the original cont
 }) => {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+  await expect(page.getByText('In library', { exact: true })).toBeVisible();
   await waitForPingQuiet(page);
   await page.route(/\/manga\/[^/?]+\/feed/, (route) =>
     route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),

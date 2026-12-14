@@ -43,6 +43,7 @@ vi.mock('../../providers/local-db-provider.js', () => ({
 }));
 
 vi.mock('@app/design-system/motion', () => ({
+  registerGsapPlugins: vi.fn<() => void>(),
   useReducedMotion: () => false,
   getReducedMotionPreference: () => false,
   setInAppReducedMotionPreference: vi.fn<(reduced: boolean) => void>(),

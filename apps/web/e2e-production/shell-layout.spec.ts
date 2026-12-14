@@ -163,8 +163,10 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
   expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(false);
 
   const sizes = await page.evaluate(() => {
+    // W3.2 replaced the filter fieldset with the ChapterToolbar SegmentedControl
+    // (proposal §2.4); its items use the same `sm` button size, so 36px still holds.
     const filter = document.querySelector(
-      'fieldset[aria-label="Filter chapters"] button',
+      '[aria-label="Filter chapters"] [role="radio"]',
     ) as HTMLElement;
     const sort = document.querySelector('[aria-label="Sort chapters"]') as HTMLElement;
     return {
@@ -395,7 +397,7 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 
-test('Given the detail page at 390px, Then the title and description use the full content width', async ({
+test('Given the detail page at 390px, Then the title fills the width beside the cover and the description uses the full content width', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -414,14 +416,23 @@ test('Given the detail page at 390px, Then the title and description use the ful
       Number.parseFloat(style.paddingRight);
     const title = section.querySelector('h1') as HTMLElement;
     const description = section.querySelector('p.max-w-3xl') as HTMLElement | null;
+    // W3.2 hero (§3.5): the title sits beside the 112px cover, so its row is
+    // cover + gap + title across the full content width (358 − 112 − 12 = 234 at 390px).
+    const cover = section.querySelector('[data-detail-cover]') as HTMLElement | null;
+    const coverRect = cover?.getBoundingClientRect();
+    const titleRect = title.getBoundingClientRect();
     return {
       contentWidth,
-      titleWidth: title.getBoundingClientRect().width,
+      titleWidth: titleRect.width,
+      coverWidth: coverRect?.width ?? 0,
+      coverGap: coverRect === undefined ? 0 : titleRect.x - coverRect.right,
       descriptionWidth: description?.getBoundingClientRect().width ?? 0,
     };
   });
 
-  expect(geometry.titleWidth).toBeGreaterThanOrEqual(geometry.contentWidth - 1);
+  expect(geometry.titleWidth + geometry.coverWidth + geometry.coverGap).toBeGreaterThanOrEqual(
+    geometry.contentWidth - 1,
+  );
   expect(geometry.descriptionWidth).toBeGreaterThanOrEqual(geometry.contentWidth - 1);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

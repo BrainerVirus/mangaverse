@@ -213,12 +213,18 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
   await expect(page.getByRole('region', { name: 'Recently updated' })).toContainText(SECOND_TITLE);
   await expectNoHorizontalOverflow(page);
 
-  // Quick status picker on the detail page, persisted with the entry.
+  // Status changes from the hero overflow menu since the W3.2 detail redesign (§3.5:
+  // Reading status is one of its items), and the About tab reads the persisted value back.
   await page.goto(MANGA_PATH);
-  await page.getByLabel('Reading status').click();
-  await page.getByRole('option', { name: 'Completed' }).click();
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  // A phone gets the coarse-pointer sheet of rows; a fine pointer gets the menu.
+  await page
+    .getByRole('menuitem', { name: 'Completed' })
+    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: /^Completed$/ }))
+    .click();
   await waitForPingQuiet(page);
   await reloadDurable(page);
+  await page.getByRole('tab', { name: 'About' }).click();
   await expect(page.getByLabel('Reading status')).toContainText('Completed', {
     timeout: 20_000,
   });

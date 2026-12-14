@@ -197,6 +197,8 @@ test('Given a library title, When a category is created, assigned, filtered, sor
     'aria-pressed',
     'true',
   );
+  // The category editor lives on the About tab since the W3.2 detail redesign (§3.5).
+  await page.getByRole('tab', { name: 'About' }).click();
   await expect(page.getByRole('button', { name: 'Fantasy', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',

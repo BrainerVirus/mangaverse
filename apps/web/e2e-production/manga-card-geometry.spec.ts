@@ -314,7 +314,7 @@ for (const run of RUNS) {
       const addToLibrary = page.getByRole('button', { name: 'Add to library' });
       await expect(addToLibrary).toBeVisible({ timeout: 30_000 });
       await addToLibrary.click();
-      await expect(page.getByRole('button', { name: 'Remove from library' })).toBeVisible();
+      await expect(page.getByText('In library', { exact: true })).toBeVisible();
       await waitForPingQuiet(page);
 
       await page.goto('/library');

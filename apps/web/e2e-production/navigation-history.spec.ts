@@ -39,9 +39,9 @@ for (const width of [390, 1440]) {
       if (origin === 'library') {
         await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
         await page.getByRole('button', { name: 'Add to library' }).click();
-        await expect(
-          page.getByRole('button', { name: /Remove from library|In library/ }).first(),
-        ).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText('In library', { exact: true })).toBeVisible({
+          timeout: 30_000,
+        });
         // The goto below is a full page load: let the add land durably first, or the library can
         // reopen empty and the card never appears (the one navigation-history flake).
         await waitForPingQuiet(page);
@@ -75,9 +75,7 @@ test('Continue reading closes to library without pushing detail', async ({
 }) => {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(
-    page.getByRole('button', { name: /Remove from library|In library/ }).first(),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('In library', { exact: true })).toBeVisible({ timeout: 30_000 });
   await openChapter(page);
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(2500);

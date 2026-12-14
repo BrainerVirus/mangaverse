@@ -31,6 +31,10 @@ vi.mock('@gsap/react', () => ({
   },
 }));
 
+if (typeof HTMLElement.prototype.scrollIntoView !== 'function') {
+  HTMLElement.prototype.scrollIntoView = vi.fn<(...args: unknown[]) => void>();
+}
+
 import { MangaDetailPage } from './MangaDetailPage.js';
 import type { MangaDetailData } from '../types.js';
 
@@ -93,6 +97,11 @@ function chapter(id: string, index: number, mappingId: string): Chapter {
 const MAP_A = 'map-a';
 const MAP_B = 'map-b';
 
+/** Opens the hero overflow menu (the one ActionMenu beside Continue). */
+function openDetailMenu(): void {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Kuro no Shoukanshi' }));
+}
+
 describe('MangaDetailPage', () => {
   it('Given the skeleton, When the title arrives, Then it fades in where the skeleton was instead of popping', () => {
     const props = {
@@ -139,6 +148,9 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    // The hero carries the source as a plain line; the About tab carries the fact row.
+    expect(screen.getByText('MangaDex')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByText('Source').closest('dl');
     expect(facts).not.toBeNull();
     expect(within(facts as HTMLElement).getByText('MangaDex')).toBeInTheDocument();
@@ -252,7 +264,8 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    const description = screen.getByText(/Character Designer/);
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    const description = screen.getAllByText(/Character Designer/)[0]!;
     expect(description.textContent).not.toContain('**');
     expect(description.textContent).not.toContain('___');
     expect(description.textContent).not.toContain('](');
@@ -274,13 +287,20 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from library' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `More actions for ${'Kuro no Shoukanshi'}` }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from library' }));
     expect(screen.getByText('Remove “Kuro no Shoukanshi” from your library?')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep in library' }));
 
     expect(onRemove).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Remove from library' })).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: `More actions for ${'Kuro no Shoukanshi'}` }),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Remove from library' })).toBeInTheDocument();
   });
 
   it('Given a library entry, When removal is confirmed, Then the removal callback runs', () => {
@@ -297,7 +317,11 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from library' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `More actions for ${'Kuro no Shoukanshi'}` }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from library' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove title' }));
 
     expect(onRemove).toHaveBeenCalledTimes(1);
@@ -341,6 +365,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.getByText('Unread', { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByText('1 chapter')).toBeInTheDocument();
     expect(screen.getByText('Last read')).toBeInTheDocument();
@@ -366,6 +391,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const trigger = screen.getByLabelText('Reading status');
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     await user.click(screen.getByRole('option', { name: 'Completed' }));
@@ -394,11 +420,13 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fantasy' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    const categoryButtons = screen.getAllByRole('button', { name: 'Fantasy' });
+    fireEvent.click(categoryButtons[0]!);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not update categories.');
     expect(screen.queryByText(/INTERNAL_SECRET/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Fantasy' })).toHaveAttribute(
+    expect(screen.getAllByRole('button', { name: 'Fantasy' })[0]).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -441,10 +469,12 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    // Provider A is viewed: only its chapter row exists.
+    fireEvent.click(screen.getByRole('tab', { name: 'Chapters' }));
+    // The chapter pane remains the default destination.
     const chaptersRegion = screen.getByRole('region', { name: 'Chapters' });
     expect(within(chaptersRegion).getAllByText('Chapter 1')).toHaveLength(1);
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
     fireEvent.click(screen.getByRole('button', { name: 'View chapters' }));
     expect(onSelectProvider).toHaveBeenCalledWith(toProviderMappingId(MAP_B));
 
@@ -469,7 +499,9 @@ describe('MangaDetailPage', () => {
       'aria-pressed',
       'true',
     );
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.getByRole('button', { name: 'Fantasy' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Chapters' }));
     // The chapter row belongs to provider B now; the title is the same fixture text.
     const chapterButtons = screen.getAllByRole('button', { name: /Chapter 1/ });
     expect(chapterButtons).toHaveLength(1);
@@ -508,7 +540,9 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
     fireEvent.click(screen.getByRole('button', { name: 'View chapters' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Chapters' }));
     expect(screen.getByText('Beta chapter')).toBeInTheDocument();
 
     view.rerender(
@@ -523,6 +557,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Chapters' }));
     expect(screen.getByText('Alpha chapter')).toBeInTheDocument();
     expect(screen.queryByText('Beta chapter')).toBeNull();
   });
@@ -560,7 +595,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue reading' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue Ch. 1' }));
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('a-1'));
   });
 
@@ -593,6 +628,8 @@ describe('MangaDetailPage', () => {
         onOpenChapter={() => {}}
       />,
     );
+    // Tracking lives with the other facts on the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.getByText('AniList')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /anilist-1/ })).toHaveAttribute(
       'href',
@@ -647,6 +684,7 @@ describe('MangaDetailPage', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Related' }));
     expect(screen.getByRole('region', { name: 'Recommendations' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Related Title' }));
     expect(onOpenRelatedManga).toHaveBeenCalledWith(toMangaId('related-1'));
@@ -661,6 +699,7 @@ describe('MangaDetailPage', () => {
         recommendations={{ error: 'Provider is down.', onRetry }}
       />,
     );
+    fireEvent.click(screen.getByRole('tab', { name: 'Related' }));
     expect(screen.getByText('Provider is down.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -675,6 +714,7 @@ describe('MangaDetailPage', () => {
       <MangaDetailPage
         mangaId={MANGA_ID}
         data={makeDetail({
+          libraryEntry: inLibrary,
           manga: {
             ...makeDetail().manga,
             providerMappings: [mapping(MAP_A, 'prov-a', 'remote-a')],
@@ -690,9 +730,12 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Migrate' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Provider settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
+    openDetailMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Migrate' }));
+    openDetailMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Provider settings' }));
+    openDetailMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reader settings' }));
 
     expect(onOpenMigration).toHaveBeenCalledWith('prov-a');
     expect(onOpenProviderSettings).toHaveBeenCalledWith('prov-a');
@@ -713,13 +756,12 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    const migrate = screen.getByRole('button', { name: 'Migrate' });
-    expect(migrate).toBeDisabled();
-    expect(migrate).toHaveAttribute('title', 'This title has no provider mapping to migrate from.');
+    openDetailMenu();
+    const migrate = screen.getByRole('menuitem', { name: 'Migrate' });
+    expect(migrate).toHaveAttribute('aria-disabled', 'true');
     expect(
       screen.getByText('This title has no provider mapping to migrate from.'),
     ).toBeInTheDocument();
-
     fireEvent.click(migrate);
     expect(onOpenMigration).not.toHaveBeenCalled();
   });
@@ -736,9 +778,58 @@ describe('MangaDetailPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Custom cover' }));
+    openDetailMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Custom cover' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByLabelText('Cover image URL')).toHaveValue('');
+  });
+
+  it('Given a library entry, When a reading status is chosen from the overflow menu, Then the status change runs', () => {
+    const onStatusChange = vi.fn<(status: LibraryStatus) => void>();
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ libraryEntry: inLibrary })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onStatusChange={onStatusChange}
+      />,
+    );
+
+    openDetailMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Completed' }));
+
+    expect(onStatusChange).toHaveBeenCalledWith('completed');
+  });
+
+  it('marks the hero cover for the morph and mounts the sticky CTA lazily while the hero action is in view', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          libraryEntry: inLibrary,
+          manga: {
+            ...makeDetail().manga,
+            coverImageUrl: 'https://example.com/cover.jpg',
+          },
+          chapters: [chapter('c-1', 1, 'map-1')],
+        })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+
+    // Same flip id the MangaCard stamps on its cover (m7 hand-off).
+    expect(
+      container.querySelector('[data-flip-id="dev-md-dc332d04-d3b0-413c-a767-70f5e451b031"]'),
+    ).not.toBeNull();
+    // The sticky continuation mounts lazily on first show, so at the hero it is absent
+    // entirely (no duplicate action, nothing in the tab order).
+    expect(screen.queryByRole('region', { name: 'Continue reading' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start reading' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start reading · Ch. 1' })).toBeNull();
   });
 });
 
@@ -856,6 +947,7 @@ function unmergePreview(): UnmergeMappingPreview {
 }
 
 function openDuplicates() {
+  fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
   fireEvent.click(screen.getByRole('button', { name: 'Possible duplicates' }));
 }
 
@@ -872,8 +964,10 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
-    expect(screen.getByRole('region', { name: 'Possible duplicates' })).toBeInTheDocument();
+    // The duplicate review lives on the Sources tab now, not under the chapter list.
+    expect(screen.queryByRole('region', { name: 'Possible duplicates' })).toBeNull();
     openDuplicates();
+    expect(screen.getByRole('region', { name: 'Possible duplicates' })).toBeInTheDocument();
 
     view.rerender(
       <MangaDetailPage
@@ -1010,6 +1104,7 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
     const providers = screen.getByRole('region', { name: 'Providers' });
     const row = within(providers)
       .getByText(/remote-b/)
@@ -1057,6 +1152,7 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
     const providers = screen.getByRole('region', { name: 'Providers' });
     const row = within(providers)
       .getByText(/remote-b/)
@@ -1231,6 +1327,7 @@ describe('MangaDetailPage identity merge', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
     const providers = screen.getByRole('region', { name: 'Providers' });
     const openSplit = () => {
       const row = within(providers)
@@ -1357,6 +1454,7 @@ describe('MangaDetailPage identity merge failure copy', () => {
         loadUnmergePreview={async () => unmergePreview()}
       />,
     );
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
     const row = within(screen.getByRole('region', { name: 'Providers' }))
       .getByText(/remote-b/)
       .closest('li');

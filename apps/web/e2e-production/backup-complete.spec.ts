@@ -87,7 +87,9 @@ async function deleteCategory(page: Page): Promise<void> {
 async function openReaderAt(page: Page, currentPage: number): Promise<void> {
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-  const continueReading = page.getByRole('button', { name: 'Continue reading' });
+  // The detail primary reads "Continue Ch. N" since W3.2 (§3.5); the sticky bar's
+  // "Continue · Ch. N" (middot) does not match and is inert while the hero is in view.
+  const continueReading = page.getByRole('button', { name: /^Continue Ch\. / });
   if ((await continueReading.count()) > 0) {
     await continueReading.click();
   } else {
