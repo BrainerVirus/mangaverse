@@ -6,6 +6,7 @@ import { isBlockedNetworkHost, isSafeNetworkFetchUrl } from './network-url.js';
 import { isValidSecureStorageKey } from './secure-storage-key.js';
 import { isSafeExternalUrl } from './url-protocol.js';
 import { isTitleBarColor } from './window-chrome.js';
+import { providerTransportPolicySchema } from './provider-transport.js';
 
 /**
  * Payloads the renderer may send over a platform IPC channel. Every channel has
@@ -111,6 +112,13 @@ const providerNetworkRegistration = z
           .exactOptional(),
       })
       .exactOptional(),
+    digest: z
+      .string()
+      .min(1)
+      .max(160)
+      .regex(/^[A-Za-z0-9._:-]+$/)
+      .exactOptional(),
+    transport: providerTransportPolicySchema.exactOptional(),
   })
   .strict();
 

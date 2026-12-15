@@ -398,32 +398,35 @@ describe('web providerNetwork domains', () => {
       expect(refusals[0]?.reason).toBe('redirected-host');
     });
 
-    it('turns a 303 into a body-less GET and drops credentials across origins', async () => {
-      const fetchImpl = vi.fn<FetchFn>(async (input) =>
-        String(input) === 'https://api.mangadex.org/login'
-          ? redirectTo('https://x.mangadex.network/done', 303)
-          : new Response('{}', { status: 200 }),
-      );
+    it('refuses POST, HEAD and bodies before any network call (web is GET-only)', async () => {
+      const fetchImpl = vi.fn<FetchFn>(async () => new Response('{}', { status: 200 }));
       const { adapter } = await setup(fetchImpl);
 
-      const result = await adapter.providerNetwork.request({
+      const post = await adapter.providerNetwork.request({
         providerId: 'mangadex',
         url: 'https://api.mangadex.org/login',
         method: 'POST',
         body: '{"a":1}',
-        headers: { authorization: 'Bearer t', accept: 'application/json' },
+      });
+      const head = await adapter.providerNetwork.request({
+        providerId: 'mangadex',
+        url: 'https://api.mangadex.org/login',
+        method: 'HEAD',
+      });
+      const bodyOnGet = await adapter.providerNetwork.request({
+        providerId: 'mangadex',
+        url: 'https://api.mangadex.org/login',
+        method: 'GET',
+        body: '{}',
       });
 
-      expect(result.ok).toBe(true);
-      const [, first] = fetchImpl.mock.calls[0] ?? [];
-      expect(first?.method).toBe('POST');
-      expect(first?.body).toBe('{"a":1}');
-      const [, second] = fetchImpl.mock.calls[1] ?? [];
-      expect(second?.method).toBe('GET');
-      expect(second?.body).toBeUndefined();
-      const forwarded = new Headers(second?.headers);
-      expect(forwarded.get('authorization')).toBeNull();
-      expect(forwarded.get('accept')).toBe('application/json');
+      for (const result of [post, head, bodyOnGet]) {
+        expect(result.ok).toBe(false);
+        if (result.ok) continue;
+        expect(result.error.code).toBe('platform.gateway-refused');
+        expect(result.error.details).toMatchObject({ gatewayError: 'method_not_allowed' });
+      }
+      expect(fetchImpl).not.toHaveBeenCalled();
     });
   });
 

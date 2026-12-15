@@ -23,3 +23,7 @@ export * from './backup.js';
 export * from './redact.js';
 export * from './sync-contract.js';
 export * from './sync/index.js';
+
+export * from './bounded-json.js';
+
+export * from './graphql-query.js';

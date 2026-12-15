@@ -4,6 +4,7 @@ import {
   isStorageFullFailure,
   PLATFORM_IPC,
   platformInvalidUrl,
+  providerPartitionName,
   platformStorageFull,
   platformUnexpected,
   platformIpcRequestSchema,
@@ -23,6 +24,12 @@ import { pageMimeType } from './page-store.js';
 import type { ProviderAllowlist } from './provider-allowlist.js';
 import { networkErrorToAppError, toIpcAppResult } from './platform-ipc.js';
 import { probeNetworkTarget } from './network-probe.js';
+import {
+  createMemoryProviderSessionStore,
+  type ProviderSessionStore,
+} from './provider-session-store.js';
+import { NOOP_PROVIDER_PARTITIONS, type ProviderPartitionManager } from './provider-partitions.js';
+import { authorizeProviderRequest } from './provider-transport-policy.js';
 
 export const PROVIDER_NETWORK_CHANNELS = [
   PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
@@ -71,6 +78,12 @@ export interface ProviderNetworkIpcDeps {
   readonly pageStore: PageStore;
   /** `net.isOnline()`, so a connection check on a known-offline device never dials out. */
   readonly isOnline: () => boolean;
+  /** Host-only isolated cookie/token slots; defaults to a memory-only store. */
+  readonly sessions?: ProviderSessionStore;
+  /** Electron session partitions per install; defaults to a no-op manager. */
+  readonly partitions?: ProviderPartitionManager;
+  /** Truthful host-owned User-Agent for declared context headers. */
+  readonly userAgent?: string;
 }
 
 /**
@@ -80,6 +93,10 @@ export interface ProviderNetworkIpcDeps {
  * uninstall revoke the provider directly; an empty registration denies every host.
  */
 export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
+  const sessions = deps.sessions ?? createMemoryProviderSessionStore();
+  const partitions = deps.partitions ?? NOOP_PROVIDER_PARTITIONS;
+  const userAgent = deps.userAgent ?? 'MangaVerse/0.0.3';
+
   function handle<C extends ProviderNetworkChannel>(
     channel: C,
     handler: (args: ArgsOf<C>) => AppResult<unknown> | Promise<AppResult<unknown>>,
@@ -116,7 +133,7 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
   // a revoke cannot restore access.
   let lastRevision = -1;
   let revokedThrough = -1;
-  handle(PLATFORM_IPC.PROVIDER_NETWORK_REPLACE, ([snapshot]) => {
+  handle(PLATFORM_IPC.PROVIDER_NETWORK_REPLACE, async ([snapshot]) => {
     // Equal is accepted only above the revoke fence: after a renderer reload the
     // revision clock may land on the same millisecond, but never above a revoke.
     if (snapshot.revision <= revokedThrough || snapshot.revision < lastRevision) {
@@ -124,8 +141,23 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
       // the provider is enabled while main keeps it denied.
       return err(platformUnexpected('The provider network snapshot is stale; retry the sync.'));
     }
+    const previous = deps.allowlist.entries();
     deps.allowlist.replaceAll(snapshot.providers);
     lastRevision = snapshot.revision;
+    const current = deps.allowlist.entries();
+    const currentById = new Map(current.map((entry) => [entry.providerId, entry]));
+    const cleared: Promise<void>[] = [];
+    for (const entry of previous) {
+      const next = currentById.get(entry.providerId);
+      if (next !== undefined && next.digest === entry.digest) continue;
+      const oldPartition = providerPartitionName(entry.providerId, entry.digest);
+      partitions.clear(oldPartition);
+      cleared.push(sessions.clearPartition(oldPartition));
+    }
+    for (const entry of current) {
+      partitions.ensure(providerPartitionName(entry.providerId, entry.digest));
+    }
+    await Promise.all(cleared);
     return ok(undefined);
   });
 
@@ -134,10 +166,16 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
   // seen, so a snapshot taken at the same or an older revision — including one
   // still in flight when the revoke arrives — cannot restore access. Re-enabling
   // must use a strictly newer revision.
-  handle(PLATFORM_IPC.PROVIDER_NETWORK_REVOKE, ([request]) => {
+  handle(PLATFORM_IPC.PROVIDER_NETWORK_REVOKE, async ([request]) => {
+    const previous = deps.allowlist.registrationFor(request.providerId);
     deps.allowlist.revoke(request.providerId);
     revokedThrough = Math.max(revokedThrough, lastRevision, request.revision);
     lastRevision = Math.max(lastRevision, revokedThrough);
+    if (previous !== undefined) {
+      const partition = providerPartitionName(previous.providerId, previous.digest);
+      partitions.clear(partition);
+      await sessions.clearPartition(partition);
+    }
     return ok(undefined);
   });
 
@@ -163,6 +201,12 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
     const timeoutMs = Math.min(request.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS);
     const deadline = Date.now() + timeoutMs;
     return withRefusalLog(deps.networkTransport, async () => {
+      const entry = deps.allowlist.registrationFor(request.providerId);
+      if (entry === undefined) {
+        throw new NetworkFetchError('network.blocked-url', 'Provider may not reach this host.', {
+          url: request.url,
+        });
+      }
       // The provider id selects the allowlist, and the same check runs before
       // every redirect hop inside the transport.
       if (!deps.allowlist.allowsUrl(request.providerId, request.url)) {
@@ -170,17 +214,54 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
           url: request.url,
         });
       }
-      return fetchNetworkResponse(
-        request.url,
-        async (url) => deps.allowlist.allowsUrl(request.providerId, url),
+      const authorized = authorizeProviderRequest(entry, request, { userAgent });
+      if (!authorized.ok) {
+        throw new NetworkFetchError('network.request-denied', authorized.error.message, {
+          url: request.url,
+        });
+      }
+      const partition = providerPartitionName(entry.providerId, entry.digest);
+      if (entry.digest !== undefined) partitions.ensure(partition);
+      const headers: Record<string, string> = { ...authorized.value.headers };
+      const state = authorized.value.state;
+      if (state !== undefined) {
+        if (state.cookies !== undefined) {
+          const jar = await sessions.cookiesFor(partition, authorized.value.url);
+          if (jar !== undefined) headers['cookie'] = jar;
+        }
+        if (state.token !== undefined && state.token.header === 'cookie') {
+          const token = await sessions.getToken(partition, state.token.slot);
+          if (token !== undefined) {
+            headers['cookie'] =
+              headers['cookie'] !== undefined ? `${headers['cookie']}; ${token}` : token;
+          }
+        }
+        if (state.token !== undefined && state.token.header === 'authorization') {
+          const token = await sessions.getToken(partition, state.token.slot);
+          if (token !== undefined) {
+            headers['authorization'] = state.token.scheme === 'bearer' ? `Bearer ${token}` : token;
+          }
+        }
+      }
+      const response = await fetchNetworkResponse(
+        authorized.value.url.toString(),
+        async (url) => deps.allowlist.allowsUrl(entry.providerId, url),
         deps.networkTransport,
         deadline,
         {
-          ...(request.method !== undefined ? { method: request.method } : {}),
-          ...(request.headers !== undefined ? { headers: request.headers } : {}),
-          ...(request.body !== undefined ? { body: request.body } : {}),
+          method: authorized.value.method,
+          headers,
+          ...(authorized.value.body !== undefined ? { body: authorized.value.body } : {}),
         },
       );
+      if (state?.cookies !== undefined) {
+        await sessions.storeSetCookie(
+          partition,
+          new URL(response.finalUrl),
+          response.headers['set-cookie'],
+        );
+      }
+      return response;
     }).then(
       (response): AppResult<unknown> => {
         const value: PlatformProviderResponse = {

@@ -1,5 +1,6 @@
 import { isProviderDomainPattern, providerDomainsAllowHost } from '@app/shared';
-import type { ProviderNetworkRegistration } from '@app/platform';
+import { providerTransportPolicySchema } from '@app/platform';
+import type { ProviderNetworkRegistration, ProviderTransportPolicy } from '@app/platform';
 
 /** A provider id main will key the allowlist by: the manifest id, normalized. */
 function isProviderId(value: string): boolean {
@@ -26,6 +27,13 @@ function normalizeProviderDomains(domains: readonly string[]): readonly string[]
   return out;
 }
 
+export interface ProviderAllowlistEntry {
+  readonly providerId: string;
+  readonly domains: readonly string[];
+  readonly digest?: string;
+  readonly transport?: ProviderTransportPolicy;
+}
+
 export interface ProviderAllowlist {
   /**
    * Makes this the complete table: every provider in `registrations` is set, and
@@ -40,6 +48,9 @@ export interface ProviderAllowlist {
   /** Whether `url`'s host falls inside any registered provider's declared domains. */
   claimedByAnyProvider(url: string): boolean;
   patternsFor(providerId: string): readonly string[] | undefined;
+  /** The full registered entry including digest and transport policy, when allowed. */
+  registrationFor(providerId: string): ProviderAllowlistEntry | undefined;
+  entries(): readonly ProviderAllowlistEntry[];
   size(): number;
 }
 
@@ -62,42 +73,65 @@ function hostOf(url: string): string | undefined {
  * Main starts empty, so every provider is refused until the first snapshot lands.
  */
 export function createProviderAllowlist(): ProviderAllowlist {
-  const byProvider = new Map<string, readonly string[]>();
+  const byProvider = new Map<string, ProviderAllowlistEntry>();
 
   return {
     replaceAll(registrations) {
-      const next = new Map<string, readonly string[]>();
+      const next = new Map<string, ProviderAllowlistEntry>();
       for (const registration of registrations) {
         const id = normalizeProviderId(registration.providerId);
         if (!isProviderId(id)) {
           throw new Error('Invalid provider id.');
         }
-        next.set(id, normalizeProviderDomains(registration.domains));
+        const digest = registration.digest?.trim();
+        if (digest !== undefined && !/^[A-Za-z0-9._:-]{1,160}$/.test(digest)) {
+          throw new Error('Invalid provider digest.');
+        }
+        let transport: ProviderTransportPolicy | undefined;
+        if (registration.transport !== undefined) {
+          const parsed = providerTransportPolicySchema.safeParse(registration.transport);
+          if (!parsed.success) {
+            throw new Error('Invalid provider transport policy.');
+          }
+          transport = parsed.data;
+        }
+        next.set(id, {
+          providerId: id,
+          domains: normalizeProviderDomains(registration.domains),
+          ...(digest !== undefined ? { digest } : {}),
+          ...(transport !== undefined ? { transport } : {}),
+        });
       }
       byProvider.clear();
-      for (const [id, patterns] of next) {
-        byProvider.set(id, patterns);
+      for (const [id, entry] of next) {
+        byProvider.set(id, entry);
       }
     },
     revoke(providerId) {
       byProvider.delete(normalizeProviderId(providerId));
     },
     allowsUrl(providerId, url) {
-      const patterns = byProvider.get(normalizeProviderId(providerId));
-      if (patterns === undefined || patterns.length === 0) return false;
+      const entry = byProvider.get(normalizeProviderId(providerId));
+      if (entry === undefined || entry.domains.length === 0) return false;
       const host = hostOf(url);
-      return host !== undefined && providerDomainsAllowHost(patterns, host);
+      return host !== undefined && providerDomainsAllowHost(entry.domains, host);
     },
     claimedByAnyProvider(url) {
       const host = hostOf(url);
       if (host === undefined) return false;
-      for (const patterns of byProvider.values()) {
-        if (providerDomainsAllowHost(patterns, host)) return true;
+      for (const entry of byProvider.values()) {
+        if (providerDomainsAllowHost(entry.domains, host)) return true;
       }
       return false;
     },
     patternsFor(providerId) {
+      return byProvider.get(normalizeProviderId(providerId))?.domains;
+    },
+    registrationFor(providerId) {
       return byProvider.get(normalizeProviderId(providerId));
+    },
+    entries() {
+      return [...byProvider.values()];
     },
     size() {
       return byProvider.size;

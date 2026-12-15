@@ -88,6 +88,7 @@ export type {
   ProviderHealthStatus,
 } from './health-check.js';
 export { applyProviderUpdate, checkProviderUpdate } from './update-check.js';
+export { buildRecipeTransportPolicy } from './recipe-transport.js';
 export type {
   ProviderUpdateCheck,
   ProviderUpdateDependencies,

@@ -1,6 +1,9 @@
 export {
   RECIPE_ALLOWED_HEADERS,
+  RECIPE_BODY_CONTENT_TYPES,
+  RECIPE_BODY_KINDS,
   RECIPE_CHAPTER_FEED_REASONS,
+  RECIPE_CONTEXT_HEADERS,
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_ENGINE_VERSION,
   RECIPE_LANGUAGE_MODES,
@@ -9,6 +12,8 @@ export {
   RECIPE_MAX_TIMEOUT_MS,
   RECIPE_OPERATIONS,
   RECIPE_PARAM_TYPES,
+  RECIPE_REQUEST_CONTENT_TYPES,
+  RECIPE_REQUEST_METHODS,
   RECIPE_RESPONSE_FORMATS,
   RECIPE_RPC_VERSION,
   RECIPE_SCHEMA_VERSION,
@@ -18,10 +23,14 @@ export {
 } from './constants.js';
 export type {
   RecipeAllowedHeader,
+  RecipeBodyKind,
   RecipeChapterFeedReason,
+  RecipeContextHeader,
   RecipeLanguageMode,
   RecipeOperationName,
   RecipeParamType,
+  RecipeRequestContentType,
+  RecipeRequestMethod,
   RecipeResponseFormat,
   RecipeTransformName,
 } from './constants.js';
@@ -40,6 +49,8 @@ export type {
   RecipePagination,
   RecipeParamSpec,
   RecipeRequest,
+  RecipeRequestBodyV2,
+  RecipeRequestState,
   RecipeRequestV2,
   RecipeV1,
   RecipeV2,
@@ -53,8 +64,13 @@ export type {
   RecipeChapterPageState,
   RecipeContinuationBinding,
 } from './paging.js';
-export { validateRecipeRequestIntent } from './plan.js';
-export type { RecipeRequestIntent } from './plan.js';
+export { recipeQueryGrants, validateRecipeRequestIntent } from './plan.js';
+export type {
+  NormalizedRecipeIntent,
+  RecipeRequestIntent,
+  RecipeTransportSurface,
+  ValidateRecipeRequestOptions,
+} from './plan.js';
 export { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
 export { canonicalDocumentText, canonicalTextHash, recipeDocumentDigest } from './canonical.js';
 export { parseBoundedJson } from './json.js';

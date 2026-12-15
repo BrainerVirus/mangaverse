@@ -1,14 +1,23 @@
 import type { AppResult } from '@app/shared';
-import { err, MAX_LANGUAGE_TAG_LENGTH, normalizeLanguageTag, ok } from '@app/shared';
+import {
+  err,
+  graphqlDocumentVariableNames,
+  MAX_LANGUAGE_TAG_LENGTH,
+  normalizeLanguageTag,
+  ok,
+  readOnlyGraphqlDocumentProblem,
+} from '@app/shared';
 import * as z from 'zod';
 
 import {
   RECIPE_ALLOWED_HEADERS,
+  RECIPE_CONTEXT_HEADERS,
   RECIPE_LIMITS,
   RECIPE_MAP_FIELDS,
   RECIPE_MAX_TIMEOUT_MS,
   RECIPE_OPERATIONS,
   RECIPE_PARAM_TYPES,
+  RECIPE_REQUEST_METHODS,
   RECIPE_SCHEMA_VERSION,
   RECIPE_SCHEMA_VERSION_V1,
   RECIPE_SUPPORTED_SCHEMA_VERSIONS,
@@ -278,10 +287,127 @@ const requestSchema = z
  * if a future schema could name another) and refuses host interpolation and
  * fragments. The path and query template is the operation's request plan.
  */
+const bodyFieldNameSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((value) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(value), {
+    error: 'must be a safe field name',
+  });
+
+const bodyFieldValueSchema = z.union([
+  z.string().max(RECIPE_LIMITS.bodyValueLength),
+  z.number().refine(Number.isFinite, { error: 'must be a finite number' }),
+  z.boolean(),
+  z.strictObject({ param: paramNameSchema }),
+]);
+
+const bodyFieldsSchema = z
+  .record(bodyFieldNameSchema, bodyFieldValueSchema)
+  .refine((fields) => Object.keys(fields).length <= RECIPE_LIMITS.requestBodyFields, {
+    message: `body has more than ${RECIPE_LIMITS.requestBodyFields} fields`,
+  });
+
+const graphqlOperationNameSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((value) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value), {
+    error: 'must be a GraphQL operation name',
+  });
+
+const graphqlBodySchema = z
+  .strictObject({
+    kind: z.literal('graphql'),
+    operationName: graphqlOperationNameSchema,
+    document: z.string().min(1).max(RECIPE_LIMITS.graphqlDocumentLength),
+    variables: bodyFieldsSchema.optional(),
+  })
+  .superRefine((body, ctx) => {
+    const problem = readOnlyGraphqlDocumentProblem(body.document, body.operationName);
+    if (problem !== undefined) {
+      ctx.addIssue({ code: 'custom', message: problem, path: ['document'] });
+      return;
+    }
+    const declaredVariables = new Set(Object.keys(body.variables ?? {}));
+    for (const name of graphqlDocumentVariableNames(body.document)) {
+      if (!declaredVariables.has(name)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `GraphQL variable $${name} is not declared in variables`,
+          path: ['variables'],
+        });
+        return;
+      }
+    }
+  });
+
+const bodyV2Schema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('form'), fields: bodyFieldsSchema }),
+  z.strictObject({ kind: z.literal('json'), fields: bodyFieldsSchema }),
+  graphqlBodySchema,
+]);
+
+const sessionSlotNameSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .refine((value) => /^[a-z0-9][a-z0-9-]*$/.test(value), {
+    error: 'must be a lowercase slot name',
+  });
+
+const requestStateSchema = z
+  .strictObject({
+    cookies: z.literal('isolated').optional(),
+    token: z
+      .strictObject({
+        slot: sessionSlotNameSchema,
+        header: z.enum(['authorization', 'cookie']),
+        scheme: z.enum(['bearer']).optional(),
+      })
+      .refine((token) => token.scheme === undefined || token.header === 'authorization', {
+        message: 'scheme applies to the authorization header only',
+        path: ['scheme'],
+      })
+      .optional(),
+  })
+  .refine((state) => state.cookies !== undefined || state.token !== undefined, {
+    message: 'state must declare cookies or a token slot',
+  });
+
+function checkBodyValueParams(
+  fields: Readonly<Record<string, unknown>>,
+  params: Readonly<Record<string, unknown>>,
+  ctx: z.RefinementCtx,
+  path: readonly (string | number)[],
+): void {
+  for (const [name, value] of Object.entries(fields)) {
+    if (typeof value === 'object' && value !== null && 'param' in value) {
+      const param = (value as { readonly param?: unknown }).param;
+      if (typeof param !== 'string' || !Object.prototype.hasOwnProperty.call(params, param)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `body field "${name}" references an undeclared param`,
+          path: [...path, name],
+        });
+      }
+    }
+  }
+}
+
 const requestV2Schema = z
   .strictObject({
-    method: z.literal('GET', { error: 'only GET is supported' }),
+    method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }),
     ...requestShape,
+    body: bodyV2Schema.optional(),
+    contextHeaders: z
+      .array(z.enum(RECIPE_CONTEXT_HEADERS))
+      .max(RECIPE_CONTEXT_HEADERS.length)
+      .refine((headers) => new Set(headers).size === headers.length, {
+        message: 'contextHeaders must not repeat',
+      })
+      .optional(),
+    state: requestStateSchema.optional(),
   })
   .superRefine((request, ctx) => {
     refineRequest(request, ctx);
@@ -315,6 +441,31 @@ const requestV2Schema = z
           message: 'a query parameter name may not be templated',
           path: ['url'],
         });
+      }
+    }
+    if (request.method === 'POST') {
+      if (request.body === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a POST request must declare its body',
+          path: ['body'],
+        });
+      }
+    } else if (request.body !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only POST requests may declare a body',
+        path: ['body'],
+      });
+    }
+    if (request.body !== undefined) {
+      if (request.body.kind === 'graphql') {
+        checkBodyValueParams(request.body.variables ?? {}, request.params, ctx, [
+          'body',
+          'variables',
+        ]);
+      } else {
+        checkBodyValueParams(request.body.fields, request.params, ctx, ['body', 'fields']);
       }
     }
   });
@@ -453,6 +604,8 @@ export type RecipeOperationV2 = z.output<typeof operationV2Schema>;
 export type RecipeParamSpec = z.output<typeof paramSpecSchema>;
 export type RecipeRequest = z.output<typeof requestSchema>;
 export type RecipeRequestV2 = z.output<typeof requestV2Schema>;
+export type RecipeRequestBodyV2 = z.output<typeof bodyV2Schema>;
+export type RecipeRequestState = z.output<typeof requestStateSchema>;
 export type RecipeMapEntry = z.output<typeof jsonMapValueSchema>;
 export type RecipeHtmlMapEntry = z.output<typeof htmlMapValueSchema>;
 
@@ -567,6 +720,15 @@ function checkOperation(
   if (parsed.ok) {
     const derived = new Set<string>();
     if (op.pagination?.mode === 'offset') derived.add(op.pagination.pageParam);
+    const body = (op.request as { readonly body?: RecipeRequestBodyV2 }).body;
+    if (body !== undefined) {
+      const fields = body.kind === 'graphql' ? body.variables : body.fields;
+      for (const value of Object.values(fields ?? {})) {
+        if (typeof value === 'object' && value !== null && 'param' in value) {
+          derived.add(value.param);
+        }
+      }
+    }
     for (const name of Object.keys(op.request.params)) {
       if (!parsed.names.includes(name) && !derived.has(name)) {
         addOperationIssue(

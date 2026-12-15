@@ -1,6 +1,7 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions } from '@app/db/browser/extensions';
 import type { ProviderNetworkRegistration } from '@app/platform';
+import { validateRecipeDocument } from '@app/extensions-sdk';
 import {
   getBundledProviderManifest,
   registerInstalledRecipeProviders,
@@ -97,7 +98,7 @@ export function revokeProviderNetworkAccess(
 async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promise<void> {
   const installed = await listInstalledExtensions(db);
   const desktop = hasDesktopBridge();
-  const { checkInstalledRecipe, validateManifestInstallPolicy } =
+  const { buildRecipeTransportPolicy, checkInstalledRecipe, validateManifestInstallPolicy } =
     await import('@app/extensions/core');
   const snapshot: ProviderNetworkRegistration[] = [];
   const reviewed = await Promise.all(
@@ -105,20 +106,31 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       if (!entry.enabled) return null;
       const id = String(entry.manifest.id);
       const bundled = getBundledProviderManifest(id);
-      if (bundled !== undefined && entry.manifest.recipe === undefined) return bundled;
+      if (bundled !== undefined && entry.manifest.recipe === undefined) {
+        return { manifest: bundled, digest: undefined as string | undefined };
+      }
       if (!desktop) return null;
       if (!validateManifestInstallPolicy(entry.manifest, undefined, entry.manifestUrl).ok)
         return null;
       if (entry.manifest.recipe !== undefined && !(await checkInstalledRecipe(entry)).ok)
         return null;
-      return entry.manifest;
+      return {
+        manifest: entry.manifest,
+        digest: entry.checksum ?? entry.manifest.checksum,
+      };
     }),
   );
-  for (const manifest of reviewed) {
-    if (manifest === null) continue;
+  for (const reviewedEntry of reviewed) {
+    if (reviewedEntry === null) continue;
+    const { manifest, digest } = reviewedEntry;
     const domains = manifest.network?.domains;
     if (domains !== undefined && domains.length > 0) {
       const isBundled = manifest === getBundledProviderManifest(String(manifest.id));
+      let transport: ProviderNetworkRegistration['transport'];
+      if (manifest.recipe !== undefined) {
+        const parsedRecipe = validateRecipeDocument(manifest.recipe);
+        if (parsedRecipe.ok) transport = buildRecipeTransportPolicy(parsedRecipe.value);
+      }
       snapshot.push({
         providerId: String(manifest.id),
         domains,
@@ -133,6 +145,8 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
               },
             }
           : {}),
+        ...(digest !== undefined ? { digest } : {}),
+        ...(transport !== undefined ? { transport } : {}),
       });
     }
   }

@@ -7,8 +7,10 @@ import {
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_ENGINE_VERSION,
   RECIPE_MAX_TIMEOUT_MS,
+  RECIPE_REQUEST_METHODS,
   RECIPE_RPC_VERSION,
   type RecipeOperationName,
+  type RecipeRequestMethod,
 } from './constants.js';
 import { recipeDocumentDigest } from './canonical.js';
 import { runRecipeOperation, runRecipeOperationPage } from './engine.js';
@@ -278,12 +280,24 @@ export function createRecipeWorkerRuntime(
           resolve(err(cancelledError()));
           return;
         }
-        if ((input.method ?? 'GET') !== 'GET' || input.body !== undefined) {
+        const method = (input.method ?? 'GET').toUpperCase();
+        if (!(RECIPE_REQUEST_METHODS as readonly string[]).includes(method)) {
           resolve(
             err(
               recipeError(
                 RECIPE_ERROR_CODES.rpcRequestDenied,
-                'A recipe request must be a GET with no body.',
+                'The recipe request method is not supported.',
+              ),
+            ),
+          );
+          return;
+        }
+        if (input.body !== undefined && (method !== 'POST' || typeof input.body !== 'string')) {
+          resolve(
+            err(
+              recipeError(
+                RECIPE_ERROR_CODES.rpcRequestDenied,
+                'Only a POST request may carry a string body.',
               ),
             ),
           );
@@ -302,8 +316,9 @@ export function createRecipeWorkerRuntime(
         sendJob('request', fields, {
           requestId,
           url: input.url,
-          method: 'GET',
+          method: method as RecipeRequestMethod,
           ...(input.headers !== undefined ? { headers: input.headers } : {}),
+          ...(typeof input.body === 'string' ? { body: input.body } : {}),
           timeoutMs,
         });
       });

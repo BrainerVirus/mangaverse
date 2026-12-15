@@ -161,6 +161,7 @@ function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost 
         const state = recipeBindingStates.get(providerId);
         return state !== undefined && state.checksum === digest && state.revision === revision;
       },
+      surface: hasDesktopBridge() ? 'desktop' : 'web',
     });
   }
   return recipeRuntimeHost;

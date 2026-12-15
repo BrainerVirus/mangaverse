@@ -23,6 +23,8 @@ export type NetworkFailureCode =
   | 'network.blocked-address'
   | 'network.dns-failed'
   | 'network.redirect-limit'
+  | 'network.redirect-refused'
+  | 'network.request-denied'
   | 'network.body-too-large'
   | 'network.timeout'
   | 'network.empty-body'
@@ -402,9 +404,10 @@ export const nodeRequestHop: RequestHop = (hop) =>
           return;
         }
 
-        if (hop.readBody === false) {
-          // The probe only needs to know whether the host answered; drain and
-          // drop the body so a large page cannot sit in main-process memory.
+        if (hop.readBody === false || hop.method === 'HEAD') {
+          // The probe only needs to know whether the host answered; a HEAD
+          // response is headers-only. Drain and drop any body so a large page
+          // cannot sit in main-process memory.
           response.resume();
           finish({
             kind: 'response',
@@ -492,12 +495,24 @@ export const nodeRequestHop: RequestHop = (hop) =>
   });
 
 const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
+const CONTEXT_HEADERS = new Set(['referer', 'origin']);
 
-function withoutCredentialHeaders(
+/**
+ * Context headers are stripped on every redirect before reauthorization; a
+ * credential header is kept only on a same-origin redirect. A cross-origin
+ * redirect never carries state to the new authority.
+ */
+function headersForRedirect(
   headers: Readonly<Record<string, string>>,
+  sameOrigin: boolean,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    Object.entries(headers).filter(([name]) => !CREDENTIAL_HEADERS.has(name.toLowerCase())),
+    Object.entries(headers).filter(([name]) => {
+      const lower = name.toLowerCase();
+      if (CONTEXT_HEADERS.has(lower)) return false;
+      if (!sameOrigin && CREDENTIAL_HEADERS.has(lower)) return false;
+      return true;
+    }),
   );
 }
 
@@ -557,7 +572,11 @@ export async function fetchNetworkResponse(
         ...(headers !== undefined ? { headers } : {}),
         method,
         ...(body !== undefined ? { body } : {}),
-        ...(init.readBody !== undefined ? { readBody: init.readBody } : {}),
+        ...(init.readBody !== undefined
+          ? { readBody: init.readBody }
+          : method === 'HEAD'
+            ? { readBody: false }
+            : {}),
       }),
       deadline,
     );
@@ -581,6 +600,16 @@ export async function fetchNetworkResponse(
       };
     }
 
+    // A non-idempotent POST is never automatically replayed or downgraded on a
+    // redirect: 301/302/303/307/308 all stop before a second hop. GET and HEAD
+    // keep their own method (HEAD is never turned into GET) and carry no body.
+    if (method === 'POST') {
+      throw new NetworkFetchError(
+        'network.redirect-refused',
+        'POST redirects are refused; non-idempotent requests are not replayed.',
+        { url: target.toString() },
+      );
+    }
     if (redirects === MAX_REDIRECTS) {
       throw new NetworkFetchError('network.redirect-limit', 'Too many redirects.', {
         url: target.toString(),
@@ -599,12 +628,12 @@ export async function fetchNetworkResponse(
         url: next.toString(),
       });
     }
-    // Credentials belong to the origin they were sent to, never to a redirect target.
-    if (headers !== undefined && next.origin !== target.origin) {
-      headers = withoutCredentialHeaders(headers);
+    if (headers !== undefined) {
+      headers = headersForRedirect(headers, next.origin === target.origin);
     }
-    // 303 always, and 301/302 in practice, turn the request into a bodyless GET.
-    if (reply.status === 303 || (reply.status !== 307 && reply.status !== 308)) {
+    if (method === 'HEAD') {
+      body = undefined;
+    } else if (reply.status === 303 || (reply.status !== 307 && reply.status !== 308)) {
       method = 'GET';
       body = undefined;
     }

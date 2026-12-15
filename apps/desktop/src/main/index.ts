@@ -43,6 +43,8 @@ import { createOwnedWindows } from './owned-windows.js';
 import { registerPlatformIpc } from './platform-ipc.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
 import { registerProviderNetworkIpc } from './provider-network-ipc.js';
+import { createElectronProviderPartitions } from './provider-partitions.js';
+import { createProviderSessionStore } from './provider-session-store.js';
 import { createFixtureTransport } from './provider-network-fixture.js';
 import {
   createPageProtocolHandler,
@@ -383,6 +385,14 @@ void app.whenReady().then(async () => {
       isTrustedFrame,
     });
     const allowlist = createProviderAllowlist();
+    const providerSessions = createProviderSessionStore({
+      directory: app.getPath('userData'),
+      storage: safeStorage,
+      platform: process.platform,
+    });
+    const providerPartitions = createElectronProviderPartitions((partition) =>
+      session.fromPartition(partition),
+    );
     registerDnsIpc({ ipcMain, isTrustedFrame, dns, allowlist });
     registerProviderNetworkIpc({
       ipcMain,
@@ -391,6 +401,9 @@ void app.whenReady().then(async () => {
       networkTransport,
       pageStore,
       isOnline: () => net.isOnline(),
+      sessions: providerSessions,
+      partitions: providerPartitions,
+      userAgent: `MangaVerse/${app.getVersion()}`,
     });
     startDataHost(isTrustedFrame);
     bootstrap();
