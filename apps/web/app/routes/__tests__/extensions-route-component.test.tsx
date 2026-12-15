@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     install: null as Record<string, unknown> | null,
     recipe: null as Record<string, unknown> | null,
     registry: null as Record<string, unknown> | null,
+    keyDialog: null as Record<string, unknown> | null,
   },
   unreachable: new Map<string, { cause: string }>(),
   fetchExtensionsPage: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -29,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   verifyExtensionImportPreview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   importExtensionRegistry: vi.fn<(...args: never[]) => Promise<unknown>>(),
   trustCustomPublisherKey: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  previewManualPublisherKey: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  trustManualPublisherKey: vi.fn<(...args: never[]) => Promise<unknown>>(),
   confirmExtensionImport: vi.fn<(...args: never[]) => Promise<unknown>>(),
   exportExtensionRegistryData: vi.fn<(...args: never[]) => Promise<unknown>>(),
   downloadJson: vi.fn<(...args: never[]) => void>(),
@@ -87,6 +90,8 @@ vi.mock('@app/extensions', () => ({
   verifyExtensionImportPreview: mocks.verifyExtensionImportPreview,
   importExtensionRegistry: mocks.importExtensionRegistry,
   trustCustomPublisherKey: mocks.trustCustomPublisherKey,
+  previewManualPublisherKey: mocks.previewManualPublisherKey,
+  trustManualPublisherKey: mocks.trustManualPublisherKey,
   confirmExtensionImport: mocks.confirmExtensionImport,
   exportExtensionRegistryData: mocks.exportExtensionRegistryData,
   downloadJson: mocks.downloadJson,
@@ -110,6 +115,10 @@ vi.mock('@app/extensions', () => ({
   RegistryImportDialog: (props: Record<string, unknown>) => {
     mocks.captured.registry = props;
     return props.open === true ? <div data-testid="registry-dialog" /> : null;
+  },
+  ManualPublisherKeyDialog: (props: Record<string, unknown>) => {
+    mocks.captured.keyDialog = props;
+    return props.open === true ? <div data-testid="manual-key-dialog" /> : null;
   },
 }));
 
@@ -191,6 +200,7 @@ const pageProps = () => mocks.captured.page!;
 const installProps = () => mocks.captured.install!;
 const recipeProps = () => mocks.captured.recipe!;
 const registryProps = () => mocks.captured.registry!;
+const keyDialogProps = () => mocks.captured.keyDialog!;
 
 async function invoke(fn: () => void) {
   await act(async () => {
@@ -204,7 +214,13 @@ beforeEach(() => {
   mocks.desktop = false;
   mocks.search = {};
   mocks.childMatches = [];
-  mocks.captured = { page: null, install: null, recipe: null, registry: null };
+  mocks.captured = {
+    page: null,
+    install: null,
+    recipe: null,
+    registry: null,
+    keyDialog: null,
+  };
   mocks.unreachable = new Map();
   mocks.navigate.mockReset().mockResolvedValue(undefined);
   mocks.fetchExtensionsPage.mockReset().mockResolvedValue({ providers: [], total: 0 });
@@ -216,6 +232,8 @@ beforeEach(() => {
     .mockImplementation(async (preview: unknown) => ok(preview));
   mocks.importExtensionRegistry.mockReset();
   mocks.trustCustomPublisherKey.mockReset();
+  mocks.previewManualPublisherKey.mockReset();
+  mocks.trustManualPublisherKey.mockReset();
   mocks.confirmExtensionImport.mockReset();
   mocks.exportExtensionRegistryData.mockReset();
   mocks.downloadJson.mockReset();
@@ -308,6 +326,9 @@ describe('ExtensionsRoute index', () => {
     await invoke(() => (pageProps().onInstallRecipe as () => void)());
     expect(mocks.recipeController.reset).toHaveBeenCalled();
     expect(mocks.navigate).toHaveBeenLastCalledWith({ search: { recipe: true } });
+
+    await invoke(() => (pageProps().onTrustPublisherKey as () => void)());
+    expect(mocks.navigate).toHaveBeenLastCalledWith({ search: { key: true } });
   });
 });
 
@@ -883,6 +904,165 @@ describe('ExtensionsRoute registry import', () => {
 
     await waitFor(() => expect(registryProps().open).toBe(false));
     expect(registryProps().preview).toBeNull();
+  });
+});
+
+describe('ExtensionsRoute manual publisher key', () => {
+  const input = {
+    publisherId: 'custom-publisher',
+    keyId: 'custom-key-1',
+    publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+  };
+  const firstUse = {
+    publisherId: 'custom-publisher',
+    keyId: 'custom-key-1',
+    algorithm: 'Ed25519',
+    publicKey: input.publicKey,
+    fingerprint: 'dBGrIDHriRriGJrsBWMU8WZCq_r46XoR5wWRt3sBxeo',
+    displayFingerprint: 'dBGr IDHr iRri GJrs BWMU 8Q',
+    status: 'first-use',
+    trusted: false,
+    record: {
+      keyId: 'custom-key-1',
+      publisherId: 'custom-publisher',
+      algorithm: 'Ed25519',
+      publicKey: input.publicKey,
+      status: 'active',
+    },
+  };
+  const preview = {
+    input,
+    record: firstUse.record,
+    fingerprint: firstUse.fingerprint,
+    displayFingerprint: firstUse.displayFingerprint,
+    trust: firstUse,
+    official: false,
+    alreadyTrusted: false,
+    recorded: false,
+  };
+  const trusted = { ...firstUse, status: 'trusted-custom', trusted: true };
+
+  it('opens from the key search intent and closes by resetting and clearing the search', async () => {
+    mocks.search = { key: true };
+    mocks.previewManualPublisherKey.mockResolvedValue(ok(preview));
+    const { rerenderRoute } = renderRoute();
+    await waitFor(() => expect(keyDialogProps().open).toBe(true));
+    await invoke(() => (keyDialogProps().onPreview as (value: unknown) => void)(input));
+    await waitFor(() => expect(keyDialogProps().preview).toEqual(preview));
+
+    await invoke(() => (keyDialogProps().onOpenChange as (open: boolean) => void)(false));
+
+    expect(mocks.navigate).toHaveBeenCalledWith({ search: {} });
+    expect(mocks.trustManualPublisherKey).not.toHaveBeenCalled();
+    await waitFor(() => expect(keyDialogProps().preview).toBeNull());
+    mocks.search = {};
+    rerenderRoute();
+    await waitFor(() => expect(keyDialogProps().open).toBe(false));
+  });
+
+  it('previews without writing, then trusts with the exact confirmed full fingerprint', async () => {
+    mocks.search = { key: true };
+    mocks.previewManualPublisherKey.mockResolvedValue(ok(preview));
+    mocks.trustManualPublisherKey.mockResolvedValue(ok(trusted));
+    const { invalidate } = renderRoute();
+    await waitFor(() => expect(keyDialogProps().open).toBe(true));
+
+    await invoke(() => (keyDialogProps().onPreview as (value: unknown) => void)(input));
+    await waitFor(() => expect(keyDialogProps().preview).toEqual(preview));
+    expect(mocks.previewManualPublisherKey).toHaveBeenCalledWith(input, { db: DB });
+    expect(mocks.trustManualPublisherKey).not.toHaveBeenCalled();
+    expect(mocks.flushLocalDb).not.toHaveBeenCalled();
+
+    await invoke(() => (keyDialogProps().onTrustKey as (value: unknown) => void)(preview));
+    await waitFor(() => expect(keyDialogProps().trusted).toEqual(trusted));
+    expect(mocks.trustManualPublisherKey).toHaveBeenCalledWith(DB, {
+      input,
+      confirmedFingerprint: preview.fingerprint,
+    });
+    expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions'] });
+    expect(mocks.trustCustomPublisherKey).not.toHaveBeenCalled();
+    expect(mocks.confirmExtensionImport).not.toHaveBeenCalled();
+    expect(mocks.importExtensionRegistry).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a typed substitution refusal with both fingerprints and writes nothing', async () => {
+    mocks.search = { key: true };
+    const refusal = {
+      code: 'extensions.catalog.key_substitution',
+      message:
+        'The publisher key does not match the pinned fingerprint. Possible key substitution (man-in-the-middle); the key was refused.',
+      details: {
+        keyId: 'custom-key-1',
+        publisherId: 'custom-publisher',
+        pinnedFingerprint: firstUse.fingerprint,
+        presentedFingerprint: 'A'.repeat(43),
+      },
+    };
+    mocks.previewManualPublisherKey.mockResolvedValue(err(refusal));
+    renderRoute();
+    await waitFor(() => expect(keyDialogProps().open).toBe(true));
+
+    await invoke(() => (keyDialogProps().onPreview as (value: unknown) => void)(input));
+
+    await waitFor(() => expect(keyDialogProps().preview).toBeNull());
+    await waitFor(() => expect(keyDialogProps().error).toEqual(refusal));
+    expect(mocks.trustManualPublisherKey).not.toHaveBeenCalled();
+    expect(mocks.flushLocalDb).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a trust failure after preview and keeps the dialog open', async () => {
+    mocks.search = { key: true };
+    const refusal = {
+      code: 'extensions.catalog.key_substitution',
+      message:
+        'The publisher key does not match the saved official or pinned key. Possible key substitution (man-in-the-middle); the key was refused.',
+      details: {
+        pinnedFingerprint: firstUse.fingerprint,
+        presentedFingerprint: 'B'.repeat(43),
+      },
+    };
+    mocks.previewManualPublisherKey.mockResolvedValue(ok(preview));
+    mocks.trustManualPublisherKey.mockResolvedValue(err(refusal));
+    renderRoute();
+    await waitFor(() => expect(keyDialogProps().open).toBe(true));
+    await invoke(() => (keyDialogProps().onPreview as (value: unknown) => void)(input));
+    await waitFor(() => expect(keyDialogProps().preview).toEqual(preview));
+
+    await invoke(() => (keyDialogProps().onTrustKey as (value: unknown) => void)(preview));
+
+    await waitFor(() => expect(keyDialogProps().error).toEqual(refusal));
+    expect(keyDialogProps().trusted).toBeNull();
+    expect(keyDialogProps().open).toBe(true);
+    expect(mocks.flushLocalDb).not.toHaveBeenCalled();
+  });
+
+  it('trusting without a ready database fails through the fallback copy and writes nothing', async () => {
+    mocks.search = { key: true };
+    mocks.db = null;
+    mocks.previewManualPublisherKey.mockResolvedValue(ok(preview));
+    renderRoute();
+    await waitFor(() => expect(keyDialogProps().open).toBe(true));
+    await invoke(() => (keyDialogProps().onPreview as (value: unknown) => void)(input));
+    await waitFor(() => expect(keyDialogProps().preview).toEqual(preview));
+    expect(mocks.previewManualPublisherKey).toHaveBeenCalledWith(input, {});
+
+    await invoke(() => (keyDialogProps().onTrustKey as (value: unknown) => void)(preview));
+
+    await waitFor(() =>
+      expect(keyDialogProps().error).toEqual(
+        expect.objectContaining({ message: 'Could not trust the publisher key.' }),
+      ),
+    );
+    expect(mocks.trustManualPublisherKey).not.toHaveBeenCalled();
+    expect(mocks.flushLocalDb).not.toHaveBeenCalled();
+  });
+
+  it('keeps the install dialog trust prop unwired because manual manifest installs never carry signatureKeyTrust', async () => {
+    mocks.search = { install: true };
+    renderRoute();
+    await waitFor(() => expect(installProps().open).toBe(true));
+    expect(installProps().onTrustKey).toBeUndefined();
   });
 });
 

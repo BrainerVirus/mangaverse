@@ -10,12 +10,17 @@ const extensionsSearchSchema = z.object({
     .union([z.literal(true), z.literal('1'), z.literal(1)])
     .transform(() => true)
     .catch(false),
+  key: z
+    .union([z.literal(true), z.literal('1'), z.literal(1)])
+    .transform(() => true)
+    .catch(false),
   provider: z.string().optional(),
 });
 
 type ExtensionsSearch = {
   install?: boolean;
   recipe?: boolean;
+  key?: boolean;
   provider?: string | undefined;
 };
 

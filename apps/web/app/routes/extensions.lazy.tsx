@@ -21,6 +21,7 @@ import {
   importExtensionRegistry,
   InstallProviderDialog,
   loadProviderSettings,
+  ManualPublisherKeyDialog,
   parseExtensionImportDocument,
   prepareExtensionImport,
   prepareManualProviderInstall,
@@ -42,6 +43,7 @@ import { flushLocalDb } from '../lib/local-db.js';
 import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
 import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { useProviderUnreachableMap } from '../lib/provider-reachability.js';
+import { useManualPublisherKey } from '../lib/use-manual-publisher-key.js';
 import { useRecipeInstall } from '../lib/use-recipe-install.js';
 import {
   revokeProviderNetworkAccess,
@@ -418,22 +420,28 @@ function ExtensionsDialogs({
   install,
   recipe,
   registry,
+  publisherKey,
   recipeOpen,
+  keyOpen,
   installContentNoMatchNotice,
   recipeContentNoMatchNotice,
   onRecipeOpenChange,
   onCancelRecipe,
   onRegistryOpenChange,
+  onKeyOpenChange,
 }: {
   install: Parameters<typeof InstallProviderDialog>[0];
   recipe: ReturnType<typeof useRecipeInstall>;
   registry: ReturnType<typeof useRegistryImport>;
+  publisherKey: ReturnType<typeof useManualPublisherKey>;
   recipeOpen: boolean;
+  keyOpen: boolean;
   installContentNoMatchNotice: ReactNode;
   recipeContentNoMatchNotice: ReactNode;
   onRecipeOpenChange: (open: boolean) => void;
   onCancelRecipe: () => void;
   onRegistryOpenChange: (open: boolean) => void;
+  onKeyOpenChange: (open: boolean) => void;
 }) {
   return (
     <>
@@ -484,6 +492,18 @@ function ExtensionsDialogs({
         onCancel={() => {
           registry.reset();
         }}
+      />
+
+      <ManualPublisherKeyDialog
+        open={keyOpen}
+        onOpenChange={onKeyOpenChange}
+        preview={publisherKey.preview}
+        trusted={publisherKey.trusted}
+        isLoading={publisherKey.isLoading}
+        error={publisherKey.error}
+        onPreview={publisherKey.previewKey}
+        onTrustKey={publisherKey.trustKey}
+        onReset={publisherKey.reset}
       />
     </>
   );
@@ -676,6 +696,8 @@ function ExtensionsRoute() {
 
   const recipe = useRecipeInstall(db, queryClient, () => void navigate({ search: {} }));
   const recipeOpen = search.recipe === true;
+  const publisherKey = useManualPublisherKey(db, queryClient);
+  const keyOpen = search.key === true;
   const { installContentNoMatchNotice, recipeContentNoMatchNotice } =
     useInstallContentNoMatchNotices({ db, dbStatus, installSession, recipe });
 
@@ -752,6 +774,10 @@ function ExtensionsRoute() {
         onImportRegistry={() => {
           registry.openDialog();
         }}
+        onTrustPublisherKey={() => {
+          publisherKey.reset();
+          void navigate({ search: { key: true } });
+        }}
         onExportExtensions={() => {
           exporter.exportExtensions();
         }}
@@ -791,7 +817,9 @@ function ExtensionsRoute() {
         }}
         recipe={recipe}
         registry={registry}
+        publisherKey={publisherKey}
         recipeOpen={recipeOpen}
+        keyOpen={keyOpen}
         installContentNoMatchNotice={installContentNoMatchNotice}
         recipeContentNoMatchNotice={recipeContentNoMatchNotice}
         onRecipeOpenChange={(open) => {
@@ -806,6 +834,12 @@ function ExtensionsRoute() {
         }}
         onRegistryOpenChange={(open) => {
           if (!open) registry.reset();
+        }}
+        onKeyOpenChange={(open) => {
+          if (!open) {
+            publisherKey.reset();
+            void navigate({ search: {} });
+          }
         }}
       />
     </>
