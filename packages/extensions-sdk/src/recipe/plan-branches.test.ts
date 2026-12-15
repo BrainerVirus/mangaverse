@@ -343,9 +343,10 @@ describe('recipe intent plan branch edges', () => {
       operationName: 'SearchManga',
       query: 'query SearchManga { search { id title } }',
     };
-    const noVarsResult = post(noVariablesRecipe, JSON.stringify(noVars));
-    expect(noVarsResult.ok).toBe(true);
-    if (noVarsResult.ok) expect(noVarsResult.value.body).toBe(JSON.stringify(noVars));
+    expect(post(noVariablesRecipe, JSON.stringify(noVars))).toMatchObject({
+      ok: true,
+      value: { body: JSON.stringify(noVars) },
+    });
     expect(
       denied(post(noVariablesRecipe, JSON.stringify({ ...noVars, variables: {} }))).details,
     ).toMatchObject({ grant: 'body' });

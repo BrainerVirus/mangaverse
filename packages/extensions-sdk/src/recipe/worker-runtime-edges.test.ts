@@ -7,7 +7,6 @@ import {
   createRecipeRpcJobMessage,
   type RecipeRpcJobFields,
   type RecipeRpcJobMessage,
-  type RecipeRpcMessage,
   type RecipeRpcWorkerMessage,
 } from './rpc.js';
 import { validateRecipeDocument } from './schema.js';

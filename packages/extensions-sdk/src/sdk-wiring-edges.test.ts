@@ -95,7 +95,7 @@ describe('request gate edge branches', () => {
 
 describe('request client edge branches', () => {
   it('normalizes non-typed acquire failures and passes typed gate errors through', async () => {
-    const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }));
     const throwingGate = fakeGate({
       acquire: async () => {
         throw new Error('gate exploded');
@@ -125,7 +125,7 @@ describe('request client edge branches', () => {
   });
 
   it('augments blocked errors with remaining wait when details are missing or non-numeric', async () => {
-    const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }));
     const noDetailsGate = fakeGate({
       acquire: async () => {
         throw { code: 'extensions.sdk.ratelimit.blocked', message: 'blocked' };
@@ -178,11 +178,18 @@ describe('request client edge branches', () => {
 
   it('passes all optional gate bounds, scope, body and step index through to fetch', async () => {
     const acquireInputs: unknown[] = [];
-    const fetchImpl = vi.fn(
+    const seenFetch: Array<{ body?: RequestInit['body']; stepIndex?: number }> = [];
+    type StepFetch = (
+      url: string | URL | Request,
+      init?: RequestInit & { stepIndex?: number },
+    ) => Promise<Response>;
+    const fetchImpl = vi.fn<StepFetch>(
       async (url: string | URL | Request, init?: RequestInit & { stepIndex?: number }) => {
         if (String(url).endsWith('/x')) {
-          expect(init?.body).toBe('{"a":1}');
-          expect(init?.stepIndex).toBe(1);
+          seenFetch.push({
+            ...(init?.body !== undefined ? { body: init.body } : {}),
+            ...(init?.stepIndex !== undefined ? { stepIndex: init.stepIndex } : {}),
+          });
         }
         return new Response('ok', { status: 200 });
       },
@@ -202,6 +209,7 @@ describe('request client edge branches', () => {
       maxRequestsPerSecond: 2,
     });
     expect(ok.ok).toBe(true);
+    expect(seenFetch[0]).toEqual({ body: '{"a":1}', stepIndex: 1 });
     expect(acquireInputs[0]).toMatchObject({
       maxWaitMs: 100,
       maxPerSecond: 2,
@@ -216,7 +224,7 @@ describe('request client edge branches', () => {
   });
 
   it('reports 429 without a gate as zero retryAfter and non-429 errors without retryAfter', async () => {
-    const fetchImpl = vi.fn(async () => new Response('', { status: 429 }));
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response('', { status: 429 }));
     const noGate = await createProviderRequestClient({ fetchImpl }).request({
       url: 'https://api.example.com/x',
     });
@@ -224,7 +232,7 @@ describe('request client edge branches', () => {
     if (noGate.ok) throw new Error('expected failure');
     expect(noGate.error.details).toEqual({ status: 429, retryAfterMs: 0 });
 
-    const serverError = vi.fn(async () => new Response('', { status: 503 }));
+    const serverError = vi.fn<typeof fetch>(async () => new Response('', { status: 503 }));
     const failed = await createProviderRequestClient({ fetchImpl: serverError }).request({
       url: 'https://api.example.com/x',
     });

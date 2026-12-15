@@ -1,5 +1,3 @@
-import type { AppResult } from '@app/shared';
-import type { HTMLElement } from 'node-html-parser';
 import { describe, expect, it } from 'vitest';
 
 import { parseHtml } from '../parse-html.js';
