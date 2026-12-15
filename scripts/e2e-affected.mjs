@@ -157,6 +157,7 @@ const AREA_SPECS = {
   extensions: [
     "extensions-audit",
     "extensions-composition",
+    "extensions-manual-key",
     "extensions-operations",
     "extensions-recipes",
   ],

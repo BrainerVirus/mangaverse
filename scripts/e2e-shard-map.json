@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "playwright-json",
-  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient. manga-detail-w32.spec.ts appended to shard 2 with a 45s local estimate (W3.2); regenerate from telemetry when convenient. language-selection.spec.ts appended to shard 4 with a 20s local estimate (S12); regenerate from telemetry when convenient. recipe-worker-parity.spec.ts appended to shard 5 with a 20s local estimate (S7b); regenerate from telemetry when convenient. image-codec.spec.ts appended to shard 6 with a 30s local estimate (S14c); regenerate from telemetry when convenient.",
+  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient. manga-detail-w32.spec.ts appended to shard 2 with a 45s local estimate (W3.2); regenerate from telemetry when convenient. language-selection.spec.ts appended to shard 4 with a 20s local estimate (S12); regenerate from telemetry when convenient. recipe-worker-parity.spec.ts appended to shard 5 with a 20s local estimate (S7b); regenerate from telemetry when convenient. image-codec.spec.ts appended to shard 6 with a 30s local estimate (S14c); regenerate from telemetry when convenient. extensions-manual-key.spec.ts appended to shard 7 with a 30s local estimate (S13-TOFU); regenerate from telemetry when convenient.",
   "shards": 8,
   "assignments": [
     {
@@ -115,7 +115,7 @@
     },
     {
       "shard": 7,
-      "estimatedSeconds": 449.05,
+      "estimatedSeconds": 479.05,
       "files": [
         "e2e-production/backup-complete.spec.ts",
         "e2e-production/challenge-discover.spec.ts",
@@ -128,7 +128,8 @@
         "e2e-production/reader-scroll.spec.ts",
         "e2e-production/search-round2.spec.ts",
         "e2e-production/section-collapse.spec.ts",
-        "e2e-production/visual-audit.spec.ts"
+        "e2e-production/visual-audit.spec.ts",
+        "e2e-production/extensions-manual-key.spec.ts"
       ]
     },
     {
