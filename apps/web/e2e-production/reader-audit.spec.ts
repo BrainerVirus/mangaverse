@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   fixturesDir,
   currentPing,
+  grayscalePng,
   MANGADEX_APP_MANGA_ID,
   showReaderControls,
   test,
@@ -290,8 +291,8 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   await page.route('**/*.mangadex.network/**', async (route) => {
     await route.fulfill({
       status: 200,
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720"><rect width="1440" height="720" fill="white"/></svg>',
+      contentType: 'image/png',
+      body: grayscalePng(1440, 720),
     });
   });
   // The spec's default gap is 0; configure the gap this test measures.

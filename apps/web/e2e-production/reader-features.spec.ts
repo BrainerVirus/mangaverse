@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import {
   fixturesDir,
+  grayscalePng,
   MANGADEX_APP_MANGA_ID,
   showReaderControls,
   test,
@@ -196,8 +197,8 @@ test('image smoothing and long-strip optimization change how pages render', asyn
   await page.route('**/*.mangadex.network/**', (route) =>
     route.fulfill({
       status: 200,
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="6000"><rect width="800" height="6000" fill="white"/></svg>',
+      contentType: 'image/png',
+      body: grayscalePng(800, 6000),
     }),
   );
 
