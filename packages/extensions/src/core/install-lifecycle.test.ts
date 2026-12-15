@@ -221,7 +221,10 @@ describe('install trust classification matrix', () => {
       ],
     ];
     for (const [label, entry, context, expected] of cases) {
-      expect(classifyInstall(entry, context).trustClass, label).toBe(expected);
+      expect({ label, trustClass: classifyInstall(entry, context).trustClass }).toEqual({
+        label,
+        trustClass: expected,
+      });
     }
   });
 

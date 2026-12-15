@@ -10,7 +10,6 @@ import { createSqlJsHarness } from '@app/db/testing';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
 import { holdUnverifiedProvider, recipeChecksum } from '@app/extensions';
 import { emptyCatalogTrustState, saveCatalogTrustState } from '@app/extensions/core';
-import { MANGADEX_MANIFEST } from '@app/extensions/mangadex';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import {
   toChapterId,
@@ -26,6 +25,7 @@ vi.mock('@/data/reader-repository', () => ({
 
 import {
   currentProviderRefusal,
+  getBundledProviderManifest,
   getProviderBinding,
   getProviderRefusal,
   registerInstalledRecipeProviders,
@@ -89,6 +89,8 @@ async function unsignedRecipeRow(): Promise<ExtensionInstallMetadata> {
 }
 
 function bundledRow(): ExtensionInstallMetadata {
+  const MANGADEX_MANIFEST = getBundledProviderManifest('mangadex');
+  if (MANGADEX_MANIFEST === undefined) throw new Error('bundled manifest');
   return {
     id: toExtensionInstallId('mangadex'),
     manifest: MANGADEX_MANIFEST,
