@@ -1,9 +1,12 @@
+import type { ProviderOperationName } from '@app/extensions-sdk/contract-types';
 import type { PlatformProviderRequestMethod } from '@app/platform';
 
 import {
   createAppPlatformAdapter,
   hasDesktopBridge,
 } from '../features/diagnostics/create-app-platform-adapter.js';
+
+const OPERATIONS = new Set<ProviderOperationName>(['search', 'detail', 'chapters', 'pages']);
 
 const METHODS = new Set<PlatformProviderRequestMethod>([
   'GET',
@@ -28,6 +31,13 @@ function methodOf(init: RequestInit | undefined): PlatformProviderRequestMethod 
   return value !== undefined && METHODS.has(value as PlatformProviderRequestMethod)
     ? (value as PlatformProviderRequestMethod)
     : 'GET';
+}
+
+function operationOf(init: RequestInit | undefined): ProviderOperationName | undefined {
+  const value = (init as { readonly operation?: unknown } | undefined)?.operation;
+  return typeof value === 'string' && OPERATIONS.has(value as ProviderOperationName)
+    ? (value as ProviderOperationName)
+    : undefined;
 }
 
 function bodyOf(init: RequestInit | undefined): string | undefined {
@@ -75,12 +85,14 @@ export function createProviderFetch(
 
     const requestHeaders = headersToRecord(init?.headers);
     const body = bodyOf(init);
+    const operation = operationOf(init);
     const request = adapter.providerNetwork.request({
       providerId,
       url,
       method: methodOf(init),
       ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}),
       ...(body !== undefined ? { body } : {}),
+      ...(operation !== undefined ? { operation } : {}),
     });
 
     const aborted = new Promise<never>((_resolve, reject) => {

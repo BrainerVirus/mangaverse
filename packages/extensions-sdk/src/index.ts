@@ -6,6 +6,7 @@ export type {
   ProviderDetails,
   ProviderDownloadInfo,
   ProviderMethodName,
+  ProviderOperationName,
   ProviderPage,
   ProviderRequest,
   ProviderSearchInput,

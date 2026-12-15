@@ -2,7 +2,7 @@ import type { AppError, AppResult } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 
 import { normalizeProviderError } from './errors.js';
-import type { ProviderRequest } from './contract-types.js';
+import type { ProviderOperationName, ProviderRequest } from './contract-types.js';
 import { requestScope, type RequestGate } from './request-gate.js';
 
 export interface ProviderRequestClientOptions {
@@ -11,6 +11,11 @@ export interface ProviderRequestClientOptions {
   readonly defaultHeaders?: Readonly<Record<string, string>>;
   /** Per-provider rate gate; when present every request acquires a slot first. */
   readonly gate?: RequestGate;
+}
+
+/** The fetch init a recipe/code provider transport receives, with the typed operation attached. */
+export interface ProviderFetchInit extends RequestInit {
+  readonly operation?: ProviderOperationName;
 }
 
 export interface ProviderRequestResponse {
@@ -128,14 +133,13 @@ export function createProviderRequestClient(
         }, timeoutMs);
       }
 
-      const init: RequestInit = {
+      const init: ProviderFetchInit = {
         method: input.method ?? 'GET',
         headers: mergedHeaders,
         signal: controller.signal,
+        ...(input.body !== undefined ? { body: input.body } : {}),
+        ...(input.operation !== undefined ? { operation: input.operation } : {}),
       };
-      if (input.body !== undefined) {
-        init.body = input.body;
-      }
       const response = await fetchImpl(input.url, init);
 
       // Record the response before reading its body: a 429 must park later

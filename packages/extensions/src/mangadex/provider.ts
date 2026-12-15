@@ -1,6 +1,7 @@
 import type {
   ProviderContext,
   ProviderContract,
+  ProviderOperationName,
   ProviderSearchInput,
   ProviderSearchResult,
 } from '@app/extensions-sdk/contract-types';
@@ -163,9 +164,14 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     defaultTimeoutMs: options.timeoutMs ?? 30_000,
   });
 
-  const requestJson = async (ctx: ProviderContext, url: string): Promise<unknown> => {
+  const requestJson = async (
+    ctx: ProviderContext,
+    url: string,
+    operation: ProviderOperationName,
+  ): Promise<unknown> => {
     const response = await client.request({
       url,
+      operation,
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
       ...(ctx.timeoutMs !== undefined ? { timeoutMs: ctx.timeoutMs } : {}),
       ...(ctx.maxGateWaitMs !== undefined ? { maxGateWaitMs: ctx.maxGateWaitMs } : {}),
@@ -228,7 +234,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     }
     const url = `${apiBase}/manga?${params.toString()}`;
     const endpoint = '/manga';
-    const collection = parseCollectionResponse(await requestJson(ctx, url), endpoint);
+    const collection = parseCollectionResponse(await requestJson(ctx, url, 'search'), endpoint);
     const offset = Number(params.get('offset') ?? '0');
     const items = collection.entities.map(toSearchItem);
     return {
@@ -255,7 +261,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     for (const [name, value] of Object.entries(extraParams ?? {})) params.set(name, value);
     params.set(order, 'desc');
     const url = `${apiBase}/manga?${params.toString()}`;
-    const collection = parseCollectionResponse(await requestJson(ctx, url), '/manga');
+    const collection = parseCollectionResponse(await requestJson(ctx, url, 'search'), '/manga');
     const offset = Number(params.get('offset') ?? '0');
     const items = collection.entities.map(toSearchItem);
     return {
@@ -276,7 +282,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
         params.append('translatedLanguage[]', mangadexWireLanguage(language));
       }
       const url = `${apiBase}/manga/${providerMangaId}/feed?${params.toString()}`;
-      const feed = parseFeedResponse(await requestJson(ctx, url), '/manga/{id}/feed');
+      const feed = parseFeedResponse(await requestJson(ctx, url, 'chapters'), '/manga/{id}/feed');
       chapters.push(...feed.chapters);
       if (feed.chapters.length < FEED_PAGE_LIMIT) break;
     }
@@ -302,12 +308,15 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
       params.append('includes[]', 'author');
       params.append('includes[]', 'artist');
       const url = `${apiBase}/manga/${String(mangaId)}?${params.toString()}`;
-      return toDetails(parseDetailResponse(await requestJson(ctx, url), '/manga/{id}'));
+      return toDetails(parseDetailResponse(await requestJson(ctx, url, 'detail'), '/manga/{id}'));
     },
     getChapters: (ctx, mangaId) => fetchChapterFeed(ctx, String(mangaId)),
     getPages: async (ctx, _mangaId, chapterId) => {
       const url = `${apiBase}/at-home/server/${chapterId}`;
-      const atHome = parseAtHomeResponse(await requestJson(ctx, url), '/at-home/server/{id}');
+      const atHome = parseAtHomeResponse(
+        await requestJson(ctx, url, 'pages'),
+        '/at-home/server/{id}',
+      );
       return toPages(atHome, 'data-saver');
     },
   };

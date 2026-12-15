@@ -46,6 +46,53 @@ describe('createProviderFetch', () => {
     expect(await response.text()).toBe('{"data":[]}');
   });
 
+  it('forwards a typed operation from the request init to the platform transport', async () => {
+    request.mockResolvedValue(
+      ok({
+        status: 200,
+        headers: {},
+        bodyText: '{}',
+        finalUrl: 'https://api.mangadex.org/manga',
+      }),
+    );
+    const providerFetch = createProviderFetch('mangadex');
+
+    await providerFetch('https://api.mangadex.org/manga?limit=1', {
+      method: 'GET',
+      operation: 'search',
+    } as RequestInit & { operation: string });
+
+    expect(request).toHaveBeenCalledWith({
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/manga?limit=1',
+      method: 'GET',
+      operation: 'search',
+    });
+  });
+
+  it('greys out an unknown operation key instead of forwarding it', async () => {
+    request.mockResolvedValue(
+      ok({
+        status: 200,
+        headers: {},
+        bodyText: '{}',
+        finalUrl: 'https://api.mangadex.org/manga',
+      }),
+    );
+    const providerFetch = createProviderFetch('mangadex');
+
+    await providerFetch('https://api.mangadex.org/manga?limit=1', {
+      method: 'GET',
+      operation: 'unknown-op',
+    } as RequestInit & { operation: string });
+
+    expect(request).toHaveBeenCalledWith({
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/manga?limit=1',
+      method: 'GET',
+    });
+  });
+
   it('keeps a non-2xx status as a normal Response so the SDK decides', async () => {
     request.mockResolvedValue(
       ok({ status: 404, headers: {}, bodyText: 'nope', finalUrl: 'https://api.mangadex.org/x' }),

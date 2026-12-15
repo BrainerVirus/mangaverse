@@ -17,6 +17,26 @@ describe('createProviderRequestClient', () => {
     expect(res.value.bodyText).toBe('{}');
   });
 
+  it('passes the typed operation to the fetch init when the caller names one', async () => {
+    const fetchImpl = vi.fn<
+      (
+        _url: string | URL | Request,
+        init?: RequestInit & { operation?: string },
+      ) => Promise<Response>
+    >(async () => new Response('{}', { status: 200 }));
+    const client = createProviderRequestClient({ fetchImpl });
+
+    await client.request({ url: 'https://example.com/x', operation: 'chapters' });
+    expect((fetchImpl.mock.calls[0]?.[1] as { operation?: string } | undefined)?.operation).toBe(
+      'chapters',
+    );
+
+    await client.request({ url: 'https://example.com/x' });
+    expect(
+      (fetchImpl.mock.calls[1]?.[1] as { operation?: string } | undefined)?.operation,
+    ).toBeUndefined();
+  });
+
   it('maps HTTP errors to err', async () => {
     const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
       async () => new Response('', { status: 500 }),

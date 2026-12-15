@@ -8,6 +8,9 @@ import type {
   ProviderSettingsValues,
 } from '@app/shared';
 
+/** The reviewed operation a provider request belongs to (proposal §4 Gateway v2). */
+export type ProviderOperationName = 'search' | 'detail' | 'chapters' | 'pages';
+
 export type ProviderMethodName =
   | 'search'
   | 'advancedSearch'
@@ -30,6 +33,12 @@ export interface ProviderRequest {
   readonly body?: BodyInit | null;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
+  /**
+   * The reviewed operation this request belongs to when the caller knows it.
+   * The web gateway selects its reviewed plan by this key instead of inferring
+   * one from the URL; it never widens what the plan allows.
+   */
+  readonly operation?: ProviderOperationName;
   /** Per-request rate override, forwarded to the provider's request gate. */
   readonly requestsPerMinute?: number;
   /**
