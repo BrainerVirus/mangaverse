@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -704,7 +714,7 @@ describe('legacy stored rows (serve-time byte gate)', () => {
     await mkdir(root, { recursive: true });
     await writeFile(join(root, id), bytes);
     await writeFile(join(root, `${id}.json`), JSON.stringify({ key, mimeType: recordedMimeType }));
-    return { id, path: join(root, id) };
+    return { id, path: await realpath(join(root, id)) };
   }
 
   it('Given a legacy row with image/jpeg metadata but raw JXL bytes, When resolving its URL, Then it throws typed mismatch and issues no URL', async () => {
