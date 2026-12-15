@@ -440,7 +440,8 @@ function mergeProviderSelectionSync(tx: AppDrizzleDb, snapshot: BackupProviderSn
  * of being cleared. Category links in older documents resolve against the local
  * categories and unknown ids are skipped (the preview reports them). A library
  * resume pointer whose chapter the restore does not keep is cleared so the next
- * v4 export stays valid.
+ * export stays valid. Safe `sourceReferences` are preview annotations only: they
+ * are never persisted and never create installed-extension rows or bindings.
  */
 export async function applyBackupRestore(
   db: AppDrizzleDb,

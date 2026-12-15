@@ -108,7 +108,11 @@ export interface BackupDocumentV5 {
   readonly metadata: BackupMetadata;
   readonly library: readonly LibraryEntry[];
   readonly mangaIdentities: readonly MangaIdentity[];
-  /** Safe reviewed references only: never raw install rows, recipes or approvals. */
+  /**
+   * Safe reviewed export-device annotations shown at preview (never raw install
+   * rows, recipes or approvals). Restore neither persists them nor creates
+   * installs/bindings, so a re-export after a wipe has `[]`.
+   */
   readonly sourceReferences: readonly ExtensionSourceReference[];
   readonly readerSettings: ReaderSettings;
   readonly providerSettings: BackupSettingsSnapshot;

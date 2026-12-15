@@ -1946,7 +1946,7 @@ describe('backup v5 cross-version, whitelist and round-trip', () => {
     expect(await listInstalledExtensions(db)).toEqual([]);
   });
 
-  it('round-trips export -> wipe -> restore -> export losslessly on the typed fields', async () => {
+  it('round-trips persisted fields byte-identically while dropping export-device source references', async () => {
     const { db: sourceDb } = await createSqlJsHarness();
     const created = await createMangaIdentityWithInitialMapping(sourceDb, {
       canonicalTitle: 'Round Trip Manga',
@@ -2038,6 +2038,28 @@ describe('backup v5 cross-version, whitelist and round-trip', () => {
         token: 'CANARY_PROVIDER_TOKEN',
       },
     });
+    const installed = await upsertInstalledExtension(sourceDb, {
+      id: toExtensionInstallId('prov-round'),
+      manifest: {
+        id: toProviderId('prov-round'),
+        name: 'Round Provider',
+        version: '1.0.0',
+        source: { url: 'https://example.org' },
+        compatibility: { platforms: ['web', 'desktop'] },
+        capabilities: { 'discovery.search': true },
+        permissions: ['network.http'],
+        languages: ['en'],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+      },
+      sourceUrl: 'https://example.org',
+      installedVersion: '1.0.0',
+      enabled: true,
+      installedAt: metadata.createdAt,
+      state: 'installed',
+      health: 'ok',
+      warnings: [],
+    });
+    expect(installed.ok).toBe(true);
 
     const doc1 = await exportBackupDocumentV1(sourceDb, metadata);
     expect(doc1.schemaVersion).toBe(5);
@@ -2054,15 +2076,41 @@ describe('backup v5 cross-version, whitelist and round-trip', () => {
     expect(JSON.stringify(doc1)).not.toContain('CANARY_PROVIDER_TOKEN');
     expect(JSON.stringify(doc1)).not.toContain('resolver.example');
     expect(doc1).not.toHaveProperty('installedExtensions');
+    expect(doc1.sourceReferences).toEqual([
+      {
+        providerId: 'prov-round',
+        name: 'Round Provider',
+        version: '1.0.0',
+        sourceUrl: 'https://example.org',
+      },
+    ]);
 
     const { db: targetDb } = await createSqlJsHarness();
+    const preview = await previewBackupRestore(targetDb, doc1);
+    expect(preview.backupOk).toBe(true);
+    expect(preview.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.provider_not_installed',
+          severity: 'info',
+          details: { providerId: 'prov-round' },
+        }),
+      ]),
+    );
     const restored = await applyBackupRestore(targetDb, doc1);
     expect(restored.ok).toBe(true);
     if (!restored.ok) return;
 
     const doc2 = await exportBackupDocumentV1(targetDb, metadata);
-    expect(doc2).toEqual(doc1);
-    expect(JSON.stringify(doc2)).toBe(JSON.stringify(doc1));
+    // Source references are export-device annotations: preview shows them,
+    // restore never persists them, and the next export on this device omits them.
+    const { sourceReferences: refs1, ...persisted1 } = doc1;
+    const { sourceReferences: refs2, ...persisted2 } = doc2;
+    expect(refs1.length).toBeGreaterThan(0);
+    expect(refs2).toEqual([]);
+    expect(persisted2).toEqual(persisted1);
+    expect(JSON.stringify(persisted2)).toBe(JSON.stringify(persisted1));
+    expect(await listInstalledExtensions(targetDb)).toEqual([]);
 
     const targetChapter = await getChapter(targetDb, 'rt-es' as never);
     expect(targetChapter).toMatchObject({ language: 'es', releaseId: 'rel-es' });
@@ -2502,5 +2550,99 @@ describe('backup v5 cross-version, whitelist and round-trip', () => {
     expect(await getProviderSettingsRecord(sourceDb, 'prov-local')).toEqual({
       settings: { contentSelection: { kind: 'only', tags: ['en'] }, token: 'LOCAL_TOKEN' },
     });
+  });
+
+  it('rejects non-origin-root v5 source locators typed before any DB write and accepts origin roots', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Locator Guard Manga',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-f1',
+      providerMangaId: 'remote-f1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const entry = await addLibraryEntry(db, {
+      mangaId: created.value.mangaId,
+      status: 'reading',
+    });
+    if (!entry.ok) throw new Error(entry.error.message);
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      explicitContent: true,
+      contentLanguages: { kind: 'only', tags: ['en'] },
+    });
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'prov-f1',
+      settings: { contentSelection: { kind: 'all' }, token: 'LOCAL_TOKEN' },
+    });
+    const valid = await exportBackupDocumentV1(db, metadata);
+    const snapshot = (): string =>
+      JSON.stringify(
+        [
+          'library_entries',
+          'manga_identities',
+          'manga_provider_mappings',
+          'chapters',
+          'chapter_read_state',
+          'reading_history',
+          'migration_history',
+          'categories',
+          'library_category_memberships',
+          'app_settings',
+          'provider_settings',
+          'installed_extensions',
+          'themes',
+          'theme_preferences',
+          'reader_preferences',
+        ].map((table) => raw.exec(`SELECT * FROM ${table} ORDER BY rowid`)[0]?.values ?? []),
+      );
+    const before = snapshot();
+
+    for (const sourceUrl of [
+      'https://example.test/CANARY_DEEP/path',
+      'https://example.test/path/',
+      'https://example.test//double-slash-path',
+      'https://example.test/%2Fencoded-path',
+    ]) {
+      const doc = structuredClone(valid) as unknown as Record<string, unknown>;
+      doc['sourceReferences'] = [
+        { providerId: 'prov-f1', name: 'F1 Provider', version: '1.0.0', sourceUrl },
+      ];
+      const validated = validateBackupDocument(doc);
+      expect(validated.ok).toBe(false);
+      if (validated.ok) continue;
+      expect(validated.error.code).toBe('backup.invalid');
+      expect(validated.issues.map((issue) => issue.path)).toContain('sourceReferences.0.sourceUrl');
+      const preview = await previewBackupRestore(db, doc);
+      expect(preview.backupOk).toBe(false);
+      expect(preview.backupIssues.map((issue) => issue.path)).toContain(
+        'sourceReferences.0.sourceUrl',
+      );
+      const result = await applyBackupRestore(db, doc);
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.error.code).toBe('backup.invalid');
+      expect(snapshot()).toBe(before);
+    }
+
+    for (const sourceUrl of ['https://example.test', 'https://example.test/']) {
+      const doc = structuredClone(valid) as unknown as Record<string, unknown>;
+      doc['sourceReferences'] = [
+        { providerId: 'prov-f1', name: 'F1 Provider', version: '1.0.0', sourceUrl },
+      ];
+      const validated = validateBackupDocument(doc);
+      expect(validated.ok).toBe(true);
+      if (!validated.ok) continue;
+      expect(validated.value.sourceReferences).toEqual([
+        { providerId: 'prov-f1', name: 'F1 Provider', version: '1.0.0', sourceUrl },
+      ]);
+      const { db: targetDb } = await createSqlJsHarness();
+      const preview = await previewBackupRestore(targetDb, doc);
+      expect(preview.backupOk).toBe(true);
+      expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
+      const restored = await applyBackupRestore(targetDb, doc);
+      expect(restored.ok).toBe(true);
+    }
   });
 });

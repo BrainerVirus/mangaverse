@@ -141,6 +141,7 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - User imports a backup file; previous schema versions stay readable and a newer-version file is refused explicitly rather than truncated.
 - App validates backup format and shows restore preview with conflicts, refused settings fields and missing provider warnings.
 - Restore writes only host-allowlisted settings fields (shareable app preferences and provider content selections); credentials, health, rate limits, executable recipe content and local installation records never restore from a backup.
+- Safe source references are export-device annotations: preview shows provider warnings from them, and restore neither persists them nor creates installs or bindings from them.
 - Destructive restore requires explicit confirmation.
 
 ### Optional Cloud Sync

@@ -77,6 +77,7 @@ export async function exportBackupDocumentV1(
     .sort((a, b) => (a.providerId < b.providerId ? -1 : a.providerId > b.providerId ? 1 : 0));
 
   const providerSettingsOut: BackupSettingsSnapshot = { providerSnapshots };
+  // Export-device annotations for preview only: restore never persists these.
   const sourceReferences: ExtensionSourceReference[] = installedExtensions
     .map(toExtensionSourceReference)
     .sort((a, b) => (a.providerId < b.providerId ? -1 : a.providerId > b.providerId ? 1 : 0));

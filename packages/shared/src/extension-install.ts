@@ -40,10 +40,11 @@ export const MAX_SOURCE_REFERENCE_TEXT_LENGTH = 512;
 export const MAX_SOURCE_REFERENCE_VERSION_LENGTH = 128;
 
 /**
- * A reviewed, portable source reference. It tells a restore which source a
- * backup used so preview can list it as needing manual reinstall, but it is
- * never an install row: no executable recipe, approval flag, enablement,
- * health, warnings or private locator travels with it (proposal §7).
+ * A reviewed, portable source reference. It is an export-device annotation that
+ * tells restore preview which source a backup used so it can list it as needing
+ * manual reinstall; restore never persists it or creates an install row. No
+ * executable recipe, approval flag, enablement, health, warnings or private
+ * locator travels with it (proposal §7).
  */
 export interface ExtensionSourceReference {
   readonly providerId: ProviderId;

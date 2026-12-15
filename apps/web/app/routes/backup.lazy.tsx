@@ -99,8 +99,9 @@ function BackupRoute() {
       void queryClient.invalidateQueries({ queryKey: themeQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: migrationQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: readerQueryKeys.all });
-      // Restore also replaces the installed-extension snapshots and provider
-      // settings the provider pickers and search fan-out read.
+      // Restore leaves local installed-extension rows in place and restores only
+      // the whitelisted provider content selection; invalidate provider pickers
+      // and search fan-out so they drop pre-restore rows.
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
       // Search pages read restored local identities; discover feeds read the

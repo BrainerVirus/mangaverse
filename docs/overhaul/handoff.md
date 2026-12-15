@@ -458,7 +458,8 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   translations with distinct releases/languages restore (the old preview slot rule was replaced by a
   release-id duplicate check). Older apps reject v5 explicitly at the schemaVersion union; a frozen copy of
   main's v4 schema proves no silent narrowing. A legacy backup's embedded install rows become safe source
-  references and never promote an install or binding.
+  references shown at preview only and never promote an install or binding; local installed extensions stay
+  untouched.
 - **Restore whitelist.** Only shareable S8 policy fields restore: app settings (`explicitContent`,
   `showProviderErrors`, `contentLanguages`, `reduceMotion`, `reduceTransparency`, `locale`) and the host-owned
   provider `contentSelection` key. Unknown/device/credential/health/rate-limit/provider-specific keys are
@@ -467,10 +468,13 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   `settingsSupport` cannot widen this list. App settings writes merge onto local device fields through
   `storedAppSettingsValue`; provider selection writes merge onto the local provider record.
 - **Export/round-trip.** Export reads live SQLite state: typed chapter language/release, typed provider
-  selections from the shared stored-record adapter, sorted source references and normalized reader settings
-  for byte-stable export→wipe→restore→export equality on canonical fields (integration test asserts equal
-  JSON). Canary secrets planted in sync auth, raw app settings, provider settings and an installed recipe
-  never appear in the v5 document or restored rows.
+  selections from the shared stored-record adapter, sorted source references and normalized reader settings.
+  Export→wipe→restore→export is byte-identical over persisted fields (integration test asserts equal JSON
+  after removing `sourceReferences`); `sourceReferences` are export-device annotations shown at preview and
+  intentionally not carried or persisted by restore, so a re-export on the restored device has `[]` (the
+  test also proves non-empty references are dropped and no install/reference rows appear). Canary secrets
+  planted in sync auth, raw app settings, provider settings and an installed recipe never appear in the v5
+  document or restored rows.
 - **Bounds and safety.** New fields are bounded (language tag 35, releaseId 256, providerChapterId 1024,
   public locator 2048, selection list 32 tags) and malformed v5 fails typed before any DB write; restore
   remains one transaction and preview/confirm UX is unchanged. No SQLite migration was needed (0013 already
