@@ -199,4 +199,27 @@ describe('RegistryImportDialog', () => {
     await user.click(cancel);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a verified signed registry entry badge before import confirmation', () => {
+    renderDialog({
+      preview: {
+        ...preview,
+        entries: [
+          {
+            name: 'A',
+            manifestUrl: 'https://a.example/manifest.json',
+            verification: {
+              registryId: 'official',
+              publisherId: 'mangaverse',
+              keyId: 'mangaverse-slice13-reference',
+              revision: 1,
+            },
+          },
+        ],
+      },
+    });
+    expect(screen.getByTestId('registry-entry-verified')).toHaveTextContent(
+      'Signed · mangaverse · key mangaverse-slice13-reference · rev 1',
+    );
+  });
 });

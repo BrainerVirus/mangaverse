@@ -24,6 +24,7 @@ const REVIEW: RecipeInstallReview = {
   capabilities: ['search'],
   manifestUrl: null,
   update: null,
+  authenticity: { status: 'unverified', reason: 'unsigned-manual' },
 };
 
 const UPDATE: RecipeInstallReview = {
@@ -137,5 +138,33 @@ describe('RecipeInstallDialog', () => {
     expect(screen.getByTestId('recipe-checksum')).toHaveTextContent('a'.repeat(64));
     expect(dialog).toHaveTextContent('Network domains changed');
     expect(dialog).toHaveTextContent('1.0.0 → 1.1.0');
+  });
+
+  it('shows verified publisher proof before confirmation and marks unsigned manual recipes unverified', () => {
+    renderDialog({
+      review: {
+        ...REVIEW,
+        authenticity: {
+          status: 'verified',
+          registryId: 'official',
+          publisherId: 'mangaverse',
+          keyId: 'mangaverse-slice13-reference',
+          revision: 1,
+        },
+      },
+    });
+    const dialog = screen.getByTestId('recipe-install-dialog');
+    expect(dialog).toHaveTextContent('mangaverse (mangaverse-slice13-reference)');
+    expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
+      'Verified Ed25519 (key mangaverse-slice13-reference, revision 1)',
+    );
+    expect(screen.getByRole('button', { name: 'Confirm install' })).toBeEnabled();
+  });
+
+  it('labels an unsigned manual desktop review as unverified', () => {
+    renderDialog({ review: REVIEW });
+    expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
+      'Unverified — unsigned manual recipe',
+    );
   });
 });

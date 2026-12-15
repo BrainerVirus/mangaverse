@@ -10,12 +10,22 @@ import type { AppDrizzleDb } from '@app/db';
 
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
-import type { RegistryProviderEntry } from './prepare-install.js';
+import type { ExtensionTrustDependencies, RegistryProviderEntry } from './prepare-install.js';
 import {
   prepareManualExtensionInstall,
   prepareRegistryExtensionInstall,
 } from './prepare-install.js';
 import { confirmExtensionInstall } from './confirm-install.js';
+import {
+  loadTrustStateFor,
+  saveTrustStateFor,
+  verificationOptionsFor,
+} from './catalog-trust-store.js';
+import {
+  parseSignedRecipeDescriptor,
+  verifySignedRecipeDescriptor,
+  type CatalogTrustState,
+} from './registry-signatures.js';
 import type { ExtensionInstallSession } from './install-types.js';
 import type { ExtensionInstallPolicy } from './install-policy.js';
 import type { ExtensionCoreDependencies } from './confirm-install.js';
@@ -161,10 +171,65 @@ function validateDocument(input: unknown): AppResult<ExtensionRegistryImportDocu
   });
 }
 
+function hasSignedEntryFields(raw: Record<string, unknown>): boolean {
+  return (
+    'descriptor' in raw ||
+    'signature' in raw ||
+    'keyId' in raw ||
+    'descriptorType' in raw ||
+    'formatVersion' in raw
+  );
+}
+
+function normalizeSignedEntry(
+  raw: Record<string, unknown>,
+  index: number,
+): { entry?: RegistryProviderEntry; error?: AppResult<never> } {
+  if (!isNonEmptyString(raw['name'])) {
+    return {
+      error: err(
+        createAppError({
+          code: 'extensions.catalog.descriptor_invalid',
+          message: `Signed entry ${index} is missing a provider name.`,
+        }),
+      ),
+    };
+  }
+  const descriptorResult = parseSignedRecipeDescriptor(raw['descriptor']);
+  if (!descriptorResult.ok) return { error: descriptorResult };
+  const descriptor = descriptorResult.value;
+  const locator = validateManifestOrigin(descriptor.artifactLocator);
+  if (!locator.ok) return { error: locator };
+  if (isNonEmptyString(raw['manifestUrl'])) {
+    const declared = validateManifestOrigin(String(raw['manifestUrl']));
+    if (!declared.ok) return { error: declared };
+    if (declared.value !== locator.value) {
+      return {
+        error: err(
+          createAppError({
+            code: 'extensions.catalog.artifact_mismatch',
+            message: `Entry ${index} manifest URL does not match its signed artifact locator.`,
+          }),
+        ),
+      };
+    }
+  }
+  const entry: RegistryProviderEntry = {
+    name: String(raw['name']),
+    manifestUrl: locator.value,
+    ...(typeof raw['description'] === 'string' ? { description: raw['description'] } : {}),
+    publisher: descriptor.publisherId,
+    languages: descriptor.languages,
+    contentFlags: descriptor.contentFlags,
+    descriptor,
+  };
+  return { entry };
+}
+
 function normalizeEntry(
   raw: unknown,
   index: number,
-): { entry?: RegistryProviderEntry; warning?: ExtensionInstallWarning } {
+): { entry?: RegistryProviderEntry; warning?: ExtensionInstallWarning; error?: AppResult<never> } {
   if (!isPlainObject(raw)) {
     return {
       warning: {
@@ -174,6 +239,7 @@ function normalizeEntry(
       },
     };
   }
+  if (hasSignedEntryFields(raw)) return normalizeSignedEntry(raw, index);
   if (!isNonEmptyString(raw['name'])) {
     return {
       warning: {
@@ -248,11 +314,18 @@ export function parseExtensionRegistryDocument(
   const entries: RegistryProviderEntry[] = [];
   const warnings: ExtensionInstallWarning[] = [];
 
+  let signedEntryError: AppResult<never> | undefined;
   doc.entries.forEach((raw, index) => {
-    const { entry, warning } = normalizeEntry(raw, index);
+    if (signedEntryError !== undefined) return;
+    const { entry, warning, error } = normalizeEntry(raw, index);
+    if (error !== undefined) {
+      signedEntryError = error;
+      return;
+    }
     if (warning) warnings.push(warning);
     if (entry) entries.push(entry);
   });
+  if (signedEntryError !== undefined) return signedEntryError;
 
   return ok({
     registry: {
@@ -436,37 +509,102 @@ export function parseExtensionImportDocument(input: unknown): AppResult<Extensio
   );
 }
 
+/**
+ * Verifies every signed registry entry and advances the revision floor in the
+ * supplied trust context. Legacy unsigned entries stay unverified (their
+ * ordinary validation and explicit confirmation are unchanged); a malformed or
+ * invalid signed entry fails the whole import typed before any write.
+ */
+export async function verifyExtensionRegistryEntries(
+  entries: readonly RegistryProviderEntry[],
+  trust: ExtensionTrustDependencies = {},
+): Promise<
+  AppResult<{
+    readonly entries: readonly RegistryProviderEntry[];
+    readonly trustState: CatalogTrustState;
+  }>
+> {
+  const stateResult = await loadTrustStateFor(trust);
+  if (!stateResult.ok) return stateResult;
+  let trustState = stateResult.value;
+  const verifiedEntries: RegistryProviderEntry[] = [];
+  for (const entry of entries) {
+    if (entry.descriptor === undefined) {
+      verifiedEntries.push(entry);
+      continue;
+    }
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- entries share one publisher revision floor and must verify in document order so a replay inside the same document cannot slip through.
+    const verified = await verifySignedRecipeDescriptor(
+      entry.descriptor,
+      verificationOptionsFor(trust, trustState),
+    );
+    if (!verified.ok) return verified;
+    trustState = verified.value.trustState;
+    const descriptor = verified.value.descriptor;
+    verifiedEntries.push({
+      ...entry,
+      verification: {
+        registryId: descriptor.registryId,
+        publisherId: descriptor.publisherId,
+        keyId: descriptor.keyId,
+        revision: descriptor.revision,
+      },
+    });
+  }
+  return ok({ entries: verifiedEntries, trustState });
+}
+
 /** Fetches a registry document over http(s) and returns its preview. */
 export async function fetchExtensionRegistryDocumentFromUrl(
   url: string,
   environment: ExtensionFetchEnvironment,
+  trust: ExtensionTrustDependencies = {},
 ): Promise<AppResult<ExtensionRegistryImportResult>> {
   const fetched = await fetchManifestFromUrl(url, environment, 'registry');
   if (!fetched.ok) return fetched;
-  return parseExtensionRegistryDocument(fetched.value.json);
+  const parsed = parseExtensionRegistryDocument(fetched.value.json);
+  if (!parsed.ok) return parsed;
+  const verified = await verifyExtensionRegistryEntries(parsed.value.entries, trust);
+  if (!verified.ok) return verified;
+  return ok({ ...parsed.value, entries: verified.value.entries });
 }
 
 /** Fetches a registry or extension export and keeps the raw document for import. */
 export async function fetchExtensionImportDocumentFromUrl(
   url: string,
   environment: ExtensionFetchEnvironment,
+  trust: ExtensionTrustDependencies = {},
 ): Promise<AppResult<{ document: unknown; preview: ExtensionImportPreview }>> {
   const fetched = await fetchManifestFromUrl(url, environment, 'import');
   if (!fetched.ok) return fetched;
   const preview = parseExtensionImportDocument(fetched.value.json);
   if (!preview.ok) return preview;
-  return ok({ document: fetched.value.json, preview: preview.value });
+  if (preview.value.kind !== 'registry') {
+    return ok({ document: fetched.value.json, preview: preview.value });
+  }
+  const verified = await verifyExtensionRegistryEntries(preview.value.entries, trust);
+  if (!verified.ok) return verified;
+  return ok({
+    document: fetched.value.json,
+    preview: { ...preview.value, entries: verified.value.entries },
+  });
 }
 
 export async function importExtensionRegistry(
   input: { readonly document: unknown },
   deps: { readonly db: AppDrizzleDb },
+  trust: ExtensionTrustDependencies = {},
 ): Promise<AppResult<ExtensionRegistryImportResult>> {
   const parsed = parseExtensionRegistryDocument(input.document);
   if (!parsed.ok) return parsed;
+  const context: ExtensionTrustDependencies = { ...trust, db: trust.db ?? deps.db };
+  const verified = await verifyExtensionRegistryEntries(parsed.value.entries, context);
+  if (!verified.ok) return verified;
+  const saved = await saveTrustStateFor(context, verified.value.trustState);
+  if (!saved.ok) return saved;
 
   await upsertExtensionRegistry(deps.db, parsed.value.registry);
-  return parsed;
+  return ok({ ...parsed.value, entries: verified.value.entries });
 }
 
 /**
@@ -478,6 +616,7 @@ export async function prepareExtensionImport(
   preview: ExtensionImportPreview,
   environment: ExtensionFetchEnvironment,
   policy?: ExtensionInstallPolicy,
+  trust: ExtensionTrustDependencies = {},
 ): Promise<AppResult<ExtensionListImportPreparation>> {
   if (preview.kind !== 'extension-list') {
     return err(
@@ -501,6 +640,7 @@ export async function prepareExtensionImport(
             { name: entry.name, manifestUrl: entry.manifestUrl },
             environment,
             policy,
+            trust,
           )
         : await prepareManualExtensionInstall(entry.manifestUrl, environment, policy);
 

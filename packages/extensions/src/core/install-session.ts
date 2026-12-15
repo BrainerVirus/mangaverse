@@ -9,6 +9,13 @@ import type {
   ExtensionInstallSource,
 } from './install-types.js';
 
+export interface BuildInstallPreviewVerification {
+  readonly registryId: string;
+  readonly publisherId: string;
+  readonly keyId: string;
+  readonly revision: number;
+}
+
 export function createExtensionInstallSession(): ExtensionInstallSession {
   return { step: 'idle', warnings: [] };
 }
@@ -17,7 +24,8 @@ const reviewedManifests = new WeakMap<ExtensionInstallSession, string>();
 
 export function matchesReviewedManifest(session: ExtensionInstallSession): boolean {
   return (
-    reviewedManifests.get(session) === canonicalDocumentJson([session.manifest, session.source])
+    reviewedManifests.get(session) ===
+    canonicalDocumentJson([session.manifest, session.source, session.signedDescriptor ?? null])
   );
 }
 
@@ -71,9 +79,15 @@ export function transitionExtensionInstall(
         manifest: action.manifest,
         preview: action.preview,
         source: action.source,
+        ...(action.signedDescriptor !== undefined
+          ? { signedDescriptor: action.signedDescriptor }
+          : {}),
         warnings: mergeWarnings(session.warnings, action.preview.warnings),
       };
-      reviewedManifests.set(reviewed, canonicalDocumentJson([action.manifest, action.source]));
+      reviewedManifests.set(
+        reviewed,
+        canonicalDocumentJson([action.manifest, action.source, action.signedDescriptor ?? null]),
+      );
       return reviewed;
     }
     case 'manifestRejected':
@@ -116,6 +130,7 @@ export function transitionExtensionInstall(
 export function buildInstallPreview(
   manifest: ProviderManifest,
   source: ExtensionInstallSource,
+  verification?: BuildInstallPreviewVerification,
 ): ExtensionInstallPreview {
   const warnings: ExtensionInstallWarning[] = [];
 
@@ -129,11 +144,14 @@ export function buildInstallPreview(
     }
   }
 
+  const verified = verification !== undefined;
+  const publisher = verification?.publisherId ?? manifest.source.publisher;
+
   return {
     providerName: manifest.name,
     providerId: manifest.id,
     version: manifest.version,
-    ...(manifest.source.publisher !== undefined ? { publisher: manifest.source.publisher } : {}),
+    ...(publisher !== undefined ? { publisher } : {}),
     sourceUrl: manifest.source.url,
     manifestUrl: source.manifestUrl,
     domains: providerNetworkDomains(manifest),
@@ -150,10 +168,18 @@ export function buildInstallPreview(
       manifest.checksum !== undefined && manifest.checksum.trim() !== ''
         ? 'present_unverified'
         : 'absent',
-    signatureStatus:
-      manifest.signature !== undefined && manifest.signature.trim() !== ''
+    signatureStatus: verified
+      ? 'verified'
+      : manifest.signature !== undefined && manifest.signature.trim() !== ''
         ? 'present_unverified'
         : 'absent',
+    ...(verification !== undefined
+      ? {
+          signaturePublisher: verification.publisherId,
+          signatureKeyId: verification.keyId,
+          signatureRevision: verification.revision,
+        }
+      : {}),
     warnings,
   };
 }

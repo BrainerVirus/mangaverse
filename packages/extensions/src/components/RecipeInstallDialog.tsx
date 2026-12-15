@@ -60,6 +60,18 @@ function ReviewPanel({ review }: { review: RecipeInstallReview }) {
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <Field label="Source">{review.sourceUrl}</Field>
+        <Field label="Publisher">
+          {review.authenticity.status === 'verified'
+            ? `${review.authenticity.publisherId} (${review.authenticity.keyId})`
+            : 'Unverified'}
+        </Field>
+        <Field label="Signature">
+          <span data-testid="recipe-signature">
+            {review.authenticity.status === 'verified'
+              ? `Verified Ed25519 (key ${review.authenticity.keyId}, revision ${review.authenticity.revision})`
+              : 'Unverified — unsigned manual recipe'}
+          </span>
+        </Field>
         <Field label="Permissions">{review.permissions.join(', ') || 'None declared'}</Field>
         <Field label="Updates">{review.manifestUrl ?? 'Manual (paste or file)'}</Field>
         <Field label="Version">

@@ -78,6 +78,7 @@ export {
   matchesRecipePathTemplate,
   normalizeRecipeDomain,
   parseChapterContinuation,
+  parseBoundedJson,
   parseRecipeDocument,
   parseRecipeIntentUrl,
   parseRecipeRpcMessage,

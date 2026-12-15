@@ -108,7 +108,51 @@ export {
   prepareRecipeInstallFromUrl,
 } from './recipe-install.js';
 export type {
+  RecipeInstallAuthenticity,
   RecipeInstallDependencies,
   RecipeInstallInput,
   RecipeInstallReview,
 } from './recipe-install.js';
+
+export {
+  OFFICIAL_CATALOG_TRUST_ROOT,
+  REFERENCE_PUBLISHER_ID,
+  REFERENCE_PUBLISHER_KEY_ID,
+  REFERENCE_PUBLISHER_PUBLIC_KEY,
+} from './catalog-trust.js';
+export {
+  CATALOG_TRUST_STATE_SETTING_KEY,
+  loadCatalogTrustState,
+  saveCatalogTrustState,
+} from './catalog-trust-store.js';
+export {
+  CATALOG_TRUST_FORMAT_VERSION,
+  DESCRIPTOR_FORMAT_VERSION,
+  DESCRIPTOR_SIGNING_DOMAIN,
+  KEY_ROTATION_SIGNING_DOMAIN,
+  catalogTrustRootSchema,
+  catalogTrustStateSchema,
+  emptyCatalogTrustState,
+  keyRotationSigningText,
+  parseSignedRecipeDescriptor,
+  publisherKeyRecordSchema,
+  signedRecipeDescriptorSchema,
+  validateCatalogTrustRoot,
+  validateCatalogTrustState,
+  verifyDescriptorAgainstRecipe,
+  verifyEd25519Signature,
+  verifySignedRecipeDescriptor,
+} from './registry-signatures.js';
+export type {
+  CatalogRegistryTrust,
+  CatalogRevisionRecord,
+  CatalogTrustRoot,
+  CatalogTrustState,
+  CatalogVerificationOptions,
+  KeyRotationStatement,
+  PublisherKeyRecord,
+  SignedRecipeDescriptor,
+  VerifiedRecipeDescriptor,
+} from './registry-signatures.js';
+export type { ExtensionTrustDependencies, RegistryEntryVerification } from './prepare-install.js';
+export { verifyExtensionRegistryEntries } from './registry-import.js';

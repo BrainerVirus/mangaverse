@@ -29,7 +29,12 @@ const RECIPE_CAPABILITIES: Readonly<Record<RecipeOperationName, string>> = {
  */
 export function recipeToManifest(
   recipe: Recipe,
-  options: { readonly checksum: string; readonly manifestUrl?: string },
+  options: {
+    readonly checksum: string;
+    readonly manifestUrl?: string;
+    readonly publisher?: string;
+    readonly signature?: string;
+  },
 ): ProviderManifest {
   const capabilities: Record<string, boolean> = {};
   for (const operation of recipe.capabilities) {
@@ -42,6 +47,7 @@ export function recipeToManifest(
     source: {
       url: recipe.source,
       ...(options.manifestUrl !== undefined ? { manifestUrl: options.manifestUrl } : {}),
+      ...(options.publisher !== undefined ? { publisher: options.publisher } : {}),
     },
     compatibility: { platforms: ['desktop'] },
     network: { domains: recipe.domains },
@@ -50,6 +56,7 @@ export function recipeToManifest(
     languages: recipe.languages,
     contentFlags: recipe.contentFlags,
     checksum: options.checksum,
+    ...(options.signature !== undefined ? { signature: options.signature } : {}),
     recipe: recipe as unknown as Readonly<Record<string, unknown>>,
   };
 }

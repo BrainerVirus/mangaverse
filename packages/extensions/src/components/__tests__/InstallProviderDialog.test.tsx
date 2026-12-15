@@ -107,4 +107,18 @@ describe('InstallProviderDialog consent metadata', () => {
 
     expect(screen.getByText('No network access')).toBeInTheDocument();
   });
+
+  it('shows verified Ed25519 publisher proof when a signed descriptor was verified', () => {
+    const value = {
+      ...preview({ nsfw: false, suggestive: false, violence: false }),
+      signatureStatus: 'verified' as const,
+      signaturePublisher: 'mangaverse',
+      signatureKeyId: 'mangaverse-slice13-reference',
+      signatureRevision: 1,
+    };
+    renderDialog(value);
+    expect(screen.getByTestId('install-signature')).toHaveTextContent(
+      'Verified (Ed25519, mangaverse-slice13-reference)',
+    );
+  });
 });

@@ -79,6 +79,16 @@ function RegistryPreview({ preview }: { preview: ExtensionImportPreview }) {
             <li key={entry.manifestUrl} className="flex flex-col gap-1">
               <span className="font-medium">{entry.name}</span>
               <span className="break-all text-muted-foreground">{entry.manifestUrl}</span>
+              {entry.verification !== undefined ? (
+                <Badge variant="secondary" data-testid="registry-entry-verified">
+                  Signed · {entry.verification.publisherId} · key {entry.verification.keyId} · rev{' '}
+                  {entry.verification.revision}
+                </Badge>
+              ) : entry.descriptor !== undefined ? (
+                <Badge variant="outline">Signed (awaiting verification)</Badge>
+              ) : (
+                <Badge variant="outline">Unsigned</Badge>
+              )}
             </li>
           ))}
         </ul>

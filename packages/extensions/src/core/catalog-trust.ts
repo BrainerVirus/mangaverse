@@ -1,0 +1,32 @@
+/**
+ * The app's shipped owner trust root for signed recipe descriptors (proposal
+ * §S13/§4 "Installation and provenance").
+ *
+ * Public verification keys and key ids only: no private key material is in
+ * this repository or in any built artifact. `mangaverse-slice13-reference` is
+ * the reference publisher key for this slice (the same key verifies the
+ * bundled MangaDex gateway policy entry); its private half was generated
+ * transiently and never committed. The owner key ceremony replaces this public
+ * key and re-signs the policy/catalog with an owner-controlled offline key.
+ */
+import type { CatalogTrustRoot } from './registry-signatures.js';
+
+export const REFERENCE_PUBLISHER_KEY_ID = 'mangaverse-slice13-reference' as const;
+export const REFERENCE_PUBLISHER_ID = 'mangaverse' as const;
+export const REFERENCE_PUBLISHER_PUBLIC_KEY =
+  'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k' as const;
+
+export const OFFICIAL_CATALOG_TRUST_ROOT: CatalogTrustRoot = {
+  formatVersion: 1,
+  keys: [
+    {
+      keyId: REFERENCE_PUBLISHER_KEY_ID,
+      publisherId: REFERENCE_PUBLISHER_ID,
+      algorithm: 'Ed25519',
+      publicKey: REFERENCE_PUBLISHER_PUBLIC_KEY,
+      status: 'active',
+    },
+  ],
+  revokedKeys: [],
+  revokedDigests: [],
+};

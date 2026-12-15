@@ -16,6 +16,7 @@ import {
   type RecipeInstallReview,
 } from './recipe-install.js';
 import { canonicalDocumentJson, recipeToManifest } from './recipe-manifest.js';
+import type { CatalogTrustRoot } from './registry-signatures.js';
 
 export type ProviderUpdateStatus =
   | 'available'
@@ -44,6 +45,9 @@ export interface ProviderUpdateDependencies {
   readonly timeoutMs?: number;
   readonly now?: () => Date;
   readonly policy?: ExtensionInstallPolicy;
+  readonly trustRoot?: CatalogTrustRoot;
+  readonly verificationNow?: () => number;
+  readonly subtle?: SubtleCrypto | null;
 }
 
 const reviewedUpdates = new WeakMap<
@@ -113,6 +117,9 @@ export async function checkProviderUpdate(
   const depsWithPolicy = {
     db: deps.db,
     ...(deps.policy === undefined ? {} : { policy: deps.policy }),
+    ...(deps.trustRoot === undefined ? {} : { trustRoot: deps.trustRoot }),
+    ...(deps.verificationNow === undefined ? {} : { now: deps.verificationNow }),
+    ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
   };
   const isRecipe = metadata.manifest.recipe !== undefined;
   const allowed = isRecipe
@@ -159,6 +166,15 @@ export async function checkProviderUpdate(
     const remoteAllowed = validateManifestInstallPolicy(remote, deps.policy, metadata.manifestUrl);
     if (!remoteAllowed.ok)
       return finish('invalid', { message: sanitizeLogMessage(remoteAllowed.error.message) });
+  }
+  if (
+    isRecipeReview &&
+    metadata.manifest.signature !== undefined &&
+    remote.authenticity.status !== 'verified'
+  ) {
+    return finish('invalid', {
+      message: 'Signed install requires a signed descriptor update.',
+    });
   }
 
   const comparison = compareSemver(remote.version, metadata.installedVersion);

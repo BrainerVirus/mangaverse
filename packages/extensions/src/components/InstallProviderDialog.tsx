@@ -123,10 +123,12 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
         </div>
         <div>
           <dt className="text-muted-foreground">Signature</dt>
-          <dd>
-            {preview.signatureStatus === 'present_unverified'
-              ? 'Present (unverified)'
-              : 'Not provided'}
+          <dd data-testid="install-signature">
+            {preview.signatureStatus === 'verified'
+              ? `Verified (Ed25519, ${preview.signatureKeyId ?? 'unknown key'})`
+              : preview.signatureStatus === 'present_unverified'
+                ? 'Present (unverified)'
+                : 'Not provided'}
           </dd>
         </div>
       </dl>
