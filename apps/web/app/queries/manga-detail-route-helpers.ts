@@ -220,8 +220,9 @@ export function countChaptersForMapping(
 export function chapterHydrationQueryKey(
   mangaId: MangaId,
   mapping: MangaProviderMapping | undefined,
+  selectionScopeKey: string,
 ): readonly unknown[] {
-  return ['manga-detail-chapters', mangaId, mapping?.id ?? 'none'];
+  return ['manga-detail-chapters', mangaId, mapping?.id ?? 'none', selectionScopeKey];
 }
 
 export function queryErrorMessage(error: unknown): string | undefined {
@@ -247,8 +248,9 @@ export function relatedQueryKey(
   mangaId: MangaId,
   kind: 'recommendations' | 'related',
   mapping: MangaProviderMapping | undefined,
+  selectionScopeKey: string,
 ): readonly unknown[] {
-  return [...libraryQueryKeys.detail(mangaId), kind, mapping?.id ?? 'none'];
+  return [...libraryQueryKeys.detail(mangaId), kind, mapping?.id ?? 'none', selectionScopeKey];
 }
 
 export interface RelatedQueryState {

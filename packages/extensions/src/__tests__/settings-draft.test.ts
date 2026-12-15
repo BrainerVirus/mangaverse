@@ -7,6 +7,7 @@ import {
   draftFromSettings,
   emptyProviderSettingsDraft,
   hasEditableProviderSettings,
+  providerSettingsSelectionPreview,
   providerSettingsSupport,
   settingsFromDraft,
 } from '../settings-draft.js';
@@ -79,6 +80,33 @@ describe('providerSettingsSupport', () => {
     );
     expect(support.auth).toBe(true);
     expect(hasEditableProviderSettings(support)).toBe(true);
+  });
+});
+
+describe('providerSettingsSelectionPreview', () => {
+  it('resolves the draft override over the app choice before saving', () => {
+    const base = { ...emptyProviderSettingsDraft(), contentSelection: 'inherit' as const };
+    expect(
+      providerSettingsSelectionPreview(base, { kind: 'only', tags: ['ja'] }, ['en', 'ja']),
+    ).toMatchObject({ source: 'app', languages: ['ja'], noMatch: false });
+
+    const override = { ...base, contentSelection: 'only' as const, contentLanguages: 'fr' };
+    expect(
+      providerSettingsSelectionPreview(override, { kind: 'only', tags: ['ja'] }, ['en', 'ja']),
+    ).toMatchObject({
+      source: 'provider',
+      languages: [],
+      noMatch: true,
+      available: ['en', 'ja'],
+    });
+  });
+
+  it('treats an incomplete only list as pending validation rather than a no-match preview', () => {
+    const draft = { ...emptyProviderSettingsDraft(), contentSelection: 'only' as const };
+    expect(providerSettingsSelectionPreview(draft, { kind: 'all' }, ['en', 'ja'])).toMatchObject({
+      noMatch: false,
+      available: ['en', 'ja'],
+    });
   });
 });
 

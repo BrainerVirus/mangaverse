@@ -51,6 +51,30 @@ function renderDialog(value: ExtensionInstallPreview) {
   );
 }
 
+describe('InstallProviderDialog content no-match notice', () => {
+  it('renders the typed no-match notice beside the review without blocking confirm', () => {
+    const onConfirmInstall = vi.fn<() => void>();
+    render(
+      <InstallProviderDialog
+        open
+        onOpenChange={vi.fn<(open: boolean) => void>()}
+        manifestUrl="https://example.com/manifest.json"
+        onManifestUrlChange={vi.fn<(value: string) => void>()}
+        session={session(preview({ nsfw: false, suggestive: false, violence: false }))}
+        isLoading={false}
+        errorMessage={null}
+        contentNoMatchNotice={<div data-testid="install-no-match">en, ja</div>}
+        onFetchManifest={vi.fn<() => void>()}
+        onConfirmInstall={onConfirmInstall}
+        onCancel={vi.fn<() => void>()}
+      />,
+    );
+    expect(screen.getByTestId('install-no-match')).toHaveTextContent('en, ja');
+    screen.getByRole('button', { name: 'Confirm install' }).click();
+    expect(onConfirmInstall).toHaveBeenCalledOnce();
+  });
+});
+
 describe('InstallProviderDialog consent metadata', () => {
   it('shows the publisher, every declared flag, and a mature warning when all flags are true', () => {
     renderDialog(preview({ nsfw: true, suggestive: true, violence: true }));

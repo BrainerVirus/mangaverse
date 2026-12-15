@@ -21,7 +21,9 @@ export async function readDownloadChapter(
 
 /**
  * Loads the page list through `getPages` (which runs behind the provider transport and
- * its request gate) and returns the chapter with its pages persisted.
+ * its request gate) and returns the chapter with its pages persisted. Selection is
+ * deliberately not consulted: an explicit download keeps finishing outside a new
+ * content-language filter, matching the engine's explicit policy.
  */
 export async function loadDownloadChapter(
   db: LocalDataHandle,

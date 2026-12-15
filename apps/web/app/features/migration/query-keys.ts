@@ -3,7 +3,19 @@ export const migrationQueryKeys = {
   providers: () => [...migrationQueryKeys.all, 'providers'] as const,
   candidates: (sourceProviderId: string) =>
     [...migrationQueryKeys.all, 'candidates', sourceProviderId] as const,
-  targetSearch: (targetProviderId: string, query: string, explicitContent = false) =>
-    [...migrationQueryKeys.all, 'target-search', targetProviderId, query, explicitContent] as const,
+  targetSearch: (
+    targetProviderId: string,
+    query: string,
+    explicitContent = false,
+    selectionScopeKey = 'unresolved',
+  ) =>
+    [
+      ...migrationQueryKeys.all,
+      'target-search',
+      targetProviderId,
+      query,
+      explicitContent,
+      selectionScopeKey,
+    ] as const,
   history: () => [...migrationQueryKeys.all, 'history'] as const,
 };

@@ -23,20 +23,22 @@ describe('@/features/search', () => {
       { query: 'test' },
       false,
     ]);
-    expect(searchQueryKeys.provider('mangadex', 'test', true)).toEqual([
+    expect(searchQueryKeys.provider('mangadex', 'test', true, 'rev|app:only:en')).toEqual([
       'search',
       'provider',
       'mangadex',
       'test',
       true,
+      'rev|app:only:en',
     ]);
     expect(discoverQueryKeys.providers()).toEqual(['discover', 'providers']);
-    expect(discoverQueryKeys.preview('mangadex', 'latest', true)).toEqual([
+    expect(discoverQueryKeys.preview('mangadex', 'latest', true, 'rev|app:all')).toEqual([
       'discover',
       'preview',
       'mangadex',
       'latest',
       true,
+      'rev|app:all',
     ]);
   });
 });

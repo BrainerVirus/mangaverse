@@ -583,3 +583,70 @@ msgstr "Šéĺéçţéd ĺáñğûáğéš"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeAll"
 msgstr "Áĺĺ ĺáñğûáğéš"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:47
+msgid "contentNoMatch.title"
+msgstr "Ñö çöñţéñţ máţçĥéš ýöûŕ ĺáñğûáğé šéĺéçţïöñ"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:46
+msgid "contentNoMatch.filterTitle"
+msgstr "Ñö ŕéšûĺţš máţçĥ ţĥé ĺáñğûáğé fïĺţéŕ"
+
+#. js-lingui-explicit-id
+#. placeholder {0: source.label}
+#: app/components/ContentSelectionNoMatchAlert.tsx:98
+msgid "contentNoMatch.labelOffers"
+msgstr "{0} öfféŕš: {languages}."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:94
+msgid "contentNoMatch.offers"
+msgstr "Ţĥïš šöûŕçé öfféŕš: {languages}."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:53
+msgid "contentNoMatch.providerSave"
+msgstr "Ýöûŕ öţĥéŕ šéţţïñğš çáñ šţïĺĺ ßé šáVéð. Ŕéqûéšţš föŕ ţĥïš šöûŕçé áŕé šķïþþéð ûñţïĺ öñé öf ïţš ĺáñğûáğéš ïš šéĺéçţéð."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:58
+msgid "contentNoMatch.installWarn"
+msgstr "Ýöû çáñ šţïĺĺ ïñšţáĺĺ ţĥïš šöûŕçé. Çĥáñğé ţĥé áþþ çöñţéñţ ĺáñğûáğéš öŕ šéţ á þŕöVïdéŕ öVéŕŕïdé ţö ûšé ïţ."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:63
+msgid "contentNoMatch.onboardingWarn"
+msgstr "Ýöû çáñ çöñţïñûé šéţûþ. Çĥáñğé ţĥé çöñţéñţ ĺáñğûáğéš ĺáţéŕ öŕ šéţ á þŕöVïdéŕ öVéŕŕïdé."
+
+#. js-lingui-explicit-id
+#. placeholder {0: temporaryFilter ?? ''}
+#: app/components/ContentSelectionNoMatchAlert.tsx:68
+msgid "contentNoMatch.filterDescription"
+msgstr "Ţĥé ţéḿþöŕáŕý fïĺţéŕ {0} áþþĺïéš öñĺý ţö ţĥïš šéáŕçĥ áñd ñéVéŕ çĥáñğéš šáVéð çöñţéñţ ĺáñğûáğéš."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:72
+msgid "contentNoMatch.searchSelection"
+msgstr "Ţĥïš šéáŕçĥ šķïþš šöûŕçéš ŵĥöšé ðéçĺáŕéð ĺáñğûáğéš ðö ñöţ máţçĥ ýöûŕ çöñţéñţ ĺáñğûáğéš. Çĥáñğé ţĥé çöñţéñţ ĺáñğûáğéš ïñ šéţţïñğš ţö ïñçĺûðé öñé öf ţĥéïŕ ĺáñğûáğéš."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:116
+msgid "contentNoMatch.useAvailable"
+msgstr "Ûšé áVáïĺáßĺé ĺáñğûáğéš"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:111
+msgid "contentNoMatch.clearFilter"
+msgstr "Çĺéáŕ ĺáñğûáğé fïĺţéŕ"
+
+#. js-lingui-explicit-id
+#: app/components/DownloadSelectionNotice.tsx:24
+msgid "downloads.outsideSelectionTitle"
+msgstr "Ðöŵñĺöáðš öûţšïðé ýöûŕ çöñţéñţ ĺáñğûáğéš"
+
+#. js-lingui-explicit-id
+#: app/components/DownloadSelectionNotice.tsx:30
+msgid "downloads.outsideSelection"
+msgstr "{count, plural, one {# šţöŕéð ðöŵñĺöáð ïš öûţšïðé ýöûŕ çûŕŕéñţ çöñţéñţ ĺáñğûáğéš áñd ŕéḿáïñš áVáïĺáßĺé föŕ öffĺïñé ŕéáðïñğ.} other {# šţöŕéð ðöŵñĺöáðš áŕé öûţšïðé ýöûŕ çûŕŕéñţ çöñţéñţ ĺáñğûáğéš áñd ŕéḿáïñ áVáïĺáßĺé föŕ öffĺïñé ŕéáðïñğ.}}"

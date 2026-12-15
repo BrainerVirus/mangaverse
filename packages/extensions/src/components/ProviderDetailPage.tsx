@@ -37,13 +37,13 @@ import type {
   ProviderHealthCheckReport,
   ProviderUpdateCheck,
 } from '../core/index.js';
-import type { NetworkCause, ProviderSettingsValues } from '@app/shared';
+import type { ContentSelection, NetworkCause, ProviderSettingsValues } from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
 import { ExternalLink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { downloadJson } from '../download-json.js';
 import type { ProviderDetailData } from '../types.js';
-import { ProviderSettingsForm } from './ProviderSettingsForm.js';
+import { ProviderSettingsForm, type ProviderSettingsFormProps } from './ProviderSettingsForm.js';
 
 export type ActivityLevelFilter = 'all' | ExtensionLogLevel;
 
@@ -87,6 +87,9 @@ export interface ProviderDetailPageProps {
   onBack?: () => void;
   onToggleEnabled: (enabled: boolean) => void;
   onSaveSettings: (settings: ProviderSettingsValues) => void;
+  /** App content choice for the inline draft no-match preview. */
+  appContentSelection?: ContentSelection;
+  renderContentNoMatch?: ProviderSettingsFormProps['renderContentNoMatch'];
   onRemove: () => void;
   isUpdating?: boolean;
   isSavingSettings?: boolean;
@@ -743,6 +746,8 @@ export function ProviderDetailPage({
   onBack,
   onToggleEnabled,
   onSaveSettings,
+  appContentSelection,
+  renderContentNoMatch,
   onRemove,
   isUpdating = false,
   isSavingSettings = false,
@@ -823,6 +828,8 @@ export function ProviderDetailPage({
         isSaved={settingsSaved}
         errorMessage={settingsError}
         onSave={onSaveSettings}
+        {...(appContentSelection === undefined ? {} : { appContentSelection })}
+        {...(renderContentNoMatch === undefined ? {} : { renderContentNoMatch })}
       />
 
       <SettingsSection title="Capabilities" description="Features exposed by this provider.">

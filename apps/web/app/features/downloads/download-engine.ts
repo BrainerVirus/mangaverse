@@ -69,6 +69,20 @@ export interface DownloadEngine {
 /** Attempts per page before the rest of the chapter is kept as partial. */
 const PAGE_ATTEMPTS = 3;
 
+/**
+ * Explicit-download selection policy (proposal §5 fallback: a download remains
+ * addressable after filter changes). Downloads are explicit per-chapter
+ * requests, so a content-language change never cancels an in-flight download,
+ * skips a queued one or removes a stored one. Pages come from `getPages`, which
+ * never refuses on selection; browsing lists remain the only filtered surface.
+ */
+export const DOWNLOAD_SELECTION_POLICY = {
+  cancelInFlight: false,
+  skipQueued: false,
+  removeStored: false,
+  continueExcluded: true,
+} as const;
+
 const EMPTY_SNAPSHOT: DownloadEngineSnapshot = { revision: 0, active: null };
 
 function failureCodeFor(indexes: ReadonlyMap<number, PageCacheFailureCode>): string | undefined {
@@ -166,6 +180,8 @@ export function createDownloadEngine(deps: DownloadEngineDeps): DownloadEngine {
   }
 
   async function run(row: DownloadRecord, controller: AbortController): Promise<void> {
+    // Explicit-download policy: selection never cancels or skips this job.
+    if (!DOWNLOAD_SELECTION_POLICY.continueExcluded) return;
     const source = await deps.loadChapter(row.chapterId as ChapterId, controller.signal);
     if (controller.signal.aborted) return;
     if (source === undefined) {
@@ -452,6 +468,8 @@ export function createDownloadEngine(deps: DownloadEngineDeps): DownloadEngine {
       changed();
     },
     async remove(chapterId) {
+      // Only an explicit Remove command deletes a stored download; selection
+      // changes never remove or hide one.
       if (current?.chapterId === chapterId) {
         current.controller.abort();
         await currentTask?.catch(() => undefined);

@@ -72,7 +72,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 vi.mock('@app/extensions', () => ({
-  extensionsQueryKeys: { all: ['extensions'], page: () => ['extensions', 'page'] },
+  extensionsQueryKeys: {
+    all: ['extensions'],
+    page: () => ['extensions', 'page'],
+    providerSettings: (providerId: string) => ['extensions', 'settings', providerId],
+  },
   fetchExtensionsPage: mocks.fetchExtensionsPage,
   prepareExtensionImport: mocks.prepareExtensionImport,
   fetchExtensionImportDocumentFromUrl: mocks.fetchExtensionImportDocumentFromUrl,
@@ -86,6 +90,7 @@ vi.mock('@app/extensions', () => ({
   confirmProviderInstall: mocks.confirmProviderInstall,
   createExtensionInstallSession: mocks.createExtensionInstallSession,
   setProviderEnabled: mocks.setProviderEnabled,
+  loadProviderSettings: vi.fn<() => Promise<Record<string, unknown>>>(async () => ({})),
   ExtensionsPage: (props: Record<string, unknown>) => {
     mocks.captured.page = props;
     return <div data-testid="extensions-page" />;

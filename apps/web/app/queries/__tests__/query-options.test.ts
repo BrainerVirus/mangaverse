@@ -43,9 +43,27 @@ describe('searchProviderQueryOptions', () => {
 
     expect(blank.enabled).toBe(false);
     expect(typed.enabled).toBe(true);
-    expect(typed.queryKey).toEqual(searchQueryKeys.provider('mangadex', 'berserk', true));
+    expect(typed.queryKey).toEqual(
+      searchQueryKeys.provider('mangadex', 'berserk', true, 'unresolved'),
+    );
     expect(typed.staleTime).toBe(QUERY_STALE_TIMES.search);
     expect(typed.gcTime).toBe(QUERY_GC_TIMES.search);
+  });
+
+  it('scopes the provider query key by the normalized selection, approval revision and filter', () => {
+    const options = searchProviderQueryOptions(
+      mockDb,
+      'mangadex',
+      'berserk',
+      false,
+      true,
+      '1.0.0|abc|local|search:only:ja',
+      'ja',
+    );
+
+    expect(options.queryKey).toEqual(
+      searchQueryKeys.provider('mangadex', 'berserk', false, '1.0.0|abc|local|search:only:ja'),
+    );
   });
 
   it('keys saved searches separately from the result grid', () => {

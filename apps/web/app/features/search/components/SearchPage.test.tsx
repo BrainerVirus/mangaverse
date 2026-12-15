@@ -984,6 +984,70 @@ describe('SearchPage searching and session surfaces', () => {
     });
   });
 
+  it('Given a provider content-selection no-match, Then Search shows the typed notice with available choices instead of silent empty results', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        languageScopes={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            available: ['en', 'ja'],
+            noMatch: true,
+            source: 'provider',
+          },
+        ]}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const alert = screen.getByTestId('search-content-no-match');
+    expect(alert).toHaveTextContent('No content matches your language selection');
+    expect(alert).toHaveTextContent('Provider A offers: en, ja.');
+    expect(screen.queryByText('No results found')).toBeNull();
+  });
+
+  it('Given a temporary language filter with no results, Then Search shows the filter no-match notice and clears only the filter', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        languageScopes={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            available: ['en', 'ja'],
+            noMatch: false,
+            source: 'app',
+          },
+        ]}
+        viewState={{ query: 'berserk', filters: { language: 'haw' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    const alert = screen.getByTestId('search-content-no-match');
+    expect(alert).toHaveTextContent('No results match the language filter');
+    expect(alert).toHaveTextContent('The temporary filter haw applies only to this search');
+    expect(alert).toHaveTextContent('Provider A offers: en, ja.');
+    expect(screen.queryByText('No results found')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Clear language filter' }));
+    expect(onViewStateChange).toHaveBeenLastCalledWith({
+      query: 'berserk',
+      filters: { language: undefined },
+    });
+  });
+
   it('Given the account read is settling, Then a refusal waits as pending with no zero count', () => {
     render(
       <SearchPage

@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import type { AppDrizzleDb, MigrationApplyReport, MigrationPreviewReport } from '@app/db';
-import { toMangaId } from '@app/shared';
+import { getDefaultAppSettings, toMangaId } from '@app/shared';
 import {
   applyMigration,
   buildMigrationApplyReport,
@@ -28,6 +28,7 @@ import {
   resolveSourceProviderId,
 } from '../lib/migration-handoff.js';
 import { migrationTargetSearchQueryOptions } from './migration-query-options.js';
+import { providerSelectionScopeQueryOptions } from './provider-selection-query-options.js';
 import { appSettingsQueryOptions } from './settings-query-options.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
@@ -63,12 +64,29 @@ function useRequestedTitles(
   });
 }
 
-function useMigrationExplicitContent(db: AppDrizzleDb | null, dbReady: boolean): boolean {
-  const appSettingsQuery = useQuery({
+function useMigrationAppSettings(db: AppDrizzleDb | null, dbReady: boolean) {
+  const query = useQuery({
     ...appSettingsQueryOptions(db!),
     enabled: db !== null && dbReady,
   });
-  return appSettingsQuery.data?.settings.explicitContent ?? false;
+  return {
+    explicitContent: query.data?.settings.explicitContent ?? false,
+    contentSelection:
+      query.data?.settings.contentLanguages ?? getDefaultAppSettings().contentLanguages,
+  };
+}
+
+function useTargetSelectionScopeKey(
+  db: AppDrizzleDb | null,
+  dbReady: boolean,
+  targetProviderId: string | null,
+  appSelection: ReturnType<typeof getDefaultAppSettings>['contentLanguages'],
+): string {
+  const query = useQuery({
+    ...providerSelectionScopeQueryOptions(db!, targetProviderId ?? 'none', appSelection),
+    enabled: db !== null && dbReady && targetProviderId !== null,
+  });
+  return query.data?.scopeKey ?? 'unresolved';
 }
 
 /** One rule for enabling per-row target searches; keeps the hook body readable. */
@@ -124,7 +142,10 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     queryFn: () => fetchMigrationProviders(db!),
     enabled: db !== null && dbStatus === 'ready',
   });
-  const explicitContent = useMigrationExplicitContent(db, dbStatus === 'ready');
+  const { explicitContent, contentSelection: appContentSelection } = useMigrationAppSettings(
+    db,
+    dbStatus === 'ready',
+  );
 
   const providers = useMemo(() => providersQuery.data ?? [], [providersQuery.data]);
   const activeSourceProviderId = resolveSourceProviderId(
@@ -173,6 +194,13 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     activeSourceProviderId,
   });
 
+  const targetSelectionScopeKey = useTargetSelectionScopeKey(
+    db,
+    dbStatus === 'ready',
+    targetProviderId,
+    appContentSelection,
+  );
+
   const targetSearchResults = useQueries({
     queries: candidates.map((candidate) =>
       migrationTargetSearchQueryOptions(
@@ -181,6 +209,7 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
         committedQueries[candidate.mangaId] ?? candidate.canonicalTitle,
         searchEnabled,
         explicitContent,
+        targetSelectionScopeKey,
       ),
     ),
   });

@@ -22,11 +22,13 @@ import {
   writeReaderSettings,
 } from '@/features/settings';
 import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from '@app/shared';
+import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import { saveThemeSettings, themeQueryKeys } from '@/features/theme';
 
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
 import { flushLocalDb } from '../lib/local-db.js';
+import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
 
 export const Route = createLazyFileRoute('/onboarding')({
   component: OnboardingRoute,
@@ -64,6 +66,13 @@ function OnboardingRoute() {
     queryKey: settingsQueryKeys.reader(),
     queryFn: () => fetchReaderSettings(db!),
     enabled: dbStatus === 'ready' && db !== null,
+  });
+
+  const installedSourcesQuery = useQuery({
+    queryKey: extensionsQueryKeys.ui(),
+    queryFn: () => fetchProviderUiInfo(db!),
+    enabled: dbStatus === 'ready' && db !== null,
+    retry: false,
   });
 
   const persistOnboarding = useMutation({
@@ -141,6 +150,7 @@ function OnboardingRoute() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.app() });
+      invalidateProviderContentQueries(queryClient);
     },
   });
 
@@ -232,6 +242,7 @@ function OnboardingRoute() {
       themeSettings={themeSettings}
       appSettings={appSettingsQuery.data?.settings}
       readerSettings={readerSettingsQuery.data?.settings}
+      installedSources={installedSourcesQuery.data ?? []}
       isLoading={isLoading}
       isError={isError}
       isSaving={isSaving}

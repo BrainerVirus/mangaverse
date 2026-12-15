@@ -7,8 +7,13 @@ export const searchQueryKeys = {
   page: (viewState: SearchViewState, explicitContent = false) =>
     [...searchQueryKeys.pages(), viewState, explicitContent] as const,
   providers: () => [...searchQueryKeys.all, 'providers'] as const,
-  provider: (providerId: string, query: string, explicitContent = false) =>
-    [...searchQueryKeys.all, 'provider', providerId, query, explicitContent] as const,
+  /**
+   * One provider's answers are scoped by the normalized effective content
+   * selection (source + canonical tags), the temporary search filter and the
+   * provider's approval revision, so another selection never reuses them.
+   */
+  provider: (providerId: string, query: string, explicitContent = false, scopeKey: string) =>
+    [...searchQueryKeys.all, 'provider', providerId, query, explicitContent, scopeKey] as const,
   savedSearches: () => [...searchQueryKeys.all, 'saved-searches'] as const,
 };
 
@@ -17,8 +22,32 @@ export const discoverQueryKeys = {
   /** The installed-provider descriptors; independent of the content gate. */
   providers: () => [...discoverQueryKeys.all, 'providers'] as const,
   /** One six-cover section preview, independent from its paged `section` query. */
-  preview: (providerId: string, sectionId: string, explicitContent = false) =>
-    [...discoverQueryKeys.all, 'preview', providerId, sectionId, explicitContent] as const,
-  section: (providerId: string, sectionId: string, explicitContent = false) =>
-    [...discoverQueryKeys.all, 'section', providerId, sectionId, explicitContent] as const,
+  preview: (
+    providerId: string,
+    sectionId: string,
+    explicitContent = false,
+    scopeKey = 'unresolved',
+  ) =>
+    [
+      ...discoverQueryKeys.all,
+      'preview',
+      providerId,
+      sectionId,
+      explicitContent,
+      scopeKey,
+    ] as const,
+  section: (
+    providerId: string,
+    sectionId: string,
+    explicitContent = false,
+    scopeKey = 'unresolved',
+  ) =>
+    [
+      ...discoverQueryKeys.all,
+      'section',
+      providerId,
+      sectionId,
+      explicitContent,
+      scopeKey,
+    ] as const,
 };

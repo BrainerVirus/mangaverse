@@ -20,6 +20,7 @@ import { loadDesktopDns, settingsQueryKeys } from '@/features/settings';
 import { themeQueryKeys } from '@/features/theme';
 
 import { failureMessage } from '../lib/app-feedback.js';
+import { invalidateProviderDetailQueries } from '../lib/provider-content-invalidation.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/backup')({
@@ -108,6 +109,7 @@ function BackupRoute() {
       // restored extension/provider rows.
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.pages() });
       void queryClient.invalidateQueries({ queryKey: discoverQueryKeys.all });
+      invalidateProviderDetailQueries(queryClient);
     },
     onError: (error) => {
       setRestoreSuccess(false);

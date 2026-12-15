@@ -39,6 +39,7 @@ import {
   type ComboboxOption,
 } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
+import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
@@ -53,9 +54,17 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { deriveSearchContentNoMatch } from '../content-no-match.js';
 import { useContainerWidth } from '../hooks/use-container-width.js';
 import type { ProviderSessionFailure } from '../session-state.js';
-import type { SearchFilters, SearchPageData, SearchSort, SearchViewState } from '../types.js';
+import type {
+  SearchContentNoMatchState,
+  SearchFilters,
+  SearchLanguageScope,
+  SearchPageData,
+  SearchSort,
+  SearchViewState,
+} from '../types.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 
@@ -84,6 +93,8 @@ export interface SearchPageProps {
   /** When false, provider failures stay quiet; results are unaffected. */
   showProviderErrors?: boolean;
   explicitContent?: boolean;
+  /** Local content-selection scope per active provider, for typed no-match. */
+  languageScopes?: readonly SearchLanguageScope[];
   /** The account cannot reach providers (typed session outcome): one sign-in prompt. */
   sessionPrompt?: ProviderSessionFailure;
   /** A provider refusal is settling while the local account state is read. */
@@ -143,6 +154,7 @@ function focusOnMount(input: HTMLInputElement | null): void {
 const NO_PROVIDERS: readonly SearchProviderOption[] = [];
 const NO_STATUSES: readonly SearchProviderStatus[] = [];
 const NO_SAVED_SEARCHES: readonly SavedSearchEntry[] = [];
+const NO_LANGUAGE_SCOPES: readonly SearchLanguageScope[] = [];
 
 const RATING_OPTIONS: readonly { value: ContentRating; label: string }[] = [
   { value: 'safe', label: 'Safe' },
@@ -897,6 +909,30 @@ function SettledSearchNotices({
   );
 }
 
+function SearchNoMatchNotice({
+  contentNoMatch,
+  filters,
+  setFilters,
+}: {
+  readonly contentNoMatch: SearchContentNoMatchState | undefined;
+  readonly filters: SearchFilters;
+  readonly setFilters: (next: SearchFilters) => void;
+}) {
+  if (contentNoMatch === undefined) return null;
+  const isTemporary = contentNoMatch.kind === 'temporary-filter';
+  return (
+    <ContentSelectionNoMatchAlert
+      testId="search-content-no-match"
+      context={isTemporary ? 'search-filter' : 'search-selection'}
+      sources={contentNoMatch.sources}
+      temporaryFilter={contentNoMatch.temporaryFilter}
+      onClearTemporaryFilter={
+        isTemporary ? () => setFilters({ ...filters, language: undefined }) : undefined
+      }
+    />
+  );
+}
+
 interface SettledSearchProps {
   readonly providers: readonly SearchProviderOption[];
   readonly filters: SearchFilters;
@@ -923,6 +959,7 @@ interface SettledSearchProps {
   readonly dnsSuggestion: ReactNode;
   readonly viewState: SearchViewState;
   readonly data: SearchPageData | undefined;
+  readonly contentNoMatch?: SearchContentNoMatchState | undefined;
 }
 
 function SettledSearch({
@@ -947,6 +984,7 @@ function SettledSearch({
   dnsSuggestion,
   viewState,
   data,
+  contentNoMatch,
 }: SettledSearchProps) {
   const setFilters = (next: SearchFilters) => onViewStateChange({ ...viewState, filters: next });
   const sourceLabels = useMemo(() => {
@@ -988,6 +1026,12 @@ function SettledSearch({
 
       <ActiveFilterSummary chips={filterChips} onClearAll={() => setFilters({})} />
 
+      <SearchNoMatchNotice
+        contentNoMatch={contentNoMatch}
+        filters={filters}
+        setFilters={setFilters}
+      />
+
       <div className={wideFilters ? 'flex items-start gap-6' : undefined}>
         {showFilterColumn ? (
           <div className="sticky top-20 w-66 shrink-0">
@@ -1016,6 +1060,7 @@ function SettledSearch({
             {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
             onBrowseProviders={onBrowseProviders}
             sourceLabels={sourceLabels}
+            suppressEmptyState={contentNoMatch !== undefined}
           />
         </div>
       </div>
@@ -1243,6 +1288,25 @@ function SearchSettledRegion({
   );
 }
 
+function searchNoMatchState(input: {
+  readonly hasQuery: boolean;
+  readonly data: SearchPageData | undefined;
+  readonly pendingStatuses: readonly SearchProviderStatus[];
+  readonly failedStatuses: readonly SearchProviderStatus[];
+  readonly sessionGated: boolean;
+  readonly filters: SearchFilters;
+  readonly languageScopes: readonly SearchLanguageScope[];
+}): SearchContentNoMatchState | undefined {
+  return deriveSearchContentNoMatch({
+    hasQuery: input.hasQuery,
+    resultCount: input.data?.results.length ?? 0,
+    pending: input.pendingStatuses.length > 0,
+    failed: input.failedStatuses.length > 0 || input.sessionGated,
+    temporaryFilter: input.filters.language,
+    scopes: input.languageScopes,
+  });
+}
+
 export function SearchPage({
   data,
   isLoading,
@@ -1254,6 +1318,7 @@ export function SearchPage({
   savedSearches = NO_SAVED_SEARCHES,
   showProviderErrors = true,
   explicitContent = false,
+  languageScopes = NO_LANGUAGE_SCOPES,
   sessionPrompt,
   sessionPending = false,
   onSignIn,
@@ -1294,6 +1359,15 @@ export function SearchPage({
   // With a prompt no provider can answer, so a count would only contradict the
   // sign-in ask.
   const showCount = providerShowCount && !sessionGated;
+  const contentNoMatch = searchNoMatchState({
+    hasQuery,
+    data,
+    pendingStatuses,
+    failedStatuses,
+    sessionGated,
+    filters,
+    languageScopes,
+  });
   // Settled results fade up where the skeleton grid stood (m11); the header never moves.
   const revealRef = useSkeletonReveal(isLoading);
 
@@ -1383,6 +1457,7 @@ export function SearchPage({
           dnsSuggestion={dnsSuggestion}
           viewState={viewState}
           data={data}
+          contentNoMatch={contentNoMatch}
         />
 
         {wideFilters ? null : (
@@ -1703,6 +1778,7 @@ function QueryResults({
   failedStatuses,
   providerSummary,
   emptyAction,
+  suppressEmptyState = false,
   onOpenManga,
   sourceLabels,
   onResultAction,
@@ -1713,6 +1789,7 @@ function QueryResults({
   failedStatuses: readonly SearchProviderStatus[];
   providerSummary?: string | undefined;
   emptyAction?: { label: string; onClick: () => void } | undefined;
+  suppressEmptyState?: boolean;
   onOpenManga: (mangaId: MangaId) => void;
   sourceLabels: Readonly<Record<string, string>>;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -1739,6 +1816,8 @@ function QueryResults({
   }
   // The failure already shows above the filters; an empty state would contradict it.
   if (failedStatuses.length > 0) return null;
+  // The typed content-selection/filter no-match notice replaces a silent empty result.
+  if (suppressEmptyState) return null;
   return (
     <EmptyState type="no-results" {...(emptyAction === undefined ? {} : { action: emptyAction })} />
   );
@@ -1753,6 +1832,7 @@ function SearchResults({
   failedStatuses,
   providerSummary,
   emptyAction,
+  suppressEmptyState = false,
   onViewStateChange,
   onOpenManga,
   onBrowseProviders,
@@ -1767,6 +1847,7 @@ function SearchResults({
   failedStatuses: readonly SearchProviderStatus[];
   providerSummary?: string | undefined;
   emptyAction?: { label: string; onClick: () => void } | undefined;
+  suppressEmptyState?: boolean;
   onViewStateChange: (next: SearchViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
   onBrowseProviders: (() => void) | undefined;
@@ -1794,6 +1875,7 @@ function SearchResults({
       failedStatuses={failedStatuses}
       {...(providerSummary === undefined ? {} : { providerSummary })}
       {...(emptyAction === undefined ? {} : { emptyAction })}
+      suppressEmptyState={suppressEmptyState}
       onOpenManga={onOpenManga}
       sourceLabels={sourceLabels}
       {...(onResultAction === undefined ? {} : { onResultAction })}

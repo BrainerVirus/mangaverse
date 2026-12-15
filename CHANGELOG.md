@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- content language selection now previews a typed no-match with the source's available languages before provider settings save, provider install and onboarding continue; Search shows the same typed state for a saved selection or temporary language filter without writing preferences, provider query caches are scoped by effective selection and approval revision, pending library update checks re-resolve selection at run time, and downloads outside the selection stay available with their count shown in Storage
 - recipes can now chain up to three ordered requests in one operation: later requests can use typed fields from earlier responses, every step is grant-checked before fetch, all steps share the same request/byte/time budget, and paged chapter continuations bind the step and prior outputs (single-step recipes are unchanged)
 - recipes can now declare their own Latest and Popular sections, which appear on Discover only when the source actually provides them
 - recipes can now pick the first matching entry, sort results, take pieces of paths and text, and target page elements with richer selectors — all with strict size limits, and older recipes are unchanged

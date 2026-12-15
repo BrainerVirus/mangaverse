@@ -27,7 +27,14 @@ import {
   settingsQueryKeys,
 } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
-import { toLibraryEntryId, type DnsResolver, type MangaId, type MangaIdentity } from '@app/shared';
+import {
+  getDefaultAppSettings,
+  toLibraryEntryId,
+  type AppSettings,
+  type DnsResolver,
+  type MangaId,
+  type MangaIdentity,
+} from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
@@ -37,6 +44,8 @@ import {
   type SearchRouteSearch,
 } from '../lib/search-route-search.js';
 import { getLocalDb } from '../lib/local-db.js';
+import { searchSelectionScopesQueryOptions } from '../queries/provider-selection-query-options.js';
+import type { ProviderQueryScopeEntry } from '../lib/provider-query-scope.js';
 import {
   savedSearchesQueryOptions,
   searchPageQueryOptions,
@@ -97,6 +106,7 @@ function refinedProviderResults(
   providerId: string,
   term: string,
   explicitContent: boolean,
+  scopeKey: string,
 ): readonly MangaIdentity[] | undefined {
   if (term.length === 0) return undefined;
   let nearest: { readonly distance: number; readonly data: readonly MangaIdentity[] } | undefined;
@@ -104,8 +114,9 @@ function refinedProviderResults(
     queryKey: [...searchQueryKeys.all, 'provider', providerId],
   });
   for (const [key, data] of cached) {
-    const [, , , cachedTerm, cachedExplicit] = key;
+    const [, , , cachedTerm, cachedExplicit, cachedScope] = key;
     if (data === undefined || cachedExplicit !== explicitContent) continue;
+    if (cachedScope !== scopeKey) continue;
     if (typeof cachedTerm !== 'string' || cachedTerm.length === 0) continue;
     if (!term.startsWith(cachedTerm) && !cachedTerm.startsWith(term)) continue;
     const distance = Math.abs(cachedTerm.length - term.length);
@@ -127,6 +138,8 @@ function useProviderSearch({
   typedTerm,
   explicitContent,
   providerReady,
+  scopes,
+  searchLanguage,
 }: {
   readonly db: LocalDataHandle | null;
   readonly providers: readonly SearchProviderInfo[];
@@ -135,24 +148,33 @@ function useProviderSearch({
   readonly typedTerm: string;
   readonly explicitContent: boolean;
   readonly providerReady: boolean;
+  readonly scopes: ReadonlyMap<string, ProviderQueryScopeEntry>;
+  readonly searchLanguage: string | undefined;
 }) {
   const queries = useQueries({
-    queries: providers.map((provider) => ({
-      ...searchProviderQueryOptions(
-        db!,
-        provider.providerId,
-        deferredQuery,
-        explicitContent,
-        providerReady,
-      ),
-      placeholderData: () =>
-        refinedProviderResults(
-          queryClient,
+    queries: providers.map((provider) => {
+      const scope = scopes.get(provider.providerId);
+      const scopeKey = scope?.scopeKey ?? `pending:${provider.providerId}`;
+      return {
+        ...searchProviderQueryOptions(
+          db!,
           provider.providerId,
-          deferredQuery.trim(),
+          deferredQuery,
           explicitContent,
+          providerReady && scope !== undefined && !scope.noMatch,
+          scopeKey,
+          searchLanguage,
         ),
-    })),
+        placeholderData: () =>
+          refinedProviderResults(
+            queryClient,
+            provider.providerId,
+            deferredQuery.trim(),
+            explicitContent,
+            scopeKey,
+          ),
+      };
+    }),
   });
 
   const results: SearchProviderResult[] = providers.flatMap((provider, index) => {
@@ -391,6 +413,35 @@ function SearchRouteView({
   );
 }
 
+function appContentSelectionOf(
+  settings: { readonly contentLanguages?: AppSettings['contentLanguages'] } | undefined,
+): AppSettings['contentLanguages'] {
+  return settings?.contentLanguages ?? getDefaultAppSettings().contentLanguages;
+}
+
+function useSearchLanguageScopes(input: {
+  readonly db: LocalDataHandle | null;
+  readonly dbReady: boolean;
+  readonly providerEnabled: boolean;
+  readonly activeProviders: readonly SearchProviderInfo[];
+  readonly appContentSelection: AppSettings['contentLanguages'];
+  readonly searchLanguage: string | undefined;
+}): readonly ProviderQueryScopeEntry[] {
+  const query = useQuery({
+    ...searchSelectionScopesQueryOptions(
+      input.db!,
+      input.activeProviders.map((provider) => ({
+        providerId: provider.providerId,
+        label: provider.label,
+      })),
+      input.appContentSelection,
+      input.searchLanguage,
+    ),
+    enabled: input.dbReady && input.providerEnabled && input.activeProviders.length > 0,
+  });
+  return query.data ?? [];
+}
+
 function SearchRouteContent({ initialViewState }: { readonly initialViewState: SearchViewState }) {
   const navigate = useNavigate({ from: '/search' });
   const queryClient = useQueryClient();
@@ -417,6 +468,7 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   const explicitContent = appSettingsQuery.data?.settings.explicitContent ?? false;
   // Default to surfacing failures until the stored preference loads.
   const showProviderErrors = appSettingsQuery.data?.settings.showProviderErrors ?? true;
+  const appContentSelection = appContentSelectionOf(appSettingsQuery.data?.settings);
   // The input stays immediate. Local reads and provider calls follow the
   // deferred value, so a fast typist issues one query per pause instead of one
   // per keystroke.
@@ -437,6 +489,16 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   );
   const deferredViewState = { ...effectiveViewState, query: deferredQuery };
   const activeProviders = selectActiveProviders(providers, activeProviderId);
+  const searchLanguage = deferredViewState.filters?.language;
+  const languageScopes = useSearchLanguageScopes({
+    db,
+    dbReady,
+    providerEnabled,
+    activeProviders,
+    appContentSelection,
+    searchLanguage,
+  });
+  const scopesByProvider = new Map(languageScopes.map((scope) => [scope.providerId, scope]));
 
   const localQuery = useQuery({
     ...searchPageQueryOptions(db!, deferredViewState, explicitContent),
@@ -455,6 +517,8 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     typedTerm: viewState.query.trim(),
     explicitContent,
     providerReady,
+    scopes: scopesByProvider,
+    searchLanguage,
   });
 
   // A typed session outcome turns the refusal into one sign-in prompt; a read in
@@ -550,6 +614,13 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       savedSearches={savedSearches}
       showProviderErrors={showProviderErrors}
       explicitContent={explicitContent}
+      languageScopes={languageScopes.map((scope) => ({
+        providerId: scope.providerId,
+        label: scope.label,
+        available: scope.available,
+        noMatch: scope.noMatch,
+        source: scope.resolution.source,
+      }))}
       sessionPrompt={sessionPrompt}
       sessionPending={account.pending}
       libraryMangaIds={libraryMangaIdsQuery.data}

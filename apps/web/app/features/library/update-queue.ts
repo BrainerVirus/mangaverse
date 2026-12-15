@@ -321,9 +321,33 @@ export async function runLibraryUpdateQueue(
       setItem(job.entryId, { status: 'cancelled' });
       return;
     }
+    // A pending job re-resolves availability and content selection at run time,
+    // so a selection change after the queue was built never fetches under the
+    // old choice (proposal §5: pending refresh jobs follow a content change).
+    const resolvedNow = await options.resolveProvider(job.providerId).then(
+      (resolution) => ({ ok: true as const, resolution }),
+      (caught: unknown) => ({ ok: false as const, caught }),
+    );
+    if (!resolvedNow.ok) {
+      setItem(job.entryId, {
+        status: 'skipped',
+        providerId: job.providerId,
+        reason: errorMessage(resolvedNow.caught, 'Provider request failed.'),
+      });
+      return;
+    }
+    if (resolvedNow.resolution.status === 'unavailable') {
+      setItem(job.entryId, {
+        status: 'skipped',
+        providerId: job.providerId,
+        reason: resolvedNow.resolution.reason,
+      });
+      return;
+    }
+    const provider = resolvedNow.resolution.provider;
     setItem(job.entryId, { status: 'running', providerId: job.providerId });
 
-    const delay = scheduledDelay(lastCallAt, job.providerId, job.provider.requestIntervalMs ?? 0);
+    const delay = scheduledDelay(lastCallAt, job.providerId, provider.requestIntervalMs ?? 0);
     await sleep(delay, signal);
     if (signal.aborted) {
       setItem(job.entryId, { status: 'cancelled' });
@@ -331,7 +355,7 @@ export async function runLibraryUpdateQueue(
     }
 
     try {
-      const chapters = await job.provider.listChapters(job.providerMangaId, { signal });
+      const chapters = await provider.listChapters(job.providerMangaId, { signal });
       const entry = entries.find((candidate) => candidate.id === job.entryId);
       if (entry === undefined) {
         setItem(job.entryId, { status: 'cancelled' });

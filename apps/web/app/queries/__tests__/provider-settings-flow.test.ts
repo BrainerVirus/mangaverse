@@ -133,6 +133,30 @@ describe('provider calls receive saved settings', () => {
     expect(contexts[0]?.contentSelectionResolution?.languages).toBeUndefined();
   });
 
+  it('Given a temporary search filter, When it matches declared languages, Then the search call uses it without changing saved settings', async () => {
+    const { provider, contexts } = providerWithSettingsCapture();
+    (provider.manifest as { languages?: readonly string[] }).languages = ['en', 'ja'];
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+    mocks.loadProviderSettings.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ko'] },
+    });
+
+    // The saved override is a no-match; without the overlay the provider is skipped.
+    await expect(fetchProviderSearchIdentities(db, 'fake', 'query')).resolves.toEqual([]);
+    expect(contexts).toHaveLength(0);
+
+    await fetchProviderSearchIdentities(db, 'fake', 'query', undefined, false, 'ja');
+
+    expect(contexts[0]?.contentSelection).toEqual({ kind: 'only', tags: ['ja'] });
+    expect(contexts[0]?.contentSelectionResolution).toMatchObject({
+      source: 'search',
+      noMatch: false,
+      languages: ['ja'],
+    });
+    // Saved settings are read, never rewritten by the overlay.
+    expect(mocks.loadProviderSettings).toHaveBeenLastCalledWith(db, 'fake');
+  });
+
   it('Given a typed no-match, When searching, Then the provider is not called', async () => {
     const { provider, contexts } = providerWithSettingsCapture();
     (provider.manifest as { languages?: readonly string[] }).languages = ['en'];

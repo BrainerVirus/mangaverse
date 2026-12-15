@@ -248,7 +248,7 @@ describe('chapter hydration helpers', () => {
 
   it('keeps the hydration key outside the library invalidations it triggers', async () => {
     const { mappingA } = await seedHarness();
-    expect(chapterHydrationQueryKey(MANGA_ID, mappingA)[0]).not.toBe('library');
+    expect(chapterHydrationQueryKey(MANGA_ID, mappingA, 'rev|app:all')[0]).not.toBe('library');
   });
 });
 
@@ -582,27 +582,34 @@ describe('related-title gates and keys', () => {
     expect(canLoadRelated(full, mapping, 'related', false)).toBe(false);
   });
 
-  it('related keys extend the detail key with kind and mapping id', () => {
-    expect(relatedQueryKey(MANGA_ID, 'recommendations', mapping)).toEqual([
+  it('related keys extend the detail key with kind, mapping id and selection scope', () => {
+    expect(relatedQueryKey(MANGA_ID, 'recommendations', mapping, 'rev|app:only:en')).toEqual([
       ...libraryQueryKeys.detail(MANGA_ID),
       'recommendations',
       mapping.id,
+      'rev|app:only:en',
     ]);
-    expect(relatedQueryKey(MANGA_ID, 'related', undefined)).toEqual([
+    expect(relatedQueryKey(MANGA_ID, 'related', undefined, 'rev|app:all')).toEqual([
       ...libraryQueryKeys.detail(MANGA_ID),
       'related',
       'none',
+      'rev|app:all',
     ]);
-    expect(chapterHydrationQueryKey(MANGA_ID, mapping)).toEqual([
+    expect(chapterHydrationQueryKey(MANGA_ID, mapping, 'rev|app:all')).toEqual([
       'manga-detail-chapters',
       MANGA_ID,
       mapping.id,
+      'rev|app:all',
     ]);
-    expect(chapterHydrationQueryKey(MANGA_ID, undefined)).toEqual([
+    expect(chapterHydrationQueryKey(MANGA_ID, undefined, 'rev|app:all')).toEqual([
       'manga-detail-chapters',
       MANGA_ID,
       'none',
+      'rev|app:all',
     ]);
+    expect(relatedQueryKey(MANGA_ID, 'related', mapping, 'other')).not.toEqual(
+      relatedQueryKey(MANGA_ID, 'related', mapping, 'rev|app:all'),
+    );
   });
 });
 

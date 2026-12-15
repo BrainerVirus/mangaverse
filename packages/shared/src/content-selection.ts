@@ -172,13 +172,18 @@ export interface ContentSelectionResolutionInput {
   readonly override?: ProviderContentSelection | undefined;
   /** Languages the provider/manifest declares; empty means "unknown, do not narrow". */
   readonly declaredLanguages?: readonly string[] | undefined;
+  /**
+   * A temporary explicit search language filter (proposal §5 precedence). It
+   * applies only to the search query being resolved and is never persisted.
+   */
+  readonly searchLanguage?: string | undefined;
 }
 
 export interface ContentSelectionResolution {
   /** The winning selection with `inherit` already collapsed. */
   readonly selection: ContentSelection;
   /** Where the winning value came from, for settings copy and diagnostics. */
-  readonly source: 'app' | 'provider';
+  readonly source: 'app' | 'provider' | 'search';
   /**
    * The effective filter: `undefined` means every language (`all`), an empty
    * list means the explicit choice has no overlap with the source.
@@ -219,20 +224,18 @@ function declaredLanguageMatches(declared: string, requested: string): boolean {
 export function resolveContentSelection(
   input: ContentSelectionResolutionInput,
 ): ContentSelectionResolution {
+  const searchChoice = onlyContentLanguages(
+    input.searchLanguage === undefined ? [] : [input.searchLanguage],
+  );
   const providerChoice =
     input.override !== undefined && input.override.kind !== 'inherit' ? input.override : undefined;
-  const selection = providerChoice ?? input.app;
+  const selection = searchChoice ?? providerChoice ?? input.app;
+  const source: ContentSelectionResolution['source'] =
+    searchChoice !== undefined ? 'search' : providerChoice !== undefined ? 'provider' : 'app';
   const available = normalizeContentLanguages(input.declaredLanguages ?? []);
   if (selection.kind === 'all') {
-    return {
-      selection,
-      source: providerChoice === undefined ? 'app' : 'provider',
-      languages: undefined,
-      noMatch: false,
-      available,
-    };
+    return { selection, source, languages: undefined, noMatch: false, available };
   }
-  const source = providerChoice === undefined ? 'app' : 'provider';
   if (available.length === 0) {
     return { selection, source, languages: selection.tags, noMatch: false, available };
   }
@@ -320,6 +323,28 @@ export function chapterLanguageAllowed(
 ): boolean {
   if (languages === undefined) return true;
   return languages.some((tag) => contentLanguageMatches(tag, chapterLanguage));
+}
+
+/** Canonical token for a content selection (order preserved). */
+export function contentSelectionKey(selection: ContentSelection): string {
+  return selection.kind === 'all' ? 'all' : `only:${selection.tags.join(',')}`;
+}
+
+/**
+ * Stable key for the winning effective selection: where it came from and the
+ * canonical effective tags. Query keys include it so changing content
+ * languages, a provider override or the temporary search filter cannot serve a
+ * cached answer computed under another selection.
+ */
+export function contentSelectionResolutionKey(
+  resolution: ContentSelectionResolution | undefined,
+): string {
+  if (resolution === undefined) return 'unresolved';
+  if (resolution.selection.kind === 'all') return `${resolution.source}:all`;
+  if (resolution.noMatch) {
+    return `${resolution.source}:nomatch:${resolution.selection.tags.join(',')}`;
+  }
+  return `${resolution.source}:only:${(resolution.languages ?? resolution.selection.tags).join(',')}`;
 }
 
 /** Structural equality for a selection or override (order included). */

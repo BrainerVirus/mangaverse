@@ -4,6 +4,7 @@ import {
   chapterLanguageAllowed,
   contentSelectionLanguages,
   contentSelectionNoMatchError,
+  contentSelectionResolutionKey,
   contentSelectionsEqual,
   isContentSelectionNoMatch,
   legacyContentSelection,
@@ -198,6 +199,58 @@ describe('content selection resolution', () => {
       languages: [],
       available: ['zh', 'zh-HK', 'zh-TW'],
     });
+  });
+
+  it('lets a temporary search filter win for that query only, without changing saved precedence', () => {
+    const base = {
+      app: { kind: 'only', tags: ['en'] } as const,
+      override: { kind: 'only', tags: ['fr'] } as const,
+      declaredLanguages: ['en', 'fr', 'ja'],
+    };
+    expect(resolveContentSelection({ ...base, searchLanguage: 'ja' })).toMatchObject({
+      source: 'search',
+      selection: { kind: 'only', tags: ['ja'] },
+      languages: ['ja'],
+      noMatch: false,
+    });
+    // Without the temporary filter the provider override still wins.
+    expect(resolveContentSelection(base)).toMatchObject({
+      source: 'provider',
+      selection: { kind: 'only', tags: ['fr'] },
+    });
+    expect(resolveContentSelection({ ...base, searchLanguage: 'ko' })).toMatchObject({
+      source: 'search',
+      languages: [],
+      noMatch: true,
+      available: ['en', 'fr', 'ja'],
+    });
+  });
+
+  it('keys query scopes by source and effective canonical tags', () => {
+    expect(contentSelectionResolutionKey(undefined)).toBe('unresolved');
+    expect(
+      contentSelectionResolutionKey(
+        resolveContentSelection({ app: { kind: 'all' }, declaredLanguages: ['en'] }),
+      ),
+    ).toBe('app:all');
+    expect(
+      contentSelectionResolutionKey(
+        resolveContentSelection({
+          app: { kind: 'only', tags: ['ja', 'fr', 'en'] },
+          declaredLanguages: ['en', 'ja'],
+        }),
+      ),
+    ).toBe('app:only:ja,en');
+    expect(
+      contentSelectionResolutionKey(
+        resolveContentSelection({ app: { kind: 'only', tags: ['ko'] }, declaredLanguages: ['en'] }),
+      ),
+    ).toBe('app:nomatch:ko');
+    expect(
+      contentSelectionResolutionKey(
+        resolveContentSelection({ app: { kind: 'all' }, searchLanguage: 'ja' }),
+      ),
+    ).toBe('search:only:ja');
   });
 
   it('never treats und as English or as all', () => {

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { getDefaultAppSettings, getDefaultReaderSettings } from '@app/shared';
 import type { AppSettings, ReaderSettings, ThemeSettings } from '@app/shared';
 import { getDefaultThemeSettings } from '@/features/theme';
+import { useState } from 'react';
 
 import { OnboardingPage } from './OnboardingPage.js';
 import { getDefaultOnboardingState } from '../onboarding-state.js';
@@ -293,6 +294,46 @@ describe('OnboardingPage', () => {
       expect(onAppSettingsChange).toHaveBeenCalledWith(
         expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'es'] } }),
       );
+    });
+
+    it('shows an inline typed no-match preview for an installed source and keeps the field focused', async () => {
+      const user = userEvent.setup();
+      function StatefulPreferences() {
+        const [settings, setSettings] = useState<AppSettings>({
+          ...getDefaultAppSettings(),
+          contentLanguages: { kind: 'only', tags: ['en'] },
+        });
+        return (
+          <OnboardingPage
+            {...baseProps}
+            state={{ ...getDefaultOnboardingState(), currentStep: 'preferences' }}
+            appSettings={settings}
+            installedSources={[{ id: 'mangadex', name: 'MangaDex', languages: ['ja'] }]}
+            onAppSettingsChange={setSettings}
+          />
+        );
+      }
+      render(<StatefulPreferences />);
+      const editor = screen.getByRole('textbox', { name: 'Preferred content languages' });
+      expect(await screen.findByTestId('onboarding-content-no-match')).toHaveTextContent(
+        'MangaDex offers: ja.',
+      );
+
+      await user.click(editor);
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      const selection = document.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      fireEvent(document, new Event('selectionchange'));
+      await user.keyboard('ko{Enter}');
+
+      expect(screen.getByTestId('onboarding-content-no-match')).toBeInTheDocument();
+      expect(screen.getByTestId('onboarding-content-no-match')).toHaveTextContent(
+        'You can continue setup.',
+      );
+      expect(editor).toHaveFocus();
     });
 
     it('starts on all languages and writes only en when Selected languages is chosen', async () => {

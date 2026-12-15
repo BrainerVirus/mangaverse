@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db';
-import type { ProviderCapabilityMap } from '@app/shared';
+import { providerApprovalRevision, type ProviderCapabilityMap } from '@app/shared';
 
 export interface ProviderUiInfo {
   readonly id: string;
@@ -8,6 +8,8 @@ export interface ProviderUiInfo {
   readonly capabilities: ProviderCapabilityMap;
   /** The source's declared content languages, for selection resolution. */
   readonly languages: readonly string[];
+  /** Version + reviewed checksum + web approval, for provider query-key scopes. */
+  readonly approvalRevision?: string | undefined;
 }
 
 /**
@@ -24,6 +26,7 @@ export async function fetchProviderUiInfo(db: AppDrizzleDb): Promise<ProviderUiI
       enabled: provider.enabled,
       capabilities: provider.manifest.capabilities,
       languages: provider.manifest.languages ?? [],
+      approvalRevision: providerApprovalRevision(provider.manifest),
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
 }

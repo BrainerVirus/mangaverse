@@ -668,3 +668,70 @@ msgstr "Selected languages"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeAll"
 msgstr "All languages"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:47
+msgid "contentNoMatch.title"
+msgstr "No content matches your language selection"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:46
+msgid "contentNoMatch.filterTitle"
+msgstr "No results match the language filter"
+
+#. js-lingui-explicit-id
+#. placeholder {0: source.label}
+#: app/components/ContentSelectionNoMatchAlert.tsx:98
+msgid "contentNoMatch.labelOffers"
+msgstr "{0} offers: {languages}."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:94
+msgid "contentNoMatch.offers"
+msgstr "This source offers: {languages}."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:53
+msgid "contentNoMatch.providerSave"
+msgstr "Your other settings can still be saved. Requests for this source are skipped until one of its languages is selected."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:58
+msgid "contentNoMatch.installWarn"
+msgstr "You can still install this source. Change the app content languages or set a provider override to use it."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:63
+msgid "contentNoMatch.onboardingWarn"
+msgstr "You can continue setup. Change the content languages later or set a provider override."
+
+#. js-lingui-explicit-id
+#. placeholder {0: temporaryFilter ?? ''}
+#: app/components/ContentSelectionNoMatchAlert.tsx:68
+msgid "contentNoMatch.filterDescription"
+msgstr "The temporary filter {0} applies only to this search and never changes saved content languages."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:72
+msgid "contentNoMatch.searchSelection"
+msgstr "This search skips sources whose declared languages do not match your content languages. Change the content languages in settings to include one of their languages."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:116
+msgid "contentNoMatch.useAvailable"
+msgstr "Use available languages"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:111
+msgid "contentNoMatch.clearFilter"
+msgstr "Clear language filter"
+
+#. js-lingui-explicit-id
+#: app/components/DownloadSelectionNotice.tsx:24
+msgid "downloads.outsideSelectionTitle"
+msgstr "Downloads outside your content languages"
+
+#. js-lingui-explicit-id
+#: app/components/DownloadSelectionNotice.tsx:30
+msgid "downloads.outsideSelection"
+msgstr "{count, plural, one {# stored download is outside your current content languages and remains available for offline reading.} other {# stored downloads are outside your current content languages and remain available for offline reading.}}"

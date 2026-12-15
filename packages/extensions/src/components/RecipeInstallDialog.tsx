@@ -27,6 +27,8 @@ export interface RecipeInstallDialogProps {
   ready?: boolean;
   isLoading: boolean;
   errorMessage: string | null;
+  /** Typed content-selection no-match warning rendered with the review. */
+  contentNoMatchNotice?: ReactNode;
   onReviewText: (text: string) => void;
   onReviewUrl: (url: string) => void;
   onReviewFile: (file: File) => void;
@@ -245,6 +247,7 @@ export function RecipeInstallDialog({
   ready = true,
   isLoading,
   errorMessage,
+  contentNoMatchNotice,
   onReviewText,
   onReviewUrl,
   onReviewFile,
@@ -289,6 +292,7 @@ export function RecipeInstallDialog({
               <>
                 <ReviewPanel review={review} />
                 <DiffPanel review={review} />
+                {contentNoMatchNotice}
               </>
             )}
           </div>

@@ -13,6 +13,8 @@ export interface StorageDownloadItem {
   readonly title: string;
   readonly chapterIndex?: number;
   readonly mangaTitle?: string;
+  /** True when the current content languages exclude this download; it stays stored. */
+  readonly outsideSelection: boolean;
 }
 
 export interface StorageSummary {
@@ -34,6 +36,8 @@ export interface StorageSummary {
     /** Pages held for downloads; the same bytes as their cache rows. */
     readonly pageCount: number;
     readonly bytes: number;
+    /** Stored downloads outside the current content languages; never removed or hidden. */
+    readonly excludedBySelectionCount: number;
     readonly items: readonly StorageDownloadItem[];
   };
   readonly searchHistoryCount: number;

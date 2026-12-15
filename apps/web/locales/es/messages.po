@@ -583,3 +583,70 @@ msgstr "Idiomas seleccionados"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeAll"
 msgstr "Todos los idiomas"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:47
+msgid "contentNoMatch.title"
+msgstr "Ningún contenido coincide con tu selección de idiomas"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:46
+msgid "contentNoMatch.filterTitle"
+msgstr "Ningún resultado coincide con el filtro de idioma"
+
+#. js-lingui-explicit-id
+#. placeholder {0: source.label}
+#: app/components/ContentSelectionNoMatchAlert.tsx:98
+msgid "contentNoMatch.labelOffers"
+msgstr "{0} ofrece: {languages}."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:94
+msgid "contentNoMatch.offers"
+msgstr "Esta fuente ofrece: {languages}."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:53
+msgid "contentNoMatch.providerSave"
+msgstr "Tus otros ajustes se pueden guardar igualmente. Las solicitudes de esta fuente se omiten hasta que se seleccione uno de sus idiomas."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:58
+msgid "contentNoMatch.installWarn"
+msgstr "Puedes instalar esta fuente igualmente. Cambia los idiomas de contenido de la aplicación o define una anulación para el proveedor para usarla."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:63
+msgid "contentNoMatch.onboardingWarn"
+msgstr "Puedes continuar con la configuración. Cambia los idiomas de contenido más tarde o define una anulación para el proveedor."
+
+#. js-lingui-explicit-id
+#. placeholder {0: temporaryFilter ?? ''}
+#: app/components/ContentSelectionNoMatchAlert.tsx:68
+msgid "contentNoMatch.filterDescription"
+msgstr "El filtro temporal {0} solo se aplica a esta búsqueda y nunca cambia los idiomas de contenido guardados."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:72
+msgid "contentNoMatch.searchSelection"
+msgstr "Esta búsqueda omite las fuentes cuyos idiomas declarados no coinciden con tus idiomas de contenido. Cambia los idiomas de contenido en ajustes para incluir uno de sus idiomas."
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:116
+msgid "contentNoMatch.useAvailable"
+msgstr "Usar idiomas disponibles"
+
+#. js-lingui-explicit-id
+#: app/components/ContentSelectionNoMatchAlert.tsx:111
+msgid "contentNoMatch.clearFilter"
+msgstr "Quitar filtro de idioma"
+
+#. js-lingui-explicit-id
+#: app/components/DownloadSelectionNotice.tsx:24
+msgid "downloads.outsideSelectionTitle"
+msgstr "Descargas fuera de tus idiomas de contenido"
+
+#. js-lingui-explicit-id
+#: app/components/DownloadSelectionNotice.tsx:30
+msgid "downloads.outsideSelection"
+msgstr "{count, plural, one {# descarga almacenada está fuera de tus idiomas de contenido actuales y sigue disponible para lectura sin conexión.} other {# descargas almacenadas están fuera de tus idiomas de contenido actuales y siguen disponibles para lectura sin conexión.}}"

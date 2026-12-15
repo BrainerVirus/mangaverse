@@ -76,13 +76,24 @@ export function searchProviderQueryOptions(
   query: string,
   explicitContent = false,
   enabled = true,
+  scopeKey = 'unresolved',
+  searchLanguage?: string,
 ) {
   const trimmed = query.trim();
 
   return queryOptions({
-    queryKey: searchQueryKeys.provider(providerId, trimmed, explicitContent),
+    queryKey: searchQueryKeys.provider(providerId, trimmed, explicitContent, scopeKey),
     queryFn: ({ signal }) =>
-      fetchProviderSearchIdentities(db, providerId, trimmed, signal, explicitContent),
+      searchLanguage === undefined
+        ? fetchProviderSearchIdentities(db, providerId, trimmed, signal, explicitContent)
+        : fetchProviderSearchIdentities(
+            db,
+            providerId,
+            trimmed,
+            signal,
+            explicitContent,
+            searchLanguage,
+          ),
     staleTime: QUERY_STALE_TIMES.search,
     gcTime: QUERY_GC_TIMES.search,
     // A local-database change must not rerun the fan-out; only Retry or a new query does.

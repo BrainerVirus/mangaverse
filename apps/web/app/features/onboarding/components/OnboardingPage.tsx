@@ -22,11 +22,13 @@ import {
 } from '@app/design-system';
 import {
   normalizeLanguageTag,
+  resolveContentSelection,
   type AppSettings,
   type ContentSelection,
   type ReaderSettings,
   type ThemeSettings,
 } from '@app/shared';
+import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import {
   getThemePreset,
@@ -44,6 +46,12 @@ interface OnboardingPageProps {
   readonly themeSettings: ThemeSettings | undefined;
   readonly appSettings: AppSettings | undefined;
   readonly readerSettings: ReaderSettings | undefined;
+  /** Installed sources whose declared languages preview the app choice inline. */
+  readonly installedSources?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly languages: readonly string[];
+  }[];
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly isSaving?: boolean;
@@ -346,13 +354,28 @@ function ReadingStep({
 function PreferencesStep({
   settings,
   disabled,
+  installedSources,
   onChange,
 }: {
   settings: AppSettings;
   disabled?: boolean;
+  installedSources:
+    | readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly languages: readonly string[];
+      }[]
+    | undefined;
   onChange: (next: AppSettings) => void;
 }) {
   const { t } = useLingui();
+  const noMatchSources = (installedSources ?? []).flatMap((source) => {
+    const resolution = resolveContentSelection({
+      app: settings.contentLanguages,
+      declaredLanguages: source.languages,
+    });
+    return resolution.noMatch ? [{ label: source.name, available: resolution.available }] : [];
+  });
 
   return (
     <>
@@ -396,6 +419,13 @@ function PreferencesStep({
               message: `Language codes separated by commas, for example en, ja, es.`,
             })}
           </p>
+          {noMatchSources.length > 0 ? (
+            <ContentSelectionNoMatchAlert
+              testId="onboarding-content-no-match"
+              context="onboarding"
+              sources={noMatchSources}
+            />
+          ) : null}
         </div>
       </section>
 
@@ -632,6 +662,7 @@ function LocalizedOnboardingPage({
   themeSettings,
   appSettings,
   readerSettings,
+  installedSources,
   isLoading,
   isError,
   isSaving = false,
@@ -796,6 +827,7 @@ function LocalizedOnboardingPage({
         <PreferencesStep
           settings={appSettings}
           disabled={isSaving}
+          installedSources={installedSources}
           onChange={onAppSettingsChange}
         />
       ) : null}

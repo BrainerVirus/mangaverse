@@ -809,9 +809,10 @@ describe('/search route', () => {
     );
     await vi.waitFor(() =>
       expect(
-        queryClient
-          .getQueryCache()
-          .find({ queryKey: searchQueryKeys.provider('prov-a', 'berserk', true), exact: true }),
+        queryClient.getQueryCache().find({
+          queryKey: searchQueryKeys.provider('prov-a', 'berserk', true, 'missing|app:all'),
+          exact: true,
+        }),
       ).toBeDefined(),
     );
     expect(
@@ -821,10 +822,9 @@ describe('/search route', () => {
     ).toBeDefined();
   });
 
-  it('Given local results, When filters change, Then the local read receives them without another provider call', async () => {
+  it('Given local results, When the temporary language filter changes, Then the local read and provider query follow it without touching saved settings', async () => {
     await act(async () => setQuery('berserk'));
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
-    const providerCalls = mocks.fetchProviderSearchIdentities.mock.calls.length;
 
     await act(async () => commitLanguage('English'));
 
@@ -838,7 +838,17 @@ describe('/search route', () => {
         false,
       ),
     );
-    expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalledTimes(providerCalls);
+    // The temporary filter is a query overlay with its own provider scope key.
+    await vi.waitFor(() =>
+      expect(
+        mocks.fetchProviderSearchIdentities.mock.calls.some(
+          (call) => call[1] === 'fixture' && (call as unknown[])[5] === 'en',
+        ),
+      ).toBe(true),
+    );
+    expect(JSON.stringify(queryClient.getQueryData(settingsQueryKeys.app()))).not.toContain(
+      '"language":"en"',
+    );
   });
 
   it('Given saved searches, When one is applied or deleted, Then the view and the saved row follow', async () => {
