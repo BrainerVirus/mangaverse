@@ -14,6 +14,7 @@ import {
   DISPLAY_DOWNSCALE_QUERY,
   type AppError,
   type ChapterId,
+  type ImageDecodeCapabilities,
   type MangaId,
   type ProviderId,
 } from '@app/shared';
@@ -29,40 +30,32 @@ import {
 import { isBlobWriteInFlight, withBlobWrite } from './blob-writes.js';
 import { deleteBlobKeys } from './blob-deletes.js';
 import { downscaleForDisplay } from './display-downscale.js';
+import {
+  gateCachedImageBytes,
+  gateCachedImageMetadata,
+  imageCacheFailureFromError,
+  imageDecodeCapabilities,
+  type PageCacheFailure,
+  type PageCacheFailureCode,
+} from './image-codec.js';
 
-/** Why one page could not be stored: a full disk is distinct from a network failure. */
-export type PageCacheFailureCode = 'storage-full' | 'storage' | 'network' | 'unknown';
-
-export interface PageCacheFailure {
-  readonly code: PageCacheFailureCode;
-  readonly message: string;
-}
+export type { PageCacheFailure, PageCacheFailureCode };
 
 export type PrefetchPageOutcome =
   | { readonly status: 'cached'; readonly byteSize: number }
   | { readonly status: 'fetched'; readonly byteSize: number }
   | { readonly status: 'failed'; readonly failure: PageCacheFailure };
 
+export type PageCacheLookupOutcome =
+  | { readonly kind: 'resolved'; readonly result: PageCacheStoreResult }
+  | { readonly kind: 'miss' }
+  | { readonly kind: 'failed'; readonly failure: PageCacheFailure };
+
 function failureFromError(
   error: AppError | undefined,
-  fallback: PageCacheFailureCode,
+  fallback: 'network' | 'storage',
 ): PageCacheFailure {
-  if (error === undefined) {
-    return {
-      code: fallback,
-      message:
-        fallback === 'network'
-          ? 'The page could not be downloaded.'
-          : 'The page could not be stored.',
-    };
-  }
-  if (error.code === 'platform.storage-full' || error.code === 'storage-full') {
-    return { code: 'storage-full', message: error.message };
-  }
-  if (error.code.startsWith('platform.') || error.code.startsWith('blob.')) {
-    return { code: 'storage', message: error.message };
-  }
-  return { code: fallback, message: error.message };
+  return imageCacheFailureFromError(error, fallback);
 }
 
 export interface PageCacheLookupInput {
@@ -78,6 +71,8 @@ export interface PageCacheLookupInput {
    * from a smaller copy. The stored blob is never rewritten; absent shows the original.
    */
   readonly maxDisplayEdge?: number | undefined;
+  /** Explicit runtime decode profile (tests/host); production probes once. */
+  readonly imageCapabilities?: ImageDecodeCapabilities | undefined;
 }
 
 export interface PageCacheStoreResult {
@@ -273,9 +268,9 @@ async function fetchPageBytes(input: PageCacheLookupInput): Promise<RemotePageRe
   }
 }
 
-export async function getCachedPageObjectUrl(
+export async function getCachedPageObjectUrlOutcome(
   input: PageCacheLookupInput,
-): Promise<PageCacheStoreResult | undefined> {
+): Promise<PageCacheLookupOutcome> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const chapterId = String(input.chapterId);
@@ -283,43 +278,71 @@ export async function getCachedPageObjectUrl(
   const entry = await getCacheEntryById(input.db, entryId);
 
   if (entry?.blobKey === undefined) {
-    return undefined;
+    return { kind: 'miss' };
+  }
+
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const metadataFailure = gateCachedImageMetadata(entry.mimeType, capabilities);
+  if (metadataFailure !== undefined) {
+    return { kind: 'failed', failure: metadataFailure };
   }
 
   const storedUrl = await resolveStoredPageUrl(input.adapter, entry.blobKey);
   if (storedUrl === undefined) {
-    return undefined;
+    return { kind: 'miss' };
   }
   if (storedUrl !== null) {
     await touchCacheEntry(input.db, entry.id);
     return {
-      objectUrl: withDisplayCap(storedUrl, input.maxDisplayEdge),
-      fromCache: true,
-      byteSize: entry.byteSize,
+      kind: 'resolved',
+      result: {
+        objectUrl: withDisplayCap(storedUrl, input.maxDisplayEdge),
+        fromCache: true,
+        byteSize: entry.byteSize,
+      },
     };
   }
 
   const blobResult = await input.adapter.blobStorage.get(entry.blobKey);
   if (!blobResult.ok || blobResult.value === undefined) {
-    return undefined;
+    return { kind: 'miss' };
+  }
+
+  const gated = gateCachedImageBytes(
+    blobResult.value.data,
+    blobResult.value.mimeType,
+    capabilities,
+  );
+  if (!gated.ok) {
+    return { kind: 'failed', failure: gated.failure };
   }
 
   const objectUrl = await createObjectUrlFromBlob(
     input.adapter,
     blobResult.value.data,
-    blobResult.value.mimeType,
+    gated.mimeType,
     input.maxDisplayEdge,
   );
   if (objectUrl === undefined) {
-    return undefined;
+    return { kind: 'miss' };
   }
 
   await touchCacheEntry(input.db, entry.id);
-  return { objectUrl, fromCache: true, byteSize: blobResult.value.data.byteLength };
+  return {
+    kind: 'resolved',
+    result: { objectUrl, fromCache: true, byteSize: blobResult.value.data.byteLength },
+  };
+}
+
+export async function getCachedPageObjectUrl(
+  input: PageCacheLookupInput,
+): Promise<PageCacheStoreResult | undefined> {
+  const outcome = await getCachedPageObjectUrlOutcome(input);
+  return outcome.kind === 'resolved' ? outcome.result : undefined;
 }
 
 type PageStoreWrite =
-  | { readonly kind: 'stored'; readonly byteSize: number }
+  | { readonly kind: 'stored'; readonly byteSize: number; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: PageCacheFailure };
 
 async function storePageBlob(
@@ -334,9 +357,15 @@ async function storePageBlob(
   const chapterId = String(input.chapterId);
   const blobKey = buildPageBlobKey(providerId, mangaId, chapterId, input.pageIndex);
   const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
+  if (!gated.ok) {
+    return { kind: 'failed', failure: gated.failure };
+  }
+  const mimeType = gated.mimeType;
 
   const stored = await withBlobWrite(blobKey, async (): Promise<PageStoreWrite> => {
-    const putResult = await input.adapter.blobStorage.put(blobKey, input.data, input.mimeType);
+    const putResult = await input.adapter.blobStorage.put(blobKey, input.data, mimeType);
     if (!putResult.ok) {
       return { kind: 'failed', failure: failureFromError(putResult.error, 'storage') };
     }
@@ -348,7 +377,7 @@ async function storePageBlob(
       chapterId,
       cacheKind: PAGE_CACHE_KIND,
       sourceUrl: input.remoteUrl,
-      mimeType: input.mimeType,
+      mimeType,
       byteSize: input.data.byteLength,
       blobKey,
       metadata: {
@@ -356,7 +385,7 @@ async function storePageBlob(
         retention: input.retention ?? 'normal',
       },
     });
-    return { kind: 'stored', byteSize: input.data.byteLength };
+    return { kind: 'stored', byteSize: input.data.byteLength, mimeType };
   });
   return stored;
 }
@@ -390,7 +419,7 @@ export async function storePageInCache(
   const objectUrl = await createObjectUrlFromBlob(
     input.adapter,
     input.data,
-    input.mimeType,
+    write.mimeType,
     input.maxDisplayEdge,
   );
   if (objectUrl === undefined) {
@@ -417,8 +446,15 @@ async function prefetchPageToCache(
   const mangaId = String(input.mangaId);
   const chapterId = String(input.chapterId);
   const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
-  const entry = await getCacheEntryById(input.db, entryId);
+  const [entry, capabilities] = await Promise.all([
+    getCacheEntryById(input.db, entryId),
+    imageDecodeCapabilities(input.imageCapabilities),
+  ]);
   if (entry?.blobKey !== undefined) {
+    const metadataFailure = gateCachedImageMetadata(entry.mimeType, capabilities);
+    if (metadataFailure !== undefined) {
+      return { status: 'failed', failure: metadataFailure };
+    }
     const blobPresent =
       input.verifyCached !== true || (await cachedBlobExists(input.adapter, entry.blobKey));
     if (blobPresent) return { status: 'cached', byteSize: entry.byteSize };
@@ -454,37 +490,102 @@ async function prefetchPageToCache(
     : { status: 'fetched', byteSize: write.byteSize };
 }
 
-export async function resolvePageObjectUrl(
+export async function resolvePageObjectUrlOutcome(
   input: PageCacheLookupInput & {
     readonly retention?: CacheRetention;
     readonly refresh?: boolean;
   },
-): Promise<PageCacheStoreResult | undefined> {
-  const cached = input.refresh ? undefined : await getCachedPageObjectUrl(input);
-  if (cached !== undefined) {
-    return cached;
+): Promise<PageCacheLookupOutcome> {
+  if (input.refresh !== true) {
+    const cached = await getCachedPageObjectUrlOutcome(input);
+    if (cached.kind !== 'miss') {
+      return cached;
+    }
   }
 
   // Desktop: main stores the page and returns only its URL and size. No bytes
   // reach this process, and a failure is final rather than a byte fallback.
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
     const stored = await storeRemotePageInMain(input);
-    return stored.kind === 'stored'
-      ? {
+    if (stored.kind === 'stored') {
+      return {
+        kind: 'resolved',
+        result: {
           objectUrl: withDisplayCap(stored.objectUrl, input.maxDisplayEdge),
           fromCache: false,
           byteSize: stored.byteSize,
-        }
-      : undefined;
+        },
+      };
+    }
+    return {
+      kind: 'failed',
+      failure:
+        stored.kind === 'failed'
+          ? stored.failure
+          : { code: 'storage', message: 'The page store is unavailable.' },
+    };
   }
 
   const remote = await fetchPageBytes(input);
   if (remote.kind === 'failed') {
-    return undefined;
+    return { kind: 'failed', failure: remote.failure };
   }
 
-  const stored = await storePageInCache({ ...input, data: remote.data, mimeType: remote.mimeType });
-  return stored;
+  const write = await storePageBlob({ ...input, data: remote.data, mimeType: remote.mimeType });
+  if (write.kind === 'failed') {
+    return { kind: 'failed', failure: write.failure };
+  }
+
+  const blobKey = buildPageBlobKey(
+    String(input.providerId),
+    String(input.mangaId),
+    String(input.chapterId),
+    input.pageIndex,
+  );
+  const storedUrl = await resolveStoredPageUrl(input.adapter, blobKey);
+  if (storedUrl !== null) {
+    if (storedUrl === undefined) {
+      return {
+        kind: 'failed',
+        failure: { code: 'storage', message: 'The page could not be stored.' },
+      };
+    }
+    return {
+      kind: 'resolved',
+      result: {
+        objectUrl: withDisplayCap(storedUrl, input.maxDisplayEdge),
+        fromCache: false,
+        byteSize: write.byteSize,
+      },
+    };
+  }
+
+  const objectUrl = await createObjectUrlFromBlob(
+    input.adapter,
+    remote.data,
+    write.mimeType,
+    input.maxDisplayEdge,
+  );
+  if (objectUrl === undefined) {
+    return {
+      kind: 'failed',
+      failure: { code: 'storage', message: 'The page could not be stored.' },
+    };
+  }
+  return {
+    kind: 'resolved',
+    result: { objectUrl, fromCache: false, byteSize: write.byteSize },
+  };
+}
+
+export async function resolvePageObjectUrl(
+  input: PageCacheLookupInput & {
+    readonly retention?: CacheRetention;
+    readonly refresh?: boolean;
+  },
+): Promise<PageCacheStoreResult | undefined> {
+  const outcome = await resolvePageObjectUrlOutcome(input);
+  return outcome.kind === 'resolved' ? outcome.result : undefined;
 }
 
 /** Returns a local URL (object URL, or `page://` on desktop) for a page, or undefined while loading / on cache miss. Never returns remote URLs. */

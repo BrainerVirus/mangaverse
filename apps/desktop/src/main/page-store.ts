@@ -3,8 +3,19 @@ import { constants, createReadStream } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { isPageStoreKey, MAX_PAGE_STORE_BYTES } from '@app/platform';
-import { clampDisplayMaxEdge, DISPLAY_DOWNSCALE_QUERY } from '@app/shared';
+import {
+  DESKTOP_IMAGE_DECODE_CAPABILITIES,
+  isPageStoreKey,
+  MAX_PAGE_STORE_BYTES,
+} from '@app/platform';
+import {
+  clampDisplayMaxEdge,
+  DISPLAY_DOWNSCALE_QUERY,
+  gateImageBytes,
+  ImageGateError,
+  type ImageDecodeCapabilities,
+  type ImageGateResult,
+} from '@app/shared';
 import { z } from 'zod';
 
 import { createDisplayCopyCache, type DisplayCopy, type DisplayCopyCache } from './page-display.js';
@@ -23,7 +34,7 @@ export const PAGE_SCHEME_PRIVILEGES = {
   privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
 } as const;
 
-/** Only image types are stored or served; anything else would let a page become a document. */
+/** Only decodable image types are stored or served; anything else would let a page become a document. */
 const PAGE_MIME_TYPES: ReadonlySet<string> = new Set([
   'image/jpeg',
   'image/png',
@@ -45,26 +56,27 @@ export function pageUrlForId(id: string): string {
   return `${PAGE_SCHEME}://${PAGE_HOST}/${id}`;
 }
 
-function sniffImageType(bytes: Uint8Array): string | undefined {
-  const startsWith = (offset: number, ...values: number[]) =>
-    values.every((value, index) => bytes[offset + index] === value);
-  if (startsWith(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
-  if (startsWith(0, 0x89, 0x50, 0x4e, 0x47)) return 'image/png';
-  if (startsWith(0, 0x47, 0x49, 0x46, 0x38)) return 'image/gif';
-  if (startsWith(0, 0x52, 0x49, 0x46, 0x46) && startsWith(8, 0x57, 0x45, 0x42, 0x50)) {
-    return 'image/webp';
-  }
-  if (startsWith(4, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66)) return 'image/avif';
-  return undefined;
+/**
+ * The desktop admission gate: bytes are sniffed (never trusted from the
+ * declared header), and the resolved format must be in the shipped Electron
+ * profile. The canonical sniffed MIME is what gets stored and served.
+ */
+export function pageImageGate(
+  declared: string,
+  bytes: Uint8Array,
+  capabilities: ImageDecodeCapabilities = DESKTOP_IMAGE_DECODE_CAPABILITIES,
+): ImageGateResult {
+  return gateImageBytes({ bytes, declaredMimeType: declared, capabilities });
 }
 
-/**
- * The declared type when it is an allowed image type, else the type the bytes carry. A
- * provider that labels a JPEG `application/octet-stream` still caches; a non-image never does.
- */
-export function pageMimeType(declared: string, bytes: Uint8Array): string | undefined {
-  const normalized = declared.split(';')[0]!.trim().toLowerCase();
-  return PAGE_MIME_TYPES.has(normalized) ? normalized : sniffImageType(bytes);
+/** The canonical stored MIME when the bytes pass the gate, else undefined. */
+export function pageMimeType(
+  declared: string,
+  bytes: Uint8Array,
+  capabilities: ImageDecodeCapabilities = DESKTOP_IMAGE_DECODE_CAPABILITIES,
+): string | undefined {
+  const gate = pageImageGate(declared, bytes, capabilities);
+  return gate.ok ? gate.mimeType : undefined;
 }
 
 const pageSidecarSchema = z.strictObject({
@@ -222,8 +234,9 @@ export function createPageStore(root: string): PageStore {
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_PAGE_STORE_BYTES) {
         throw new Error('Page size is out of bounds.');
       }
-      const mimeType = pageMimeType(declaredMimeType, bytes);
-      if (mimeType === undefined) throw new Error('Page is not a supported image type.');
+      const gate = pageImageGate(declaredMimeType, bytes);
+      if (!gate.ok) throw new ImageGateError(gate.failure);
+      const mimeType = gate.mimeType;
       const id = pageIdForKey(key);
       // The root is settled outside the id's lock; a retry after a vanished root locks again.
       await withRoot((dir) =>

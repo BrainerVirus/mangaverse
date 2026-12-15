@@ -2,7 +2,7 @@ import type { PlatformAdapter } from '@app/platform';
 import type { AppDrizzleDb } from '@app/db';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
-import { acquirePageObjectUrl, releasePageObjectUrl } from './page-object-url-registry.js';
+import { acquirePageObjectUrlOutcome, releasePageObjectUrl } from './page-object-url-registry.js';
 
 /** One page the reader wants warm, in the order it wants them. */
 export interface PageDecodePlanItem {
@@ -138,13 +138,23 @@ export function createPageDecodePool(input: PageDecodePoolInput): PageDecodePool
         finish();
       };
       void (async () => {
-        const acquired = await acquirePageObjectUrl(pageInput(slot), { cachedOnly: true });
-        if (acquired === undefined) {
+        const outcome = await acquirePageObjectUrlOutcome(pageInput(slot), { cachedOnly: true });
+        if (outcome.kind === 'miss') {
           // The page is not cached yet (the prefetch sweep owns downloads).
           // Leave it queued so the next plan re-tries it; do not spin here.
           if (slot.generation === slotGeneration) slot.status = 'queued';
           return;
         }
+        if (outcome.kind === 'failed') {
+          // A typed gate refusal (or unrecoverable failure) is terminal for this
+          // slot: release it and its URL reference without ever attempting a decode.
+          if (slot.generation === slotGeneration) {
+            failures += 1;
+            releaseSlot(slot);
+          }
+          return;
+        }
+        const acquired = outcome.result;
         slot.holdsUrl = true;
         const decoded = await decode(acquired.objectUrl);
         if (disposed || slot.generation !== slotGeneration) {

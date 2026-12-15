@@ -18,14 +18,27 @@ export {
 
 export {
   getCachedCoverObjectUrl,
+  getCachedCoverObjectUrlOutcome,
   storeCoverInCache,
   resolveCoverObjectUrl,
+  resolveCoverObjectUrlOutcome,
   resolveCoverUrl,
   getCoverCacheUsage,
   type CoverCacheLookupInput,
+  type CoverCacheLookupOutcome,
   type CoverCacheStoreResult,
   type CoverCacheUsageSummary,
 } from '../cover-cache-store.js';
+
+export {
+  imageDecodeCapabilities,
+  isImageFormatFailureCode,
+  gateCachedImageBytes,
+  gateCachedImageMetadata,
+  type ImageCacheFailure,
+  type ImageCacheFailureCode,
+  type CoverCacheFailure,
+} from '../image-codec.js';
 
 export { evictCacheToLimit, runCacheMaintenance } from '../cache-maintenance.js';
 export { deleteBlobKeys } from '../blob-deletes.js';
@@ -34,8 +47,10 @@ export { holdReaderLocks } from '../reader-locks.js';
 
 export {
   getCachedPageObjectUrl,
+  getCachedPageObjectUrlOutcome,
   storePageInCache,
   resolvePageObjectUrl,
+  resolvePageObjectUrlOutcome,
   resolvePageUrl,
   listCachedChapterPageIndexes,
   markChapterPagesAsRead,
@@ -44,6 +59,7 @@ export {
   removeChapterPageEntries,
   summarizeDownloadCache,
   type PageCacheLookupInput,
+  type PageCacheLookupOutcome,
   type PageCacheStoreResult,
   type PageCacheFailure,
   type PageCacheFailureCode,
@@ -67,8 +83,10 @@ export {
 
 export {
   acquirePageObjectUrl,
+  acquirePageObjectUrlOutcome,
   pageObjectUrlKey,
   releasePageObjectUrl,
   type AcquirePageObjectUrlOptions,
   type PageObjectUrlInput,
+  type PageObjectUrlOutcome,
 } from '../page-object-url-registry.js';

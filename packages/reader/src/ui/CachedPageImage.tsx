@@ -1,8 +1,14 @@
 import type { ReactNode } from 'react';
-import { Button, cn } from '@app/design-system';
+import { Alert, AlertDescription, AlertTitle, Button, cn, StateFrame } from '@app/design-system';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
-import { useCoverCacheContext, usePageObjectUrl, type CachedPageImageMetric } from '@app/cache';
+import {
+  isImageFormatFailureCode,
+  useCoverCacheContext,
+  usePageObjectUrl,
+  type CachedPageImageMetric,
+  type ImageCacheFailure,
+} from '@app/cache';
 
 export interface CachedPageImageProps {
   readonly providerId: ProviderId | string;
@@ -58,7 +64,7 @@ export function CachedPageImage({
   onMetric,
 }: CachedPageImageProps) {
   const context = useCoverCacheContext();
-  const { src, failed, retry, reportLoaded, reportFailed } = usePageObjectUrl({
+  const { src, failed, failure, retry, reportLoaded, reportFailed } = usePageObjectUrl({
     context,
     providerId,
     mangaId,
@@ -75,6 +81,7 @@ export function CachedPageImage({
       <FailedPage
         pageIndex={pageIndex}
         className={className}
+        failure={failure}
         retry={retry}
         onSkip={onSkip}
         onBack={onBack}
@@ -124,16 +131,50 @@ export function CachedPageImage({
 function FailedPage({
   pageIndex,
   className,
+  failure,
   retry,
   onSkip,
   onBack,
 }: {
   readonly pageIndex: number;
   readonly className: string | undefined;
+  readonly failure: ImageCacheFailure | undefined;
   readonly retry: () => void;
   readonly onSkip: (() => void) | undefined;
   readonly onBack: (() => void) | undefined;
 }) {
+  if (failure !== undefined && isImageFormatFailureCode(failure.code)) {
+    return (
+      <div
+        className={cn(
+          'flex min-h-40 flex-col items-center justify-center gap-3 bg-background p-4 text-foreground',
+          className,
+        )}
+        role="alert"
+        data-page-failure={failure.code}
+        onPointerUp={(event) => event.stopPropagation()}
+      >
+        <StateFrame padding="none" align="center">
+          <Alert variant="destructive" density="compact">
+            <AlertTitle>This page can’t be displayed</AlertTitle>
+            <AlertDescription>{failure.message}</AlertDescription>
+          </Alert>
+        </StateFrame>
+        <div className="flex flex-wrap gap-2">
+          {onSkip ? (
+            <Button variant="outline" onClick={onSkip}>
+              Skip page
+            </Button>
+          ) : null}
+          {onBack ? (
+            <Button variant="outline" onClick={onBack}>
+              Back
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(

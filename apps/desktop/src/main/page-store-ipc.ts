@@ -1,4 +1,11 @@
-import { createAppError, err, ok, type AppResult } from '@app/shared';
+import {
+  createAppError,
+  err,
+  ImageGateError,
+  imageGateError,
+  ok,
+  type AppResult,
+} from '@app/shared';
 import type { IpcMain, IpcMainInvokeEvent, WebFrameMain } from 'electron';
 import {
   isStorageFullFailure,
@@ -66,9 +73,11 @@ export function registerPageStoreIpc(deps: PageStoreIpcDeps): void {
         .then(toIpcAppResult, (e: unknown) =>
           toIpcAppResult(
             err(
-              isStorageFullFailure(e)
-                ? platformStorageFull('This device is out of storage.', e)
-                : platformIoFailed('Page store call failed.', e),
+              e instanceof ImageGateError
+                ? imageGateError(e.failure)
+                : isStorageFullFailure(e)
+                  ? platformStorageFull('This device is out of storage.', e)
+                  : platformIoFailed('Page store call failed.', e),
             ),
           ),
         );
