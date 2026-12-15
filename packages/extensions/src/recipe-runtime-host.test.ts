@@ -297,6 +297,7 @@ function hostFor(
       readonly windowMs: number;
     };
     readonly now?: () => number;
+    readonly surface?: 'desktop' | 'web';
   } = {},
 ) {
   return createRecipeRuntimeHost({
@@ -312,6 +313,7 @@ function hostFor(
     ...(options.isAuthorized !== undefined ? { isAuthorized: options.isAuthorized } : {}),
     ...(options.providerBudget !== undefined ? { providerBudget: options.providerBudget } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),
+    ...(options.surface !== undefined ? { surface: options.surface } : {}),
     idleTimeoutMs: 0,
     loadTimeoutMs: 500,
     jobTimeoutMs: options.jobTimeoutMs ?? 2_000,
@@ -1080,5 +1082,178 @@ describe('recipe runtime host', () => {
     await runAt(1001);
     expect(fetchCount).toBe(2);
     host.dispose();
+  });
+});
+
+describe('recipe runtime host v2 transport surfaces', () => {
+  const POST_JSON = {
+    schemaVersion: 2,
+    id: 'host-v2-post',
+    name: 'Host v2 post fixture',
+    version: '2.0.0',
+    source: 'https://example.com/reader',
+    domains: ['api.example.com'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['search'],
+    operations: {
+      search: {
+        response: 'json',
+        request: {
+          method: 'POST',
+          url: 'https://api.example.com/search',
+          params: { query: { type: 'string', required: false, default: '' } },
+          body: { kind: 'json', fields: { query: { param: 'query' }, limit: 20 } },
+          contextHeaders: ['referer', 'user-agent'],
+        },
+        items: 'json.data[]',
+        map: { mangaId: 'id', title: 'title' },
+      },
+    },
+  } as const;
+
+  const HEAD_JSON = {
+    schemaVersion: 2,
+    id: 'host-v2-head',
+    name: 'Host v2 head fixture',
+    version: '2.0.0',
+    source: 'https://example.com',
+    domains: ['api.example.com'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['search'],
+    operations: {
+      search: {
+        response: 'json',
+        request: {
+          method: 'HEAD',
+          url: 'https://api.example.com/search?q={query}',
+          params: { query: { type: 'string', required: false, default: '' } },
+        },
+        items: 'json.data[]',
+        map: { mangaId: 'id', title: 'title' },
+      },
+    },
+  } as const;
+
+  async function transportInstallation(document: unknown, revision = 1) {
+    const parsedRecipe = validateRecipeDocument(document);
+    if (!parsedRecipe.ok) throw new Error(parsedRecipe.error.message);
+    return {
+      providerId: parsedRecipe.value.id,
+      recipe: parsedRecipe.value,
+      digest: await recipeDocumentDigest(parsedRecipe.value),
+      revision,
+    };
+  }
+
+  it('lets desktop run a declared POST with the host-owned content type', async () => {
+    const calls: RequestInit[] = [];
+    const host = hostFor(() => loopbackWorker(), {
+      surface: 'desktop',
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          onFinalUrl(String(input));
+          const method = init?.method ?? 'GET';
+          calls.push(init ?? {});
+          return method === 'HEAD'
+            ? new Response(null, { status: 200, headers: { 'content-type': 'application/json' } })
+            : new Response(SEARCH_BODY, {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+              });
+        }) as RecipeProviderFetch,
+    });
+    const target = await transportInstallation(POST_JSON);
+    const result = await host.runtimeFor(target).run('search', { query: 'hello' });
+    expect(result.ok).toBe(true);
+    expect(calls[0]).toMatchObject({
+      method: 'POST',
+      body: '{"query":"hello","limit":20}',
+    });
+    const headers = new Headers(calls[0]?.headers);
+    expect(headers.get('content-type')).toBe('application/json');
+    expect(headers.get('referer')).toBeNull();
+    expect(headers.get('user-agent')).toBeNull();
+    host.dispose();
+  });
+
+  it('refuses a declared POST on the web surface before any I/O', async () => {
+    const fetchImpl = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () => new Response(SEARCH_BODY, { status: 200 }),
+    );
+    const host = hostFor(() => loopbackWorker(), {
+      surface: 'web',
+      fetchFor: () => fetchImpl as unknown as RecipeProviderFetch,
+    });
+    const target = await transportInstallation(POST_JSON);
+    const runtime = host.runtimeFor(target);
+    const post = await runtime.run('search', { query: 'hello' });
+    expect(post.ok).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    const headHost = hostFor(() => loopbackWorker(), {
+      surface: 'web',
+      fetchFor: () => fetchImpl as unknown as RecipeProviderFetch,
+    });
+    const headTarget = await transportInstallation(HEAD_JSON);
+    const head = await headHost.runtimeFor(headTarget).run('search', { query: 'x' });
+    expect(head.ok).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    host.dispose();
+    headHost.dispose();
+  });
+
+  it('counts a POST body against the job byte budget before I/O', async () => {
+    const fetchImpl = vi.fn<() => Promise<Response>>(
+      async () => new Response(SEARCH_BODY, { status: 200 }),
+    );
+    const host = hostFor(() => loopbackWorker(), {
+      surface: 'desktop',
+      providerBudget: { requests: 10, responseBytes: 5, windowMs: 60_000 },
+      fetchFor: () => fetchImpl as unknown as RecipeProviderFetch,
+    });
+    const target = await transportInstallation(POST_JSON);
+    const result = await host.runtimeFor(target).run('search', { query: 'hello' });
+    expect(result.ok).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    host.dispose();
+  });
+
+  it('runs a declared HEAD on desktop and charges response headers against the byte budget', async () => {
+    const calls: RequestInit[] = [];
+    const host = hostFor(() => loopbackWorker(), {
+      surface: 'desktop',
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          onFinalUrl(String(input));
+          calls.push(init ?? {});
+          return new Response(null, {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }) as RecipeProviderFetch,
+    });
+    const target = await transportInstallation(HEAD_JSON);
+    const result = await host.runtimeFor(target).run('search', { query: 'x' });
+    expect(result.ok).toBe(true);
+    expect(calls[0]).toMatchObject({ method: 'HEAD' });
+    host.dispose();
+
+    const tinyBudget = hostFor(() => loopbackWorker(), {
+      surface: 'desktop',
+      providerBudget: { requests: 10, responseBytes: 2, windowMs: 60_000 },
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL) => {
+          onFinalUrl(String(input));
+          return new Response(null, {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }) as RecipeProviderFetch,
+    });
+    const denied = await tinyBudget.runtimeFor(target).run('search', { query: 'x' });
+    expect(denied.ok).toBe(false);
+    tinyBudget.dispose();
   });
 });

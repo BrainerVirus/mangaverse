@@ -73,7 +73,7 @@ describe('recipe worker RPC contract', () => {
     expectCode(result, RECIPE_ERROR_CODES.rpcMessageTooLarge);
   });
 
-  it('rejects a non-GET request, an http URL, a disallowed header and an over-long URL', () => {
+  it('rejects an unsupported method, a non-POST body, an http URL, a disallowed header and an over-long URL', () => {
     const request = (overrides: Record<string, unknown> = {}) =>
       createRecipeRpcJobMessage('request', FIELDS, {
         requestId: 'req-1',
@@ -83,9 +83,14 @@ describe('recipe worker RPC contract', () => {
         ...overrides,
       });
 
-    const post = parseRecipeRpcMessage(request({ method: 'POST' }));
-    expect(post.ok).toBe(false);
-    expectCode(post, RECIPE_ERROR_CODES.rpcPayloadInvalid);
+    const put = parseRecipeRpcMessage(request({ method: 'PUT' }));
+    expect(put.ok).toBe(false);
+    expectCode(put, RECIPE_ERROR_CODES.rpcPayloadInvalid);
+    const getBody = parseRecipeRpcMessage(request({ body: '{}' }));
+    expect(getBody.ok).toBe(false);
+    expectCode(getBody, RECIPE_ERROR_CODES.rpcPayloadInvalid);
+    expect(parseRecipeRpcMessage(request({ method: 'POST', body: '{}' })).ok).toBe(true);
+    expect(parseRecipeRpcMessage(request({ method: 'HEAD' })).ok).toBe(true);
     expectCode(
       parseRecipeRpcMessage(request({ url: 'http://api.comick.dev/search' })),
       RECIPE_ERROR_CODES.rpcPayloadInvalid,

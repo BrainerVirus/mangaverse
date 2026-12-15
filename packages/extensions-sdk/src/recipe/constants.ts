@@ -80,6 +80,41 @@ export const RECIPE_ALLOWED_HEADERS = ['accept', 'accept-language', 'user-agent'
 export type RecipeAllowedHeader = (typeof RECIPE_ALLOWED_HEADERS)[number];
 
 /**
+ * Methods a v2 operation may declare. Desktop main enforces declared POST/HEAD;
+ * web and the gateway remain GET-only and refuse every other method regardless
+ * of what a recipe declares (S14b, proposal §4 and §A.5 T4).
+ */
+export const RECIPE_REQUEST_METHODS = ['GET', 'HEAD', 'POST'] as const;
+export type RecipeRequestMethod = (typeof RECIPE_REQUEST_METHODS)[number];
+
+/**
+ * Context headers the host may derive from a trusted source. A recipe names one
+ * of these; it never supplies a literal value. `referer` uses the reviewed
+ * source URL without query/fragment, `origin` the validated target origin and
+ * `user-agent` the host-owned truthful identity.
+ */
+export const RECIPE_CONTEXT_HEADERS = ['referer', 'origin', 'user-agent'] as const;
+export type RecipeContextHeader = (typeof RECIPE_CONTEXT_HEADERS)[number];
+
+/** POST body kinds; the content type is derived from the kind, never caller-chosen. */
+export const RECIPE_BODY_KINDS = ['form', 'json', 'graphql'] as const;
+export type RecipeBodyKind = (typeof RECIPE_BODY_KINDS)[number];
+
+/** Request content types main permits for declared bodied operations. */
+export const RECIPE_REQUEST_CONTENT_TYPES = [
+  'application/x-www-form-urlencoded',
+  'application/json',
+] as const;
+export type RecipeRequestContentType = (typeof RECIPE_REQUEST_CONTENT_TYPES)[number];
+
+export const RECIPE_BODY_CONTENT_TYPES: Readonly<Record<RecipeBodyKind, RecipeRequestContentType>> =
+  {
+    form: 'application/x-www-form-urlencoded',
+    json: 'application/json',
+    graphql: 'application/json',
+  };
+
+/**
  * Hard bounds. Parsing and selection are pure and synchronous; the host runs
  * the engine off the UI thread (a worker or the Electron data process), and
  * every bound below keeps one operation's work small enough to stay responsive.
@@ -111,6 +146,13 @@ export const RECIPE_LIMITS = {
   urlLength: 2_048,
   /** Longest request header value. */
   headerLength: 512,
+  /** Largest POST body a reviewed v2 operation may send. */
+  requestBodyBytes: 16 * 1024,
+  /** Most fields or GraphQL variables a declared POST body may carry. */
+  requestBodyFields: 32,
+  /** Longest body field literal or GraphQL document. */
+  bodyValueLength: 1024,
+  graphqlDocumentLength: 8 * 1024,
   /** Requested result page. */
   page: 10_000,
   /** Requested results per page. */

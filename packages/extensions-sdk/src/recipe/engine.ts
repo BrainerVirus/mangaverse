@@ -47,6 +47,7 @@ import {
   type RecipeOperationV2,
   type RecipeParamSpec,
   type RecipeRequest,
+  type RecipeRequestV2,
   type RecipeV1,
   type RecipeV2,
   validateRecipeDocument,
@@ -266,7 +267,7 @@ function resolveHtmlEntry(
 }
 
 function createJsonMapper(
-  op: JsonOperation,
+  op: JsonOperation | JsonOperationV2,
   item: unknown,
   context: JsonMapperContext,
 ): ItemMapper {
@@ -294,7 +295,11 @@ function createJsonMapper(
   };
 }
 
-function createHtmlMapper(op: HtmlOperation, element: HTMLElement, baseUrl: string): ItemMapper {
+function createHtmlMapper(
+  op: HtmlOperation | HtmlOperationV2,
+  element: HTMLElement,
+  baseUrl: string,
+): ItemMapper {
   const values = (field: string): AppResult<readonly unknown[]> => {
     const entry = op.map[field];
     if (entry === undefined) return ok([]);
@@ -739,7 +744,7 @@ function effectiveInteger(
 }
 
 function prepareParams(
-  op: RecipeOperation,
+  op: RecipeOperation | RecipeOperationV2,
   input: Readonly<Record<string, unknown>>,
 ): AppResult<Record<string, unknown>> {
   const candidates: Record<string, unknown> = { ...input };
@@ -757,7 +762,7 @@ function prepareParams(
 }
 
 function checkPaginationBounds(
-  op: RecipeOperation,
+  op: RecipeOperation | RecipeOperationV2,
   params: Readonly<Record<string, unknown>>,
 ): AppResult<void> {
   const pagination = op.pagination;
@@ -813,7 +818,7 @@ function checkPaginationBounds(
 }
 
 function buildRequestUrl(
-  request: RecipeRequest,
+  request: RecipeRequest | RecipeRequestV2,
   params: Readonly<Record<string, unknown>>,
   domains: readonly string[],
 ): AppResult<string> {
@@ -869,6 +874,117 @@ function buildRequestUrl(
   return ok(url.toString());
 }
 
+function resolvedBodyValue(
+  field: unknown,
+  params: Readonly<Record<string, unknown>>,
+): AppResult<string | number | boolean> {
+  if (typeof field === 'object' && field !== null && 'param' in field) {
+    const param = (field as { readonly param?: unknown }).param;
+    if (typeof param !== 'string') {
+      return err(
+        recipeError(RECIPE_ERROR_CODES.requestInvalid, 'A body param reference is invalid.'),
+      );
+    }
+    const value = params[param];
+    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.paramsMissing,
+          `Param "${param}" is required by the request body.`,
+          { param },
+        ),
+      );
+    }
+    return ok(value);
+  }
+  if (typeof field === 'string' || typeof field === 'number' || typeof field === 'boolean') {
+    return ok(field);
+  }
+  return err(
+    recipeError(RECIPE_ERROR_CODES.requestInvalid, 'A body field declaration is invalid.'),
+  );
+}
+
+/**
+ * Serializes a declared v2 POST body from validated params. The host re-checks
+ * and canonicalizes the result against the reviewed plan before any I/O; the
+ * worker never picks the content type.
+ */
+function buildV2RequestBody(
+  request: RecipeRequestV2,
+  params: Readonly<Record<string, unknown>>,
+): AppResult<string | undefined> {
+  if (request.method !== 'POST') return ok(undefined);
+  const declaration = request.body;
+  if (declaration === undefined) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.requestInvalid, 'A POST request requires a declared body.'),
+    );
+  }
+  let body: string;
+  if (declaration.kind === 'form') {
+    const fields = new URLSearchParams();
+    for (const [name, field] of Object.entries(declaration.fields)) {
+      const value = resolvedBodyValue(field, params);
+      if (!value.ok) return value;
+      fields.append(name, String(value.value));
+    }
+    body = fields.toString();
+  } else if (declaration.kind === 'json') {
+    const fields: Record<string, string | number | boolean> = {};
+    for (const [name, field] of Object.entries(declaration.fields)) {
+      const value = resolvedBodyValue(field, params);
+      if (!value.ok) return value;
+      fields[name] = value.value;
+    }
+    body = JSON.stringify(fields);
+  } else {
+    let variables: Record<string, string | number | boolean> | undefined;
+    if (declaration.variables !== undefined) {
+      variables = {};
+      for (const [name, field] of Object.entries(declaration.variables)) {
+        const value = resolvedBodyValue(field, params);
+        if (!value.ok) return value;
+        variables[name] = value.value;
+      }
+    }
+    body = JSON.stringify({
+      operationName: declaration.operationName,
+      query: declaration.document,
+      ...(variables !== undefined ? { variables } : {}),
+    });
+  }
+  if (utf8ByteLength(body) > RECIPE_LIMITS.requestBodyBytes) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.requestInvalid,
+        `Request body exceeds ${RECIPE_LIMITS.requestBodyBytes} bytes.`,
+        { limit: RECIPE_LIMITS.requestBodyBytes },
+      ),
+    );
+  }
+  return ok(body);
+}
+
+function emptyHeadResult(
+  operation: RecipeOperationName,
+  params: Readonly<Record<string, unknown>>,
+): AppResult<RecipeOperationResult> {
+  switch (operation) {
+    case 'search':
+      return ok({ items: [] });
+    case 'detail':
+      return ok({
+        providerMangaId: toProviderMangaId(String(params['mangaId'] ?? '')),
+        titles: [],
+      });
+    case 'chapters':
+      return ok([]);
+    case 'pages':
+      return ok([]);
+  }
+}
+
 /** Appends a declared v2 language grant structurally, never as a query fragment. */
 function applyLanguagePlan(url: string, plan: ResolvedRecipeLanguagePlan): AppResult<string> {
   if (plan.queryParam === undefined || plan.values === undefined) return ok(url);
@@ -900,7 +1016,7 @@ function applyLanguagePlan(url: string, plan: ResolvedRecipeLanguagePlan): AppRe
 }
 
 function resolveContextValues(
-  op: JsonOperation,
+  op: JsonOperation | JsonOperationV2,
   root: unknown,
 ): AppResult<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
@@ -928,7 +1044,10 @@ function resolveContextValues(
   return ok(out);
 }
 
-function selectJsonItems(op: JsonOperation, root: unknown): AppResult<readonly unknown[]> {
+function selectJsonItems(
+  op: JsonOperation | JsonOperationV2,
+  root: unknown,
+): AppResult<readonly unknown[]> {
   const parsed = parseJsonPath(op.items, true);
   if (!parsed.ok) {
     return err(
@@ -964,7 +1083,10 @@ function selectJsonItems(op: JsonOperation, root: unknown): AppResult<readonly u
   return ok(values);
 }
 
-function selectHtmlItems(op: HtmlOperation, root: HTMLElement): AppResult<readonly HTMLElement[]> {
+function selectHtmlItems(
+  op: HtmlOperation | HtmlOperationV2,
+  root: HTMLElement,
+): AppResult<readonly HTMLElement[]> {
   const parsed = parseSelector(op.items);
   if (!parsed.ok) {
     return err(
@@ -1025,7 +1147,7 @@ function firstRootValue(root: unknown, expression: string): AppResult<unknown> {
 }
 
 function computeHasMore(
-  op: RecipeOperation,
+  op: RecipeOperation | RecipeOperationV2,
   params: Readonly<Record<string, unknown>>,
   root: unknown,
   itemCount: number,
@@ -1395,16 +1517,20 @@ async function runV2SingleOperation(
   if (!requestUrl.ok) return requestUrl;
   if (now() > deadline) return timeLimited();
 
+  const body = buildV2RequestBody(op.request, prepared.value);
+  if (!body.ok) return body;
   const request: ProviderRequest = {
     url: requestUrl.value,
-    method: 'GET',
+    method: op.request.method,
     operation,
     timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+    ...(body.value !== undefined ? { body: body.value } : {}),
     ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
   };
   const response = await deps.request(request);
   if (!response.ok) return transportFailure(response.error);
   if (now() > deadline) return timeLimited();
+  if (op.request.method === 'HEAD') return emptyHeadResult(operation, prepared.value);
   if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
     return err(
       recipeError(
@@ -1641,11 +1767,14 @@ async function runV2ChapterFeed(
     if (!requestUrl.ok) return requestUrl;
     if (now() > deadline) return timeLimited();
 
+    const body = buildV2RequestBody(op.request, prepared.value);
+    if (!body.ok) return body;
     const request: ProviderRequest = {
       url: requestUrl.value,
-      method: 'GET',
+      method: op.request.method,
       operation: 'chapters',
       timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+      ...(body.value !== undefined ? { body: body.value } : {}),
       ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
     };
     const response = await deps.request(request);
@@ -1661,6 +1790,9 @@ async function runV2ChapterFeed(
       return transportFailure(response.error);
     }
     if (now() > deadline) return timeLimited();
+    if (op.request.method === 'HEAD') {
+      return ok({ items: sortAndDedupeChapters(collected), complete: true });
+    }
     if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
       return err(
         recipeError(

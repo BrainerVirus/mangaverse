@@ -7,8 +7,10 @@ import {
   RECIPE_LIMITS,
   RECIPE_MAX_TIMEOUT_MS,
   RECIPE_OPERATIONS,
+  RECIPE_REQUEST_METHODS,
   RECIPE_RPC_VERSION,
   type RecipeOperationName,
+  type RecipeRequestMethod,
 } from './constants.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { utf8ByteLength } from './json.js';
@@ -92,8 +94,10 @@ export interface RecipeRpcJobFields {
 export interface RecipeRpcRequestPayload {
   readonly requestId: string;
   readonly url: string;
-  readonly method: 'GET';
+  readonly method: RecipeRequestMethod;
   readonly headers?: Readonly<Record<string, string>>;
+  /** Declared POST body bytes; only the host decides content type and grants it. */
+  readonly body?: string;
   readonly timeoutMs: number;
 }
 
@@ -479,19 +483,34 @@ function parseRequestPayload(value: unknown): AppResult<RecipeRpcRequestPayload>
   const requestId = value['requestId'];
   const method = value['method'];
   if (!isId(requestId)) return err(payloadInvalid('A request id is invalid.', 'requestId'));
-  if (method !== 'GET') return err(payloadInvalid('A recipe request must be GET.', 'method'));
+  if (
+    typeof method !== 'string' ||
+    !(RECIPE_REQUEST_METHODS as readonly string[]).includes(method)
+  ) {
+    return err(payloadInvalid('A recipe request method is invalid.', 'method'));
+  }
   const url = parseRequestUrl(value['url']);
   if (!url.ok) return url;
   const timeoutMs = parseTimeout(value['timeoutMs']);
   if (!timeoutMs.ok) return timeoutMs;
   const headers = parseHeaders(value['headers']);
   if (!headers.ok) return headers;
+  const body = value['body'];
+  if (body !== undefined) {
+    if (method !== 'POST') {
+      return err(payloadInvalid('Only a POST request may carry a body.', 'body'));
+    }
+    if (typeof body !== 'string' || utf8ByteLength(body) > RECIPE_LIMITS.requestBodyBytes) {
+      return err(payloadInvalid('A request body is invalid or too large.', 'body'));
+    }
+  }
   return ok({
     requestId,
     url: url.value,
-    method,
+    method: method as RecipeRequestMethod,
     timeoutMs: timeoutMs.value,
     ...(headers.value !== undefined ? { headers: headers.value } : {}),
+    ...(typeof body === 'string' ? { body } : {}),
   });
 }
 

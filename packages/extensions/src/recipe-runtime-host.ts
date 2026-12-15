@@ -23,6 +23,7 @@ import {
   type RecipeOperationName,
   type RecipeOperationV2,
   type RecipeRuntimeResultMap,
+  type RecipeTransportSurface,
   type RecipeRpcHostMessage,
   type RecipeRpcJobFields,
   type RecipeRpcMessage,
@@ -93,6 +94,12 @@ export interface RecipeRuntimeHostOptions {
   };
   readonly now?: () => number;
   readonly createJobId?: () => string;
+  /**
+   * Transport surface policy (S14b). Web and gateway paths stay GET-only and
+   * refuse declared POST/HEAD/context/state operations; only the desktop host
+   * passes `'desktop'`. Defaults to the restrictive `'web'` surface.
+   */
+  readonly surface?: RecipeTransportSurface;
 }
 
 export interface RecipeRuntimeHost {
@@ -249,6 +256,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
   const loadTimeoutMs = options.loadTimeoutMs ?? 10_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 60_000;
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+  const surface: RecipeTransportSurface = options.surface ?? 'web';
   const providerBudget = options.providerBudget ?? {
     requests: 60,
     responseBytes: 32 * 1024 * 1024,
@@ -563,12 +571,18 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
       return;
     }
-    const intent = validateRecipeRequestIntent(entry.recipe, job.operation, {
-      url: message.payload.url,
-      method: message.payload.method,
-      ...(message.payload.headers !== undefined ? { headers: message.payload.headers } : {}),
-      timeoutMs: message.payload.timeoutMs,
-    });
+    const intent = validateRecipeRequestIntent(
+      entry.recipe,
+      job.operation,
+      {
+        url: message.payload.url,
+        method: message.payload.method,
+        ...(message.payload.headers !== undefined ? { headers: message.payload.headers } : {}),
+        ...(message.payload.body !== undefined ? { body: message.payload.body } : {}),
+        timeoutMs: message.payload.timeoutMs,
+      },
+      { surface },
+    );
     if (!intent.ok) {
       respondError(
         entry,
@@ -601,6 +615,31 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
       return;
     }
+    const requestBytes =
+      intent.value.body === undefined ? 0 : new TextEncoder().encode(intent.value.body).byteLength;
+    const jobRemaining = Math.max(0, RECIPE_RPC_LIMITS.responseBytesPerJob - job.responseBytes);
+    const providerRemaining = providerRemainingBytes(entry.providerId);
+    const budgetRemaining = Math.min(jobRemaining, providerRemaining);
+    if (budgetRemaining <= 0) {
+      respondError(
+        entry,
+        fields,
+        requestId,
+        RECIPE_ERROR_CODES.budgetLimit,
+        'The recipe byte budget is exhausted.',
+      );
+      return;
+    }
+    if (requestBytes > budgetRemaining) {
+      respondError(
+        entry,
+        fields,
+        requestId,
+        RECIPE_ERROR_CODES.budgetLimit,
+        'The recipe byte budget is exhausted.',
+      );
+      return;
+    }
     if (!admitProviderRequest(entry.providerId)) {
       respondError(
         entry,
@@ -611,18 +650,9 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       );
       return;
     }
-    const jobRemaining = Math.max(0, RECIPE_RPC_LIMITS.responseBytesPerJob - job.responseBytes);
-    const providerRemaining = providerRemainingBytes(entry.providerId);
-    const budgetRemaining = Math.min(jobRemaining, providerRemaining);
-    if (budgetRemaining <= 0) {
-      respondError(
-        entry,
-        fields,
-        requestId,
-        RECIPE_ERROR_CODES.budgetLimit,
-        'The recipe response-byte budget is exhausted.',
-      );
-      return;
+    if (requestBytes > 0) {
+      job.responseBytes += requestBytes;
+      recordProviderBytes(entry.providerId, requestBytes);
     }
     job.requestIds.add(requestId);
     job.requestCount += 1;
@@ -631,6 +661,13 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     const rawFetch = options.fetchFor(entry.providerId, (finalUrl) => {
       job.finalUrls.push(finalUrl);
     });
+    const requestHeaders: Record<string, string> = {
+      ...(message.payload.headers !== undefined ? message.payload.headers : {}),
+      ...(intent.value.contentType !== undefined
+        ? { 'content-type': intent.value.contentType }
+        : {}),
+    };
+    const method = message.payload.method;
     const fetchImpl: RecipeProviderFetch = async (input, init) => {
       const response = await rawFetch(input, init);
       const currentJobRemaining = Math.max(
@@ -641,6 +678,29 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         currentJobRemaining,
         providerRemainingBytes(entry.providerId),
       );
+      if (method === 'HEAD') {
+        // A HEAD response has no body; account its headers instead of bytes that
+        // never arrive so a source cannot bypass the byte budget with a header.
+        let headerBytes = 0;
+        response.headers.forEach((value, name) => {
+          headerBytes +=
+            new TextEncoder().encode(name).byteLength +
+            new TextEncoder().encode(value).byteLength +
+            4;
+        });
+        job.responseBytes += headerBytes;
+        recordProviderBytes(entry.providerId, headerBytes);
+        if (headerBytes > currentBudgetRemaining) {
+          throw budgetError('The recipe byte budget is exhausted.', {
+            limit: currentBudgetRemaining,
+          });
+        }
+        return new Response(null, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+      }
       const readCap = Math.min(
         RECIPE_LIMITS.responseBytes + 1,
         Math.max(1, currentBudgetRemaining + 1),
@@ -672,9 +732,10 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
     void client
       .request({
         url,
-        method: 'GET',
+        method,
         operation: job.operation,
-        ...(message.payload.headers !== undefined ? { headers: message.payload.headers } : {}),
+        ...(Object.keys(requestHeaders).length > 0 ? { headers: requestHeaders } : {}),
+        ...(intent.value.body !== undefined ? { body: intent.value.body } : {}),
         timeoutMs,
         signal: job.controller.signal,
         ...(job.context.requestsPerMinute !== undefined

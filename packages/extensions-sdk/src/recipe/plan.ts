@@ -1,34 +1,54 @@
 import type { AppResult } from '@app/shared';
 import { err, ok } from '@app/shared';
 
-import { RECIPE_LIMITS, type RecipeOperationName } from './constants.js';
+import {
+  RECIPE_BODY_CONTENT_TYPES,
+  RECIPE_LIMITS,
+  type RecipeOperationName,
+  type RecipeRequestContentType,
+} from './constants.js';
 import { isDeclaredRecipeHost } from './domain.js';
+import { parseBoundedJson } from './json.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
-import type { Recipe, RecipeOperationV2 } from './schema.js';
+import type { Recipe, RecipeOperationV2, RecipeParamSpec, RecipeRequestBodyV2 } from './schema.js';
 
 /**
- * The host-side per-operation grant (proposal §S9 / §A.5 T2). The worker may
- * ask only for the method, path shape, origin, query names, header names and
- * language values its reviewed v2 operation declares. The check runs before the
- * gate and before I/O; a v1 document keeps its frozen S7 checks and reaches `ok`
- * here.
+ * The host-side per-operation grant (proposal §S9 / §A.5 T2/T4). The worker may
+ * ask only for the method, path shape, origin, query names, header names, body
+ * shape and language values its reviewed v2 operation declares. The check runs
+ * before the gate and before I/O; a v1 document keeps its frozen S7 checks and
+ * reaches `ok` here for the GET-only shape.
  */
 export interface RecipeRequestIntent {
   readonly url: string;
   readonly method: string;
   readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string;
   readonly timeoutMs: number;
+}
+
+export type RecipeTransportSurface = 'desktop' | 'web';
+
+export interface ValidateRecipeRequestOptions {
+  /**
+   * Web and gateway paths are GET-only end to end (S14b). The default is the
+   * stricter web surface; the desktop host opts in explicitly.
+   */
+  readonly surface?: RecipeTransportSurface;
+}
+
+export interface NormalizedRecipeIntent {
+  readonly body?: string;
+  readonly contentType?: RecipeRequestContentType;
 }
 
 const WIRE_LANGUAGE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 const TEMPLATE_PLACEHOLDER = /\{[A-Za-z_][A-Za-z0-9_]*\}/g;
 
-function denied(
-  operation: RecipeOperationName,
-  grant: 'method' | 'path' | 'query' | 'header' | 'language',
-  message: string,
-): AppResult<never> {
+type Grant = 'method' | 'path' | 'query' | 'header' | 'language' | 'body' | 'state';
+
+function denied(operation: RecipeOperationName, grant: Grant, message: string): AppResult<never> {
   return err(
     recipeError(RECIPE_ERROR_CODES.grantDenied, message, {
       operation,
@@ -60,16 +80,26 @@ function templateInfo(url: string): TemplateInfo | undefined {
   };
 }
 
-interface QueryGrant {
-  readonly literalValues: readonly string[];
-  readonly dynamic: boolean;
+/** The query grant map for a reviewed v2 template; exported for transport policy compilation. */
+export function recipeQueryGrants(
+  query: string,
+): Readonly<
+  Record<string, { readonly literalValues: readonly string[]; readonly dynamic: boolean }>
+> {
+  const grants = queryGrants(query);
+  return Object.fromEntries(
+    [...grants.entries()].map(([name, grant]) => [
+      name,
+      { literalValues: [...grant.literalValues], dynamic: grant.dynamic },
+    ]),
+  );
 }
 
 function decodeQueryPart(value: string): string {
   return new URLSearchParams(`v=${value}`).get('v') ?? '';
 }
 
-function queryGrants(query: string): Map<string, QueryGrant> {
+function queryGrants(query: string): Map<string, { literalValues: string[]; dynamic: boolean }> {
   const grants = new Map<string, { literalValues: string[]; dynamic: boolean }>();
   if (query.length === 0) return grants;
   for (const part of query.split('&')) {
@@ -120,26 +150,345 @@ function languageGrant(
   return ok(undefined);
 }
 
+function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sameKeys(
+  actual: readonly string[],
+  expected: readonly string[],
+): {
+  readonly ok: boolean;
+  readonly missing: readonly string[];
+  readonly extra: readonly string[];
+} {
+  const expectedSet = new Set(expected);
+  const actualSet = new Set(actual);
+  const missing = expected.filter((name) => !actualSet.has(name));
+  const extra = actual.filter((name) => !expectedSet.has(name));
+  return { ok: missing.length === 0 && extra.length === 0, missing, extra };
+}
+
+function stringParamProblem(spec: RecipeParamSpec | undefined, value: string): string | undefined {
+  if (spec === undefined) return 'references an undeclared param';
+  if (spec.type === 'string') {
+    if (spec.minLength !== undefined && value.length < spec.minLength)
+      return 'is shorter than its param minimum';
+    if (spec.maxLength !== undefined && value.length > spec.maxLength)
+      return 'is longer than its param maximum';
+    if (spec.enum !== undefined && !spec.enum.includes(value)) return 'is outside its param enum';
+    return undefined;
+  }
+  if (spec.type === 'integer') {
+    if (!/^-?\d{1,16}$/.test(value)) return 'is not an integer param value';
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed)) return 'is not a safe integer param value';
+    if (spec.min !== undefined && parsed < spec.min) return 'is below its param minimum';
+    if (spec.max !== undefined && parsed > spec.max) return 'is above its param maximum';
+    if (spec.enum !== undefined && !spec.enum.includes(parsed)) return 'is outside its param enum';
+    return undefined;
+  }
+  if (value !== 'true' && value !== 'false') return 'is not a boolean param value';
+  const parsed = value === 'true';
+  if (spec.enum !== undefined && !spec.enum.includes(parsed)) return 'is outside its param enum';
+  return undefined;
+}
+
+function typedParamProblem(spec: RecipeParamSpec | undefined, value: unknown): string | undefined {
+  if (spec === undefined) return 'references an undeclared param';
+  if (spec.type === 'string') {
+    if (typeof value !== 'string') return 'must be a string param value';
+    return stringParamProblem(spec, value);
+  }
+  if (spec.type === 'integer') {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+      return 'must be an integer param value';
+    }
+    if (spec.min !== undefined && value < spec.min) return 'is below its param minimum';
+    if (spec.max !== undefined && value > spec.max) return 'is above its param maximum';
+    if (spec.enum !== undefined && !spec.enum.includes(value)) return 'is outside its param enum';
+    return undefined;
+  }
+  if (typeof value !== 'boolean') return 'must be a boolean param value';
+  if (spec.enum !== undefined && !spec.enum.includes(value)) return 'is outside its param enum';
+  return undefined;
+}
+
+function bodyFieldValue(
+  fieldName: string,
+  declaration: unknown,
+  value: unknown,
+  params: Readonly<Record<string, RecipeParamSpec>>,
+):
+  | { readonly ok: true; readonly canonical: string | number | boolean }
+  | { readonly ok: false; readonly message: string } {
+  if (isPlainRecord(declaration) && typeof declaration['param'] === 'string') {
+    const problem = typedParamProblem(params[declaration['param']], value);
+    if (problem !== undefined) {
+      return { ok: false, message: `Body field "${fieldName}" ${problem}.` };
+    }
+    return { ok: true, canonical: value as string | number | boolean };
+  }
+  if (typeof declaration === 'string') {
+    if (typeof value !== 'string' || value !== declaration) {
+      return { ok: false, message: `Body field "${fieldName}" changed its literal value.` };
+    }
+    return { ok: true, canonical: declaration };
+  }
+  if (typeof declaration === 'number') {
+    if (typeof value !== 'number' || value !== declaration) {
+      return { ok: false, message: `Body field "${fieldName}" changed its literal value.` };
+    }
+    return { ok: true, canonical: declaration };
+  }
+  if (typeof declaration === 'boolean') {
+    if (typeof value !== 'boolean' || value !== declaration) {
+      return { ok: false, message: `Body field "${fieldName}" changed its literal value.` };
+    }
+    return { ok: true, canonical: declaration };
+  }
+  return { ok: false, message: `Body field "${fieldName}" has an unsupported declaration.` };
+}
+
+function validateFormBody(
+  operation: RecipeOperationName,
+  declaration: Extract<RecipeRequestBodyV2, { kind: 'form' }>,
+  body: string,
+  params: Readonly<Record<string, RecipeParamSpec>>,
+): AppResult<string> {
+  const declaredNames = Object.keys(declaration.fields);
+  const parsed = new URLSearchParams(body);
+  const seen = new Set<string>();
+  const values = new Map<string, string>();
+  for (const [name, value] of parsed.entries()) {
+    if (seen.has(name)) {
+      return denied(operation, 'body', `Form body field "${name}" is repeated.`);
+    }
+    seen.add(name);
+    values.set(name, value);
+  }
+  const keys = sameKeys([...seen], declaredNames);
+  if (!keys.ok) {
+    if (keys.extra.length > 0) {
+      return denied(operation, 'body', `Form body field "${keys.extra[0]}" is not declared.`);
+    }
+    return denied(operation, 'body', `Form body field "${keys.missing[0]}" is missing.`);
+  }
+  const canonical = new URLSearchParams();
+  for (const name of declaredNames) {
+    const field = declaration.fields[name]!;
+    const value = values.get(name) ?? '';
+    if (isPlainRecord(field) && typeof field['param'] === 'string') {
+      const problem = stringParamProblem(params[field['param']], value);
+      if (problem !== undefined) {
+        return denied(operation, 'body', `Form body field "${name}" ${problem}.`);
+      }
+      canonical.append(name, value);
+    } else {
+      const expected = String(field);
+      if (value !== expected) {
+        return denied(operation, 'body', `Form body field "${name}" changed its literal value.`);
+      }
+      canonical.append(name, expected);
+    }
+  }
+  return ok(canonical.toString());
+}
+
+function validateJsonBody(
+  operation: RecipeOperationName,
+  declaration: Extract<RecipeRequestBodyV2, { kind: 'json' }>,
+  body: string,
+  params: Readonly<Record<string, RecipeParamSpec>>,
+): AppResult<string> {
+  const parsedBody = parseBoundedJson(body, RECIPE_LIMITS.requestBodyBytes);
+  if (!parsedBody.ok) {
+    return denied(operation, 'body', 'JSON body is not valid JSON.');
+  }
+  const parsedJson: unknown = parsedBody.value;
+  if (!isPlainRecord(parsedJson)) {
+    return denied(operation, 'body', 'JSON body must be an object.');
+  }
+  const declaredNames = Object.keys(declaration.fields);
+  const keys = sameKeys(Object.keys(parsedJson), declaredNames);
+  if (!keys.ok) {
+    if (keys.extra.length > 0) {
+      return denied(operation, 'body', `JSON body field "${keys.extra[0]}" is not declared.`);
+    }
+    return denied(operation, 'body', `JSON body field "${keys.missing[0]}" is missing.`);
+  }
+  const canonical: Record<string, string | number | boolean> = {};
+  for (const name of declaredNames) {
+    const result = bodyFieldValue(name, declaration.fields[name], parsedJson[name], params);
+    if (!result.ok) return denied(operation, 'body', result.message);
+    canonical[name] = result.canonical;
+  }
+  return ok(JSON.stringify(canonical));
+}
+
+function validateGraphqlBody(
+  operation: RecipeOperationName,
+  declaration: Extract<RecipeRequestBodyV2, { kind: 'graphql' }>,
+  body: string,
+  params: Readonly<Record<string, RecipeParamSpec>>,
+): AppResult<string> {
+  const parsedBody = parseBoundedJson(body, RECIPE_LIMITS.requestBodyBytes);
+  if (!parsedBody.ok) {
+    return denied(operation, 'body', 'GraphQL body is not valid JSON.');
+  }
+  const parsedJson: unknown = parsedBody.value;
+  if (!isPlainRecord(parsedJson)) {
+    return denied(operation, 'body', 'GraphQL body must be a JSON object.');
+  }
+  const allowedKeys = new Set(['operationName', 'query', 'variables']);
+  for (const key of Object.keys(parsedJson)) {
+    if (!allowedKeys.has(key)) {
+      return denied(operation, 'body', `GraphQL body field "${key}" is not allowed.`);
+    }
+  }
+  if (parsedJson['operationName'] !== declaration.operationName) {
+    return denied(operation, 'body', 'GraphQL operationName changed.');
+  }
+  if (parsedJson['query'] !== declaration.document) {
+    return denied(operation, 'body', 'GraphQL query document changed.');
+  }
+  const declaredNames = Object.keys(declaration.variables ?? {});
+  const rawVariables = parsedJson['variables'];
+  if (declaration.variables === undefined) {
+    if (rawVariables !== undefined) {
+      return denied(operation, 'body', 'GraphQL variables were not declared.');
+    }
+  } else {
+    if (!isPlainRecord(rawVariables)) {
+      return denied(operation, 'body', 'GraphQL variables must be an object.');
+    }
+    const keys = sameKeys(Object.keys(rawVariables), declaredNames);
+    if (!keys.ok) {
+      if (keys.extra.length > 0) {
+        return denied(operation, 'body', `GraphQL variable "${keys.extra[0]}" is not declared.`);
+      }
+      return denied(operation, 'body', `GraphQL variable "${keys.missing[0]}" is missing.`);
+    }
+  }
+  const canonicalVariables: Record<string, string | number | boolean> = {};
+  if (declaration.variables !== undefined) {
+    for (const name of declaredNames) {
+      const result = bodyFieldValue(
+        name,
+        declaration.variables[name],
+        (rawVariables as Record<string, unknown>)[name],
+        params,
+      );
+      if (!result.ok) return denied(operation, 'body', result.message);
+      canonicalVariables[name] = result.canonical;
+    }
+  }
+  return ok(
+    JSON.stringify({
+      operationName: declaration.operationName,
+      query: declaration.document,
+      ...(declaration.variables !== undefined ? { variables: canonicalVariables } : {}),
+    }),
+  );
+}
+
+function validateBody(
+  operation: RecipeOperationName,
+  plan: RecipeRequestBodyV2,
+  body: string,
+  params: Readonly<Record<string, RecipeParamSpec>>,
+): AppResult<string> {
+  if (body.length > RECIPE_LIMITS.requestBodyBytes) {
+    return denied(operation, 'body', 'The request body is too large.');
+  }
+  switch (plan.kind) {
+    case 'form':
+      return validateFormBody(operation, plan, body, params);
+    case 'json':
+      return validateJsonBody(operation, plan, body, params);
+    case 'graphql':
+      return validateGraphqlBody(operation, plan, body, params);
+  }
+}
+
+const HOST_OWNED_HEADERS = new Set([
+  'authorization',
+  'content-length',
+  'content-type',
+  'cookie',
+  'host',
+  'origin',
+  'proxy-authorization',
+  'referer',
+]);
+
+/** Mitigates header smuggling from the worker: only reviewed names/values pass. */
+function validateHeaders(
+  operation: RecipeOperationName,
+  plan: RecipeOperationV2,
+  intentHeaders: Readonly<Record<string, string>> | undefined,
+): AppResult<void> {
+  const declared = new Map(
+    Object.entries(plan.request.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+  );
+  for (const [rawName, value] of Object.entries(intentHeaders ?? {})) {
+    const name = rawName.toLowerCase();
+    if (HOST_OWNED_HEADERS.has(name)) {
+      return denied(operation, 'header', `The request header "${name}" is host-owned.`);
+    }
+    if (!declared.has(name)) {
+      return denied(operation, 'header', `The request header "${name}" is not declared.`);
+    }
+    if (value !== declared.get(name)) {
+      return denied(operation, 'header', `The request header "${name}" changed its value.`);
+    }
+  }
+  return ok(undefined);
+}
+
 /**
  * Validates one request intent against the reviewed operation plan. It is
  * independent of what the worker believes it declared: the host rebuilds the
- * allowed origin, path, query and header set from the validated document.
+ * allowed origin, path, query, headers, body and language set from the
+ * validated document.
  */
 export function validateRecipeRequestIntent(
   recipe: Recipe,
   operation: RecipeOperationName,
   intent: RecipeRequestIntent,
-): AppResult<void> {
+  options: ValidateRecipeRequestOptions = {},
+): AppResult<NormalizedRecipeIntent> {
+  const surface: RecipeTransportSurface = options.surface ?? 'web';
   // v1 is frozen: S7 already checked the declared host, GET-only method, global
   // header set and budget. Adding shape checks here could change v1 results.
-  if (recipe.schemaVersion !== 2) return ok(undefined);
+  if (recipe.schemaVersion !== 2) {
+    if (intent.method !== 'GET' || (intent.body !== undefined && intent.body !== '')) {
+      return denied(operation, 'method', 'Only GET is allowed for a frozen v1 recipe.');
+    }
+    return ok({});
+  }
   const planned = recipe.operations[operation];
   if (planned === undefined) {
     return denied(operation, 'path', 'The operation is not declared.');
   }
   const plan: RecipeOperationV2 = planned;
-  if (intent.method !== 'GET' || plan.request.method !== 'GET') {
-    return denied(operation, 'method', 'Only GET is allowed for a recipe operation.');
+  if (surface !== 'desktop') {
+    if (plan.request.method !== 'GET' || intent.method !== 'GET') {
+      return denied(operation, 'method', 'Only GET is allowed on this transport surface.');
+    }
+    if (plan.request.contextHeaders !== undefined && plan.request.contextHeaders.length > 0) {
+      return denied(operation, 'header', 'Context headers are desktop-only.');
+    }
+    if (plan.request.state !== undefined) {
+      return denied(operation, 'state', 'Isolated state slots are desktop-only.');
+    }
+  }
+  if (intent.method !== plan.request.method) {
+    return denied(
+      operation,
+      'method',
+      'The request method is outside the declared operation plan.',
+    );
   }
   const template = templateInfo(plan.request.url);
   if (template === undefined) {
@@ -189,16 +538,32 @@ export function validateRecipeRequestIntent(
     }
   }
 
-  const declaredHeaders = new Set(
-    Object.keys(plan.request.headers ?? {}).map((name) => name.toLowerCase()),
-  );
-  for (const name of Object.keys(intent.headers ?? {})) {
-    if (!declaredHeaders.has(name.toLowerCase())) {
-      return denied(operation, 'header', `The request header "${name}" is not declared.`);
+  const headers = validateHeaders(operation, plan, intent.headers);
+  if (!headers.ok) return headers;
+
+  if (plan.request.method !== 'POST') {
+    if (intent.body !== undefined && intent.body !== '') {
+      return denied(operation, 'body', 'Only POST operations may carry a request body.');
     }
+  } else {
+    const bodyDeclaration = plan.request.body;
+    if (bodyDeclaration === undefined) {
+      return denied(operation, 'body', 'This POST operation does not declare a body.');
+    }
+    if (typeof intent.body !== 'string') {
+      return denied(operation, 'body', 'A POST operation requires its declared body.');
+    }
+    const body = validateBody(operation, bodyDeclaration, intent.body, plan.request.params);
+    if (!body.ok) return body;
+    const language = languageGrant(operation, plan.language, url);
+    if (!language.ok) return language;
+    return ok({
+      body: body.value,
+      contentType: RECIPE_BODY_CONTENT_TYPES[bodyDeclaration.kind],
+    });
   }
 
   const language = languageGrant(operation, plan.language, url);
   if (!language.ok) return language;
-  return ok(undefined);
+  return ok({});
 }

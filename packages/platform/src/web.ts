@@ -907,6 +907,17 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
       nextRevision: async () => ok(Date.now()),
       isAllowedHost: (providerId, url) => isProviderHostAllowed(providerId, url),
       request: async (input) => {
+        // S14b: web provider transport is GET-only end to end. A recipe's
+        // desktop declaration (or any client field) cannot widen this surface;
+        // CORS OPTIONS is not provider capability and there is no GET tunnel.
+        if ((input.method !== undefined && input.method !== 'GET') || input.body !== undefined) {
+          return err(
+            platformGatewayRefused('This source only supports GET on web.', {
+              status: 405,
+              gatewayError: 'method_not_allowed',
+            }),
+          );
+        }
         if (!isProviderHostAllowed(input.providerId, input.url)) {
           reportRefusal({
             kind: 'api',
@@ -918,16 +929,6 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         }
         const gateway = gatewayConfigFor(input.providerId);
         if (gateway !== undefined) {
-          // S14a web provider traffic is GET-only; POST/HEAD/state belongs to
-          // desktop transport (S14b), never a GET-tunnelling bridge.
-          if ((input.method !== undefined && input.method !== 'GET') || input.body !== undefined) {
-            return err(
-              platformGatewayRefused('This source only supports GET on web.', {
-                status: 405,
-                gatewayError: 'method_not_allowed',
-              }),
-            );
-          }
           if (gateway.config.preferGateway === true) {
             const access = await gatewayAccess(gateway);
             if (access === undefined) {

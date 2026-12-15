@@ -1,5 +1,6 @@
 import type { AppResult, ConnectionProbeResult, DnsResolver, DnsSettings } from '@app/shared';
 import type { RendererImportReport } from './ipc-schemas.js';
+import type { ProviderTransportPolicy } from './provider-transport.js';
 
 export type PlatformRuntime = 'web' | 'pwa' | 'electron' | 'unknown';
 
@@ -132,6 +133,14 @@ export interface ProviderNetworkRegistration {
     readonly version?: string;
     readonly digest?: string;
   };
+  /** Installation digest; rotates the desktop session partition on change. */
+  readonly digest?: string;
+  /**
+   * Desktop-only per-operation transport grants mirrored from the reviewed
+   * recipe (method, URL template, query, headers, body, state). Web and the
+   * gateway ignore it and stay GET-only.
+   */
+  readonly transport?: ProviderTransportPolicy;
 }
 
 /**
