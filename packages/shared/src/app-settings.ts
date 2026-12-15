@@ -4,7 +4,9 @@ import {
   contentSelectionSchema,
   legacyContentSelection,
   legacyLanguageProjection,
+  parseStrictContentSelection,
 } from './content-selection.js';
+import { isPlainObject } from './object.js';
 import type { AppResult } from './result.js';
 import { createAppError, err, ok } from './result.js';
 
@@ -94,6 +96,110 @@ type AppSettingsShape = z.infer<typeof appSettingsSchema>;
 
 /** The stored settings record. Content languages are one atomic value. */
 export type AppSettings = Readonly<AppSettingsShape>;
+
+/**
+ * The app settings a local backup carries and restores: the host-owned
+ * shareable presentation/locale/content fields from the S8 sync policy. Device
+ * settings (cache budget, low-memory, DNS) are local to the machine and are
+ * never exported or overwritten by a restore (proposal §7, §S11).
+ */
+export const BACKUP_APP_SETTING_KEYS = [
+  'explicitContent',
+  'showProviderErrors',
+  'contentLanguages',
+  'reduceMotion',
+  'reduceTransparency',
+  'locale',
+] as const satisfies readonly (keyof AppSettings)[];
+
+export type BackupAppSettings = Readonly<
+  Pick<AppSettings, (typeof BACKUP_APP_SETTING_KEYS)[number]>
+>;
+
+export function shareableAppSettings(settings: AppSettings): BackupAppSettings {
+  return {
+    explicitContent: settings.explicitContent,
+    showProviderErrors: settings.showProviderErrors,
+    contentLanguages: settings.contentLanguages,
+    reduceMotion: settings.reduceMotion,
+    reduceTransparency: settings.reduceTransparency,
+    locale: settings.locale,
+  };
+}
+
+/**
+ * Validates a backup's app-settings section against the live settings contract,
+ * filling fields older files predate with defaults and adapting a pre-S8
+ * `preferredLanguages` array through the same adapter as live reads. The
+ * canonical result carries only the shareable projection; device fields and
+ * unknown keys are ignored here and reported by the codec as refused fields.
+ */
+export function validateBackupAppSettings(input: unknown): AppResult<BackupAppSettings> {
+  if (!isPlainObject(input)) {
+    return err(
+      createAppError({
+        code: 'app.settings.invalid',
+        message: 'App settings must be an object.',
+      }),
+    );
+  }
+  const raw = input as Record<string, unknown>;
+  const hasOwn = (key: string): boolean => Object.hasOwn(raw, key);
+  const candidate: Record<string, unknown> = { ...getDefaultAppSettings() };
+  for (const key of BACKUP_APP_SETTING_KEYS) {
+    if (hasOwn(key)) candidate[key] = raw[key];
+  }
+  // A pre-S8 v4 file has only the legacy array; parse it through the strict
+  // canonical selection path so a malformed list cannot be narrowed silently.
+  if (!hasOwn('contentLanguages') && hasOwn('preferredLanguages')) {
+    const { contentLanguages: _defaultSelection, ...rest } = candidate;
+    const legacy = legacyContentSelection(raw['preferredLanguages']);
+    if (legacy === undefined) {
+      return err(
+        createAppError({
+          code: 'app.settings.invalid',
+          message: 'preferredLanguages must be a non-empty list of valid language codes.',
+        }),
+      );
+    }
+    return finishBackupAppSettings({ ...rest, contentLanguages: legacy });
+  }
+  if (hasOwn('contentLanguages')) {
+    const strict = parseStrictContentSelection(raw['contentLanguages']);
+    if (strict === undefined) {
+      return err(
+        createAppError({
+          code: 'app.settings.invalid',
+          message:
+            'contentLanguages must be all languages or a non-empty bounded list of language codes.',
+        }),
+      );
+    }
+    candidate['contentLanguages'] = strict;
+  }
+  return finishBackupAppSettings(candidate);
+}
+
+function finishBackupAppSettings(candidate: Record<string, unknown>): AppResult<BackupAppSettings> {
+  const parsed = validateAppSettings(candidate);
+  if (!parsed.ok) return err(parsed.error);
+  return ok(shareableAppSettings(parsed.value));
+}
+
+/** Keys present in a raw backup app-settings section that this build does not restore. */
+export function refusedBackupAppSettingKeys(input: unknown): readonly string[] {
+  if (!isPlainObject(input)) return [];
+  const raw = input as Record<string, unknown>;
+  const adaptedLegacy =
+    !Object.hasOwn(raw, 'contentLanguages') &&
+    Object.hasOwn(raw, 'preferredLanguages') &&
+    legacyContentSelection(raw['preferredLanguages']) !== undefined;
+  return Object.keys(raw).filter((key) => {
+    if ((BACKUP_APP_SETTING_KEYS as readonly string[]).includes(key)) return false;
+    if (key === 'preferredLanguages' && adaptedLegacy) return false;
+    return true;
+  });
+}
 
 export function getDefaultAppSettings(): AppSettings {
   return {

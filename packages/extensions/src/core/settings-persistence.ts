@@ -1,11 +1,5 @@
 import type { AppResult } from '@app/shared';
-import {
-  err,
-  legacyContentSelection,
-  legacyLanguageProjection,
-  ok,
-  parseProviderContentSelection,
-} from '@app/shared';
+import { err, legacyLanguageProjection, ok, storedProviderContentSelection } from '@app/shared';
 import type { ContentRating, ProviderManifest } from '@app/shared';
 import type { AppDrizzleDb } from '@app/db';
 import { getProviderSettingsRecord, upsertProviderSettingsRecord } from '@app/db';
@@ -69,9 +63,7 @@ export function recordToSettings(record: Record<string, unknown>): ProviderSetti
     out.enabled = record['enabled'];
   }
   // The atomic key wins; the legacy array is the value an older build stored.
-  const contentSelection =
-    parseProviderContentSelection(record['contentSelection']) ??
-    legacyContentSelection(record['preferredLanguages']);
+  const contentSelection = storedProviderContentSelection(record);
   if (contentSelection !== undefined) {
     out.contentSelection = contentSelection;
   }

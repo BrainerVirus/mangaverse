@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 4,
+  "metadata": {
+    "createdAt": "2026-11-01T10:00:00.000Z",
+    "appVersion": "0.0.1",
+    "deviceName": "Old Mac"
+  },
+  "library": [
+    {
+      "id": "lib-legacy-1",
+      "mangaId": "manga-legacy",
+      "favorite": true,
+      "categoryIds": ["cat-fantasy"],
+      "status": "reading",
+      "unreadCount": 1,
+      "lastReadChapterId": "chapter-legacy-1",
+      "progressPercent": 35,
+      "addedAt": "2026-10-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z"
+    }
+  ],
+  "mangaIdentities": [
+    {
+      "id": "manga-legacy",
+      "canonicalTitle": "Legacy Manga",
+      "alternativeTitles": [
+        {
+          "locale": "ja",
+          "value": "レガシー漫画"
+        }
+      ],
+      "authors": [
+        {
+          "name": "Legacy Author"
+        }
+      ],
+      "artists": [],
+      "tags": [
+        {
+          "id": "tag-1",
+          "label": "Fantasy"
+        }
+      ],
+      "status": "ongoing",
+      "contentRating": "safe",
+      "language": "ja",
+      "providerMappings": [
+        {
+          "id": "mapping-legacy",
+          "providerId": "mangadex",
+          "providerMangaId": "remote-legacy",
+          "providerTitle": "Legacy Manga",
+          "providerUrl": "https://mangadex.org/title/remote-legacy",
+          "lastSyncedAt": "2026-10-20T00:00:00.000Z"
+        }
+      ],
+      "defaultProviderMappingId": "mapping-legacy",
+      "merged": false,
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z"
+    }
+  ],
+  "installedExtensions": [
+    {
+      "id": "mangadex",
+      "manifest": {
+        "id": "mangadex",
+        "name": "MangaDex",
+        "version": "0.1.1",
+        "source": {
+          "url": "https://mangadex.org"
+        },
+        "compatibility": {
+          "platforms": ["web", "desktop"]
+        },
+        "network": {
+          "domains": ["api.mangadex.org", "uploads.mangadex.org"]
+        },
+        "capabilities": {
+          "discovery.search": true,
+          "metadata.details": true,
+          "metadata.chapters": true,
+          "metadata.pages": true
+        },
+        "permissions": ["network.http"],
+        "languages": ["en", "ja"],
+        "contentFlags": {
+          "nsfw": false,
+          "suggestive": true,
+          "violence": true
+        }
+      },
+      "sourceUrl": "https://mangadex.org",
+      "installedVersion": "0.1.1",
+      "enabled": true,
+      "installedAt": "2026-10-01T00:00:00.000Z",
+      "updatedAt": "2026-10-01T00:00:00.000Z",
+      "state": "installed",
+      "health": "ok",
+      "warnings": []
+    }
+  ],
+  "readerSettings": {
+    "readingMode": "auto",
+    "pageLayout": "auto",
+    "fitMode": "auto",
+    "tapZoneLayout": "leftRight",
+    "tapZoneDebugOverlay": false,
+    "navigationDirection": "default",
+    "pageTransition": "none",
+    "chromeVisibility": "auto",
+    "preloadAhead": 4,
+    "preloadBehind": 1,
+    "prefetchBudgetBytes": 262144000,
+    "verticalGapPx": 0,
+    "minZoom": 1,
+    "maxZoom": 3,
+    "doubleTapZoom": 1.5,
+    "pinchSensitivity": 1,
+    "gestureSensitivity": 1,
+    "backgroundColor": "#000000",
+    "imageSmoothing": true,
+    "keepScreenOn": true,
+    "fullscreenOnOpen": false,
+    "wheelBehavior": "scroll",
+    "keyboardShortcuts": [],
+    "longStripOptimization": true,
+    "lowMemoryMode": false,
+    "dataSaver": false,
+    "tilingThreshold": "auto",
+    "displayDownscale": "auto",
+    "diagnosticsEnabled": false,
+    "spreadOffset": 0,
+    "widePageMode": "isolate",
+    "maxStripWidthPercent": 100,
+    "showPageNumber": true,
+    "showChapterTransition": true,
+    "nextChapterThresholdPercent": 25
+  },
+  "providerSettings": {
+    "providerSnapshots": [
+      {
+        "providerId": "mangadex",
+        "label": "MangaDex",
+        "settings": {
+          "preferredLanguages": ["en"],
+          "nsfwAllowed": false
+        }
+      }
+    ]
+  },
+  "themeSettings": {
+    "presetId": "default",
+    "dark": false
+  },
+  "themes": [],
+  "appSettings": {
+    "explicitContent": false,
+    "showProviderErrors": true,
+    "preferredLanguages": ["en"],
+    "lowMemoryMode": false,
+    "reduceMotion": false,
+    "reduceTransparency": false,
+    "imageCacheLimitBytes": 524288000,
+    "locale": "system",
+    "dnsResolver": "system",
+    "dnsCustomUrl": ""
+  },
+  "categories": [
+    {
+      "id": "cat-fantasy",
+      "name": "Fantasy",
+      "color": "#ff00aa",
+      "pinned": true,
+      "sortIndex": 0,
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "updatedAt": "2026-10-01T00:00:00.000Z"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "chapter-legacy-1",
+      "mangaId": "manga-legacy",
+      "providerMappingId": "mapping-legacy",
+      "providerId": "mangadex",
+      "providerChapterId": "remote-ch-1",
+      "title": "Chapter 1",
+      "index": 1,
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "updatedAt": "2026-10-01T00:00:00.000Z"
+    }
+  ],
+  "chapterReadStates": [
+    {
+      "chapterId": "chapter-legacy-1",
+      "mangaId": "manga-legacy",
+      "providerMappingId": "mapping-legacy",
+      "progress": {
+        "readPercent": 35,
+        "lastPageIndex": 1,
+        "completed": false,
+        "startedAt": "2026-10-02T00:00:00.000Z",
+        "updatedAt": "2026-10-02T00:00:00.000Z"
+      }
+    }
+  ],
+  "readingHistory": [
+    {
+      "id": "history-1",
+      "mangaId": "manga-legacy",
+      "chapterId": "chapter-legacy-1",
+      "readAt": "2026-10-02T00:00:00.000Z",
+      "providerMappingId": "mapping-legacy"
+    }
+  ],
+  "migrationHistory": [
+    {
+      "id": "migration-1",
+      "mangaId": "manga-legacy",
+      "sourceProviderId": "mangadex",
+      "sourceProviderMangaId": "old-remote",
+      "targetProviderId": "mangadex",
+      "targetProviderMangaId": "remote-legacy",
+      "completedAt": "2026-10-03T00:00:00.000Z",
+      "batchId": "batch-legacy"
+    }
+  ]
+}

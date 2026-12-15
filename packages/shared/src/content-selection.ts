@@ -18,7 +18,13 @@
 
 import { z } from 'zod';
 
-import { contentLanguageMatches, normalizeContentLanguages } from './language-tags.js';
+import {
+  contentLanguageMatches,
+  MAX_CONTENT_LANGUAGES,
+  MAX_LANGUAGE_TAG_LENGTH,
+  normalizeContentLanguages,
+  normalizeLanguageTag,
+} from './language-tags.js';
 import { createAppError, type AppError } from './result.js';
 
 /** Only these content languages, in the user's priority order. */
@@ -74,6 +80,55 @@ export function parseProviderContentSelection(raw: unknown): ProviderContentSele
     return INHERIT_CONTENT_SELECTION;
   }
   return parseContentSelection(raw);
+}
+
+/**
+ * Strict backup-document parsing: same canonical result as the live parsers, but
+ * malformed or oversized entries are refused instead of silently dropped or
+ * truncated. The backup codec uses this so a v5 file cannot carry a partial
+ * selection that the live adapter would quietly narrow.
+ */
+function strictSelectionTags(raw: unknown): boolean {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_CONTENT_LANGUAGES) return false;
+  for (const entry of raw) {
+    if (typeof entry !== 'string' || entry.length > MAX_LANGUAGE_TAG_LENGTH) return false;
+    if (normalizeLanguageTag(entry) === undefined) return false;
+  }
+  return true;
+}
+
+export function parseStrictContentSelection(raw: unknown): ContentSelection | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const record = raw as { readonly kind?: unknown; readonly tags?: unknown };
+  if (record.kind === 'all') return ALL_CONTENT_LANGUAGES;
+  if (record.kind !== 'only' || !strictSelectionTags(record.tags)) return undefined;
+  return parseContentSelection(raw);
+}
+
+export function parseStrictProviderContentSelection(
+  raw: unknown,
+): ProviderContentSelection | undefined {
+  if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+    if ((raw as { readonly kind?: unknown }).kind === 'inherit') {
+      return INHERIT_CONTENT_SELECTION;
+    }
+  }
+  return parseStrictContentSelection(raw);
+}
+
+/**
+ * Reads the stored provider settings record through one canonical adapter: the
+ * atomic `contentSelection` key wins, and a pre-S8 `preferredLanguages` array is
+ * read as the `only` selection it meant. Shared by live settings reads, export
+ * and backup restore so none of them hand-rolls the legacy rule.
+ */
+export function storedProviderContentSelection(
+  record: Readonly<Record<string, unknown>>,
+): ProviderContentSelection | undefined {
+  return (
+    parseProviderContentSelection(record['contentSelection']) ??
+    legacyContentSelection(record['preferredLanguages'])
+  );
 }
 
 /** The SQL/window filter for a selection: `undefined` means every language. */
