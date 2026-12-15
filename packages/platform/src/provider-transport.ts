@@ -1,3 +1,4 @@
+import { readOnlyGraphqlDocumentProblem } from '@app/shared';
 import * as z from 'zod';
 
 /**
@@ -47,16 +48,23 @@ const providerBodyFieldsSchema = z
 export const providerTransportBodySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('form'), fields: providerBodyFieldsSchema }),
   z.strictObject({ kind: z.literal('json'), fields: providerBodyFieldsSchema }),
-  z.strictObject({
-    kind: z.literal('graphql'),
-    operationName: z
-      .string()
-      .min(1)
-      .max(64)
-      .refine((value) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)),
-    document: z.string().min(1).max(8192),
-    variables: providerBodyFieldsSchema.optional(),
-  }),
+  z
+    .strictObject({
+      kind: z.literal('graphql'),
+      operationName: z
+        .string()
+        .min(1)
+        .max(64)
+        .refine((value) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)),
+      document: z.string().min(1).max(8192),
+      variables: providerBodyFieldsSchema.optional(),
+    })
+    .superRefine((body, ctx) => {
+      const problem = readOnlyGraphqlDocumentProblem(body.document, body.operationName);
+      if (problem !== undefined) {
+        ctx.addIssue({ code: 'custom', message: problem, path: ['document'] });
+      }
+    }),
 ]);
 export type ProviderTransportBody = z.output<typeof providerTransportBodySchema>;
 

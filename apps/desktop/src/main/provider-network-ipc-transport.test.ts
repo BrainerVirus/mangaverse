@@ -7,6 +7,7 @@ import type { ProviderNetworkRegistration, ProviderTransportPolicy } from '@app/
 import type { RequestHop } from './main-process-fetch.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
 import { registerProviderNetworkIpc } from './provider-network-ipc.js';
+import { authorizeProviderRequest } from './provider-transport-policy.js';
 import { createProviderSessionStore } from './provider-session-store.js';
 import type { ElectronSafeStorageLike } from './secure-storage.js';
 
@@ -443,5 +444,132 @@ describe('desktop provider transport v2', () => {
     expect(result.ok).toBe(true);
     expect(requestHop.mock.calls[0]?.[0]?.headers?.['authorization']).toBe('Bearer top-secret');
     expect(JSON.stringify(result)).not.toContain('top-secret');
+  });
+});
+
+describe('desktop GraphQL transport probes', () => {
+  it('rejects fragment policies at registration and at request authorization', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: Buffer.from('{}'),
+      finalUrl: request.url.toString(),
+    }));
+    const ctx = register({ requestHop });
+    const fragmentDocument = 'query SearchManga { search { ... on Result { id } } }';
+    const fragmentPolicy: ProviderTransportPolicy = {
+      operations: {
+        search: {
+          method: 'POST',
+          url: 'https://api.example.com/search',
+          params: { query: { type: 'string', maxLength: 64 } },
+          body: {
+            kind: 'graphql',
+            operationName: 'SearchManga',
+            document: fragmentDocument,
+            variables: { query: { param: 'query' } },
+          },
+        },
+      },
+    };
+    const replaced = (await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com'],
+        digest: DIGEST_A,
+        transport: fragmentPolicy,
+      },
+    ])) as { ok: boolean };
+    expect(replaced.ok).toBe(false);
+    expect(ctx.allowlist.size()).toBe(0);
+    const request = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search',
+      operation: 'search',
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        operationName: 'SearchManga',
+        query: fragmentDocument,
+        variables: { query: 'x' },
+      }),
+    })) as { ok: boolean };
+    expect(request.ok).toBe(false);
+    expect(requestHop).not.toHaveBeenCalled();
+
+    const direct = authorizeProviderRequest(
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com'],
+        digest: DIGEST_A,
+        transport: fragmentPolicy,
+      },
+      {
+        url: 'https://api.example.com/search',
+        operation: 'search',
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          operationName: 'SearchManga',
+          query: fragmentDocument,
+          variables: { query: 'x' },
+        }),
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(direct.ok).toBe(false);
+    expect(direct.ok ? 'ok' : direct.error.code).toBe('network.request-denied');
+  });
+
+  it('allows a GraphQL policy whose string literal only mentions fragment text', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: Buffer.from('{"data":[]}'),
+      finalUrl: request.url.toString(),
+    }));
+    const ctx = register({ requestHop });
+    const document =
+      'query SearchManga($query: String!) { search(q: $query, filter: "... on Result { ...Frag }") { id } }';
+    const stringPolicy: ProviderTransportPolicy = {
+      operations: {
+        search: {
+          method: 'POST',
+          url: 'https://api.example.com/search',
+          params: { query: { type: 'string', maxLength: 64 } },
+          body: {
+            kind: 'graphql',
+            operationName: 'SearchManga',
+            document,
+            variables: { query: { param: 'query' } },
+          },
+        },
+      },
+    };
+    const replaced = (await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com'],
+        digest: DIGEST_A,
+        transport: stringPolicy,
+      },
+    ])) as { ok: boolean };
+    expect(replaced.ok).toBe(true);
+    const result = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search',
+      operation: 'search',
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        operationName: 'SearchManga',
+        query: document,
+        variables: { query: '...' },
+      }),
+    })) as { ok: boolean };
+    expect(result.ok).toBe(true);
+    expect(requestHop).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { runRecipeOperation } from './engine.js';
 import { validateRecipeRequestIntent } from './plan.js';
 import { RECIPE_LIMITS } from './constants.js';
-import { validateRecipeDocument, type Recipe } from './schema.js';
+import { validateRecipeDocument, type Recipe, type RecipeOperationV2 } from './schema.js';
 import { createStubRequest } from './__tests__/support.js';
 
 type JsonObject = Record<string, unknown>;
@@ -505,5 +505,156 @@ describe('v2 desktop transport declarations', () => {
         { surface: 'desktop' },
       ).ok,
     ).toBe(true);
+  });
+});
+
+function graphqlRecipe(document: string, operationName = 'SearchManga'): JsonObject {
+  return recipe(
+    {},
+    {
+      method: 'POST',
+      url: 'https://api.example.com/search',
+      body: {
+        kind: 'graphql',
+        operationName,
+        document,
+        variables: { query: { param: 'query' } },
+      },
+    },
+  );
+}
+
+describe('v2 GraphQL pinned document probes', () => {
+  it.each([
+    ['inline fragment', 'query SearchManga { search { ... on Result { id } } }'],
+    ['fragment spread', 'query SearchManga { search { ...ResultFields } }'],
+    [
+      'fragment definition and spread',
+      'query SearchManga { search { ...F } } fragment F on Result { id }',
+    ],
+    ['spread with whitespace', 'query SearchManga { search { ...   on Result { id } } }'],
+    [
+      'spread split by a line comment',
+      'query SearchManga { search { ... # comment\n on Result { id } } }',
+    ],
+    [
+      'spread with block-comment text',
+      'query SearchManga { search { ... /*comment*/ on Result { id } } }',
+    ],
+    ['spread glued to on', 'query SearchManga { search { ...on Result { id } } }'],
+    ['malformed dot split', 'query SearchManga { search { .. .ResultFields } }'],
+    ['comma-separated dots', 'query SearchManga { search { .., .ResultFields } }'],
+    ['inline fragment without type', 'query SearchManga { search { ... { id } } }'],
+  ])('denies %s at schema validation', (_label, document) => {
+    expect(invalid(graphqlRecipe(document))).toBe('operations.search.request.body.document');
+  });
+
+  it('keeps non-fragment keyword, introspection and variable probes denied', () => {
+    expect(invalid(graphqlRecipe('mutation SearchManga { deleteAll }'))).toBe(
+      'operations.search.request.body.document',
+    );
+    expect(invalid(graphqlRecipe('subscription SearchManga { changed }'))).toBe(
+      'operations.search.request.body.document',
+    );
+    expect(invalid(graphqlRecipe('query SearchManga { search { aliased: __typename } }'))).toBe(
+      'operations.search.request.body.document',
+    );
+    expect(
+      invalid(
+        graphqlRecipe('query SearchManga { search { aliased: __schema { types { name } } } }'),
+      ),
+    ).toBe('operations.search.request.body.document');
+    expect(invalid(graphqlRecipe('query SearchManga { search { id } } query Other { id }'))).toBe(
+      'operations.search.request.body.document',
+    );
+    expect(invalid(graphqlRecipe('query Other { search { id } }'))).toBe(
+      'operations.search.request.body.document',
+    );
+    expect(
+      invalid(graphqlRecipe('query SearchManga { search { id } } # trailing fragment keyword')),
+    ).toBeUndefined();
+    expect(
+      invalid(graphqlRecipe('query SearchManga($other: String) { search(q: $other) { id } }')),
+    ).toBe('operations.search.request.body.variables');
+  });
+
+  it('allows spread-like text inside strings, block strings and comments', () => {
+    const blockString =
+      'query SearchManga($query: String!) { search(q: $query, doc: ' +
+      '"""' +
+      '... on Result { ...Frag } fragment __typename mutation $notVar' +
+      '"""' +
+      ') { id } }';
+    const escapedBlockString =
+      'query SearchManga($query: String!) { search(q: $query, doc: ' +
+      '"""' +
+      'quote \\' +
+      '"""' +
+      ' still ... on X' +
+      '"""' +
+      ') { id } }';
+    for (const document of [
+      'query SearchManga($query: String!) { search(q: $query, filter: "... on Result { ...Frag } $notVar fragment __typename mutation") { id } }',
+      blockString,
+      escapedBlockString,
+      'query SearchManga($query: String!) { # ... on Result { ...Frag } fragment __typename mutation\n search(q: $query) { id } }',
+    ]) {
+      expect(invalid(graphqlRecipe(document))).toBeUndefined();
+      const parsedRecipe = parsed(graphqlRecipe(document));
+      expect(
+        normalized(parsedRecipe, {
+          url: 'https://api.example.com/search',
+          method: 'POST',
+          body: JSON.stringify({
+            operationName: 'SearchManga',
+            query: document,
+            variables: { query: '...' },
+          }),
+        }).ok,
+      ).toBe(true);
+    }
+  });
+
+  it('refuses a tampered plan document with a fragment at the host layer before I/O', () => {
+    const valid = parsed(
+      graphqlRecipe('query SearchManga($query: String!) { search(q: $query) { id } }'),
+    );
+    const operation = valid.operations.search as RecipeOperationV2 | undefined;
+    if (operation === undefined || operation.request.body?.kind !== 'graphql') {
+      throw new Error('expected a GraphQL operation');
+    }
+    const tampered = {
+      ...valid,
+      operations: {
+        ...valid.operations,
+        search: {
+          ...operation,
+          request: {
+            ...operation.request,
+            body: {
+              ...operation.request.body,
+              document: 'query SearchManga { search { ... on Result { id } } }',
+            },
+          },
+        },
+      },
+    } as unknown as Recipe;
+    const result = validateRecipeRequestIntent(
+      tampered,
+      'search',
+      {
+        url: 'https://api.example.com/search',
+        method: 'POST',
+        body: JSON.stringify({
+          operationName: 'SearchManga',
+          query: 'query SearchManga { search { ... on Result { id } } }',
+          variables: {},
+        }),
+        timeoutMs: 1_000,
+      },
+      { surface: 'desktop' },
+    );
+    expect(denied(result).code).toBe('extensions.recipe.grant.denied');
+    expect(denied(result).details).toMatchObject({ grant: 'body' });
   });
 });

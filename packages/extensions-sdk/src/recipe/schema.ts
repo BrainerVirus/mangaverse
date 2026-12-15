@@ -1,5 +1,12 @@
 import type { AppResult } from '@app/shared';
-import { err, MAX_LANGUAGE_TAG_LENGTH, normalizeLanguageTag, ok } from '@app/shared';
+import {
+  err,
+  graphqlDocumentVariableNames,
+  MAX_LANGUAGE_TAG_LENGTH,
+  normalizeLanguageTag,
+  ok,
+  readOnlyGraphqlDocumentProblem,
+} from '@app/shared';
 import * as z from 'zod';
 
 import {
@@ -309,72 +316,6 @@ const graphqlOperationNameSchema = z
     error: 'must be a GraphQL operation name',
   });
 
-/**
- * Strips GraphQL comments and string literals so keyword checks cannot be
- * fooled by quotes or comments. This is deliberately a conservative lexer for
- * the pinned read-only document, not a general GraphQL parser.
- */
-function stripGraphqlNoise(document: string): string {
-  let out = '';
-  let index = 0;
-  while (index < document.length) {
-    const char = document[index];
-    if (char === '#') {
-      while (index < document.length && document[index] !== '\n') index += 1;
-      out += ' ';
-      continue;
-    }
-    if (char === '"') {
-      if (document.slice(index, index + 3) === '"""') {
-        const end = document.indexOf('"""', index + 3);
-        if (end < 0) return '';
-        index = end + 3;
-      } else {
-        index += 1;
-        while (index < document.length) {
-          const current = document[index];
-          if (current === '\\') {
-            index += 2;
-            continue;
-          }
-          index += 1;
-          if (current === '"') break;
-        }
-      }
-      out += ' "" ';
-      continue;
-    }
-    out += char;
-    index += 1;
-  }
-  return out;
-}
-
-function graphqlDocumentProblem(document: string, operationName: string): string | undefined {
-  const stripped = stripGraphqlNoise(document).trim();
-  if (stripped.length === 0) return 'must be a complete GraphQL query document';
-  // Variable names are not operation keywords: `$query` must not count as a
-  // second `query` definition and `$mutation` is not a mutation.
-  const withoutVariables = stripped.replace(/\$[A-Za-z_][A-Za-z0-9_]*/g, '$var');
-  if (!new RegExp(`^query\\s+${operationName}\\b`).test(withoutVariables)) {
-    return `must start with the named query "${operationName}"`;
-  }
-  if (/\b(mutation|subscription|fragment)\b/.test(withoutVariables)) {
-    return 'must be a single read-only query without mutation, subscription or fragment definitions';
-  }
-  if (/__(schema|type|typename)\b/.test(withoutVariables)) {
-    return 'must not request GraphQL introspection fields';
-  }
-  const queryDefinitions = withoutVariables.match(/\bquery\b/g) ?? [];
-  if (queryDefinitions.length !== 1) {
-    return 'must contain exactly one query operation';
-  }
-  if (stripped.includes('[') && /^\s*\[/.test(document)) {
-    return 'must not be a batched query';
-  }
-  return undefined;
-}
-
 const graphqlBodySchema = z
   .strictObject({
     kind: z.literal('graphql'),
@@ -383,15 +324,14 @@ const graphqlBodySchema = z
     variables: bodyFieldsSchema.optional(),
   })
   .superRefine((body, ctx) => {
-    const problem = graphqlDocumentProblem(body.document, body.operationName);
+    const problem = readOnlyGraphqlDocumentProblem(body.document, body.operationName);
     if (problem !== undefined) {
       ctx.addIssue({ code: 'custom', message: problem, path: ['document'] });
       return;
     }
     const declaredVariables = new Set(Object.keys(body.variables ?? {}));
-    for (const match of body.document.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)/g)) {
-      const name = match[1];
-      if (name !== undefined && !declaredVariables.has(name)) {
+    for (const name of graphqlDocumentVariableNames(body.document)) {
+      if (!declaredVariables.has(name)) {
         ctx.addIssue({
           code: 'custom',
           message: `GraphQL variable $${name} is not declared in variables`,

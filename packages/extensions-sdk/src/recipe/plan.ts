@@ -1,5 +1,5 @@
 import type { AppResult } from '@app/shared';
-import { err, ok } from '@app/shared';
+import { err, ok, readOnlyGraphqlDocumentProblem } from '@app/shared';
 
 import {
   RECIPE_BODY_CONTENT_TYPES,
@@ -332,6 +332,13 @@ function validateGraphqlBody(
   body: string,
   params: Readonly<Record<string, RecipeParamSpec>>,
 ): AppResult<string> {
+  const documentProblem = readOnlyGraphqlDocumentProblem(
+    declaration.document,
+    declaration.operationName,
+  );
+  if (documentProblem !== undefined) {
+    return denied(operation, 'body', `GraphQL document ${documentProblem}.`);
+  }
   const parsedBody = parseBoundedJson(body, RECIPE_LIMITS.requestBodyBytes);
   if (!parsedBody.ok) {
     return denied(operation, 'body', 'GraphQL body is not valid JSON.');

@@ -1,4 +1,11 @@
-import { createAppError, err, ok, parseBoundedJson, type AppResult } from '@app/shared';
+import {
+  createAppError,
+  err,
+  ok,
+  parseBoundedJson,
+  readOnlyGraphqlDocumentProblem,
+  type AppResult,
+} from '@app/shared';
 import {
   PROVIDER_BODY_CONTENT_TYPES,
   PROVIDER_TRANSPORT_MAX_BODY_BYTES,
@@ -397,6 +404,15 @@ function validateBody(
       }
     }
     return ok(canonical.toString());
+  }
+  if (bodyDeclaration.kind === 'graphql') {
+    const documentProblem = readOnlyGraphqlDocumentProblem(
+      bodyDeclaration.document,
+      bodyDeclaration.operationName,
+    );
+    if (documentProblem !== undefined) {
+      return denied(`GraphQL document ${documentProblem}.`);
+    }
   }
   const parsedBody = parseBoundedJson(body, PROVIDER_TRANSPORT_MAX_BODY_BYTES);
   if (!parsedBody.ok) {
