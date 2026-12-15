@@ -25,7 +25,6 @@ import {
   RECIPE_LIMITS,
   type RecipeChapterFeedReason,
   type RecipeOperationName,
-  type RecipeTransformName,
 } from './constants.js';
 import { isDeclaredRecipeHost } from './domain.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
@@ -42,19 +41,22 @@ import { evaluateJsonPath, parseJsonPath } from './path.js';
 import {
   type Recipe,
   type RecipeHtmlMapEntry,
+  type RecipeHtmlMapEntryV2,
   type RecipeMapEntry,
+  type RecipeMapEntryV2,
   type RecipeOperation,
   type RecipeOperationV2,
   type RecipeParamSpec,
   type RecipeRequest,
   type RecipeRequestV2,
+  type RecipeTransformV2,
   type RecipeV1,
   type RecipeV2,
   validateRecipeDocument,
 } from './schema.js';
 import { parseSelector, selectElements } from './selectors.js';
 import { parseTemplate, substituteTemplate, substituteTemplateRaw } from './template.js';
-import { applyTransform } from './transforms.js';
+import { applyRecipeTransform } from './transforms.js';
 
 /** The injected transport plus an optional clock for the cooperative budget. */
 export interface RecipeEngineDeps {
@@ -167,12 +169,264 @@ function asNumber(value: unknown): number | undefined {
 }
 
 function applyEntryTransform(
-  transform: RecipeTransformName | undefined,
+  transform: RecipeTransformV2 | undefined,
   value: unknown,
   baseUrl: string,
-): unknown {
-  if (transform === undefined || value === undefined) return value;
-  return applyTransform(transform, value, { baseUrl });
+): AppResult<unknown> {
+  if (transform === undefined || value === undefined) return ok(value);
+  return applyRecipeTransform(transform, value, { baseUrl });
+}
+
+function applyEntryTransformToValues(
+  transform: RecipeTransformV2 | undefined,
+  values: readonly unknown[],
+  baseUrl: string,
+): AppResult<readonly unknown[]> {
+  if (transform === undefined) return ok(values);
+  const transformed: unknown[] = [];
+  for (const value of values) {
+    const applied = applyEntryTransform(transform, value, baseUrl);
+    if (!applied.ok) return applied;
+    transformed.push(applied.value);
+  }
+  return ok(transformed);
+}
+
+type SortKey =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'number'; readonly value: number }
+  | { readonly kind: 'string'; readonly value: string }
+  | { readonly kind: 'boolean'; readonly value: boolean };
+
+type SortableKey = Exclude<SortKey, { readonly kind: 'missing' }>;
+
+interface SelectionComparisonBudget {
+  count: number;
+}
+
+function sortKeyOf(value: unknown): SortKey {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return { kind: 'number', value };
+  }
+  if (typeof value === 'string') return { kind: 'string', value };
+  if (typeof value === 'boolean') return { kind: 'boolean', value };
+  return { kind: 'missing' };
+}
+
+function sortRank(key: SortableKey): number {
+  if (key.kind === 'number') return 0;
+  if (key.kind === 'string') return 1;
+  return 2;
+}
+
+function compareSortKeys(left: SortKey, right: SortKey, order: 'asc' | 'desc'): number {
+  if (left.kind === 'missing' && right.kind === 'missing') return 0;
+  if (left.kind === 'missing') return 1;
+  if (right.kind === 'missing') return -1;
+  const leftKey = left as SortableKey;
+  const rightKey = right as SortableKey;
+  let comparison: number;
+  const leftRank = sortRank(leftKey);
+  const rightRank = sortRank(rightKey);
+  if (leftRank !== rightRank) {
+    comparison = leftRank - rightRank;
+  } else if (leftKey.kind === 'number' && rightKey.kind === 'number') {
+    comparison = leftKey.value < rightKey.value ? -1 : leftKey.value > rightKey.value ? 1 : 0;
+  } else if (leftKey.kind === 'string' && rightKey.kind === 'string') {
+    comparison = leftKey.value < rightKey.value ? -1 : leftKey.value > rightKey.value ? 1 : 0;
+  } else if (leftKey.kind === 'boolean' && rightKey.kind === 'boolean') {
+    comparison = leftKey.value === rightKey.value ? 0 : leftKey.value ? 1 : -1;
+  } else {
+    comparison = 0;
+  }
+  return order === 'desc' ? -comparison : comparison;
+}
+
+function spendSelectionComparison(budget: SelectionComparisonBudget): boolean {
+  budget.count += 1;
+  return budget.count <= RECIPE_LIMITS.selectionComparisons;
+}
+
+function selectionComparisonsExceeded(): AppResult<never> {
+  return err(
+    recipeError(
+      RECIPE_ERROR_CODES.itemLimit,
+      `Selection exceeded ${RECIPE_LIMITS.selectionComparisons} comparisons.`,
+      { limit: RECIPE_LIMITS.selectionComparisons },
+    ),
+  );
+}
+
+function selectionList(values: readonly unknown[]): AppResult<readonly unknown[]> {
+  const list =
+    values.length === 1 && Array.isArray(values[0]) ? (values[0] as readonly unknown[]) : values;
+  if (list.length > RECIPE_LIMITS.selectionList) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.itemLimit,
+        `Selection list exceeds ${RECIPE_LIMITS.selectionList} entries.`,
+        { limit: RECIPE_LIMITS.selectionList, count: list.length },
+      ),
+    );
+  }
+  return ok(list);
+}
+
+function evaluateSelectionField(
+  element: unknown,
+  expression: string,
+): AppResult<readonly unknown[]> {
+  const parsed = parseJsonPath(expression, false);
+  if (!parsed.ok) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.invalid, `Selection path "${expression}" is invalid.`, {
+        path: expression,
+      }),
+    );
+  }
+  const evaluation = evaluateJsonPath(element, parsed.steps, RECIPE_LIMITS.selectionList);
+  if (evaluation.overflow) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.itemLimit,
+        `Selection path "${expression}" selected more than ${RECIPE_LIMITS.selectionList} values.`,
+        { path: expression, limit: RECIPE_LIMITS.selectionList },
+      ),
+    );
+  }
+  return ok(evaluation.values);
+}
+
+function sortSelectionList(
+  list: readonly unknown[],
+  sortBy: string,
+  order: 'asc' | 'desc',
+  budget: SelectionComparisonBudget,
+): AppResult<readonly unknown[]> {
+  const parsed = parseJsonPath(sortBy, false);
+  if (!parsed.ok) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.invalid, `Sort path "${sortBy}" is invalid.`, {
+        path: sortBy,
+      }),
+    );
+  }
+  const keyed: Array<{ readonly key: SortKey; readonly value: unknown }> = [];
+  for (const item of list) {
+    const evaluation = evaluateJsonPath(item, parsed.steps, RECIPE_LIMITS.selectionList);
+    if (evaluation.overflow) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.itemLimit,
+          `Sort path "${sortBy}" selected more than ${RECIPE_LIMITS.selectionList} values.`,
+          { path: sortBy, limit: RECIPE_LIMITS.selectionList },
+        ),
+      );
+    }
+    const key: SortKey =
+      evaluation.values.length === 1 ? sortKeyOf(evaluation.values[0]) : { kind: 'missing' };
+    keyed.push({ key, value: item });
+  }
+  if (keyed.length <= 1) return ok(keyed.map((entry) => entry.value));
+  let source = keyed;
+  let target: Array<{ readonly key: SortKey; readonly value: unknown }> = new Array(keyed.length);
+  for (let width = 1; width < keyed.length; width *= 2) {
+    for (let left = 0; left < keyed.length; left += 2 * width) {
+      const mid = Math.min(left + width, keyed.length);
+      const end = Math.min(left + 2 * width, keyed.length);
+      let i = left;
+      let j = mid;
+      let k = left;
+      while (i < mid && j < end) {
+        if (!spendSelectionComparison(budget)) return selectionComparisonsExceeded();
+        const leftEntry = source[i]!;
+        const rightEntry = source[j]!;
+        if (compareSortKeys(leftEntry.key, rightEntry.key, order) <= 0) {
+          target[k] = leftEntry;
+          i += 1;
+        } else {
+          target[k] = rightEntry;
+          j += 1;
+        }
+        k += 1;
+      }
+      while (i < mid) {
+        target[k] = source[i]!;
+        i += 1;
+        k += 1;
+      }
+      while (j < end) {
+        target[k] = source[j]!;
+        j += 1;
+        k += 1;
+      }
+    }
+    const swap = source;
+    source = target;
+    target = swap;
+  }
+  return ok(source.map((entry) => entry.value));
+}
+
+type JsonPathSelectionV2 = Extract<RecipeMapEntryV2, { readonly path: string }>;
+
+function resolveV2PathSelection(
+  entry: JsonPathSelectionV2,
+  values: readonly unknown[],
+  context: JsonMapperContext,
+): AppResult<readonly unknown[]> {
+  const budget: SelectionComparisonBudget = { count: 0 };
+  const initialList = selectionList(values);
+  if (!initialList.ok) return initialList;
+  let listValues: readonly unknown[] = initialList.value;
+  if (entry.sortBy !== undefined) {
+    const sorted = sortSelectionList(listValues, entry.sortBy, entry.order ?? 'asc', budget);
+    if (!sorted.ok) return sorted;
+    listValues = sorted.value;
+  }
+  let selectedValues: readonly unknown[] = listValues;
+  if (entry.firstWhere !== undefined) {
+    const predicate = entry.firstWhere;
+    const matched: Array<unknown> = [];
+    for (const element of listValues) {
+      if (!spendSelectionComparison(budget)) return selectionComparisonsExceeded();
+      const fieldValues = evaluateSelectionField(element, predicate.field);
+      if (!fieldValues.ok) return fieldValues;
+      if (fieldValues.value.length === 1 && fieldValues.value[0] === predicate.equals) {
+        matched.push(element);
+        break;
+      }
+    }
+    if (matched.length === 0) {
+      selectedValues = [];
+    } else if (predicate.select !== undefined) {
+      const selected = evaluateSelectionField(matched[0], predicate.select);
+      if (!selected.ok) return selected;
+      selectedValues = selected.value;
+    } else {
+      selectedValues = matched;
+    }
+  } else if (entry.sortBy !== undefined && entry.select !== undefined) {
+    const collected: unknown[] = [];
+    for (const element of listValues) {
+      const valuesForElement = evaluateSelectionField(element, entry.select);
+      if (!valuesForElement.ok) return valuesForElement;
+      for (const value of valuesForElement.value) {
+        collected.push(value);
+        if (collected.length > RECIPE_LIMITS.selectionList) {
+          return err(
+            recipeError(
+              RECIPE_ERROR_CODES.itemLimit,
+              `Selection list exceeds ${RECIPE_LIMITS.selectionList} entries.`,
+              { limit: RECIPE_LIMITS.selectionList, count: collected.length },
+            ),
+          );
+        }
+      }
+    }
+    selectedValues = collected;
+  }
+  return applyEntryTransformToValues(entry.transform, selectedValues, context.baseUrl);
 }
 
 function evaluateItemPath(
@@ -202,7 +456,7 @@ function evaluateItemPath(
 }
 
 function resolveJsonEntry(
-  entry: RecipeMapEntry,
+  entry: RecipeMapEntry | RecipeMapEntryV2,
   item: unknown,
   context: JsonMapperContext,
 ): AppResult<readonly unknown[]> {
@@ -212,11 +466,10 @@ function resolveJsonEntry(
   if ('path' in entry) {
     const values = evaluateItemPath(item, entry.path, RECIPE_LIMITS.items * 4);
     if (!values.ok) return values;
-    const transform = entry.transform;
-    if (transform === undefined) return values;
-    return ok(
-      values.value.map((value: unknown) => applyEntryTransform(transform, value, context.baseUrl)),
-    );
+    if ('sortBy' in entry || 'firstWhere' in entry || 'select' in entry || 'order' in entry) {
+      return resolveV2PathSelection(entry as JsonPathSelectionV2, values.value, context);
+    }
+    return applyEntryTransformToValues(entry.transform, values.value, context.baseUrl);
   }
   const parsed = parseTemplate(entry.template);
   if (!parsed.ok) {
@@ -232,17 +485,19 @@ function resolveJsonEntry(
   const substituted = substituteTemplateRaw(entry.template, values);
   if (!substituted.ok) return ok([]);
   const value = applyEntryTransform(entry.transform, substituted.value, context.baseUrl);
-  return ok(value === undefined ? [] : [value]);
+  if (!value.ok) return value;
+  return ok(value.value === undefined ? [] : [value.value]);
 }
 
 function resolveHtmlEntry(
-  entry: RecipeHtmlMapEntry,
+  entry: RecipeHtmlMapEntry | RecipeHtmlMapEntryV2,
   element: HTMLElement,
   baseUrl: string,
+  extended: boolean,
 ): AppResult<readonly unknown[]> {
   let target = element;
   if (entry.selector !== undefined) {
-    const parsed = parseSelector(entry.selector);
+    const parsed = parseSelector(entry.selector, { extended });
     if (!parsed.ok) {
       return err(
         recipeError(RECIPE_ERROR_CODES.invalid, `Map selector is invalid: ${parsed.reason}`, {
@@ -250,20 +505,32 @@ function resolveHtmlEntry(
         }),
       );
     }
-    const selected = selectElements(element, parsed.groups, true, 1);
+    const selected = selectElements(element, parsed.groups, true, 1, { extended });
+    if (extended && selected.budgetExceeded) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.selectorLimit,
+          `Selector walk exceeded ${RECIPE_LIMITS.selectorNodes} elements.`,
+          { limit: RECIPE_LIMITS.selectorNodes },
+        ),
+      );
+    }
     const first = selected.elements[0];
     if (first === undefined) return ok([]);
     target = first;
   }
+  const transformName =
+    typeof entry.transform === 'string' ? entry.transform : entry.transform?.name;
   const raw =
     entry.attr !== undefined
       ? target.getAttribute(entry.attr)
-      : entry.transform === 'strip-html'
+      : transformName === 'strip-html'
         ? target.innerHTML
         : target.text;
   if (raw === undefined) return ok([]);
   const value = applyEntryTransform(entry.transform, raw, baseUrl);
-  return ok(value === undefined ? [] : [value]);
+  if (!value.ok) return value;
+  return ok(value.value === undefined ? [] : [value.value]);
 }
 
 function createJsonMapper(
@@ -299,11 +566,12 @@ function createHtmlMapper(
   op: HtmlOperation | HtmlOperationV2,
   element: HTMLElement,
   baseUrl: string,
+  extended: boolean,
 ): ItemMapper {
   const values = (field: string): AppResult<readonly unknown[]> => {
     const entry = op.map[field];
     if (entry === undefined) return ok([]);
-    return resolveHtmlEntry(entry, element, baseUrl);
+    return resolveHtmlEntry(entry, element, baseUrl, extended);
   };
   return {
     values,
@@ -1086,8 +1354,9 @@ function selectJsonItems(
 function selectHtmlItems(
   op: HtmlOperation | HtmlOperationV2,
   root: HTMLElement,
+  extended: boolean,
 ): AppResult<readonly HTMLElement[]> {
-  const parsed = parseSelector(op.items);
+  const parsed = parseSelector(op.items, { extended });
   if (!parsed.ok) {
     return err(
       recipeError(RECIPE_ERROR_CODES.invalid, `Items selector is invalid: ${parsed.reason}`, {
@@ -1095,7 +1364,7 @@ function selectHtmlItems(
       }),
     );
   }
-  const selected = selectElements(root, parsed.groups, false, RECIPE_LIMITS.items);
+  const selected = selectElements(root, parsed.groups, false, RECIPE_LIMITS.items, { extended });
   if (selected.elements.length > RECIPE_LIMITS.items) {
     return err(
       recipeError(
@@ -1335,11 +1604,13 @@ function runHtmlOperation(
     return err(recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not parseable HTML.'));
   }
   if (now() > deadline) return timeLimited();
-  const selection = selectHtmlItems(op, parsed.value);
+  const extended = recipe.schemaVersion === 2;
+  const selection = selectHtmlItems(op, parsed.value, extended);
   if (!selection.ok) return selection;
   const items = selection.value;
   const baseUrl = op.baseUrl ?? requestUrl;
-  const mapperFor = (element: HTMLElement): ItemMapper => createHtmlMapper(op, element, baseUrl);
+  const mapperFor = (element: HTMLElement): ItemMapper =>
+    createHtmlMapper(op, element, baseUrl, extended);
 
   if (operation === 'detail') {
     if (items.length === 0) {
@@ -1640,7 +1911,7 @@ function mapHtmlChapterPage(
     return err(recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not parseable HTML.'));
   }
   if (now() > deadline) return timeLimited();
-  const selection = selectHtmlItems(op, parsed.value);
+  const selection = selectHtmlItems(op, parsed.value, true);
   if (!selection.ok) return selection;
   const baseUrl = op.baseUrl ?? requestUrl;
   const managed: ProviderChapter[] = [];
@@ -1649,7 +1920,7 @@ function mapHtmlChapterPage(
     const element = selection.value[index];
     if (element === undefined) continue;
     const mapped = normalizeChapter(
-      createHtmlMapper(op, element, baseUrl),
+      createHtmlMapper(op, element, baseUrl, true),
       index,
       recipe.languageAliases,
     );
