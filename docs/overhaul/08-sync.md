@@ -44,6 +44,56 @@ cannot declare a shareable key. Pulled values are validated before they are merg
 malformed value, and a retired or unshared key, is recorded as seen and dropped instead of being merged, so it
 cannot replay on every pull and one bad field cannot poison the whole blob. Provider enablement, health, credentials and rate limits stay local.
 
+### Sync completeness contract (S16)
+
+- **Chapter read-state keying and aliases.** Writers key `chapter_read_state` by the mapping plus
+  `release_id` when present (`chapterReadStateKey(providerId, providerMangaId, releaseId)`), falling
+  back to the raw `providerChapterId` only for unresolved legacy rows. The payload carries the
+  stable `releaseId` (when present) alongside the raw `providerChapterId`. Apply resolves the local
+  chapter by explicit payload `releaseId`, then the key's third component as a release id (covering
+  S8/S8s2 records that were release-keyed before the payload carried it), and only then by the raw
+  id for pre-S8 raw-keyed records and unresolved legacy rows; it never matches by display number and
+  never retargets a chapter already resolved to another release. HLC ordering is checked across
+  every alias key of that local chapter, so a tombstone at the release key blocks a stale raw-key
+  replay and vice versa. **Bounded residual:** when a pre-S8 client and an S16 client both write the
+  same diverged chapter, the server can retain both the legacy raw-id row and the canonical
+  release-id row (read-state collection only); local clients collapse them to one chapter/read-state
+  row and progress ordering picks the value. No other collection has an alias key, and the extra
+  row disappears when the old client upgrades or the account data is deleted.
+- **First-upload seeding.** `enqueueLocalSnapshot` expands every shareable source with the same
+  validation a live edit uses: the global `app_settings` blob into its shareable fields (adapting a
+  pre-S8 `preferredLanguages`-only blob to the atomic `contentLanguages`), and every
+  `provider_settings` record into its host-owned `contentSelection` field (reading the shared legacy
+  adapter so an upgraded profile's current selection uploads first). The upload preview counts
+  provider setting fields too; manifests still cannot widen the allowlist.
+- **Tombstones and deletion.** Whole-record deletes travel as server tombstones with a null payload;
+  `chapter_read_state` tombstones delete by the key's mapping plus release/raw id, not a payload id.
+  Per-field setting deletes travel as a `value: null` field at a newer HLC: app fields reset to their
+  canonical default inside a still-valid blob (never writing null into the blob), and provider fields
+  are dropped in place while local label/enablement/health settings stay. Uninstalling a source
+  enqueues that provider-selection tombstone in the same transaction; it never installs or removes a
+  source on another device. `manga_titles` and `tracking_links` tombstones delete by their composite
+  keys. Stale replica replays at an older HLC are rejected by the server's `(hlc, device_id)` compare
+  and skipped by the client's per-field/alias state. Tombstone retention (180 days),
+  `purge_tombstones` and S5 revocation/delete-my-data semantics are untouched.
+- **Account change.** Bookkeeping tables (`sync_state`, `sync_outbox`, `sync_acked`, `sync_pending`,
+  `sync_setting_state`) are scoped by account id; a second account's first upload never pushes the
+  previous account's outbox, pending rows or setting state, and choosing `remove-previous` clears only
+  that account's bookkeeping while the device library and device-local S13 trust state
+  (`extensions.catalog.trust-state`, unmarked) stay. An explicit upload still uploads the device's
+  local library under the new account; that is the user's chosen consent.
+- **Old-client replay bounds.** Pre-S8 raw-id `chapter_read_state` rows attach through the raw/backfill
+  path; S8/S8s2 release-keyed rows with only the raw id attach by key. Pre-S8 legacy
+  `preferredLanguages` app/provider fields and malformed or unknown selection shapes are recorded as
+  seen and dropped, never merged or replayed. Forward bound: a pre-S8 client cannot attach a record
+  whose raw id diverges from its stored raw id (it holds it), and pre-S8s2 clients cannot read the
+  atomic selection shapes or null field tombstones (they hold/ignore them), mirroring the S8s2/S11
+  forward-compatibility posture. Held `sync_pending` rows drain on the next pass after upgrade.
+- **Not in this slice.** The `saved_searches`, `extension_registries` and `installed_extensions`
+  portable metadata projection and local desired-membership intent cache from proposal §S16 remain
+  unimplemented and are still held on pull rather than dropped; they wait for the remaining catalog
+  identity/install flow rather than shipping raw manifests or authority.
+
 ### Identity and references
 
 | Record                                                         | Stable key                                                                            |
@@ -111,6 +161,10 @@ it compactly if needed.
 - Given logging out, When finished, Then local data stays, with a separate action to remove it from the device.
 - Given delete-my-sync-data with a pending outbox elsewhere, When that device returns, Then it stops and asks, and the data is not restored.
 - Given a synced row with an older schema, When a device reads it, Then it migrates or is held without data loss.
+- Given two devices name the same release with different raw chapter ids, When progress syncs, Then both attach it to the release's chapter with no duplicate rows, and a deleted progress tombstone blocks stale replays under either alias.
+- Given a first upload with provider language selections, When the preview and upload run, Then every current provider selection is included as one atomic field, with no credentials or device-only keys.
+- Given a deleted app or provider setting, When another device pulls it, Then it resets/drops only that field at the newer HLC and keeps the rest of the blob and device-local settings intact; uninstall removes the shared provider selection without touching installs elsewhere.
+- Given a different account signs in on an initialized device, When it syncs, Then the previous account's bookkeeping is never pushed or drained under the new account, and device-local trust state stays local.
 
 ## Out of scope
 
