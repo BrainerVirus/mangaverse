@@ -10,9 +10,11 @@ the v2 contract.
 
 A document is discriminated by `schemaVersion`. A v1 document keeps its frozen
 S7/S8 shape and executes through the unchanged v1 path; a v2 document adds
-per-operation request grants, declared language modes and a paged chapter feed.
-Both formats are validated before any request, and the canonical digest still
-hashes the document only, so a v1 review pin never moves.
+per-operation request grants, declared language modes, a paged chapter feed and
+the bounded mapping grammar below (`firstWhere`/`sortBy`, indexed transforms and
+the extended CSS subset). Both formats are validated before any request, and
+the canonical digest still hashes the document only, so a v1 review pin never
+moves.
 
 ## Entry points
 
@@ -199,6 +201,125 @@ the selection fails with a typed error instead of falling back to English.
   `extensions.recipe.limit.budget` refusal. The gate, cancellation, staleness
   and redirect checks are unchanged.
 
+## V2 mapping grammar (deferred S9 list)
+
+These constructs are **v2-only**: a v1 document containing any of them is
+rejected typed as `extensions.recipe.invalid` (unknown key or frozen transform
+enum) before any request, and v1 execution is unchanged.
+
+### Relationship selection (`firstWhere`, `sortBy`)
+
+A v2 JSON map entry may use the object form with `path` plus selection fields:
+
+```jsonc
+{
+  "coverUrl": {
+    "path": "relationships",
+    "firstWhere": {
+      "field": "type",
+      "equals": "cover_art",
+      "select": "attributes.fileName",
+    },
+    "transform": "absolute-url",
+  },
+  "tags": {
+    "path": "relationships",
+    "sortBy": "attributes.order",
+    "order": "asc",
+    "select": "attributes.name",
+  },
+}
+```
+
+- `path` selects an item value or array (a single array value is treated as
+  the list; `relationships[]` also works). List length is capped at
+  `selectionList` (1,000) and every field/select path uses the normal bounded
+  JSON path grammar (24 steps).
+- `firstWhere.field` is an item-relative static path; `equals` is a typed
+  literal (`string`, finite `number`, `boolean` or `null`). Only strict typed
+  equality with a single resolved field value matches; missing, multi-valued
+  or differently typed values never match. `firstWhere.select` optionally
+  resolves a path on the matched element; without `select` the matched element
+  is returned. No match yields no value (optional map fields are omitted;
+  required fields fail `extensions.recipe.parse.missing`).
+- `sortBy` is a static field path applied to each list element. Sort keys are
+  numbers (finite), strings (UTF-16 code unit order) and booleans, ranked
+  number < string < boolean; missing/null/non-scalar keys sort last in both
+  directions. The sort is stable, `order` defaults to `asc`, and `desc`
+  reverses present keys only (missing keys stay last). A comparison budget of
+  `selectionComparisons` (20,000) fails typed `extensions.recipe.limit.items`.
+  `sortBy` runs before `firstWhere`; outer `select` (only with `sortBy`)
+  returns the selected value(s) from each sorted element in order. `select`
+  cannot be combined with `firstWhere` (use `firstWhere.select`).
+- `order`/`select` require `sortBy`; `sortBy` without `path` is rejected.
+
+### Extended CSS subset (v2)
+
+V2 HTML `items` and map `selector` accept the v1 subset plus:
+
+- adjacent (`+`) and general (`~`) sibling combinators;
+- `:not(<compound>)` — one compound without pseudo-classes or combinators;
+- `:nth-child(<positive integer>|odd|even|An+B)` — 1-based element sibling
+  position (`An+B` with bounded integer coefficients; `An`/`n`, `An-B` and
+  negative `A` forms supported, `A=0` rejected);
+- `:contains("text"|text)` — case-sensitive literal descendant text match
+  (quoted arguments support `\` escapes; empty arguments rejected);
+- `:has(<compound>)` — one bounded descendant matching that compound.
+
+Pseudo-class arguments are single compounds: nested/recursive pseudo-classes,
+combinators inside `:not`/`:has`, and selector groups inside pseudo arguments
+are rejected at parse time. At most 8 pseudo-classes per selector and 4 per
+compound are accepted. One shared node budget (`selectorNodes`, 20,000) covers
+the outer walk and every inner predicate (sibling/nth-child scans,
+`:has` descendants, ancestor combinator walks); `:contains` also shares
+`selectorTextChars` (1,000,000 characters) across the walk. Exhaustion is a
+typed `extensions.recipe.limit.selector` failure for items and v2 map
+selectors, never a reset per inner selector.
+
+### V2 transforms and descriptors
+
+The v1 transforms keep their frozen behavior. V2 map entries (`transform` in
+JSON entries and HTML entries) also accept:
+
+| Name / descriptor                                                 | Behavior                                                                                                                         |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `"path-segment"` or `{ "name": "path-segment", "index"?: 0..63 }` | extracts the 0-based non-empty path segment (absolute http(s) URL pathname, else before `?`/`#`); default index 0                |
+| `{ "name": "split", "separator": "literal", "index": 0..63 }`     | literal indexed split, 0-based; separator 1–32 chars, no regex                                                                   |
+| `"base64"`                                                        | UTF-8 strict encode to standard Base64 with padding                                                                              |
+| `"base64-decode"`                                                 | trimmed standard/URL-safe Base64 decode to strict UTF-8 (rejects invalid alphabet/padding/canonical trailing bits/invalid UTF-8) |
+
+New transforms accept strings only, are linear and non-recursive, cap input at
+`transformInputLength` (16 KiB) and output at `transformOutputLength` (8 KiB)
+and fail bounds typed as `extensions.recipe.limit.string` with `transform`,
+`bound`, `limit` and `size` details. A value a transform cannot produce
+(invalid Base64/UTF-8, out-of-range segment) is omitted, matching the existing
+transform contract (`parse.missing` for required fields). Descriptor objects
+are strict and bounded (`index` 0..63); v1 rejects all new names and
+descriptors. A literal `replace` transform named in proposal §A.5 T2 is not in
+the S9 deferred list and remains unimplemented/rejected typed.
+
+### Still deferred beyond this slice
+
+- **Browse latest/popular sections.** `browseLatest`/`browsePopular` operation
+  kinds and a declared `sections` object remain typed rejections. Design note:
+  they need new operation kinds flowing through capabilities
+  (`discovery.latest`/`discovery.popular`), `ProviderContract`/RPC operation
+  allowlists, host grant plans and gateway policy plans (with a digest re-pin
+  and smoke) — not a map-layer grammar change. The planned shape is an explicit
+  optional operation entry reusing the same request/pagination/map grammar and
+  `sections: { latest?, popular? }` referencing declared operations; an
+  unsupported optional section is omitted, never silently downgraded to a
+  generic search. Keep rejected typed until that host/gateway/contract slice.
+- **Multi-step request plans.** `request.steps` and operation `steps` remain
+  typed rejections. Design note: default one step, at most three per operation
+  page, only earlier declared typed references (`${stepN.body.x}`) from bounded
+  parsed output; each step's method/path/origin/query/header/language/body grant
+  must validate pre-I/O against the reviewed plan, all steps share the same
+  20-request/8 MiB/time budget (never multiplied by steps), continuations bind
+  step index/state for retry, and redirects must not replay a POST across
+  origins. This requires RPC job-state/continuation and host/gateway plan-shape
+  changes, so it is deferred rather than bolted onto the mapping layer.
+
 ## Operation
 
 ```jsonc
@@ -256,27 +377,36 @@ Map values are one of:
 `{ "baseUrl": "json.baseUrl", "hash": "json.chapter.hash" }`.
 
 **HTML** (`"response": "html"`): `items`, and every map entry's `selector`, is
-a CSS selector from a small closed subset: tag names, `*`, `.class`, `#id`,
+a CSS selector from the frozen v1 subset (tag names, `*`, `.class`, `#id`,
 `[attr]`, `[attr=value]`, `[attr*=value]`, `[attr^=value]`, `[attr$=value]`,
-comma groups, descendant (space) and child (`>`). No pseudo-classes, sibling
-combinators, `:has` or nesting. Map entries are
+comma groups, descendant (space) and child (`>`)); a v2 document additionally
+accepts the bounded extended subset above (`:not`, `:nth-child`, `+`/`~`,
+`:contains`, `:has`). Map entries are
 `{ "selector"?: "...", "attr"?: "...", "transform"?: "..." }`: no selector means
 the item element itself, no attribute means its text. The match is bounded by
-node and step counts.
+node and step counts (and the shared text/N-th budgets for v2).
 
 ## Transforms (closed set)
 
-| Name              | Behavior                                                                 |
-| ----------------- | ------------------------------------------------------------------------ |
-| `trim`            | trims text (primitives are stringified)                                  |
-| `absolute-url`    | resolves against `baseUrl`; http(s) only, no credentials                 |
-| `number`          | finite number from a number or numeric string                            |
-| `date-iso`        | ISO 8601; small numeric values are Unix seconds, large ones milliseconds |
-| `strip-html`      | removes tags, comments and script/style bodies, decodes entities, trims  |
-| `decode-entities` | named, decimal and hex HTML entities                                     |
+| Name                 | Behavior                                                                  |
+| -------------------- | ------------------------------------------------------------------------- |
+| `trim`               | trims text (primitives are stringified)                                   |
+| `absolute-url`       | resolves against `baseUrl`; http(s) only, no credentials                  |
+| `number`             | finite number from a number or numeric string                             |
+| `date-iso`           | ISO 8601; small numeric values are Unix seconds, large ones milliseconds  |
+| `strip-html`         | removes tags, comments and script/style bodies, decodes entities, trims   |
+| `decode-entities`    | named, decimal and hex HTML entities                                      |
+| `path-segment` (v2)  | 0-based non-empty path segment; descriptor `{name:"path-segment",index?}` |
+| `split` (v2)         | `{name:"split", separator:"...", index:0..63}` literal indexed split      |
+| `base64` (v2)        | UTF-8 strict encode to standard padded Base64                             |
+| `base64-decode` (v2) | trimmed standard/URL-safe Base64 to strict UTF-8 (bounded)                |
 
 Any other name is a validation error. Transforms never throw; a value they
 cannot produce is omitted, and a required field then fails with `parse.missing`.
+The v2 additions are bounded by `transformInputLength`/`transformOutputLength`
+and fail `extensions.recipe.limit.string` when exceeded; see the v2 grammar
+section for descriptors and exact semantics. V1 documents accept only the
+first six names.
 
 Fields `coverUrl` and `imageUrl` must be absolute http(s) URLs whose host is
 declared. A mapped response cannot point an image at an undeclared host.
@@ -298,24 +428,29 @@ across its bounded pages.
 
 All values live in `RECIPE_LIMITS` and are enforced before or during the work:
 
-| Limit                                 | Value        |
-| ------------------------------------- | ------------ |
-| document bytes                        | 64 KiB       |
-| response bytes                        | 2 MiB        |
-| items per operation                   | 250          |
-| mapped string length                  | 8 KiB        |
-| path steps                            | 24           |
-| CSS selector length / steps           | 512 / 16     |
-| DOM nodes visited by a selector       | 20 000       |
-| template length                       | 2 048        |
-| context entries                       | 16           |
-| built URL / header values             | 2 048 / 512  |
-| page / page size                      | 10 000 / 100 |
-| v2 repeated language values           | 16           |
-| v2 chapter pages / raw rows           | 20 / 2 000   |
-| v2 continuation token length          | 512          |
-| synchronous operation budget          | 1 500 ms     |
-| RPC requests / response bytes per job | 20 / 8 MiB   |
+| Limit                                 | Value          |
+| ------------------------------------- | -------------- |
+| document bytes                        | 64 KiB         |
+| response bytes                        | 2 MiB          |
+| items per operation                   | 250            |
+| mapped string length                  | 8 KiB          |
+| path steps                            | 24             |
+| CSS selector length / steps           | 512 / 16       |
+| DOM nodes visited by a selector       | 20 000         |
+| v2 selector `:contains` text chars    | 1 000 000      |
+| v2 selector pseudos total / compound  | 8 / 4          |
+| v2 selection list / comparisons       | 1 000 / 20 000 |
+| v2 transform input / output chars     | 16 KiB / 8 KiB |
+| v2 transform separator / parts index  | 32 / 0..63     |
+| template length                       | 2 048          |
+| context entries                       | 16             |
+| built URL / header values             | 2 048 / 512    |
+| page / page size                      | 10 000 / 100   |
+| v2 repeated language values           | 16             |
+| v2 chapter pages / raw rows           | 20 / 2 000     |
+| v2 continuation token length          | 512            |
+| synchronous operation budget          | 1 500 ms       |
+| RPC requests / response bytes per job | 20 / 8 MiB     |
 
 JSON parsing uses a bounded parser (no `JSON.parse` throw), and selection walks
 are capped. **The budget is cooperative, not preemptive**: the host must run the
@@ -339,10 +474,10 @@ Every failure is an `AppError` with one of these codes:
 | `extensions.recipe.parse.invalid`         | invalid JSON/HTML or invalid mapped URL                                        |
 | `extensions.recipe.parse.missing`         | required mapped field absent                                                   |
 | `extensions.recipe.parse.ambiguous`       | one field selected multiple values                                             |
-| `extensions.recipe.limit.items`           | selection exceeded the item cap                                                |
+| `extensions.recipe.limit.items`           | selection exceeded the item/relation list or comparison cap                    |
 | `extensions.recipe.limit.response`        | body over 2 MiB                                                                |
-| `extensions.recipe.limit.string`          | mapped string over 8 KiB                                                       |
-| `extensions.recipe.limit.selector`        | selector walk exceeded its node cap                                            |
+| `extensions.recipe.limit.string`          | mapped string over 8 KiB, or v2 transform input/output over its cap            |
+| `extensions.recipe.limit.selector`        | selector walk exceeded its node/text budget                                    |
 | `extensions.recipe.limit.time`            | synchronous budget spent                                                       |
 | `extensions.recipe.operation.unsupported` | operation not declared                                                         |
 | `extensions.recipe.grant.denied`          | a v2 request path/query/header/language intent is outside its operation plan   |
@@ -386,20 +521,22 @@ Validation errors carry `details.path` (for example
 - Install/review UI, signature/checksum, user confirmation and domain-change
   review are #218.
 - The v2 slice lands the discriminated format, per-operation request grants,
-  language modes, paged chapter feeds and safe budgets. **Deferred grammar stage
-  boundary (proposal §A.5 T2, S9 follow-up; not assigned to S15):**
-  `firstWhere`/`sortBy` relationship selection, named path/split/base64
-  transforms, the extended CSS subset (`:not`, `:nth-child`, sibling,
-  `:contains`, `:has`), declared browse latest/popular sections and multi-step
-  request plans are not implemented and have no silent stubs. The strict schema
-  rejects those constructs typed as `extensions.recipe.invalid` (unknown keys,
-  unknown transforms, unsupported selectors), so a recipe using one fails
-  validation before any request. They enter only with a replay fixture, a
-  complexity proof and a real consumer, with the external contract frozen at
-  S17/P8; POST/state/header transport is S14b. `ProviderDetails`
+  language modes, paged chapter feeds and safe budgets. **Mapping-layer grammar
+  (proposal §A.5 T2, S9 follow-up)** landed in v2 only: `firstWhere`/`sortBy`
+  relationship selection, `path-segment`/`split`/`base64`/`base64-decode`
+  transforms with descriptors and bounded caps, and the extended CSS subset
+  (`:not`, `:nth-child`, `+`/`~`, `:contains`, `:has`) with shared node/text
+  budgets. V1 documents reject every new construct typed as
+  `extensions.recipe.invalid` and keep byte-identical behavior and digests.
+  **Still deferred and rejected typed with design notes above:** declared
+  browse latest/popular sections (`browseLatest`/`browsePopular`, `sections`)
+  and multi-step request plans (`request.steps`/`steps`), plus proposal T2's
+  literal `replace` transform. They wait for a dedicated host/gateway/contract
+  slice with a replay fixture and complexity proof, with the external contract
+  frozen at S17/P8; POST/state/header transport is S14b. `ProviderDetails`
   original/available/translated language typing and metadata/cover relationship
-  ordering are also follow-ups, and bundled-MangaDex retirement stays blocked
-  until the relationship/browse parity work lands.
+  ordering beyond mapping are also follow-ups, and bundled-MangaDex retirement
+  stays blocked until the relationship/browse parity work lands.
 - Expiring page-locator refresh (MangaDex at-home hosts) belongs to the
   transport/image stage (S14b/S15): the engine returns stable release/page
   identity and a volatile URL, never a persisted signed locator.
@@ -415,7 +552,9 @@ Validation errors carry `details.path` (for example
   carries `query` in the URL fragment, where it is accepted for contract
   compatibility but never sent. Search returns the full series URL as
   `providerMangaId`; the detail route takes the short id (`/series/{shortId}`),
-  so the adapter must split the first path segment. A `path-segment` transform
-  would close that gap in a later format version.
+  so the adapter must split the first path segment. The v2 `path-segment`
+  descriptor (`{ "name": "path-segment", "index": 1 }`) now expresses that
+  extraction; the MangaUpdates example deliberately stays v1 as the frozen
+  parity baseline in this slice.
 - Anti-bot pages, login and rate limiting belong to the transport/gate, not the
   engine.
