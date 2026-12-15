@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
+  APP_SETTINGS_STORAGE_KEY,
   BACKUP_SCHEMA_VERSION,
   getDefaultAppSettings,
   getDefaultReaderSettings,
@@ -33,7 +36,9 @@ import {
   getReaderSettings,
   getThemeDefinition,
   getThemeSettings,
+  getProviderSettingsRecord,
   listChapterReadStates,
+  listChapterWindow,
   listChaptersForManga,
   listInstalledExtensions,
   listLibraryCategories,
@@ -53,13 +58,16 @@ import {
   upsertChapterReadState,
   upsertChapterWithPages,
   upsertInstalledExtension,
+  upsertProviderSettingsRecord,
   upsertThemeDefinition,
   upsertThemeSettings,
+  writeAuthSession,
   withTransaction,
 } from './index.js';
 import { migrateDatabaseToLatest } from './node.js';
 import { createSqlJsHarness } from './testing/sqljs-harness.js';
 import {
+  appSettings,
   categories,
   chapterReadState,
   libraryEntries,
@@ -68,6 +76,36 @@ import {
   readingHistory,
   themePreferences,
 } from './schema.js';
+
+/** Converts a canonical v5 document into the legacy v1-v4 shape for compatibility tests. */
+function toLegacyDocument(doc: BackupDocumentV1, version: 1 | 2 | 3 | 4): Record<string, unknown> {
+  const legacy = structuredClone(doc) as unknown as Record<string, unknown>;
+  legacy['schemaVersion'] = version;
+  legacy['installedExtensions'] = [];
+  legacy['providerSettings'] = { providerSnapshots: [] };
+  delete legacy['sourceReferences'];
+  if (legacy['appSettings'] !== undefined) {
+    legacy['appSettings'] = {
+      ...getDefaultAppSettings(),
+      ...(legacy['appSettings'] as Record<string, unknown>),
+    };
+  }
+  const chapters = legacy['chapters'] as Record<string, unknown>[] | undefined;
+  if (chapters !== undefined) {
+    legacy['chapters'] = chapters.map((chapter) => {
+      const { providerChapterId, releaseId, language, ...rest } = chapter;
+      return {
+        ...rest,
+        ...(providerChapterId !== null && providerChapterId !== undefined
+          ? { providerChapterId }
+          : {}),
+        ...(releaseId !== null && releaseId !== undefined ? { releaseId } : {}),
+        ...(language !== 'und' && language !== undefined ? { language } : {}),
+      };
+    });
+  }
+  return legacy;
+}
 
 describe('@app/db', () => {
   it('applies migrations idempotently on sql.js', async () => {
@@ -265,7 +303,7 @@ describe('@app/db', () => {
   it('reports duplicate remote mappings in restore preview', async () => {
     const { db } = await createSqlJsHarness();
     const doc = {
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 4,
       metadata: { createdAt: new Date().toISOString(), appVersion: 't' },
       library: [],
       mangaIdentities: [
@@ -548,7 +586,7 @@ describe('@app/db', () => {
     if (!created.ok) return;
 
     const doc = {
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 4,
       metadata: { createdAt: new Date().toISOString(), appVersion: 't' },
       library: [],
       mangaIdentities: [
@@ -633,7 +671,7 @@ describe('@app/db', () => {
   it('restores a v3 backup with pre-PR free-form shortcuts using defaults', async () => {
     const { db } = await createSqlJsHarness();
     const doc = {
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 3,
       metadata: { createdAt: new Date().toISOString(), appVersion: 't' },
       library: [],
       mangaIdentities: [],
@@ -678,7 +716,7 @@ describe('@app/db', () => {
         },
       ],
       mangaIdentities: [],
-      installedExtensions: [],
+      sourceReferences: [],
       readerSettings: getDefaultReaderSettings(),
       providerSettings: { providerSnapshots: [] },
       themeSettings: { presetId: 'default', dark: false },
@@ -992,7 +1030,7 @@ describe('theme settings and custom theme storage', () => {
   it('accepts a legacy backup presetId and restores it as themeId', async () => {
     const { db } = await createSqlJsHarness();
     const doc = {
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 4,
       metadata: { createdAt: new Date().toISOString(), appVersion: 't' },
       library: [],
       mangaIdentities: [],
@@ -1017,7 +1055,7 @@ describe('theme settings and custom theme storage', () => {
 describe('app settings backup', () => {
   const metadata = { createdAt: new Date().toISOString(), appVersion: 'test' };
 
-  it('round-trips every app preference through export and restore', async () => {
+  it('round-trips shareable app preferences and keeps device/local settings out of the file', async () => {
     const { db } = await createSqlJsHarness();
     const saved = {
       ...getDefaultAppSettings(),
@@ -1035,23 +1073,37 @@ describe('app settings backup', () => {
 
     const doc = await exportBackupDocumentV1(db, metadata);
     expect(doc.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
-    expect(doc.appSettings).toEqual(saved);
+    expect(doc.appSettings).toEqual({
+      explicitContent: true,
+      showProviderErrors: true,
+      contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
+      reduceMotion: true,
+      reduceTransparency: true,
+      locale: 'ja',
+    });
+    expect(JSON.stringify(doc)).not.toContain('resolver.example');
     expect(validateBackupDocument(doc).ok).toBe(true);
 
-    await upsertAppSettings(db, {
+    const editedLocal = {
       ...saved,
       explicitContent: false,
-      contentLanguages: { kind: 'only', tags: ['en'] },
-    });
-    expect(await getAppSettings(db)).toEqual({
-      ...saved,
-      explicitContent: false,
-      contentLanguages: { kind: 'only', tags: ['en'] },
-    });
+      contentLanguages: { kind: 'only' as const, tags: ['en'] },
+      dnsResolver: 'quad9' as const,
+      dnsCustomUrl: '',
+      imageCacheLimitBytes: 600_000_000,
+    };
+    await upsertAppSettings(db, editedLocal);
 
     const restored = await applyBackupRestore(db, doc);
     expect(restored.ok).toBe(true);
-    expect(await getAppSettings(db)).toEqual(saved);
+    expect(await getAppSettings(db)).toEqual({
+      ...editedLocal,
+      explicitContent: true,
+      contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
+      reduceMotion: true,
+      reduceTransparency: true,
+      locale: 'ja',
+    });
   });
 
   it('leaves local app settings untouched when a v2 backup has none', async () => {
@@ -1063,10 +1115,7 @@ describe('app settings backup', () => {
     };
     await upsertAppSettings(db, local);
 
-    const legacy = {
-      ...(await exportBackupDocumentV1(db, metadata)),
-      schemaVersion: 2,
-    } as Record<string, unknown>;
+    const legacy = toLegacyDocument(await exportBackupDocumentV1(db, metadata), 2);
     delete legacy['appSettings'];
     expect(validateBackupDocument(legacy).ok).toBe(true);
 
@@ -1208,7 +1257,7 @@ describe('backup v4 library organization and reading state', () => {
     const seeded = await seedCoveredData(sourceDb);
 
     const doc = await exportBackupDocumentV1(sourceDb, metadata);
-    expect(doc.schemaVersion).toBe(4);
+    expect(doc.schemaVersion).toBe(5);
     expect(doc.categories).toHaveLength(1);
     expect(doc.library[0]?.categoryIds).toEqual([seeded.categoryId]);
     expect(doc.chapterReadStates).toHaveLength(1);
@@ -1216,7 +1265,7 @@ describe('backup v4 library organization and reading state', () => {
     expect(doc.migrationHistory).toHaveLength(1);
 
     const preview = await previewBackupRestore(sourceDb, doc);
-    expect(preview.schemaVersion).toBe(4);
+    expect(preview.schemaVersion).toBe(5);
     expect(preview.counts).toEqual({
       libraryEntries: 1,
       categories: 1,
@@ -1333,8 +1382,7 @@ describe('backup v4 library organization and reading state', () => {
     });
     expect(await listChaptersForManga(db, seeded.mangaId)).toHaveLength(2);
 
-    const legacy = structuredClone(doc) as unknown as Record<string, unknown>;
-    legacy['schemaVersion'] = 3;
+    const legacy = toLegacyDocument(doc, 3);
     delete legacy['categories'];
     delete legacy['chapters'];
     delete legacy['chapterReadStates'];
@@ -1369,11 +1417,7 @@ describe('backup v4 library organization and reading state', () => {
 
     // Re-apply the same document as an old client would: no chapter, progress
     // or history sections. Mapping B is added after that export.
-    const legacy = structuredClone(await exportBackupDocumentV1(db, metadata)) as unknown as Record<
-      string,
-      unknown
-    >;
-    legacy['schemaVersion'] = 3;
+    const legacy = toLegacyDocument(await exportBackupDocumentV1(db, metadata), 3);
     delete legacy['categories'];
     delete legacy['chapters'];
     delete legacy['chapterReadStates'];
@@ -1424,7 +1468,7 @@ describe('backup v4 library organization and reading state', () => {
 
     // The next export must preview and restore cleanly: no orphan progress.
     const reexport = await exportBackupDocumentV1(db, metadata);
-    expect(reexport.schemaVersion).toBe(4);
+    expect(reexport.schemaVersion).toBe(5);
     expect(reexport.chapters?.map((chapter) => chapter.id)).toEqual([seeded.chapterId]);
     const preview = await previewBackupRestore(db, reexport);
     expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
@@ -1436,12 +1480,11 @@ describe('backup v4 library organization and reading state', () => {
     const seeded = await seedCoveredData(db);
     // A v3 export carries no chapter metadata, so the resume pointer it ships
     // can name a chapter this database does not have.
-    const legacy = structuredClone(await exportBackupDocumentV1(db, metadata)) as unknown as {
+    const legacy = toLegacyDocument(await exportBackupDocumentV1(db, metadata), 3) as {
       schemaVersion: number;
       library: { lastReadChapterId?: string; progressPercent?: number }[];
       [key: string]: unknown;
     };
-    legacy.schemaVersion = 3;
     delete legacy['categories'];
     delete legacy['chapters'];
     delete legacy['chapterReadStates'];
@@ -1571,6 +1614,17 @@ describe('backup v4 library organization and reading state', () => {
       progress: { readPercent: 5, lastPageIndex: 0, completed: false },
     });
     await appendReadingHistory(db, { mangaId: seeded.mangaId, chapterId: localChapter.value });
+    const localAppSettings = {
+      ...getDefaultAppSettings(),
+      explicitContent: false,
+      contentLanguages: { kind: 'only' as const, tags: ['en'] },
+      dnsResolver: 'quad9' as const,
+    };
+    await upsertAppSettings(db, localAppSettings);
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'prov-cover',
+      settings: { contentSelection: { kind: 'inherit' }, token: 'LOCAL_TOKEN' },
+    });
 
     // Validation and preview accept two library entries sharing an id across two
     // identities; the second insert hits the primary key inside the transaction.
@@ -1593,6 +1647,10 @@ describe('backup v4 library organization and reading state', () => {
     expect(await listChapterReadStates(db)).toHaveLength(2);
     expect(await listReadingHistory(db)).toHaveLength(2);
     expect(await listMigrationHistory(db, undefined)).toHaveLength(1);
+    expect(await getAppSettings(db)).toEqual(localAppSettings);
+    expect(await getProviderSettingsRecord(db, 'prov-cover')).toEqual({
+      settings: { contentSelection: { kind: 'inherit' }, token: 'LOCAL_TOKEN' },
+    });
   });
 
   it('blocks a chapter whose provider mapping belongs to another backup identity', async () => {
@@ -1758,7 +1816,7 @@ describe('backup restore and recipe review', () => {
     });
     const normal = manifest('normal-provider');
     const doc = {
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 4,
       metadata,
       library: [],
       mangaIdentities: [],
@@ -1791,6 +1849,21 @@ describe('backup restore and recipe review', () => {
       themeSettings: { themeId: 'default', dark: false },
     };
 
+    const validated = validateBackupDocument(doc);
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+    const craftedRef = validated.value.sourceReferences.find(
+      (entry) => entry.providerId === 'crafted-recipe',
+    );
+    // Safe reference only: no recipe, approval, network policy or private locator.
+    expect(craftedRef).toEqual({
+      providerId: 'crafted-recipe',
+      name: 'crafted-recipe',
+      version: '1.0.0',
+      hasRecipe: true,
+    });
+    expect(JSON.stringify(validated.value)).not.toContain('evil.example');
+
     const preview = await previewBackupRestore(db, doc);
     expect(preview.backupOk).toBe(true);
     expect(preview.previewIssues).toEqual(
@@ -1806,17 +1879,628 @@ describe('backup restore and recipe review', () => {
     const result = await applyBackupRestore(db, doc);
     expect(result.ok).toBe(true);
 
-    const installed = await listInstalledExtensions(db);
-    const restoredRecipe = installed.find(
-      (entry) => String(entry.manifest.id) === 'crafted-recipe',
-    );
-    // The local recipe install path is the only writer of these fields.
-    expect(restoredRecipe?.manifest.recipe).toBeUndefined();
-    expect(restoredRecipe?.manifest.approvedForWeb).toBeUndefined();
+    // Restore never promotes source references into install rows or bindings.
+    expect(await listInstalledExtensions(db)).toEqual([]);
+  });
+});
 
-    const restoredNormal = installed.find(
-      (entry) => String(entry.manifest.id) === 'normal-provider',
+describe('backup v5 cross-version, whitelist and round-trip', () => {
+  const metadata = { createdAt: '2026-12-14T00:00:00.000Z', appVersion: 'test' };
+
+  function readFixture(name: string): Record<string, unknown> {
+    return JSON.parse(
+      readFileSync(new URL(`../../shared/src/__fixtures__/${name}`, import.meta.url), 'utf8'),
+    ) as Record<string, unknown>;
+  }
+
+  it('restores a real pre-S8 v4 document, keeping und chapters reachable through S12 selection', async () => {
+    const legacy = readFixture('backup-v4-pre-s8.json');
+    const { db } = await createSqlJsHarness();
+
+    const preview = await previewBackupRestore(db, legacy);
+    expect(preview.backupOk).toBe(true);
+    expect(preview.schemaVersion).toBe(4);
+    expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
+
+    const restored = await applyBackupRestore(db, legacy);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+
+    const chapter = await getChapter(db, 'chapter-legacy-1' as never);
+    expect(chapter).toMatchObject({
+      id: 'chapter-legacy-1',
+      providerChapterId: 'remote-ch-1',
+      language: 'und',
+    });
+    expect(chapter?.releaseId).toBeUndefined();
+
+    // S12 reads chapters through the language-aware window: `und` stays a real
+    // language, selected explicitly or visible through the unknown-language notice.
+    const all = await listChapterWindow(db, { mangaId: 'manga-legacy' as never, limit: 10 });
+    expect(all.map((row) => row.id)).toEqual(['chapter-legacy-1']);
+    expect(all[0]?.language).toBe('und');
+    const unknown = await listChapterWindow(db, {
+      mangaId: 'manga-legacy' as never,
+      limit: 10,
+      languages: ['und'],
+    });
+    expect(unknown.map((row) => row.id)).toEqual(['chapter-legacy-1']);
+    const english = await listChapterWindow(db, {
+      mangaId: 'manga-legacy' as never,
+      limit: 10,
+      languages: ['en'],
+    });
+    expect(english).toEqual([]);
+    // The restored pre-S8 app choice was `['en']`, a lossless legacy selection.
+    expect((await getAppSettings(db)).contentLanguages).toEqual({ kind: 'only', tags: ['en'] });
+    expect((await getAppSettings(db)).contentLanguages).not.toEqual({ kind: 'all' });
+
+    // The safe reference replaced raw installed rows; nothing was installed.
+    expect(restored.value.sourceReferences).toEqual([
+      expect.objectContaining({
+        providerId: 'mangadex',
+        name: 'MangaDex',
+        sourceUrl: 'https://mangadex.org',
+      }),
+    ]);
+    expect(await listInstalledExtensions(db)).toEqual([]);
+  });
+
+  it('round-trips export -> wipe -> restore -> export losslessly on the typed fields', async () => {
+    const { db: sourceDb } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(sourceDb, {
+      canonicalTitle: 'Round Trip Manga',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-round',
+      providerMangaId: 'remote-round',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+    const entry = await addLibraryEntry(sourceDb, { mangaId, status: 'reading' });
+    if (!entry.ok) throw new Error(entry.error.message);
+    const category = await createLibraryCategory(sourceDb, { name: 'Round Trip' });
+    if (!category.ok) throw new Error(category.error.message);
+    if (!(await setLibraryEntryCategories(sourceDb, entry.value, [category.value])).ok) {
+      throw new Error('category assign failed');
+    }
+
+    for (const chapter of [
+      {
+        chapterId: 'rt-en' as never,
+        providerChapterId: 'raw-en',
+        releaseId: 'rel-en',
+        language: 'en',
+        index: 1,
+        title: 'Chapter 1 (EN)',
+      },
+      {
+        chapterId: 'rt-es' as never,
+        providerChapterId: 'raw-es',
+        releaseId: 'rel-es',
+        language: 'es',
+        index: 1,
+        title: 'Capítulo 1',
+      },
+    ]) {
+      const saved = await upsertChapterWithPages(sourceDb, {
+        chapterId: chapter.chapterId,
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: toProviderId('prov-round'),
+        providerChapterId: chapter.providerChapterId,
+        releaseId: chapter.releaseId,
+        language: chapter.language,
+        title: chapter.title,
+        index: chapter.index,
+        pages: [],
+      });
+      if (!saved.ok) throw new Error(saved.error.message);
+    }
+    await upsertChapterReadState(sourceDb, {
+      chapterId: 'rt-es' as never,
+      mangaId,
+      providerMappingId: mappingId,
+      progress: { readPercent: 60, lastPageIndex: 2, completed: false },
+    });
+    await appendReadingHistory(sourceDb, {
+      mangaId,
+      chapterId: 'rt-en' as never,
+      providerMappingId: mappingId,
+    });
+    await recordMigrationHistory(sourceDb, {
+      mangaId,
+      sourceProviderId: 'prov-old',
+      sourceProviderMangaId: 'old-remote',
+      targetProviderId: 'prov-round',
+      targetProviderMangaId: 'remote-round',
+      batchId: 'rt-batch',
+    });
+    await upsertAppSettings(sourceDb, {
+      ...getDefaultAppSettings(),
+      explicitContent: true,
+      contentLanguages: { kind: 'only', tags: ['ja', 'pt-BR'] },
+      locale: 'ja',
+      reduceMotion: true,
+      // Device-local settings stay local and are not part of the v5 document.
+      dnsResolver: 'custom',
+      dnsCustomUrl: 'https://resolver.example/dns-query',
+      imageCacheLimitBytes: 900_000_000,
+      lowMemoryMode: true,
+    });
+    await upsertProviderSettingsRecord(sourceDb, {
+      providerId: 'prov-round',
+      label: 'Round Provider',
+      settings: {
+        contentSelection: { kind: 'only', tags: ['ja', 'en'] },
+        nsfwAllowed: false,
+        rateLimitOverrideRpm: 42,
+        token: 'CANARY_PROVIDER_TOKEN',
+      },
+    });
+
+    const doc1 = await exportBackupDocumentV1(sourceDb, metadata);
+    expect(doc1.schemaVersion).toBe(5);
+    expect(doc1.chapters?.map((chapter) => chapter.language)).toEqual(['en', 'es']);
+    expect(doc1.chapters?.map((chapter) => [chapter.releaseId, chapter.providerChapterId])).toEqual(
+      [
+        ['rel-en', 'raw-en'],
+        ['rel-es', 'raw-es'],
+      ],
     );
-    expect(restoredNormal?.manifest).toEqual(normal);
+    expect(doc1.providerSettings.providerSnapshots).toEqual([
+      { providerId: 'prov-round', contentSelection: { kind: 'only', tags: ['ja', 'en'] } },
+    ]);
+    expect(JSON.stringify(doc1)).not.toContain('CANARY_PROVIDER_TOKEN');
+    expect(JSON.stringify(doc1)).not.toContain('resolver.example');
+    expect(doc1).not.toHaveProperty('installedExtensions');
+
+    const { db: targetDb } = await createSqlJsHarness();
+    const restored = await applyBackupRestore(targetDb, doc1);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+
+    const doc2 = await exportBackupDocumentV1(targetDb, metadata);
+    expect(doc2).toEqual(doc1);
+    expect(JSON.stringify(doc2)).toBe(JSON.stringify(doc1));
+
+    const targetChapter = await getChapter(targetDb, 'rt-es' as never);
+    expect(targetChapter).toMatchObject({ language: 'es', releaseId: 'rel-es' });
+    expect(targetChapter?.providerChapterId).toBe('raw-es');
+    expect((await listChapterReadStates(targetDb))[0]?.progress.lastPageIndex).toBe(2);
+    expect((await listLibraryEntries(targetDb))[0]?.categoryIds).toEqual([category.value]);
+  });
+
+  it('restores only host-allowlisted settings, reports refusals typed and never widens by manifest', async () => {
+    const now = new Date().toISOString();
+    const manifestWithWidening = {
+      id: toProviderId('mangadex'),
+      name: 'MangaDex',
+      version: '0.1.1',
+      source: { url: 'https://mangadex.org' },
+      compatibility: { platforms: ['web', 'desktop'] as const },
+      network: { domains: ['api.mangadex.org'] },
+      capabilities: { 'discovery.search': true, 'metadata.languages': true },
+      settingsSupport: {
+        providerOptionKeys: ['token', 'contentSelection', 'rateLimitOverrideRpm'],
+      },
+      permissions: ['network.http' as const],
+      languages: ['en', 'ja'],
+      contentFlags: { nsfw: false, suggestive: true, violence: true },
+    };
+    const doc = {
+      schemaVersion: 4,
+      metadata,
+      library: [],
+      mangaIdentities: [],
+      installedExtensions: [
+        {
+          id: toExtensionInstallId('mangadex'),
+          manifest: manifestWithWidening,
+          sourceUrl: 'https://mangadex.org',
+          installedVersion: '0.1.1',
+          enabled: true,
+          installedAt: now,
+          state: 'installed',
+          health: 'ok',
+          warnings: [],
+        },
+      ],
+      readerSettings: getDefaultReaderSettings(),
+      providerSettings: {
+        providerSnapshots: [
+          {
+            providerId: 'mangadex',
+            label: 'MangaDex',
+            settings: {
+              contentSelection: { kind: 'only', tags: ['JA', 'en', 'ja'] },
+              enabled: true,
+              nsfwAllowed: true,
+              includedTags: ['backup-tag'],
+              excludedTags: ['excluded'],
+              contentRatingFilters: ['explicit'],
+              regionLocale: 'ja-JP',
+              authStatePlaceholder: 'session',
+              providerOptions: { token: 'CANARY_OPTION' },
+              rateLimitOverrideRpm: 9999,
+              defaultSort: 'latest',
+              preferredLanguages: ['fr'],
+              token: 'CANARY_TOKEN',
+              health: 'broken',
+              accessToken: 'CANARY_ACCESS',
+            },
+          },
+        ],
+      },
+      themeSettings: { presetId: 'default', dark: false },
+      themes: [],
+      appSettings: {
+        ...getDefaultAppSettings(),
+        explicitContent: true,
+        contentLanguages: { kind: 'all' },
+        locale: 'ja',
+        dnsResolver: 'custom' as const,
+        dnsCustomUrl: 'https://secret.example/dns-query?token=CANARY_DNS',
+        imageCacheLimitBytes: 900_000_000,
+        lowMemoryMode: true,
+        token: 'CANARY_APP',
+      },
+    };
+
+    const validated = validateBackupDocument(doc);
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+    expect(validated.refusedSettings.map((entry) => entry.path)).toEqual(
+      expect.arrayContaining([
+        'appSettings.dnsResolver',
+        'appSettings.dnsCustomUrl',
+        'appSettings.imageCacheLimitBytes',
+        'appSettings.lowMemoryMode',
+        'appSettings.token',
+        'providerSettings.providerSnapshots.0.settings.enabled',
+        'providerSettings.providerSnapshots.0.settings.nsfwAllowed',
+        'providerSettings.providerSnapshots.0.settings.rateLimitOverrideRpm',
+        'providerSettings.providerSnapshots.0.settings.authStatePlaceholder',
+        'providerSettings.providerSnapshots.0.settings.providerOptions',
+        'providerSettings.providerSnapshots.0.settings.token',
+        'providerSettings.providerSnapshots.0.settings.health',
+      ]),
+    );
+    expect(validated.value.providerSettings.providerSnapshots).toEqual([
+      { providerId: 'mangadex', contentSelection: { kind: 'only', tags: ['ja', 'en'] } },
+    ]);
+    expect(validated.value.sourceReferences).toEqual([
+      {
+        providerId: 'mangadex',
+        name: 'MangaDex',
+        version: '0.1.1',
+        sourceUrl: 'https://mangadex.org',
+      },
+    ]);
+
+    const { db } = await createSqlJsHarness();
+    await upsertAppSettings(db, {
+      ...getDefaultAppSettings(),
+      explicitContent: false,
+      contentLanguages: { kind: 'only', tags: ['en'] },
+      locale: 'en',
+      dnsResolver: 'quad9',
+      dnsCustomUrl: '',
+      imageCacheLimitBytes: 600_000_000,
+      lowMemoryMode: true,
+    });
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'mangadex',
+      label: 'Local label',
+      settings: {
+        nsfwAllowed: false,
+        includedTags: ['local-tag'],
+        rateLimitOverrideRpm: 30,
+        token: 'LOCAL_TOKEN',
+      },
+    });
+
+    const preview = await previewBackupRestore(db, doc);
+    expect(preview.backupOk).toBe(true);
+    expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
+    const refusalIssues = preview.previewIssues.filter(
+      (issue) => issue.code === 'restore.setting_field_refused',
+    );
+    expect(refusalIssues.length).toBeGreaterThanOrEqual(10);
+    expect(refusalIssues.every((issue) => issue.severity === 'warning')).toBe(true);
+    expect(refusalIssues.map((issue) => issue.details?.['path'])).toEqual(
+      expect.arrayContaining([
+        'providerSettings.providerSnapshots.0.settings.token',
+        'providerSettings.providerSnapshots.0.settings.rateLimitOverrideRpm',
+        'appSettings.dnsCustomUrl',
+      ]),
+    );
+    expect(JSON.stringify(preview)).not.toContain('CANARY');
+
+    const restored = await applyBackupRestore(db, doc);
+    expect(restored.ok).toBe(true);
+
+    const settings = await getAppSettings(db);
+    expect(settings).toMatchObject({
+      explicitContent: true,
+      contentLanguages: { kind: 'all' },
+      locale: 'ja',
+      // Local device-only settings were neither overwritten nor exported.
+      dnsResolver: 'quad9',
+      dnsCustomUrl: '',
+      imageCacheLimitBytes: 600_000_000,
+      lowMemoryMode: true,
+    });
+    expect(settings).not.toHaveProperty('token');
+
+    const provider = await getProviderSettingsRecord(db, 'mangadex');
+    expect(provider).toEqual({
+      label: 'Local label',
+      settings: {
+        nsfwAllowed: false,
+        includedTags: ['local-tag'],
+        rateLimitOverrideRpm: 30,
+        token: 'LOCAL_TOKEN',
+        contentSelection: { kind: 'only', tags: ['ja', 'en'] },
+      },
+    });
+    expect(JSON.stringify(provider)).not.toContain('CANARY');
+
+    // Fresh target receives only the whitelisted selection, never other settings.
+    const { db: freshDb } = await createSqlJsHarness();
+    expect((await applyBackupRestore(freshDb, doc)).ok).toBe(true);
+    expect(await getAppSettings(freshDb)).toEqual({
+      ...getDefaultAppSettings(),
+      explicitContent: true,
+      contentLanguages: { kind: 'all' },
+      locale: 'ja',
+    });
+    expect(await getProviderSettingsRecord(freshDb, 'mangadex')).toEqual({
+      settings: { contentSelection: { kind: 'only', tags: ['ja', 'en'] } },
+    });
+    expect(JSON.stringify(await getProviderSettingsRecord(freshDb, 'mangadex'))).not.toContain(
+      'CANARY',
+    );
+  });
+
+  it('reports refused extra v5 snapshot settings typed without restoring them', async () => {
+    const { db: sourceDb } = await createSqlJsHarness();
+    await upsertProviderSettingsRecord(sourceDb, {
+      providerId: 'prov-extra',
+      settings: { contentSelection: { kind: 'all' } },
+    });
+    const doc = await exportBackupDocumentV1(sourceDb, metadata);
+    const mutable = structuredClone(doc) as unknown as {
+      providerSettings: { providerSnapshots: Record<string, unknown>[] };
+    };
+    mutable.providerSettings.providerSnapshots[0] = {
+      ...mutable.providerSettings.providerSnapshots[0],
+      settings: { token: 'CANARY_V5' },
+      token: 'CANARY_FLAT',
+    };
+    const preview = await previewBackupRestore(
+      await createSqlJsHarness().then((harness) => harness.db),
+      mutable,
+    );
+    expect(preview.backupOk).toBe(true);
+    expect(preview.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.setting_field_refused',
+          severity: 'warning',
+          details: expect.objectContaining({
+            path: 'providerSettings.providerSnapshots.0.settings.token',
+          }),
+        }),
+        expect.objectContaining({
+          code: 'restore.setting_field_refused',
+          severity: 'warning',
+          details: expect.objectContaining({
+            path: 'providerSettings.providerSnapshots.0.token',
+          }),
+        }),
+      ]),
+    );
+    expect(JSON.stringify(preview)).not.toContain('CANARY');
+
+    const { db } = await createSqlJsHarness();
+    expect((await applyBackupRestore(db, mutable)).ok).toBe(true);
+    expect(await getProviderSettingsRecord(db, 'prov-extra')).toEqual({
+      settings: { contentSelection: { kind: 'all' } },
+    });
+  });
+
+  it('never writes credential canaries into the v5 backup document', async () => {
+    const { db } = await createSqlJsHarness();
+    const now = new Date().toISOString();
+    writeAuthSession(db, {
+      userId: '11111111-1111-4111-8111-111111111111',
+      email: 'canary@example.test',
+      accessToken: 'CANARY_ACCESS_TOKEN',
+      refreshToken: 'CANARY_REFRESH_TOKEN',
+      expiresAt: 1,
+      uploadLocalData: true,
+    });
+    await db
+      .insert(appSettings)
+      .values({
+        key: APP_SETTINGS_STORAGE_KEY,
+        valueJson: {
+          ...getDefaultAppSettings(),
+          explicitContent: true,
+          dnsResolver: 'custom',
+          dnsCustomUrl: 'https://resolver.example/dns-query?token=CANARY_DNS',
+          token: 'CANARY_APP_TOKEN',
+        },
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: appSettings.key,
+        set: {
+          valueJson: {
+            ...getDefaultAppSettings(),
+            explicitContent: true,
+            dnsResolver: 'custom',
+            dnsCustomUrl: 'https://resolver.example/dns-query?token=CANARY_DNS',
+            token: 'CANARY_APP_TOKEN',
+          },
+          updatedAt: now,
+        },
+      });
+    await upsertProviderSettingsRecord(db, {
+      providerId: 'prov-secret',
+      label: 'CANARY_LABEL',
+      settings: {
+        contentSelection: { kind: 'only', tags: ['en'] },
+        token: 'CANARY_PROVIDER_TOKEN',
+        accessToken: 'CANARY_PROVIDER_ACCESS',
+        apiKey: 'CANARY_PROVIDER_KEY',
+        rateLimitOverrideRpm: 9999,
+        providerOptions: { secret: 'CANARY_PROVIDER_OPTION' },
+        enabled: true,
+      },
+    });
+    const secretManifest = {
+      id: toProviderId('prov-secret'),
+      name: 'Secret Provider',
+      version: '1.0.0',
+      description: 'CANARY_DESCRIPTION',
+      source: {
+        url: 'https://example.test/CANARY_SOURCE_PATH',
+        homepageUrl: 'https://example.test/home?token=CANARY_HOMEPAGE',
+        manifestUrl: 'https://example.test/manifest.json?token=CANARY_MANIFEST_SOURCE',
+      },
+      compatibility: { platforms: ['web', 'desktop'] as const },
+      network: { domains: ['example.test'] },
+      capabilities: { 'discovery.search': true },
+      permissions: ['network.http' as const],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      recipe: { schemaVersion: 1, id: 'prov-secret', secret: 'CANARY_RECIPE' },
+      approvedForWeb: true,
+    };
+    const installed = await upsertInstalledExtension(db, {
+      id: toExtensionInstallId('prov-secret'),
+      manifest: secretManifest,
+      sourceUrl: 'https://example.test/install?token=CANARY_INSTALL_URL',
+      manifestUrl: 'https://example.test/manifest.json?token=CANARY_MANIFEST_URL',
+      registryUrl: 'https://registry.example.test/?token=CANARY_REGISTRY',
+      checksum: 'CANARY_CHECKSUM',
+      installedVersion: '1.0.0',
+      enabled: true,
+      installedAt: now,
+      state: 'installed',
+      health: 'broken',
+      warnings: [{ code: 'warn', message: 'CANARY_WARNING' }],
+    });
+    expect(installed.ok).toBe(true);
+
+    const doc = await exportBackupDocumentV1(db, metadata);
+    const serialized = JSON.stringify(doc);
+    expect(serialized).not.toContain('CANARY');
+    expect(doc).not.toHaveProperty('installedExtensions');
+    expect(doc.appSettings).toEqual({
+      explicitContent: true,
+      showProviderErrors: true,
+      contentLanguages: { kind: 'all' },
+      reduceMotion: false,
+      reduceTransparency: false,
+      locale: 'system',
+    });
+    expect(doc.providerSettings).toEqual({
+      providerSnapshots: [
+        { providerId: 'prov-secret', contentSelection: { kind: 'only', tags: ['en'] } },
+      ],
+    });
+    expect(doc.sourceReferences).toEqual([
+      {
+        providerId: 'prov-secret',
+        name: 'Secret Provider',
+        version: '1.0.0',
+        hasRecipe: true,
+      },
+    ]);
+
+    const { db: targetDb } = await createSqlJsHarness();
+    const restored = await applyBackupRestore(targetDb, doc);
+    expect(restored.ok).toBe(true);
+    expect(JSON.stringify(await getAppSettings(targetDb))).not.toContain('CANARY');
+    expect(JSON.stringify(await getProviderSettingsRecord(targetDb, 'prov-secret'))).not.toContain(
+      'CANARY',
+    );
+    expect(await listInstalledExtensions(targetDb)).toEqual([]);
+  });
+
+  it('fails malformed v5 documents before any DB write and keeps local data intact', async () => {
+    const { db: sourceDb } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(sourceDb, {
+      canonicalTitle: 'Untouched',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-local',
+      providerMangaId: 'remote-local',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const entry = await addLibraryEntry(sourceDb, {
+      mangaId: created.value.mangaId,
+      status: 'reading',
+    });
+    if (!entry.ok) throw new Error(entry.error.message);
+    const chapter = await upsertChapterWithPages(sourceDb, {
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerId: 'prov-local',
+      providerChapterId: 'raw-local',
+      releaseId: 'rel-local',
+      language: 'en',
+      title: 'Local chapter',
+      index: 1,
+      pages: [],
+    });
+    if (!chapter.ok) throw new Error(chapter.error.message);
+    const saved = {
+      ...getDefaultAppSettings(),
+      explicitContent: true,
+      contentLanguages: { kind: 'only' as const, tags: ['en', 'ja'] },
+      dnsCustomUrl: '',
+    };
+    await upsertAppSettings(sourceDb, saved);
+    await upsertProviderSettingsRecord(sourceDb, {
+      providerId: 'prov-local',
+      settings: { contentSelection: { kind: 'only', tags: ['en'] }, token: 'LOCAL_TOKEN' },
+    });
+
+    const valid = await exportBackupDocumentV1(sourceDb, metadata);
+    const malformed: Record<string, unknown>[] = [];
+    const badLanguage = structuredClone(valid) as unknown as Record<string, unknown>;
+    (badLanguage['chapters'] as Record<string, unknown>[])[0]!['language'] = 12;
+    malformed.push(badLanguage);
+    const badRelease = structuredClone(valid) as unknown as Record<string, unknown>;
+    (badRelease['chapters'] as Record<string, unknown>[])[0]!['releaseId'] = 'x'.repeat(257);
+    malformed.push(badRelease);
+    const badSelection = structuredClone(valid) as unknown as Record<string, unknown>;
+    badSelection['providerSettings'] = {
+      providerSnapshots: [{ providerId: 'prov-local', contentSelection: { kind: 'mystery' } }],
+    };
+    malformed.push(badSelection);
+    const missingReferences = structuredClone(valid) as unknown as Record<string, unknown>;
+    delete missingReferences['sourceReferences'];
+    malformed.push(missingReferences);
+
+    for (const doc of malformed) {
+      const preview = await previewBackupRestore(sourceDb, doc);
+      expect(preview.backupOk).toBe(false);
+      const result = await applyBackupRestore(sourceDb, doc);
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.error.code).toBe('backup.invalid');
+    }
+
+    expect((await listLibraryEntries(sourceDb)).map((row) => row.id)).toEqual([entry.value]);
+    expect((await getChapter(sourceDb, chapter.value))?.language).toBe('en');
+    expect(await getAppSettings(sourceDb)).toEqual(saved);
+    expect(await getProviderSettingsRecord(sourceDb, 'prov-local')).toEqual({
+      settings: { contentSelection: { kind: 'only', tags: ['en'] }, token: 'LOCAL_TOKEN' },
+    });
   });
 });
