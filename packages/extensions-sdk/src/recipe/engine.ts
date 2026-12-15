@@ -1048,6 +1048,12 @@ function prepareParams(
   op: RecipeOperation | RecipeOperationV2,
   input: Readonly<Record<string, unknown>>,
 ): AppResult<Record<string, unknown>> {
+  const specs = op.request?.params;
+  if (specs === undefined) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.requestInvalid, 'The operation declares no request step.'),
+    );
+  }
   const candidates: Record<string, unknown> = { ...input };
   const pagination = op.pagination;
   if (pagination?.mode === 'offset') {
@@ -1055,12 +1061,11 @@ function prepareParams(
     // defaulted `limit`/`page` counts: deriving from a literal 20 while the request
     // sends the schema's default (e.g. 100) overlaps page N with N-1. The offset is
     // seeded before the one validation pass, so a recipe need not default it.
-    const specs = op.request!.params;
     const page = effectiveInteger(specs, input, pagination.pageParam) ?? 1;
     const limit = effectiveInteger(specs, input, pagination.limitParam) ?? 20;
     candidates[pagination.offsetParam] = Math.max(0, (page - 1) * limit);
   }
-  return normalizeParamValues(op.request!.params, candidates);
+  return normalizeParamValues(specs, candidates);
 }
 
 function checkPaginationBounds(
@@ -2402,7 +2407,9 @@ async function runV2SteppedChapterFeed(
     if (!page.value.hasMore) {
       return ok({ items: sortAndDedupeChapters(collected), complete: true });
     }
-    const next = nextPageState(op, prepared.value, page.value);
+    const nextState = nextPageState(op, finalStep.request.params, prepared.value, page.value);
+    if (!nextState.ok) return nextState;
+    const next = nextState.value;
     if (next === undefined) return ok({ items: sortAndDedupeChapters(collected), complete: true });
     if (samePageState(pageStateAtStart, next)) {
       return ok(
@@ -2550,19 +2557,50 @@ function mapHtmlChapterPage(
   return ok({ chapters: managed, hasMore: hasMore.value === true });
 }
 
+/**
+ * Derives the next page state from the params of the request that was actually
+ * sent: for a single-step operation that is `request.params`, and for an
+ * explicit stepped operation it is the final (paginated) step's params. It
+ * never reads the implicit `request` of a stepped operation, and a pagination
+ * param the reviewed plan cannot carry fails typed instead of throwing.
+ */
 function nextPageState(
   op: RecipeOperationV2,
+  specs: Readonly<Record<string, RecipeParamSpec>>,
   params: Readonly<Record<string, unknown>>,
   page: ChapterPage,
-): RecipeChapterPageState | undefined {
-  if (!page.hasMore) return undefined;
+): AppResult<RecipeChapterPageState | undefined> {
+  if (!page.hasMore) return ok(undefined);
   const pagination = op.pagination;
-  if (pagination === undefined) return undefined;
+  if (pagination === undefined) return ok(undefined);
   if (pagination.mode === 'cursor') {
-    return page.nextCursor === undefined ? undefined : { mode: 'cursor', cursor: page.nextCursor };
+    if (page.nextCursor === undefined) return ok(undefined);
+    if (
+      pagination.cursorParam.length === 0 ||
+      !Object.prototype.hasOwnProperty.call(specs, pagination.cursorParam)
+    ) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.requestInvalid,
+          `Pagination param "${pagination.cursorParam}" is not declared on the final request step.`,
+          { param: pagination.cursorParam },
+        ),
+      );
+    }
+    return ok({ mode: 'cursor', cursor: page.nextCursor });
   }
-  const current = effectiveInteger(op.request!.params, params, pagination.pageParam) ?? 1;
-  return { mode: pagination.mode, page: current + 1 };
+  const pageSpec = specs[pagination.pageParam];
+  if (pageSpec === undefined || pageSpec.type !== 'integer') {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.requestInvalid,
+        `Pagination param "${pagination.pageParam}" is not an integer on the final request step.`,
+        { param: pagination.pageParam },
+      ),
+    );
+  }
+  const current = effectiveInteger(specs, params, pagination.pageParam) ?? 1;
+  return ok({ mode: pagination.mode, page: current + 1 });
 }
 
 function paramsWithPageState(
@@ -2733,7 +2771,9 @@ async function runV2ChapterFeed(
     if (!page.value.hasMore) {
       return ok({ items: sortAndDedupeChapters(collected), complete: true });
     }
-    const next = nextPageState(op, prepared.value, page.value);
+    const nextState = nextPageState(op, requestPlan.params, prepared.value, page.value);
+    if (!nextState.ok) return nextState;
+    const next = nextState.value;
     if (next === undefined) return ok({ items: sortAndDedupeChapters(collected), complete: true });
     if (samePageState(pageState, next)) {
       return ok(await feedIncomplete(collected, undefined, 'no-progress', binding));

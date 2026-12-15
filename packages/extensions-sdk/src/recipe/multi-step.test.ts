@@ -135,6 +135,76 @@ function steppedChaptersRecipe(): JsonObject {
   };
 }
 
+function steppedPageChaptersRecipe(
+  options: {
+    readonly paginationParam?: 'page' | 'missing' | 'wrong-type';
+    readonly offset?: boolean;
+    readonly limitDefault?: number;
+  } = {},
+): JsonObject {
+  const offset = options.offset === true;
+  const pagination = offset
+    ? {
+        mode: 'offset',
+        pageParam: 'page',
+        limitParam: 'limit',
+        offsetParam: 'offset',
+        totalPath: 'json.total',
+      }
+    : { mode: 'page', pageParam: 'page', limitParam: 'limit', totalPath: 'json.total' };
+  const pageSpec =
+    options.paginationParam === 'wrong-type'
+      ? { type: 'string', required: false }
+      : { type: 'integer', min: 1, default: 1 };
+  const finalParams: JsonObject = {
+    remoteId: { type: 'string', minLength: 1, maxLength: 64, from: '${step0.body.id}' },
+    limit: { type: 'integer', min: 1, max: 100, default: options.limitDefault ?? 2 },
+    ...(offset ? { offset: { type: 'integer', min: 0, default: 0 } } : {}),
+    ...(options.paginationParam === 'missing' ? {} : { page: pageSpec }),
+  };
+  const finalQuery = offset
+    ? '?page={page}&limit={limit}&offset={offset}'
+    : options.paginationParam === 'missing'
+      ? '?limit={limit}'
+      : '?page={page}&limit={limit}';
+  return {
+    schemaVersion: 2,
+    id: 'multi-chapters-page',
+    name: 'Multi-step page chapters',
+    version: '2.0.0',
+    source: 'https://example.com',
+    domains: ['api.example.com'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['chapters'],
+    operations: {
+      chapters: {
+        response: 'json',
+        steps: [
+          {
+            method: 'GET',
+            url: 'https://api.example.com/lookup',
+            params: {},
+          },
+          {
+            method: 'GET',
+            url: `https://api.example.com/chapters/{remoteId}${finalQuery}`,
+            params: finalParams,
+          },
+        ],
+        pagination,
+        items: 'json.data[]',
+        map: {
+          chapterId: 'id',
+          releaseId: 'id',
+          title: 'title',
+          index: 'index',
+        },
+      },
+    },
+  };
+}
+
 function parsed(document: unknown): Recipe {
   const result = validateRecipeDocument(document);
   if (!result.ok) throw new Error(result.error.message);
@@ -882,5 +952,167 @@ describe('v2 multi-step per-step grant probes', () => {
       { surface: 'desktop', stepIndex: 1 },
     );
     expect(errorCode(posted)).toBe(RECIPE_ERROR_CODES.grantDenied);
+  });
+});
+
+describe('v2 multi-step chapters page and offset pagination', () => {
+  const binding = { providerId: 'multi-chapters-page', recipeDigest: 'a'.repeat(64) };
+
+  function pageHandler(total = 3) {
+    return (url: string) => {
+      if (url.includes('/lookup')) return { body: JSON.stringify({ id: 'remote-1' }) };
+      const parsedUrl = new URL(url);
+      const offsetMode = parsedUrl.searchParams.has('offset');
+      const page = Number(parsedUrl.searchParams.get('page') ?? '1');
+      const limit = Number(parsedUrl.searchParams.get('limit') ?? '2');
+      const start = offsetMode
+        ? Number(parsedUrl.searchParams.get('offset') ?? '0')
+        : (page - 1) * limit;
+      const entries: JsonObject[] = [];
+      for (let index = start + 1; index <= Math.min(start + limit, total); index += 1) {
+        entries.push({ id: `ch-${index}`, title: `Chapter ${index}`, index });
+      }
+      return { body: JSON.stringify({ total, data: entries }) };
+    };
+  }
+
+  it('runs stepped page pagination end-to-end and resumes only the final page from a token', async () => {
+    const recipe = parsed(steppedPageChaptersRecipe());
+    const stub = createStubRequest(pageHandler());
+    const first = await runRecipeOperationPage(
+      recipe,
+      'chapters',
+      {},
+      { request: stub.request, continuationBinding: binding },
+    );
+    expect(first).toMatchObject({
+      ok: true,
+      value: {
+        complete: true,
+        items: [
+          { id: 'ch-1', title: 'Chapter 1', index: 1 },
+          { id: 'ch-2', title: 'Chapter 2', index: 2 },
+          { id: 'ch-3', title: 'Chapter 3', index: 3 },
+        ],
+      },
+    });
+    expect(stub.calls.map((call) => call.stepIndex)).toEqual([0, 1, 1]);
+    expect(stub.calls).toHaveLength(3);
+    expect(new URL(stub.calls[1]!.url).searchParams.get('page')).toBe('1');
+    expect(new URL(stub.calls[2]!.url).searchParams.get('page')).toBe('2');
+
+    const step0Body = { id: 'remote-1' };
+    const digest = await canonicalTextHash(canonicalDocumentText([step0Body]), 32);
+    const token = await encodeChapterContinuation({ mode: 'page', page: 2 }, binding, 'chapters', {
+      stepIndex: 1,
+      priorOutputsDigest: digest,
+    });
+    if (token === undefined) throw new Error('expected a stepped page token');
+    const resumeStub = createStubRequest(pageHandler());
+    const resumed = await runRecipeOperationPage(
+      recipe,
+      'chapters',
+      { continuation: token },
+      { request: resumeStub.request, continuationBinding: binding },
+    );
+    expect(resumed).toMatchObject({
+      ok: true,
+      value: {
+        complete: true,
+        items: [{ id: 'ch-3', title: 'Chapter 3', index: 3 }],
+      },
+    });
+    // Prior step re-ran once; only page 2 of the final step was fetched.
+    expect(resumeStub.calls.map((call) => call.stepIndex)).toEqual([0, 1]);
+    expect(new URL(resumeStub.calls[1]!.url).searchParams.get('page')).toBe('2');
+  });
+
+  it('runs stepped offset pagination deriving offset from the final step params', async () => {
+    const recipe = parsed(steppedPageChaptersRecipe({ offset: true }));
+    const stub = createStubRequest(pageHandler());
+    const result = await runRecipeOperationPage(
+      recipe,
+      'chapters',
+      {},
+      { request: stub.request, continuationBinding: binding },
+    );
+    expect(result).toMatchObject({ ok: true, value: { complete: true } });
+    if (!result.ok) throw new Error('expected complete offset feed');
+    const value = result.value as { items: readonly { id: string }[] };
+    expect(value.items.map((item) => item.id)).toEqual(['ch-1', 'ch-2', 'ch-3']);
+    expect(stub.calls).toHaveLength(3);
+    expect(stub.calls.map((call) => call.stepIndex)).toEqual([0, 1, 1]);
+    const firstPage = new URL(stub.calls[1]!.url);
+    expect(firstPage.searchParams.get('page')).toBe('1');
+    expect(firstPage.searchParams.get('limit')).toBe('2');
+    expect(firstPage.searchParams.get('offset')).toBe('0');
+    const secondPage = new URL(stub.calls[2]!.url);
+    expect(secondPage.searchParams.get('page')).toBe('2');
+    expect(secondPage.searchParams.get('limit')).toBe('2');
+    expect(secondPage.searchParams.get('offset')).toBe('2');
+  });
+
+  it('shares the 20-request pass cap with prior steps for page pagination and resumes to complete', async () => {
+    const recipe = parsed(steppedPageChaptersRecipe({ limitDefault: 1 }));
+    const stub = createStubRequest(pageHandler(20));
+    const first = await runRecipeOperationPage(
+      recipe,
+      'chapters',
+      {},
+      { request: stub.request, continuationBinding: binding },
+    );
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error('expected first page pass');
+    const firstFeed = first.value as {
+      complete: boolean;
+      reason?: string;
+      next?: string;
+      items: readonly { id: string }[];
+    };
+    expect(firstFeed.complete).toBe(false);
+    expect(firstFeed.reason).toBe('page-limit');
+    expect(firstFeed.next).toBeDefined();
+    expect(firstFeed.next?.split(':')).toHaveLength(7);
+    expect(firstFeed.items).toHaveLength(19);
+    expect(firstFeed.items[0]?.id).toBe('ch-1');
+    expect(stub.calls).toHaveLength(20);
+    expect(stub.calls.filter((call) => call.stepIndex === 0)).toHaveLength(1);
+    expect(stub.calls.filter((call) => call.stepIndex === 1)).toHaveLength(19);
+
+    const beforeResume = stub.calls.length;
+    const second = await runRecipeOperationPage(
+      recipe,
+      'chapters',
+      { continuation: firstFeed.next },
+      { request: stub.request, continuationBinding: binding },
+    );
+    expect(second).toMatchObject({
+      ok: true,
+      value: { complete: true, items: [{ id: 'ch-20', index: 20 }] },
+    });
+    expect(stub.calls.length - beforeResume).toBe(2);
+    const resumedFinal = stub.calls[stub.calls.length - 1]!;
+    expect(resumedFinal.stepIndex).toBe(1);
+    expect(new URL(resumedFinal.url).searchParams.get('page')).toBe('20');
+  });
+
+  it.each([
+    ['missing page param', steppedPageChaptersRecipe({ paginationParam: 'missing' })],
+    ['non-integer page param', steppedPageChaptersRecipe({ paginationParam: 'wrong-type' })],
+  ])('refuses stepped %s typed before any fetch', async (_label, recipeDocument) => {
+    const result = validateRecipeDocument(recipeDocument);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected invalid pagination plan');
+    expect(result.error.code).toBe(RECIPE_ERROR_CODES.invalid);
+    expect(result.error.details?.path).toBe('operations.chapters.pagination');
+    const stub = createStubRequest(pageHandler());
+    const runResult = await runRecipeOperationPage(
+      recipeDocument,
+      'chapters',
+      {},
+      { request: stub.request, continuationBinding: binding },
+    );
+    expect(errorCode(runResult)).toBe(RECIPE_ERROR_CODES.invalid);
+    expect(stub.calls).toHaveLength(0);
   });
 });

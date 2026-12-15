@@ -136,6 +136,54 @@ function steppedChaptersRecipe(): JsonObject {
   };
 }
 
+function steppedPageChaptersRecipe(): JsonObject {
+  return {
+    schemaVersion: 2,
+    id: 'host-multi-chapters-page',
+    name: 'Host multi-step page chapters',
+    version: '2.0.0',
+    source: 'https://example.com',
+    domains: ['api.example.com'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['chapters'],
+    operations: {
+      chapters: {
+        response: 'json',
+        steps: [
+          {
+            method: 'GET',
+            url: 'https://api.example.com/manga/{mangaId}',
+            params: { mangaId: { type: 'string', minLength: 1, maxLength: 64 } },
+          },
+          {
+            method: 'GET',
+            url: 'https://api.example.com/manga/{remoteId}/chapters?page={page}&limit={limit}',
+            params: {
+              remoteId: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 64,
+                from: '${step0.body.data.id}',
+              },
+              page: { type: 'integer', min: 1, default: 1 },
+              limit: { type: 'integer', min: 1, max: 100, default: 2 },
+            },
+          },
+        ],
+        pagination: {
+          mode: 'page',
+          pageParam: 'page',
+          limitParam: 'limit',
+          totalPath: 'json.total',
+        },
+        items: 'json.data[]',
+        map: { chapterId: 'id', title: 'title', index: 'index' },
+      },
+    },
+  };
+}
+
 async function installationOf(document: JsonObject) {
   const parsed = validateRecipeDocument(document);
   if (!parsed.ok) throw new Error(parsed.error.message);
@@ -436,6 +484,82 @@ describe('multi-step host grant and transport enforcement', () => {
       .run('chapters', { mangaId: 'm1' }, { continuation: token });
     expectErrorCode(result, RECIPE_ERROR_CODES.continuationInvalid);
     expect(createWorker).not.toHaveBeenCalled();
+    host.dispose();
+  });
+
+  it('runs stepped page pagination through the loopback host without raw rpc.protocol errors and resumes page 2', async () => {
+    const target = await installationOf(steppedPageChaptersRecipe());
+    const fetchCalls: Array<{ url: string; stepIndex?: number }> = [];
+    const handler = (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      fetchCalls.push({
+        url,
+        ...(typeof (init as { stepIndex?: unknown } | undefined)?.stepIndex === 'number'
+          ? { stepIndex: (init as { stepIndex: number }).stepIndex }
+          : {}),
+      });
+      if (new URL(url).pathname === '/manga/m1') {
+        return new Response(JSON.stringify({ data: { id: 'remote-1' } }), { status: 200 });
+      }
+      const page = Number(new URL(url).searchParams.get('page') ?? '1');
+      const data =
+        page === 1
+          ? [
+              { id: 'ch-1', title: 'Chapter 1', index: 1 },
+              { id: 'ch-2', title: 'Chapter 2', index: 2 },
+            ]
+          : [{ id: 'ch-3', title: 'Chapter 3', index: 3 }];
+      return new Response(JSON.stringify({ total: 3, data }), { status: 200 });
+    };
+    const host = createRecipeRuntimeHost({
+      createWorker: () => loopbackWorker(),
+      fetchFor: () => async (input: RequestInfo | URL, init?: RequestInit) => handler(input, init),
+      gateFor: () => gate() as never,
+      surface: 'desktop',
+      idleTimeoutMs: 0,
+      loadTimeoutMs: 500,
+      jobTimeoutMs: 2_000,
+      requestTimeoutMs: 1_000,
+    });
+    const result = await host.runtimeFor(target).run('chapters', { mangaId: 'm1' });
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        complete: true,
+        items: [
+          { id: 'ch-1', index: 1 },
+          { id: 'ch-2', index: 2 },
+          { id: 'ch-3', index: 3 },
+        ],
+      },
+    });
+    expect(fetchCalls).toHaveLength(3);
+    expect(fetchCalls.map((call) => call.stepIndex)).toEqual([0, 1, 1]);
+    expect(new URL(fetchCalls[1]!.url).searchParams.get('page')).toBe('1');
+    expect(new URL(fetchCalls[2]!.url).searchParams.get('page')).toBe('2');
+
+    const { canonicalDocumentText, canonicalTextHash } = await import('@app/extensions-sdk');
+    const digest = await canonicalTextHash(
+      canonicalDocumentText([{ data: { id: 'remote-1' } }]),
+      32,
+    );
+    const token = await encodeChapterContinuation(
+      { mode: 'page', page: 2 },
+      { providerId: target.providerId, recipeDigest: target.digest },
+      'chapters',
+      { stepIndex: 1, priorOutputsDigest: digest },
+    );
+    if (token === undefined) throw new Error('expected a stepped page token');
+    fetchCalls.length = 0;
+    const resumed = await host
+      .runtimeFor(target)
+      .run('chapters', { mangaId: 'm1' }, { continuation: token });
+    expect(resumed).toMatchObject({
+      ok: true,
+      value: { complete: true, items: [{ id: 'ch-3', index: 3 }] },
+    });
+    expect(fetchCalls.map((call) => call.stepIndex)).toEqual([0, 1]);
+    expect(new URL(fetchCalls[1]!.url).searchParams.get('page')).toBe('2');
     host.dispose();
   });
 });

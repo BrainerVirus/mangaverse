@@ -346,8 +346,25 @@ export function createRecipeWorkerRuntime(
         : runRecipeOperation(record.recipe, operation, params, deps)
     ).then(
       (value) => value,
-      (error: unknown): AppResult<never> =>
-        err(fromRecipeRpcSafeError(toRecipeRpcSafeError(error))),
+      (error: unknown): AppResult<never> => {
+        // Structural host refusals are typed recipe errors thrown past the
+        // engine; keep their code/message. Any raw interpreter/programming
+        // throw is collapsed to a generic typed protocol error so raw message
+        // text (a TypeError, internal path, etc.) can never reach the RPC.
+        const code =
+          error !== null && typeof error === 'object' && 'code' in error
+            ? (error as { readonly code?: unknown }).code
+            : undefined;
+        if (typeof code === 'string' && code.startsWith('extensions.recipe.')) {
+          return err(fromRecipeRpcSafeError(toRecipeRpcSafeError(error)));
+        }
+        return err(
+          recipeError(
+            RECIPE_ERROR_CODES.rpcProtocol,
+            'The recipe runtime failed to complete the operation.',
+          ),
+        );
+      },
     );
 
     if (job.cancelled || jobs.get(fields.jobId) !== job) {
