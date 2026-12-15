@@ -52,20 +52,20 @@ that a host accepts a request. No signing, protobuf or AES work was performed.
 The v1 recipe surface is small, and it is why several "technically interesting" sources fail before any
 site question is asked.
 
-| Constraint             | Current source of truth                        | Consequence                                            |
-| ---------------------- | ---------------------------------------------- | ------------------------------------------------------ |
-| Operations             | `search`, `detail`, `chapters`, `pages`        | No browse/latest/popular in a recipe                   |
-| Response formats       | `json`, `html` only                            | Pepper&Carrot RSS (XML) is not expressible             |
-| Methods                | GET only                                       | MangaPark, Kagane and Kagane's token chain are blocked |
-| Request headers        | `accept`, `accept-language`, `user-agent` only | GlobalComix `x-gc-*` headers are blocked               |
-| Items per operation    | 250                                            | WEBTOON's `pageSize=99999` is impossible               |
-| Response body          | 2 MiB                                          | Large single-shot chapter lists need paging            |
-| Chapter fields         | `chapterId`, `title`, `index`, `publishedAt`   | No language or release identity; S8/S9 required        |
-| Relationships          | No predicate or sort                           | MangaDex cover/author selection needs S9               |
-| State, tokens, cookies | Not in the recipe contract                     | Kagane, MANGA Plus, MANGA MILLION, MangaFire fail      |
-| POST / GraphQL         | Not in v1                                      | MangaPark fails until S14b                             |
-| Domains                | Fixed per recipe, no runtime discovery         | Kagane's mirror hub fails T0                           |
-| Steps per operation    | One                                            | Kagane's integrity -> book -> page chain fails         |
+| Constraint             | Current source of truth                                                                        | Consequence                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Operations             | `search`, `detail`, `chapters`, `pages` (v2: explicit `browseLatest`/`browsePopular` sections) | Latest/popular require explicit v2 browse operations/sections, never a generic-search fallback |
+| Response formats       | `json`, `html` only                                                                            | Pepper&Carrot RSS (XML) is not expressible                                                     |
+| Methods                | GET only                                                                                       | MangaPark, Kagane and Kagane's token chain are blocked                                         |
+| Request headers        | `accept`, `accept-language`, `user-agent` only                                                 | GlobalComix `x-gc-*` headers are blocked                                                       |
+| Items per operation    | 250                                                                                            | WEBTOON's `pageSize=99999` is impossible                                                       |
+| Response body          | 2 MiB                                                                                          | Large single-shot chapter lists need paging                                                    |
+| Chapter fields         | `chapterId`, `title`, `index`, `publishedAt`                                                   | No language or release identity; S8/S9 required                                                |
+| Relationships          | No predicate or sort                                                                           | MangaDex cover/author selection needs S9                                                       |
+| State, tokens, cookies | Not in the recipe contract                                                                     | Kagane, MANGA Plus, MANGA MILLION, MangaFire fail                                              |
+| POST / GraphQL         | Not in v1                                                                                      | MangaPark fails until S14b                                                                     |
+| Domains                | Fixed per recipe, no runtime discovery                                                         | Kagane's mirror hub fails T0                                                                   |
+| Steps per operation    | One                                                                                            | Kagane's integrity -> book -> page chain fails                                                 |
 
 M (repo): `packages/extensions-sdk/src/recipe/constants.ts`, `packages/extensions-sdk/src/recipe/examples/mangadex.recipe.json`.
 

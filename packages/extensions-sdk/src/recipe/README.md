@@ -10,11 +10,11 @@ the v2 contract.
 
 A document is discriminated by `schemaVersion`. A v1 document keeps its frozen
 S7/S8 shape and executes through the unchanged v1 path; a v2 document adds
-per-operation request grants, declared language modes, a paged chapter feed and
-the bounded mapping grammar below (`firstWhere`/`sortBy`, indexed transforms and
-the extended CSS subset). Both formats are validated before any request, and
-the canonical digest still hashes the document only, so a v1 review pin never
-moves.
+per-operation request grants, declared language modes, a paged chapter feed,
+declared browse latest/popular operations and sections, and the bounded mapping
+grammar below (`firstWhere`/`sortBy`, indexed transforms and the extended CSS
+subset). Both formats are validated before any request, and the canonical digest
+still hashes the document only, so a v1 review pin never moves.
 
 ## Entry points
 
@@ -58,12 +58,20 @@ engine never reads raw language arrays.
 
 Operations return the same normalized shapes MangaDex uses:
 
-| Operation  | Result                       |
-| ---------- | ---------------------------- |
-| `search`   | `ProviderSearchResult`       |
-| `detail`   | `ProviderDetails`            |
-| `chapters` | `readonly ProviderChapter[]` |
-| `pages`    | `readonly ProviderPage[]`    |
+| Operation       | Result                       |
+| --------------- | ---------------------------- |
+| `search`        | `ProviderSearchResult`       |
+| `browseLatest`  | `ProviderSearchResult` (v2)  |
+| `browsePopular` | `ProviderSearchResult` (v2)  |
+| `detail`        | `ProviderDetails`            |
+| `chapters`      | `readonly ProviderChapter[]` |
+| `pages`         | `readonly ProviderPage[]`    |
+
+`browseLatest`/`browsePopular` reuse the search map fields (`mangaId`, `title`,
+optional `coverUrl`) and pagination/hasMore grammar; a browse page also
+deduplicates repeated `providerMangaId` rows by stable identity (first row
+wins). They are v2-only, GET-only, and accept `none`/`one`/`repeated` language
+modes (never `full-feed`).
 
 `ProviderChapter[]` is sorted by chapter number and deduplicated by stable release
 identity (`releaseId`, falling back to `chapterId`), never by number: equal numbers
@@ -298,18 +306,58 @@ are strict and bounded (`index` 0..63); v1 rejects all new names and
 descriptors. A literal `replace` transform named in proposal §A.5 T2 is not in
 the S9 deferred list and remains unimplemented/rejected typed.
 
+### Browse latest/popular sections (v2)
+
+A v2 document may declare `browseLatest`/`browsePopular` operations (reusing the
+same request, pagination, language and map grammar, GET-only) and an optional
+explicit `sections` declaration:
+
+```jsonc
+{
+  "capabilities": ["browseLatest", "browsePopular"],
+  "sections": {
+    "latest": { "operation": "browseLatest" },
+    "popular": { "operation": "browsePopular" },
+  },
+  "operations": {
+    "browseLatest": {
+      "response": "json",
+      "request": { "method": "GET", "url": "..." },
+      "items": "json.data[]",
+      "map": { "mangaId": "id", "title": "title" },
+    },
+    "browsePopular": {
+      "response": "json",
+      "request": { "method": "GET", "url": "..." },
+      "items": "json.data[]",
+      "map": { "mangaId": "id", "title": "title" },
+    },
+  },
+}
+```
+
+- Each section entry must reference the matching declared operation
+  (`latest` → `browseLatest`, `popular` → `browsePopular`) and that operation
+  must be declared in `capabilities`/`operations`. A generic `search` mapping,
+  mismatched operation, unknown section, missing template, non-GET method or
+  `full-feed` language mode is rejected typed before any request; v1 refuses
+  all browse syntax as `extensions.recipe.invalid`.
+- Capabilities flow through the existing vocabulary (`browseLatest` →
+  `discovery.latest`, `browsePopular` → `discovery.popular`), through the
+  typed operation allowlists end to end (`ProviderRequest.operation` → web
+  gateway `operation=`), RPC job operations, host grant plans and gateway plan
+  compilation. Discover renders only the explicitly declared sections of an
+  installed recipe; an undeclared section is absent, never guessed or
+  silently downgraded to a generic search. No language match produces a typed
+  pre-network refusal (`provider.content.no_match` / empty section state).
+- Browse execution reuses the same host job budgets (20 requests / 8 MiB per
+  job, the rolling per-provider window, watchdog, cancellation and staleness)
+  as every other operation. Because `ProviderSearchResult` carries `hasMore`
+  rather than an opaque continuation, browse pages stay single-request
+  operations like `search`; continuation tokens remain chapters-feed-only.
+
 ### Still deferred beyond this slice
 
-- **Browse latest/popular sections.** `browseLatest`/`browsePopular` operation
-  kinds and a declared `sections` object remain typed rejections. Design note:
-  they need new operation kinds flowing through capabilities
-  (`discovery.latest`/`discovery.popular`), `ProviderContract`/RPC operation
-  allowlists, host grant plans and gateway policy plans (with a digest re-pin
-  and smoke) — not a map-layer grammar change. The planned shape is an explicit
-  optional operation entry reusing the same request/pagination/map grammar and
-  `sections: { latest?, popular? }` referencing declared operations; an
-  unsupported optional section is omitted, never silently downgraded to a
-  generic search. Keep rejected typed until that host/gateway/contract slice.
 - **Multi-step request plans.** `request.steps` and operation `steps` remain
   typed rejections. Design note: default one step, at most three per operation
   page, only earlier declared typed references (`${stepN.body.x}`) from bounded
@@ -504,6 +552,12 @@ Validation errors carry `details.path` (for example
   language or paged-feed feature, and v1 is the parity baseline for the v2
   clone test (`v2-parity.test.ts`), the HTML-transform proof and the
   search/detail-only MangaUpdates contract. Their v1 digests are unchanged.
+- `fixtures/browse/recipe.json` — a v2 browse fixture declaring
+  `browseLatest`/`browsePopular` with explicit `sections` and recorded
+  `latest.json`, `latest-page2.json` and `popular.json` bodies (including a
+  duplicate stable id for dedupe). It covers schema validation, engine
+  paging/dedupe/language modes, host grant denial and gateway plan compilation
+  without touching the migrated MangaDex example or its pinned digest.
 - `examples/mangaupdates.recipe.json` — live MangaUpdates HTML (series index and
   series page; covers on `cdn.mangaupdates.com`). Search and detail only: the
   fixture proves no chapters/pages.
@@ -526,14 +580,16 @@ Validation errors carry `details.path` (for example
   relationship selection, `path-segment`/`split`/`base64`/`base64-decode`
   transforms with descriptors and bounded caps, and the extended CSS subset
   (`:not`, `:nth-child`, `+`/`~`, `:contains`, `:has`) with shared node/text
-  budgets. V1 documents reject every new construct typed as
+  budgets. **Browse latest/popular (the remaining S9 section slice)** landed
+  too: explicit v2 `browseLatest`/`browsePopular` operations, optional
+  `sections` declarations, capability/RPC/host/gateway plan plumbing and
+  Discover consumption. V1 documents reject every new construct typed as
   `extensions.recipe.invalid` and keep byte-identical behavior and digests.
-  **Still deferred and rejected typed with design notes above:** declared
-  browse latest/popular sections (`browseLatest`/`browsePopular`, `sections`)
-  and multi-step request plans (`request.steps`/`steps`), plus proposal T2's
-  literal `replace` transform. They wait for a dedicated host/gateway/contract
-  slice with a replay fixture and complexity proof, with the external contract
-  frozen at S17/P8; POST/state/header transport is S14b. `ProviderDetails`
+  **Still deferred and rejected typed with a design note above:** multi-step
+  request plans (`request.steps`/`steps`), plus proposal T2's literal `replace`
+  transform. They wait for a dedicated host/gateway/contract slice with a
+  replay fixture and complexity proof, with the external contract frozen at
+  S17/P8; POST/state/header transport is S14b. `ProviderDetails`
   original/available/translated language typing and metadata/cover relationship
   ordering beyond mapping are also follow-ups, and bundled-MangaDex retirement
   stays blocked until the relationship/browse parity work lands.
