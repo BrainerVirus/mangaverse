@@ -51,6 +51,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- chapter pages whose download links expire while reading now quietly get fresh links once, instead of failing to load
 - sync now matches reading progress by the chapter's stable release identity even when a source's raw chapter ID changes, carries provider language selections on the first upload, propagates deleted settings and uninstalled-source selections as ordered tombstones, and keeps each account's sync bookkeeping isolated on a shared device
 - on desktop, sources can now make the signed-in requests their pages actually need, with each source's cookies kept in its own sealed compartment; the web version stays read-only by design
 - provider recipes and gateway source plans are now verified against publisher signatures before use, with key rotation, revocation and downgrade protection built in
