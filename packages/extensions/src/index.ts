@@ -118,6 +118,7 @@ export {
   parseExtensionImportDocument,
   parseExtensionRegistryDocument,
   prepareExtensionImport,
+  verifyExtensionImportPreview,
 } from './core/index.js';
 export type {
   ExtensionImportPreview,

@@ -515,8 +515,10 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   verifies signed bundles/descriptor URLs before review, shows verified
   publisher/key/revision (or explicitly unverified for unsigned manual desktop
   recipes), refuses tampered/unknown/revoked/unsupported typed before any
-  artifact fetch, and registry import verifies entries at URL preview, import
-  and install. Descriptor/artifact agreement is exact on digest, identity,
+  artifact fetch, and registry import verifies entries at URL preview (pasted
+  preview verifies signed entries asynchronously before showing publisher/key/
+  revision, with legacy entries explicitly unverified) and at import/install.
+  Descriptor/artifact agreement is exact on digest, identity,
   domains, permissions, operations, languages and content flags.
 - **Trust lifecycle.** Trust roots ship public keys only (no private key
   material in the repo or shipping fixtures); signing tests use throwaway

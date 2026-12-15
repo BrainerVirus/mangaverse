@@ -18,7 +18,9 @@ import {
 import {
   fetchExtensionRegistryDocumentFromUrl,
   importExtensionRegistry,
+  parseExtensionImportDocument,
   parseExtensionRegistryDocument,
+  verifyExtensionImportPreview,
 } from './registry-import.js';
 import { prepareRegistryExtensionInstall } from './prepare-install.js';
 import { confirmExtensionInstall } from './confirm-install.js';
@@ -481,6 +483,62 @@ describe('signed registry import and install', () => {
     };
     const malformed = parseExtensionRegistryDocument(unsignedDoc);
     expect(malformed.ok).toBe(false);
+  });
+
+  it('verifies a pasted registry preview async without fetching, preserving verified and unverified states', async () => {
+    const key = await createTestKey();
+    const recipe = baseRecipe();
+    const descriptor = await signedRecipeDescriptor(key, recipe);
+    const signed = parseExtensionImportDocument({
+      name: 'Official',
+      registryUrl,
+      entries: [{ name: 'Comick (recipe)', descriptor }],
+    });
+    if (!signed.ok) throw new Error(signed.error.message);
+    const verified = await verifyExtensionImportPreview(signed.value, {
+      trustRoot: rootFor([key]),
+      now: () => FIXED_NOW,
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.value.entries[0]?.verification).toEqual({
+      registryId: 'official',
+      publisherId: 'test-publisher',
+      keyId: 'test-key-2026',
+      revision: 1,
+    });
+
+    const tamperedPreview = {
+      ...signed.value,
+      entries: [
+        {
+          ...signed.value.entries[0]!,
+          descriptor: { ...descriptor, revision: 2, digest: 'f'.repeat(64) },
+        },
+      ],
+    };
+    await expectError(
+      await verifyExtensionImportPreview(tamperedPreview, {
+        trustRoot: rootFor([key]),
+        now: () => FIXED_NOW,
+      }),
+      'extensions.catalog.signature_invalid',
+    );
+
+    const legacy = parseExtensionImportDocument({
+      name: 'Legacy',
+      registryUrl,
+      entries: [{ name: 'Unsigned', manifestUrl: 'https://example.com/manifest.json' }],
+    });
+    if (!legacy.ok) throw new Error(legacy.error.message);
+    const legacyVerified = await verifyExtensionImportPreview(legacy.value, {
+      trustRoot: rootFor([key]),
+      now: () => FIXED_NOW,
+    });
+    expect(legacyVerified.ok).toBe(true);
+    if (!legacyVerified.ok) return;
+    expect(legacyVerified.value.entries[0]?.verification).toBeUndefined();
+    expect(legacyVerified.value.entries[0]?.descriptor).toBeUndefined();
   });
 
   it('prepares a signed registry install after verifying descriptor/artifact agreement and shows verified proof', async () => {

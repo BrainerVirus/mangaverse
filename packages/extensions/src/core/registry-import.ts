@@ -521,9 +521,12 @@ export async function verifyExtensionRegistryEntries(
 ): Promise<
   AppResult<{
     readonly entries: readonly RegistryProviderEntry[];
-    readonly trustState: CatalogTrustState;
+    readonly trustState: CatalogTrustState | undefined;
   }>
 > {
+  if (!entries.some((entry) => entry.descriptor !== undefined)) {
+    return ok({ entries: [...entries], trustState: undefined });
+  }
   const stateResult = await loadTrustStateFor(trust);
   if (!stateResult.ok) return stateResult;
   let trustState = stateResult.value;
@@ -552,6 +555,22 @@ export async function verifyExtensionRegistryEntries(
     });
   }
   return ok({ entries: verifiedEntries, trustState });
+}
+
+/**
+ * Verifies the signed registry entries in an already parsed preview for
+ * display before import confirmation. Pure verification: no fetch, no write,
+ * and legacy unsigned entries stay explicitly unverified. A tampered signed
+ * entry returns its typed verification error.
+ */
+export async function verifyExtensionImportPreview(
+  preview: ExtensionImportPreview,
+  trust: ExtensionTrustDependencies = {},
+): Promise<AppResult<ExtensionImportPreview>> {
+  if (preview.kind !== 'registry') return ok(preview);
+  const verified = await verifyExtensionRegistryEntries(preview.entries, trust);
+  if (!verified.ok) return verified;
+  return ok({ ...preview, entries: verified.value.entries });
 }
 
 /** Fetches a registry document over http(s) and returns its preview. */
@@ -600,8 +619,10 @@ export async function importExtensionRegistry(
   const context: ExtensionTrustDependencies = { ...trust, db: trust.db ?? deps.db };
   const verified = await verifyExtensionRegistryEntries(parsed.value.entries, context);
   if (!verified.ok) return verified;
-  const saved = await saveTrustStateFor(context, verified.value.trustState);
-  if (!saved.ok) return saved;
+  if (verified.value.trustState !== undefined) {
+    const saved = await saveTrustStateFor(context, verified.value.trustState);
+    if (!saved.ok) return saved;
+  }
 
   await upsertExtensionRegistry(deps.db, parsed.value.registry);
   return ok({ ...parsed.value, entries: verified.value.entries });

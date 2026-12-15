@@ -85,9 +85,13 @@ function RegistryPreview({ preview }: { preview: ExtensionImportPreview }) {
                   {entry.verification.revision}
                 </Badge>
               ) : entry.descriptor !== undefined ? (
-                <Badge variant="outline">Signed (awaiting verification)</Badge>
+                <Badge variant="outline" data-testid="registry-entry-unverified">
+                  Unverified (signature not verified)
+                </Badge>
               ) : (
-                <Badge variant="outline">Unsigned</Badge>
+                <Badge variant="outline" data-testid="registry-entry-unverified">
+                  Unverified (unsigned)
+                </Badge>
               )}
             </li>
           ))}

@@ -26,6 +26,7 @@ import {
   RecipeInstallDialog,
   RegistryImportDialog,
   setProviderEnabled,
+  verifyExtensionImportPreview,
 } from '@app/extensions';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { searchQueryKeys } from '@/features/search';
@@ -54,6 +55,8 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
   const document = useRef<unknown>(undefined);
   const documentController = useRef<AbortController | null>(null);
   const prepareController = useRef<AbortController | null>(null);
+  const previewCache = useRef<Map<string, ExtensionImportPreview>>(new Map());
+  const previewSequence = useRef(0);
 
   function abortPrepare() {
     prepareController.current?.abort();
@@ -99,6 +102,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
   const loadUrlMutation = useMutation({
     mutationFn: async (value: string) => {
       abortLoad();
+      previewSequence.current += 1;
       const next = new AbortController();
       documentController.current = next;
       const result = await fetchExtensionImportDocumentFromUrl(value, {
@@ -125,6 +129,41 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       setPreparation(null);
       document.current = undefined;
       setError(actionFailureMessage(cause, 'Could not load the document.'));
+    },
+  });
+
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- ruling: web-mutation-no-cache-write: paste preview verification only writes verified entries to local dialog state; the import mutation below invalidates the extensions query once it persists.
+  const previewTextMutation = useMutation({
+    mutationFn: async ({
+      text,
+      nextPreview,
+      sequence,
+    }: {
+      text: string;
+      nextPreview: ExtensionImportPreview;
+      sequence: number;
+    }) => {
+      const cached = previewCache.current.get(text);
+      if (cached !== undefined) return { preview: cached, sequence };
+      const result = await verifyExtensionImportPreview(nextPreview, db === null ? {} : { db });
+      if (!result.ok) {
+        throw result.error;
+      }
+      previewCache.current.set(text, result.value);
+      return { preview: result.value, sequence };
+    },
+    onSuccess: ({ preview: verifiedPreview, sequence }) => {
+      if (sequence !== previewSequence.current) return;
+      setPreview(verifiedPreview);
+      setPreparation(null);
+      setError(null);
+    },
+    onError: (cause, variables) => {
+      if (variables.sequence !== previewSequence.current) return;
+      setPreview(null);
+      setPreparation(null);
+      document.current = undefined;
+      setError(actionFailureMessage(cause, 'Could not verify the registry signatures.'));
     },
   });
 
@@ -178,6 +217,8 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
 
   function reset() {
     abortLoad();
+    previewSequence.current += 1;
+    previewCache.current.clear();
     setOpen(false);
     setJsonText('');
     setUrl('');
@@ -188,6 +229,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
   }
 
   function previewText() {
+    const sequence = ++previewSequence.current;
     let parsed: unknown;
     try {
       parsed = JSON.parse(jsonText);
@@ -207,17 +249,22 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       return;
     }
     document.current = parsed;
-    setPreview(result.value);
     setPreparation(null);
     setError(null);
     if (result.value.kind === 'extension-list') {
+      setPreview(result.value);
       prepareMutation.mutate(result.value);
+      return;
     }
+    setPreview(null);
+    previewTextMutation.mutate({ text: jsonText, nextPreview: result.value, sequence });
   }
 
   return {
     open,
     openDialog() {
+      previewSequence.current += 1;
+      previewCache.current.clear();
       setPreview(null);
       setPreparation(null);
       document.current = undefined;
@@ -236,6 +283,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
     isLoading:
       loadUrlMutation.isPending ||
       prepareMutation.isPending ||
+      previewTextMutation.isPending ||
       importRegistryMutation.isPending ||
       importExtensionsMutation.isPending,
     previewText,

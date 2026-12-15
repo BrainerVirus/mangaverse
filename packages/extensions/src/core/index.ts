@@ -32,6 +32,7 @@ export {
   parseExtensionImportDocument,
   parseExtensionRegistryDocument,
   prepareExtensionImport,
+  verifyExtensionImportPreview,
 } from './registry-import.js';
 export type {
   ExtensionImportKind,

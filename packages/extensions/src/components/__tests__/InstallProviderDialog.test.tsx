@@ -62,7 +62,8 @@ describe('InstallProviderDialog consent metadata', () => {
     expect(screen.getAllByText('Manifest URL')).toHaveLength(2);
     expect(screen.getByText('https://example.com/manifest.json')).toBeInTheDocument();
     expect(screen.getByText('Checksum')).toBeInTheDocument();
-    expect(screen.getAllByText('Not provided')).toHaveLength(2);
+    expect(screen.getAllByText('Not provided')).toHaveLength(1);
+    expect(screen.getByTestId('install-signature')).toHaveTextContent('Unverified (not provided)');
     expect(screen.getByText('Permissions')).toBeInTheDocument();
     expect(screen.getByText('Capabilities')).toBeInTheDocument();
     expect(screen.getByText('Languages')).toBeInTheDocument();

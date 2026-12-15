@@ -222,4 +222,12 @@ describe('RegistryImportDialog', () => {
       'Signed · mangaverse · key mangaverse-slice13-reference · rev 1',
     );
   });
+
+  it('labels a legacy unsigned registry entry explicitly as unverified', () => {
+    renderDialog({ preview });
+    expect(screen.getByTestId('registry-entry-unverified')).toHaveTextContent(
+      'Unverified (unsigned)',
+    );
+    expect(screen.queryByTestId('registry-entry-verified')).not.toBeInTheDocument();
+  });
 });

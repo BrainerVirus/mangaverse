@@ -127,8 +127,8 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
             {preview.signatureStatus === 'verified'
               ? `Verified (Ed25519, ${preview.signatureKeyId ?? 'unknown key'})`
               : preview.signatureStatus === 'present_unverified'
-                ? 'Present (unverified)'
-                : 'Not provided'}
+                ? 'Unverified (present)'
+                : 'Unverified (not provided)'}
           </dd>
         </div>
       </dl>
