@@ -137,9 +137,10 @@ must meet the web policy. See the [feature audit and production test coverage](b
 
 ### Backup And Restore
 
-- User exports a backup file containing library, categories, progress, read states, settings, providers, installed extension list, identities, and migration history.
-- User imports a backup file.
-- App validates backup format and shows restore preview with conflicts and missing provider warnings.
+- User exports a backup file containing library, categories, progress, read states, settings, provider content-language overrides, safe source references, identities, and migration history.
+- User imports a backup file; previous schema versions stay readable and a newer-version file is refused explicitly rather than truncated.
+- App validates backup format and shows restore preview with conflicts, refused settings fields and missing provider warnings.
+- Restore writes only host-allowlisted settings fields (shareable app preferences and provider content selections); credentials, health, rate limits, executable recipe content and local installation records never restore from a backup.
 - Destructive restore requires explicit confirmation.
 
 ### Optional Cloud Sync
@@ -497,10 +498,10 @@ Backups must include:
 - Reading progress.
 - Read/unread chapters.
 - Reader settings.
-- Provider settings.
-- Installed extension list.
+- Provider content-language overrides (host-allowlisted selection only).
+- Safe source references for installed providers (no recipe, approval, health or credentials).
 - Theme settings.
-- App settings.
+- Shareable app settings (including locale and content-language choice); device-local DNS, cache and low-memory settings stay local.
 - Tracking metadata where feasible.
 - Manga identity mappings.
 - Migration history where useful.

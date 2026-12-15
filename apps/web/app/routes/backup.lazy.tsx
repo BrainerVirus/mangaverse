@@ -57,8 +57,9 @@ function BackupRoute() {
         // Says what is wrong with the file, in words written for the user.
         throw new UserFacingError(parsed.error.message);
       }
-      const report = await previewBackupImport(db!, parsed.value);
-      return { document: parsed.value, report };
+      const sourceDocument = parsed.sourceDocument ?? parsed.value;
+      const report = await previewBackupImport(db!, sourceDocument);
+      return { document: sourceDocument, report };
     },
     onSuccess: ({ document, report }) => {
       setPendingDocument(document);
