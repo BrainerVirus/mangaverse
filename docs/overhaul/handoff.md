@@ -541,8 +541,9 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   beyond install/update verification, full publisher diff fields in the update
   UI, and S18 conversion of extension component copy to Lingui catalogs remain
   follow-ups; no catalog recipe document is bundled and S1 explicit confirmation
-  is unchanged. Custom desktop first-import TOFU fingerprint recording and
-  explicit out-of-band key verification UI landed in the slice below.
+  is unchanged. Custom desktop first-import TOFU fingerprint recording, explicit
+  out-of-band key verification UI and manual publisher-key entry landed in the
+  slices below.
 
 ## Custom registry TOFU fingerprint trust (S13 residual)
 
@@ -585,6 +586,41 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   rotation, revocation, tamper/deletion, sync classification and the separate
   confirmations. Extension component copy is plain English until S18 Lingui
   conversion (no Lingui runtime in `@app/extensions` yet).
+
+## Manual publisher-key entry (S13 residual)
+
+- **Core path.** `previewManualPublisherKey` validates the strict manual shape
+  (`publisherId`, `keyId`, `publicKey`; no unknown/private fields, canonical
+  base64url for 32 Ed25519 bytes), derives the fingerprint through the same
+  `publisherKeyFingerprint` / display derivation and reports official,
+  already-trusted, saved-pin or new-key status without writing. It refuses
+  `key_substitution` with both `pinnedFingerprint`/`officialFingerprint` and
+  `presentedFingerprint`, plus `key_revoked` and `publisher_key_invalid`
+  (private/PEM material has `details.reason: 'private_key_material'` and is
+  never echoed or stored). `trustManualPublisherKey` requires the exact full
+  `confirmedFingerprint` (case/whitespace significant, `key_fingerprint_mismatch`
+  otherwise) then delegates to the S13 `trustCustomPublisherKey` lifecycle, so
+  official keys are a no-op, re-entry is idempotent and trust lives in the same
+  unmarked device-only `extensions.catalog.trust-state` setting.
+- **UI surface.** “Trust a publisher key” in the Extensions “Add source” menu
+  opens `ManualPublisherKeyDialog` from the `?key=1` route intent, reachable
+  without any registry document. `@app/extensions` owns the dialog copy in
+  English (S18 Lingui residual stands); `useManualPublisherKey` keeps preview
+  and trust in mutations (no new `useState`/`useEffect`). Previewing computes
+  and shows the grouped fingerprint first; “Trust this key” is separate and
+  passes the preview’s full fingerprint as `confirmedFingerprint`.
+  Official-root keys show an Official notice with no trust action, already
+  trusted re-entry shows Trusted with no prompt, substitution/revocation errors
+  render typed (both fingerprints for substitution), and the install dialog’s
+  route `onTrustKey` stays unwired because manual manifest installs still carry
+  no `signatureKeyTrust`.
+- **Tests.** `manual-publisher-key.test.ts` covers golden derivation/purity,
+  strict/private/PEM refusals with no write, mismatch guard, trust
+  persistence/idempotence, substitution, revocation, official no-op and tamper
+  state; `ManualPublisherKeyDialog.test.tsx` covers preview/trust separation,
+  official/trusted states, error fingerprints and dismiss-without-write;
+  `ExtensionsPage`/route tests cover the menu item, `?key=1` wiring, exact
+  fingerprint pass-through and substitution error details.
 
 ## Desktop transport v2 (S14b)
 

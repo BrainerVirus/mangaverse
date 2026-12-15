@@ -129,6 +129,12 @@ export {
   saveCatalogTrustState,
   trustCustomPublisherKey,
 } from './catalog-trust-store.js';
+export { previewManualPublisherKey, trustManualPublisherKey } from './manual-publisher-key.js';
+export type {
+  ManualPublisherKeyPreview,
+  PreviewManualPublisherKeyOptions,
+  TrustManualPublisherKeyInput,
+} from './manual-publisher-key.js';
 export type {
   PinCustomPublisherKeyInput,
   TrustCustomPublisherKeyInput,
@@ -146,6 +152,8 @@ export {
   displayPublisherKeyFingerprint,
   emptyCatalogTrustState,
   keyRotationSigningText,
+  manualPublisherKeyInputSchema,
+  parseManualPublisherKeyInput,
   parseSignedRecipeDescriptor,
   publisherKeyFingerprint,
   publisherKeyFingerprintBytes,
@@ -167,6 +175,7 @@ export type {
   CatalogTrustState,
   CatalogVerificationOptions,
   KeyRotationStatement,
+  ManualPublisherKeyInput,
   PresentedPublisherKeyCheck,
   PublisherKeyRecord,
   PublisherKeyTrustInfo,

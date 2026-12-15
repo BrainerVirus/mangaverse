@@ -123,6 +123,105 @@ export const publisherKeyRecordSchema = z.strictObject({
   rotatedFrom: rotatedFromSchema.optional(),
 });
 
+/**
+ * Strict manual-entry shape for a publisher public key: exactly the three
+ * identity fields a user can type or paste, with no private or unknown fields
+ * (algorithm Ed25519 and active status are fixed when building the record).
+ */
+export const manualPublisherKeyInputSchema = z.strictObject({
+  publisherId: identifierSchema,
+  keyId: identifierSchema,
+  publicKey: publicKeySchema,
+});
+
+const PRIVATE_KEY_TEXT_PATTERN =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\bPRIVATE KEY\b|"?(?:privateKey|private_key|secretKey|secret_key|signingKey)"?\s*[:=]/i;
+const PRIVATE_KEY_FIELD_PATTERN = /private|secret|seed|signing|passphrase/i;
+const MANUAL_KEY_FIELDS = new Set(['publisherId', 'keyId', 'publicKey']);
+
+function manualKeyError(
+  message: string,
+  details?: Readonly<Record<string, string | number | boolean | null>>,
+) {
+  return createAppError({
+    code: 'extensions.catalog.publisher_key_invalid',
+    message,
+    ...(details !== undefined ? { details } : {}),
+  });
+}
+
+/**
+ * Parses manual publisher-key entry before any fingerprint is computed or
+ * shown. Surrounding whitespace on the three fields is ignored; base64url case
+ * is preserved exactly (it is canonical, not case-insensitive). Private key
+ * material in any shape is refused typed and never echoed back.
+ */
+export function parseManualPublisherKeyInput(input: unknown): AppResult<ManualPublisherKeyInput> {
+  if (!isPlainObject(input)) {
+    return err(
+      manualKeyError(
+        'Enter a publisherId, keyId and a 32-byte Ed25519 public key in canonical base64url.',
+      ),
+    );
+  }
+  const entries = Object.entries(input);
+  const hasPrivateField = entries.some(
+    ([key]) => !MANUAL_KEY_FIELDS.has(key) && PRIVATE_KEY_FIELD_PATTERN.test(key),
+  );
+  const hasPrivateText = entries.some(
+    ([, value]) => typeof value === 'string' && PRIVATE_KEY_TEXT_PATTERN.test(value),
+  );
+  if (hasPrivateField || hasPrivateText) {
+    return err(
+      manualKeyError(
+        'Private key material is never accepted or stored. Enter only a publisher public key.',
+        { reason: 'private_key_material' },
+      ),
+    );
+  }
+  const unknownKey = entries.find(([key]) => !MANUAL_KEY_FIELDS.has(key))?.[0];
+  if (unknownKey !== undefined) {
+    return err(
+      manualKeyError(
+        'Only publisherId, keyId and publicKey are accepted; unknown fields are refused.',
+        { reason: 'unknown_field' },
+      ),
+    );
+  }
+  const normalized = {
+    publisherId:
+      typeof input['publisherId'] === 'string' ? input['publisherId'].trim() : input['publisherId'],
+    keyId: typeof input['keyId'] === 'string' ? input['keyId'].trim() : input['keyId'],
+    publicKey:
+      typeof input['publicKey'] === 'string' ? input['publicKey'].trim() : input['publicKey'],
+  };
+  const parsed = manualPublisherKeyInputSchema.safeParse(normalized);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const path = issue?.path.join('.') ?? '';
+    return err(
+      manualKeyError(
+        path.length > 0
+          ? `Publisher key is invalid at ${path}: ${issue?.message ?? 'invalid value'}. Enter bounded identifiers and canonical base64url for a 32-byte Ed25519 public key; public keys only.`
+          : 'Publisher key is invalid. Enter bounded identifiers and canonical base64url for a 32-byte Ed25519 public key; public keys only.',
+      ),
+    );
+  }
+  const decoded = decodeBase64Url(parsed.data.publicKey);
+  if (
+    decoded === null ||
+    decoded.length !== 32 ||
+    encodeBase64Url(decoded) !== parsed.data.publicKey
+  ) {
+    return err(
+      manualKeyError('Public key must be canonical base64url for exactly 32 bytes (Ed25519).'),
+    );
+  }
+  return ok(parsed.data);
+}
+
+export type ManualPublisherKeyInput = z.output<typeof manualPublisherKeyInputSchema>;
+
 const fingerprintSchema = z
   .string()
   .regex(FINGERPRINT_PATTERN, { error: 'must be a base64url SHA-256 key fingerprint' });
