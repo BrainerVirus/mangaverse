@@ -241,29 +241,6 @@ export function gateDeclaredImageMimeType(
   });
 }
 
-function patternMatchesImage(pattern: string, image: ImageMimeType): boolean {
-  const normalized = pattern.trim().toLowerCase();
-  if (normalized === '*/*' || normalized === 'image/*') return true;
-  return normalized === image;
-}
-
-/**
- * Compiles the intersection of declared image content types (a gateway plan's
- * resource `contentTypes`, or a recipe/descriptor's declared image list) with
- * the runtime's measured decode profile. Used as the gate-matrix surface check
- * and for host capability reporting; admission still checks actual bytes.
- */
-export function declaredImageMimeTypes(
-  declaredPatterns: readonly string[],
-  capabilities: ImageDecodeCapabilities,
-): readonly ImageMimeType[] {
-  return IMAGE_MIME_TYPES.filter((mime) => {
-    const format = IMAGE_FORMATS.find((candidate) => IMAGE_FORMAT_MIME[candidate] === mime);
-    if (format === undefined || !capabilities[format]) return false;
-    return declaredPatterns.some((pattern) => patternMatchesImage(pattern, mime));
-  });
-}
-
 /** Thrown at storage boundaries that only have an exception channel for refusal. */
 export class ImageGateError extends Error {
   override readonly name = 'ImageGateError';

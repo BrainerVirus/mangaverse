@@ -12,6 +12,7 @@ import {
   clampDisplayMaxEdge,
   DISPLAY_DOWNSCALE_QUERY,
   gateImageBytes,
+  IMAGE_HEADER_SNIFF_BYTES,
   ImageGateError,
   type ImageDecodeCapabilities,
   type ImageGateResult,
@@ -123,12 +124,16 @@ type PageStoreResolution =
       /** A display copy at this clamped long-edge cap was asked for; the original otherwise. */
       readonly displayEdge?: number;
     }
-  | { readonly kind: 'refused'; readonly status: 400 | 403 | 404 | 405 };
+  | { readonly kind: 'refused'; readonly status: 400 | 403 | 404 | 405 | 415 };
 
 export interface PageStore {
   /** Writes the page, replacing any earlier copy, and returns its `page://` URL. */
   put(key: string, bytes: Uint8Array, declaredMimeType: string): Promise<string>;
-  /** The page's URL when both its bytes and sidecar are stored, else undefined. */
+  /**
+   * The page's URL when both its bytes and sidecar are stored and the stored
+   * header bytes pass the gate with the sidecar MIME, else undefined. A pre-gate
+   * row with lying metadata throws `ImageGateError` (typed, no URL issued).
+   */
   urlFor(key: string): Promise<string | undefined>;
   /**
    * The digest and size of the stored bytes, so an importer can compare them to its source.
@@ -141,7 +146,11 @@ export interface PageStore {
    * listed key's bytes may since have been lost; `verify` it before trusting the file.
    */
   listKeys(): Promise<string[]>;
-  /** Maps a `page://` request to a stored file, refusing anything else. */
+  /**
+   * Maps a `page://` request to a stored file, refusing anything else. A legacy
+   * file whose first header bytes fail the gate with its recorded MIME is
+   * refused with 415 before the body is served.
+   */
   resolve(requestUrl: string, method?: string): Promise<PageStoreResolution>;
 }
 
@@ -216,6 +225,36 @@ export function createPageStore(root: string): PageStore {
     return (await realpath(path).catch(() => null)) === path;
   };
 
+  /**
+   * Reads at most the gate's header window (64 bytes) at offset 0 through a
+   * ranged handle read; the rest of the stored blob is never loaded. O_NOFOLLOW
+   * closes the final-component symlink race on the same open.
+   */
+  const readStoredHeader = async (path: string): Promise<Uint8Array | undefined> => {
+    const handle = await open(path, constants.O_RDONLY | NO_FOLLOW).catch(() => null);
+    if (handle === null) return undefined;
+    const buffer = Buffer.alloc(IMAGE_HEADER_SNIFF_BYTES);
+    const read = await handle.read(buffer, 0, IMAGE_HEADER_SNIFF_BYTES, 0).catch(() => undefined);
+    await handle.close().catch(() => undefined);
+    if (read === undefined || read.bytesRead === 0) return undefined;
+    return buffer.subarray(0, read.bytesRead);
+  };
+
+  /** The page's own stored bytes decide the format; the sidecar MIME is only declared. */
+  const gateStoredHeader = async (
+    dir: string,
+    id: string,
+    declaredMimeType: string,
+  ): Promise<ImageGateResult | undefined> => {
+    const header = await readStoredHeader(join(dir, id));
+    if (header === undefined) return undefined;
+    return gateImageBytes({
+      bytes: header,
+      declaredMimeType,
+      capabilities: DESKTOP_IMAGE_DECODE_CAPABILITIES,
+    });
+  };
+
   const writeAtomic = async (path: string, data: Uint8Array | string) => {
     const temp = `${path}.${randomBytes(6).toString('hex')}${TEMP_SUFFIX}`;
     const handle = await open(temp, 'wx', 0o600);
@@ -272,6 +311,10 @@ export function createPageStore(root: string): PageStore {
       const id = pageIdForKey(key);
       const sidecar = await readSidecar(dir, id);
       if (sidecar?.key !== key || !(await isStoredFile(dir, id))) return undefined;
+      // Serve-time byte gate: a pre-gate row can carry a lie in its sidecar MIME.
+      const gate = await gateStoredHeader(dir, id, sidecar.mimeType);
+      if (gate === undefined) return undefined;
+      if (!gate.ok) throw new ImageGateError(gate.failure);
       return pageUrlForId(id);
     },
 
@@ -395,10 +438,13 @@ export function createPageStore(root: string): PageStore {
       if ((await realpath(path).catch(() => null)) !== path) {
         return { kind: 'refused', status: 403 };
       }
+      const gate = await gateStoredHeader(dir, id, sidecar.mimeType);
+      if (gate === undefined) return { kind: 'refused', status: 404 };
+      if (!gate.ok) return { kind: 'refused', status: 415 };
       return {
         kind: 'file',
         path,
-        mimeType: sidecar.mimeType,
+        mimeType: gate.mimeType,
         id,
         ...(display === null ? {} : { displayEdge: clampDisplayMaxEdge(Number(display[1])) }),
       };

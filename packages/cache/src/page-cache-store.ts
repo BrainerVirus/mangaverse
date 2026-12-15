@@ -34,6 +34,7 @@ import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
   imageCacheFailureFromError,
+  imageCacheFailureFromGateError,
   imageDecodeCapabilities,
   type PageCacheFailure,
   type PageCacheFailureCode,
@@ -138,17 +139,29 @@ function withDisplayCap(url: string, maxDisplayEdge: number | undefined): string
   return capped.toString();
 }
 
+type StoredPageUrl =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'resolved'; readonly url: string }
+  | { readonly kind: 'refused'; readonly failure: PageCacheFailure };
+
 /**
- * The store's own URL for a page, when it serves pages by URL (desktop: `page://`). `null`
- * means this store has none, so the caller reads the bytes and makes an object URL.
+ * The store's own URL for a page, when it serves pages by URL (desktop: `page://`).
+ * `none` means this store has none, so the caller reads the bytes and makes an object
+ * URL. A typed main-side gate refusal (legacy row with lying metadata or unsupported
+ * bytes) is preserved rather than swallowed into a byte fallback.
  */
 async function resolveStoredPageUrl(
   adapter: PlatformAdapter,
   blobKey: string,
-): Promise<string | undefined | null> {
-  if (adapter.blobStorage.resolveUrl === undefined) return null;
+): Promise<StoredPageUrl> {
+  if (adapter.blobStorage.resolveUrl === undefined) return { kind: 'none' };
   const result = await adapter.blobStorage.resolveUrl(blobKey);
-  return result.ok ? result.value : null;
+  if (!result.ok) {
+    const refusal = imageCacheFailureFromGateError(result.error);
+    return refusal === undefined ? { kind: 'none' } : { kind: 'refused', failure: refusal };
+  }
+  return result.value === undefined ? { kind: 'missing' } : { kind: 'resolved', url: result.value };
 }
 
 /**
@@ -288,15 +301,18 @@ export async function getCachedPageObjectUrlOutcome(
   }
 
   const storedUrl = await resolveStoredPageUrl(input.adapter, entry.blobKey);
-  if (storedUrl === undefined) {
+  if (storedUrl.kind === 'refused') {
+    return { kind: 'failed', failure: storedUrl.failure };
+  }
+  if (storedUrl.kind === 'missing') {
     return { kind: 'miss' };
   }
-  if (storedUrl !== null) {
+  if (storedUrl.kind === 'resolved') {
     await touchCacheEntry(input.db, entry.id);
     return {
       kind: 'resolved',
       result: {
-        objectUrl: withDisplayCap(storedUrl, input.maxDisplayEdge),
+        objectUrl: withDisplayCap(storedUrl.url, input.maxDisplayEdge),
         fromCache: true,
         byteSize: entry.byteSize,
       },
@@ -410,10 +426,15 @@ export async function storePageInCache(
     input.pageIndex,
   );
   const storedUrl = await resolveStoredPageUrl(input.adapter, blobKey);
-  if (storedUrl !== null) {
-    return storedUrl === undefined
-      ? undefined
-      : { objectUrl: withDisplayCap(storedUrl, input.maxDisplayEdge), fromCache: false, byteSize };
+  if (storedUrl.kind === 'refused' || storedUrl.kind === 'missing') {
+    return undefined;
+  }
+  if (storedUrl.kind === 'resolved') {
+    return {
+      objectUrl: withDisplayCap(storedUrl.url, input.maxDisplayEdge),
+      fromCache: false,
+      byteSize,
+    };
   }
 
   const objectUrl = await createObjectUrlFromBlob(
@@ -451,13 +472,16 @@ async function prefetchPageToCache(
     imageDecodeCapabilities(input.imageCapabilities),
   ]);
   if (entry?.blobKey !== undefined) {
+    // A legacy row with unsupported/lying metadata must not stay "cached": fall
+    // through and re-fetch through the admission gate, which either replaces it
+    // with supported bytes or returns the typed refusal.
     const metadataFailure = gateCachedImageMetadata(entry.mimeType, capabilities);
-    if (metadataFailure !== undefined) {
-      return { status: 'failed', failure: metadataFailure };
+    if (metadataFailure === undefined) {
+      const stillDisplayable =
+        input.verifyCached !== true ||
+        (await cachedBlobDisplayable(input.adapter, entry.blobKey, entry.mimeType, capabilities));
+      if (stillDisplayable) return { status: 'cached', byteSize: entry.byteSize };
     }
-    const blobPresent =
-      input.verifyCached !== true || (await cachedBlobExists(input.adapter, entry.blobKey));
-    if (blobPresent) return { status: 'cached', byteSize: entry.byteSize };
   }
 
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
@@ -543,17 +567,20 @@ export async function resolvePageObjectUrlOutcome(
     input.pageIndex,
   );
   const storedUrl = await resolveStoredPageUrl(input.adapter, blobKey);
-  if (storedUrl !== null) {
-    if (storedUrl === undefined) {
-      return {
-        kind: 'failed',
-        failure: { code: 'storage', message: 'The page could not be stored.' },
-      };
-    }
+  if (storedUrl.kind === 'refused') {
+    return { kind: 'failed', failure: storedUrl.failure };
+  }
+  if (storedUrl.kind === 'missing') {
+    return {
+      kind: 'failed',
+      failure: { code: 'storage', message: 'The page could not be stored.' },
+    };
+  }
+  if (storedUrl.kind === 'resolved') {
     return {
       kind: 'resolved',
       result: {
-        objectUrl: withDisplayCap(storedUrl, input.maxDisplayEdge),
+        objectUrl: withDisplayCap(storedUrl.url, input.maxDisplayEdge),
         fromCache: false,
         byteSize: write.byteSize,
       },
@@ -865,6 +892,9 @@ export async function prefetchChapterPages(
       mangaId: String(input.mangaId),
       chapterId: String(input.chapterId),
       ...(input.verifyCachedBlobs === true ? { adapter: input.adapter } : {}),
+      ...(input.imageCapabilities !== undefined
+        ? { imageCapabilities: input.imageCapabilities }
+        : {}),
     }),
   );
 
@@ -894,22 +924,45 @@ export async function prefetchChapterPages(
 }
 
 /**
- * Whether a cached row's bytes are still stored. A row can outlive its blob after a
- * crash or a failed delete; counting it would report a chapter complete with a page
- * that cannot render offline.
+ * Whether a cached row's bytes are still stored and displayable. A row can outlive
+ * its blob after a crash or a failed delete, and a legacy row can carry lying
+ * metadata: counting either would report a chapter complete with a page that cannot
+ * render.
+ *
+ * - URL-serving store (desktop): `resolveUrl` gates the stored header bytes in main
+ *   before returning a URL (one bounded 64-byte ranged read); a typed gate error is
+ *   not displayable.
+ * - Byte-serving store (web): `get` already loads the blob for this existence check,
+ *   so the same byte gate as cached display runs on that data at no extra read cost.
  */
-async function cachedBlobExists(adapter: PlatformAdapter, blobKey: string): Promise<boolean> {
+async function cachedBlobDisplayable(
+  adapter: PlatformAdapter,
+  blobKey: string,
+  recordedMimeType: string | undefined,
+  capabilities: ImageDecodeCapabilities,
+): Promise<boolean> {
   if (adapter.blobStorage.resolveUrl !== undefined) {
     const resolved = await adapter.blobStorage.resolveUrl(blobKey);
     return resolved.ok && resolved.value !== undefined;
   }
   const stored = await adapter.blobStorage.get(blobKey);
-  return stored.ok && stored.value !== undefined;
+  if (!stored.ok || stored.value === undefined) return false;
+  return gateCachedImageBytes(
+    stored.value.data,
+    stored.value.mimeType || recordedMimeType || '',
+    capabilities,
+  ).ok;
 }
 
 /**
  * Page indexes of a chapter that have a cache entry and, when an adapter is given, bytes
- * that are still stored. Ascending.
+ * that are still stored and pass the display gate. Ascending.
+ *
+ * Recorded MIME is always gated (an unsupported legacy row is never counted). With an
+ * adapter, storage presence and bytes are checked too: URL-serving stores gate in main
+ * with a bounded 64-byte ranged read, and byte-serving stores gate the blob they already
+ * read for existence. Without an adapter this remains a metadata-only cache hint;
+ * completion callers (downloads, offline listing, verified prefetch) always pass one.
  */
 export async function listCachedChapterPageIndexes(
   db: AppDrizzleDb,
@@ -917,17 +970,24 @@ export async function listCachedChapterPageIndexes(
     readonly providerId: string;
     readonly mangaId: string;
     readonly chapterId: string;
-    /** Verifies each row's blob; without it only rows are counted (cache hints). */
+    /** Verifies each row's blob and bytes; without it only recorded metadata is checked (cache hints). */
     readonly adapter?: PlatformAdapter;
+    /** Explicit runtime decode profile (tests/host); production probes once. */
+    readonly imageCapabilities?: ImageDecodeCapabilities | undefined;
   },
 ): Promise<number[]> {
-  const entries = await listCacheEntriesForManga(db, input.providerId, input.mangaId);
+  const [entries, capabilities] = await Promise.all([
+    listCacheEntriesForManga(db, input.providerId, input.mangaId),
+    imageDecodeCapabilities(input.imageCapabilities),
+  ]);
   const candidates = entries.flatMap((entry) => {
     if (entry.cacheKind !== PAGE_CACHE_KIND || entry.chapterId !== input.chapterId) return [];
     const pageIndex = entry.metadata?.pageIndex;
     if (typeof pageIndex !== 'number') return [];
     if (entry.blobKey === undefined || entry.blobKey === '') return [];
-    return [{ pageIndex, blobKey: entry.blobKey }];
+    // Unsupported recorded types (legacy image/jxl) are not cached-complete.
+    if (gateCachedImageMetadata(entry.mimeType, capabilities) !== undefined) return [];
+    return [{ pageIndex, blobKey: entry.blobKey, mimeType: entry.mimeType }];
   });
   const adapter = input.adapter;
   // Bounded: web reads whole blobs, so a 200-page chapter must not open 200 at once.
@@ -937,9 +997,11 @@ export async function listCachedChapterPageIndexes(
   ): Promise<{ readonly pageIndex: number; readonly present: boolean }[]> {
     if (start >= candidates.length) return collected;
     const rows = await Promise.all(
-      candidates.slice(start, start + 4).map(async ({ pageIndex, blobKey }) => ({
+      candidates.slice(start, start + 4).map(async ({ pageIndex, blobKey, mimeType }) => ({
         pageIndex,
-        present: adapter === undefined || (await cachedBlobExists(adapter, blobKey)),
+        present:
+          adapter === undefined ||
+          (await cachedBlobDisplayable(adapter, blobKey, mimeType, capabilities)),
       })),
     );
     return verifyFrom(start + 4, [...collected, ...rows]);

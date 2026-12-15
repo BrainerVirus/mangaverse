@@ -19,6 +19,7 @@ import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
   imageCacheFailureFromError,
+  imageCacheFailureFromGateError,
   imageDecodeCapabilities,
   type CoverCacheFailure,
 } from './image-codec.js';
@@ -56,17 +57,29 @@ export interface CoverCacheUsageSummary {
 
 const inFlightFetches = new Map<string, Promise<CoverCacheLookupOutcome>>();
 
+type StoredCoverUrl =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'resolved'; readonly url: string }
+  | { readonly kind: 'refused'; readonly failure: CoverCacheFailure };
+
 /**
  * The store's own URL for a cover, when it serves covers by URL (desktop: `page://`).
- * `null` means this store has none, so the caller reads IndexedDB bytes instead.
+ * `none` means this store has none, so the caller reads IndexedDB bytes instead. A
+ * main-side serve gate refusal (legacy cover row with lying metadata/bytes) stays
+ * typed; other URL-lookup failures keep the existing byte fallback.
  */
 async function resolveStoredCoverUrl(
   adapter: PlatformAdapter,
   blobKey: string,
-): Promise<string | undefined | null> {
-  if (adapter.blobStorage.resolveUrl === undefined) return null;
+): Promise<StoredCoverUrl> {
+  if (adapter.blobStorage.resolveUrl === undefined) return { kind: 'none' };
   const result = await adapter.blobStorage.resolveUrl(blobKey);
-  return result.ok ? result.value : null;
+  if (!result.ok) {
+    const refusal = imageCacheFailureFromGateError(result.error);
+    return refusal === undefined ? { kind: 'none' } : { kind: 'refused', failure: refusal };
+  }
+  return result.value === undefined ? { kind: 'missing' } : { kind: 'resolved', url: result.value };
 }
 
 async function createObjectUrlFromBlob(
@@ -102,10 +115,13 @@ export async function getCachedCoverObjectUrlOutcome(
   }
 
   const storedUrl = await resolveStoredCoverUrl(input.adapter, entry.blobKey);
-  if (storedUrl !== null) {
-    if (storedUrl === undefined) return { kind: 'miss' };
+  if (storedUrl.kind === 'refused') {
+    return { kind: 'failed', failure: storedUrl.failure };
+  }
+  if (storedUrl.kind === 'missing') return { kind: 'miss' };
+  if (storedUrl.kind === 'resolved') {
     await touchCacheEntry(input.db, entry.id);
-    return { kind: 'resolved', result: { objectUrl: storedUrl, fromCache: true } };
+    return { kind: 'resolved', result: { objectUrl: storedUrl.url, fromCache: true } };
   }
 
   const blobResult = await input.adapter.blobStorage.get(entry.blobKey);

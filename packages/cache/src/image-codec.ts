@@ -57,6 +57,15 @@ function imageCacheFailureFromGate(failure: ImageGateFailure): ImageCacheFailure
 }
 
 /**
+ * Recovers a typed image gate failure from a platform/main error without
+ * classifying other transport failures.
+ */
+export function imageCacheFailureFromGateError(error: AppError): ImageCacheFailure | undefined {
+  const gateFailure = imageGateFailureFromError(error);
+  return gateFailure === undefined ? undefined : imageCacheFailureFromGate(gateFailure);
+}
+
+/**
  * Preserves a main-process gate error across IPC and maps other platform
  * failures to the existing cache failure classes.
  */
