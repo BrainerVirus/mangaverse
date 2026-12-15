@@ -1477,3 +1477,948 @@ describe('listIdentityMatchProfiles', () => {
     raw.close();
   });
 });
+
+describe('identity merge edge behavior', () => {
+  it('previews missing identities, mapping-less sources and tracking links without failing', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    raw.run(
+      `INSERT INTO tracking_links (id, manga_id, service, external_id, external_url, last_synced_at)
+       VALUES ('tr-t', 'target', 'AniList', '10', 'https://anilist/10', '2026-01-01')`,
+    );
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('source-bare', 'Bare Source', 'ongoing', 'safe', 0, 'none')`,
+    );
+
+    const missing = await previewMergeMangaIdentities(db, target, toMangaId('ghost'));
+    expect(missing.canMerge).toBe(false);
+    expect(missing.issues.map((issue) => issue.code)).toContain('identity.merge.missing');
+    expect(missing.source.mangaId).toBe('ghost');
+    expect(missing.resultDefaultMappingId).toBe('target-mapping');
+
+    const bare = await previewMergeMangaIdentities(db, target, toMangaId('source-bare'));
+    expect(bare.canMerge).toBe(false);
+    expect(bare.issues.map((issue) => issue.code)).toContain(
+      'identity.merge.source_has_no_mappings',
+    );
+    expect(bare.target.trackingLinks).toEqual(['AniList:10']);
+    expect(bare.source.mappingCount).toBe(0);
+    expect(bare.source.libraryEntry).toBeUndefined();
+
+    const withEntry = await previewMergeMangaIdentities(db, target, source);
+    expect(withEntry.target.hasUserOverrides).toBe(true);
+    expect(withEntry.source.hasUserOverrides).toBe(true);
+    expect(withEntry.issues.map((issue) => issue.code)).toContain('identity.merge.user_overrides');
+  });
+
+  it('warns about dropped percentages, missing updatedAt and plural duplicate chapters', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    raw.run('DROP INDEX manga_provider_mappings_provider_remote_uidx');
+    raw.run(
+      "INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id) VALUES ('source-dup', 'source', 'alpha', 'alpha-1')",
+    );
+    seedChapter(raw, {
+      id: 'target-chapter-1',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      providerId: 'alpha',
+      index: 1,
+    });
+    seedChapter(raw, {
+      id: 'target-chapter-2',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      providerId: 'alpha',
+      index: 2,
+    });
+    seedChapter(raw, {
+      id: 'source-chapter-1',
+      mangaId: 'source',
+      mappingId: 'source-dup',
+      providerId: 'alpha',
+      index: 1,
+    });
+    seedChapter(raw, {
+      id: 'source-chapter-2',
+      mangaId: 'source',
+      mappingId: 'source-dup',
+      providerId: 'alpha',
+      index: 2,
+    });
+    seedLibraryEntry(raw, {
+      id: 'entry-target',
+      mangaId: 'target',
+      status: 'reading',
+      lastReadChapterId: 'target-chapter-1',
+    });
+    raw.run("UPDATE library_entries SET updated_at = NULL WHERE id = 'entry-target'");
+    seedLibraryEntry(raw, {
+      id: 'entry-source',
+      mangaId: 'source',
+      status: 'reading',
+      progressPercent: 40,
+      updatedAt: '2026-02-01T00:00:00.000Z',
+    });
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = 'source-dup' WHERE id = 'source'",
+    );
+
+    const preview = await previewMergeMangaIdentities(db, target, source);
+    expect(preview.duplicateChapterCount).toBe(2);
+    expect(preview.issues.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining([
+        'identity.merge.progress_differs',
+        'identity.merge.duplicate_chapters',
+      ]),
+    );
+    expect(
+      preview.issues.find((issue) => issue.code === 'identity.merge.duplicate_chapters')?.message,
+    ).toContain('2 chapters');
+    expect(preview.resultPreferredMappingId).toBe('target-mapping');
+    expect(preview.target.libraryEntry).toBeDefined();
+  });
+
+  it('previews a source preferred mapping that is not deduplicated and lets target preferred win', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = 'source-mapping' WHERE id = 'source'",
+    );
+    expect((await previewMergeMangaIdentities(db, target, source)).resultPreferredMappingId).toBe(
+      'source-mapping',
+    );
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = 'target-mapping' WHERE id = 'target'",
+    );
+    expect((await previewMergeMangaIdentities(db, target, source)).resultPreferredMappingId).toBe(
+      'target-mapping',
+    );
+  });
+
+  it('refuses merge of itself, a missing identity and a mapping-less source', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    expect(await mergeMangaIdentities(db, { targetId: target, sourceId: target })).toMatchObject({
+      ok: false,
+      error: { code: 'db.identity.merge_same_identity' },
+    });
+    expect(
+      await mergeMangaIdentities(db, { targetId: target, sourceId: toMangaId('ghost') }),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.merge_missing' } });
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('bare', 'Bare', 'ongoing', 'safe', 0, 'none')`,
+    );
+    expect(
+      await mergeMangaIdentities(db, { targetId: target, sourceId: toMangaId('bare') }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'db.identity.merge_source_has_no_mappings' },
+    });
+    void source;
+  });
+
+  it('resolves colliding read states by completed, readPercent and lastPageIndex ties', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    raw.run('DROP INDEX manga_provider_mappings_provider_remote_uidx');
+    seedIdentity(raw, {
+      id: 'target',
+      mappingId: 'target-mapping',
+      providerId: 'alpha',
+      providerMangaId: 'same',
+      title: 'Series',
+    });
+    seedIdentity(raw, {
+      id: 'source',
+      mappingId: 'source-mapping',
+      providerId: 'alpha',
+      providerMangaId: 'same',
+      title: 'Series',
+    });
+    for (const index of [1, 2, 3, 4, 5]) {
+      seedChapter(raw, {
+        id: `target-chapter-${index}`,
+        mangaId: 'target',
+        mappingId: 'target-mapping',
+        providerId: 'alpha',
+        index,
+      });
+      seedChapter(raw, {
+        id: `source-chapter-${index}`,
+        mangaId: 'source',
+        mappingId: 'source-mapping',
+        providerId: 'alpha',
+        index,
+      });
+    }
+    // 1: same timestamp, source completed wins.
+    seedReadState(raw, {
+      chapterId: 'target-chapter-1',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      completed: false,
+      readPercent: 100,
+      lastPageIndex: 9,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    seedReadState(raw, {
+      chapterId: 'source-chapter-1',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      completed: true,
+      readPercent: 10,
+      lastPageIndex: 0,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    // 2: same completed, source readPercent wins.
+    seedReadState(raw, {
+      chapterId: 'target-chapter-2',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      completed: false,
+      readPercent: 10,
+      lastPageIndex: 9,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    seedReadState(raw, {
+      chapterId: 'source-chapter-2',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      completed: false,
+      readPercent: 20,
+      lastPageIndex: 0,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    // 3: same completed and readPercent, source lastPageIndex wins.
+    seedReadState(raw, {
+      chapterId: 'target-chapter-3',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      completed: false,
+      readPercent: 20,
+      lastPageIndex: 1,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    seedReadState(raw, {
+      chapterId: 'source-chapter-3',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      completed: false,
+      readPercent: 20,
+      lastPageIndex: 3,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    // 4: same values, target wins on equal.
+    seedReadState(raw, {
+      chapterId: 'target-chapter-4',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      completed: false,
+      readPercent: 20,
+      lastPageIndex: 3,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    seedReadState(raw, {
+      chapterId: 'source-chapter-4',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      completed: false,
+      readPercent: 20,
+      lastPageIndex: 3,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    // 5: only the source has state; the target adopts it.
+    seedReadState(raw, {
+      chapterId: 'source-chapter-5',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      completed: true,
+      readPercent: 100,
+      lastPageIndex: 9,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    // 2 and 3: null timestamps on both sides exercise the '' fallback.
+    raw.run('UPDATE chapter_read_state SET updated_at = NULL WHERE chapter_id IN (?, ?)', [
+      'target-chapter-2',
+      'source-chapter-2',
+    ]);
+
+    const result = await mergeMangaIdentities(db, {
+      targetId: toMangaId('target'),
+      sourceId: toMangaId('source'),
+    });
+    expect(result.ok).toBe(true);
+    const states = new Map(
+      raw
+        .exec('SELECT chapter_id, completed, read_percent, last_page_index FROM chapter_read_state')
+        .flatMap((resultSet) => resultSet.values)
+        .map((row) => [row[0], row.slice(1)]),
+    );
+    expect(states.get('target-chapter-1')).toEqual([1, 10, 0]);
+    expect(states.get('target-chapter-2')).toEqual([0, 20, 0]);
+    expect(states.get('target-chapter-3')).toEqual([0, 20, 3]);
+    expect(states.get('target-chapter-4')).toEqual([0, 20, 3]);
+    expect(states.get('target-chapter-5')).toEqual([1, 100, 9]);
+  });
+
+  it('moves a source-only library entry with metadata, roles and migration pointers', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    // Target has no library entry or overrides; source carries them all.
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, user_overrides_json, default_provider_mapping_id)
+       VALUES ('target', 'Target Title', 'ongoing', 'safe', 0, NULL, 'target-mapping')`,
+    );
+    seedIdentity(raw, {
+      id: 'source',
+      mappingId: 'source-mapping',
+      providerId: 'beta',
+      providerMangaId: 'beta-1',
+      title: 'Source Title',
+      userOverrides: { rating: 7 },
+    });
+    raw.run(
+      `INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id)
+       VALUES ('target-mapping', 'target', 'alpha', 'alpha-1')`,
+    );
+    raw.run(
+      "INSERT INTO manga_titles (id, manga_id, value, locale) VALUES ('title-loc', 'source', 'Localized', 'en')",
+    );
+    raw.run(
+      "INSERT INTO manga_people (id, manga_id, name, kind, role) VALUES ('person-role', 'source', 'Writer', 'author', 'Story')",
+    );
+    seedChapter(raw, {
+      id: 'source-chapter',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      providerId: 'beta',
+      index: 1,
+    });
+    seedLibraryEntry(raw, {
+      id: 'source-entry',
+      mangaId: 'source',
+      status: 'reading',
+      lastReadChapterId: 'source-chapter',
+      activeMappingId: 'source-mapping',
+      progressPercent: 65,
+    });
+    raw.run(
+      `INSERT INTO migration_history
+        (id, source_provider_id, source_provider_manga_id, target_provider_id,
+         target_provider_manga_id, manga_id, completed_at, previous_default_mapping_id,
+         previous_active_mapping_id)
+       VALUES
+        ('mig-null', 'a', '1', 'b', '2', 'source', '2026-01-01', NULL, 'source-mapping'),
+        ('mig-empty', 'a', '1', 'b', '2', 'source', '2026-01-01', '', 'target-mapping')`,
+    );
+
+    const result = await mergeMangaIdentities(db, {
+      targetId: toMangaId('target'),
+      sourceId: toMangaId('source'),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.libraryEntryAction).toBe('moved');
+    const entry = await getLibraryEntryForManga(db, toMangaId('target'));
+    expect(entry).toMatchObject({
+      lastReadChapterId: 'source-chapter',
+      activeProviderMappingId: 'source-mapping',
+      progressPercent: 65,
+    });
+    const merged = await getMangaIdentity(db, toMangaId('target'));
+    expect(merged?.userOverrides).toEqual({ rating: 7 });
+    expect(merged?.alternativeTitles.map((title) => title.value)).toContain('Localized');
+    expect(merged?.alternativeTitles.find((title) => title.value === 'Localized')?.locale).toBe(
+      'en',
+    );
+    expect(merged?.authors).toContainEqual({ name: 'Writer', role: 'Story' });
+    const migrations = raw.exec(
+      'SELECT id, previous_default_mapping_id, previous_active_mapping_id FROM migration_history ORDER BY id',
+    )[0]?.values;
+    expect(migrations).toEqual([
+      ['mig-empty', null, 'target-mapping'],
+      ['mig-null', null, 'source-mapping'],
+    ]);
+  });
+
+  it('keeps target preferences and merges timestamps and active mapping fallbacks', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = 'target-mapping', user_overrides_json = NULL WHERE id = 'target'",
+    );
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = 'source-mapping' WHERE id = 'source'",
+    );
+    seedChapter(raw, {
+      id: 'target-chapter',
+      mangaId: 'target',
+      mappingId: 'target-mapping',
+      providerId: 'alpha',
+      index: 1,
+    });
+    seedChapter(raw, {
+      id: 'source-chapter',
+      mangaId: 'source',
+      mappingId: 'source-mapping',
+      providerId: 'beta',
+      index: 1,
+    });
+    seedLibraryEntry(raw, {
+      id: 'entry-target',
+      mangaId: 'target',
+      status: 'reading',
+      lastReadChapterId: 'target-chapter',
+      progressPercent: 30,
+      addedAt: null,
+      updatedAt: null,
+    });
+    raw.run(
+      "UPDATE library_entries SET added_at = NULL, updated_at = NULL, notes = NULL WHERE id = 'entry-target'",
+    );
+    seedLibraryEntry(raw, {
+      id: 'entry-source',
+      mangaId: 'source',
+      status: 'completed',
+      lastReadChapterId: 'source-chapter',
+      activeMappingId: 'source-mapping',
+      progressPercent: 90,
+      addedAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2026-06-01T00:00:00.000Z',
+    });
+    raw.run("UPDATE library_entries SET notes = 'source note' WHERE id = 'entry-source'");
+
+    const result = await mergeMangaIdentities(db, { targetId: target, sourceId: source });
+    expect(result.ok).toBe(true);
+    const merged = await getMangaIdentity(db, target);
+    expect(merged?.preferredChapterSourceId).toBe('target-mapping');
+    const entry = await getLibraryEntryForManga(db, target);
+    expect(entry).toMatchObject({
+      activeProviderMappingId: 'source-mapping',
+      addedAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2026-06-01T00:00:00.000Z',
+      notes: 'source note',
+    });
+  });
+
+  it('prefers the earlier addedAt and newer updatedAt when the other side has dates', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    seedLibraryEntry(raw, {
+      id: 'entry-target',
+      mangaId: 'target',
+      status: 'reading',
+      addedAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z',
+    });
+    seedLibraryEntry(raw, {
+      id: 'entry-source',
+      mangaId: 'source',
+      status: 'planned',
+      addedAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const result = await mergeMangaIdentities(db, { targetId: target, sourceId: source });
+    expect(result.ok).toBe(true);
+    const entry = await getLibraryEntryForManga(db, target);
+    expect(entry).toMatchObject({
+      addedAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z',
+      status: 'reading',
+    });
+  });
+
+  it('uses the source preferred mapping when the target has none', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = 'source-mapping' WHERE id = 'source'",
+    );
+    raw.run(
+      "UPDATE manga_identities SET preferred_chapter_source_id = NULL, description = 'Target desc', language = 'en', cover_image_url = 'https://covers/t.jpg' WHERE id = 'target'",
+    );
+    const result = await mergeMangaIdentities(db, { targetId: target, sourceId: source });
+    expect(result.ok).toBe(true);
+    const merged = await getMangaIdentity(db, target);
+    expect(merged?.preferredChapterSourceId).toBe('source-mapping');
+    expect(merged?.description).toBe('Target desc');
+  });
+
+  it('copies absent target description/language/cover from the source', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    raw.run(
+      `UPDATE manga_identities
+       SET description = NULL, language = 'ja', cover_image_url = 'https://covers/s.jpg', merged_from_ids_json = NULL
+       WHERE id = 'source'`,
+    );
+    raw.run(
+      `UPDATE manga_identities
+       SET description = '', language = '', cover_image_url = NULL, user_overrides_json = NULL
+       WHERE id = 'target'`,
+    );
+    const result = await mergeMangaIdentities(db, { targetId: target, sourceId: source });
+    expect(result.ok).toBe(true);
+    const merged = await getMangaIdentity(db, target);
+    expect(merged).toMatchObject({
+      language: 'ja',
+      coverImageUrl: 'https://covers/s.jpg',
+      userOverrides: { rating: 9 },
+    });
+    expect(merged?.description).toBeUndefined();
+  });
+
+  it('handles a source-only library entry without optional mapping or resume pointers', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    seedLibraryEntry(raw, {
+      id: 'entry-source',
+      mangaId: 'source',
+      status: 'planned',
+    });
+    const result = await mergeMangaIdentities(db, { targetId: target, sourceId: source });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.libraryEntryAction).toBe('moved');
+    const entry = await getLibraryEntryForManga(db, target);
+    expect(entry).toBeDefined();
+    expect(entry?.activeProviderMappingId).toBeUndefined();
+    expect(entry?.lastReadChapterId).toBeUndefined();
+  });
+});
+
+describe('identity unmerge edge behavior', () => {
+  async function splitHarness() {
+    const harness = await createSqlJsHarness();
+    const { db } = harness;
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Split Edge',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'alpha',
+      providerMangaId: 'alpha-edge',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const second = await addProviderMapping(db, {
+      mangaId: created.value.mangaId,
+      providerId: 'beta',
+      providerMangaId: 'beta-edge',
+      providerTitle: 'Split Edge (Beta)',
+      providerUrl: 'https://beta/edge',
+    });
+    if (!second.ok) throw new Error(second.error.message);
+    return {
+      harness,
+      db,
+      mangaId: created.value.mangaId,
+      firstMapping: created.value.mappingId,
+      secondMapping: second.value,
+    };
+  }
+
+  it('previews missing identities and missing mappings safely', async () => {
+    const { harness, db, mangaId, secondMapping } = await splitHarness();
+    const { raw } = harness;
+    expect(
+      await previewUnmergeProviderMapping(db, toMangaId('ghost'), secondMapping),
+    ).toBeUndefined();
+    const missing = await previewUnmergeProviderMapping(db, mangaId, toProviderMappingId('ghost'));
+    expect(missing).toMatchObject({
+      canUnmerge: false,
+      mapping: { id: 'ghost', providerId: '', providerMangaId: '' },
+      remainingMappingCount: 2,
+      trackingLinkCount: 0,
+    });
+    expect(missing?.issues.map((issue) => issue.code)).toContain(
+      'identity.unmerge.mapping_missing',
+    );
+    raw.run(
+      "INSERT INTO tracking_links (id, manga_id, service, external_id) VALUES ('tr', ?, 'MAL', '1')",
+      [mangaId],
+    );
+    raw.run(
+      "UPDATE manga_identities SET user_overrides_json = '{\"title\":\"Custom\"}', language = 'ja', description = 'Desc', cover_image_url = 'https://cover/edge.jpg' WHERE id = ?",
+      [mangaId],
+    );
+    const withOverrides = await previewUnmergeProviderMapping(
+      db,
+      mangaId,
+      toMangaId('ghost') as never,
+    );
+    expect(withOverrides?.issues.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining([
+        'identity.unmerge.mapping_missing',
+        'identity.unmerge.tracking_retained',
+        'identity.unmerge.overrides_retained',
+      ]),
+    );
+    expect(withOverrides?.trackingLinkCount).toBe(1);
+  });
+
+  it('reports counts, provider URLs, overrides and progress warnings in preview', async () => {
+    const { harness, db, mangaId, firstMapping, secondMapping } = await splitHarness();
+    const { raw } = harness;
+    const first = await upsertChapterWithPages(db, {
+      chapterId: toChapterId('first-ch'),
+      mangaId,
+      providerMappingId: firstMapping,
+      providerId: 'alpha',
+      title: 'Alpha 1',
+      index: 1,
+      pages: [],
+    });
+    expect(first.ok).toBe(true);
+    const second = await upsertChapterWithPages(db, {
+      chapterId: toChapterId('second-ch'),
+      mangaId,
+      providerMappingId: secondMapping,
+      providerId: 'beta',
+      title: 'Beta 1',
+      index: 1,
+      pages: [],
+    });
+    expect(second.ok).toBe(true);
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('second-ch'),
+      mangaId,
+      providerMappingId: secondMapping,
+      progress: { readPercent: 10, lastPageIndex: 0, completed: false },
+    });
+    await appendReadingHistory(db, {
+      mangaId,
+      chapterId: toChapterId('second-ch'),
+      providerMappingId: secondMapping,
+    });
+    await addLibraryEntry(db, { mangaId, status: 'reading', id: toLibraryEntryId('entry-p') });
+    await setLibraryEntryActiveProviderMapping(db, toLibraryEntryId('entry-p'), secondMapping);
+    raw.run(
+      "UPDATE library_entries SET last_read_chapter_id = 'second-ch', progress_percent = 10 WHERE id = 'entry-p'",
+    );
+    raw.run(
+      "INSERT INTO tracking_links (id, manga_id, service, external_id) VALUES ('tr-p', ?, 'MAL', '2')",
+      [mangaId],
+    );
+    raw.run(
+      'UPDATE manga_identities SET user_overrides_json = \'{"title":"Custom"}\' WHERE id = ?',
+      [mangaId],
+    );
+
+    const preview = await previewUnmergeProviderMapping(db, mangaId, secondMapping);
+    expect(preview).toMatchObject({
+      canUnmerge: true,
+      chapterCount: 1,
+      readChapterCount: 1,
+      historyCount: 1,
+      mapping: { providerUrl: 'https://beta/edge', providerTitle: 'Split Edge (Beta)' },
+      libraryActiveMappingWillChange: true,
+      libraryLastReadWillChange: true,
+    });
+    expect(preview?.issues.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining([
+        'identity.unmerge.tracking_retained',
+        'identity.unmerge.overrides_retained',
+        'identity.unmerge.library_progress',
+      ]),
+    );
+    // A mapping with no chapters reports zero counts.
+    await unmergeProviderMapping(db, { mangaId, mappingId: secondMapping });
+    const remains = await previewUnmergeProviderMapping(db, mangaId, firstMapping);
+    expect(remains?.chapterCount).toBe(1);
+    expect(preview?.mapping.providerTitle).toBe('Split Edge (Beta)');
+  });
+
+  it('refuses unmerge for a missing identity or mapping', async () => {
+    const { db, mangaId } = await splitHarness();
+    expect(
+      await unmergeProviderMapping(db, {
+        mangaId: toMangaId('ghost'),
+        mappingId: toProviderMappingId('none'),
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.unmerge_missing' } });
+    expect(
+      await unmergeProviderMapping(db, {
+        mangaId,
+        mappingId: toProviderMappingId('none'),
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.unmerge_mapping_missing' } });
+  });
+
+  it('generates a fresh id when no absorbed identity can be reused', async () => {
+    const { harness, db, mangaId, secondMapping } = await splitHarness();
+    harness.raw.run(
+      'UPDATE manga_identities SET merged = 0, merged_from_ids_json = NULL WHERE id = ?',
+      [mangaId],
+    );
+    const result = await unmergeProviderMapping(db, { mangaId, mappingId: secondMapping });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.newMangaId).not.toBe('source');
+    expect(result.value.mergedCleared).toBe(true);
+    expect(await getMangaIdentity(db, result.value.newMangaId)).toBeDefined();
+  });
+
+  it('keeps remaining absorbed ids, copies optional identity fields and clears migration pointers', async () => {
+    const { harness, db, mangaId, firstMapping, secondMapping } = await splitHarness();
+    const { raw } = harness;
+    raw.run(
+      `UPDATE manga_identities
+       SET merged = 1, merged_from_ids_json = '["source","extra"]',
+           language = 'ja', description = 'Edge desc', cover_image_url = 'https://cover/edge.jpg'
+       WHERE id = ?`,
+      [mangaId],
+    );
+    raw.run(
+      `INSERT INTO migration_history
+        (id, source_provider_id, source_provider_manga_id, target_provider_id,
+         target_provider_manga_id, manga_id, completed_at, previous_default_mapping_id,
+         previous_active_mapping_id)
+       VALUES
+        ('mig-both', 'a', '1', 'b', '2', ?, '2026-01-01', ?, ?),
+        ('mig-keep', 'a', '1', 'b', '2', ?, '2026-01-01', ?, ?),
+        ('mig-other', 'a', '1', 'b', '2', ?, '2026-01-01', 'other-map', 'other-map')`,
+      [mangaId, secondMapping, firstMapping, mangaId, firstMapping, secondMapping, mangaId],
+    );
+
+    const result = await unmergeProviderMapping(db, { mangaId, mappingId: secondMapping });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.newMangaId).toBe('source');
+    expect(result.value.mergedCleared).toBe(false);
+    const kept = await getMangaIdentity(db, mangaId);
+    expect(kept).toMatchObject({
+      merged: true,
+      mergedFromIds: ['extra'],
+      language: 'ja',
+      description: 'Edge desc',
+      coverImageUrl: 'https://cover/edge.jpg',
+      defaultProviderMappingId: firstMapping,
+    });
+    const split = await getMangaIdentity(db, toMangaId('source'));
+    expect(split).toMatchObject({
+      language: 'ja',
+      description: 'Edge desc',
+      coverImageUrl: 'https://cover/edge.jpg',
+      defaultProviderMappingId: secondMapping,
+    });
+    const migrations = raw.exec(
+      'SELECT id, previous_default_mapping_id, previous_active_mapping_id FROM migration_history ORDER BY id',
+    )[0]?.values;
+    expect(migrations).toEqual([
+      ['mig-both', null, firstMapping],
+      ['mig-keep', firstMapping, null],
+      ['mig-other', 'other-map', 'other-map'],
+    ]);
+  });
+
+  it('updates library progress when only the split chapter was last read and sorts null timestamps', async () => {
+    const { harness, db, mangaId, firstMapping, secondMapping } = await splitHarness();
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('first-a'),
+      mangaId,
+      providerMappingId: firstMapping,
+      providerId: 'alpha',
+      title: 'Alpha A',
+      index: 1,
+      pages: [],
+    });
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('first-b'),
+      mangaId,
+      providerMappingId: firstMapping,
+      providerId: 'alpha',
+      title: 'Alpha B',
+      index: 2,
+      pages: [],
+    });
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('second-ch'),
+      mangaId,
+      providerMappingId: secondMapping,
+      providerId: 'beta',
+      title: 'Beta 1',
+      index: 1,
+      pages: [],
+    });
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('first-a'),
+      mangaId,
+      providerMappingId: firstMapping,
+      progress: { readPercent: 20, lastPageIndex: 0, completed: false },
+    });
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('first-b'),
+      mangaId,
+      providerMappingId: firstMapping,
+      progress: {
+        readPercent: 80,
+        lastPageIndex: 2,
+        completed: false,
+        updatedAt: '2026-05-01T00:00:00.000Z',
+      },
+    });
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('second-ch'),
+      mangaId,
+      providerMappingId: secondMapping,
+      progress: { readPercent: 50, lastPageIndex: 1, completed: false },
+    });
+    // One remaining state has no updated_at; the sort comparator falls back to ''.
+    harness.raw.run("UPDATE chapter_read_state SET updated_at = NULL WHERE chapter_id = 'first-a'");
+    await addLibraryEntry(db, { mangaId, status: 'reading', id: toLibraryEntryId('entry-l') });
+    await setLibraryEntryActiveProviderMapping(db, toLibraryEntryId('entry-l'), firstMapping);
+    harness.raw.run(
+      "UPDATE library_entries SET last_read_chapter_id = 'second-ch', progress_percent = 50 WHERE id = 'entry-l'",
+    );
+
+    const result = await unmergeProviderMapping(db, { mangaId, mappingId: secondMapping });
+    expect(result.ok).toBe(true);
+    const entry = await getLibraryEntryForManga(db, mangaId);
+    expect(entry).toMatchObject({
+      activeProviderMappingId: firstMapping,
+      lastReadChapterId: 'first-b',
+      progressPercent: 80,
+    });
+  });
+
+  it('clears resume progress when the split chapter was the only remaining read state', async () => {
+    const { harness, db, mangaId, firstMapping, secondMapping } = await splitHarness();
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('first-ch'),
+      mangaId,
+      providerMappingId: firstMapping,
+      providerId: 'alpha',
+      title: 'Alpha 1',
+      index: 1,
+      pages: [],
+    });
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('second-ch'),
+      mangaId,
+      providerMappingId: secondMapping,
+      providerId: 'beta',
+      title: 'Beta 1',
+      index: 1,
+      pages: [],
+    });
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('second-ch'),
+      mangaId,
+      providerMappingId: secondMapping,
+      progress: { readPercent: 50, lastPageIndex: 0, completed: false },
+    });
+    await addLibraryEntry(db, { mangaId, status: 'reading', id: toLibraryEntryId('entry-c') });
+    await setLibraryEntryActiveProviderMapping(db, toLibraryEntryId('entry-c'), firstMapping);
+    harness.raw.run(
+      "UPDATE library_entries SET last_read_chapter_id = 'second-ch', progress_percent = 50 WHERE id = 'entry-c'",
+    );
+
+    const result = await unmergeProviderMapping(db, { mangaId, mappingId: secondMapping });
+    expect(result.ok).toBe(true);
+    const entry = await getLibraryEntryForManga(db, mangaId);
+    expect(entry?.activeProviderMappingId).toBe(firstMapping);
+    expect(entry?.lastReadChapterId).toBeUndefined();
+    expect(entry?.progressPercent).toBeUndefined();
+  });
+
+  it('leaves the library entry untouched when neither its active source nor resume chapter moves', async () => {
+    const { harness, db, mangaId, firstMapping, secondMapping } = await splitHarness();
+    await upsertChapterWithPages(db, {
+      chapterId: toChapterId('first-ch'),
+      mangaId,
+      providerMappingId: firstMapping,
+      providerId: 'alpha',
+      title: 'Alpha 1',
+      index: 1,
+      pages: [],
+    });
+    await addLibraryEntry(db, { mangaId, status: 'reading', id: toLibraryEntryId('entry-u') });
+    await setLibraryEntryActiveProviderMapping(db, toLibraryEntryId('entry-u'), firstMapping);
+    harness.raw.run(
+      "UPDATE library_entries SET last_read_chapter_id = 'first-ch', progress_percent = 10 WHERE id = 'entry-u'",
+    );
+
+    const preview = await previewUnmergeProviderMapping(db, mangaId, secondMapping);
+    expect(preview).toMatchObject({
+      canUnmerge: true,
+      libraryActiveMappingWillChange: false,
+      libraryLastReadWillChange: false,
+    });
+
+    const result = await unmergeProviderMapping(db, { mangaId, mappingId: secondMapping });
+    expect(result.ok).toBe(true);
+    const entry = await getLibraryEntryForManga(db, mangaId);
+    expect(entry).toMatchObject({
+      activeProviderMappingId: firstMapping,
+      lastReadChapterId: 'first-ch',
+      progressPercent: 10,
+    });
+  });
+});
+
+describe('listIdentityMatchProfiles edges', () => {
+  it('returns an empty list for an empty database', async () => {
+    const { db } = await createSqlJsHarness();
+    expect(await listIdentityMatchProfiles(db)).toEqual([]);
+  });
+
+  it('lists every repeated relation and tolerates an identity with no relations', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    seedIdentity(raw, {
+      id: 'multi',
+      mappingId: 'map-a',
+      providerId: 'alpha',
+      providerMangaId: 'a-1',
+      title: 'Multi',
+    });
+    raw.run(
+      "INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id) VALUES ('map-b', 'multi', 'beta', 'b-1')",
+    );
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('bare', 'Bare', 'ongoing', 'safe', 0, '')`,
+    );
+    seedTitle(raw, 'multi', 'title-1', 'First Alt');
+    seedTitle(raw, 'multi', 'title-2', 'Second Alt');
+    seedPerson(raw, 'multi', 'person-1', 'author', 'Author One');
+    seedPerson(raw, 'multi', 'person-2', 'author', 'Author Two');
+    seedPerson(raw, 'multi', 'person-3', 'artist', 'Artist One');
+    seedPerson(raw, 'multi', 'person-4', 'artist', 'Artist Two');
+
+    const profiles = await listIdentityMatchProfiles(db);
+    expect(profiles.find((profile) => profile.mangaId === 'multi')).toEqual({
+      mangaId: 'multi',
+      canonicalTitle: 'Multi',
+      titles: ['Multi', 'First Alt', 'Second Alt'],
+      authors: ['Author One', 'Author Two'],
+      artists: ['Artist One', 'Artist Two'],
+      providerIds: ['alpha', 'beta'],
+      merged: false,
+    });
+    expect(profiles.find((profile) => profile.mangaId === 'bare')).toEqual({
+      mangaId: 'bare',
+      canonicalTitle: 'Bare',
+      titles: ['Bare'],
+      authors: [],
+      artists: [],
+      providerIds: [],
+      merged: false,
+    });
+  });
+});
