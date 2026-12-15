@@ -145,6 +145,8 @@ export const providerTransportPolicySchema = z.strictObject({
     detail: providerOperationTransportSchema.optional(),
     chapters: providerOperationTransportSchema.optional(),
     pages: providerOperationTransportSchema.optional(),
+    browseLatest: providerOperationTransportSchema.optional(),
+    browsePopular: providerOperationTransportSchema.optional(),
   }),
 });
 export type ProviderTransportPolicy = z.output<typeof providerTransportPolicySchema>;

@@ -23,6 +23,7 @@ import type { AppResult } from '@app/shared';
 import { createAppError, err, isPlainObject, isProviderDomainPattern, ok } from '@app/shared';
 import {
   canonicalDocumentText,
+  RECIPE_OPERATIONS,
   recipeDocumentDigest,
   type Recipe,
   type RecipeOperationName,
@@ -42,7 +43,6 @@ const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const RECIPE_PERMISSIONS = ['network.http', 'storage.local'] as const;
-const RECIPE_OPERATIONS = ['search', 'detail', 'chapters', 'pages'] as const;
 
 const identifierSchema = z
   .string()

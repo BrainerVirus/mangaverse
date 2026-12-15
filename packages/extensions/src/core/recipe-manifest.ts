@@ -17,6 +17,8 @@ export const RECIPE_DEFAULT_RATE_LIMIT_RPM = 30;
 /** Capability flag for each recipe operation, using the app's manifest vocabulary. */
 const RECIPE_CAPABILITIES: Readonly<Record<RecipeOperationName, string>> = {
   search: 'discovery.search',
+  browseLatest: 'discovery.latest',
+  browsePopular: 'discovery.popular',
   detail: 'metadata.details',
   chapters: 'metadata.chapters',
   pages: 'metadata.pages',

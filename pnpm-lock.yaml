@@ -561,6 +561,9 @@ importers:
 
   packages/platform:
     dependencies:
+      '@app/extensions-sdk':
+        specifier: workspace:*
+        version: link:../extensions-sdk
       '@app/shared':
         specifier: workspace:*
         version: link:../shared

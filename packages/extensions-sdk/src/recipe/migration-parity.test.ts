@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { recipeDocumentDigest } from './canonical.js';
+import type { RecipeOperationName } from './constants.js';
 import { runRecipeOperation } from './engine.js';
 import { validateRecipeRequestIntent } from './plan.js';
 import { validateRecipeDocument } from './schema.js';
@@ -22,10 +23,13 @@ function mangadexHandler(url: string) {
   return undefined;
 }
 
-function paramsFor(operation: 'search' | 'detail' | 'chapters' | 'pages') {
+function paramsFor(operation: RecipeOperationName) {
   if (operation === 'search') return { query: '', limit: 20, page: 1 };
   if (operation === 'detail') return { mangaId: MANGADEX_ID };
   if (operation === 'chapters') return { mangaId: MANGADEX_ID };
+  if (operation === 'browseLatest' || operation === 'browsePopular') {
+    return { page: 1, limit: 20 };
+  }
   return { chapterId: MANGADEX_CHAPTER_ID };
 }
 

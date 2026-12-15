@@ -163,6 +163,44 @@ async function v2ChaptersInstallation(providerId = 'host-v2-chapters', revision 
   };
 }
 
+const V2_BROWSE_RECIPE_JSON = {
+  schemaVersion: 2,
+  id: 'host-v2-browse',
+  name: 'Host v2 browse fixture',
+  version: '2.0.0',
+  source: 'https://example.com',
+  domains: ['api.example.com'],
+  languages: ['en', 'es'],
+  contentFlags: { nsfw: false, suggestive: false, violence: false },
+  capabilities: ['browseLatest'],
+  sections: { latest: { operation: 'browseLatest' } },
+  operations: {
+    browseLatest: {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://api.example.com/titles?page={page}&sort=latest',
+        params: { page: { type: 'integer', min: 1, default: 1 } },
+      },
+      language: { mode: 'repeated', queryParam: 'lang' },
+      pagination: { mode: 'page', pageParam: 'page' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    },
+  },
+} as const;
+
+async function v2BrowseInstallation(providerId = 'host-v2-browse', revision = 1) {
+  const parsed = validateRecipeDocument(V2_BROWSE_RECIPE_JSON);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  return {
+    providerId,
+    recipe: parsed.value,
+    digest: await recipeDocumentDigest(parsed.value),
+    revision,
+  };
+}
+
 function parseRecipe(): Recipe {
   const parsed = validateRecipeDocument(RECIPE_JSON);
   if (!parsed.ok) throw new Error(parsed.error.message);
@@ -720,6 +758,69 @@ describe('recipe runtime host', () => {
     });
     expect(requested?.code).toBe(RECIPE_ERROR_CODES.grantDenied);
     expect(fetchImpl).not.toHaveBeenCalled();
+    host.dispose();
+  });
+
+  it('forwards a browse job operation and denies an out-of-plan browse request before I/O', async () => {
+    const operations: (string | undefined)[] = [];
+    const worker = scriptedWorker((message, post) => {
+      respondLoaded(message, post);
+      if (message.kind === 'run') {
+        post(
+          createRecipeRpcJobMessage('request', fieldsOf(message), {
+            requestId: 'req-1',
+            url: 'https://api.example.com/titles?page=1&sort=latest&lang=en&extra=1',
+            method: 'GET',
+            timeoutMs: 1_000,
+          }),
+        );
+      }
+      if (message.kind === 'response' && !message.payload.outcome.ok) {
+        respondResult(message, post, { ok: false, error: message.payload.outcome.error });
+      }
+    });
+    const host = hostFor(() => worker.transport, {
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          operations.push((init as { readonly operation?: string } | undefined)?.operation);
+          onFinalUrl(String(input));
+          return new Response(SEARCH_BODY, { status: 200 });
+        }) as RecipeProviderFetch,
+    });
+    const target = await v2BrowseInstallation();
+    const result = await host
+      .runtimeFor(target)
+      .run('browseLatest', { page: 1 }, { contentSelection: { kind: 'only', tags: ['en'] } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.grantDenied },
+    });
+    expect(operations).toEqual([]);
+    host.dispose();
+  });
+
+  it('runs an in-plan browse request with the typed browse operation', async () => {
+    const operations: (string | undefined)[] = [];
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          operations.push((init as { readonly operation?: string } | undefined)?.operation);
+          onFinalUrl(String(input));
+          return new Response(JSON.stringify({ data: [{ id: 'm1', title: 'First' }] }), {
+            status: 200,
+          });
+        }) as RecipeProviderFetch,
+    });
+    const target = await v2BrowseInstallation();
+    const result = await host
+      .runtimeFor(target)
+      .run('browseLatest', { page: 1 }, { contentSelection: { kind: 'only', tags: ['en'] } });
+    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({
+      ok: true,
+      value: { items: [{ providerMangaId: 'm1', title: 'First' }] },
+    });
+    expect(operations).toEqual(['browseLatest']);
     host.dispose();
   });
 

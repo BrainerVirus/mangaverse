@@ -51,7 +51,7 @@ const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 const DEFAULT_UPSTREAM_PARK_MS = 60_000;
 const DEFAULT_QUOTA_TIMEOUT_MS = 5_000;
 const PROVIDER_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
-const OPERATION_PATTERN = /^[a-z][a-z0-9-]*$/;
+const OPERATION_PATTERN = /^[a-z][A-Za-z0-9-]*$/;
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
 const DIGEST_PATTERN = /^[a-f0-9]{64}$/;
 
@@ -769,7 +769,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     if (!PROVIDER_PATTERN.test(providerParam)) {
       return json({ error: 'plan_not_found' }, 403, cors);
     }
-    const operationParam = params.get('operation')?.trim().toLowerCase() ?? '';
+    const operationParam = params.get('operation')?.trim() ?? '';
     if (operationParam.length > 0 && !OPERATION_PATTERN.test(operationParam)) {
       return json({ error: 'plan_not_found' }, 403, cors);
     }

@@ -134,7 +134,7 @@ export interface PolicyRegistry {
 }
 
 const HEX_DIGEST = /^[a-f0-9]{64}$/;
-const OPERATION_PATTERN = /^[a-z][a-z0-9-]*$/;
+const OPERATION_PATTERN = /^[a-z][A-Za-z0-9-]*$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {

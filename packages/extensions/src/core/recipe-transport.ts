@@ -1,9 +1,9 @@
 import type { ProviderOperationTransport, ProviderTransportPolicy } from '@app/platform';
 import {
   RECIPE_LIMITS,
+  RECIPE_OPERATIONS,
   recipeQueryGrants,
   type Recipe,
-  type RecipeOperationName,
   type RecipeOperationV2,
 } from '@app/extensions-sdk';
 
@@ -93,13 +93,9 @@ function operationPolicy(operation: RecipeOperationV2): ProviderOperationTranspo
 export function buildRecipeTransportPolicy(recipe: Recipe): ProviderTransportPolicy | undefined {
   if (recipe.schemaVersion !== 2) return undefined;
   const operations: Record<string, ProviderOperationTransport> = {};
-  for (const name of [
-    'search',
-    'detail',
-    'chapters',
-    'pages',
-  ] as const satisfies readonly RecipeOperationName[]) {
-    const operation = recipe.operations[name];
+  const declared = recipe.operations as Readonly<Record<string, unknown>>;
+  for (const name of RECIPE_OPERATIONS) {
+    const operation = declared[name];
     if (operation === undefined) continue;
     operations[name] = operationPolicy(operation as RecipeOperationV2);
   }

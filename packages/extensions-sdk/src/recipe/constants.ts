@@ -22,9 +22,30 @@ export const RECIPE_ENGINE_VERSION = 2;
 /** Version of the worker message envelope (`recipe/rpc.ts`). Additions stay optional. */
 export const RECIPE_RPC_VERSION = 1;
 
+/** Browse latest/popular operation kinds (S9 revisit, v2-only). */
+export const RECIPE_BROWSE_OPERATIONS = ['browseLatest', 'browsePopular'] as const;
+export type RecipeBrowseOperationName = (typeof RECIPE_BROWSE_OPERATIONS)[number];
+
+/** Discover section declarations that reference the browse operation kinds. */
+export const RECIPE_SECTIONS = ['latest', 'popular'] as const;
+export type RecipeSectionName = (typeof RECIPE_SECTIONS)[number];
+
 /** Operations a recipe may declare. */
-export const RECIPE_OPERATIONS = ['search', 'detail', 'chapters', 'pages'] as const;
+export const RECIPE_OPERATIONS = [
+  'search',
+  'detail',
+  'chapters',
+  'pages',
+  ...RECIPE_BROWSE_OPERATIONS,
+] as const;
 export type RecipeOperationName = (typeof RECIPE_OPERATIONS)[number];
+
+/** Operations whose result is a search-shaped list (`items`, optional `hasMore`). */
+export function isRecipeSearchShapedOperation(
+  operation: RecipeOperationName,
+): operation is 'search' | RecipeBrowseOperationName {
+  return operation === 'search' || operation === 'browseLatest' || operation === 'browsePopular';
+}
 
 /**
  * How one v2 operation consumes the resolved content-language selection
@@ -236,6 +257,8 @@ export const RECIPE_MAP_FIELDS: Readonly<
   >
 > = {
   search: { required: ['mangaId', 'title'], optional: ['coverUrl'] },
+  browseLatest: { required: ['mangaId', 'title'], optional: ['coverUrl'] },
+  browsePopular: { required: ['mangaId', 'title'], optional: ['coverUrl'] },
   detail: {
     required: ['mangaId', 'title'],
     optional: ['description', 'coverUrl', 'contentRating', 'tags'],

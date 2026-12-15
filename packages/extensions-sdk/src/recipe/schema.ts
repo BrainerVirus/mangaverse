@@ -695,7 +695,30 @@ const operationV2Schema = z.discriminatedUnion('response', [
   htmlOperationV2Schema,
 ]);
 
+/**
+ * Optional Discover section declarations. Each section explicitly references a
+ * declared browse operation of the same kind; a missing capability/section is
+ * omitted, never downgraded to a generic search.
+ */
+const sectionsSchema = z.strictObject({
+  latest: z
+    .strictObject({
+      operation: z.literal('browseLatest', {
+        error: 'latest must reference the browseLatest operation',
+      }),
+    })
+    .optional(),
+  popular: z
+    .strictObject({
+      operation: z.literal('browsePopular', {
+        error: 'popular must reference the browsePopular operation',
+      }),
+    })
+    .optional(),
+});
+
 export type RecipePagination = z.output<typeof paginationSchema>;
+export type RecipeSections = z.output<typeof sectionsSchema>;
 export type RecipeOperation = z.output<typeof operationSchema>;
 export type RecipeOperationV2 = z.output<typeof operationV2Schema>;
 export type RecipeParamSpec = z.output<typeof paramSpecSchema>;
@@ -807,6 +830,13 @@ function checkOperation(
 ): void {
   checkMapOperation(ctx, operation, op);
   checkPaginationOperation(ctx, operation, op);
+  if (
+    (operation === 'browseLatest' || operation === 'browsePopular') &&
+    'method' in op.request &&
+    op.request.method !== 'GET'
+  ) {
+    addOperationIssue(ctx, operation, 'browse operations must use GET', ['request', 'method']);
+  }
   if (op.baseUrl !== undefined) {
     if (!URL.canParse(op.baseUrl)) {
       addOperationIssue(ctx, operation, 'baseUrl is not a valid URL', ['baseUrl']);
@@ -918,6 +948,8 @@ const operationsV2Schema = z.strictObject({
   detail: operationV2Schema.optional(),
   chapters: operationV2Schema.optional(),
   pages: operationV2Schema.optional(),
+  browseLatest: operationV2Schema.optional(),
+  browsePopular: operationV2Schema.optional(),
 });
 
 const LANGUAGE_SYNTAX = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
@@ -1044,6 +1076,7 @@ interface RecipeOperationSet {
   readonly capabilities: readonly RecipeOperationName[];
   readonly operations: Readonly<Record<string, RecipeOperation | RecipeOperationV2 | undefined>>;
   readonly domains: readonly string[];
+  readonly sections?: RecipeSections | undefined;
 }
 
 function checkRecipeOperations(
@@ -1091,6 +1124,21 @@ function checkRecipeOperations(
     checkOperation(ctx, name, operation, recipe.domains);
     if (languagePlan) checkLanguagePlan(ctx, name, operation as RecipeOperationV2);
   }
+  if (languagePlan && recipe.sections !== undefined) {
+    const sectionOperation = (section: 'latest' | 'popular'): void => {
+      const reference = recipe.sections?.[section]?.operation;
+      if (reference === undefined) return;
+      if (recipe.operations[reference] === undefined || !declared.has(reference)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `section "${section}" references an undeclared operation "${reference}"`,
+          path: ['sections', section, 'operation'],
+        });
+      }
+    };
+    sectionOperation('latest');
+    sectionOperation('popular');
+  }
 }
 
 const recipeDocumentV1Schema = z
@@ -1112,6 +1160,7 @@ const recipeDocumentV2Schema = z
     ...recipeIdentityShape,
     languages: recipeLanguagesV2Schema,
     operations: operationsV2Schema,
+    sections: sectionsSchema.optional(),
   })
   .superRefine((recipe, ctx) => checkRecipeOperations(recipe, ctx, true));
 

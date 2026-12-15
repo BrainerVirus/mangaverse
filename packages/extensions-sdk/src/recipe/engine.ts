@@ -21,6 +21,7 @@ import type {
 import { parseHtml } from '../parse-html.js';
 import type { ProviderRequestClient } from '../request-client.js';
 import {
+  isRecipeSearchShapedOperation,
   RECIPE_DEFAULT_TIMEOUT_MS,
   RECIPE_LIMITS,
   type RecipeChapterFeedReason,
@@ -91,6 +92,11 @@ export interface RecipePagesParams extends Readonly<Record<string, unknown>> {
   readonly chapterId: string;
 }
 
+export interface RecipeBrowseParams extends Readonly<Record<string, unknown>> {
+  readonly page?: number;
+  readonly limit?: number;
+}
+
 export interface RecipeOperationResultMap {
   readonly search: ProviderSearchResult;
   readonly detail: ProviderDetails;
@@ -100,6 +106,8 @@ export interface RecipeOperationResultMap {
    */
   readonly chapters: readonly ProviderChapter[];
   readonly pages: readonly ProviderPage[];
+  readonly browseLatest: ProviderSearchResult;
+  readonly browsePopular: ProviderSearchResult;
 }
 
 /** Results a worker can send: v2 chapters may be a complete-or-resumable feed. */
@@ -108,6 +116,8 @@ export interface RecipeRuntimeResultMap {
   readonly detail: ProviderDetails;
   readonly chapters: readonly ProviderChapter[] | RecipeChapterFeed;
   readonly pages: readonly ProviderPage[];
+  readonly browseLatest: ProviderSearchResult;
+  readonly browsePopular: ProviderSearchResult;
 }
 
 type RecipeOperationResult = RecipeOperationResultMap[RecipeOperationName];
@@ -752,6 +762,21 @@ function tagsFrom(mapper: ItemMapper): AppResult<readonly ProviderTag[]> {
   return ok(tags);
 }
 
+/** Stable-identity dedupe for browse pages: one row per provider manga id, first wins. */
+function dedupeBrowseItems(
+  items: readonly ProviderSearchResultItem[],
+): readonly ProviderSearchResultItem[] {
+  const seen = new Set<string>();
+  const out: ProviderSearchResultItem[] = [];
+  for (const item of items) {
+    const key = String(item.providerMangaId);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 function normalizeSearchItem(
   mapper: ItemMapper,
   index: number,
@@ -1240,6 +1265,8 @@ function emptyHeadResult(
 ): AppResult<RecipeOperationResult> {
   switch (operation) {
     case 'search':
+    case 'browseLatest':
+    case 'browsePopular':
       return ok({ items: [] });
     case 'detail':
       return ok({
@@ -1540,7 +1567,7 @@ async function runJsonOperation(
     return normalizeDetail(createJsonMapper(op, item, context), recipe.domains);
   }
 
-  if (operation === 'search') {
+  if (isRecipeSearchShapedOperation(operation)) {
     const mapped: ProviderSearchResultItem[] = [];
     for (let index = 0; index < items.length; index += 1) {
       if (now() > deadline) return timeLimited();
@@ -1555,7 +1582,7 @@ async function runJsonOperation(
     const hasMore = computeHasMore(op, params, root, items.length);
     if (!hasMore.ok) return hasMore;
     return ok({
-      items: mapped,
+      items: operation === 'search' ? mapped : dedupeBrowseItems(mapped),
       ...(hasMore.value !== undefined ? { hasMore: hasMore.value } : {}),
     });
   }
@@ -1640,7 +1667,7 @@ function runHtmlOperation(
     return normalizeDetail(mapperFor(first), recipe.domains);
   }
 
-  if (operation === 'search') {
+  if (isRecipeSearchShapedOperation(operation)) {
     const mapped: ProviderSearchResultItem[] = [];
     for (let index = 0; index < items.length; index += 1) {
       if (now() > deadline) return timeLimited();
@@ -1653,7 +1680,7 @@ function runHtmlOperation(
     const hasMore = computeHasMore(op, params, undefined, items.length);
     if (!hasMore.ok) return hasMore;
     return ok({
-      items: mapped,
+      items: operation === 'search' ? mapped : dedupeBrowseItems(mapped),
       ...(hasMore.value !== undefined ? { hasMore: hasMore.value } : {}),
     });
   }
@@ -1689,7 +1716,8 @@ async function runOperation(
   params: Readonly<Record<string, unknown>>,
   deps: RecipeEngineDeps,
 ): Promise<AppResult<RecipeOperationResult>> {
-  const op = recipe.operations[operation];
+  const operations: Readonly<Record<string, RecipeOperation | undefined>> = recipe.operations;
+  const op = operations[operation];
   if (op === undefined) {
     return err(
       recipeError(

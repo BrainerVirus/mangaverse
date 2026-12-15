@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "id": "browse-fixture",
+  "name": "Browse fixture",
+  "version": "2.0.0",
+  "source": "https://example.com",
+  "domains": ["api.example.com"],
+  "languages": ["en", "es", "pt-BR"],
+  "contentFlags": { "nsfw": false, "suggestive": false, "violence": false },
+  "capabilities": ["browseLatest", "browsePopular"],
+  "sections": {
+    "latest": { "operation": "browseLatest" },
+    "popular": { "operation": "browsePopular" }
+  },
+  "operations": {
+    "browseLatest": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/titles?page={page}&limit={limit}&sort=latest",
+        "params": {
+          "page": { "type": "integer", "min": 1, "default": 1 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 20 }
+        }
+      },
+      "language": { "mode": "repeated", "queryParam": "lang" },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "totalPath": "json.total"
+      },
+      "items": "json.data[]",
+      "map": {
+        "mangaId": "id",
+        "title": "title"
+      }
+    },
+    "browsePopular": {
+      "response": "json",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/titles?page={page}&limit={limit}&sort=popular",
+        "params": {
+          "page": { "type": "integer", "min": 1, "default": 1 },
+          "limit": { "type": "integer", "min": 1, "max": 100, "default": 20 }
+        }
+      },
+      "language": { "mode": "none" },
+      "pagination": {
+        "mode": "page",
+        "pageParam": "page",
+        "limitParam": "limit",
+        "totalPath": "json.total"
+      },
+      "items": "json.data[]",
+      "map": {
+        "mangaId": "id",
+        "title": "title"
+      }
+    }
+  }
+}

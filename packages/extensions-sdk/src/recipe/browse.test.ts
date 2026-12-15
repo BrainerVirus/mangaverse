@@ -1,0 +1,348 @@
+import type { AppResult } from '@app/shared';
+import { describe, expect, it } from 'vitest';
+
+import { RECIPE_ERROR_CODES } from './errors.js';
+import { runRecipeOperation, runRecipeOperationPage } from './engine.js';
+import { validateRecipeRequestIntent } from './plan.js';
+import { validateRecipeDocument } from './schema.js';
+import { createStubRequest, loadJson, loadText } from './__tests__/support.js';
+import { createRecipeRpcJobMessage, parseRecipeRpcMessage } from './rpc.js';
+
+type JsonObject = Record<string, unknown>;
+
+function browseRecipe(): JsonObject {
+  return loadJson('../fixtures/browse/recipe.json') as JsonObject;
+}
+
+function operationOf(recipe: JsonObject, name: string): JsonObject {
+  return (recipe['operations'] as JsonObject)[name] as JsonObject;
+}
+
+function invalidPath(recipe: unknown): string {
+  const result = validateRecipeDocument(recipe);
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error('expected an invalid recipe');
+  expect(result.error.code).toBe(RECIPE_ERROR_CODES.invalid);
+  return typeof result.error.details?.path === 'string' ? result.error.details.path : '';
+}
+
+function denialGrant(result: AppResult<unknown>): unknown {
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error('expected a denial');
+  return result.error.details?.grant;
+}
+
+function browseHandler(url: string) {
+  const parsed = new URL(url);
+  if (parsed.pathname !== '/titles') return undefined;
+  if (parsed.searchParams.get('sort') === 'latest') {
+    return {
+      body: loadText(
+        parsed.searchParams.get('page') === '2'
+          ? '../fixtures/browse/latest-page2.json'
+          : '../fixtures/browse/latest.json',
+      ),
+    };
+  }
+  if (parsed.searchParams.get('sort') === 'popular') {
+    return { body: loadText('../fixtures/browse/popular.json') };
+  }
+  return undefined;
+}
+
+describe('browse operations and section declarations (v2)', () => {
+  it('accepts a v2 document declaring browseLatest/browsePopular and matching sections', () => {
+    const validated = validateRecipeDocument(browseRecipe());
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+    expect(validated.value.schemaVersion).toBe(2);
+    if (validated.value.schemaVersion !== 2) return;
+    expect(validated.value.sections).toEqual({
+      latest: { operation: 'browseLatest' },
+      popular: { operation: 'browsePopular' },
+    });
+  });
+
+  it('accepts one/repeated language modes on browse operations and rejects full-feed typed', () => {
+    for (const language of [
+      { mode: 'none' },
+      { mode: 'one', queryParam: 'lang' },
+      { mode: 'repeated', queryParam: 'lang' },
+    ]) {
+      const recipe = browseRecipe();
+      operationOf(recipe, 'browseLatest')['language'] = language;
+      expect(validateRecipeDocument(recipe).ok).toBe(true);
+    }
+    const fullFeed = browseRecipe();
+    operationOf(fullFeed, 'browseLatest')['language'] = { mode: 'full-feed' };
+    expect(invalidPath(fullFeed)).toBe('operations.browseLatest.language');
+  });
+
+  it.each(['POST', 'HEAD'])('rejects a non-GET browse operation %s typed', (method) => {
+    const recipe = browseRecipe();
+    const request = operationOf(recipe, 'browseLatest')['request'] as JsonObject;
+    request['method'] = method;
+    expect(invalidPath(recipe)).toContain('operations.browseLatest.request');
+  });
+
+  it('rejects a browse operation missing its request template or map fields typed', () => {
+    const missingUrl = browseRecipe();
+    delete (operationOf(missingUrl, 'browseLatest')['request'] as JsonObject)['url'];
+    expect(invalidPath(missingUrl)).toContain('operations.browseLatest.request');
+
+    const missingRequest = browseRecipe();
+    delete operationOf(missingRequest, 'browsePopular')['request'];
+    expect(invalidPath(missingRequest)).toContain('operations.browsePopular.request');
+
+    const missingTitle = browseRecipe();
+    (operationOf(missingTitle, 'browseLatest')['map'] as JsonObject) = { mangaId: 'id' };
+    expect(invalidPath(missingTitle)).toContain('operations.browseLatest.map');
+  });
+
+  it('rejects malformed section declarations and v1 browse syntax typed', () => {
+    const wrongOperation = browseRecipe();
+    wrongOperation['sections'] = { latest: { operation: 'browsePopular' } };
+    expect(invalidPath(wrongOperation)).toBe('sections.latest.operation');
+
+    const searchMapping = browseRecipe();
+    searchMapping['capabilities'] = ['search'];
+    searchMapping['operations'] = { search: operationOf(searchMapping, 'browseLatest') };
+    searchMapping['sections'] = { latest: { operation: 'search' } };
+    expect(invalidPath(searchMapping)).toBe('sections.latest.operation');
+
+    const extraField = browseRecipe();
+    extraField['sections'] = {
+      latest: { operation: 'browseLatest', extra: true },
+    };
+    expect(invalidPath(extraField)).toContain('sections.latest');
+
+    const unknownSection = browseRecipe();
+    unknownSection['sections'] = { trending: { operation: 'browseLatest' } };
+    expect(invalidPath(unknownSection)).toContain('sections');
+
+    const undeclared = browseRecipe();
+    delete (undeclared['operations'] as JsonObject)['browsePopular'];
+    undeclared['capabilities'] = ['browseLatest'];
+    // The sections declaration references an operation that is no longer declared.
+    expect(invalidPath(undeclared)).toContain('sections.popular');
+  });
+
+  it('rejects browse operations and sections in a frozen v1 document', () => {
+    const v1 = browseRecipe();
+    v1['schemaVersion'] = 1;
+    for (const name of ['browseLatest', 'browsePopular']) {
+      const op = operationOf(v1, name);
+      (op['request'] as JsonObject)['method'] = 'GET';
+      delete op['language'];
+    }
+    v1['capabilities'] = ['browseLatest', 'browsePopular'];
+    const validated = validateRecipeDocument(v1);
+    expect(validated.ok).toBe(false);
+    if (validated.ok) return;
+    expect(validated.error.code).toBe(RECIPE_ERROR_CODES.invalid);
+  });
+});
+
+describe('v2 browse execution', () => {
+  it('maps a browse page, dedupes by stable manga id and reports paging hasMore', async () => {
+    const recipe = browseRecipe();
+    const stub = createStubRequest(browseHandler);
+    const first = await runRecipeOperation(
+      recipe,
+      'browseLatest',
+      { page: 1, limit: 20 },
+      {
+        request: stub.request,
+        contentSelection: { kind: 'only', tags: ['es', 'pt-BR'] },
+      },
+    );
+    expect(first).toEqual({
+      ok: true,
+      value: {
+        items: [
+          { providerMangaId: 'latest-1', title: 'Latest One' },
+          { providerMangaId: 'latest-2', title: 'Latest Two' },
+        ],
+        hasMore: true,
+      },
+    });
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]?.operation).toBe('browseLatest');
+    const firstUrl = new URL(stub.calls[0]?.url ?? '');
+    expect(firstUrl.searchParams.get('sort')).toBe('latest');
+    expect(firstUrl.searchParams.getAll('lang')).toEqual(['es', 'pt-BR']);
+
+    const secondStub = createStubRequest(browseHandler);
+    const second = await runRecipeOperation(
+      recipe,
+      'browseLatest',
+      { page: 2, limit: 20 },
+      { request: secondStub.request, contentSelection: { kind: 'all' } },
+    );
+    expect(second).toEqual({
+      ok: true,
+      value: {
+        items: [{ providerMangaId: 'latest-3', title: 'Latest Three' }],
+        hasMore: false,
+      },
+    });
+    const secondUrl = new URL(secondStub.calls[0]?.url ?? '');
+    expect(secondUrl.searchParams.getAll('lang')).toEqual(['en', 'es', 'pt-BR']);
+  });
+
+  it('keeps a none-language browse operation free of any language parameter', async () => {
+    const stub = createStubRequest(browseHandler);
+    const result = await runRecipeOperation(
+      browseRecipe(),
+      'browsePopular',
+      { page: 1, limit: 20 },
+      { request: stub.request, contentSelection: { kind: 'only', tags: ['es'] } },
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        items: [
+          { providerMangaId: 'popular-1', title: 'Popular One' },
+          { providerMangaId: 'popular-2', title: 'Popular Two' },
+        ],
+        hasMore: false,
+      },
+    });
+    const url = new URL(stub.calls[0]?.url ?? '');
+    expect(url.searchParams.has('lang')).toBe(false);
+    expect(stub.calls[0]?.operation).toBe('browsePopular');
+  });
+
+  it('refuses an unexpressible one-language selection before any request', async () => {
+    const recipe = browseRecipe();
+    operationOf(recipe, 'browseLatest')['language'] = { mode: 'one', queryParam: 'lang' };
+    const stub = createStubRequest(browseHandler);
+    const result = await runRecipeOperation(
+      recipe,
+      'browseLatest',
+      { page: 1 },
+      { request: stub.request, contentSelection: { kind: 'all' } },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe(RECIPE_ERROR_CODES.languageUnsupported);
+    expect(stub.calls).toHaveLength(0);
+
+    const oneStub = createStubRequest(browseHandler);
+    const accepted = await runRecipeOperation(
+      recipe,
+      'browseLatest',
+      { page: 1 },
+      { request: oneStub.request, contentSelection: { kind: 'only', tags: ['es'] } },
+    );
+    expect(accepted.ok).toBe(true);
+    expect(new URL(oneStub.calls[0]?.url ?? '').searchParams.getAll('lang')).toEqual(['es']);
+  });
+
+  it('supports HTML browse operations through the same map grammar', async () => {
+    const htmlRecipe: JsonObject = {
+      schemaVersion: 2,
+      id: 'browse-html',
+      name: 'Browse HTML',
+      version: '1.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['browseLatest'],
+      sections: { latest: { operation: 'browseLatest' } },
+      operations: {
+        browseLatest: {
+          response: 'html',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/latest?page={page}',
+            params: { page: { type: 'integer', min: 1, default: 1 } },
+          },
+          pagination: { mode: 'page', pageParam: 'page' },
+          items: 'li.title',
+          map: {
+            mangaId: { selector: '.id' },
+            title: { selector: '.name' },
+          },
+        },
+      },
+    };
+    const stub = createStubRequest(() => ({
+      body: '<ul><li class="title"><span class="id">h1</span><span class="name">HTML One</span></li><li class="title"><span class="id">h1</span><span class="name">HTML Dup</span></li><li class="title"><span class="id">h2</span><span class="name">HTML Two</span></li></ul>',
+    }));
+    const result = await runRecipeOperationPage(
+      htmlRecipe,
+      'browseLatest',
+      { page: 1 },
+      { request: stub.request },
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        items: [
+          { providerMangaId: 'h1', title: 'HTML One' },
+          { providerMangaId: 'h2', title: 'HTML Two' },
+        ],
+        hasMore: true,
+      },
+    });
+  });
+
+  it('validates browse request intents against the reviewed operation grant', () => {
+    const validated = validateRecipeDocument(browseRecipe());
+    if (!validated.ok) throw new Error(validated.error.message);
+    const recipe = validated.value;
+    const intent = (url: string, operation: 'browseLatest' | 'browsePopular' = 'browseLatest') =>
+      validateRecipeRequestIntent(recipe, operation, { url, method: 'GET', timeoutMs: 1_000 });
+    expect(
+      intent('https://api.example.com/titles?page=1&limit=20&sort=latest&lang=en&lang=es').ok,
+    ).toBe(true);
+    const wrongPath = intent('https://api.example.com/other?page=1&limit=20&sort=latest');
+    expect(denialGrant(wrongPath)).toBe('path');
+    const wrongQuery = intent('https://api.example.com/titles?page=1&limit=20&sort=latest&extra=1');
+    expect(denialGrant(wrongQuery)).toBe('query');
+    const wrongSort = intent('https://api.example.com/titles?page=1&limit=20&sort=popular');
+    expect(wrongSort.ok).toBe(false);
+    const wrongOperation = intent(
+      'https://api.example.com/titles?page=1&limit=20&sort=latest',
+      'browsePopular',
+    );
+    expect(denialGrant(wrongOperation)).toBe('query');
+    const undeclaredOperation = validateRecipeRequestIntent(recipe, 'search', {
+      url: 'https://api.example.com/titles?page=1&limit=20&sort=latest',
+      method: 'GET',
+      timeoutMs: 1_000,
+    });
+    expect(denialGrant(undeclaredOperation)).toBe('path');
+    const missingLanguage = intent('https://api.example.com/titles?page=1&limit=20&sort=latest');
+    expect(denialGrant(missingLanguage)).toBe('language');
+  });
+
+  it('validates browse RPC operations and search-shaped results', () => {
+    const fields = {
+      jobId: 'job-browse',
+      instanceGeneration: 1,
+      providerId: 'browse-fixture',
+      recipeDigest: 'a'.repeat(64),
+      operation: 'browseLatest' as const,
+    };
+    expect(
+      parseRecipeRpcMessage(
+        createRecipeRpcJobMessage('result', fields, {
+          outcome: {
+            ok: true,
+            value: { items: [{ providerMangaId: 'm1', title: 'One' }], hasMore: true },
+          },
+        }),
+      ).ok,
+    ).toBe(true);
+    expect(
+      parseRecipeRpcMessage(
+        createRecipeRpcJobMessage('result', fields, {
+          outcome: { ok: true, value: { items: 'nope' } },
+        }),
+      ).ok,
+    ).toBe(false);
+  });
+});

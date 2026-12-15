@@ -64,6 +64,50 @@ test("unknown provider, version, operation and digest fail closed typed with zer
   }
 });
 
+test("a typed browseLatest operation selects its reviewed plan without lowercasing", async () => {
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "browse-alpha",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: {
+        schemaVersion: 2,
+        id: "browse-alpha",
+        version: "1.0.0",
+        domains: ["api.mangadex.org"],
+        operations: {
+          browseLatest: {
+            response: "json",
+            contentTypes: ["application/json"],
+            request: {
+              method: "GET",
+              url: "https://api.mangadex.org/titles?page={page}",
+            },
+            language: { mode: "one", queryParam: "lang" },
+          },
+        },
+      },
+    },
+  ]);
+  const harness = await createHarness({ policy });
+  const response = await harness.gateway.handle(
+    targetRequest(
+      "https://api.mangadex.org/titles?page=1&lang=en",
+      harness.token,
+      {},
+      {
+        providerId: "browse-alpha",
+        version: "1.0.0",
+        operation: "browseLatest",
+        digest: policy.entries[0].digest,
+      },
+    ),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
+});
+
 test("a digested tuple works only for the exact reviewed provider/version/document", async () => {
   const policy = await createPolicyArtifact([
     {

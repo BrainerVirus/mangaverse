@@ -44,12 +44,12 @@ function typedInvalidPath(recipe: unknown): string {
 }
 
 /**
- * S9 deferred grammar stage (proposal §A.5 T2). The mapping-layer core landed
- * in this slice: `firstWhere`/`sortBy`, `path-segment`/`split`/`base64`/
- * `base64-decode` transforms and the bounded extended CSS subset (`:not`,
- * `:nth-child`, `+`/`~`, `:contains`, `:has`). The rest of the original deferral
- * stays explicitly rejected typed: declared browse latest/popular sections and
- * multi-step request plans (see README "Limitations" for the design note).
+ * S9 deferred grammar stage (proposal §A.5 T2). `firstWhere`/`sortBy`,
+ * `path-segment`/`split`/`base64`/`base64-decode` transforms, the bounded
+ * extended CSS subset (`:not`, `:nth-child`, `+`/`~`, `:contains`, `:has`)
+ * and explicit browse latest/popular operations with declared sections have
+ * landed. Multi-step request plans remain explicitly rejected typed (see the
+ * README design notes).
  */
 describe('S9 grammar v2: implemented constructs validate and remaining deferrals reject typed', () => {
   it('accepts firstWhere and sortBy relationship predicates in v2 documents', () => {
@@ -131,14 +131,59 @@ describe('S9 grammar v2: implemented constructs validate and remaining deferrals
     expect(typedInvalidPath(v1Selector)).toContain('operations.search.map.title.selector');
   });
 
-  it('still rejects declared browse latest/popular sections instead of ignoring them', () => {
+  it('accepts declared browse latest/popular operations and sections that reference them', () => {
     const browse = baseRecipe();
-    (browse['operations'] as JsonObject)['browseLatest'] = structuredClone(searchOf(browse));
-    expect(typedInvalidPath(browse)).toContain('browseLatest');
+    const operations = browse['operations'] as JsonObject;
+    operations['browseLatest'] = structuredClone(searchOf(browse));
+    operations['browsePopular'] = structuredClone(searchOf(browse));
+    browse['capabilities'] = ['search', 'browseLatest', 'browsePopular'];
+    browse['sections'] = {
+      latest: { operation: 'browseLatest' },
+      popular: { operation: 'browsePopular' },
+    };
+    expect(validateRecipeDocument(browse).ok).toBe(true);
+  });
 
-    const sections = baseRecipe();
-    sections['sections'] = { latest: { operation: 'search' }, popular: { operation: 'search' } };
-    expect(typedInvalidPath(sections)).toBe('sections');
+  it('still rejects malformed browse declarations typed instead of ignoring or downgrading them', () => {
+    const v1 = baseRecipe();
+    v1['schemaVersion'] = 1;
+    (v1['operations'] as JsonObject)['browseLatest'] = structuredClone(searchOf(v1));
+    expect(typedInvalidPath(v1)).toContain('browseLatest');
+
+    const undeclaredCapability = baseRecipe();
+    (undeclaredCapability['operations'] as JsonObject)['browseLatest'] = structuredClone(
+      searchOf(undeclaredCapability),
+    );
+    expect(typedInvalidPath(undeclaredCapability)).toBe('operations.browseLatest');
+
+    const genericSearchSection = baseRecipe();
+    genericSearchSection['sections'] = {
+      latest: { operation: 'search' },
+      popular: { operation: 'search' },
+    };
+    expect(typedInvalidPath(genericSearchSection)).toBe('sections.latest.operation');
+
+    const mismatch = baseRecipe();
+    const mismatchOperations = mismatch['operations'] as JsonObject;
+    mismatchOperations['browseLatest'] = structuredClone(searchOf(mismatch));
+    mismatchOperations['browsePopular'] = structuredClone(searchOf(mismatch));
+    mismatch['capabilities'] = ['search', 'browseLatest', 'browsePopular'];
+    mismatch['sections'] = { popular: { operation: 'browseLatest' } };
+    expect(typedInvalidPath(mismatch)).toBe('sections.popular.operation');
+
+    const nonGet = baseRecipe();
+    const nonGetOp = structuredClone(searchOf(nonGet));
+    (nonGetOp['request'] as JsonObject)['method'] = 'HEAD';
+    (nonGet['operations'] as JsonObject)['browseLatest'] = nonGetOp;
+    nonGet['capabilities'] = ['search', 'browseLatest'];
+    expect(typedInvalidPath(nonGet)).toBe('operations.browseLatest.request.method');
+
+    const fullFeed = baseRecipe();
+    const fullFeedOp = structuredClone(searchOf(fullFeed));
+    fullFeedOp['language'] = { mode: 'full-feed' };
+    (fullFeed['operations'] as JsonObject)['browseLatest'] = fullFeedOp;
+    fullFeed['capabilities'] = ['search', 'browseLatest'];
+    expect(typedInvalidPath(fullFeed)).toBe('operations.browseLatest.language');
   });
 
   it('still rejects multi-step request plans instead of silently running the first step', () => {

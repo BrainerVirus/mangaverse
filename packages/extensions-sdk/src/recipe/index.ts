@@ -1,7 +1,9 @@
 export {
+  isRecipeSearchShapedOperation,
   RECIPE_ALLOWED_HEADERS,
   RECIPE_BODY_CONTENT_TYPES,
   RECIPE_BODY_KINDS,
+  RECIPE_BROWSE_OPERATIONS,
   RECIPE_CHAPTER_FEED_REASONS,
   RECIPE_CONTEXT_HEADERS,
   RECIPE_DEFAULT_TIMEOUT_MS,
@@ -18,6 +20,7 @@ export {
   RECIPE_RPC_VERSION,
   RECIPE_SCHEMA_VERSION,
   RECIPE_SCHEMA_VERSION_V1,
+  RECIPE_SECTIONS,
   RECIPE_SUPPORTED_SCHEMA_VERSIONS,
   RECIPE_TRANSFORM_STRING_NAMES_V2,
   RECIPE_TRANSFORMS,
@@ -26,6 +29,7 @@ export {
 export type {
   RecipeAllowedHeader,
   RecipeBodyKind,
+  RecipeBrowseOperationName,
   RecipeChapterFeedReason,
   RecipeContextHeader,
   RecipeLanguageMode,
@@ -34,6 +38,7 @@ export type {
   RecipeRequestContentType,
   RecipeRequestMethod,
   RecipeResponseFormat,
+  RecipeSectionName,
   RecipeTransformName,
   RecipeTransformNameV1,
   RecipeTransformStringNameV2,
@@ -59,6 +64,7 @@ export type {
   RecipeRequestBodyV2,
   RecipeRequestState,
   RecipeRequestV2,
+  RecipeSections,
   RecipeTransformV2,
   RecipeV1,
   RecipeV2,
@@ -113,6 +119,7 @@ export type {
   RecipeWorkerRuntimeOptions,
 } from './worker-runtime.js';
 export type {
+  RecipeBrowseParams,
   RecipeChaptersParams,
   RecipeDetailParams,
   RecipeEngineDeps,
