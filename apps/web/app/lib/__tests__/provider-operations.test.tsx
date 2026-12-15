@@ -248,7 +248,9 @@ describe('useProviderHealth', () => {
   });
 
   it('Given a held provider (S15), When network checks are requested, Then no runtime is built and no probe is attached', async () => {
-    const createProvider = vi.fn<() => unknown>(() => ({ search: vi.fn() }));
+    const createProvider = vi.fn<() => unknown>(() => ({
+      search: vi.fn<() => Promise<unknown>>(),
+    }));
     mocks.getBinding.mockReturnValue({ createProvider });
     mocks.getRefusal.mockReturnValue({ code: 'extensions.install.held' });
     const { wrapper } = setup();

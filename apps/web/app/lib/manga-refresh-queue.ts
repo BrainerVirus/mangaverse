@@ -213,10 +213,10 @@ async function refreshMangaDetailFromProvider(
     { getBindingForMangaId, getRefusalForMangaId },
     { fetchProviderMangaDetail },
   ] = await Promise.all([
-      import('@/features/library'),
-      import('./provider-registry.js'),
-      import('../queries/provider-query-options.js'),
-    ]);
+    import('@/features/library'),
+    import('./provider-registry.js'),
+    import('../queries/provider-query-options.js'),
+  ]);
 
   const local = await fetchMangaDetail(db, mangaId);
   const binding = getBindingForMangaId(mangaId);
