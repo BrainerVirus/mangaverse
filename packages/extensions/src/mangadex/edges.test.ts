@@ -225,6 +225,7 @@ describe('MangaDex provider selection and pagination edges', () => {
     await searchWith({ settings: { contentSelection: { kind: 'all' } } });
     expect(new URL(seen.at(-1)!).searchParams.getAll('availableTranslatedLanguage[]')).toEqual([]);
     await searchWith({ settings: { contentSelection: { kind: 'inherit' } } });
+    expect(new URL(seen.at(-1)!).searchParams.getAll('availableTranslatedLanguage[]')).toEqual([]);
   });
 
   it('computes hasMore with and without a source total and forwards context options', async () => {
@@ -263,6 +264,8 @@ describe('MangaDex provider selection and pagination edges', () => {
     await provider.browsePopular!({ ...ctx, maxGateWaitMs: 10 }, { page: 2, limit: 5 });
     expect(urls.at(-1)).toContain('offset=5');
     await provider.browsePopular!(ctx, {});
+    expect(urls.at(-1)).toContain('order%5BfollowedCount%5D=desc');
+    expect(urls.at(-1)).toContain('offset=0');
   });
 
   it('maps details and pages through the public contract with context settings', async () => {

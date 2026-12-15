@@ -13,6 +13,25 @@ export interface SignedTestKey {
   readonly keyRecord: PublisherKeyRecord;
 }
 
+const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** Web-safe base64url encoder; avoids requiring Node's Buffer types in test fixtures. */
+function toBase64Url(bytes: Uint8Array): string {
+  let out = '';
+  for (let index = 0; index < bytes.length; index += 3) {
+    const b0 = bytes[index] ?? 0;
+    const b1 = bytes[index + 1];
+    const b2 = bytes[index + 2];
+    out += BASE64URL_ALPHABET.charAt(b0 >> 2);
+    out += BASE64URL_ALPHABET.charAt(((b0 & 0x03) << 4) | ((b1 ?? 0) >> 4));
+    if (b1 === undefined) break;
+    out += BASE64URL_ALPHABET.charAt(((b1 & 0x0f) << 2) | ((b2 ?? 0) >> 6));
+    if (b2 === undefined) break;
+    out += BASE64URL_ALPHABET.charAt(b2 & 0x3f);
+  }
+  return out;
+}
+
 export async function createSignedTestKey(
   keyId = 'edge-key-2026',
   publisherId = 'edge-publisher',
@@ -27,7 +46,7 @@ export async function createSignedTestKey(
       keyId,
       publisherId,
       algorithm: 'Ed25519',
-      publicKey: Buffer.from(raw).toString('base64url'),
+      publicKey: toBase64Url(raw),
       status: 'active',
     },
   };
@@ -84,7 +103,7 @@ export async function buildSignedDescriptor(
   );
   return {
     ...payload,
-    signature: Buffer.from(new Uint8Array(signature)).toString('base64url'),
+    signature: toBase64Url(new Uint8Array(signature)),
   } as SignedRecipeDescriptor;
 }
 

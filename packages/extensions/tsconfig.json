@@ -17,6 +17,7 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/**/*.spec.ts",
-    "src/__tests__"
+    "src/__tests__",
+    "src/core/__tests__"
   ]
 }
