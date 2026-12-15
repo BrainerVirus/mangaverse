@@ -309,7 +309,7 @@ describe('persistSession edges', () => {
 
   it('forgets the active slot and revokes the token on forgetSession', async () => {
     const { db } = await createSqlJsHarness();
-    const revoke = vi.fn(async () => {});
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
     const { store, cleared } = storeFor('desktop', { revoke });
     await initializeAuth(db, store);
     writeAuthSession(db, SESSION, 1);

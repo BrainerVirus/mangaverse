@@ -1604,7 +1604,7 @@ describe('identity merge edge behavior', () => {
   it('refuses merge of itself, a missing identity and a mapping-less source', async () => {
     const harness = await createSqlJsHarness();
     const { raw, db } = harness;
-    const { target, source } = await bothIdentities(harness);
+    const { target } = await bothIdentities(harness);
     expect(await mergeMangaIdentities(db, { targetId: target, sourceId: target })).toMatchObject({
       ok: false,
       error: { code: 'db.identity.merge_same_identity' },
@@ -1623,7 +1623,6 @@ describe('identity merge edge behavior', () => {
       ok: false,
       error: { code: 'db.identity.merge_source_has_no_mappings' },
     });
-    void source;
   });
 
   it('resolves colliding read states by completed, readPercent and lastPageIndex ties', async () => {

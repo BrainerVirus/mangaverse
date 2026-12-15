@@ -1051,18 +1051,32 @@ describe('sync engine push and pull edge paths', () => {
         };
       },
     });
-    await createSyncEngine({
+    const first = await createSyncEngine({
       db: harness.db,
       transport,
       session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
     }).syncNow();
+    expect(first.stopped).toBeUndefined();
+    expect(first.rejected).toEqual([]);
+    expect(first.pushed).toBeGreaterThan(0);
+    expect(harness.raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0]).toBe(0);
+    expect(
+      harness.raw.exec(
+        "SELECT COUNT(*) FROM sync_acked WHERE collection = 'categories' AND record_key = 'cat-changed'",
+      )[0]?.values[0]?.[0],
+    ).toBe(1);
+    expect(
+      harness.raw.exec(
+        "SELECT COUNT(*) FROM sync_acked WHERE collection = 'categories' AND record_key = 'cat-vanish'",
+      )[0]?.values[0]?.[0],
+    ).toBe(0);
 
     // Second scenario: stale rejection of rows that vanish/change during push.
     const harness2 = await createSqlJsHarness();
     device(harness2, 'dev-a');
     rawOutbox(harness2, { id: 'stale-vanish', collection: 'categories', recordKey: 'cat-sv' });
     rawOutbox(harness2, { id: 'stale-changed', collection: 'categories', recordKey: 'cat-sc' });
-    await createSyncEngine({
+    const second = await createSyncEngine({
       db: harness2.db,
       transport: stubTransport({
         push: async ({ records }) => {
@@ -1094,6 +1108,11 @@ describe('sync engine push and pull edge paths', () => {
       }),
       session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
     }).syncNow();
+    expect(second.stopped).toBeUndefined();
+    expect(second.pushed).toBe(0);
+    expect(second.rejected).toEqual([{ reason: 'other' }, { reason: 'other' }]);
+    expect(harness2.raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0]).toBe(0);
+    expect(harness2.raw.exec('SELECT COUNT(*) FROM sync_acked')[0]?.values[0]?.[0]).toBe(0);
   });
 
   it('accepts a newer remote generation when the local state lags the expected one', async () => {

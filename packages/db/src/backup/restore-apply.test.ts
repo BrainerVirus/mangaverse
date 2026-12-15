@@ -352,11 +352,40 @@ describe('backup restore apply optional fields', () => {
   });
 
   it('validates input and reports blocked preview issues without touching data', async () => {
-    const { db } = await createSqlJsHarness();
+    const { db, raw } = await createSqlJsHarness();
+    raw.run(`
+      INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+      VALUES ('keep-manga', 'Keep me', 'ongoing', 'safe', 0, '');
+      INSERT INTO categories (id, name, pinned) VALUES ('keep-cat', 'Keep', 0);
+      INSERT INTO library_entries (id, manga_id, favorite, status, unread_count)
+      VALUES ('keep-entry', 'keep-manga', 0, 'reading', 0);
+      INSERT INTO reader_preferences (id, settings_json, updated_at)
+      VALUES ('global', '{"fitMode":"height"}', '2026-01-01T00:00:00.000Z');
+      INSERT INTO app_settings (key, value_json, updated_at)
+      VALUES ('global', '{"explicitContent":true}', '2026-01-01T00:00:00.000Z');
+    `);
+    const snapshot = (): unknown[][][] =>
+      [
+        'SELECT id, canonical_title FROM manga_identities ORDER BY id',
+        'SELECT id, name FROM categories ORDER BY id',
+        'SELECT id, manga_id, status FROM library_entries ORDER BY id',
+        'SELECT id, settings_json, updated_at FROM reader_preferences ORDER BY id',
+        'SELECT key, value_json, updated_at FROM app_settings ORDER BY key',
+      ].map((sql) => raw.exec(sql)[0]?.values ?? []);
+    const before = snapshot();
+    expect(before[0]).toEqual([['keep-manga', 'Keep me']]);
+    expect(before[1]).toEqual([['keep-cat', 'Keep']]);
+    expect(before[2]).toEqual([['keep-entry', 'keep-manga', 'reading']]);
+    expect(before[3]?.[0]?.[0]).toBe('global');
+    expect(before[4]?.[0]?.[0]).toBe('global');
+
     expect(await applyBackupRestore(db, { schemaVersion: 99 })).toMatchObject({
       ok: false,
       error: { code: 'backup.invalid' },
     });
+    expect(snapshot()).toEqual(before);
+
     const source = await createSqlJsHarness();
     seedRichSource(source.raw);
     const doc = await exportBackupDocumentV1(source.db, METADATA);
@@ -368,6 +397,7 @@ describe('backup restore apply optional fields', () => {
       ok: false,
       error: { code: 'backup.restore.blocked' },
     });
+    expect(snapshot()).toEqual(before);
   });
 
   it('keeps existing local app settings and provider settings when restoring absent or partial sections', async () => {
@@ -405,6 +435,17 @@ describe('backup restore apply reader settings round-trip', () => {
     const doc = await exportBackupDocumentV1(source.db, METADATA);
     expect(doc.readerSettings).toEqual(getDefaultReaderSettings());
     const target = await createSqlJsHarness();
+    target.raw.run(
+      "INSERT INTO reader_preferences (id, settings_json, updated_at) VALUES ('global', ?, '2026-01-01T00:00:00.000Z')",
+      [JSON.stringify({ ...getDefaultReaderSettings(), fitMode: 'height' })],
+    );
+
     expect((await applyBackupRestore(target.db, doc)).ok).toBe(true);
+
+    const stored = target.raw.exec(
+      "SELECT settings_json, updated_at FROM reader_preferences WHERE id = 'global'",
+    )[0]?.values[0];
+    expect(JSON.parse(String(stored?.[0]))).toEqual(getDefaultReaderSettings());
+    expect(stored?.[1]).not.toBe('2026-01-01T00:00:00.000Z');
   });
 });

@@ -378,7 +378,7 @@ describe('beginSyncSignIn', () => {
   it('retires a previous pending preview through revoke when it has no slot', async () => {
     const service = fakeService();
     const { db } = await createSqlJsHarness();
-    const revoke = vi.fn(async () => {});
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
     const { store: authStore } = store('desktop', { revoke });
     await initializeAuth(db, authStore);
 
@@ -391,9 +391,11 @@ describe('beginSyncSignIn', () => {
   it('retires a slot-bound preview through cancelPreview', async () => {
     const service = fakeService();
     const { db } = await createSqlJsHarness();
-    const cancelPreview = vi.fn(async () => {});
-    const revoke = vi.fn(async () => {});
-    const verify = vi.fn(async (): Promise<{ ok: true; value: SignedInAuth }> => ({
+    const cancelPreview = vi.fn<(slot: string) => Promise<void>>(async () => {});
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
+    const verify = vi.fn<
+      (input: { email: string; code: string }) => Promise<{ ok: true; value: SignedInAuth }>
+    >(async () => ({
       ok: true,
       value: { session: { ...SESSION, slot: 'slot-1' }, generation: 0 },
     }));
@@ -411,7 +413,7 @@ describe('beginSyncSignIn', () => {
   it('reports a session change that happened while retiring the previous preview', async () => {
     const service = fakeService();
     const { db } = await createSqlJsHarness();
-    const revoke = vi.fn(async () => {
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {
       await signOutSync(db);
     });
     const { store: authStore } = store('desktop', { revoke });
@@ -427,7 +429,7 @@ describe('beginSyncSignIn', () => {
   it('retires a preview signed in while the attempt was superseded', async () => {
     const service = fakeService();
     const { db } = await createSqlJsHarness();
-    const revoke = vi.fn(async () => {});
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
     const { store: authStore } = store('desktop', { revoke });
     await initializeAuth(db, authStore);
     service.state.override = async (request) => {
@@ -447,7 +449,7 @@ describe('beginSyncSignIn', () => {
     const service = fakeService();
     service.state.verifyStatus = 401;
     const { db } = await createSqlJsHarness();
-    const revoke = vi.fn(async () => {});
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
     const { store: authStore } = store('desktop', { revoke });
     await initializeAuth(db, authStore);
     service.state.override = async (request) => {
@@ -822,19 +824,20 @@ describe('deleteSyncData', () => {
   });
 
   it.each([
-    [401, 'session-expired'],
-    [503, 'unavailable'],
-  ] as const)('fails a %i refresh with the auth error', async (status, expected) => {
-    const service = fakeService();
-    service.state.refreshStatus = status;
-    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
-    const outcome = await deleteSyncData(db, service.config, NOW);
-    expect(outcome.kind).toBe('error');
-    if (status === 401) expect(readAuthSession(db)).toBeUndefined();
-    expect(JSON.stringify(outcome)).toContain(
-      expected === 'session-expired' ? 'expired' : 'refresh the session',
-    );
-  });
+    [401, 'Your sync session expired. Sign in again.', false],
+    [503, 'Could not refresh the session (HTTP 503).', true],
+  ] as const)(
+    'fails a %i refresh with a typed error and session retention %s',
+    async (status, message, sessionRetained) => {
+      const service = fakeService();
+      service.state.refreshStatus = status;
+      const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+      const outcome = await deleteSyncData(db, service.config, NOW);
+      expect(outcome).toEqual({ kind: 'error', message });
+      expect(readAuthSession(db) !== undefined).toBe(sessionRetained);
+      expect(getSyncSession(db) !== undefined).toBe(sessionRetained);
+    },
+  );
 
   it('maps a remote failure to an error result', async () => {
     const service = fakeService();
@@ -906,7 +909,7 @@ describe('signOutSync and removeLocalSyncData', () => {
   it('retires the pending preview on a scoped sign-out without forgetting the session', async () => {
     const service = fakeService();
     const { db } = await createSqlJsHarness();
-    const revoke = vi.fn(async () => {});
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
     const { store: authStore } = store('desktop', { revoke });
     await initializeAuth(db, authStore);
     const started = await beginSyncSignIn(db, service.config, {
