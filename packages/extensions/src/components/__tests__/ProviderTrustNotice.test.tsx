@@ -98,7 +98,7 @@ function renderNotice(trust: ProviderTrustSummary) {
 describe('ProviderTrustNotice', () => {
   it('offers reinstall, keep and hold for an undecided unverified provider', async () => {
     const user = userEvent.setup({ delay: null });
-    const { onReinstall, onDecline, onHold } = renderNotice(UNSIGNED);
+    const { onReinstall, onDecline } = renderNotice(UNSIGNED);
     const notice = screen.getByTestId('provider-trust-notice');
     expect(within(notice).getByText('Unverified provider')).toBeInTheDocument();
     expect(within(notice).getByText(/without a publisher signature/)).toBeInTheDocument();

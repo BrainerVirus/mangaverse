@@ -51,7 +51,7 @@ export type InstallTrustClass =
   | 'unsigned'
   | 'revoked';
 
-export type InstallRevocationReason = 'digest' | 'key';
+type InstallRevocationReason = 'digest' | 'key';
 
 const timestampSchema = z.iso.datetime();
 const digestSchema = z.string().min(1).max(128);
@@ -78,8 +78,8 @@ const lifecycleStateSchema = z.strictObject({
   provenance: z.record(identifierSchema, provenanceSchema),
 });
 
-export type InstallDecision = z.output<typeof decisionSchema>;
-export type InstallProvenance = z.output<typeof provenanceSchema>;
+type InstallDecision = z.output<typeof decisionSchema>;
+type InstallProvenance = z.output<typeof provenanceSchema>;
 export type InstallLifecycleState = z.output<typeof lifecycleStateSchema>;
 
 export interface InstallLifecycle {
@@ -115,7 +115,7 @@ function lifecycleError(
   return createAppError({ code, message, ...(details !== undefined ? { details } : {}) });
 }
 
-export function isBundledCodeInstall(entry: ExtensionInstallMetadata): boolean {
+function isBundledCodeInstall(entry: ExtensionInstallMetadata): boolean {
   return entry.manifest.recipe === undefined && BUNDLED_CODE_PROVIDER_IDS.has(String(entry.id));
 }
 
@@ -254,7 +254,7 @@ export function classifyInstall(
   };
 }
 
-export function loadInstallLifecycleState(
+function loadInstallLifecycleState(
   db: AppDrizzleDb,
 ): Promise<AppResult<InstallLifecycleState>> {
   return getAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY).then(

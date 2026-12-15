@@ -32,10 +32,12 @@ export async function loadDownloadChapter(
 ): Promise<DownloadChapterSource | undefined> {
   // The provider page graph loads when a download actually starts, not with the
   // shell's downloads provider.
-  const { ensureProviderChapterPages } = await import('../../queries/provider-query-options.js');
   // Job-start check (S15): a held or revoked provider starts no new download,
   // even when the page list is already stored; reading stored pages is unaffected.
-  const queued = await readDownloadChapter(db, chapterId);
+  const [{ ensureProviderChapterPages }, queued] = await Promise.all([
+    import('../../queries/provider-query-options.js'),
+    readDownloadChapter(db, chapterId),
+  ]);
   if (queued !== undefined) {
     const refusal = await currentProviderRefusal(db, queued.providerId);
     if (refusal !== null) throw refusal;
