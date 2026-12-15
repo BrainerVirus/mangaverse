@@ -26,6 +26,7 @@ import { networkErrorToAppError, toIpcAppResult } from './platform-ipc.js';
 import { probeNetworkTarget } from './network-probe.js';
 import {
   createMemoryProviderSessionStore,
+  setCookieHeaderOverLimit,
   type ProviderSessionStore,
 } from './provider-session-store.js';
 import { NOOP_PROVIDER_PARTITIONS, type ProviderPartitionManager } from './provider-partitions.js';
@@ -40,6 +41,14 @@ export const PROVIDER_NETWORK_CHANNELS = [
   PLATFORM_IPC.PROVIDER_NETWORK_STORE_USER_INITIATED,
   PLATFORM_IPC.NETWORK_PROBE,
 ] as const;
+
+/**
+ * Most Set-Cookie headers one request chain (followed redirect hops plus the
+ * final response) may offer before the chain is refused typed. Together with
+ * the per-cookie size bounds and the slot's stored-cookie cap this keeps a
+ * redirect loop from growing the jar or work without bound.
+ */
+const MAX_COOKIES_PER_CHAIN = 16;
 
 /** Response headers a provider client may see; everything else stays in main. */
 const PROVIDER_RESPONSE_HEADERS = new Set([
@@ -225,16 +234,9 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
       const headers: Record<string, string> = { ...authorized.value.headers };
       const state = authorized.value.state;
       if (state !== undefined) {
-        if (state.cookies !== undefined) {
-          const jar = await sessions.cookiesFor(partition, authorized.value.url);
-          if (jar !== undefined) headers['cookie'] = jar;
-        }
         if (state.token !== undefined && state.token.header === 'cookie') {
           const token = await sessions.getToken(partition, state.token.slot);
-          if (token !== undefined) {
-            headers['cookie'] =
-              headers['cookie'] !== undefined ? `${headers['cookie']}; ${token}` : token;
-          }
+          if (token !== undefined) headers['cookie'] = token;
         }
         if (state.token !== undefined && state.token.header === 'authorization') {
           const token = await sessions.getToken(partition, state.token.slot);
@@ -243,6 +245,33 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
           }
         }
       }
+      let capturedCookieHeaders = 0;
+      const cookieJar =
+        state?.cookies === undefined
+          ? undefined
+          : {
+              cookiesFor: (url: URL) => sessions.cookiesFor(partition, url),
+              storeSetCookie: async (
+                url: URL,
+                setCookie: string | readonly string[] | undefined,
+              ): Promise<void> => {
+                if (setCookie === undefined) return;
+                const list = typeof setCookie === 'string' ? [setCookie] : [...setCookie];
+                if (list.length === 0) return;
+                if (
+                  capturedCookieHeaders + list.length > MAX_COOKIES_PER_CHAIN ||
+                  list.some(setCookieHeaderOverLimit)
+                ) {
+                  throw new NetworkFetchError(
+                    'network.cookie-limit',
+                    'Provider response exceeded the cookie capture limit.',
+                    { url: url.toString() },
+                  );
+                }
+                capturedCookieHeaders += list.length;
+                await sessions.storeSetCookie(partition, url, list);
+              },
+            };
       const response = await fetchNetworkResponse(
         authorized.value.url.toString(),
         async (url) => deps.allowlist.allowsUrl(entry.providerId, url),
@@ -252,15 +281,9 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
           method: authorized.value.method,
           headers,
           ...(authorized.value.body !== undefined ? { body: authorized.value.body } : {}),
+          ...(cookieJar !== undefined ? { cookieJar } : {}),
         },
       );
-      if (state?.cookies !== undefined) {
-        await sessions.storeSetCookie(
-          partition,
-          new URL(response.finalUrl),
-          response.headers['set-cookie'],
-        );
-      }
       return response;
     }).then(
       (response): AppResult<unknown> => {

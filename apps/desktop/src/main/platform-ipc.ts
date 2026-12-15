@@ -84,6 +84,7 @@ const NON_RETRYABLE_NETWORK: ReadonlySet<string> = new Set([
   'network.blocked-url',
   'network.blocked-address',
   'network.redirect-limit',
+  'network.cookie-limit',
   'network.body-too-large',
 ]);
 

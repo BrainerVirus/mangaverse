@@ -14,6 +14,7 @@ import {
   type RequestHop,
 } from './main-process-fetch.js';
 import { createHostAddressResolver } from './dns-resolver.js';
+import { createMemoryProviderSessionStore } from './provider-session-store.js';
 
 const initialUrl = 'https://example.com/page.png';
 
@@ -564,11 +565,67 @@ describe('nodeRequestHop', () => {
       deadline: Date.now() + 5_000,
     });
 
-    expect(reply).toEqual({
+    expect(reply).toMatchObject({
       kind: 'redirect',
       location: 'https://cdn.example/page.png',
       status: 302,
+      headers: { location: 'https://cdn.example/page.png' },
     });
+  });
+
+  it('captures loopback redirect Set-Cookie headers per hop and sends matching cookies on the next hop', async () => {
+    let now = 1_000;
+    const store = createMemoryProviderSessionStore(() => now);
+    const jar = {
+      cookiesFor: (url: URL) => store.cookiesFor('loopback', url),
+      storeSetCookie: (url: URL, setCookie: string | readonly string[] | undefined) =>
+        store.storeSetCookie('loopback', url, setCookie),
+    };
+    let nextCookie: string | undefined;
+    const { port } = await serve((request, response) => {
+      if (request.url === '/start') {
+        response.writeHead(302, {
+          location: '/next',
+          'set-cookie': [
+            'hop=one; Path=/; Max-Age=3600',
+            'secureonly=no; Path=/; Secure; Max-Age=3600',
+          ],
+        });
+        response.end();
+        return;
+      }
+      if (request.url === '/next') {
+        nextCookie = request.headers.cookie;
+        response.writeHead(200, {
+          'content-type': 'application/json',
+          'set-cookie': 'final=two; Path=/; Max-Age=3600',
+        });
+        response.end('{}');
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    const base = `http://example.com:${port}`;
+
+    const result = await fetchNetworkResponse(
+      `${base}/start`,
+      allowAll,
+      {
+        resolveHostAddresses: publicDns,
+        requestHop: (hop) => nodeRequestHop({ ...hop, address: '127.0.0.1', family: 4 }),
+      },
+      undefined,
+      { cookieJar: jar },
+    );
+
+    expect(result.status).toBe(200);
+    expect(nextCookie).toBe('hop=one');
+    await expect(store.cookiesFor('loopback', new URL(`${base}/next`))).resolves.toBe(
+      'hop=one; final=two',
+    );
+    now += 3_600_001;
+    await expect(store.cookiesFor('loopback', new URL(`${base}/next`))).resolves.toBeUndefined();
   });
 
   it('Given readBody false, Then it returns the status and drops the body', async () => {

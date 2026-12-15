@@ -57,6 +57,10 @@ interface PartitionState {
 }
 
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const MAX_SET_COOKIE_HEADER_LENGTH = 8192;
+const MAX_COOKIE_NAME_LENGTH = 128;
+const MAX_COOKIE_VALUE_LENGTH = 4096;
+const MAX_COOKIES_PER_PARTITION = 64;
 const WEAK_LINUX_BACKENDS = new Set(['basic_text', 'unknown', '']);
 
 function hashKey(value: string): string {
@@ -86,16 +90,32 @@ function pathMatches(cookiePath: string, requestPath: string): boolean {
 }
 
 function validCookieName(name: string): boolean {
-  return name.length > 0 && name.length <= 128 && COOKIE_NAME.test(name);
+  return name.length > 0 && name.length <= MAX_COOKIE_NAME_LENGTH && COOKIE_NAME.test(name);
 }
 
 function validCookieValue(value: string): boolean {
-  if (value.length > 4096) return false;
+  if (value.length > MAX_COOKIE_VALUE_LENGTH) return false;
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (code < 0x20 || code === 0x7f || code === 0x3b /* ; */) return false;
   }
   return true;
+}
+
+/**
+ * Whether a Set-Cookie header exceeds the cookie slot's per-cookie size bounds.
+ * The store itself ignores malformed/oversized headers it is handed directly,
+ * while a redirect chain treats an over-limit header as a typed refusal so a
+ * hostile hop cannot keep feeding cookies past the declared capture budget.
+ */
+export function setCookieHeaderOverLimit(header: string): boolean {
+  if (header.length > MAX_SET_COOKIE_HEADER_LENGTH) return true;
+  const first = header.split(';', 1)[0] ?? '';
+  const equals = first.indexOf('=');
+  if (equals <= 0) return false;
+  const name = first.slice(0, equals).trim();
+  const value = first.slice(equals + 1).trim();
+  return name.length > MAX_COOKIE_NAME_LENGTH || value.length > MAX_COOKIE_VALUE_LENGTH;
 }
 
 interface ParsedCookie {
@@ -110,7 +130,7 @@ interface ParsedCookie {
 }
 
 function parseSetCookie(header: string, requestUrl: URL, now: number): ParsedCookie | undefined {
-  if (header.length > 8192 || headerHasControl(header)) return undefined;
+  if (header.length > MAX_SET_COOKIE_HEADER_LENGTH || headerHasControl(header)) return undefined;
   const parts = header.split(';');
   const first = parts[0] ?? '';
   const equals = first.indexOf('=');
@@ -386,7 +406,7 @@ export function createProviderSessionStore(
           if (index >= 0) {
             state.cookies[index] = cookie;
           } else {
-            if (state.cookies.length >= 64) state.cookies.shift();
+            if (state.cookies.length >= MAX_COOKIES_PER_PARTITION) state.cookies.shift();
             state.cookies.push(cookie);
           }
           changed = true;

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PLATFORM_IPC, providerTransportPolicySchema } from '@app/platform';
 import type { ProviderNetworkRegistration, ProviderTransportPolicy } from '@app/platform';
-import type { RequestHop } from './main-process-fetch.js';
+import type { HopReply, HopRequest, RequestHop } from './main-process-fetch.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
 import { registerProviderNetworkIpc } from './provider-network-ipc.js';
 import { authorizeProviderRequest } from './provider-transport-policy.js';
@@ -110,7 +110,9 @@ function register(
     isTrustedFrame: (() => true) as never,
     networkTransport: {
       resolveHostAddresses: async (hostname) =>
-        hostname === 'api.example.com' || hostname === 'api.alpha.example'
+        hostname === 'api.alpha.example' ||
+        hostname === 'example.com' ||
+        hostname.endsWith('.example.com')
           ? ['93.184.216.34']
           : ['127.0.0.1'],
       requestHop,
@@ -761,5 +763,397 @@ describe('desktop GraphQL transport probes', () => {
       { userAgent: 'MangaVerse/test' },
     );
     expect(extraBody.ok).toBe(false);
+  });
+});
+
+describe('desktop redirect cookie chains', () => {
+  const API_START = 'https://api.example.com/start';
+  const PARTITION = 'persist:mv-provider-alpha-aaaaaaaaaaaaaaaaaaaaaaaa';
+  const CHAIN_DOMAINS = ['api.example.com', 'cdn.example.com', 'other.example.com'];
+
+  function cookiePolicy(): ProviderTransportPolicy {
+    return {
+      sourceUrl: 'https://example.com/reader',
+      operations: {
+        search: {
+          method: 'GET',
+          url: API_START,
+          headers: { accept: 'application/json' },
+          state: { cookies: 'isolated' },
+        },
+        detail: {
+          method: 'GET',
+          url: API_START,
+          headers: { accept: 'application/json' },
+        },
+      },
+    };
+  }
+
+  function redirectHop(location: string, setCookie?: string | string[]): HopReply {
+    return {
+      kind: 'redirect',
+      location,
+      status: 302,
+      ...(setCookie !== undefined ? { headers: { 'set-cookie': setCookie } } : {}),
+    };
+  }
+
+  function finalHop(request: HopRequest, setCookie?: string | string[]): HopReply {
+    return {
+      kind: 'response',
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+        ...(setCookie !== undefined ? { 'set-cookie': setCookie } : {}),
+      },
+      body: Buffer.from('{}'),
+      finalUrl: request.url.toString(),
+    };
+  }
+
+  function cookieNames(header: string | undefined): string[] {
+    if (header === undefined) return [];
+    return header
+      .split('; ')
+      .map((pair) => pair.slice(0, pair.indexOf('=')))
+      .sort();
+  }
+
+  async function chainContext(
+    requestHop: RequestHop,
+    transport: ProviderTransportPolicy = cookiePolicy(),
+  ) {
+    const ctx = register({ requestHop });
+    const replaced = (await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: CHAIN_DOMAINS,
+        digest: DIGEST_A,
+        transport,
+      },
+    ])) as { ok: boolean };
+    expect(replaced.ok).toBe(true);
+    return ctx;
+  }
+
+  async function runOperation(
+    ctx: ReturnType<typeof register>,
+    operation = 'search',
+  ): Promise<{
+    ok: boolean;
+    value?: Record<string, unknown>;
+    error?: { code?: string; retryable?: boolean };
+  }> {
+    return (await ctx.request({
+      providerId: 'alpha',
+      url: API_START,
+      operation,
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as {
+      ok: boolean;
+      value?: Record<string, unknown>;
+      error?: { code?: string; retryable?: boolean };
+    };
+  }
+
+  it('captures redirect cookies per hop host, never leaks another host cookie and seals intermediate state', async () => {
+    const seen: Array<string | undefined> = [];
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      seen.push(request.headers?.['cookie']);
+      if (request.url.pathname === '/start') {
+        return redirectHop('https://api.example.com/next', [
+          'a=1; Path=/; Secure; Max-Age=3600',
+          'forbidden=1; Domain=cdn.example.com; Path=/; Secure; Max-Age=3600',
+        ]);
+      }
+      if (request.url.pathname === '/next') {
+        return redirectHop('https://cdn.example.com/final', 'next=1; Path=/; Secure; Max-Age=3600');
+      }
+      return finalHop(request, 'cdn=1; Path=/; Secure; Max-Age=3600');
+    });
+    const ctx = await chainContext(requestHop);
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(true);
+    expect(result.value?.headers).toEqual({ 'content-type': 'application/json' });
+    expect(JSON.stringify(result)).not.toContain('set-cookie');
+    expect(seen).toEqual([undefined, 'a=1', undefined]);
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+    ).resolves.toBe('a=1; next=1');
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://cdn.example.com/any')),
+    ).resolves.toBe('cdn=1');
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://other.example.com/any')),
+    ).resolves.toBeUndefined();
+
+    const restarted = createProviderSessionStore({
+      directory: ctx.directory,
+      storage: fakeStorage(),
+      platform: 'darwin',
+      now: () => 10_000,
+    });
+    await expect(
+      restarted.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+    ).resolves.toBe('a=1; next=1');
+    await expect(
+      restarted.cookiesFor(PARTITION, new URL('https://cdn.example.com/any')),
+    ).resolves.toBe('cdn=1');
+  });
+
+  it('composes cross-origin credential stripping with previously stored cookies for the new origin', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      if (request.url.hostname === 'api.example.com') {
+        return redirectHop('https://cdn.example.com/final', 'api=1; Path=/; Secure; Max-Age=3600');
+      }
+      return finalHop(request);
+    });
+    const ctx = await chainContext(requestHop);
+    await ctx.sessions.storeSetCookie(
+      PARTITION,
+      new URL('https://cdn.example.com/start'),
+      'cdnprior=1; Path=/; Secure; Max-Age=3600',
+    );
+    await ctx.sessions.storeSetCookie(
+      PARTITION,
+      new URL('https://other.example.com/start'),
+      'other=1; Path=/; Secure; Max-Age=3600',
+    );
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0]?.headers?.['cookie']).toBeUndefined();
+    expect(requestHop.mock.calls[1]?.[0]?.headers?.['cookie']).toBe('cdnprior=1');
+  });
+
+  it('re-evaluates path matching and intermediate path cookies on same-origin redirects', async () => {
+    const seen: Array<string | undefined> = [];
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      seen.push(request.headers?.['cookie']);
+      if (request.url.pathname === '/start') {
+        return redirectHop('https://api.example.com/v1/next', [
+          'scoped=1; Path=/v1; Secure; Max-Age=3600',
+          'root=1; Path=/; Secure; Max-Age=3600',
+        ]);
+      }
+      if (request.url.pathname === '/v1/next') {
+        return redirectHop(
+          'https://api.example.com/admin/final',
+          'admin=1; Path=/admin; Secure; Max-Age=3600',
+        );
+      }
+      return finalHop(request);
+    });
+    const ctx = await chainContext(requestHop);
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(true);
+    expect(cookieNames(seen[0])).toEqual([]);
+    expect(cookieNames(seen[1])).toEqual(['root', 'scoped']);
+    expect(cookieNames(seen[2])).toEqual(['admin', 'root']);
+  });
+
+  it('deletes a prior cookie when an intermediate hop answers Max-Age=0', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      if (request.url.pathname === '/start') {
+        return redirectHop('https://api.example.com/next', 'sid=gone; Path=/; Max-Age=0');
+      }
+      return finalHop(request);
+    });
+    const ctx = await chainContext(requestHop);
+    await ctx.sessions.storeSetCookie(
+      PARTITION,
+      new URL(API_START),
+      'sid=old; Path=/; Secure; Max-Age=3600',
+    );
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0]?.headers?.['cookie']).toBe('sid=old');
+    expect(requestHop.mock.calls[1]?.[0]?.headers?.['cookie']).toBeUndefined();
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+    ).resolves.toBeUndefined();
+  });
+
+  it('lets a later hop override an earlier same-name cookie for following hops', async () => {
+    const seen: Array<string | undefined> = [];
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      seen.push(request.headers?.['cookie']);
+      if (request.url.pathname === '/start') {
+        return redirectHop(
+          'https://api.example.com/next',
+          'sid=first; Path=/; Secure; Max-Age=3600',
+        );
+      }
+      if (request.url.pathname === '/next') {
+        return redirectHop(
+          'https://api.example.com/final',
+          'sid=second; Path=/; Secure; Max-Age=3600',
+        );
+      }
+      return finalHop(request);
+    });
+    const ctx = await chainContext(requestHop);
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(true);
+    expect(seen).toEqual([undefined, 'sid=first', 'sid=second']);
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+    ).resolves.toBe('sid=second');
+  });
+
+  it('writes nothing at any hop when the operation does not declare cookie capture', async () => {
+    let hop = 0;
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      hop += 1;
+      if (hop === 1) {
+        return redirectHop('https://api.example.com/next', 'leak=1; Path=/; Secure; Max-Age=3600');
+      }
+      if (hop === 2) {
+        return finalHop(request, 'final=1; Path=/; Secure; Max-Age=3600');
+      }
+      return finalHop(request);
+    });
+    const ctx = await chainContext(requestHop);
+
+    const undeclared = await runOperation(ctx, 'detail');
+    expect(undeclared.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0]?.headers?.['cookie']).toBeUndefined();
+    expect(requestHop.mock.calls[1]?.[0]?.headers?.['cookie']).toBeUndefined();
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+    ).resolves.toBeUndefined();
+
+    const declared = await runOperation(ctx);
+    expect(declared.ok).toBe(true);
+    expect(requestHop.mock.calls[2]?.[0]?.headers?.['cookie']).toBeUndefined();
+  });
+
+  it('refuses a POST redirect without persisting its cookies while still capturing a final POST response', async () => {
+    const refusedHop = vi.fn<RequestHop>(async () =>
+      redirectHop('https://api.example.com/next', 'refused=1; Path=/; Secure; Max-Age=3600'),
+    );
+    const refusedCtx = await chainContext(refusedHop, policy());
+    const refused = (await refusedCtx.request(postSearch())) as {
+      ok: boolean;
+      error?: { code?: string; retryable?: boolean };
+    };
+    expect(refused.ok).toBe(false);
+    expect(refused.error?.code).toBe('network.redirect-refused');
+    expect(refused.error?.retryable).toBe(false);
+    expect(refusedHop).toHaveBeenCalledTimes(1);
+    await expect(
+      refusedCtx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/search')),
+    ).resolves.toBeUndefined();
+
+    const finalPostHop = vi.fn<RequestHop>(async (request) =>
+      finalHop(request, 'posted=1; Path=/; Secure; Max-Age=3600'),
+    );
+    const finalCtx = await chainContext(finalPostHop, policy());
+    const completed = (await finalCtx.request(postSearch())) as { ok: boolean };
+    expect(completed.ok).toBe(true);
+    await expect(
+      finalCtx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/search')),
+    ).resolves.toBe('posted=1');
+  });
+
+  it('refuses a cookie chain typed when the per-chain count cap is exceeded', async () => {
+    const many = Array.from(
+      { length: 17 },
+      (_unused, index) => `c${index}=${index}; Path=/; Secure; Max-Age=3600`,
+    );
+    const requestHop = vi.fn<RequestHop>(async () =>
+      redirectHop('https://api.example.com/next', many),
+    );
+    const ctx = await chainContext(requestHop);
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(false);
+    expect(result.error?.code).toBe('network.cookie-limit');
+    expect(result.error?.retryable).toBe(false);
+    expect(requestHop).toHaveBeenCalledTimes(1);
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+    ).resolves.toBeUndefined();
+  });
+
+  it('caps cookies across a redirect loop before the redirect hop bound is reached', async () => {
+    let hop = 0;
+    const requestHop = vi.fn<RequestHop>(async () => {
+      hop += 1;
+      const headers = Array.from(
+        { length: 5 },
+        (_unused, index) => `c${hop}_${index}=1; Path=/; Secure; Max-Age=3600`,
+      );
+      return redirectHop(`https://api.example.com/step${hop}`, headers);
+    });
+    const ctx = await chainContext(requestHop);
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(false);
+    expect(result.error?.code).toBe('network.cookie-limit');
+    // Three hops store 5 cookies each (15 total); the fourth hop would exceed 16.
+    expect(requestHop).toHaveBeenCalledTimes(4);
+    const stored = await ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any'));
+    expect(stored?.split('; ')).toHaveLength(15);
+  });
+
+  it('refuses an oversized Set-Cookie header or value typed and stores nothing', async () => {
+    const headers = [
+      `big=${'x'.repeat(4097)}; Path=/; Secure; Max-Age=3600`,
+      `huge=${'x'.repeat(8192)}; Path=/; Secure; Max-Age=3600`,
+    ];
+    for (const header of headers) {
+      const requestHop = vi.fn<RequestHop>(async (request) => finalHop(request, header));
+      const ctx = await chainContext(requestHop);
+
+      const result = await runOperation(ctx);
+
+      expect(result.ok).toBe(false);
+      expect(result.error?.code).toBe('network.cookie-limit');
+      expect(result.error?.retryable).toBe(false);
+      expect(requestHop).toHaveBeenCalledTimes(1);
+      await expect(
+        ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/any')),
+      ).resolves.toBeUndefined();
+    }
+  });
+
+  it('sends a Secure intermediate cookie only to https hops', async () => {
+    const seen: Array<string | undefined> = [];
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      seen.push(request.headers?.['cookie']);
+      if (request.url.pathname === '/start') {
+        return redirectHop(
+          'https://api.example.com/next',
+          'secure=1; Path=/; Secure; Max-Age=3600',
+        );
+      }
+      return finalHop(request);
+    });
+    const ctx = await chainContext(requestHop);
+
+    const result = await runOperation(ctx);
+
+    expect(result.ok).toBe(true);
+    expect(seen).toEqual([undefined, 'secure=1']);
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('https://api.example.com/next')),
+    ).resolves.toBe('secure=1');
+    await expect(
+      ctx.sessions.cookiesFor(PARTITION, new URL('http://api.example.com/next')),
+    ).resolves.toBeUndefined();
   });
 });
