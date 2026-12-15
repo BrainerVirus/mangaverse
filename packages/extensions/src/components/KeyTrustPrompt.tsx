@@ -11,20 +11,27 @@ export interface KeyTrustPromptProps {
   readonly onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
   readonly isBusy?: boolean;
   readonly testId?: string;
+  /**
+   * False for a manual-entry preview whose fingerprint is derived before any
+   * trust record exists; its first-use copy says nothing is recorded yet.
+   */
+  readonly recorded?: boolean;
 }
 
-function statusLabel(trust: PublisherKeyTrustInfo): string {
+function statusLabel(trust: PublisherKeyTrustInfo, recorded: boolean): string {
   if (trust.status === 'trusted-custom') return 'Trusted';
-  if (trust.status === 'first-use') return 'First use (unverified)';
+  if (trust.status === 'first-use') return recorded ? 'First use (unverified)' : 'Not yet trusted';
   return 'Pinned (unverified)';
 }
 
-function statusDescription(trust: PublisherKeyTrustInfo): string {
+function statusDescription(trust: PublisherKeyTrustInfo, recorded: boolean): string {
   if (trust.status === 'trusted-custom') {
     return 'This publisher key is trusted after explicit out-of-band fingerprint verification.';
   }
   if (trust.status === 'first-use') {
-    return 'First use: this fingerprint was recorded as an unverified continuity pin. A first-use pin ensures continuity, not authorship.';
+    return recorded
+      ? 'First use: this fingerprint was recorded as an unverified continuity pin. A first-use pin ensures continuity, not authorship.'
+      : 'This fingerprint is computed from the key you entered. Nothing is recorded or trusted until you confirm out of band.';
   }
   return 'This fingerprint matches the saved pin, but the key has not been verified out of band.';
 }
@@ -40,6 +47,7 @@ export function KeyTrustPrompt({
   onTrustKey,
   isBusy = false,
   testId = 'key-trust-prompt',
+  recorded = true,
 }: KeyTrustPromptProps) {
   if (trust.status === 'official') return null;
   const trusted = trust.status === 'trusted-custom';
@@ -49,10 +57,10 @@ export function KeyTrustPrompt({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">Publisher key verification</p>
-          <p className="text-sm text-muted-foreground">{statusDescription(trust)}</p>
+          <p className="text-sm text-muted-foreground">{statusDescription(trust, recorded)}</p>
         </div>
         <Badge variant={trusted ? 'secondary' : 'outline'} data-testid="key-trust-status">
-          {statusLabel(trust)}
+          {statusLabel(trust, recorded)}
         </Badge>
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">

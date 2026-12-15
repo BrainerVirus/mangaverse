@@ -23,6 +23,10 @@ export {
   RecipeInstallDialog,
   type RecipeInstallDialogProps,
 } from './components/RecipeInstallDialog.js';
+export {
+  ManualPublisherKeyDialog,
+  type ManualPublisherKeyDialogProps,
+} from './components/ManualPublisherKeyDialog.js';
 export { fetchExtensionsPage, demoInstallMetadata } from './fetch-extensions-page.js';
 export { fetchProviderDetail } from './fetch-provider-detail.js';
 export { fetchProviderUiInfo, type ProviderUiInfo } from './fetch-provider-ui-info.js';
@@ -120,7 +124,9 @@ export {
   parseExtensionRegistryDocument,
   pinCustomPublisherKey,
   prepareExtensionImport,
+  previewManualPublisherKey,
   trustCustomPublisherKey,
+  trustManualPublisherKey,
   verifyExtensionImportPreview,
 } from './core/index.js';
 export type {
@@ -130,5 +136,7 @@ export type {
   ExtensionListProviderEntry,
   ExtensionRegistryExport,
   ExtensionRegistryImportResult,
+  ManualPublisherKeyInput,
+  ManualPublisherKeyPreview,
   PublisherKeyTrustInfo,
 } from './core/index.js';

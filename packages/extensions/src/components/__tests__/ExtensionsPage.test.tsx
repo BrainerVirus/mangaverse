@@ -25,6 +25,7 @@ const WITH_PROVIDER = { providers: [INSTALLED], registries: [] };
 
 function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {}) {
   const onImportRegistry = vi.fn<() => void>();
+  const onTrustPublisherKey = vi.fn<() => void>();
   const onExportExtensions = vi.fn<() => void>();
   const onToggleEnabled = vi.fn<(providerId: string, enabled: boolean) => void>();
   render(
@@ -37,18 +38,19 @@ function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {
       onInstallProvider={() => {}}
       onInstallRecipe={() => {}}
       onImportRegistry={onImportRegistry}
+      onTrustPublisherKey={onTrustPublisherKey}
       onExportExtensions={onExportExtensions}
       onToggleEnabled={onToggleEnabled}
       {...overrides}
     />,
   );
-  return { onImportRegistry, onExportExtensions, onToggleEnabled };
+  return { onImportRegistry, onTrustPublisherKey, onExportExtensions, onToggleEnabled };
 }
 
 describe('ExtensionsPage registry actions', () => {
   it('Given installed providers and no registries, Then Export extensions stands alone without a registries heading', async () => {
     const user = userEvent.setup();
-    const { onImportRegistry, onExportExtensions } = renderPage();
+    const { onImportRegistry, onTrustPublisherKey, onExportExtensions } = renderPage();
 
     const header = screen
       .getByRole('heading', { name: 'Extensions' })
@@ -59,9 +61,15 @@ describe('ExtensionsPage registry actions', () => {
     expect(screen.getByRole('menuitem', { name: 'From a URL' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Install a recipe' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Import a registry' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Trust a publisher key' })).toBeInTheDocument();
     await user.click(screen.getByRole('menuitem', { name: 'Import a registry' }));
     expect(screen.queryByRole('heading', { name: 'Imported registries' })).toBeNull();
     expect(onImportRegistry).toHaveBeenCalledTimes(1);
+
+    await user.click(addSource);
+    await user.click(screen.getByRole('menuitem', { name: 'Trust a publisher key' }));
+    expect(onTrustPublisherKey).toHaveBeenCalledTimes(1);
+
     await user.click(screen.getByRole('button', { name: 'Export extensions' }));
 
     expect(onExportExtensions).toHaveBeenCalledTimes(1);

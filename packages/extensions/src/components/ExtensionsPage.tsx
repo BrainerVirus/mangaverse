@@ -24,7 +24,15 @@ import {
 } from '@app/design-system';
 import type { ExtensionRegistryEntry, NetworkCause } from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
-import { ChevronDown, ExternalLink, FileBraces, LibraryBig, Link, Puzzle } from 'lucide-react';
+import {
+  ChevronDown,
+  ExternalLink,
+  FileBraces,
+  KeyRound,
+  LibraryBig,
+  Link,
+  Puzzle,
+} from 'lucide-react';
 import type {
   ExtensionsPageData,
   InstalledProviderSummary,
@@ -43,6 +51,7 @@ export interface ExtensionsPageProps {
   onInstallProvider: () => void;
   onInstallRecipe: () => void;
   onImportRegistry: () => void;
+  onTrustPublisherKey: () => void;
   onExportExtensions: () => void;
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
   /** Providers currently unreachable, with the classified cause; empty when all are reachable. */
@@ -353,16 +362,20 @@ function providerCountDescription(isLoading: boolean, providerCount: number): st
   return providerCount === 1 ? '1 installed provider' : `${providerCount} installed providers`;
 }
 
-/** The one primary add-source entry (proposal §3.5): URL, recipe and registry flows. */
+/** The one primary add-source entry (proposal §3.5): URL, recipe, registry and key trust flows. */
 function AddSourceMenu({
   onInstallProvider,
   onInstallRecipe,
   onImportRegistry,
-}: Pick<ExtensionsPageProps, 'onInstallProvider' | 'onInstallRecipe' | 'onImportRegistry'>) {
+  onTrustPublisherKey,
+}: Pick<
+  ExtensionsPageProps,
+  'onInstallProvider' | 'onInstallRecipe' | 'onImportRegistry' | 'onTrustPublisherKey'
+>) {
   return (
     <ActionMenu
       label="Add source"
-      description="Choose how to add a trusted provider source."
+      description="Choose how to add a trusted provider source or trust a publisher key."
       trigger={
         <Button type="button">
           Add source <ChevronDown aria-hidden />
@@ -372,11 +385,13 @@ function AddSourceMenu({
         { value: 'url', label: 'From a URL', icon: <Link /> },
         { value: 'recipe', label: 'Install a recipe', icon: <FileBraces /> },
         { value: 'registry', label: 'Import a registry', icon: <LibraryBig /> },
+        { value: 'key', label: 'Trust a publisher key', icon: <KeyRound /> },
       ]}
       onAction={(value) => {
         if (value === 'url') onInstallProvider();
         if (value === 'recipe') onInstallRecipe();
         if (value === 'registry') onImportRegistry();
+        if (value === 'key') onTrustPublisherKey();
       }}
     />
   );
@@ -527,6 +542,7 @@ export function ExtensionsPage({
   onInstallProvider,
   onInstallRecipe,
   onImportRegistry,
+  onTrustPublisherKey,
   onExportExtensions,
   onToggleEnabled,
   providerFailures = NO_PROVIDER_FAILURES,
@@ -552,6 +568,7 @@ export function ExtensionsPage({
               onInstallProvider={onInstallProvider}
               onInstallRecipe={onInstallRecipe}
               onImportRegistry={onImportRegistry}
+              onTrustPublisherKey={onTrustPublisherKey}
             />
           }
         />

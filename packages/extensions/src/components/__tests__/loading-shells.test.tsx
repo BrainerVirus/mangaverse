@@ -31,6 +31,7 @@ function extensionsPage(props: Partial<Parameters<typeof ExtensionsPage>[0]>) {
       onInstallProvider={noop}
       onInstallRecipe={noop}
       onImportRegistry={noop}
+      onTrustPublisherKey={noop}
       onExportExtensions={noop}
       onToggleEnabled={noop}
       {...props}
