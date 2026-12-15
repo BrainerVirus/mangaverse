@@ -144,6 +144,17 @@ describe('backup v5 codec', () => {
     expect(res.value.appSettings?.contentLanguages).toEqual({ kind: 'only', tags: ['ja', 'en'] });
   });
 
+  it('accepts origin-root source URLs with an explicit trailing slash or empty path', () => {
+    for (const sourceUrl of ['https://example.test', 'https://example.test/']) {
+      const doc = validV5();
+      doc['sourceReferences'] = [{ providerId: 'p', name: 'P', version: '1', sourceUrl }];
+      const res = validateBackupDocument(doc);
+      expect(res.ok).toBe(true);
+      if (!res.ok) throw new Error(res.error.message);
+      expect(res.value.sourceReferences[0]?.sourceUrl).toBe(sourceUrl);
+    }
+  });
+
   it('is rejected cleanly by main’s frozen v4 schema (explicit typed rejection, no silent narrowing)', () => {
     const v4Doc = fixture('backup-v4-pre-s8.json');
     expect(backupDocumentSchemaV4.safeParse(v4Doc).success).toBe(true);
@@ -436,6 +447,62 @@ describe('malformed v5 matrix', () => {
         ];
       },
       'sourceReferences.0',
+    ],
+    [
+      'source reference deep path',
+      (doc) => {
+        doc['sourceReferences'] = [
+          {
+            providerId: 'p',
+            name: 'P',
+            version: '1',
+            sourceUrl: 'https://example.test/CANARY_DEEP/path',
+          },
+        ];
+      },
+      'sourceReferences.0.sourceUrl',
+    ],
+    [
+      'source reference single path segment',
+      (doc) => {
+        doc['sourceReferences'] = [
+          {
+            providerId: 'p',
+            name: 'P',
+            version: '1',
+            sourceUrl: 'https://example.test/path/',
+          },
+        ];
+      },
+      'sourceReferences.0.sourceUrl',
+    ],
+    [
+      'source reference double slash path',
+      (doc) => {
+        doc['sourceReferences'] = [
+          {
+            providerId: 'p',
+            name: 'P',
+            version: '1',
+            sourceUrl: 'https://example.test//double-slash-path',
+          },
+        ];
+      },
+      'sourceReferences.0.sourceUrl',
+    ],
+    [
+      'source reference encoded path',
+      (doc) => {
+        doc['sourceReferences'] = [
+          {
+            providerId: 'p',
+            name: 'P',
+            version: '1',
+            sourceUrl: 'https://example.test/%2Fencoded-path',
+          },
+        ];
+      },
+      'sourceReferences.0.sourceUrl',
     ],
     [
       'wrong schemaVersion literal',

@@ -76,7 +76,10 @@ const boundedNonEmptyString = (max: number, message: string) =>
  */
 const webUrl = z.url({ protocol: /^https?$/, error: 'Must be an http(s) URL.' });
 
-/** A public locator: no credentials, query or fragment can travel in a backup. */
+/**
+ * A public origin-root locator: no credentials, query, fragment or deeper path can
+ * travel in a backup. Export omits non-root locators; restore rejects them typed.
+ */
 const publicWebUrl = webUrl
   .max(MAX_SOURCE_REFERENCE_LOCATOR_LENGTH, {
     error: `Public locator must be at most ${MAX_SOURCE_REFERENCE_LOCATOR_LENGTH} characters.`,
@@ -89,10 +92,14 @@ const publicWebUrl = webUrl
         parsed.username === '' &&
         parsed.password === '' &&
         parsed.search === '' &&
-        parsed.hash === ''
+        parsed.hash === '' &&
+        parsed.pathname === '/'
       );
     },
-    { error: 'Must be a public http(s) URL without credentials, query or fragment.' },
+    {
+      error:
+        'Must be a public origin-root http(s) URL without credentials, query, fragment or path.',
+    },
   );
 
 const mangaTitleSchema = z.object({
