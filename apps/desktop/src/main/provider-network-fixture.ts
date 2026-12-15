@@ -43,7 +43,7 @@ async function fixtureHop(
   if (response.status >= 300 && response.status < 400) {
     const location = headers.location;
     if (location !== undefined) {
-      return { kind: 'redirect', location, status: response.status };
+      return { kind: 'redirect', location, status: response.status, headers };
     }
   }
   const body = Buffer.from(await response.arrayBuffer());

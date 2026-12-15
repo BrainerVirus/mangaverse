@@ -24,6 +24,7 @@ export type NetworkFailureCode =
   | 'network.dns-failed'
   | 'network.redirect-limit'
   | 'network.redirect-refused'
+  | 'network.cookie-limit'
   | 'network.request-denied'
   | 'network.body-too-large'
   | 'network.timeout'
@@ -136,7 +137,22 @@ export interface NetworkRequestInit {
    * discard the body instead of buffering it. Defaults to reading it.
    */
   readonly readBody?: boolean;
+  /**
+   * Optional per-hop cookie state for a declared cookie capture chain. Each hop
+   * reads matching cookies for its own URL and stores its Set-Cookie headers
+   * against that hop's URL before the next hop, so a redirect cannot leak the
+   * final host's cookies into an intermediate slot or forward a whole jar.
+   */
+  readonly cookieJar?: {
+    readonly cookiesFor: (url: URL) => Promise<string | undefined>;
+    readonly storeSetCookie: (
+      url: URL,
+      setCookie: string | readonly string[] | undefined,
+    ) => Promise<void>;
+  };
 }
+
+type HopCookieJar = NonNullable<NetworkRequestInit['cookieJar']>;
 
 /** One pinned connection attempt: the address was validated immediately before use. */
 export interface HopRequest extends NetworkRequestInit {
@@ -155,7 +171,12 @@ export type HopReply =
       readonly body: Buffer;
       readonly finalUrl: string;
     }
-  | { readonly kind: 'redirect'; readonly location: string; readonly status: number };
+  | {
+      readonly kind: 'redirect';
+      readonly location: string;
+      readonly status: number;
+      readonly headers?: Readonly<Record<string, string | string[]>>;
+    };
 
 export type RequestHop = (request: HopRequest) => Promise<HopReply>;
 
@@ -400,7 +421,7 @@ export const nodeRequestHop: RequestHop = (hop) =>
             });
             return;
           }
-          finish({ kind: 'redirect', location, status });
+          finish({ kind: 'redirect', location, status, headers });
           return;
         }
 
@@ -524,6 +545,47 @@ function redirectTarget(location: string, base: URL): URL | undefined {
   }
 }
 
+async function headersForHop(
+  headers: Readonly<Record<string, string>> | undefined,
+  target: URL,
+  jar: HopCookieJar | undefined,
+): Promise<Readonly<Record<string, string>> | undefined> {
+  if (jar === undefined) return headers;
+  const jarCookies = await jar.cookiesFor(target);
+  if (jarCookies === undefined) return headers;
+  if (headers === undefined) return { cookie: jarCookies };
+  let cookieKey: string | undefined;
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === 'cookie') {
+      cookieKey = key;
+      break;
+    }
+  }
+  if (cookieKey === undefined) return { ...headers, cookie: jarCookies };
+  const existing = headers[cookieKey] ?? '';
+  return {
+    ...headers,
+    [cookieKey]: existing.length > 0 ? `${jarCookies}; ${existing}` : jarCookies,
+  };
+}
+
+async function captureHopSetCookie(
+  jar: HopCookieJar | undefined,
+  hopUrl: URL,
+  headers: Readonly<Record<string, string | string[]>> | undefined,
+): Promise<void> {
+  if (jar === undefined || headers === undefined) return;
+  let setCookie: string | readonly string[] | undefined;
+  for (const [name, value] of Object.entries(headers)) {
+    if (name.toLowerCase() === 'set-cookie') {
+      setCookie = value;
+      break;
+    }
+  }
+  if (setCookie === undefined) return;
+  await jar.storeSetCookie(hopUrl, setCookie);
+}
+
 /**
  * Fetch one resource under a caller-supplied URL policy. `isAllowedUrl` runs
  * before every hop, including each redirect target, so a public URL cannot
@@ -563,13 +625,14 @@ export async function fetchNetworkResponse(
       });
     }
 
+    const hopHeaders = await headersForHop(headers, target, init.cookieJar);
     const reply = await raceDeadline(
       hop({
         url: target,
         address: pinned.address,
         family: pinned.family,
         deadline: Math.min(deadline, Date.now() + Math.min(HOP_TIMEOUT_MS, remaining)),
-        ...(headers !== undefined ? { headers } : {}),
+        ...(hopHeaders !== undefined ? { headers: hopHeaders } : {}),
         method,
         ...(body !== undefined ? { body } : {}),
         ...(init.readBody !== undefined
@@ -592,6 +655,7 @@ export async function fetchNetworkResponse(
           url: reply.finalUrl,
         });
       }
+      await captureHopSetCookie(init.cookieJar, target, reply.headers);
       return {
         status: reply.status,
         headers: reply.headers,
@@ -628,6 +692,10 @@ export async function fetchNetworkResponse(
         url: next.toString(),
       });
     }
+    // Capture the redirect hop's cookies against that hop's URL before the next
+    // hop builds its Cookie header from the updated jar. Refused POST redirects
+    // return above without reaching this capture, so they cannot mutate state.
+    await captureHopSetCookie(init.cookieJar, target, reply.headers);
     if (headers !== undefined) {
       headers = headersForRedirect(headers, next.origin === target.origin);
     }
