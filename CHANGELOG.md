@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- provider recipes and gateway source plans are now verified against publisher signatures before use, with key rotation, revocation and downgrade protection built in
 - backups now record each chapter's stable release and language plus your content-language choices, older backups still restore safely, and newer backups are refused cleanly by older versions instead of losing data
 - chapter lists and provider searches now honor your content-language choice everywhere, with a clear message when a source has none of your languages, and continuing a series stays in the same language
 - the gateway now enforces your reviewed source plans itself with shared per-account limits that hold across all servers, and turning a source off stops it everywhere immediately
