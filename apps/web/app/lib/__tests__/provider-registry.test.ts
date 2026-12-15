@@ -30,6 +30,7 @@ import {
   getBundledProviderManifest,
   getProviderBinding,
   listProviderBindings,
+  recipeSectionDefinitions,
   registerInstalledRecipeProviders,
   resolveInstalledProvider,
   resolveInstalledProviderFrom,
@@ -78,6 +79,119 @@ const RECIPE = {
 
 const RECIPE_MANGA_ID = toRecipeAppMangaId('comick-recipe', 'comick-solo-leveling');
 const RECIPE_CHAPTER_ID = toChapterId('rcp-comick-recipe-ch-comick-chapter-1');
+
+const BROWSE_RECIPE = {
+  schemaVersion: 2,
+  id: 'browse-recipe',
+  name: 'Browse recipe',
+  version: '2.0.0',
+  source: 'https://example.com',
+  domains: ['api.example.com'],
+  languages: ['en'],
+  contentFlags: { nsfw: false, suggestive: false, violence: false },
+  capabilities: ['browseLatest', 'browsePopular'],
+  sections: {
+    latest: { operation: 'browseLatest' },
+    popular: { operation: 'browsePopular' },
+  },
+  operations: {
+    browseLatest: {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://api.example.com/titles?page={page}&sort=latest',
+        params: { page: { type: 'integer', min: 1, default: 1 } },
+      },
+      pagination: { mode: 'page', pageParam: 'page' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    },
+    browsePopular: {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://api.example.com/titles?page={page}&sort=popular',
+        params: { page: { type: 'integer', min: 1, default: 1 } },
+      },
+      pagination: { mode: 'page', pageParam: 'page' },
+      items: 'json.data[]',
+      map: { mangaId: 'id', title: 'title' },
+    },
+  },
+} as const;
+
+async function browseRecipeEntry(sections?: Record<string, unknown>) {
+  const document = sections === undefined ? BROWSE_RECIPE : { ...BROWSE_RECIPE, sections };
+  const parsed = validateRecipeDocument(document);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  const checksum = await recipeChecksum(parsed.value);
+  return {
+    id: toExtensionInstallId('browse-recipe'),
+    manifest: {
+      id: toProviderId('browse-recipe'),
+      name: 'Browse recipe',
+      version: '2.0.0',
+      source: { url: 'https://example.com' },
+      compatibility: { platforms: ['desktop'] },
+      network: { domains: ['api.example.com'] },
+      capabilities: { 'discovery.latest': true, 'discovery.popular': true },
+      permissions: ['network.http', 'storage.local'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      checksum,
+      recipe: parsed.value as unknown as Readonly<Record<string, unknown>>,
+    },
+    sourceUrl: 'https://example.com',
+    installedVersion: '2.0.0',
+    enabled: true,
+    installedAt: '2026-01-01T00:00:00Z',
+    checksum,
+    state: 'installed' as const,
+    health: 'ok' as const,
+    warnings: [],
+  };
+}
+
+describe('recipeSectionDefinitions', () => {
+  it('derives Discover sections from explicit recipe section declarations', async () => {
+    const entry = await browseRecipeEntry();
+    const parsed = validateRecipeDocument(entry.manifest.recipe);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    expect(recipeSectionDefinitions(parsed.value)).toEqual([
+      {
+        id: 'latest',
+        title: 'Latest updates',
+        capability: 'discovery.latest',
+        browse: 'browseLatest',
+      },
+      { id: 'popular', title: 'Popular', capability: 'discovery.popular', browse: 'browsePopular' },
+    ]);
+  });
+
+  it('omits an undeclared section instead of guessing one', async () => {
+    const entry = await browseRecipeEntry({ latest: { operation: 'browseLatest' } });
+    const parsed = validateRecipeDocument(entry.manifest.recipe);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    expect(recipeSectionDefinitions(parsed.value).map((section) => section.id)).toEqual(['latest']);
+    expect(recipeSectionDefinitions(recipeEntryRecipe())).toEqual([]);
+  });
+
+  it('registers recipe bindings with only the declared browse sections', async () => {
+    useDesktopBridge();
+    await registerInstalledRecipeProviders({} as never, [await browseRecipeEntry()]);
+    const binding = getProviderBinding('browse-recipe');
+    expect(binding?.sections.map((section) => section.id)).toEqual(['latest', 'popular']);
+    const provider = binding?.createProvider();
+    expect(typeof provider?.browseLatest).toBe('function');
+    expect(typeof provider?.browsePopular).toBe('function');
+  });
+});
+
+function recipeEntryRecipe() {
+  const parsed = validateRecipeDocument(RECIPE);
+  if (!parsed.ok) throw new Error('The test recipe fixture is invalid.');
+  return parsed.value;
+}
 
 function recipeManifest(approvedForWeb: boolean): ProviderManifest {
   return {

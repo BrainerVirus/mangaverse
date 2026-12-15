@@ -156,6 +156,21 @@ describe('/discover route provider feed', () => {
     expect(container.textContent).not.toContain('Browse providers');
   });
 
+  it('Given a provider declares only one section capability, Then undeclared sections are absent', async () => {
+    mocks.bindings = [
+      {
+        ...mocks.binding,
+        sections: [mocks.binding.sections[0]],
+      },
+    ];
+    renderRoute();
+
+    await vi.waitFor(() => expect(container.textContent).toContain('Latest One'));
+    expect(container.textContent).toContain('Latest');
+    expect(container.textContent).not.toContain('Popular');
+    expect(container.querySelector('[data-testid="discover-section-popular"]')).toBeNull();
+  });
+
   it('Given one section preview fails, When discover loads, Then its row retries while the healthy section shows', async () => {
     const provider = healthyProvider();
     let popularCalls = 0;

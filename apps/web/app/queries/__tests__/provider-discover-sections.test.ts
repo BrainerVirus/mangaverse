@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   bindings: [] as unknown[],
   resolveInstalledProvider: vi.fn<(...args: never[]) => Promise<unknown>>(),
   loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  loadProviderCallSelection: vi.fn<(...args: never[]) => Promise<unknown>>(),
   recordProviderFailure: vi.fn<(...args: never[]) => Promise<void>>(),
   markProviderReachable: vi.fn<(providerId: string) => void>(),
 }));
@@ -27,6 +28,10 @@ vi.mock('@app/extensions', () => ({
 
 vi.mock('../../lib/provider-reachability.js', () => ({
   markProviderReachable: mocks.markProviderReachable,
+}));
+
+vi.mock('../../lib/provider-selection.js', () => ({
+  loadProviderCallSelection: mocks.loadProviderCallSelection,
 }));
 
 import {
@@ -70,6 +75,16 @@ beforeEach(() => {
   mocks.bindings = [binding];
   mocks.resolveInstalledProvider.mockReset().mockResolvedValue(provider);
   mocks.loadProviderSettings.mockReset().mockResolvedValue({ lang: 'en' });
+  mocks.loadProviderCallSelection.mockReset().mockResolvedValue({
+    contentSelection: { kind: 'all' },
+    resolution: {
+      selection: { kind: 'all' },
+      source: 'app',
+      languages: undefined,
+      noMatch: false,
+      available: ['en'],
+    },
+  });
   mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
   mocks.markProviderReachable.mockReset();
 });
@@ -240,6 +255,24 @@ describe('fetchProviderSectionPreview', () => {
     await expect(fetchProviderSectionPreview(db, 'fake', 'latest')).rejects.toMatchObject({
       code: 'extensions.discover.section_unavailable',
     });
+  });
+
+  it('Given a typed content no-match, Then the section is empty without any browse call', async () => {
+    mocks.loadProviderCallSelection.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ko'] },
+      resolution: {
+        selection: { kind: 'only', tags: ['ko'] },
+        source: 'app',
+        languages: [],
+        noMatch: true,
+        available: ['en', 'ja'],
+      },
+    });
+
+    const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
+
+    expect(preview).toMatchObject({ id: 'latest', title: 'Latest', status: 'empty', results: [] });
+    expect(provider.browseLatest).not.toHaveBeenCalled();
   });
 
   it('a preview browse failure is recorded and normalized', async () => {

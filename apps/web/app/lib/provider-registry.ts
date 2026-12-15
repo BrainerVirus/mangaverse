@@ -21,6 +21,7 @@ import type {
   ProviderPage,
   ProviderSearchResultItem,
 } from '@app/extensions-sdk/contract-types';
+import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import type { RequestGate } from '@app/extensions-sdk/request-gate';
 import { createRequestGate } from '@app/extensions-sdk/request-gate';
 import { validateManifestInstallPolicy } from '@app/extensions/core';
@@ -51,6 +52,47 @@ export interface ProviderSectionDefinition {
     | 'browseTrending'
     | 'browseRecent'
     | 'browseTopRated';
+}
+
+/**
+ * Discover sections a recipe declares, in fixed order. Each explicit section
+ * declaration must reference its declared browse operation and capability; an
+ * absent declaration is omitted (never guessed or mapped to a generic search).
+ */
+export function recipeSectionDefinitions(recipe: Recipe): readonly ProviderSectionDefinition[] {
+  if (recipe.schemaVersion !== 2 || recipe.sections === undefined) return [];
+  const definitions: ProviderSectionDefinition[] = [];
+  const add = (
+    section: 'latest' | 'popular',
+    definition: Omit<ProviderSectionDefinition, 'operation'> & {
+      readonly operation: RecipeOperationName;
+    },
+  ): void => {
+    if (recipe.sections?.[section]?.operation !== definition.operation) return;
+    if (recipe.operations[definition.operation] === undefined) return;
+    if (!recipe.capabilities.includes(definition.operation)) return;
+    definitions.push({
+      id: definition.id,
+      title: definition.title,
+      capability: definition.capability,
+      browse: definition.browse,
+    });
+  };
+  add('latest', {
+    id: 'latest',
+    title: 'Latest updates',
+    capability: 'discovery.latest',
+    browse: 'browseLatest',
+    operation: 'browseLatest',
+  });
+  add('popular', {
+    id: 'popular',
+    title: 'Popular',
+    capability: 'discovery.popular',
+    browse: 'browsePopular',
+    operation: 'browsePopular',
+  });
+  return definitions;
 }
 
 /**
@@ -234,7 +276,7 @@ export async function registerInstalledRecipeProviders(
             void markProviderUnavailable(providerId, error, { db });
           },
         }),
-      sections: [],
+      sections: recipeSectionDefinitions(recipe),
       isAppMangaId: identity.isAppMangaId,
       parseAppMangaId: identity.parseAppMangaId,
       parseAppChapterId: identity.parseAppChapterId,
