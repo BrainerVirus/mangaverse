@@ -64,6 +64,90 @@ async function setContentLanguages(page: Page, value: string): Promise<void> {
   await waitForPingQuiet(page);
 }
 
+test('Given a saved content language with no match, When Search runs, Then it shows the typed no-match with available choices and no provider request', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await setContentLanguages(page, 'haw');
+  const searchRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('api.mangadex.org/manga')) searchRequests.push(request.url());
+  });
+
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  await searchbox.fill('berserk');
+
+  const notice = page.getByTestId('search-content-no-match');
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  await expect(notice).toContainText('No content matches your language selection');
+  await expect(notice).toContainText('MangaDex offers:');
+  await expect(notice).toContainText('en, ja');
+  await expect(page.getByText('No results found')).toHaveCount(0);
+  expect(searchRequests).toEqual([]);
+});
+
+test('Given the temporary search language filter, When it excludes a source or yields no results, Then Search shows the overlay no-match without writing saved selection', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  const searchRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('api.mangadex.org/manga')) searchRequests.push(request.url());
+  });
+
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  await searchbox.fill('berserk');
+  await expect.poll(() => searchRequests.length, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  // A supported temporary filter is sent with the query as an overlay, not saved.
+  const language = page.getByRole('combobox', { name: 'Language', exact: true });
+  await language.click();
+  await language.fill('English');
+  await language.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBe('en');
+  await expect
+    .poll(
+      () =>
+        searchRequests.some((url) =>
+          new URL(url).searchParams.getAll('availableTranslatedLanguage[]').includes('en'),
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+
+  // Irish is not declared by MangaDex: the overlay resolves no-match for this query only.
+  await language.click();
+  await language.fill('Irish');
+  await language.press('Enter');
+  const notice = page.getByTestId('search-content-no-match');
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  await expect(notice).toContainText('No results match the language filter');
+  await expect(notice).toContainText('The temporary filter ga applies only to this search');
+  await expect(notice).toContainText('MangaDex offers:');
+  expect(
+    searchRequests.some((url) =>
+      new URL(url).searchParams.getAll('availableTranslatedLanguage[]').includes('ga'),
+    ),
+  ).toBe(false);
+
+  await page.getByRole('button', { name: 'Clear language filter' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get('language')).toBeNull();
+
+  // The overlay never wrote the saved content selection.
+  await page.goto('/settings/app');
+  await expect(page.getByRole('combobox', { name: 'Content language scope' })).toContainText(
+    'All languages',
+    { timeout: 30_000 },
+  );
+});
+
 test('Given mixed-language chapters, When the app content language changes, Then the live chapter list filters and surfaces a typed no-match', async ({
   page,
   quickOnboarding,

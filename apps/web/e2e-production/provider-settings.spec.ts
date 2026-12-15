@@ -55,6 +55,48 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   expect(params.getAll('contentRating[]')).not.toContain('erotica');
 });
 
+test('Given provider settings with a no-match language override, Then the inline preview warns before save, save still succeeds, and the available-languages fix clears it', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.goto('/extensions');
+  const providerRow = page
+    .getByRole('navigation', { name: 'Installed providers' })
+    .getByRole('button', { name: /MangaDex/ });
+  await expect(providerRow).toBeVisible({ timeout: 20_000 });
+  await providerRow.click();
+  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await page.getByRole('combobox', { name: 'Content languages' }).click();
+  await page.getByRole('option', { name: 'Selected languages' }).click();
+  const languages = page.getByRole('textbox', { name: 'Selected languages' });
+  await languages.fill('haw');
+  const notice = page.getByTestId('provider-content-no-match');
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  await expect(notice).toContainText('No content matches your language selection');
+  await expect(notice).toContainText('MangaDex offers:');
+  await expect(notice).toContainText('en, ja');
+  await expect(notice).toContainText('Your other settings can still be saved.');
+  await expect(languages).toBeFocused();
+
+  // Saving is not blocked: the explicit no-match is stored and the preview warns again after reload.
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible({ timeout: 20_000 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole('textbox', { name: 'Selected languages' })).toHaveValue('haw');
+  await expect(page.getByTestId('provider-content-no-match')).toBeVisible({ timeout: 20_000 });
+
+  // The fix action fills the declared choices and clears the no-match preview.
+  await page.getByRole('button', { name: 'Use available languages' }).click();
+  await expect(page.getByTestId('provider-content-no-match')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Selected languages' })).toHaveValue(/en/);
+});
+
 test('Given a registry document, When previewed and imported, Then it is listed and installs no provider', async ({
   page,
   quickOnboarding,
