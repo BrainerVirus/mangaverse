@@ -165,6 +165,23 @@ test("a forged operation or URL path cannot widen the reviewed plan", async () =
   }
 });
 
+test("typed operation mismatch refuses instead of widening through URL inference", async () => {
+  const harness = await createHarness({});
+  const before = upstreamTotal(harness.calls);
+  const response = await harness.gateway.handle(
+    targetRequest(MANGADEX_DETAIL, harness.token, {}, { operation: "search" }),
+  );
+  const body = await response.json();
+  assert.equal(response.status, 403);
+  assert.equal(body.error, "plan_denied");
+  assert.equal(body.constraint, "path");
+  assert.equal(upstreamTotal(harness.calls), before);
+
+  // The same URL under an untyped legacy request resolves through inference.
+  const inferred = await harness.gateway.handle(targetRequest(MANGADEX_DETAIL, harness.token));
+  assert.equal(inferred.status, 200);
+});
+
 test("encoded separators, semicolons, fragments, whitespace, credentials and ports are refused", async () => {
   const harness = await createHarness({});
   const cases = [
@@ -203,7 +220,7 @@ test("only GET reaches any route and undeclared query/headers/method claims are 
   for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
     const response = await harness.gateway.handle(
       new Request(
-        `https://gateway.test/fetch?provider=mangadex&version=0.1.1&operation=search&url=${encodeURIComponent(MANGADEX_SEARCH)}`,
+        `https://gateway.test/fetch?provider=mangadex&version=0.1.3&operation=search&url=${encodeURIComponent(MANGADEX_SEARCH)}`,
         { method, headers: { authorization: `Bearer ${harness.token}` } },
       ),
     );

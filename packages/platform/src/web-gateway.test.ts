@@ -22,7 +22,7 @@ async function setup(options: {
           ? ['api.comick.dev', 'meo.comick.pictures']
           : ['api.mangadex.org', 'uploads.mangadex.org'],
         ...(options.approvedForWeb === undefined ? {} : { approvedForWeb: options.approvedForWeb }),
-        ...(options.communityRecipe ? {} : { gateway: { version: '0.1.1' } }),
+        ...(options.communityRecipe ? {} : { gateway: { version: '0.1.3' } }),
       },
     ],
     1,
@@ -467,7 +467,7 @@ describe('web gateway routing', () => {
     expect(gatewayCall).toBeDefined();
     const gatewayUrl = new URL(String(gatewayCall?.[0]));
     expect(gatewayUrl.searchParams.get('provider')).toBe('mangadex');
-    expect(gatewayUrl.searchParams.get('version')).toBe('0.1.1');
+    expect(gatewayUrl.searchParams.get('version')).toBe('0.1.3');
     expect(gatewayUrl.searchParams.get('operation')).toBe('search');
     expect(gatewayUrl.searchParams.get('url')).toBe(API_URL);
     const headers = new Headers(gatewayCall?.[1]?.headers);

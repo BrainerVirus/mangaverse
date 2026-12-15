@@ -377,10 +377,12 @@ export function createPolicyRegistry(artifact: unknown): PolicyRegistry {
       return { ok: true, entry, plan, url: validated.url };
     }
 
-    // No operation named: the server still refuses to widen anything. It tries
-    // every enabled reviewed plan for this provider/version/digest and uses the
-    // one that matches the bounded target; a disabled plan that would match is
-    // reported as a disabled route, not silently ignored.
+    // Untyped legacy caller fallback: no operation named. The server still
+    // refuses to widen anything. It tries every enabled reviewed plan for this
+    // provider/version/digest in declared order and uses the first that matches
+    // the bounded target (deterministic first-validate, fail-closed no-match);
+    // a disabled plan that would match is reported as a disabled route, not
+    // silently ignored. A typed operation above never falls back to this path.
     const allPlans: { readonly name: string; readonly plan: CompiledOperationPlan }[] = [];
     for (const [name, plan] of entry.document.operations) allPlans.push({ name, plan });
     for (const [name, plan] of entry.document.resources) allPlans.push({ name, plan });

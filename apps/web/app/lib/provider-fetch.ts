@@ -1,9 +1,16 @@
+import {
+  PROVIDER_OPERATION_NAMES,
+  type ProviderOperationName,
+} from '@app/extensions-sdk/contract-types';
 import type { PlatformProviderRequestMethod } from '@app/platform';
+import { createAppError, type AppError } from '@app/shared';
 
 import {
   createAppPlatformAdapter,
   hasDesktopBridge,
 } from '../features/diagnostics/create-app-platform-adapter.js';
+
+const OPERATIONS: ReadonlySet<string> = new Set(PROVIDER_OPERATION_NAMES);
 
 const METHODS = new Set<PlatformProviderRequestMethod>([
   'GET',
@@ -28,6 +35,29 @@ function methodOf(init: RequestInit | undefined): PlatformProviderRequestMethod 
   return value !== undefined && METHODS.has(value as PlatformProviderRequestMethod)
     ? (value as PlatformProviderRequestMethod)
     : 'GET';
+}
+
+type OperationRead =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'valid'; readonly value: ProviderOperationName }
+  | { readonly kind: 'invalid' };
+
+function readOperation(init: RequestInit | undefined): OperationRead {
+  const value = (init as { readonly operation?: unknown } | undefined)?.operation;
+  if (value === undefined) return { kind: 'absent' };
+  if (typeof value === 'string' && OPERATIONS.has(value)) {
+    return { kind: 'valid', value: value as ProviderOperationName };
+  }
+  return { kind: 'invalid' };
+}
+
+function invalidOperationFailure(): AppError {
+  return createAppError({
+    code: 'platform.invalid-request',
+    message: 'The provider request named an unsupported operation.',
+    retryable: false,
+    details: { field: 'operation' },
+  });
 }
 
 function bodyOf(init: RequestInit | undefined): string | undefined {
@@ -73,6 +103,9 @@ export function createProviderFetch(
       throw abortFailure(signal);
     }
 
+    const operation = readOperation(init);
+    if (operation.kind === 'invalid') throw invalidOperationFailure();
+
     const requestHeaders = headersToRecord(init?.headers);
     const body = bodyOf(init);
     const request = adapter.providerNetwork.request({
@@ -81,6 +114,7 @@ export function createProviderFetch(
       method: methodOf(init),
       ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}),
       ...(body !== undefined ? { body } : {}),
+      ...(operation.kind === 'valid' ? { operation: operation.value } : {}),
     });
 
     const aborted = new Promise<never>((_resolve, reject) => {

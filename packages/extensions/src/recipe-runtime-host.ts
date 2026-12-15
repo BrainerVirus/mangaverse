@@ -673,6 +673,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
       .request({
         url,
         method: 'GET',
+        operation: job.operation,
         ...(message.payload.headers !== undefined ? { headers: message.payload.headers } : {}),
         timeoutMs,
         signal: job.controller.signal,

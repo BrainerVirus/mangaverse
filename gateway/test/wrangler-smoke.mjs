@@ -51,7 +51,7 @@ async function waitForHealth(deadlineMs = 90_000) {
 async function fetchThrough(token, target, operation) {
   const url = new URL(`${origin}/fetch`);
   url.searchParams.set("provider", "mangadex");
-  url.searchParams.set("version", "0.1.1");
+  url.searchParams.set("version", "0.1.3");
   if (operation !== undefined) url.searchParams.set("operation", operation);
   url.searchParams.set("url", target);
   return fetch(url, {

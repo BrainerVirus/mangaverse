@@ -4,15 +4,15 @@
   "entries": [
     {
       "providerId": "mangadex",
-      "version": "0.1.1",
+      "version": "0.1.3",
       "revision": 1,
-      "digest": "6dda6a82469717e5a5ec239664417fe79ecbb1ad650952c721085872f8839eb6",
+      "digest": "fb7e79533a8645d616383733ccda205214e12fb4f6f18fb8cadf1c9b1253412b",
       "enabled": true,
       "document": {
         "schemaVersion": 2,
         "id": "mangadex",
         "name": "MangaDex web gateway descriptor",
-        "version": "0.1.1",
+        "version": "0.1.3",
         "source": "https://mangadex.org",
         "domains": ["api.mangadex.org", "uploads.mangadex.org", "*.mangadex.network"],
         "languages": ["en"],

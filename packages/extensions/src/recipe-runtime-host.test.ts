@@ -344,6 +344,23 @@ describe('recipe runtime host', () => {
     host.dispose();
   });
 
+  it('forwards the job operation to the host request client as a typed operation', async () => {
+    const operations: (string | undefined)[] = [];
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL, init?: RequestInit) => {
+          operations.push((init as { readonly operation?: string } | undefined)?.operation);
+          onFinalUrl(String(input));
+          return new Response(SEARCH_BODY, { status: 200 });
+        }) as RecipeProviderFetch,
+    });
+    const target = await installation();
+    const result = await host.runtimeFor(target).run('search', { query: '' });
+    expect(result.ok).toBe(true);
+    expect(operations).toEqual(['search']);
+    host.dispose();
+  });
+
   it('denies an undeclared host before any I/O', async () => {
     const fetchImpl = vi.fn<() => Promise<Response>>(
       async () => new Response(SEARCH_BODY, { status: 200 }),

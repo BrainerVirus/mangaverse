@@ -1319,6 +1319,7 @@ async function runOperation(
   const request: ProviderRequest = {
     url: built.value,
     method: 'GET',
+    operation,
     timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
     ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
   };
@@ -1397,6 +1398,7 @@ async function runV2SingleOperation(
   const request: ProviderRequest = {
     url: requestUrl.value,
     method: 'GET',
+    operation,
     timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
     ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
   };
@@ -1642,6 +1644,7 @@ async function runV2ChapterFeed(
     const request: ProviderRequest = {
       url: requestUrl.value,
       method: 'GET',
+      operation: 'chapters',
       timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
       ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
     };
