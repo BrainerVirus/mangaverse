@@ -552,6 +552,18 @@ export async function previewBackupRestore(
   const currentInstalled = await listInstalledExtensions(db);
   const currentProviderIds = new Set(currentInstalled.map((e) => String(e.manifest.id)));
   for (const reference of doc.sourceReferences) {
+    // S15 cutover: an unsigned recipe reference (pre-S13 or manual) is listed
+    // distinctly. It is display-only: restore never installs, trusts or holds it,
+    // and a claimed publisher in a crafted file grants nothing either.
+    if (reference.hasRecipe === true && reference.publisher === undefined) {
+      add(previewIssues, {
+        code: 'restore.legacy_unverified_reference',
+        message:
+          'This source was an unverified (unsigned) recipe on the exporting device. Restore keeps it as a reference only and never installs or trusts it; reinstall it from a signed source to verify it.',
+        severity: 'info',
+        details: { providerId: reference.providerId },
+      });
+    }
     if (reference.hasRecipe === true) {
       add(previewIssues, {
         code: 'restore.recipe_not_restored',

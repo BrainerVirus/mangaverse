@@ -208,16 +208,24 @@ async function refreshMangaDetailFromProvider(
   mangaId: MangaId,
   signal?: AbortSignal,
 ): Promise<MangaDetailData | null> {
-  const [{ fetchMangaDetail }, { getBindingForMangaId }, { fetchProviderMangaDetail }] =
-    await Promise.all([
-      import('@/features/library'),
-      import('./provider-registry.js'),
-      import('../queries/provider-query-options.js'),
-    ]);
+  const [
+    { fetchMangaDetail },
+    { getBindingForMangaId, getRefusalForMangaId },
+    { fetchProviderMangaDetail },
+  ] = await Promise.all([
+    import('@/features/library'),
+    import('./provider-registry.js'),
+    import('../queries/provider-query-options.js'),
+  ]);
 
   const local = await fetchMangaDetail(db, mangaId);
   const binding = getBindingForMangaId(mangaId);
-  if (binding === null) return null;
+  if (binding === null) {
+    // S15: a held or revoked owner refuses typed, before any provider call.
+    const refusal = getRefusalForMangaId(mangaId);
+    if (refusal !== null) throw refusal;
+    return null;
+  }
   return fetchProviderMangaDetail(db, binding, mangaId, local, signal);
 }
 

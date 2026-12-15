@@ -39,6 +39,11 @@ export interface RecipeInstallDialogProps {
   onReviewFile: (file: File) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * S15 reinstall of an unverified, held or revoked provider: the review must be
+   * a signed recipe for this same provider that passes full verification.
+   */
+  reinstall?: { readonly providerName: string } | null;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -313,6 +318,7 @@ function RecipeBody({
   isLoading,
   onTrustKey,
   contentNoMatchNotice,
+  reinstall,
   onReviewFile,
   onReviewUrl,
 }: {
@@ -325,11 +331,22 @@ function RecipeBody({
   readonly isLoading: boolean;
   readonly onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
   readonly contentNoMatchNotice?: ReactNode;
+  readonly reinstall: RecipeInstallDialogProps['reinstall'];
   readonly onReviewFile: (file: File) => void;
   readonly onReviewUrl: (url: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-4 py-1.5">
+      {reinstall !== null && reinstall !== undefined ? (
+        <Alert data-testid="recipe-reinstall-notice">
+          <AlertTitle>Reinstall {reinstall.providerName}</AlertTitle>
+          <AlertDescription>
+            Choose a signed recipe for this same provider. It must pass publisher verification,
+            including a fingerprint check for a key this device has not seen. Nothing changes until
+            you confirm.
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {errorMessage !== null ? (
         <Alert variant="destructive">
           <AlertTitle>Recipe rejected</AlertTitle>
@@ -426,6 +443,7 @@ export function RecipeInstallDialog({
   onReviewFile,
   onConfirm,
   onCancel,
+  reinstall = null,
 }: RecipeInstallDialogProps) {
   const jsonRef = useRef<HTMLTextAreaElement | null>(null);
   const urlRef = useRef<HTMLInputElement | null>(null);
@@ -453,6 +471,7 @@ export function RecipeInstallDialog({
             isLoading={isLoading}
             {...(onTrustKey !== undefined ? { onTrustKey } : {})}
             contentNoMatchNotice={contentNoMatchNotice}
+            reinstall={reinstall}
             onReviewFile={onReviewFile}
             onReviewUrl={onReviewUrl}
           />

@@ -21,6 +21,30 @@ export interface InstalledProviderSummary {
    * no provider call may run on the web.
    */
   readonly recipeWebBlocked: boolean;
+  /** S15 cutover trust and lifecycle state; absent only in fixtures that predate it. */
+  readonly trust?: ProviderTrustSummary;
+}
+
+/**
+ * Serializable view of `InstallLifecycle` for UI: the trust class, the user's
+ * explicit decision and which cutover actions the row offers.
+ */
+export interface ProviderTrustSummary {
+  readonly trustClass:
+    | 'official-bundled'
+    | 'signed-trusted'
+    | 'signed-unverified'
+    | 'unsigned'
+    | 'revoked';
+  readonly decision: 'declined' | 'held' | null;
+  readonly needsDecision: boolean;
+  /** Why new provider calls are refused, or null when they may start. */
+  readonly refused: 'held' | 'revoked' | null;
+  /** Held because an unsigned row has no decision yet, not by the user's choice. */
+  readonly heldByDefault: boolean;
+  readonly canReinstall: boolean;
+  readonly canDecline: boolean;
+  readonly canHold: boolean;
 }
 
 /** Providers currently marked unreachable, by provider id, with the classified cause. */
@@ -36,4 +60,5 @@ export interface ProviderDetailData {
   readonly capabilities: readonly CapabilityDisplayRow[];
   readonly permissions: readonly PermissionDisplayRow[];
   readonly settings: ProviderSettingsValues;
+  readonly trust?: ProviderTrustSummary;
 }

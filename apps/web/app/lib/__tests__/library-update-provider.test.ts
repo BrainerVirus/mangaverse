@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   recordProviderFailure: vi.fn<(...args: never[]) => Promise<void>>(),
   getProviderBinding: vi.fn<(...args: never[]) => unknown>(),
+  currentProviderRefusal: vi.fn<(...args: never[]) => Promise<unknown>>(),
   reportBackgroundProviderFailure: vi.fn<(...args: never[]) => void>(),
   markProviderReachable: vi.fn<(providerId: string) => void>(),
 }));
@@ -27,6 +28,7 @@ vi.mock('@app/extensions', async (importOriginal) => {
 
 vi.mock('../provider-registry.js', () => ({
   getProviderBinding: mocks.getProviderBinding,
+  currentProviderRefusal: mocks.currentProviderRefusal,
 }));
 
 vi.mock('../provider-failure-report.js', () => ({
@@ -72,6 +74,7 @@ beforeEach(() => {
   mocks.loadProviderSettings.mockReset().mockResolvedValue({});
   mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
   mocks.getProviderBinding.mockReset().mockReturnValue({ createProvider: () => provider });
+  mocks.currentProviderRefusal.mockReset().mockResolvedValue(null);
   mocks.reportBackgroundProviderFailure.mockReset();
   mocks.markProviderReachable.mockReset();
 });
@@ -116,6 +119,22 @@ describe('createLibraryUpdateProviderResolver availability', () => {
       reason: 'Provider does not expose chapter lists.',
     });
     expect(mocks.getProviderBinding).not.toHaveBeenCalled();
+  });
+
+  it('a held or revoked provider (S15) is unavailable with its refusal and never builds a runtime', async () => {
+    const createProvider = vi.fn<() => unknown>(() => provider);
+    mocks.getProviderBinding.mockReturnValue({ createProvider });
+    mocks.currentProviderRefusal.mockResolvedValue({
+      code: 'extensions.install.held',
+      message: 'This unsigned provider is on hold.',
+    });
+    const resolve = createLibraryUpdateProviderResolver(db);
+
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'This unsigned provider is on hold.',
+    });
+    expect(createProvider).not.toHaveBeenCalled();
   });
 
   it('a missing runtime binding is unavailable', async () => {

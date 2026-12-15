@@ -14,6 +14,7 @@ import {
 
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import type { ExtensionCoreDependencies } from './confirm-install.js';
+import { forgetInstallLifecycle } from './install-lifecycle.js';
 import { validateManifestInstallPolicy } from './install-policy.js';
 import { checkInstalledRecipe } from './recipe-install.js';
 
@@ -141,6 +142,8 @@ export async function uninstallInstalledProvider(
     return err(cur.error);
   }
   await deleteInstalledExtension(deps.db, id);
+  // Decline/hold and key provenance belong to the row; uninstall forgets them.
+  await forgetInstallLifecycle(deps.db, id);
   await recordExtensionLog(deps.db, {
     providerId: id,
     level: 'info',

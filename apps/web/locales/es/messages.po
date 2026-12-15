@@ -650,3 +650,13 @@ msgstr "Descargas fuera de tus idiomas de contenido"
 #: app/components/DownloadSelectionNotice.tsx:30
 msgid "downloads.outsideSelection"
 msgstr "{count, plural, one {# descarga almacenada está fuera de tus idiomas de contenido actuales y sigue disponible para lectura sin conexión.} other {# descargas almacenadas están fuera de tus idiomas de contenido actuales y siguen disponibles para lectura sin conexión.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:133
+msgid "extensions.trust.declineFailed"
+msgstr "No se pudo guardar tu elección para este proveedor."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:160
+msgid "extensions.trust.holdFailed"
+msgstr "No se pudo poner este proveedor en espera."

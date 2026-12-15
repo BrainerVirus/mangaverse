@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import {
+  keepUnsignedProvider,
   MANGADEX_APP_MANGA_ID,
   openCategoryManager,
   showReaderControls,
@@ -137,6 +138,7 @@ async function installTargetProvider(page: Page): Promise<void> {
     timeout: 20_000,
   });
   await expect(page.getByText('Backup Target').first()).toBeVisible({ timeout: 20_000 });
+  await keepUnsignedProvider(page, 'backup-target');
 }
 
 async function selectProvider(page: Page, name: string, provider: string): Promise<void> {

@@ -98,12 +98,25 @@ export function revokeProviderNetworkAccess(
 async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promise<void> {
   const installed = await listInstalledExtensions(db);
   const desktop = hasDesktopBridge();
-  const { buildRecipeTransportPolicy, checkInstalledRecipe, validateManifestInstallPolicy } =
-    await import('@app/extensions/core');
+  const {
+    buildRecipeTransportPolicy,
+    checkInstalledRecipe,
+    loadInstallLifecycles,
+    validateManifestInstallPolicy,
+  } = await import('@app/extensions/core');
+  // A held or revoked row (S15) is left out like a disabled one: main drops it
+  // and, per S14b, clears its partition and token slots. An unreadable trust
+  // state leaves every recipe out (fail closed); the bundled provider stays.
+  const lifecycles = await loadInstallLifecycles({ db }, installed);
+  const refused = (entry: (typeof installed)[number]): boolean => {
+    if (!lifecycles.ok) return entry.manifest.recipe !== undefined;
+    const lifecycle = lifecycles.value.get(String(entry.id));
+    return lifecycle !== undefined && lifecycle.refusal !== null;
+  };
   const snapshot: ProviderNetworkRegistration[] = [];
   const reviewed = await Promise.all(
     installed.map(async (entry) => {
-      if (!entry.enabled) return null;
+      if (!entry.enabled || refused(entry)) return null;
       const id = String(entry.manifest.id);
       const bundled = getBundledProviderManifest(id);
       if (bundled !== undefined && entry.manifest.recipe === undefined) {
@@ -158,5 +171,6 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
   if (!result.ok) {
     throw new Error(result.error.message);
   }
-  if (desktop) await registerInstalledRecipeProviders(db, installed);
+  // Also on the web: it rebuilds the typed refusals the provider seam reads.
+  await registerInstalledRecipeProviders(db, installed);
 }

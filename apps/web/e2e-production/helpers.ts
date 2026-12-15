@@ -721,3 +721,16 @@ export async function settledBox(locator: Locator) {
     .toBe(true);
   return (await locator.boundingBox())!;
 }
+
+/**
+ * S15 cutover: an unsigned provider installed from a manifest URL starts held
+ * (no provider calls). A spec that then uses it chooses Keep through the same
+ * provider-detail action a user takes; the hold itself is product behavior.
+ */
+export async function keepUnsignedProvider(page: Page, providerId: string): Promise<void> {
+  await page.goto(`/extensions/${providerId}`);
+  const notice = page.getByTestId('provider-trust-notice');
+  await expect(notice).toContainText('Unsigned provider on hold', { timeout: 20_000 });
+  await notice.getByRole('button', { name: 'Keep as is' }).click();
+  await expect(notice).toContainText('Kept as unverified', { timeout: 20_000 });
+}

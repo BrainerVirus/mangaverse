@@ -2,7 +2,7 @@ import { getChapter } from '@/data/reader-repository';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ChapterId } from '@app/shared';
 
-import { getBindingForChapterId } from '../../lib/provider-registry.js';
+import { currentProviderRefusal, getBindingForChapterId } from '../../lib/provider-registry.js';
 import type { DownloadChapterSource } from './download-engine.js';
 
 /**
@@ -32,7 +32,16 @@ export async function loadDownloadChapter(
 ): Promise<DownloadChapterSource | undefined> {
   // The provider page graph loads when a download actually starts, not with the
   // shell's downloads provider.
-  const { ensureProviderChapterPages } = await import('../../queries/provider-query-options.js');
+  // Job-start check (S15): a held or revoked provider starts no new download,
+  // even when the page list is already stored; reading stored pages is unaffected.
+  const [{ ensureProviderChapterPages }, queued] = await Promise.all([
+    import('../../queries/provider-query-options.js'),
+    readDownloadChapter(db, chapterId),
+  ]);
+  if (queued !== undefined) {
+    const refusal = await currentProviderRefusal(db, queued.providerId);
+    if (refusal !== null) throw refusal;
+  }
   await ensureProviderChapterPages(db, chapterId, signal);
   return readDownloadChapter(db, chapterId);
 }

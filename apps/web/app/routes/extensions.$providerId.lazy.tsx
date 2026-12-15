@@ -1,8 +1,11 @@
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLingui } from '@lingui/react/macro';
 import {
+  declineUnverifiedProvider,
   extensionsQueryKeys,
   fetchProviderDetail,
+  holdUnverifiedProvider,
   ProviderDetailPage,
   removeProvider,
   setProviderEnabled,
@@ -12,6 +15,7 @@ import {
 import type { ProviderSettingsValues } from '@app/shared';
 import { getDefaultAppSettings, hasProviderCapability } from '@app/shared';
 import { useState } from 'react';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -46,6 +50,15 @@ export const Route = createLazyFileRoute('/extensions/$providerId')({
 });
 
 function ProviderDetailRoute() {
+  return (
+    <LocaleScope>
+      <ProviderDetailRouteContent />
+    </LocaleScope>
+  );
+}
+
+function ProviderDetailRouteContent() {
+  const { t } = useLingui();
   const { providerId } = Route.useParams();
   const navigate = useNavigate();
   const router = useRouter();
@@ -103,6 +116,64 @@ function ProviderDetailRoute() {
         await revokeProviderNetworkAccess(providerId, commit);
       }
       // The id lookups gate on the recipe binding's enabled state; refresh it now.
+      await refreshRecipeProviderBindings(db);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+    },
+  });
+
+  // S15 cutover: keep an unverified provider as it is (an explicit recorded
+  // choice, not a delete). It trusts nothing and changes no network access.
+  const declineMutation = useMutation({
+    meta: {
+      feedback: {
+        surface: 'toast',
+        message: t({
+          id: 'extensions.trust.declineFailed',
+          message: 'Could not save your choice for this provider.',
+        }),
+      },
+    },
+    mutationFn: async () => {
+      if (db === null) {
+        throw new Error('Database is not ready.');
+      }
+      const result = await declineUnverifiedProvider(db, providerId);
+      if (!result.ok) {
+        throw result.error;
+      }
+      await flushLocalDb();
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
+    },
+  });
+
+  // S15 cutover hold: main loses access before the hold commits (as a disable
+  // does), so no call can start in between; the S14b partition is cleared.
+  const holdMutation = useMutation({
+    meta: {
+      feedback: {
+        surface: 'toast',
+        message: t({
+          id: 'extensions.trust.holdFailed',
+          message: 'Could not put this provider on hold.',
+        }),
+      },
+    },
+    mutationFn: async () => {
+      if (db === null) {
+        throw new Error('Database is not ready.');
+      }
+      await revokeProviderNetworkAccess(providerId, async () => {
+        const result = await holdUnverifiedProvider(db, providerId);
+        if (!result.ok) {
+          throw result.error;
+        }
+        await flushLocalDb();
+      });
       await refreshRecipeProviderBindings(db);
     },
     onSettled: () => {
@@ -200,6 +271,22 @@ function ProviderDetailRoute() {
       }}
       onRemove={() => {
         removeMutation.mutate();
+      }}
+      trustActions={{
+        isBusy: declineMutation.isPending || holdMutation.isPending,
+        onReinstall: () => {
+          void navigate({
+            to: '/extensions/$providerId',
+            params: { providerId },
+            search: { recipe: true, reinstall: providerId },
+          });
+        },
+        onDecline: () => {
+          declineMutation.mutate();
+        },
+        onHold: () => {
+          holdMutation.mutate();
+        },
       }}
     />
   );

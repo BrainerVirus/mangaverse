@@ -6,11 +6,12 @@ import type {
 } from '@app/shared';
 import { toExtensionInstallId, toProviderId } from '@app/shared';
 
-import type { InstalledProviderSummary } from './types.js';
+import type { InstalledProviderSummary, ProviderTrustSummary } from './types.js';
 
 function summarizeInstalledProvider(
   provider: ExtensionInstallMetadata,
   runtime: 'web' | 'desktop',
+  trust: ProviderTrustSummary | undefined,
 ): InstalledProviderSummary {
   const enabledCapabilities = Object.values(provider.manifest.capabilities).filter(Boolean).length;
   const isRecipe = provider.manifest.recipe !== undefined;
@@ -27,6 +28,7 @@ function summarizeInstalledProvider(
     // Recipes are a desktop feature. On the web the metadata stays visible, but
     // no recipe call may run, whatever a legacy approval flag says.
     recipeWebBlocked: isRecipe && runtime === 'web',
+    ...(trust !== undefined ? { trust } : {}),
   };
 }
 
@@ -34,10 +36,10 @@ export async function fetchExtensionsPage(
   db: AppDrizzleDb,
   runtime: 'web' | 'desktop' = 'web',
 ): Promise<{ providers: InstalledProviderSummary[]; registries: ExtensionRegistryEntry[] }> {
-  const [{ listInstalledProviders }, { listExtensionRegistries }] = await Promise.all([
-    import('./core/index.js'),
-    import('@app/db'),
-  ]);
+  const [
+    { listInstalledProviders, loadInstallLifecycles, toProviderTrustSummary },
+    { listExtensionRegistries },
+  ] = await Promise.all([import('./core/index.js'), import('@app/db')]);
   const [result, registries] = await Promise.all([
     listInstalledProviders(db),
     listExtensionRegistries(db),
@@ -45,9 +47,20 @@ export async function fetchExtensionsPage(
   if (!result.ok) {
     throw result.error;
   }
+  const lifecycles = await loadInstallLifecycles({ db }, result.value);
+  if (!lifecycles.ok) {
+    throw lifecycles.error;
+  }
 
   const providers = [
-    ...result.value.map((provider) => summarizeInstalledProvider(provider, runtime)),
+    ...result.value.map((provider) => {
+      const lifecycle = lifecycles.value.get(String(provider.id));
+      return summarizeInstalledProvider(
+        provider,
+        runtime,
+        lifecycle === undefined ? undefined : toProviderTrustSummary(lifecycle),
+      );
+    }),
   ].sort((a, b) => a.name.localeCompare(b.name));
   registries.sort((a, b) => a.name.localeCompare(b.name));
 

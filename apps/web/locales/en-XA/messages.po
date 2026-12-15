@@ -650,3 +650,13 @@ msgstr "Ðöŵñĺöáðš öûţšïðé ýöûŕ çöñţéñţ ĺáñğûáğ
 #: app/components/DownloadSelectionNotice.tsx:30
 msgid "downloads.outsideSelection"
 msgstr "{count, plural, one {# šţöŕéð ðöŵñĺöáð ïš öûţšïðé ýöûŕ çûŕŕéñţ çöñţéñţ ĺáñğûáğéš áñd ŕéḿáïñš áVáïĺáßĺé föŕ öffĺïñé ŕéáðïñğ.} other {# šţöŕéð ðöŵñĺöáðš áŕé öûţšïðé ýöûŕ çûŕŕéñţ çöñţéñţ ĺáñğûáğéš áñd ŕéḿáïñ áVáïĺáßĺé föŕ öffĺïñé ŕéáðïñğ.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:133
+msgid "extensions.trust.declineFailed"
+msgstr "Çöûĺð ñöţ šáVé ýöûŕ çĥöïçé föŕ ţĥïš þŕöVïðéŕ."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:160
+msgid "extensions.trust.holdFailed"
+msgstr "Çöûĺð ñöţ þûţ ţĥïš þŕöVïðéŕ öñ ĥöĺð."

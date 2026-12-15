@@ -32,6 +32,7 @@ const binding = {
 } as unknown as ProviderAppBinding;
 
 vi.mock('../../lib/provider-registry.js', () => ({
+  currentProviderRefusal: async () => null,
   listProviderBindings: () => [binding],
   getProviderBinding: () => binding,
   getBindingForChapterId: () => null,

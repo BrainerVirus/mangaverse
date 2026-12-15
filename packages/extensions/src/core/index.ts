@@ -109,6 +109,16 @@ export {
   prepareRecipeInstall,
   prepareRecipeInstallFromUrl,
 } from './recipe-install.js';
+export {
+  INSTALL_LIFECYCLE_SETTING_KEY,
+  checkReinstallReview,
+  classifyInstall,
+  declineUnverifiedInstall,
+  holdUnverifiedInstall,
+  loadInstallLifecycles,
+  toProviderTrustSummary,
+} from './install-lifecycle.js';
+export type { InstallLifecycle, InstallTrustClass } from './install-lifecycle.js';
 export type {
   RecipeInstallAuthenticity,
   RecipeInstallDependencies,

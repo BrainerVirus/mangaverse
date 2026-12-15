@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   createUserInitiatedFetch: vi.fn<() => typeof fetch>(),
   syncAllowlist: vi.fn<(...args: never[]) => Promise<void>>(),
   getBinding: vi.fn<(providerId: string) => unknown>(),
+  getRefusal: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null),
   userFetch: vi.fn<typeof fetch>(),
 }));
 
@@ -53,6 +54,7 @@ vi.mock('../provider-allowlist-sync.js', () => ({
 }));
 vi.mock('../provider-registry.js', () => ({
   getProviderBinding: mocks.getBinding,
+  currentProviderRefusal: mocks.getRefusal,
 }));
 
 import {
@@ -243,6 +245,27 @@ describe('useProviderHealth', () => {
     expect(result.current.state.error).toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions', 'activity', 'mangadex'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions'] });
+  });
+
+  it('Given a held provider (S15), When network checks are requested, Then no runtime is built and no probe is attached', async () => {
+    const createProvider = vi.fn<() => unknown>(() => ({
+      search: vi.fn<() => Promise<unknown>>(),
+    }));
+    mocks.getBinding.mockReturnValue({ createProvider });
+    mocks.getRefusal.mockResolvedValue({ code: 'extensions.install.held' });
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useProviderHealth(db, 'mangadex', options()), { wrapper });
+    await act(async () => {
+      result.current.state.onIncludeNetworkChange(true);
+    });
+    await act(async () => {
+      result.current.state.onRun();
+    });
+    await waitFor(() => expect(result.current.state.report).toEqual(REPORT));
+    const call = mocks.runHealthCheck.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(call[1]).not.toHaveProperty('networkProbe');
+    expect(createProvider).not.toHaveBeenCalled();
+    mocks.getRefusal.mockResolvedValue(null);
   });
 
   it('Given a searchable binding and network checks on, When running, Then the probe searches with saved settings', async () => {

@@ -44,6 +44,11 @@ import { useState, type ReactNode } from 'react';
 import { downloadJson } from '../download-json.js';
 import type { ProviderDetailData } from '../types.js';
 import { ProviderSettingsForm, type ProviderSettingsFormProps } from './ProviderSettingsForm.js';
+import {
+  ProviderTrustBadge,
+  ProviderTrustNotice,
+  type ProviderTrustActions,
+} from './ProviderTrustNotice.js';
 
 export type ActivityLevelFilter = 'all' | ExtensionLogLevel;
 
@@ -102,6 +107,8 @@ export interface ProviderDetailPageProps {
   unreachableCause?: NetworkCause | undefined;
   embedded?: boolean;
   onRetryLoad?: () => void;
+  /** S15 cutover actions for an unverified, held or revoked provider. */
+  trustActions?: ProviderTrustActions;
 }
 
 function UninstallProviderDialog({
@@ -637,6 +644,7 @@ function ProviderOverviewRecipeRows({ provider }: { provider: ProviderDetailData
 
 function ProviderDetailHeader({
   provider,
+  trust,
   unreachableCause,
   onBack,
   isUpdating,
@@ -644,6 +652,7 @@ function ProviderDetailHeader({
   onUninstall,
 }: {
   provider: ProviderDetailData['provider'];
+  trust: ProviderDetailData['trust'];
   unreachableCause: NetworkCause | undefined;
   onBack: (() => void) | undefined;
   isUpdating: boolean;
@@ -664,6 +673,7 @@ function ProviderDetailHeader({
             {healthLabel(provider.health)}
           </Badge>
           <RecipeBadge provider={provider} />
+          <ProviderTrustBadge trust={trust} />
           <UnreachableBadge providerName={provider.manifest.name} cause={unreachableCause} />
         </>
       }
@@ -759,6 +769,7 @@ export function ProviderDetailPage({
   unreachableCause,
   embedded = false,
   onRetryLoad,
+  trustActions,
 }: ProviderDetailPageProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
@@ -799,11 +810,18 @@ export function ProviderDetailPage({
     <DetailFrame embedded={embedded}>
       <ProviderDetailHeader
         provider={provider}
+        trust={data.trust}
         unreachableCause={unreachableCause}
         onBack={onBack}
         isUpdating={isUpdating}
         onToggleEnabled={onToggleEnabled}
         onUninstall={() => setConfirmOpen(true)}
+      />
+
+      <ProviderTrustNotice
+        trust={data.trust}
+        providerName={provider.manifest.name}
+        {...trustActions}
       />
 
       <ProviderWarningsAlert provider={provider} />

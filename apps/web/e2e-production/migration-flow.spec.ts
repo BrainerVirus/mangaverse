@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, test, TINY_JPEG, waitForPingQuiet } from './helpers.js';
+import { fixturesDir, keepUnsignedProvider, test, TINY_JPEG, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -142,6 +142,7 @@ async function installTargetProvider(page: Page) {
     timeout: 20_000,
   });
   await expect(page.getByText('Demo Target').first()).toBeVisible({ timeout: 20_000 });
+  await keepUnsignedProvider(page, 'demo-target');
 }
 
 function candidateRow(page: Page, title: string) {

@@ -735,3 +735,13 @@ msgstr "Downloads outside your content languages"
 #: app/components/DownloadSelectionNotice.tsx:30
 msgid "downloads.outsideSelection"
 msgstr "{count, plural, one {# stored download is outside your current content languages and remains available for offline reading.} other {# stored downloads are outside your current content languages and remain available for offline reading.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:133
+msgid "extensions.trust.declineFailed"
+msgstr "Could not save your choice for this provider."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:160
+msgid "extensions.trust.holdFailed"
+msgstr "Could not put this provider on hold."

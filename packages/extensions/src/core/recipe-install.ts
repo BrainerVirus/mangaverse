@@ -6,6 +6,7 @@ import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import { parseBoundedJson, parseRecipeDocument, validateRecipeDocument } from '@app/extensions-sdk';
 
 import { loadCatalogTrustState, saveCatalogTrustState } from './catalog-trust-store.js';
+import { recordConfirmedInstall } from './install-lifecycle.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
@@ -524,9 +525,11 @@ export async function confirmRecipeInstall(
     );
   }
 
+  let keyTrust: PublisherKeyTrustInfo | null = null;
   if (expected.descriptor !== null) {
     const reverified = await verifySignedRecipe(expected.descriptor, recipe, deps);
     if (!reverified.ok) return reverified;
+    keyTrust = reverified.value.keyTrust;
   }
 
   const manifest = recipeToManifest(recipe, {
@@ -587,7 +590,9 @@ export async function confirmRecipeInstall(
     message: `${updating ? 'Updated recipe to' : 'Installed recipe'} v${recipe.version}.`,
     details: { version: recipe.version, checksum },
   });
-  return ok(undefined);
+  // The key binding a later revocation is checked against (S15 cutover). A
+  // verified install also completes the reinstall flow for an unverified row.
+  return recordConfirmedInstall(deps.db, { providerId: recipe.id, digest: checksum, keyTrust });
 }
 
 /** The installed recipe document for a provider, re-validated, or null. */

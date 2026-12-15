@@ -32,6 +32,7 @@ import {
   getChapterReadState,
   getLibraryEntryForManga,
   getMangaIdentity,
+  getAppSetting,
   getAppSettings,
   getReaderSettings,
   getThemeDefinition,
@@ -1881,6 +1882,58 @@ describe('backup restore and recipe review', () => {
 
     // Restore never promotes source references into install rows or bindings.
     expect(await listInstalledExtensions(db)).toEqual([]);
+  });
+
+  it('Given unsigned and signed recipe references, Then preview lists only the unsigned one as a legacy unverified reference and restore installs, trusts and holds nothing', async () => {
+    const { db } = await createSqlJsHarness();
+    const now = new Date().toISOString();
+    const row = (id: string, built: Record<string, unknown>) => ({
+      id: toExtensionInstallId(id),
+      manifest: built,
+      sourceUrl: 'https://example.test/manifest.json',
+      installedVersion: '1.0.0',
+      enabled: true,
+      installedAt: now,
+      state: 'installed',
+      health: 'ok',
+      warnings: [],
+    });
+    const doc = {
+      schemaVersion: 4,
+      metadata,
+      library: [],
+      mangaIdentities: [],
+      installedExtensions: [
+        row('legacy-recipe', manifest('legacy-recipe', { recipe: { schemaVersion: 1 } })),
+        row(
+          'signed-recipe',
+          manifest('signed-recipe', {
+            recipe: { schemaVersion: 1 },
+            source: { url: 'https://example.test/manifest.json', publisher: 'edge-publisher' },
+            signature: 'sig',
+          }),
+        ),
+        row('code-provider', manifest('code-provider')),
+      ],
+      readerSettings: getDefaultReaderSettings(),
+      providerSettings: { providerSnapshots: [] },
+      themeSettings: { themeId: 'default', dark: false },
+    };
+
+    const preview = await previewBackupRestore(db, doc);
+    expect(preview.backupOk).toBe(true);
+    const legacy = preview.previewIssues.filter(
+      (issue) => issue.code === 'restore.legacy_unverified_reference',
+    );
+    expect(legacy).toEqual([
+      expect.objectContaining({ severity: 'info', details: { providerId: 'legacy-recipe' } }),
+    ]);
+
+    expect((await applyBackupRestore(db, doc)).ok).toBe(true);
+    expect(await listInstalledExtensions(db)).toEqual([]);
+    // No device-local decision, provenance or trust record is created by restore.
+    expect(await getAppSetting(db, 'extensions.install.lifecycle')).toBeUndefined();
+    expect(await getAppSetting(db, 'extensions.catalog.trust-state')).toBeUndefined();
   });
 });
 

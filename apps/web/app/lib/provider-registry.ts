@@ -31,6 +31,7 @@ import { createProviderFetch } from './provider-fetch.js';
 import { createModuleRecipeWorker } from './recipe-worker/module-worker.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import type {
+  AppError,
   Chapter,
   ChapterId,
   ChapterPage,
@@ -185,6 +186,82 @@ interface RecipeBindingState {
 }
 const recipeBindingStates = new Map<string, RecipeBindingState>();
 let registrationGeneration = 0;
+
+/**
+ * Typed refusals for installed rows that may not start new provider calls: a
+ * held unverified row or a revoked digest/key (S15 cutover). Rebuilt with the
+ * bindings; stored chapters never consult it, so they stay readable.
+ */
+let providerRefusals: ReadonlyMap<string, AppError> = new Map();
+
+/** The typed refusal for new calls through this provider, or null. */
+export function getProviderRefusal(providerId: string): AppError | null {
+  return providerRefusals.get(providerId) ?? null;
+}
+
+/**
+ * Id ownership for refused recipes. A held or revoked recipe has no binding
+ * (it owns nothing, so no path can build its runtime), but its app ids still
+ * map to a typed refusal for the caller that would otherwise report a generic
+ * missing source.
+ */
+interface RefusedIdentity {
+  readonly isAppMangaId: (mangaId: MangaId) => boolean;
+  readonly parseAppChapterId: (chapterId: ChapterId) => string | null;
+}
+let refusedIdentities: ReadonlyMap<string, RefusedIdentity> = new Map();
+
+/** The typed refusal for the refused provider that owns this app manga id, or null. */
+export function getRefusalForMangaId(mangaId: MangaId): AppError | null {
+  for (const [providerId, identity] of refusedIdentities) {
+    if (identity.isAppMangaId(mangaId)) return getProviderRefusal(providerId);
+  }
+  return null;
+}
+
+/** The typed refusal for the refused provider that owns this app chapter id, or null. */
+export function getRefusalForChapterId(chapterId: ChapterId): AppError | null {
+  for (const [providerId, identity] of refusedIdentities) {
+    if (identity.parseAppChapterId(chapterId) !== null) return getProviderRefusal(providerId);
+  }
+  return null;
+}
+
+async function loadProviderRefusals(
+  db: AppDrizzleDb,
+  installed: readonly ExtensionInstallMetadata[],
+): Promise<ReadonlyMap<string, AppError>> {
+  const { loadInstallLifecycles } = await import('@app/extensions/core');
+  const result = await loadInstallLifecycles({ db }, installed);
+  const refusals = new Map<string, AppError>();
+  if (!result.ok) {
+    // Fail closed for installed recipes: without the trust state a revocation
+    // cannot be ruled out. The bundled provider is not a recipe and keeps working.
+    for (const entry of installed) {
+      if (entry.manifest.recipe !== undefined) refusals.set(String(entry.id), result.error);
+    }
+    return refusals;
+  }
+  for (const lifecycle of result.value.values()) {
+    if (lifecycle.refusal !== null) refusals.set(lifecycle.providerId, lifecycle.refusal);
+  }
+  return refusals;
+}
+
+/**
+ * Job-start check against the current device state (not the last binding
+ * snapshot): a revocation or hold recorded since the last sync still refuses.
+ */
+export async function currentProviderRefusal(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<AppError | null> {
+  const installed = await listInstalledExtensions(db);
+  const entry = installed.find((item) => String(item.id) === providerId);
+  if (entry === undefined) return null;
+  const refusals = await loadProviderRefusals(db, [entry]);
+  return refusals.get(providerId) ?? null;
+}
 let bindingRevision = 0;
 let recipeRuntimeHost: RecipeRuntimeHost | null = null;
 
@@ -229,6 +306,10 @@ export async function registerInstalledRecipeProviders(
   const generation = ++registrationGeneration;
   recipeBindings.clear();
   recipeBindingStates.clear();
+  const refusals = await loadProviderRefusals(db, installed);
+  if (generation !== registrationGeneration) return;
+  providerRefusals = refusals;
+  refusedIdentities = new Map();
   if (
     !hasDesktopBridge() ||
     !installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)
@@ -241,6 +322,8 @@ export async function registerInstalledRecipeProviders(
   const reviews = Promise.all(
     installed.map(async (entry) => {
       if (!entry.enabled || entry.manifest.recipe === undefined) return null;
+      // A held or revoked recipe owns nothing, like a disabled one.
+      if (refusals.has(String(entry.id))) return null;
       const result = await checkInstalledRecipe(entry);
       return result.ok ? { entry, recipe: result.value } : null;
     }),
@@ -250,6 +333,14 @@ export async function registerInstalledRecipeProviders(
   const host = recipeHost(runtimeModule);
   const { createRecipeIdentityMapping, createRecipeProvider, markProviderUnavailable } =
     runtimeModule;
+  const refused = new Map<string, RefusedIdentity>();
+  for (const entry of installed) {
+    const providerId = String(entry.manifest.id);
+    if (entry.enabled && entry.manifest.recipe !== undefined && refusals.has(providerId)) {
+      refused.set(providerId, createRecipeIdentityMapping(providerId, entry.sourceUrl));
+    }
+  }
+  refusedIdentities = refused;
   const retained: { providerId: string; digest: string }[] = [];
   for (const result of reviewed) {
     if (result === null) continue;
@@ -352,6 +443,9 @@ export function resolveInstalledProviderFrom(
   if (entry === undefined) {
     return null;
   }
+  if (providerRefusals.has(providerId)) {
+    return null;
+  }
 
   const binding = getProviderBinding(providerId);
   if (binding === null) {
@@ -377,11 +471,19 @@ export function resolveInstalledProviderFrom(
 /**
  * Resolves the runtime contract for an installed and enabled provider.
  * Disabled or unknown providers resolve to null — no remote call may happen
- * through a provider the user turned off.
+ * through a provider the user turned off. A held or revoked provider (S15)
+ * rejects with its typed refusal, read from current device state: this is the
+ * job-start seam for search, detail, chapters, pages, Discover and migration.
  */
 export async function resolveInstalledProvider(
   db: AppDrizzleDb,
   providerId: string,
 ): Promise<ProviderContract | null> {
-  return resolveInstalledProviderFrom(await listInstalledExtensions(db), providerId);
+  const installed = await listInstalledExtensions(db);
+  const entry = installed.find((item) => String(item.id) === providerId);
+  if (entry !== undefined) {
+    const refusal = (await loadProviderRefusals(db, [entry])).get(providerId);
+    if (refusal !== undefined) throw refusal;
+  }
+  return resolveInstalledProviderFrom(installed, providerId);
 }
