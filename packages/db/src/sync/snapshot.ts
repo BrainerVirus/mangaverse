@@ -272,18 +272,23 @@ export function enqueueLocalSnapshot(
       .all()) {
       const payload = chapterReadStatePayload(
         row.readState,
-        { providerChapterId: row.providerChapterId, providerId: row.providerId },
+        {
+          providerChapterId: row.providerChapterId,
+          releaseId: row.releaseId,
+          providerId: row.providerId,
+        },
         { providerId: row.mappingProviderId, providerMangaId: row.providerMangaId },
       );
       if (payload === undefined) continue;
+      const stableId =
+        row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
+          ? row.releaseId
+          : row.providerChapterId;
+      if (stableId === null || stableId === undefined || stableId === '') continue;
       enqueueRecordUpsert(
         tx,
         'chapter_read_state',
-        chapterReadStateKey(
-          row.mappingProviderId,
-          row.providerMangaId,
-          row.releaseId ?? row.providerChapterId ?? '',
-        ),
+        chapterReadStateKey(row.mappingProviderId, row.providerMangaId, stableId),
         payload,
         now,
       );

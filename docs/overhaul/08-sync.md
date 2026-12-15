@@ -49,17 +49,25 @@ cannot replay on every pull and one bad field cannot poison the whole blob. Prov
 - **Chapter read-state keying and aliases.** Writers key `chapter_read_state` by the mapping plus
   `release_id` when present (`chapterReadStateKey(providerId, providerMangaId, releaseId)`), falling
   back to the raw `providerChapterId` only for unresolved legacy rows. The payload carries the
-  stable `releaseId` (when present) alongside the raw `providerChapterId`. Apply resolves the local
-  chapter by explicit payload `releaseId`, then the key's third component as a release id (covering
-  S8/S8s2 records that were release-keyed before the payload carried it), and only then by the raw
-  id for pre-S8 raw-keyed records and unresolved legacy rows; it never matches by display number and
-  never retargets a chapter already resolved to another release. HLC ordering is checked across
+  stable `releaseId` (when present) alongside the raw `providerChapterId`, including first-upload
+  snapshot rows (raw-only legacy rows omit `releaseId`). Apply collects every present id — payload
+  `releaseId`, key third component (era-ambiguous: pre-S8 raw key or S8/S8s2 release key), payload
+  `providerChapterId` — and resolves each against local chapters by release and by raw. It attaches
+  only when every present id is consistent with **one** local chapter: ids resolving to different
+  chapters, a key third component that matches neither that chapter's release nor its raw id, a
+  payload-release vs key-release disagreement, or an unresolved raw divergence are held pending
+  with no write and no echo. It never matches by display number and never retargets a chapter
+  resolved to another release; a legacy raw key from before a raw-id change that matches neither
+  current id is in the documented diverged-neither-match held class. HLC ordering is checked across
   every alias key of that local chapter, so a tombstone at the release key blocks a stale raw-key
-  replay and vice versa. **Bounded residual:** when a pre-S8 client and an S16 client both write the
-  same diverged chapter, the server can retain both the legacy raw-id row and the canonical
-  release-id row (read-state collection only); local clients collapse them to one chapter/read-state
-  row and progress ordering picks the value. No other collection has an alias key, and the extra
-  row disappears when the old client upgrades or the account data is deleted.
+  replay and vice versa. **Equal-HLC alias conflicts are not held:** they resolve by the S6 total
+  order `(hlc, device_id)` exactly like the server merge (higher device id wins, lower skips, same
+  device keeps its first value); held applies only to unknown/conflicting target resolution.
+  **Bounded residual:** when a pre-S8 client and an S16 client both write the same diverged chapter,
+  the server can retain both the legacy raw-id row and the canonical release-id row (read-state
+  collection only); local clients collapse them to one chapter/read-state row and progress ordering
+  picks the value. No other collection has an alias key, and the extra row disappears when the old
+  client upgrades or the account data is deleted.
 - **First-upload seeding.** `enqueueLocalSnapshot` expands every shareable source with the same
   validation a live edit uses: the global `app_settings` blob into its shareable fields (adapting a
   pre-S8 `preferredLanguages`-only blob to the atomic `contentLanguages`), and every

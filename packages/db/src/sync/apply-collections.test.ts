@@ -1153,6 +1153,298 @@ describe('apply chapter read state by release identity (S16)', () => {
     expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[95]]);
   });
 
+  it('holds the S8-era key-release vs raw-match retarget scenario without overwriting progress', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+
+    // Local truth: release rel-1 / raw-b has progress 10.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_000_000, 0),
+          payload: progress({ readPercent: 10, lastPageIndex: 1, updatedAt: T1 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[10]]);
+
+    // Verifier scenario: key third component R2 (as release claim), payload raw-b
+    // with NO payload releaseId. The raw id matches local raw-b, but key R2 is
+    // neither the local release rel-1 nor the local raw raw-b: held, never attached.
+    const applied = await applyPulledRecord(
+      harness.db,
+      session,
+      record({
+        collection: 'chapter_read_state',
+        record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-2'),
+        hlc: encodeHlc(9_100_000, 0),
+        payload: progress({
+          providerChapterId: 'raw-b',
+          releaseId: undefined,
+          readPercent: 77,
+          lastPageIndex: 7,
+          updatedAt: T2,
+        }),
+      }),
+      NOW,
+    );
+    expect(applied).toBe(false);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[10]]);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_pending')).toBe(1);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_acked')).toBe(1);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_outbox')).toBe(0);
+  });
+
+  it('holds a key-release claim that resolves to another chapter than the raw claim', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    const { mangaId, mappingId } = await seedTitle(harness, REMOTE);
+    for (const [releaseId, raw, index] of [
+      ['rel-1', 'raw-b', 1],
+      ['rel-2', 'raw-c', 2],
+    ] as const) {
+      const chapter = await upsertChapterMetadata(harness.db, {
+        mangaId,
+        providerMappingId: toProviderMappingId(mappingId),
+        providerId: 'mangadex',
+        providerChapterId: raw,
+        releaseId,
+        title: `Chapter ${index}`,
+        index,
+      });
+      expect(chapter.ok).toBe(true);
+    }
+    harness.raw.run(
+      `INSERT INTO chapter_read_state (chapter_id, manga_id, provider_mapping_id, read_percent, last_page_index, completed, updated_at)
+       SELECT id, manga_id, provider_mapping_id, 10, 1, 0, ? FROM chapters WHERE release_id = 'rel-1'`,
+      [T1],
+    );
+
+    // key rel-2 resolves to chapter rel-2; payload raw-b resolves to chapter rel-1.
+    const applied = await applyPulledRecord(
+      harness.db,
+      session,
+      record({
+        collection: 'chapter_read_state',
+        record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-2'),
+        hlc: encodeHlc(9_100_000, 0),
+        payload: progress({
+          providerChapterId: 'raw-b',
+          releaseId: undefined,
+          readPercent: 77,
+          lastPageIndex: 7,
+          updatedAt: T2,
+        }),
+      }),
+      NOW,
+    );
+    expect(applied).toBe(false);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[10]]);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_pending')).toBe(1);
+  });
+
+  it('holds payload-vs-key release conflicts and X1-era stale raw keys', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_000_000, 0),
+          payload: progress({ readPercent: 10, updatedAt: T1 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+
+    // New payload release rel-1 with a key third component rel-2: inconsistent.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-2'),
+          hlc: encodeHlc(9_100_000, 0),
+          payload: progress({ releaseId: 'rel-1', readPercent: 60, updatedAt: T2 }),
+        }),
+        NOW,
+      ),
+    ).toBe(false);
+
+    // A legacy raw key from before the raw id changed X1 -> raw-b matches neither
+    // the current release rel-1 nor the current raw-b: held, not guessed.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'X1'),
+          hlc: encodeHlc(9_200_000, 0),
+          payload: progress({
+            providerChapterId: 'X1',
+            releaseId: undefined,
+            readPercent: 70,
+            updatedAt: T2,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(false);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[10]]);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_pending')).toBe(2);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_outbox')).toBe(0);
+  });
+
+  it('pins equal-HLC alias conflicts to the S6 (hlc, device_id) total order', async () => {
+    const LOW = '00000000-0000-4000-8000-000000000000';
+    const HIGH = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const TIE = encodeHlc(9_300_000, 0);
+    const canonicalKey = chapterReadStateKey('mangadex', REMOTE, 'rel-1');
+    const rawKey = chapterReadStateKey('mangadex', REMOTE, 'raw-b');
+
+    // Low device first, high device later with the same HLC: high wins.
+    const lowThenHigh = await createSqlJsHarness();
+    const lowThenHighSession = sessionOf(lowThenHigh);
+    await seedDivergedChapter(lowThenHigh);
+    expect(
+      await applyPulledRecord(
+        lowThenHigh.db,
+        lowThenHighSession,
+        record({
+          collection: 'chapter_read_state',
+          record_key: canonicalKey,
+          hlc: TIE,
+          device_id: LOW,
+          payload: progress({ readPercent: 40, lastPageIndex: 4, updatedAt: T1 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        lowThenHigh.db,
+        lowThenHighSession,
+        record({
+          collection: 'chapter_read_state',
+          record_key: rawKey,
+          hlc: TIE,
+          device_id: HIGH,
+          payload: progress({
+            providerChapterId: 'raw-b',
+            releaseId: undefined,
+            readPercent: 80,
+            lastPageIndex: 8,
+            updatedAt: T1,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(lowThenHigh, 'SELECT read_percent, last_page_index FROM chapter_read_state'),
+    ).toEqual([[80, 8]]);
+    expect(count(lowThenHigh, 'SELECT COUNT(*) FROM sync_pending')).toBe(0);
+    expect(count(lowThenHigh, 'SELECT COUNT(*) FROM sync_acked')).toBe(2);
+
+    // High device first, low device later with the same HLC: low skips (the newer
+    // timestamp would otherwise pass progress ordering, proving the HLC gate).
+    const highThenLow = await createSqlJsHarness();
+    const highThenLowSession = sessionOf(highThenLow);
+    await seedDivergedChapter(highThenLow);
+    expect(
+      await applyPulledRecord(
+        highThenLow.db,
+        highThenLowSession,
+        record({
+          collection: 'chapter_read_state',
+          record_key: canonicalKey,
+          hlc: TIE,
+          device_id: HIGH,
+          payload: progress({ readPercent: 80, lastPageIndex: 8, updatedAt: T1 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        highThenLow.db,
+        highThenLowSession,
+        record({
+          collection: 'chapter_read_state',
+          record_key: rawKey,
+          hlc: TIE,
+          device_id: LOW,
+          payload: progress({
+            providerChapterId: 'raw-b',
+            releaseId: undefined,
+            readPercent: 20,
+            lastPageIndex: 2,
+            updatedAt: T2,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(highThenLow, 'SELECT read_percent FROM chapter_read_state')).toEqual([[80]]);
+    expect(count(highThenLow, 'SELECT COUNT(*) FROM sync_pending')).toBe(0);
+    // The losing alias was skipped by the HLC gate, so it was not acknowledged.
+    expect(count(highThenLow, 'SELECT COUNT(*) FROM sync_acked')).toBe(1);
+
+    // Same device, same HLC on another alias: first value wins.
+    const sameDevice = await createSqlJsHarness();
+    const sameDeviceSession = sessionOf(sameDevice);
+    await seedDivergedChapter(sameDevice);
+    expect(
+      await applyPulledRecord(
+        sameDevice.db,
+        sameDeviceSession,
+        record({
+          collection: 'chapter_read_state',
+          record_key: canonicalKey,
+          hlc: TIE,
+          device_id: 'dev-same',
+          payload: progress({ readPercent: 40, lastPageIndex: 4, updatedAt: T1 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        sameDevice.db,
+        sameDeviceSession,
+        record({
+          collection: 'chapter_read_state',
+          record_key: rawKey,
+          hlc: TIE,
+          device_id: 'dev-same',
+          payload: progress({
+            providerChapterId: 'raw-b',
+            releaseId: undefined,
+            readPercent: 90,
+            lastPageIndex: 12,
+            updatedAt: T2,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(sameDevice, 'SELECT read_percent FROM chapter_read_state')).toEqual([[40]]);
+    expect(count(sameDevice, 'SELECT COUNT(*) FROM sync_pending')).toBe(0);
+    expect(count(sameDevice, 'SELECT COUNT(*) FROM sync_acked')).toBe(1);
+  });
+
   it('reads a legacy pre-S8 record keyed by the backfilled release id', async () => {
     const harness = await createSqlJsHarness();
     const session = sessionOf(harness);

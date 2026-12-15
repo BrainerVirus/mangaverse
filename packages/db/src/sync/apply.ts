@@ -471,31 +471,33 @@ function applyMembership(db: AppDrizzleDb, payload: Payload): boolean {
 interface ReadStateResolution {
   readonly mapping: typeof mangaProviderMappings.$inferSelect | undefined;
   readonly chapter: typeof chapters.$inferSelect | undefined;
+  /** Present ids disagree about which chapter this record addresses: hold, never guess. */
+  readonly conflict: boolean;
 }
 
 function nonEmpty(value: string | undefined): string | undefined {
   return value === undefined || value.length === 0 ? undefined : value;
 }
 
-function chapterByReleaseId(
+function chaptersByReleaseId(
   db: AppDrizzleDb,
   mappingId: string,
   releaseId: string | undefined,
-): typeof chapters.$inferSelect | undefined {
-  if (releaseId === undefined) return undefined;
+): (typeof chapters.$inferSelect)[] {
+  if (releaseId === undefined) return [];
   return db
     .select()
     .from(chapters)
     .where(and(eq(chapters.providerMappingId, mappingId), eq(chapters.releaseId, releaseId)))
-    .get();
+    .all();
 }
 
-function chapterByProviderChapterId(
+function chaptersByProviderChapterId(
   db: AppDrizzleDb,
   mappingId: string,
   providerChapterId: string | undefined,
-): typeof chapters.$inferSelect | undefined {
-  if (providerChapterId === undefined) return undefined;
+): (typeof chapters.$inferSelect)[] {
+  if (providerChapterId === undefined) return [];
   return db
     .select()
     .from(chapters)
@@ -505,20 +507,39 @@ function chapterByProviderChapterId(
         eq(chapters.providerChapterId, providerChapterId),
       ),
     )
-    .get();
+    .all();
+}
+
+function resolvedReleaseOf(chapter: typeof chapters.$inferSelect): string | undefined {
+  return nonEmpty(chapter.releaseId ?? undefined);
+}
+
+function rawProviderChapterOf(chapter: typeof chapters.$inferSelect): string | undefined {
+  return nonEmpty(chapter.providerChapterId ?? undefined);
 }
 
 /**
  * Resolves which local chapter a chapter-keyed sync record points at without ever
- * matching by display number (proposal §5/S16):
+ * matching by display number (proposal §5/S16).
  *
- * 1. the payload's explicit `releaseId` (S16 writers carry both ids);
- * 2. the key's third component as a release id (S8/S8s2 records were keyed by release
- *    id even before the payload carried it);
- * 3. the raw `providerChapterId` from the payload, or the legacy raw-id key, as a
- *    fallback for pre-S8 records and unresolved legacy rows.
+ * Three ids can be present: the payload's `releaseId` (release claim), the payload's
+ * `providerChapterId` (raw claim), and the record key's third component (era-ambiguous:
+ * pre-S8 keys used the raw id, S8/S8s2 keys used the release id). Era detection is not
+ * attempted; **every present id must be consistent with one local chapter**:
  *
- * A raw fallback never retargets a chapter already resolved to a different release.
+ * - each id's release/raw match is collected; if they resolve to different local
+ *   chapters (or a raw id matches several), hold;
+ * - a payload `releaseId` and a key third component must agree when both are present;
+ * - the key third component must equal the candidate's resolved release or its raw id;
+ *   the verifier's retarget case (local release R1 / raw raw-b, key R2, payload raw
+ *   raw-b) is held because key R2 is neither the local release nor the local raw;
+ * - if the candidate was matched by an explicit release claim, the payload raw id may
+ *   be another device's raw locator for the same release (the S8/S16 divergence case);
+ *   otherwise raw-authoritative matching requires the payload raw id to equal local raw.
+ *
+ * A record whose ids match neither the current release nor the current raw id (for
+ * example a legacy raw key from before a raw-id change X1 -> raw-b) is held: it is the
+ * documented diverged-neither-match class, not guessed onto a chapter.
  */
 function resolveReadStateTarget(
   db: AppDrizzleDb,
@@ -526,7 +547,7 @@ function resolveReadStateTarget(
   payload: Payload | null,
 ): ReadStateResolution {
   const keyValues = keyParts(recordKey);
-  const keyStableId = keyValues.length === 3 ? nonEmpty(keyValues[2]) : undefined;
+  const key3 = keyValues.length === 3 ? nonEmpty(keyValues[2]) : undefined;
   const keyProviderId = keyValues.length === 3 ? nonEmpty(keyValues[0]) : undefined;
   const keyProviderMangaId = keyValues.length === 3 ? nonEmpty(keyValues[1]) : undefined;
   const providerId =
@@ -535,34 +556,61 @@ function resolveReadStateTarget(
     (payload === null ? undefined : nonEmpty(str(payload, 'providerMangaId'))) ??
     keyProviderMangaId;
   if (providerId === undefined || providerMangaId === undefined) {
-    return { mapping: undefined, chapter: undefined };
+    return { mapping: undefined, chapter: undefined, conflict: false };
   }
   const mapping = mappingForProvider(db, providerId, providerMangaId);
-  if (mapping === undefined) return { mapping: undefined, chapter: undefined };
+  if (mapping === undefined) return { mapping: undefined, chapter: undefined, conflict: false };
 
-  const payloadReleaseId = payload === null ? undefined : nonEmpty(str(payload, 'releaseId'));
-  const rawProviderChapterId =
-    payload === null ? undefined : nonEmpty(str(payload, 'providerChapterId'));
+  const payloadRelease = payload === null ? undefined : nonEmpty(str(payload, 'releaseId'));
+  const payloadRaw = payload === null ? undefined : nonEmpty(str(payload, 'providerChapterId'));
 
-  let chapter =
-    chapterByReleaseId(db, mapping.id, payloadReleaseId) ??
-    chapterByReleaseId(db, mapping.id, keyStableId);
-  if (chapter === undefined) {
-    const rawMatch = chapterByProviderChapterId(
-      db,
-      mapping.id,
-      rawProviderChapterId ?? keyStableId,
-    );
-    if (rawMatch !== undefined) {
-      const resolvedRelease = nonEmpty(rawMatch.releaseId ?? undefined);
-      const conflictsWithExplicitRelease =
-        payloadReleaseId !== undefined &&
-        resolvedRelease !== undefined &&
-        resolvedRelease !== payloadReleaseId;
-      if (!conflictsWithExplicitRelease) chapter = rawMatch;
-    }
+  // A new-shape payload's release claim and its key's release claim must agree.
+  if (payloadRelease !== undefined && key3 !== undefined && payloadRelease !== key3) {
+    return { mapping, chapter: undefined, conflict: true };
   }
-  return { mapping, chapter };
+
+  const releaseMatches = new Map<string, (typeof chapters.$inferSelect)[]>();
+  releaseMatches.set('payload', chaptersByReleaseId(db, mapping.id, payloadRelease));
+  releaseMatches.set('key', chaptersByReleaseId(db, mapping.id, key3));
+  const payloadRawMatches = chaptersByProviderChapterId(db, mapping.id, payloadRaw);
+  const keyRawMatches = chaptersByProviderChapterId(db, mapping.id, key3);
+
+  const candidates = new Map<string, typeof chapters.$inferSelect>();
+  for (const list of [
+    releaseMatches.get('payload') ?? [],
+    releaseMatches.get('key') ?? [],
+    payloadRawMatches,
+    keyRawMatches,
+  ]) {
+    for (const chapter of list) candidates.set(chapter.id, chapter);
+  }
+  if (candidates.size > 1) return { mapping, chapter: undefined, conflict: true };
+  const candidate = candidates.values().next().value as typeof chapters.$inferSelect | undefined;
+  if (candidate === undefined) return { mapping, chapter: undefined, conflict: false };
+
+  const releaseMatched =
+    (releaseMatches.get('payload') ?? []).some((row) => row.id === candidate.id) ||
+    (releaseMatches.get('key') ?? []).some((row) => row.id === candidate.id);
+  const candidateRelease = resolvedReleaseOf(candidate);
+  const candidateRaw = rawProviderChapterOf(candidate);
+
+  // The key's third component is era-ambiguous, so it is consistent when it names
+  // either the candidate's release or its raw id. If it names neither (the verifier's
+  // key R2 vs local R1/raw-b case) the record is held rather than attached via raw.
+  if (key3 !== undefined && key3 !== candidateRelease && key3 !== candidateRaw) {
+    return { mapping, chapter: undefined, conflict: true };
+  }
+  if (payloadRelease !== undefined) {
+    const consistent =
+      candidateRelease !== undefined
+        ? payloadRelease === candidateRelease
+        : candidateRaw === undefined || payloadRelease === candidateRaw;
+    if (!consistent) return { mapping, chapter: undefined, conflict: true };
+  }
+  if (payloadRaw !== undefined && !releaseMatched && candidateRaw !== payloadRaw) {
+    return { mapping, chapter: undefined, conflict: true };
+  }
+  return { mapping, chapter: candidate, conflict: false };
 }
 
 /** Every key the same chapter's progress can legitimately travel under across clients. */
@@ -860,6 +908,12 @@ function applyPulledChapterReadState(
   // legacy raw-id row and the canonical release-id row are the same record. A
   // tombstone at one alias therefore blocks a stale replica replay at another,
   // and a pending local edit at one alias wins over a remote row at the other.
+  //
+  // Equal-HLC alias conflicts follow the S6 total order `(hlc, device_id)` — the
+  // same tie-break the server uses: the higher device id wins, a lower one skips,
+  // and the same device keeps its existing value (first-wins). They are NOT held;
+  // holding would strand pending work. Held is only for unknown/conflicting TARGET
+  // resolution below.
   for (const key of aliasKeys) {
     if (
       !isIncomingNewer(
@@ -879,6 +933,15 @@ function applyPulledChapterReadState(
     ) {
       return true;
     }
+  }
+
+  if (target.conflict) {
+    // Present ids disagree about which chapter this record addresses: keep it
+    // pending with no write and no acknowledgement; a later local chapter state
+    // may make it resolvable, and a stale replay must never attach by guess.
+    // This applies to tombstones too: a conflicting delete must not guess a target.
+    hold(db, session, record, now);
+    return false;
   }
 
   if (record.deleted) {
