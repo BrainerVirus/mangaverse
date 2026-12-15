@@ -1067,3 +1067,382 @@ describe('SearchPage searching and session surfaces', () => {
     expect(screen.queryByText(/0 results/)).toBeNull();
   });
 });
+
+describe('SearchPage branch coverage', () => {
+  it('updates sort and rating through the select controls', () => {
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    const { rerender } = render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        explicitContent
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    // Drive the behavior select by its keyboard-open path and a plain click on the
+    // item, so the test does not depend on userEvent pointer delays under CI load.
+    const choose = (selectName: string, optionName: string) => {
+      fireEvent.keyDown(screen.getByRole('combobox', { name: selectName }), { key: 'ArrowDown' });
+      fireEvent.click(screen.getByRole('option', { name: optionName }));
+    };
+
+    choose('Sort results', 'Title');
+    expect(onViewStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ sort: 'title' }) }),
+    );
+
+    choose('Content rating', 'Safe');
+    expect(onViewStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ contentRating: 'safe' }) }),
+    );
+    choose('Content rating', 'Suggestive');
+    choose('Content rating', 'Mature');
+    choose('Content rating', 'Explicit');
+
+    rerender(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        explicitContent
+        viewState={{ query: 'berserk', filters: { contentRating: 'explicit' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    choose('Content rating', 'Any');
+    expect(onViewStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ contentRating: undefined }) }),
+    );
+
+    rerender(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk', filters: { sort: 'latest' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    choose('Sort results', 'Relevance');
+    expect(onViewStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ sort: 'relevance' }) }),
+    );
+  });
+
+  it('removes every filter chip and falls back for unknown filter values', async () => {
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    const { unmount } = render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        viewState={{
+          query: 'berserk',
+          filters: {
+            providerId: 'prov-missing',
+            language: 'zz',
+            includedTags: ['action', 'comedy'],
+            excludedTags: ['drama', 'horror'],
+            contentRating: 'unknown' as never,
+            sort: 'bogus' as never,
+          },
+        }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Remove provider filter prov-missing' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove language filter zz' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Remove content rating filter unknown' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove sort filter bogus' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove provider filter prov-missing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove included tag action' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove excluded tag drama' }));
+    expect(onViewStateChange).toHaveBeenCalledTimes(3);
+    expect(onViewStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ excludedTags: ['horror'] }),
+      }),
+    );
+    unmount();
+
+    const { unmount: unmount2 } = render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{
+          query: 'berserk',
+          filters: { providerId: undefined, language: 'en', includedTags: [], excludedTags: [] },
+        }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Remove language filter English' })).toBeVisible();
+    unmount2();
+  });
+
+  it('opens the save dialog, guards composing Enter and trims the saved name', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSaveSearch = vi.fn<(name: string) => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onSaveSearch={onSaveSearch}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Save search' }));
+    const input = await screen.findByLabelText('Saved search name');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(onSaveSearch).not.toHaveBeenCalled();
+    await user.type(input, '  My search  ');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSaveSearch).toHaveBeenCalledWith('My search');
+    expect(screen.queryByRole('dialog', { name: 'Save this search' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Save search' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Save this search' })).toBeNull();
+  });
+
+  it('shows multi-failure retry rows, check connection slots and copy failure', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRetryProvider = vi.fn<(id: string) => void>();
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>(async () => false);
+    const renderCheckConnection = vi.fn<(id: string, name: string) => ReactNode>((id) => (
+      <span key={id}>Check {id}</span>
+    ));
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            pending: false,
+            failure: { kind: 'provider-unavailable', message: 'A failed', details: 'A details' },
+          },
+          {
+            providerId: 'prov-b',
+            label: 'Provider B',
+            pending: false,
+            failure: { kind: 'provider-unavailable', message: 'B failed', details: 'B details' },
+          },
+        ]}
+        onRetryProvider={onRetryProvider}
+        onCopyDetails={onCopyDetails}
+        renderCheckConnection={renderCheckConnection}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Local results found no match and 2 providers failed.',
+    );
+    expect(screen.getByText('Check prov-a')).toBeInTheDocument();
+    expect(screen.getByText('Check prov-b')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry Provider A' }));
+    expect(onRetryProvider).toHaveBeenCalledWith('prov-a');
+    await user.click(screen.getByRole('button', { name: 'Copy details' }));
+    expect(await screen.findByText('Couldn’t copy')).toBeInTheDocument();
+  });
+
+  it('renders multi-failure notice above results with check connections and copy success', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRetryProvider = vi.fn<(id: string) => void>();
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>(async () => true);
+    const renderCheckConnection = vi.fn<(id: string, name: string) => ReactNode>((id) => (
+      <span key={id}>Check {id}</span>
+    ));
+    render(
+      <SearchPage
+        data={makeData('berserk', ['Local Berserk'])}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            pending: false,
+            failure: {
+              kind: 'provider-unavailable',
+              message: 'A failed',
+              details: 'A details',
+            },
+          },
+          {
+            providerId: 'prov-b',
+            label: 'Provider B',
+            pending: false,
+            failure: {
+              kind: 'provider-unavailable',
+              message: 'B failed',
+              details: 'A details',
+            },
+          },
+        ]}
+        onRetryProvider={onRetryProvider}
+        onCopyDetails={onCopyDetails}
+        renderCheckConnection={renderCheckConnection}
+        libraryMangaIds={new Set([makeIdentity('Local Berserk').id])}
+        onResultAction={() => {}}
+        onBrowseProviders={() => {}}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    const output = pageStatuses()[0]!;
+    expect(output).toHaveTextContent('Provider search unavailable');
+    expect(onRetryProvider).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Retry Provider B' }));
+    expect(onRetryProvider).toHaveBeenCalledWith('prov-b');
+    await user.click(screen.getByRole('button', { name: 'Copy details' }));
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    expect(onCopyDetails).toHaveBeenCalledWith('A details');
+  });
+
+  it('renders sole failure without retry/copy options, a retryable local error and browse providers empty', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRetry = vi.fn<() => void>();
+    const onBrowseProviders = vi.fn<() => void>();
+    const { unmount } = render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          {
+            providerId: 'prov-a',
+            label: 'Provider A',
+            pending: false,
+            failure: { kind: 'provider-unavailable', message: 'A failed', details: 'A details' },
+          },
+        ]}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('A failed');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy details' })).toBeNull();
+    unmount();
+
+    const { unmount: unmount2 } = render(
+      <SearchPage
+        data={undefined}
+        isLoading={false}
+        isError
+        onRetry={onRetry}
+        onBrowseProviders={onBrowseProviders}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalled();
+    unmount2();
+
+    render(
+      <SearchPage
+        data={makeData('')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: '' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onBrowseProviders={onBrowseProviders}
+      />,
+    );
+    const prompt = await screen.findByRole('button', { name: 'Browse providers' });
+    await user.click(prompt);
+    expect(onBrowseProviders).toHaveBeenCalled();
+  });
+
+  it('handles keyboard composition, empty Escape and Enter focus fallbacks', () => {
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    render(
+      <SearchPage
+        data={makeData('')}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: '' }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    const input = screen.getByRole('searchbox', { name: 'Search manga' });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'a', isComposing: true });
+    expect(onViewStateChange).not.toHaveBeenCalled();
+  });
+
+  it('passes onResultAction, library ids and unknown source labels through results', () => {
+    render(
+      <SearchPage
+        data={makeData('berserk', ['Local Berserk'])}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        providerStatuses={[{ providerId: 'prov-a', label: 'Provider A', pending: true }]}
+        libraryMangaIds={new Set()}
+        onResultAction={() => {}}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
+  });
+
+  it('renders dns suggestion with provider failure and notices when provider summary is present', () => {
+    const onRetryProvider = vi.fn<(id: string) => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providerStatuses={[
+          { providerId: 'prov-a', label: 'Provider A', pending: false },
+          {
+            providerId: 'prov-b',
+            label: 'Provider B',
+            pending: false,
+            failure: { kind: 'provider-unavailable', message: 'B failed', details: 'B details' },
+          },
+        ]}
+        dnsSuggestion={<span>DNS suggestion</span>}
+        onRetryProvider={onRetryProvider}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByText('DNS suggestion')).toBeInTheDocument();
+  });
+});

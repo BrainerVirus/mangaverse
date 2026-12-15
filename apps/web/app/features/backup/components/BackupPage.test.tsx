@@ -111,3 +111,99 @@ describe('BackupPage restore confirmation (DESIGN.md §7.4)', () => {
     expect(props.onExport).toHaveBeenCalledOnce();
   });
 });
+
+describe('BackupPage branch coverage', () => {
+  it('shows preview issues, old-schema notes and warning counts', () => {
+    const oldPreview = {
+      backupOk: true,
+      backupIssues: [{ code: 'backup.old', message: 'Old backup', severity: 'warning' }],
+      previewIssues: [
+        { code: 'conflict.a', message: 'Conflict one', severity: 'warning' },
+        { code: 'note.a', message: 'Info note', severity: 'info' },
+        { code: 'other.a', message: 'Other issue', severity: 'warning' },
+      ],
+      schemaVersion: 3,
+      counts: {
+        libraryEntries: 2,
+        categories: 1,
+        categoryMemberships: 3,
+        chapters: 4,
+        chapterReadStates: 5,
+        readingHistory: 6,
+        migrationHistory: 7,
+      },
+    } as unknown as RestorePreviewReport;
+    render(<BackupPage {...baseProps()} preview={oldPreview} />);
+    expect(screen.getByText('Restore 2 titles')).toBeInTheDocument();
+    expect(
+      screen.getByText(/This backup predates categories, chapter progress/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Restore preview issues' })).toHaveTextContent(
+      'Old backup',
+    );
+    expect(screen.getByText('2 warnings')).toBeInTheDocument();
+    expect(screen.getByText('1 notes')).toBeInTheDocument();
+  });
+
+  it('shows the ready alert when there are no preview issues and singular restore labels', async () => {
+    const clean = {
+      ...preview,
+      schemaVersion: 4,
+      counts: { ...preview.counts, libraryEntries: 1 },
+    } as RestorePreviewReport;
+    render(<BackupPage {...baseProps()} preview={clean} />);
+    expect(screen.getAllByText('Ready to restore').length).toBeGreaterThan(0);
+    expect(await screen.findByRole('button', { name: 'Restore 1 title' })).toBeInTheDocument();
+  });
+
+  it('renders restoring, export progress and success dismissal states', () => {
+    const props = baseProps();
+    const lastExport = {
+      metadata: { createdAt: '2026-12-01T00:00:00Z' },
+      library: [{}, {}],
+      categories: [{}],
+      chapterReadStates: [{}, {}, {}],
+      sourceReferences: [{}, {}],
+      settings: {},
+    } as unknown as NonNullable<Props['lastExport']>;
+    const { rerender } = render(
+      <BackupPage
+        {...props}
+        preview={null}
+        isExporting
+        lastExport={lastExport}
+        restoreSuccess
+        restoreError=""
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Creating backup…' })).toBeDisabled();
+    expect(screen.getByText('Restore complete')).toBeInTheDocument();
+    expect(screen.getByLabelText('Last export')).toHaveTextContent('Library entries');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(props.onDismissRestoreStatus).toHaveBeenCalled();
+
+    const { categories: _categories, chapterReadStates: _states, ...withoutOptional } = lastExport;
+    rerender(<BackupPage {...props} preview={null} lastExport={withoutOptional as never} />);
+    expect(screen.getByLabelText('Last export')).toBeInTheDocument();
+  });
+
+  it('renders loading and error without retry handler', () => {
+    const { unmount } = render(<BackupPage {...baseProps()} isLoading preview={null} />);
+    expect(screen.getByRole('heading', { name: 'Backup & Restore' })).toBeInTheDocument();
+    unmount();
+
+    render(<BackupPage {...baseProps()} isError preview={null} />);
+    expect(screen.getByText('Could not load backup tools')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('clears the preview from the clear button and closes the confirmation on cancel', async () => {
+    const props = baseProps();
+    render(<BackupPage {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear preview' }));
+    expect(props.onClearPreview).toHaveBeenCalled();
+    const dialog = await openConfirmation();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});

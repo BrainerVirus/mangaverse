@@ -23,6 +23,7 @@ import { fetchMangaDetail } from '@/features/library';
 import {
   MANGA_DETAIL_STALE_MS,
   persistChapterPagesToDb,
+  persistMangaDetailToDb,
   shouldRefreshMangaDetail,
 } from '../manga-detail-persist.js';
 
@@ -158,5 +159,142 @@ describe('shouldRefreshMangaDetail', () => {
     const freshNow = Date.parse(updatedAt) + 60_000;
     expect(shouldRefreshMangaDetail(withChapters, freshNow)).toBe(false);
     expect(shouldRefreshMangaDetail(withChapters, freshNow + MANGA_DETAIL_STALE_MS)).toBe(true);
+  });
+});
+
+describe('persistMangaDetailToDb and persistChapterPagesToDb edge cases', () => {
+  it('persists every optional chapter field and skips providerId when the default mapping is missing', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Full Detail',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-a',
+      providerMangaId: 'remote-a',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const detail = await fetchMangaDetail(db, created.value.mangaId);
+    if (detail === null) throw new Error('missing detail');
+    const fullChapter = {
+      id: toChapterId('full-chapter'),
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerId: toProviderId('prov-a'),
+      providerChapterId: 'remote-chapter-1',
+      releaseId: 'release-1',
+      language: 'en',
+      title: 'Full chapter',
+      index: 1,
+      volume: 2,
+      publishedAt: '2026-01-02T00:00:00Z',
+      pages: [],
+    };
+    await persistMangaDetailToDb(db, { ...detail, chapters: [fullChapter as never] });
+    expect((await getChapter(db, fullChapter.id))?.title).toBe('Full chapter');
+
+    const minimal = {
+      id: toChapterId('minimal-chapter'),
+      mangaId: created.value.mangaId,
+      providerMappingId: 'missing-mapping',
+      title: 'Minimal chapter',
+      index: 2,
+      pages: [],
+    };
+    await persistMangaDetailToDb(db, {
+      ...detail,
+      manga: { ...detail.manga, providerMappings: [] },
+      chapters: [minimal as never],
+    });
+    expect((await getChapter(db, minimal.id))?.title).toBe('Minimal chapter');
+
+    await expect(
+      persistMangaDetailToDb(db, {
+        ...detail,
+        manga: { ...detail.manga, defaultProviderMappingId: 'missing-mapping' as never },
+        chapters: [{ ...minimal, id: toChapterId('orphan') } as never],
+      }),
+    ).rejects.toThrow('Provider mapping not found.');
+  });
+
+  it('ignores page persistence for a missing manga and branches on optional chapter/page fields', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Pages',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-a',
+      providerMangaId: 'remote-p',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const missingMangaChapter = {
+      id: toChapterId('ghost'),
+      mangaId: 'no-such-manga' as never,
+      title: 'Ghost',
+      index: 0,
+      pages: [],
+    };
+    await persistChapterPagesToDb(db, missingMangaChapter as never, []);
+
+    const minimalChapter = {
+      id: toChapterId('minimal-pages'),
+      mangaId: created.value.mangaId,
+      title: 'Minimal pages',
+      index: 1,
+      pages: [],
+    };
+    await persistChapterPagesToDb(db, minimalChapter as never, [
+      {
+        id: undefined,
+        index: 0,
+        image: { url: 'https://example.com/a.jpg' },
+      } as never,
+    ]);
+    const minimalPersisted = await getChapter(db, minimalChapter.id);
+    expect(minimalPersisted?.pages).toHaveLength(1);
+    expect(minimalPersisted?.pages[0]?.id).toBeDefined();
+
+    const fullChapter = {
+      id: toChapterId('full-pages'),
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerId: toProviderId('prov-a'),
+      providerChapterId: 'remote-full',
+      releaseId: 'rel-1',
+      language: 'ja',
+      title: 'Full pages',
+      index: 2,
+      volume: 3,
+      publishedAt: '2026-02-01T00:00:00Z',
+      pages: [],
+    };
+    await persistChapterPagesToDb(db, fullChapter as never, [
+      {
+        id: toChapterPageId('explicit-page'),
+        index: 0,
+        image: { url: 'https://example.com/b.jpg' },
+      },
+    ]);
+    const fullPersisted = await getChapter(db, fullChapter.id);
+    expect(fullPersisted?.pages.map((page) => page.id)).toEqual(['explicit-page']);
+  });
+
+  it('refreshes details with missing or invalid updatedAt timestamps', () => {
+    const base = {
+      manga: { updatedAt: undefined },
+      chapters: [{ id: 'c' }],
+    } as never;
+    expect(shouldRefreshMangaDetail(base)).toBe(true);
+    expect(
+      shouldRefreshMangaDetail(
+        { ...base, manga: { updatedAt: 'not-a-date' } } as never,
+        Date.parse('2026-01-01T00:00:00Z'),
+      ),
+    ).toBe(true);
+    expect(
+      shouldRefreshMangaDetail(
+        { ...base, manga: { updatedAt: '2026-01-01T00:00:00Z' } } as never,
+        Date.parse('2026-01-01T00:00:00Z'),
+      ),
+    ).toBe(false);
   });
 });

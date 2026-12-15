@@ -164,3 +164,176 @@ describe('StoragePage downloads', () => {
     expect(screen.getByRole('alertdialog', { name: 'Clear provider cache' })).toBeInTheDocument();
   });
 });
+
+describe('StoragePage states and branches', () => {
+  it('renders loading, load errors and missing summaries', () => {
+    const { rerender } = render(
+      <StoragePage
+        isLoading
+        isError={false}
+        summary={null}
+        capabilities={capabilities}
+        onRefresh={() => {}}
+        onClear={() => {}}
+        onRequestPersistentStorage={() => {}}
+        onRetryDownload={() => {}}
+        onRemoveDownload={() => {}}
+        onDismissActionStatus={() => {}}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Storage' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh storage' })).toBeDisabled();
+
+    rerender(
+      <StoragePage
+        isLoading={false}
+        isError
+        summary={null}
+        capabilities={capabilities}
+        onRefresh={() => {}}
+        onClear={() => {}}
+        onRequestPersistentStorage={() => {}}
+        onRetryDownload={() => {}}
+        onRemoveDownload={() => {}}
+        onDismissActionStatus={() => {}}
+      />,
+    );
+    expect(screen.getByText('Could not load storage details')).toBeInTheDocument();
+
+    rerender(
+      <StoragePage
+        isLoading={false}
+        isError={false}
+        summary={null}
+        capabilities={capabilities}
+        onRefresh={() => {}}
+        onClear={() => {}}
+        onRequestPersistentStorage={() => {}}
+        onRetryDownload={() => {}}
+        onRemoveDownload={() => {}}
+        onDismissActionStatus={() => {}}
+      />,
+    );
+    expect(screen.getByText('Storage unavailable')).toBeInTheDocument();
+  });
+
+  it('renders action status dismissal, refreshing and request persist states', () => {
+    const handlers = renderPage({
+      lastActionMessage: 'Cleared 2 entries.',
+      lastActionError: 'Could not clear.',
+      isRefreshing: true,
+      isRequestingPersist: true,
+      summary: { ...summary, platformEstimate: { quota: 1024, usage: 512, persisted: true } },
+    });
+    expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+    expect(screen.getByText('Cleared 2 entries.')).toBeInTheDocument();
+    expect(screen.getByText('Could not clear.')).toBeInTheDocument();
+    for (const dismiss of screen.getAllByRole('button', { name: 'Dismiss' })) {
+      fireEvent.click(dismiss);
+    }
+    expect(handlers.onDismissActionStatus).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Requesting…' })).toBeDisabled();
+    expect(screen.getByText('yes')).toBeInTheDocument();
+  });
+
+  it('handles empty estimates, hidden persist action and download status variants', () => {
+    const { mangaTitle: _mangaTitle, ...itemWithoutMangaTitle } = summary.downloads.items[0]!;
+    const variantSummary: StorageSummary = {
+      ...summary,
+      platformEstimate: { quota: 1024, usage: 0, persisted: false },
+      downloads: {
+        ...summary.downloads,
+        excludedBySelectionCount: 2,
+        items: [
+          {
+            ...itemWithoutMangaTitle,
+            chapterId: 'failed-1',
+            status: 'failed',
+            failedPages: 1,
+            title: 'Failed one',
+          },
+          {
+            ...summary.downloads.items[0]!,
+            chapterId: 'failed-2',
+            status: 'failed',
+            failedPages: 3,
+            title: 'Failed three',
+          },
+          {
+            ...summary.downloads.items[0]!,
+            chapterId: 'quick',
+            status: 'queued',
+            title: 'Queued chapter',
+          },
+          {
+            ...summary.downloads.items[0]!,
+            chapterId: 'paused',
+            status: 'cancelled',
+            title: 'Paused chapter',
+          },
+        ],
+      },
+      searchHistoryCount: 2,
+      savedSearchCount: 1,
+    };
+    const handlers = renderPage({
+      summary: variantSummary,
+      capabilities: { ...capabilities, storageEstimate: false },
+    });
+    expect(screen.getByText('no')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request persistent storage' })).toBeNull();
+    expect(screen.getByTestId('download-selection-notice')).toHaveTextContent(
+      '2 stored downloads are outside your current content languages',
+    );
+    expect(screen.getByText(/Failed · 1 page missing/)).toBeInTheDocument();
+    expect(screen.getByText(/Failed · 3 pages missing/)).toBeInTheDocument();
+    expect(screen.getByText('Queued chapter')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry download: Paused chapter' }));
+    expect(handlers.onRetryDownload).toHaveBeenCalledWith('paused');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search history' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Clear search history' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear search history' }));
+    expect(handlers.onClear).toHaveBeenCalledWith('search_history');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search history' }));
+    const cancelDialog = screen.getByRole('alertdialog', { name: 'Clear search history' });
+    fireEvent.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('disables clearing when counts are zero and shows clearing label while pending', () => {
+    const { rerender } = render(
+      <StoragePage
+        isLoading={false}
+        isError={false}
+        summary={summary}
+        capabilities={capabilities}
+        onRefresh={() => {}}
+        onClear={() => {}}
+        onRequestPersistentStorage={() => {}}
+        onRetryDownload={() => {}}
+        onRemoveDownload={() => {}}
+        onDismissActionStatus={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Clear search history' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear provider cache' })).toBeEnabled();
+    rerender(
+      <StoragePage
+        isLoading={false}
+        isError={false}
+        summary={{ ...summary, searchHistoryCount: 1 }}
+        capabilities={capabilities}
+        isClearing
+        onRefresh={() => {}}
+        onClear={() => {}}
+        onRequestPersistentStorage={() => {}}
+        onRetryDownload={() => {}}
+        onRemoveDownload={() => {}}
+        onDismissActionStatus={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Clear provider cache' })).toBeDisabled();
+  });
+});

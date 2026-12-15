@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { PROVIDER_OPERATION_NAMES } from '@app/extensions-sdk/contract-types';
 import { ok, err, createAppError } from '@app/shared';
 
-const { request, fetchBytes } = vi.hoisted(() => ({
+const { request, fetchBytes, state } = vi.hoisted(() => ({
   request: vi.fn<(...args: unknown[]) => unknown>(),
   fetchBytes: vi.fn<(...args: unknown[]) => unknown>(),
+  state: { desktop: true },
 }));
 
 vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
-  hasDesktopBridge: () => true,
+  hasDesktopBridge: () => state.desktop,
   createAppPlatformAdapter: () => ({
     providerNetwork: { request },
     network: { fetchBytes },
@@ -180,6 +181,112 @@ describe('createUserInitiatedFetch', () => {
     fetchBytes.mockResolvedValue(ok(undefined));
     await expect(createUserInitiatedFetch()('https://registry.example/doc.json')).rejects.toThrow(
       'Could not fetch',
+    );
+  });
+});
+
+describe('createProviderFetch edge cases', () => {
+  const reply = {
+    status: 200,
+    headers: { 'content-type': 'text/plain' },
+    bodyText: 'body',
+    finalUrl: 'https://api.mangadex.org/final',
+  };
+
+  it('accepts URL, Request, valid step indexes, header iterables, URLSearchParams and custom methods', async () => {
+    request.mockReset();
+    request.mockResolvedValue(ok(reply));
+    const onFinalUrl = vi.fn<(...args: any[]) => any>();
+    const providerFetch = createProviderFetch('mangadex', { onFinalUrl });
+
+    const fromUrl = await providerFetch(new URL('https://api.mangadex.org/url'), {
+      method: 'post',
+      headers: new Headers([['x-test', '1']]),
+      body: new URLSearchParams({ q: 'a b' }),
+      operation: 'search',
+      stepIndex: 2,
+    } as RequestInit & { operation: string; stepIndex: number });
+    expect(fromUrl.status).toBe(200);
+    expect(request).toHaveBeenLastCalledWith({
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/url',
+      method: 'POST',
+      headers: { 'x-test': '1' },
+      body: 'q=a+b',
+      operation: 'search',
+      stepIndex: 2,
+    });
+    expect(onFinalUrl).toHaveBeenCalledWith('https://api.mangadex.org/final');
+
+    const fromRequest = await providerFetch(new Request('https://api.mangadex.org/req'), {
+      method: 'TRACE',
+      headers: {},
+      body: 42 as never,
+      stepIndex: 0,
+    });
+    expect(fromRequest.status).toBe(200);
+    expect(request).toHaveBeenLastCalledWith({
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/req',
+      method: 'GET',
+      stepIndex: 0,
+    });
+  });
+
+  it.each([-1, 1.5, 3, '0', null])('rejects invalid step index %p', async (stepIndex) => {
+    request.mockReset();
+    await expect(
+      createProviderFetch('mangadex')('https://api.mangadex.org/x', {
+        stepIndex,
+      } as RequestInit & { stepIndex: unknown }),
+    ).rejects.toMatchObject({ code: 'platform.invalid-request' });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([201, 204, 205, 304])('maps body presence for status %i', async (status) => {
+    request.mockReset();
+    request.mockResolvedValue(ok({ ...reply, status }));
+    const response = await createProviderFetch('mangadex')('https://api.mangadex.org/x');
+    const expectedBody = status === 204 || status === 205 || status === 304 ? '' : 'body';
+    expect(await response.text()).toBe(expectedBody);
+  });
+
+  it('rejects with the abort reason for an in-flight Error abort and wraps non-Errors', async () => {
+    request.mockReset();
+    request.mockImplementation(() => new Promise(() => {}));
+    const errorController = new AbortController();
+    const withError = createProviderFetch('mangadex')('https://api.mangadex.org/x', {
+      signal: errorController.signal,
+    });
+    errorController.abort(new Error('timeout'));
+    await expect(withError).rejects.toThrow('timeout');
+
+    const stringController = new AbortController();
+    const withString = createProviderFetch('mangadex')('https://api.mangadex.org/x', {
+      signal: stringController.signal,
+    });
+    stringController.abort('stop');
+    await expect(withString).rejects.toThrow(/aborted/i);
+  });
+
+  it('uses the page fetch on web and surfaces fetchBytes errors on desktop', async () => {
+    state.desktop = false;
+    const fakeFetch = vi.fn<(...args: any[]) => any>(async () => new Response('web'));
+    vi.stubGlobal('fetch', fakeFetch);
+    try {
+      const response = await createUserInitiatedFetch()('https://registry.example/doc.json');
+      expect(fakeFetch).toHaveBeenCalledWith('https://registry.example/doc.json');
+      expect(await response.text()).toBe('web');
+    } finally {
+      state.desktop = true;
+      vi.unstubAllGlobals();
+    }
+
+    fetchBytes.mockResolvedValueOnce(
+      err(createAppError({ code: 'platform.unexpected', message: 'blocked' })),
+    );
+    await expect(createUserInitiatedFetch()('https://registry.example/doc.json')).rejects.toThrow(
+      'blocked',
     );
   });
 });

@@ -632,3 +632,92 @@ describe('runLibraryUpdateQueue', () => {
     expect(report.items[0]).not.toHaveProperty('reason');
   });
 });
+
+describe('runLibraryUpdateQueue branch coverage', () => {
+  it('normalizes interrupted reports with queued and done items and updatedChapterCount fallback', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSetting(db, LIBRARY_UPDATE_REPORT_KEY, {
+      status: 'running',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      items: [
+        {
+          entryId: 'entry-a',
+          mangaId: 'manga-a',
+          title: 'Alpha',
+          status: 'queued',
+          newChapterCount: 0,
+          updatedChapterCount: 'many',
+          unreadCount: 0,
+        },
+        {
+          entryId: 'entry-b',
+          mangaId: 'manga-b',
+          title: 'Beta',
+          status: 'done',
+          newChapterCount: 1,
+          updatedChapterCount: 0,
+          unreadCount: 1,
+        },
+      ],
+    });
+    const report = await readLibraryUpdateReport(db);
+    expect(report).toEqual({
+      status: 'cancelled',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      items: [
+        {
+          entryId: 'entry-a',
+          mangaId: 'manga-a',
+          title: 'Alpha',
+          status: 'cancelled',
+          reason: 'Interrupted before it finished.',
+          newChapterCount: 0,
+          updatedChapterCount: 0,
+          unreadCount: 0,
+        },
+        {
+          entryId: 'entry-b',
+          mangaId: 'manga-b',
+          title: 'Beta',
+          status: 'done',
+          newChapterCount: 1,
+          updatedChapterCount: 0,
+          unreadCount: 1,
+        },
+      ],
+    });
+  });
+
+  it('runs a retry with no previous stored report and tracks chapter language', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Retry Alone');
+    await clearLibraryUpdateReport(db);
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider(() => [{ ...chapter(1), language: 'en', publishedAt: '2026-02-01' }]),
+      }),
+      entryIds: [title.entryId],
+    });
+    expect(report.status).toBe('done');
+    expect(report.items).toHaveLength(1);
+    expect(report.items[0]?.status).toBe('done');
+  });
+
+  it('skips a title when re-resolving the provider at run time rejects', async () => {
+    const { db } = await createSqlJsHarness();
+    await addTitle(db, 'Vanishing Provider');
+    const resolveProvider = vi
+      .fn<LibraryUpdateProviderResolver>()
+      .mockResolvedValueOnce({
+        status: 'available',
+        provider: provider(() => [chapter(1)]),
+      })
+      .mockRejectedValueOnce(new Error('provider vanished'));
+    const report = await runLibraryUpdateQueue(db, { resolveProvider });
+    expect(report.items[0]).toMatchObject({
+      status: 'skipped',
+      reason: 'provider vanished',
+    });
+    expect(resolveProvider).toHaveBeenCalledTimes(2);
+  });
+});

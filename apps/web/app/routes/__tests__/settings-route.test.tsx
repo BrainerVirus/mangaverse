@@ -1,0 +1,191 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type * as SettingsModule from '@/features/settings';
+
+const mocks = vi.hoisted(() => ({
+  db: { id: 'db' } as unknown,
+  dbStatus: 'ready' as string,
+  locale: 'en',
+  subscribe: null as null | ((cb: () => void) => () => void),
+  themeSettings: { themeId: 'ink', dark: true } as unknown,
+  childPathname: undefined as string | undefined,
+  navigate: vi.fn<(...args: never[]) => Promise<void>>(),
+  captured: null as Record<string, unknown> | null,
+  readerSettings: undefined as unknown,
+  fetchReaderSettings: vi.fn<() => Promise<unknown>>(),
+  formatReaderSetting: vi.fn<(key: string, value: string) => string>(),
+}));
+
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    createLazyFileRoute: () => (options: Record<string, unknown>) => ({ options }),
+    useNavigate: () => mocks.navigate,
+    useChildMatches: ({ select }: { select: (m: { pathname: string }[]) => unknown }) =>
+      select(mocks.childPathname === undefined ? [] : [{ pathname: mocks.childPathname }]),
+    Link: ({ children, to, ...rest }: Record<string, unknown> & { to?: string }) => (
+      <a href={String(to ?? '')} {...rest}>
+        {children as never}
+      </a>
+    ),
+    Outlet: () => <div data-testid="settings-outlet" />,
+  };
+});
+
+vi.mock('@/i18n/runtime', () => ({
+  activeLocale: () => mocks.locale,
+  subscribeLocale: (cb: () => void) => {
+    mocks.subscribe = cb;
+    return () => {};
+  },
+}));
+
+vi.mock('@/providers/theme-provider', () => ({
+  useTheme: () => ({ settings: mocks.themeSettings }),
+}));
+
+vi.mock('@/features/settings', async (importOriginal) => {
+  const actual = await importOriginal<typeof SettingsModule>();
+  return {
+    ...actual,
+    SettingsIndexPage: (props: Record<string, unknown>) => {
+      mocks.captured = props;
+      return <div data-testid="settings-index">{props.detail as never}</div>;
+    },
+    formatReaderSetting: (key: string, value: string) => mocks.formatReaderSetting(key, value),
+  };
+});
+
+vi.mock('../../providers/local-db-provider.js', () => ({
+  useLocalDb: () => mocks.db,
+  useLocalDbStatus: () => mocks.dbStatus,
+}));
+
+vi.mock('../../queries/settings-query-options.js', () => ({
+  readerSettingsQueryOptions: () => ({
+    queryKey: ['reader-settings'],
+    queryFn: () => mocks.fetchReaderSettings(),
+  }),
+}));
+
+import { Route } from '../settings.lazy.js';
+
+const SettingsRoute = (Route.options as { component: () => JSX.Element }).component;
+
+function renderRoute() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <SettingsRoute />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.db = { id: 'db' };
+  mocks.dbStatus = 'ready';
+  mocks.locale = 'en';
+  mocks.subscribe = null;
+  mocks.themeSettings = { themeId: 'ink', dark: true };
+  mocks.childPathname = undefined;
+  mocks.navigate.mockResolvedValue(undefined);
+  mocks.captured = null;
+  mocks.readerSettings = { settings: { readingMode: 'rtl' } };
+  mocks.fetchReaderSettings.mockImplementation(async () => mocks.readerSettings);
+  mocks.formatReaderSetting.mockImplementation((key: string, value: string) => `${key}:${value}`);
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+function sections(): { items: { to: string; value?: string }[] }[] {
+  return mocks.captured?.sections as never;
+}
+
+describe('/settings route', () => {
+  it('renders the hub with theme, locale and reader values', async () => {
+    renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    expect(mocks.captured?.currentPath).toBe('/settings');
+    expect(mocks.captured?.detail).toBeUndefined();
+    const items = sections().flatMap((section) => section.items);
+    expect(items.find((item) => item.to === '/theme')?.value).toBe('ink, dark');
+    expect(items.find((item) => item.to === '/settings/app')?.value).toBe('Locale · en');
+    await waitFor(() =>
+      expect(
+        sections()
+          .flatMap((section) => section.items)
+          .find((item) => item.to === '/settings/reader')?.value,
+      ).toBe('readingMode:rtl'),
+    );
+  });
+
+  it('maps light theme, another locale and fallback reader item', async () => {
+    mocks.themeSettings = { themeId: 'paper', dark: false };
+    mocks.locale = 'es-419';
+    mocks.readerSettings = undefined as never;
+    renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    const items = sections().flatMap((section) => section.items);
+    expect(items.find((item) => item.to === '/theme')?.value).toBe('paper, light');
+    expect(items.find((item) => item.to === '/settings/app')?.value).toBe('Locale · es-419');
+    expect(items.find((item) => item.to === '/settings/reader')?.value).toBe(
+      'Paged, right-to-left',
+    );
+  });
+
+  it('subscribes to locale and language changes and cleans up', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    expect(add).toHaveBeenCalledWith('languagechange', expect.any(Function));
+    expect(mocks.subscribe).not.toBeNull();
+    await act(async () => {
+      mocks.locale = 'ja';
+      mocks.subscribe?.();
+    });
+    await waitFor(() =>
+      expect(
+        sections()
+          .flatMap((section) => section.items)
+          .find((item) => item.to === '/settings/app')?.value,
+      ).toBe('Locale · ja'),
+    );
+    unmount();
+    expect(remove).toHaveBeenCalledWith('languagechange', expect.any(Function));
+  });
+
+  it('renders the detail outlet for a child path and navigates on selection', async () => {
+    mocks.childPathname = '/settings/reader';
+    const { getByTestId } = renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    expect(mocks.captured?.currentPath).toBe('/settings/reader');
+    expect(getByTestId('settings-outlet')).toBeInTheDocument();
+    await act(async () => {
+      (mocks.captured!.onNavigate as (to: string) => void)('/theme');
+    });
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/theme' });
+  });
+
+  it('disables the reader query when the database is not ready', async () => {
+    mocks.dbStatus = 'loading';
+    mocks.db = null;
+    renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    expect(mocks.fetchReaderSettings).not.toHaveBeenCalled();
+    expect(
+      sections()
+        .flatMap((section) => section.items)
+        .find((item) => item.to === '/settings/reader')?.value,
+    ).toBe('Paged, right-to-left');
+  });
+});

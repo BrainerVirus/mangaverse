@@ -245,12 +245,17 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
     return isRecord(body) && Array.isArray(body.users) ? (body.users as unknown[]) : [];
   }
 
-  /** Pages are fetched one after another: the next page exists only if this one was full. */
-  async function listUsers(page = 1): Promise<AdminUser[]> {
+  /**
+   * Pages are fetched one after another: the next page exists only if this one was full.
+   * Accumulates into one shared array so a large directory walks pages in linear time.
+   */
+  async function listUsers(page = 1, users: AdminUser[] = []): Promise<AdminUser[]> {
     const batch = await listPage(page);
-    const users = batch.filter(isAdminUser);
+    for (const user of batch) {
+      if (isAdminUser(user)) users.push(user);
+    }
     if (batch.length < PAGE_SIZE || page >= 1000) return users;
-    return [...users, ...(await listUsers(page + 1))];
+    return listUsers(page + 1, users);
   }
 
   async function getUser(userId: string): Promise<AdminUser | null> {

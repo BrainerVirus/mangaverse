@@ -174,3 +174,126 @@ describe('ReaderSettingsPage', () => {
     expect(onInteractionEnd).toHaveBeenCalledOnce();
   });
 });
+
+describe('ReaderSettingsPage branch coverage', () => {
+  it('renders loading, error without retry and error with retry', () => {
+    const { rerender } = render(
+      <ReaderSettingsPage
+        settings={getDefaultReaderSettings()}
+        isLoading
+        isError={false}
+        onChange={() => {}}
+        titleScope={{ onReset: () => {}, isResetting: true }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Resetting…' })).toBeDisabled();
+    rerender(
+      <ReaderSettingsPage settings={undefined} isLoading={false} isError onChange={() => {}} />,
+    );
+    expect(screen.getByText('Could not load reader settings')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+
+    const onRetryLoad = vi.fn<(...args: any[]) => any>();
+    rerender(
+      <ReaderSettingsPage
+        settings={undefined}
+        isLoading={false}
+        isError
+        onChange={() => {}}
+        onRetryLoad={onRetryLoad}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryLoad).toHaveBeenCalled();
+  });
+
+  it('shows data saver labels on title effective values', () => {
+    render(
+      <ReaderSettingsPage
+        settings={{ ...getDefaultReaderSettings(), dataSaver: true }}
+        isLoading={false}
+        isError={false}
+        onChange={() => {}}
+        titleScope={{ onReset: () => {} }}
+      />,
+    );
+    expect(screen.getByRole('switch', { name: 'Data saver' })).toBeChecked();
+    expect(screen.getAllByText(/Off \(Data saver\)/).length).toBeGreaterThan(0);
+  });
+
+  it('shows auto page layout determined per chapter and chapter context note', () => {
+    const { unmount } = render(
+      <ReaderSettingsPage
+        settings={{ ...getDefaultReaderSettings(), pageLayout: 'auto', fitMode: 'auto' }}
+        isLoading={false}
+        isError={false}
+        onChange={() => {}}
+        titleScope={{ onReset: () => {} }}
+      />,
+    );
+    expect(screen.getAllByText(/Determined per chapter/).length).toBeGreaterThan(0);
+    unmount();
+
+    render(
+      <ReaderSettingsPage
+        settings={getDefaultReaderSettings()}
+        isLoading={false}
+        isError={false}
+        onChange={() => {}}
+        chapterContext={{ pages: [], tags: [] }}
+      />,
+    );
+    expect(screen.getByText(/Effective values are for the chapter/)).toBeInTheDocument();
+  });
+});
+
+describe('ReaderSettingsPage more branches', () => {
+  it('shows non-auto layout settings and data saver page counts on title values', () => {
+    render(
+      <ReaderSettingsPage
+        settings={{
+          ...getDefaultReaderSettings(),
+          dataSaver: true,
+          pageLayout: 'double',
+          fitMode: 'contain',
+        }}
+        isLoading={false}
+        isError={false}
+        onChange={() => {}}
+        titleScope={{ onReset: () => {}, isResetting: true }}
+      />,
+    );
+    expect(screen.getAllByText(/0 pages \(Data saver\)/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Resetting…' })).toBeDisabled();
+  });
+
+  it('shows reduced-motion page transition note when motion is reduced', () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn<(...args: any[]) => any>((query: string) => ({
+        matches: query.includes('reduced-motion'),
+        media: query,
+        addEventListener: vi.fn<(...args: any[]) => any>(),
+        removeEventListener: vi.fn<(...args: any[]) => any>(),
+        addListener: vi.fn<(...args: any[]) => any>(),
+        removeListener: vi.fn<(...args: any[]) => any>(),
+        dispatchEvent: vi.fn<(...args: any[]) => any>(),
+      })),
+    });
+    try {
+      render(
+        <ReaderSettingsPage
+          settings={getDefaultReaderSettings()}
+          isLoading={false}
+          isError={false}
+          onChange={() => {}}
+          titleScope={{ onReset: () => {} }}
+        />,
+      );
+      expect(screen.getAllByText(/None \(reduced motion\)/).length).toBeGreaterThan(0);
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: original });
+    }
+  });
+});

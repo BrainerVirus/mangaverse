@@ -1612,3 +1612,79 @@ describe('MangaDetailPage identity merge failure copy', () => {
     );
   });
 });
+
+describe('MangaDetailPage status branches', () => {
+  it('renders error states without optional retry and back handlers and not-found back action', () => {
+    const props = {
+      mangaId: MANGA_ID,
+      data: undefined,
+      isLoading: false,
+      onOpenChapter: () => {},
+    };
+    const { rerender } = render(<MangaDetailPage {...props} isError />);
+    expect(screen.getByText('Could not load manga')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    rerender(<MangaDetailPage {...props} isError={false} sourceError="Source failed." />);
+    expect(screen.getByText('Source failed.')).toBeInTheDocument();
+    rerender(
+      <MangaDetailPage
+        {...props}
+        isError={false}
+        sourceError="Source failed."
+        onRetrySource={() => {}}
+        onBack={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go Back' })).toBeInTheDocument();
+
+    rerender(<MangaDetailPage {...props} isError={false} />);
+    expect(screen.getByText('Manga not found')).toBeInTheDocument();
+  });
+
+  it('renders facts for custom cover, tracking links, tags, ratings and missing library metadata', () => {
+    const detail = makeDetail({
+      manga: {
+        ...makeDetail().manga,
+        alternativeTitles: [{ value: 'Alt One' }, { value: 'Alt Two' }],
+        authors: [{ name: 'Author One' }],
+        artists: [{ name: 'Artist One' }],
+        tags: [{ id: 't1', label: 'Action' }, { label: 'No Id' }],
+        contentRating: 'explicit',
+        coverImageUrl: 'https://example.test/cover.jpg',
+        trackingLinks: [
+          {
+            service: 'MAL',
+            externalId: 'one',
+            externalUrl: 'https://myanimelist.net/1',
+            lastSyncedAt: '2024-01-02T00:00:00Z',
+          },
+          { service: 'AniList', externalId: 'two' },
+          { service: 'Bad', externalId: 'three', externalUrl: 'javascript:alert(1)' },
+        ],
+      },
+      libraryEntry: { ...inLibrary, favorite: true },
+    });
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={detail}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onBack={() => {}}
+        onToggleFavorite={() => {}}
+        providerLabels={{ 'prov-a': 'Provider A' }}
+      />,
+    );
+    expect(screen.getByText(/Alt One · Alt Two/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByText('Author One')).toBeInTheDocument();
+    expect(screen.getByText('Artist One')).toBeInTheDocument();
+    expect(screen.getByText('Action')).toBeInTheDocument();
+    expect(screen.getByText('No Id')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /one/ })).toBeInTheDocument();
+    expect(screen.getByText(/synced/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Favorited' })).toBeInTheDocument();
+  });
+});

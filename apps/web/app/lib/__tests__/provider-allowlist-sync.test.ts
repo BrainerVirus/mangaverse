@@ -18,6 +18,9 @@ const {
   revokeProvider,
   nextRevision,
   onFailure,
+  state,
+  registerInstalledRecipeProviders,
+  policyMock,
 } = vi.hoisted(() => ({
   listInstalledExtensions: vi.fn<() => Promise<ExtensionInstallMetadata[]>>(),
   upsertInstalledExtension: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -28,6 +31,14 @@ const {
   revokeProvider: vi.fn<(providerId: string, revision: number) => Promise<unknown>>(),
   nextRevision: vi.fn<() => Promise<unknown>>(),
   onFailure: vi.fn<(error: unknown, input: { onRetry?: () => void }) => void>(),
+  state: { desktop: false },
+  registerInstalledRecipeProviders: vi.fn<(...args: unknown[]) => Promise<void>>(),
+  policyMock: {
+    validateManifestInstallPolicy: undefined as undefined | ((...a: unknown[]) => unknown),
+    checkInstalledRecipe: undefined as undefined | ((...a: unknown[]) => unknown),
+    buildRecipeTransportPolicy: undefined as undefined | ((...a: unknown[]) => unknown),
+    validateRecipeDocument: undefined as undefined | ((...a: unknown[]) => unknown),
+  },
 }));
 
 vi.mock('@app/db/browser/extensions', () => ({
@@ -36,11 +47,38 @@ vi.mock('@app/db/browser/extensions', () => ({
 }));
 
 vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
-  hasDesktopBridge: () => false,
+  hasDesktopBridge: () => state.desktop,
   createAppPlatformAdapter: () => ({
     providerNetwork: { replaceProviders, revokeProvider, nextRevision },
   }),
 }));
+
+vi.mock('../provider-registry.js', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, registerInstalledRecipeProviders };
+});
+
+vi.mock('@app/extensions/core', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    validateManifestInstallPolicy: (...a: unknown[]) =>
+      policyMock.validateManifestInstallPolicy?.(...a) ?? ok(undefined),
+    checkInstalledRecipe: (...a: unknown[]) =>
+      policyMock.checkInstalledRecipe?.(...a) ?? ok(undefined),
+    buildRecipeTransportPolicy: (...a: unknown[]) =>
+      policyMock.buildRecipeTransportPolicy?.(...a) ?? { built: true },
+  };
+});
+
+vi.mock('@app/extensions-sdk', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    validateRecipeDocument: (...a: unknown[]) =>
+      policyMock.validateRecipeDocument?.(...a) ?? ok({ recipe: true }),
+  };
+});
 
 vi.mock('../app-feedback.js', () => ({ feedback: { onFailure } }));
 
@@ -79,6 +117,12 @@ function applySnapshot(providers: readonly ProviderNetworkRegistration[]): void 
 
 describe('provider allowlist sync', () => {
   beforeEach(() => {
+    state.desktop = false;
+    registerInstalledRecipeProviders.mockReset().mockResolvedValue(undefined);
+    policyMock.validateManifestInstallPolicy = undefined;
+    policyMock.checkInstalledRecipe = undefined;
+    policyMock.buildRecipeTransportPolicy = undefined;
+    policyMock.validateRecipeDocument = undefined;
     store = [];
     main = new Map();
     calls = [];
@@ -339,5 +383,173 @@ describe('provider allowlist sync', () => {
     retry?.();
     await syncProviderNetworkAllowlist(db);
     expect(main.get('mangadex')).toBeDefined();
+  });
+});
+
+describe('provider allowlist sync desktop and failure branches', () => {
+  beforeEach(() => {
+    state.desktop = false;
+    registerInstalledRecipeProviders.mockReset().mockResolvedValue(undefined);
+    policyMock.validateManifestInstallPolicy = undefined;
+    policyMock.checkInstalledRecipe = undefined;
+    policyMock.buildRecipeTransportPolicy = undefined;
+    policyMock.validateRecipeDocument = undefined;
+    store = [];
+    main = new Map();
+    calls = [];
+    nextRevision.mockReset();
+    let revision = 0;
+    nextRevision.mockImplementation(async () => ok(++revision));
+    listInstalledExtensions.mockReset();
+    listInstalledExtensions.mockImplementation(async () => store);
+    upsertInstalledExtension.mockReset();
+    replaceProviders.mockReset();
+    replaceProviders.mockImplementation(async (providers, revision) => {
+      calls.push({ providers, revision });
+      main = new Map(providers.map((provider) => [provider.providerId, provider.domains]));
+      return ok(undefined);
+    });
+    revokeProvider.mockReset();
+    revokeProvider.mockImplementation(async (providerId) => {
+      main.delete(providerId);
+      return ok(undefined);
+    });
+    onFailure.mockReset();
+  });
+
+  it('rejects when the transport cannot assign a revision and keeps the queue usable', async () => {
+    nextRevision.mockResolvedValueOnce(
+      err(createAppError({ code: 'platform.unexpected', message: 'no revision' })),
+    );
+    await expect(syncProviderNetworkAllowlist(db)).rejects.toThrow('no revision');
+    expect(replaceProviders).not.toHaveBeenCalled();
+
+    nextRevision.mockResolvedValueOnce(
+      err(createAppError({ code: 'platform.unexpected', message: 'no revision' })),
+    );
+    await expect(revokeProviderNetworkAccess('mangadex', async () => {})).rejects.toThrow(
+      'no revision',
+    );
+
+    store = [entry()];
+    await syncProviderNetworkAllowlist(db);
+    expect(main.get('mangadex')).toBeDefined();
+  });
+
+  it('on desktop keeps bundled providers, filters policy and recipe failures, and attaches recipe transport', async () => {
+    state.desktop = true;
+    const community = (id: string, overrides: Record<string, unknown> = {}) =>
+      entry({
+        id: toExtensionInstallId(id),
+        manifest: {
+          ...MANGADEX_MANIFEST,
+          id: toProviderId(id),
+          network: { domains: [`api.${id}.test`] },
+          recipe: { id },
+          version: '2.0.0',
+          checksum: undefined,
+          ...overrides,
+        },
+        manifestUrl: `https://example.test/${id}.json`,
+        checksum: `checksum-${id}`,
+      });
+    store = [
+      entry(),
+      entry({ id: toExtensionInstallId('disabled'), enabled: false }),
+      community('policy-fail'),
+      community('recipe-fail'),
+      community('recipe-ok'),
+      community('no-domains', { network: { domains: [] } }),
+      community('no-network', { network: undefined }),
+      community('bad-recipe-doc'),
+    ];
+    policyMock.validateManifestInstallPolicy = (manifest: unknown) =>
+      (manifest as { id?: string }).id === 'policy-fail'
+        ? err(createAppError({ code: 'extensions.invalid-manifest', message: 'bad policy' }))
+        : ok(undefined);
+    policyMock.checkInstalledRecipe = (install: unknown) =>
+      String((install as { manifest: { id: string } }).manifest.id) === 'recipe-fail'
+        ? err(createAppError({ code: 'extensions.invalid-recipe', message: 'bad recipe' }))
+        : ok(undefined);
+    policyMock.validateRecipeDocument = (recipe: unknown) =>
+      (recipe as { id?: string }).id === 'bad-recipe-doc'
+        ? err(createAppError({ code: 'extensions.invalid-recipe', message: 'bad doc' }))
+        : ok({ recipe: true });
+    policyMock.buildRecipeTransportPolicy = () => ({ allow: ['api'] });
+
+    await syncProviderNetworkAllowlist(db);
+
+    const snapshot = calls.at(-1)?.providers ?? [];
+    expect(snapshot).toEqual([
+      {
+        providerId: 'mangadex',
+        domains: MANGADEX_MANIFEST.network?.domains,
+        approvedForWeb: true,
+        gateway: { version: MANGADEX_MANIFEST.version },
+      },
+      {
+        providerId: 'recipe-ok',
+        domains: ['api.recipe-ok.test'],
+        approvedForWeb: false,
+        digest: 'checksum-recipe-ok',
+        transport: { allow: ['api'] },
+      },
+      {
+        providerId: 'bad-recipe-doc',
+        domains: ['api.bad-recipe-doc.test'],
+        approvedForWeb: false,
+        digest: 'checksum-bad-recipe-doc',
+      },
+    ]);
+    expect(registerInstalledRecipeProviders).toHaveBeenCalledWith(db, store);
+  });
+
+  it('omits digest when neither install nor manifest has one and skips desktop registration on replace failure', async () => {
+    state.desktop = true;
+    store = [
+      entry({
+        id: toExtensionInstallId('no-digest'),
+        manifest: {
+          ...MANGADEX_MANIFEST,
+          id: toProviderId('no-digest'),
+          network: { domains: ['api.no-digest.test'] },
+          checksum: undefined,
+          recipe: undefined,
+        },
+        manifestUrl: 'https://example.test/no-digest.json',
+        checksum: undefined,
+      }),
+    ];
+    policyMock.validateManifestInstallPolicy = () => ok(undefined);
+    await syncProviderNetworkAllowlist(db);
+    expect(calls.at(-1)?.providers).toEqual([
+      {
+        providerId: 'no-digest',
+        domains: ['api.no-digest.test'],
+        approvedForWeb: false,
+      },
+    ]);
+    expect(registerInstalledRecipeProviders).toHaveBeenCalledTimes(1);
+
+    replaceProviders.mockResolvedValueOnce(
+      err(createAppError({ code: 'platform.unexpected', message: 'replace failed' })),
+    );
+    await expect(syncProviderNetworkAllowlist(db)).rejects.toThrow('replace failed');
+    expect(registerInstalledRecipeProviders).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports successful retry toast flow only when a sync fails', async () => {
+    store = [entry()];
+    await syncProviderNetworkAllowlistReported(db);
+    expect(onFailure).not.toHaveBeenCalled();
+
+    replaceProviders.mockResolvedValueOnce(
+      err(createAppError({ code: 'platform.unexpected', message: 'offline' })),
+    );
+    await syncProviderNetworkAllowlistReported(db);
+    expect(onFailure).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ source: 'provider-allowlist.sync' }),
+    );
   });
 });
