@@ -27,7 +27,9 @@ import {
   RecipeInstallDialog,
   RegistryImportDialog,
   setProviderEnabled,
+  trustCustomPublisherKey,
   verifyExtensionImportPreview,
+  type PublisherKeyTrustInfo,
 } from '@app/extensions';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
@@ -194,6 +196,44 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
     },
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- ruling: web-mutation-no-cache-write: trusting a key writes only the device-local trust state; the success handler re-verifies the preview from that state.
+  const trustKeyMutation = useMutation({
+    mutationFn: async (key: PublisherKeyTrustInfo): Promise<PublisherKeyTrustInfo> => {
+      if (db === null) {
+        throw new Error('Database is not ready.');
+      }
+      const result = await trustCustomPublisherKey(db, { key });
+      if (!result.ok) {
+        throw result.error;
+      }
+      await flushLocalDb();
+      return result.value;
+    },
+    onSuccess: () => {
+      if (preview === null) return;
+      previewCache.current.clear();
+      void verifyExtensionImportPreview(preview, db === null ? {} : { db }).then(
+        (result) => {
+          if (!result.ok) {
+            setError(
+              actionFailureMessage(result.error, 'Could not verify the registry signatures.'),
+            );
+            return;
+          }
+          setPreview(result.value);
+          setPreparation(null);
+          setError(null);
+        },
+        (cause: unknown) => {
+          setError(actionFailureMessage(cause, 'Could not verify the registry signatures.'));
+        },
+      );
+    },
+    onError: (cause) => {
+      setError(actionFailureMessage(cause, 'Could not verify the publisher key.'));
+    },
+  });
+
   const importExtensionsMutation = useMutation({
     mutationFn: async (nextPreparation: ExtensionListImportPreparation) => {
       if (db === null) {
@@ -289,10 +329,14 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       prepareMutation.isPending ||
       previewTextMutation.isPending ||
       importRegistryMutation.isPending ||
-      importExtensionsMutation.isPending,
+      importExtensionsMutation.isPending ||
+      trustKeyMutation.isPending,
     previewText,
     previewUrl() {
       loadUrlMutation.mutate(url.trim());
+    },
+    trustKey(key: PublisherKeyTrustInfo) {
+      trustKeyMutation.mutate(key);
     },
     confirm() {
       if (preview?.kind === 'registry') {
@@ -406,6 +450,10 @@ function ExtensionsDialogs({
         onReviewText={recipe.prepareText}
         onReviewUrl={recipe.prepareUrl}
         onReviewFile={recipe.prepareFile}
+        onTrustKey={(key) => {
+          recipe.trustKey(key);
+        }}
+        trustedKey={recipe.trustedKey}
         onConfirm={recipe.confirm}
         onCancel={onCancelRecipe}
       />
@@ -421,6 +469,9 @@ function ExtensionsDialogs({
         preparation={registry.preparation}
         isLoading={registry.isLoading}
         errorMessage={registry.error}
+        onTrustKey={(key) => {
+          registry.trustKey(key);
+        }}
         onPreviewText={() => {
           registry.previewText();
         }}

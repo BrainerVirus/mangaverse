@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   prepare: vi.fn<(...args: never[]) => Promise<unknown>>(),
   prepareFromUrl: vi.fn<(...args: never[]) => Promise<unknown>>(),
   confirm: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  trust: vi.fn<(...args: never[]) => Promise<unknown>>(),
   flushLocalDb: vi.fn<() => Promise<void>>(),
   createUserInitiatedFetch: vi.fn<() => typeof fetch>(),
   refreshRecipeProviderBindings: vi.fn<(...args: never[]) => Promise<void>>(),
@@ -22,6 +23,7 @@ vi.mock('@app/extensions', () => ({
   confirmRecipeInstall: mocks.confirm,
   prepareRecipeInstall: mocks.prepare,
   prepareRecipeInstallFromUrl: mocks.prepareFromUrl,
+  trustCustomPublisherKey: mocks.trust,
   extensionsQueryKeys: { all: ['extensions'] },
 }));
 
@@ -64,6 +66,7 @@ beforeEach(() => {
   mocks.prepare.mockReset();
   mocks.prepareFromUrl.mockReset();
   mocks.confirm.mockReset();
+  mocks.trust.mockReset();
   mocks.flushLocalDb.mockReset().mockResolvedValue(undefined);
   mocks.createUserInitiatedFetch.mockReset().mockReturnValue(mocks.userFetch);
   mocks.refreshRecipeProviderBindings.mockReset().mockResolvedValue(undefined);
@@ -255,5 +258,60 @@ describe('useRecipeInstall', () => {
 
     await waitFor(() => expect(result.current.review).toBeNull());
     expect(result.current.error).toBeNull();
+  });
+
+  it('Given a reviewed custom key, When trusting it, Then only key trust writes and the review stays open', async () => {
+    mocks.prepare.mockResolvedValue(ok(REVIEW));
+    const trusted = {
+      publisherId: 'custom-publisher',
+      keyId: 'custom-key-1',
+      displayFingerprint: 'dBGr IDHr iRri GJrs BWMU 8Q',
+      status: 'trusted-custom',
+      trusted: true,
+    };
+    mocks.trust.mockResolvedValue(ok(trusted));
+    const { result, close, invalidate } = setup();
+    await act(async () => {
+      result.current.prepareText('{}');
+    });
+    await waitFor(() => expect(result.current.review).toEqual(REVIEW));
+
+    await act(async () => {
+      result.current.trustKey(trusted as never);
+    });
+
+    await waitFor(() => expect(result.current.trustedKey).toEqual(trusted));
+    expect(mocks.trust).toHaveBeenCalledWith(db, { key: trusted });
+    expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions'] });
+    expect(close).not.toHaveBeenCalled();
+    expect(result.current.review).toEqual(REVIEW);
+
+    // A new review clears the previous trusted-key override.
+    await act(async () => {
+      result.current.prepareText('{}');
+    });
+    await waitFor(() => expect(result.current.trustedKey).toBeNull());
+  });
+
+  it('Given trust fails, When trusting a key, Then the error shows without installing', async () => {
+    mocks.prepare.mockResolvedValue(ok(REVIEW));
+    mocks.trust.mockResolvedValue(
+      err({ code: 'extensions.catalog.key_substitution', message: 'Key substitution refused.' }),
+    );
+    const { result } = setup();
+    await act(async () => {
+      result.current.prepareText('{}');
+    });
+    await waitFor(() => expect(result.current.review).toEqual(REVIEW));
+
+    await act(async () => {
+      result.current.trustKey({ keyId: 'custom-key-1' } as never);
+    });
+
+    await waitFor(() => expect(result.current.error).toBe('Key substitution refused.'));
+    expect(result.current.trustedKey).toBeNull();
+    expect(mocks.confirm).not.toHaveBeenCalled();
   });
 });

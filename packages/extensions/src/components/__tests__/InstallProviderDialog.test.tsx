@@ -2,9 +2,32 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { ProviderContentFlags, ProviderManifest } from '@app/shared';
-import type { ExtensionInstallPreview, ExtensionInstallSession } from '../../core/index.js';
+import type {
+  ExtensionInstallPreview,
+  ExtensionInstallSession,
+  PublisherKeyTrustInfo,
+} from '../../core/index.js';
 
 import { InstallProviderDialog } from '../InstallProviderDialog.js';
+
+const CUSTOM_FIRST_USE_KEY_TRUST: PublisherKeyTrustInfo = {
+  publisherId: 'custom-publisher',
+  keyId: 'custom-key-1',
+  algorithm: 'Ed25519',
+  publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+  fingerprint: 'dBGrIDHriRriGJrsBWMU8WZCq_r46XoR5wWRt3sBxeo',
+  displayFingerprint: 'dBGr IDHr iRri GJrs BWMU 8Q',
+  status: 'first-use',
+  trusted: false,
+  firstSeenAt: '2026-06-01T00:00:00.000Z',
+  record: {
+    keyId: 'custom-key-1',
+    publisherId: 'custom-publisher',
+    algorithm: 'Ed25519',
+    publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+    status: 'active',
+  },
+};
 
 function preview(
   contentFlags: ProviderManifest['contentFlags'],
@@ -145,5 +168,41 @@ describe('InstallProviderDialog consent metadata', () => {
     expect(screen.getByTestId('install-signature')).toHaveTextContent(
       'Verified (Ed25519, mangaverse-slice13-reference)',
     );
+    expect(screen.queryByTestId('key-trust-prompt')).not.toBeInTheDocument();
+  });
+
+  it('shows a custom untrusted key fingerprint and keeps trust separate from install', () => {
+    const onTrustKey = vi.fn<(trust: PublisherKeyTrustInfo) => void>();
+    const onConfirmInstall = vi.fn<() => void>();
+    const custom = {
+      ...preview({ nsfw: false, suggestive: false, violence: false }),
+      signatureStatus: 'verified' as const,
+      signaturePublisher: 'custom-publisher',
+      signatureKeyId: 'custom-key-1',
+      signatureRevision: 1,
+      signatureKeyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+    };
+    render(
+      <InstallProviderDialog
+        open
+        onOpenChange={vi.fn<(open: boolean) => void>()}
+        manifestUrl="https://example.com/manifest.json"
+        onManifestUrlChange={vi.fn<(value: string) => void>()}
+        session={session(custom)}
+        isLoading={false}
+        errorMessage={null}
+        onTrustKey={onTrustKey}
+        onFetchManifest={vi.fn<() => void>()}
+        onConfirmInstall={onConfirmInstall}
+        onCancel={vi.fn<() => void>()}
+      />,
+    );
+    expect(screen.getByTestId('install-signature')).toHaveTextContent('publisher key unverified');
+    expect(screen.getByTestId('key-trust-fingerprint')).toHaveTextContent(
+      'dBGr IDHr iRri GJrs BWMU 8Q',
+    );
+    screen.getByRole('button', { name: 'Trust this key' }).click();
+    expect(onTrustKey).toHaveBeenCalledExactlyOnceWith(CUSTOM_FIRST_USE_KEY_TRUST);
+    expect(onConfirmInstall).not.toHaveBeenCalled();
   });
 });

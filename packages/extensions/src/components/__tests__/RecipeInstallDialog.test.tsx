@@ -6,7 +6,51 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { RecipeInstallDialog } from '../RecipeInstallDialog.js';
-import type { RecipeInstallReview } from '../../core/index.js';
+import type { PublisherKeyTrustInfo, RecipeInstallReview } from '../../core/index.js';
+
+const OFFICIAL_KEY_TRUST: PublisherKeyTrustInfo = {
+  publisherId: 'mangaverse',
+  keyId: 'mangaverse-slice13-reference',
+  algorithm: 'Ed25519',
+  publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+  fingerprint: 'A'.repeat(43),
+  displayFingerprint: 'AAAA AAAA AAAA AAAA AAAA AA',
+  status: 'official',
+  trusted: true,
+  record: {
+    keyId: 'mangaverse-slice13-reference',
+    publisherId: 'mangaverse',
+    algorithm: 'Ed25519',
+    publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+    status: 'active',
+  },
+};
+
+const CUSTOM_FIRST_USE_KEY_TRUST: PublisherKeyTrustInfo = {
+  publisherId: 'custom-publisher',
+  keyId: 'custom-key-1',
+  algorithm: 'Ed25519',
+  publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+  fingerprint: 'dBGrIDHriRriGJrsBWMU8WZCq_r46XoR5wWRt3sBxeo',
+  displayFingerprint: 'dBGr IDHr iRri GJrs BWMU 8Q',
+  status: 'first-use',
+  trusted: false,
+  firstSeenAt: '2026-06-01T00:00:00.000Z',
+  record: {
+    keyId: 'custom-key-1',
+    publisherId: 'custom-publisher',
+    algorithm: 'Ed25519',
+    publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+    status: 'active',
+  },
+};
+
+const CUSTOM_TRUSTED_KEY_TRUST: PublisherKeyTrustInfo = {
+  ...CUSTOM_FIRST_USE_KEY_TRUST,
+  status: 'trusted-custom',
+  trusted: true,
+  verifiedAt: '2026-06-01T00:00:05.000Z',
+};
 
 const REVIEW: RecipeInstallReview = {
   state: 'install',
@@ -162,6 +206,7 @@ describe('RecipeInstallDialog', () => {
           publisherId: 'mangaverse',
           keyId: 'mangaverse-slice13-reference',
           revision: 1,
+          keyTrust: OFFICIAL_KEY_TRUST,
         },
       },
     });
@@ -178,5 +223,88 @@ describe('RecipeInstallDialog', () => {
     expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
       'Unverified — unsigned manual recipe',
     );
+    expect(screen.queryByTestId('key-trust-prompt')).not.toBeInTheDocument();
+  });
+
+  it('shows custom-key fingerprint and requires explicit trust separate from install confirmation', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn<() => void>();
+    const onTrustKey = vi.fn<(trust: PublisherKeyTrustInfo) => void>();
+    renderDialog({
+      review: {
+        ...REVIEW,
+        authenticity: {
+          status: 'verified',
+          registryId: 'official',
+          publisherId: 'custom-publisher',
+          keyId: 'custom-key-1',
+          revision: 1,
+          keyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+        },
+      },
+      onConfirm,
+      onTrustKey,
+    });
+
+    const prompt = screen.getByTestId('key-trust-prompt');
+    expect(prompt).toBeVisible();
+    expect(prompt).toHaveTextContent('custom-publisher');
+    expect(prompt).toHaveTextContent('custom-key-1');
+    expect(screen.getByTestId('key-trust-fingerprint')).toHaveTextContent(
+      'dBGr IDHr iRri GJrs BWMU 8Q',
+    );
+    expect(screen.getByTestId('key-trust-status')).toHaveTextContent('First use (unverified)');
+    expect(screen.getByTestId('recipe-signature')).toHaveTextContent('publisher key unverified');
+
+    // Trusting the key is a separate decision from installing the recipe.
+    await user.click(screen.getByRole('button', { name: 'Trust this key' }));
+    expect(onTrustKey).toHaveBeenCalledExactlyOnceWith(CUSTOM_FIRST_USE_KEY_TRUST);
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Confirm install' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onTrustKey).toHaveBeenCalledOnce();
+  });
+
+  it('reflects out-of-band trust without changing the install button or auto-confirming', () => {
+    const onConfirm = vi.fn<() => void>();
+    renderDialog({
+      review: {
+        ...REVIEW,
+        authenticity: {
+          status: 'verified',
+          registryId: 'official',
+          publisherId: 'custom-publisher',
+          keyId: 'custom-key-1',
+          revision: 1,
+          keyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+        },
+      },
+      trustedKey: CUSTOM_TRUSTED_KEY_TRUST,
+      onConfirm,
+    });
+    expect(screen.getByTestId('key-trust-status')).toHaveTextContent('Trusted');
+    expect(screen.queryByRole('button', { name: 'Trust this key' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
+      'custom key trusted out of band',
+    );
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('never shows a TOFU key prompt for the official root key', () => {
+    renderDialog({
+      review: {
+        ...REVIEW,
+        authenticity: {
+          status: 'verified',
+          registryId: 'official',
+          publisherId: 'mangaverse',
+          keyId: 'mangaverse-slice13-reference',
+          revision: 1,
+          keyTrust: OFFICIAL_KEY_TRUST,
+        },
+      },
+    });
+    expect(screen.queryByTestId('key-trust-prompt')).not.toBeInTheDocument();
   });
 });

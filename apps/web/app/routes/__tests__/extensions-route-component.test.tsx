@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   parseExtensionImportDocument: vi.fn<(...args: never[]) => unknown>(),
   verifyExtensionImportPreview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   importExtensionRegistry: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  trustCustomPublisherKey: vi.fn<(...args: never[]) => Promise<unknown>>(),
   confirmExtensionImport: vi.fn<(...args: never[]) => Promise<unknown>>(),
   exportExtensionRegistryData: vi.fn<(...args: never[]) => Promise<unknown>>(),
   downloadJson: vi.fn<(...args: never[]) => void>(),
@@ -52,6 +53,8 @@ const mocks = vi.hoisted(() => ({
     prepareFile: vi.fn<(...args: never[]) => void>(),
     confirm: vi.fn<() => void>(),
     reset: vi.fn<() => void>(),
+    trustedKey: null as Record<string, unknown> | null,
+    trustKey: vi.fn<(...args: never[]) => void>(),
   },
   useRecipeInstall: vi.fn<(...args: never[]) => unknown>(),
 }));
@@ -83,6 +86,7 @@ vi.mock('@app/extensions', () => ({
   parseExtensionImportDocument: mocks.parseExtensionImportDocument,
   verifyExtensionImportPreview: mocks.verifyExtensionImportPreview,
   importExtensionRegistry: mocks.importExtensionRegistry,
+  trustCustomPublisherKey: mocks.trustCustomPublisherKey,
   confirmExtensionImport: mocks.confirmExtensionImport,
   exportExtensionRegistryData: mocks.exportExtensionRegistryData,
   downloadJson: mocks.downloadJson,
@@ -211,6 +215,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async (preview: unknown) => ok(preview));
   mocks.importExtensionRegistry.mockReset();
+  mocks.trustCustomPublisherKey.mockReset();
   mocks.confirmExtensionImport.mockReset();
   mocks.exportExtensionRegistryData.mockReset();
   mocks.downloadJson.mockReset();
@@ -233,6 +238,8 @@ beforeEach(() => {
   mocks.recipeController.prepareFile.mockReset();
   mocks.recipeController.confirm.mockReset();
   mocks.recipeController.reset.mockReset();
+  mocks.recipeController.trustKey.mockReset();
+  mocks.recipeController.trustedKey = null;
   mocks.useRecipeInstall.mockReset().mockReturnValue(mocks.recipeController);
 });
 
@@ -513,6 +520,11 @@ describe('ExtensionsRoute recipe dialog', () => {
     expect(recipeProps().onReviewUrl).toBe(mocks.recipeController.prepareUrl);
     expect(recipeProps().onReviewFile).toBe(mocks.recipeController.prepareFile);
     expect(recipeProps().onConfirm).toBe(mocks.recipeController.confirm);
+    await invoke(() =>
+      (recipeProps().onTrustKey as (key: unknown) => void)({ keyId: 'custom-key-1' }),
+    );
+    expect(mocks.recipeController.trustKey).toHaveBeenCalledWith({ keyId: 'custom-key-1' });
+    expect(recipeProps().trustedKey).toBeNull();
 
     closeCb();
     expect(mocks.navigate).toHaveBeenLastCalledWith({ search: {} });
@@ -786,6 +798,82 @@ describe('ExtensionsRoute registry import', () => {
     expect(registryProps().preview).toBeNull();
     await invoke(() => (registryProps().onConfirm as () => void)());
     expect(mocks.importExtensionRegistry).not.toHaveBeenCalled();
+  });
+
+  it('trusting a custom registry key flushes, re-verifies the preview and never imports', async () => {
+    const firstUse = {
+      publisherId: 'custom-publisher',
+      keyId: 'custom-key-1',
+      algorithm: 'Ed25519',
+      publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+      fingerprint: 'dBGrIDHriRriGJrsBWMU8WZCq_r46XoR5wWRt3sBxeo',
+      displayFingerprint: 'dBGr IDHr iRri GJrs BWMU 8Q',
+      status: 'first-use',
+      trusted: false,
+      record: {
+        keyId: 'custom-key-1',
+        publisherId: 'custom-publisher',
+        algorithm: 'Ed25519',
+        publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+        status: 'active',
+      },
+    };
+    const trusted = { ...firstUse, status: 'trusted-custom', trusted: true };
+    const parsedPreview = {
+      kind: 'registry',
+      registries: [{ name: 'Custom', registryUrl: 'https://reg.example/index.json' }],
+      entries: [{ name: 'Signed', manifestUrl: 'https://catalog.example/recipe.json' }],
+      providers: [],
+      warnings: [],
+    };
+    const firstPreview = {
+      ...parsedPreview,
+      entries: [
+        {
+          ...parsedPreview.entries[0],
+          verification: {
+            registryId: 'custom',
+            publisherId: 'custom-publisher',
+            keyId: 'custom-key-1',
+            revision: 1,
+            keyTrust: firstUse,
+          },
+        },
+      ],
+    };
+    const trustedPreview = {
+      ...firstPreview,
+      entries: [
+        {
+          ...firstPreview.entries[0],
+          verification: { ...firstPreview.entries[0]!.verification, keyTrust: trusted },
+        },
+      ],
+    };
+    mocks.parseExtensionImportDocument.mockReturnValue(ok(parsedPreview));
+    mocks.verifyExtensionImportPreview
+      .mockResolvedValueOnce(ok(firstPreview))
+      .mockResolvedValueOnce(ok(trustedPreview));
+    mocks.trustCustomPublisherKey.mockResolvedValue(ok(trusted));
+    await openRegistry();
+
+    await invoke(() =>
+      (registryProps().onJsonTextChange as (v: string) => void)('{"signed":true}'),
+    );
+    await invoke(() => (registryProps().onPreviewText as () => void)());
+    await waitFor(() => expect(registryProps().preview).toEqual(firstPreview));
+
+    expect(registryProps().onTrustKey).toEqual(expect.any(Function));
+    await invoke(() => (registryProps().onTrustKey as (key: unknown) => void)(firstUse));
+
+    await waitFor(() =>
+      expect(mocks.trustCustomPublisherKey).toHaveBeenCalledWith(DB, { key: firstUse }),
+    );
+    expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(registryProps().preview).toEqual(trustedPreview));
+    expect(mocks.importExtensionRegistry).not.toHaveBeenCalled();
+    expect(mocks.confirmExtensionImport).not.toHaveBeenCalled();
+    expect(registryProps().errorMessage).toBeNull();
   });
 
   it('cancelling the registry dialog resets it closed', async () => {
