@@ -15,6 +15,7 @@
  *   an older build cannot push a competing list over the atomic value.
  */
 
+import { getDefaultAppSettings, validateAppSettings } from '../app-settings.js';
 import { parseContentSelection, parseProviderContentSelection } from '../content-selection.js';
 
 export type SettingSyncPolicy = 'share' | 'device';
@@ -78,9 +79,22 @@ const ACCEPT_AS_IS = (value: unknown): SettingFieldValueCheck => ({ ok: true, va
  */
 export function checkPulledAppSettingField(key: string, value: unknown): SettingFieldValueCheck {
   if (appSettingSyncPolicy(key) !== 'share') return { ok: false };
-  if (key !== 'contentLanguages') return { ok: true, value };
-  const selection = parseContentSelection(value);
-  return selection === undefined ? { ok: false } : { ok: true, value: selection };
+  // A null setting field is the per-field tombstone: the writer deleted the field
+  // (or reset it). Apply resets it to the canonical default, never to a null inside
+  // the stored blob, which would make the whole blob fail validation and fall back to
+  // defaults. See `null` handling in apply.ts.
+  if (value === null) return { ok: true, value: null };
+  if (key === 'contentLanguages') {
+    const selection = parseContentSelection(value);
+    return selection === undefined ? { ok: false } : { ok: true, value: selection };
+  }
+  // Validate every shareable key against the live settings schema, so a malformed
+  // scalar cannot poison the whole blob on the next read.
+  const defaults = getDefaultAppSettings();
+  const parsed = validateAppSettings({ ...defaults, [key]: value });
+  if (!parsed.ok) return { ok: false };
+  const normalized = (parsed.value as Readonly<Record<string, unknown>>)[key];
+  return normalized === undefined ? { ok: false } : { ok: true, value: normalized };
 }
 
 /**
@@ -95,6 +109,10 @@ export function checkPulledProviderSettingField(
   value: unknown,
 ): SettingFieldValueCheck {
   if (providerSettingSyncPolicy(providerId, key) !== 'share') return { ok: false };
+  // A null field is the tombstone a writer sends when the provider selection is
+  // removed (for example on uninstall or reset); apply drops the stored field
+  // without touching device-local provider settings or installing anything.
+  if (value === null) return { ok: true, value: null };
   if (key !== 'contentSelection') return ACCEPT_AS_IS(value);
   const selection = parseProviderContentSelection(value);
   return selection === undefined ? { ok: false } : { ok: true, value: selection };

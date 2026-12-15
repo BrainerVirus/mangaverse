@@ -1,6 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import {
   categoryMembershipKey,
+  chapterReadStateKey,
   checkPulledAppSettingField,
   checkPulledProviderSettingField,
   compareHlcOrder,
@@ -9,6 +10,7 @@ import {
   providerMappingKey,
   getDefaultAppSettings,
   toMangaId,
+  validateAppSettings,
   type SyncCollection,
   type SyncPerFieldCollection,
 } from '@app/shared';
@@ -466,31 +468,128 @@ function applyMembership(db: AppDrizzleDb, payload: Payload): boolean {
   return true;
 }
 
-function applyChapterReadState(db: AppDrizzleDb, payload: Payload): boolean {
-  const providerId = str(payload, 'providerId');
-  const providerMangaId = str(payload, 'providerMangaId');
-  const providerChapterId = str(payload, 'providerChapterId');
-  if (
-    providerId === undefined ||
-    providerMangaId === undefined ||
-    providerChapterId === undefined
-  ) {
-    return false;
-  }
-  const mapping = mappingForProvider(db, providerId, providerMangaId);
-  if (mapping === undefined) return false;
-  const chapter = db
+interface ReadStateResolution {
+  readonly mapping: typeof mangaProviderMappings.$inferSelect | undefined;
+  readonly chapter: typeof chapters.$inferSelect | undefined;
+}
+
+function nonEmpty(value: string | undefined): string | undefined {
+  return value === undefined || value.length === 0 ? undefined : value;
+}
+
+function chapterByReleaseId(
+  db: AppDrizzleDb,
+  mappingId: string,
+  releaseId: string | undefined,
+): typeof chapters.$inferSelect | undefined {
+  if (releaseId === undefined) return undefined;
+  return db
+    .select()
+    .from(chapters)
+    .where(and(eq(chapters.providerMappingId, mappingId), eq(chapters.releaseId, releaseId)))
+    .get();
+}
+
+function chapterByProviderChapterId(
+  db: AppDrizzleDb,
+  mappingId: string,
+  providerChapterId: string | undefined,
+): typeof chapters.$inferSelect | undefined {
+  if (providerChapterId === undefined) return undefined;
+  return db
     .select()
     .from(chapters)
     .where(
       and(
-        eq(chapters.providerMappingId, mapping.id),
+        eq(chapters.providerMappingId, mappingId),
         eq(chapters.providerChapterId, providerChapterId),
       ),
     )
     .get();
-  if (chapter === undefined) return false;
+}
 
+/**
+ * Resolves which local chapter a chapter-keyed sync record points at without ever
+ * matching by display number (proposal §5/S16):
+ *
+ * 1. the payload's explicit `releaseId` (S16 writers carry both ids);
+ * 2. the key's third component as a release id (S8/S8s2 records were keyed by release
+ *    id even before the payload carried it);
+ * 3. the raw `providerChapterId` from the payload, or the legacy raw-id key, as a
+ *    fallback for pre-S8 records and unresolved legacy rows.
+ *
+ * A raw fallback never retargets a chapter already resolved to a different release.
+ */
+function resolveReadStateTarget(
+  db: AppDrizzleDb,
+  recordKey: string,
+  payload: Payload | null,
+): ReadStateResolution {
+  const keyValues = keyParts(recordKey);
+  const keyStableId = keyValues.length === 3 ? nonEmpty(keyValues[2]) : undefined;
+  const keyProviderId = keyValues.length === 3 ? nonEmpty(keyValues[0]) : undefined;
+  const keyProviderMangaId = keyValues.length === 3 ? nonEmpty(keyValues[1]) : undefined;
+  const providerId =
+    (payload === null ? undefined : nonEmpty(str(payload, 'providerId'))) ?? keyProviderId;
+  const providerMangaId =
+    (payload === null ? undefined : nonEmpty(str(payload, 'providerMangaId'))) ??
+    keyProviderMangaId;
+  if (providerId === undefined || providerMangaId === undefined) {
+    return { mapping: undefined, chapter: undefined };
+  }
+  const mapping = mappingForProvider(db, providerId, providerMangaId);
+  if (mapping === undefined) return { mapping: undefined, chapter: undefined };
+
+  const payloadReleaseId = payload === null ? undefined : nonEmpty(str(payload, 'releaseId'));
+  const rawProviderChapterId =
+    payload === null ? undefined : nonEmpty(str(payload, 'providerChapterId'));
+
+  let chapter =
+    chapterByReleaseId(db, mapping.id, payloadReleaseId) ??
+    chapterByReleaseId(db, mapping.id, keyStableId);
+  if (chapter === undefined) {
+    const rawMatch = chapterByProviderChapterId(
+      db,
+      mapping.id,
+      rawProviderChapterId ?? keyStableId,
+    );
+    if (rawMatch !== undefined) {
+      const resolvedRelease = nonEmpty(rawMatch.releaseId ?? undefined);
+      const conflictsWithExplicitRelease =
+        payloadReleaseId !== undefined &&
+        resolvedRelease !== undefined &&
+        resolvedRelease !== payloadReleaseId;
+      if (!conflictsWithExplicitRelease) chapter = rawMatch;
+    }
+  }
+  return { mapping, chapter };
+}
+
+/** Every key the same chapter's progress can legitimately travel under across clients. */
+function readStateAliasKeys(
+  recordKey: string,
+  mapping: typeof mangaProviderMappings.$inferSelect,
+  chapter: typeof chapters.$inferSelect,
+): string[] {
+  const keys = new Set<string>([recordKey]);
+  const releaseId = nonEmpty(chapter.releaseId ?? undefined);
+  const providerChapterId = nonEmpty(chapter.providerChapterId ?? undefined);
+  const stable = releaseId ?? providerChapterId;
+  if (stable !== undefined) {
+    keys.add(chapterReadStateKey(mapping.providerId, mapping.providerMangaId, stable));
+  }
+  if (providerChapterId !== undefined) {
+    keys.add(chapterReadStateKey(mapping.providerId, mapping.providerMangaId, providerChapterId));
+  }
+  return [...keys];
+}
+
+function applyChapterReadState(
+  db: AppDrizzleDb,
+  mapping: typeof mangaProviderMappings.$inferSelect,
+  chapter: typeof chapters.$inferSelect,
+  payload: Payload,
+): void {
   const updatedAt = nullableStr(payload, 'updatedAt') ?? new Date().toISOString();
   const incoming = {
     timestamp: updatedAt,
@@ -503,11 +602,11 @@ function applyChapterReadState(db: AppDrizzleDb, payload: Payload): boolean {
     .from(chapterReadState)
     .where(eq(chapterReadState.chapterId, chapter.id))
     .get();
-  if (!acceptChapterReadState(existing, incoming)) return true;
+  if (!acceptChapterReadState(existing, incoming)) return;
   db.insert(chapterReadState)
     .values({
       chapterId: chapter.id,
-      mangaId: mapping.mangaId,
+      mangaId: chapter.mangaId,
       providerMappingId: mapping.id,
       readPercent: incoming.readPercent,
       lastPageIndex: incoming.pageIndex,
@@ -526,7 +625,6 @@ function applyChapterReadState(db: AppDrizzleDb, payload: Payload): boolean {
       },
     })
     .run();
-  return true;
 }
 
 function upsertReaderPreference(db: AppDrizzleDb, payload: Payload): void {
@@ -597,7 +695,9 @@ function upsertMangaTitle(db: AppDrizzleDb, payload: Payload): boolean {
       and(
         eq(mangaTitles.mangaId, mangaId),
         eq(mangaTitles.value, value),
-        locale === null ? eq(mangaTitles.locale, '') : eq(mangaTitles.locale, locale),
+        locale === null
+          ? or(isNull(mangaTitles.locale), eq(mangaTitles.locale, ''))
+          : eq(mangaTitles.locale, locale),
       ),
     )
     .get();
@@ -614,19 +714,27 @@ function upsertTrackingLink(db: AppDrizzleDb, payload: Payload): boolean {
   if (mangaId === undefined || service === undefined || externalId === undefined) return true;
   if (!identityExists(db, mangaId)) return false;
   const externalUrl = nullableStr(payload, 'externalUrl');
-  db.insert(trackingLinks)
-    .values({ id: crypto.randomUUID(), mangaId, service, externalId, externalUrl })
-    .onConflictDoNothing()
-    .run();
+  const existing = db
+    .select({ id: trackingLinks.id, externalId: trackingLinks.externalId })
+    .from(trackingLinks)
+    .where(and(eq(trackingLinks.mangaId, mangaId), eq(trackingLinks.service, service)))
+    .get();
+  if (existing === undefined) {
+    db.insert(trackingLinks)
+      .values({ id: crypto.randomUUID(), mangaId, service, externalId, externalUrl })
+      .run();
+    return true;
+  }
+  if (existing.externalId !== externalId) {
+    db.update(trackingLinks)
+      .set({ externalId, externalUrl })
+      .where(eq(trackingLinks.id, existing.id))
+      .run();
+  }
   return true;
 }
 
-function deleteRecord(
-  db: AppDrizzleDb,
-  collection: SyncCollection,
-  recordKey: string,
-  payload: Payload | null,
-): void {
+function deleteRecord(db: AppDrizzleDb, collection: SyncCollection, recordKey: string): void {
   switch (collection) {
     case 'manga_identities':
       db.delete(mangaIdentities).where(eq(mangaIdentities.id, recordKey)).run();
@@ -639,6 +747,23 @@ function deleteRecord(
             and(
               eq(mangaProviderMappings.providerId, providerId),
               eq(mangaProviderMappings.providerMangaId, providerMangaId),
+            ),
+          )
+          .run();
+      }
+      break;
+    }
+    case 'manga_titles': {
+      const [mangaId, locale, value] = keyParts(recordKey);
+      if (mangaId !== undefined && locale !== undefined && value !== undefined) {
+        db.delete(mangaTitles)
+          .where(
+            and(
+              eq(mangaTitles.mangaId, mangaId),
+              eq(mangaTitles.value, value),
+              locale === ''
+                ? or(isNull(mangaTitles.locale), eq(mangaTitles.locale, ''))
+                : eq(mangaTitles.locale, locale),
             ),
           )
           .run();
@@ -672,17 +797,12 @@ function deleteRecord(
       }
       break;
     }
-    case 'chapter_read_state': {
-      const providerChapterId = payload === null ? undefined : str(payload, 'providerChapterId');
-      if (providerChapterId !== undefined) {
-        const chapter = db
-          .select({ id: chapters.id })
-          .from(chapters)
-          .where(eq(chapters.providerChapterId, providerChapterId))
-          .get();
-        if (chapter !== undefined) {
-          db.delete(chapterReadState).where(eq(chapterReadState.chapterId, chapter.id)).run();
-        }
+    case 'tracking_links': {
+      const [mangaId, service] = keyParts(recordKey);
+      if (mangaId !== undefined && service !== undefined) {
+        db.delete(trackingLinks)
+          .where(and(eq(trackingLinks.mangaId, mangaId), eq(trackingLinks.service, service)))
+          .run();
       }
       break;
     }
@@ -723,6 +843,77 @@ const APPLY_IMPLEMENTED: ReadonlySet<SyncCollection> = new Set<SyncCollection>([
  * for a missing parent or for a collection this client cannot apply. Never enqueues the
  * row: applying is a direct local write (`propagateMerge` is the only sanctioned enqueue).
  */
+function applyPulledChapterReadState(
+  db: AppDrizzleDb,
+  session: SyncSession,
+  record: SyncRecordRow,
+  payload: Payload | null,
+  now: number,
+): boolean {
+  const { accountId } = session;
+  const target = resolveReadStateTarget(db, record.record_key, payload);
+  const aliasKeys =
+    target.mapping !== undefined && target.chapter !== undefined
+      ? readStateAliasKeys(record.record_key, target.mapping, target.chapter)
+      : [record.record_key];
+  // HLC rules apply across every key a chapter's progress can travel under: a
+  // legacy raw-id row and the canonical release-id row are the same record. A
+  // tombstone at one alias therefore blocks a stale replica replay at another,
+  // and a pending local edit at one alias wins over a remote row at the other.
+  for (const key of aliasKeys) {
+    if (
+      !isIncomingNewer(
+        record.hlc,
+        record.device_id,
+        pendingOrder(db, accountId, 'chapter_read_state', key, ''),
+      )
+    ) {
+      return true;
+    }
+    if (
+      !isIncomingNewer(
+        record.hlc,
+        record.device_id,
+        ackedOrder(db, accountId, 'chapter_read_state', key),
+      )
+    ) {
+      return true;
+    }
+  }
+
+  if (record.deleted) {
+    // The server stores tombstones with a null payload, so the record key is the
+    // only attachment: resolve its mapping plus release/raw id, then delete the
+    // local read state for that chapter. Missing chapter/mapping is harmless; the
+    // tombstone is still recorded as seen so a stale replay under the same key
+    // cannot resurrect progress later.
+    if (target.chapter !== undefined) {
+      db.delete(chapterReadState).where(eq(chapterReadState.chapterId, target.chapter.id)).run();
+    }
+    markAcked(db, session, record, record.hlc, record.device_id, record.server_seq, true, now);
+    release(db, session, 'chapter_read_state', record.record_key);
+    return true;
+  }
+
+  if (payload === null) {
+    markAcked(db, session, record, record.hlc, record.device_id, record.server_seq, false, now);
+    release(db, session, 'chapter_read_state', record.record_key);
+    return true;
+  }
+
+  if (target.mapping === undefined || target.chapter === undefined) {
+    hold(db, session, record, now);
+    return false;
+  }
+
+  withTransaction(db, (tx) => {
+    applyChapterReadState(tx, target.mapping!, target.chapter!, payload);
+    markAcked(tx, session, record, record.hlc, record.device_id, record.server_seq, false, now);
+  });
+  release(db, session, 'chapter_read_state', record.record_key);
+  return true;
+}
+
 export async function applyPulledRecord(
   db: AppDrizzleDb,
   session: SyncSession,
@@ -735,6 +926,13 @@ export async function applyPulledRecord(
     hold(db, session, record, now);
     return false;
   }
+
+  const payload = (record.payload ?? null) as Payload | null;
+
+  if (record.collection === 'chapter_read_state') {
+    return applyPulledChapterReadState(db, session, record, payload, now);
+  }
+
   // A local edit at an equal-or-greater (hlc, device) wins; the pull is not authoritative.
   if (
     !isIncomingNewer(
@@ -755,10 +953,8 @@ export async function applyPulledRecord(
     return true;
   }
 
-  const payload = (record.payload ?? null) as Payload | null;
-
   if (record.deleted) {
-    deleteRecord(db, record.collection, record.record_key, payload);
+    deleteRecord(db, record.collection, record.record_key);
     markAcked(db, session, record, record.hlc, record.device_id, record.server_seq, true, now);
     return true;
   }
@@ -792,9 +988,6 @@ export async function applyPulledRecord(
         break;
       case 'library_category_memberships':
         applied = applyMembership(tx, payload);
-        break;
-      case 'chapter_read_state':
-        applied = applyChapterReadState(tx, payload);
         break;
       case 'reader_preferences':
         upsertReaderPreference(tx, payload);
@@ -1012,24 +1205,41 @@ export function applyPulledSettingField(
     return;
   }
   const value = check.value;
+  const remove = value === null;
 
   withTransaction(db, (tx) => {
     if (row.collection === 'app_settings') {
-      const existing = tx
-        .select()
-        .from(appSettings)
-        .where(eq(appSettings.key, record_key_or_global(row)))
-        .get();
-      // Start from the defaults so a partial per-field update is still a valid blob:
-      // device-only keys (cache budget, DNS) are never synced, so they stay default.
-      const base =
-        existing?.valueJson !== null && typeof existing?.valueJson === 'object'
+      const storageKey = record_key_or_global(row);
+      const existing = tx.select().from(appSettings).where(eq(appSettings.key, storageKey)).get();
+      const defaults = getDefaultAppSettings();
+      const rawExisting =
+        existing !== undefined &&
+        existing.valueJson !== null &&
+        typeof existing.valueJson === 'object' &&
+        !Array.isArray(existing.valueJson)
           ? (existing.valueJson as Record<string, unknown>)
-          : { ...getDefaultAppSettings() };
-      const next = { ...base, [row.field]: value };
+          : undefined;
+      const validated = rawExisting === undefined ? undefined : validateAppSettings(rawExisting);
+      // Start from the validated existing blob (or defaults) so a partial per-field
+      // update is always a valid blob: device-only keys (cache budget, DNS) that are
+      // present locally stay, and a corrupt blob cannot poison the next read.
+      const base: Record<string, unknown> =
+        validated !== undefined && validated.ok ? { ...rawExisting } : { ...defaults };
+      const defaultsRecord = defaults as unknown as Record<string, unknown>;
+      const next: Record<string, unknown> = { ...base };
+      if (remove) {
+        if (Object.hasOwn(defaultsRecord, row.field)) {
+          next[row.field] = defaultsRecord[row.field];
+        } else {
+          delete next[row.field];
+        }
+        if (row.field === 'contentLanguages') delete next['preferredLanguages'];
+      } else {
+        next[row.field] = value;
+      }
       const updatedAt = new Date(now).toISOString();
       tx.insert(appSettings)
-        .values({ key: record_key_or_global(row), valueJson: next, updatedAt })
+        .values({ key: storageKey, valueJson: next, updatedAt })
         .onConflictDoUpdate({
           target: appSettings.key,
           set: { valueJson: next, updatedAt },
@@ -1041,20 +1251,41 @@ export function applyPulledSettingField(
         .from(providerSettings)
         .where(eq(providerSettings.providerId, row.record_key))
         .get();
-      const next = { ...(existing?.settingsJson ?? {}), [row.field]: value };
+      const current =
+        existing?.settingsJson !== null &&
+        existing?.settingsJson !== undefined &&
+        typeof existing.settingsJson === 'object' &&
+        !Array.isArray(existing.settingsJson)
+          ? (existing.settingsJson as Record<string, unknown>)
+          : {};
       const updatedAt = new Date(now).toISOString();
-      tx.insert(providerSettings)
-        .values({
-          providerId: row.record_key,
-          label: existing?.label ?? null,
-          settingsJson: next,
-          updatedAt,
-        })
-        .onConflictDoUpdate({
-          target: providerSettings.providerId,
-          set: { settingsJson: next, updatedAt },
-        })
-        .run();
+      if (remove) {
+        if (existing !== undefined) {
+          const next = { ...current };
+          delete next[row.field];
+          // The legacy array is only a read projection of contentSelection; keeping
+          // it here would resurrect the cleared selection through the legacy adapter.
+          if (row.field === 'contentSelection') delete next['preferredLanguages'];
+          tx.update(providerSettings)
+            .set({ settingsJson: next, updatedAt })
+            .where(eq(providerSettings.providerId, row.record_key))
+            .run();
+        }
+      } else {
+        const next = { ...current, [row.field]: value };
+        tx.insert(providerSettings)
+          .values({
+            providerId: row.record_key,
+            label: existing?.label ?? null,
+            settingsJson: next,
+            updatedAt,
+          })
+          .onConflictDoUpdate({
+            target: providerSettings.providerId,
+            set: { settingsJson: next, updatedAt },
+          })
+          .run();
+      }
     }
     markFieldApplied(
       tx,

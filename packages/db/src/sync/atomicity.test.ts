@@ -33,6 +33,7 @@ import {
   upsertProviderSettingsRecord,
   upsertTitleReaderSettings,
 } from '../repositories/settings.js';
+import { deleteInstalledExtension } from '../repositories/extensions.js';
 import { deleteThemeDefinition, upsertThemeDefinition } from '../repositories/themes.js';
 import { setSyncSession } from './local-state.js';
 
@@ -494,6 +495,29 @@ const cases: readonly AtomicCase[] = [
         ),
       ).toEqual({ contentSelection: { kind: 'all' } });
     },
+    outboxRows: 1,
+  },
+  {
+    name: 'deleteInstalledExtension',
+    setup: async (h) => {
+      await upsertProviderSettingsRecord(h.db, {
+        providerId: 'ext-atomic',
+        settings: { contentSelection: { kind: 'only', tags: ['ja'] }, enabled: true },
+      });
+    },
+    run: (h) => deleteInstalledExtension(h.db, 'ext-atomic'),
+    assertRolledBack: (h) => {
+      expect(
+        count(h, "SELECT COUNT(*) FROM provider_settings WHERE provider_id = 'ext-atomic'"),
+      ).toBe(1);
+    },
+    assertCommitted: (h) => {
+      expect(
+        count(h, "SELECT COUNT(*) FROM provider_settings WHERE provider_id = 'ext-atomic'"),
+      ).toBe(0);
+    },
+    // The per-field tombstone enqueues with the delete, no extra outbox row for
+    // device-local provider fields (`enabled`).
     outboxRows: 1,
   },
   {

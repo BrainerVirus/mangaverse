@@ -13,7 +13,7 @@ import { addLibraryEntry, createLibraryCategory } from '../repositories/library.
 import { createMangaIdentityWithInitialMapping } from '../repositories/identities.js';
 import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { changeReaderSettings, upsertProviderSettingsRecord } from '../repositories/settings.js';
-import { applyPulledRecord, applyPulledSettingField } from './apply.js';
+import { applyPulledRecord, applyPulledSettingField, drainPending } from './apply.js';
 import { setSyncSession } from './local-state.js';
 import type { SyncSession } from './types.js';
 
@@ -787,7 +787,7 @@ describe('apply deletes per collection', () => {
     expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
   });
 
-  it('leaves read state alone when a tombstone carries no provider chapter id', async () => {
+  it('deletes read state from the record key when the server tombstone payload is null', async () => {
     const harness = await createSqlJsHarness();
     const session = sessionOf(harness);
     const { mangaId, mappingId } = await seedTitle(harness, 'delete-4');
@@ -795,7 +795,48 @@ describe('apply deletes per collection', () => {
       mangaId,
       providerMappingId: toProviderMappingId(mappingId),
       providerId: 'mangadex',
-      providerChapterId: 'ch-keep',
+      providerChapterId: 'raw-keep',
+      releaseId: 'rel-keep',
+      title: 'Chapter',
+      index: 1,
+    });
+    expect(chapter.ok).toBe(true);
+    if (!chapter.ok) return;
+    harness.raw.run(
+      `INSERT INTO chapter_read_state (chapter_id, manga_id, provider_mapping_id, read_percent, last_page_index, completed, updated_at)
+       VALUES (?, ?, ?, 50, 5, 0, '2026-01-01T00:00:00.000Z')`,
+      [chapter.value.chapterId, mangaId, mappingId],
+    );
+
+    // The server strips payloads from tombstones; the key's stable release id is
+    // enough to find and delete the local chapter's read state.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', 'delete-4', 'rel-keep'),
+          deleted: true,
+          deleted_at: new Date().toISOString(),
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
+  });
+
+  it('deletes read state for a legacy raw-id tombstone without a payload', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    const { mangaId, mappingId } = await seedTitle(harness, 'delete-5');
+    const chapter = await upsertChapterMetadata(harness.db, {
+      mangaId,
+      providerMappingId: toProviderMappingId(mappingId),
+      providerId: 'mangadex',
+      providerChapterId: 'raw-legacy',
+      releaseId: 'rel-legacy',
       title: 'Chapter',
       index: 1,
     });
@@ -813,7 +854,7 @@ describe('apply deletes per collection', () => {
         session,
         record({
           collection: 'chapter_read_state',
-          record_key: chapterReadStateKey('mangadex', 'delete-4', 'ch-keep'),
+          record_key: chapterReadStateKey('mangadex', 'delete-5', 'raw-legacy'),
           deleted: true,
           deleted_at: new Date().toISOString(),
           payload: null,
@@ -821,7 +862,333 @@ describe('apply deletes per collection', () => {
         NOW,
       ),
     ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
+  });
+});
+
+describe('apply chapter read state by release identity (S16)', () => {
+  const T0 = '2026-01-01T00:00:00.000Z';
+  const T1 = '2026-01-01T00:00:01.000Z';
+  const T2 = '2026-01-01T00:00:02.000Z';
+  const T3 = '2026-01-01T00:00:03.000Z';
+  const REMOTE = 'readstate-rel';
+
+  async function seedDivergedChapter(harness: SqlJsHarness) {
+    const { mangaId, mappingId } = await seedTitle(harness, REMOTE);
+    const chapter = await upsertChapterMetadata(harness.db, {
+      mangaId,
+      providerMappingId: toProviderMappingId(mappingId),
+      providerId: 'mangadex',
+      providerChapterId: 'raw-b',
+      releaseId: 'rel-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    expect(chapter.ok).toBe(true);
+    if (!chapter.ok) throw new Error('chapter seed failed');
+    return { mangaId, mappingId, chapterId: chapter.value.chapterId };
+  }
+
+  const progress = (overrides: Record<string, unknown> = {}) => ({
+    providerId: 'mangadex',
+    providerMangaId: REMOTE,
+    providerChapterId: 'raw-a',
+    releaseId: 'rel-1',
+    readPercent: 25,
+    lastPageIndex: 2,
+    completed: false,
+    startedAt: T0,
+    updatedAt: T1,
+    ...overrides,
+  });
+
+  it('matches by release id when the raw provider chapter id diverges both ways', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+
+    // New writer: release-keyed row carrying both ids.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_001_000, 0),
+          payload: progress(),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[25]]);
+
+    // S8/S8s2 writer: release-keyed row whose payload only carries the raw id.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_002_000, 0),
+          payload: progress({
+            providerChapterId: 'raw-a',
+            releaseId: undefined,
+            readPercent: 70,
+            lastPageIndex: 7,
+            updatedAt: T2,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(harness, 'SELECT read_percent, last_page_index FROM chapter_read_state')).toEqual([
+      [70, 7],
+    ]);
+
+    // Pre-S8 writer: legacy raw-id key and payload with no releaseId.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'raw-b'),
+          hlc: encodeHlc(9_003_000, 0),
+          payload: progress({
+            providerChapterId: 'raw-b',
+            releaseId: undefined,
+            readPercent: 85,
+            lastPageIndex: 9,
+            updatedAt: T3,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(harness, 'SELECT read_percent, last_page_index, completed FROM chapter_read_state'),
+    ).toEqual([[85, 9, 0]]);
+    // Aliases converge on one local chapter and one read-state row; no duplicate rows.
+    expect(count(harness, 'SELECT COUNT(*) FROM chapters')).toBe(1);
     expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(1);
+  });
+
+  it('holds a record whose explicit release conflicts with the matched raw chapter', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+
+    const applied = await applyPulledRecord(
+      harness.db,
+      session,
+      record({
+        collection: 'chapter_read_state',
+        record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-other'),
+        hlc: encodeHlc(9_100_000, 0),
+        payload: progress({ releaseId: 'rel-other', providerChapterId: 'raw-b' }),
+      }),
+      NOW,
+    );
+    expect(applied).toBe(false);
+    expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_pending')).toBe(1);
+  });
+
+  it('holds an old raw-id record whose raw id diverges and cannot be attached', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+
+    const applied = await applyPulledRecord(
+      harness.db,
+      session,
+      record({
+        collection: 'chapter_read_state',
+        record_key: chapterReadStateKey('mangadex', REMOTE, 'raw-unknown'),
+        hlc: encodeHlc(9_100_000, 0),
+        payload: progress({ releaseId: undefined, providerChapterId: 'raw-unknown' }),
+      }),
+      NOW,
+    );
+    expect(applied).toBe(false);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_pending')).toBe(1);
+  });
+
+  it('drains a held pre-upgrade row once apply matches by release id', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+    harness.raw.run(
+      `INSERT INTO sync_pending
+        (account_id, collection, record_key, hlc, device_id, deleted, payload_json, server_seq, created_at)
+       VALUES (?, 'chapter_read_state', ?, ?, 'dev-old', 0, ?, 5, ?)`,
+      [
+        ACCOUNT,
+        chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+        encodeHlc(9_100_000, 0),
+        JSON.stringify(progress({ releaseId: undefined, providerChapterId: 'raw-a' })),
+        T0,
+      ],
+    );
+
+    expect(await drainPending(harness.db, session, NOW)).toBe(0);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[25]]);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_pending')).toBe(0);
+  });
+
+  it('blocks a stale replica replay after a tombstone at another chapter key alias', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await seedDivergedChapter(harness);
+
+    // Initial progress via the canonical release key.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_100_000, 0),
+          payload: progress({ readPercent: 40, updatedAt: T1 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    // Newer tombstone at the canonical key; server sends null payload.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_200_000, 0),
+          deleted: true,
+          deleted_at: T2,
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
+
+    // Stale replica writes the same chapter under the legacy raw-id key with an
+    // older HLC but a newer progress timestamp: the canonical tombstone must win.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'raw-b'),
+          hlc: encodeHlc(9_150_000, 0),
+          payload: progress({
+            providerChapterId: 'raw-b',
+            releaseId: undefined,
+            readPercent: 90,
+            lastPageIndex: 12,
+            updatedAt: T3,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
+
+    // The reverse direction: a tombstone under the legacy raw key blocks a stale
+    // canonical release-key replay too.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'raw-b'),
+          hlc: encodeHlc(9_400_000, 0),
+          deleted: true,
+          deleted_at: T2,
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'rel-1'),
+          hlc: encodeHlc(9_350_000, 0),
+          payload: progress({ readPercent: 15, updatedAt: T2 }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM chapter_read_state')).toBe(0);
+
+    // A genuinely newer edit (higher HLC under either key) is a restore, not stale.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', REMOTE, 'raw-b'),
+          hlc: encodeHlc(9_500_000, 0),
+          payload: progress({
+            providerChapterId: 'raw-b',
+            releaseId: undefined,
+            readPercent: 95,
+            lastPageIndex: 14,
+            updatedAt: T3,
+          }),
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[95]]);
+  });
+
+  it('reads a legacy pre-S8 record keyed by the backfilled release id', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    const { mangaId, mappingId } = await seedTitle(harness, 'legacy-remote');
+    const chapter = await upsertChapterMetadata(harness.db, {
+      mangaId,
+      providerMappingId: toProviderMappingId(mappingId),
+      providerId: 'mangadex',
+      providerChapterId: 'legacy-ch-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    expect(chapter.ok).toBe(true);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', 'legacy-remote', 'legacy-ch-1'),
+          hlc: encodeHlc(9_100_000, 0),
+          payload: {
+            providerId: 'mangadex',
+            providerMangaId: 'legacy-remote',
+            providerChapterId: 'legacy-ch-1',
+            readPercent: 55,
+            lastPageIndex: 5,
+            completed: false,
+            updatedAt: T1,
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(rows(harness, 'SELECT read_percent FROM chapter_read_state')).toEqual([[55]]);
   });
 });
 
@@ -897,5 +1264,132 @@ describe('apply app setting fields', () => {
     expect(storedAppSettings(harness)).toBeUndefined();
     // Seen and recorded, so the field does not replay and the HLC stays comparable.
     expect(rows(harness, 'SELECT COUNT(*) FROM sync_setting_state')).toEqual([[1]]);
+  });
+});
+
+describe('apply setting field tombstones and validation', () => {
+  const appField = (field: string, value: unknown, ms: number): SyncSettingFieldRow =>
+    ({
+      collection: 'app_settings',
+      record_key: 'global',
+      field,
+      hlc: encodeHlc(ms, 0),
+      device_id: 'dev-x',
+      value,
+      updated_at: new Date(ms).toISOString(),
+      server_seq: 1,
+    }) as SyncSettingFieldRow;
+
+  const providerField = (
+    value: unknown,
+    ms: number,
+    field = 'contentSelection',
+    recordKey = 'mangadex',
+  ): SyncSettingFieldRow =>
+    ({
+      collection: 'provider_settings',
+      record_key: recordKey,
+      field,
+      hlc: encodeHlc(ms, 0),
+      device_id: 'dev-x',
+      value,
+      updated_at: new Date(ms).toISOString(),
+      server_seq: 1,
+    }) as SyncSettingFieldRow;
+
+  function storedAppSettings(harness: SqlJsHarness): Record<string, unknown> | undefined {
+    const value = rows(harness, "SELECT value_json FROM app_settings WHERE key = 'global'")[0]?.[0];
+    return value === undefined ? undefined : (JSON.parse(String(value)) as Record<string, unknown>);
+  }
+
+  it('resets a deleted app field to its default without poisoning the rest of the blob', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    applyPulledSettingField(harness.db, session, appField('explicitContent', true, 9_100_000), NOW);
+    applyPulledSettingField(harness.db, session, appField('locale', 'pt-BR', 9_100_000), NOW);
+    const before = storedAppSettings(harness);
+    expect(before).toMatchObject({ explicitContent: true, locale: 'pt-BR' });
+
+    // Null is the writer's field tombstone: reset that key, keep its neighbours.
+    applyPulledSettingField(harness.db, session, appField('explicitContent', null, 9_200_000), NOW);
+    const after = storedAppSettings(harness);
+    expect(after).toMatchObject({ explicitContent: false, locale: 'pt-BR' });
+    expect(after).toBeDefined();
+    // The stored blob still validates as a whole (no defaults fallback poison).
+    const { getAppSettings } = await import('../repositories/settings.js');
+    expect(await getAppSettings(harness.db)).toMatchObject({
+      explicitContent: false,
+      locale: 'pt-BR',
+    });
+
+    // A stale non-null field after the tombstone is ignored by setting-state HLC.
+    applyPulledSettingField(harness.db, session, appField('explicitContent', true, 9_150_000), NOW);
+    expect(storedAppSettings(harness)?.explicitContent).toBe(false);
+  });
+
+  it('resets a tombstoned content selection and refuses a malformed scalar as seen', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('contentLanguages', { kind: 'only', tags: ['ja'] }, 9_100_000),
+      NOW,
+    );
+    expect(storedAppSettings(harness)?.contentLanguages).toEqual({ kind: 'only', tags: ['ja'] });
+
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('explicitContent', 'not-bool', 9_200_000),
+      NOW,
+    );
+    expect(storedAppSettings(harness)?.explicitContent).toBe(false);
+    expect(rows(harness, 'SELECT COUNT(*) FROM sync_setting_state')).toEqual([[2]]);
+
+    applyPulledSettingField(
+      harness.db,
+      session,
+      appField('contentLanguages', null, 9_300_000),
+      NOW,
+    );
+    expect(storedAppSettings(harness)?.contentLanguages).toEqual({ kind: 'all' });
+    expect(storedAppSettings(harness)?.preferredLanguages).toBeUndefined();
+  });
+
+  it('drops a tombstoned provider selection in place while preserving local keys', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    await upsertProviderSettingsRecord(harness.db, {
+      providerId: 'mangadex',
+      label: 'My MangaDex',
+      settings: { contentSelection: { kind: 'only', tags: ['ja'] }, enabled: true },
+    });
+    harness.raw.run('DELETE FROM sync_outbox');
+
+    applyPulledSettingField(harness.db, session, providerField(null, 9_200_000), NOW);
+    expect(
+      rows(
+        harness,
+        "SELECT label, settings_json FROM provider_settings WHERE provider_id = 'mangadex'",
+      ),
+    ).toEqual([['My MangaDex', JSON.stringify({ enabled: true })]]);
+
+    // A stale older value cannot restore the removed selection.
+    applyPulledSettingField(harness.db, session, providerField({ kind: 'all' }, 9_100_000), NOW);
+    expect(
+      rows(harness, "SELECT settings_json FROM provider_settings WHERE provider_id = 'mangadex'"),
+    ).toEqual([[JSON.stringify({ enabled: true })]]);
+
+    // Removing a field that never existed locally writes no provider row.
+    applyPulledSettingField(
+      harness.db,
+      session,
+      providerField(null, 9_200_000, 'contentSelection', 'absent-provider'),
+      NOW,
+    );
+    expect(
+      rows(harness, "SELECT COUNT(*) FROM provider_settings WHERE provider_id = 'absent-provider'"),
+    ).toEqual([[0]]);
   });
 });

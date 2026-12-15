@@ -219,6 +219,29 @@ describe('provider settings records', () => {
       },
     });
   });
+  it('enqueues a null tombstone when the content selection field is removed', async () => {
+    const harness = await createSqlJsHarness();
+    setSyncSession(harness.db, {
+      accountId: '11111111-1111-4111-8111-111111111111',
+      deviceId: 'dev-a',
+      expectedGeneration: 0,
+    });
+    await upsertProviderSettingsRecord(harness.db, {
+      providerId: 'mangadex',
+      settings: { contentSelection: { kind: 'only', tags: ['ja'] }, enabled: true },
+    });
+    harness.raw.run('DELETE FROM sync_outbox');
+
+    await upsertProviderSettingsRecord(harness.db, {
+      providerId: 'mangadex',
+      settings: { enabled: true },
+    });
+    const rows = harness.raw.exec(
+      "SELECT field, payload_json FROM sync_outbox WHERE collection = 'provider_settings'",
+    )[0]?.values;
+    expect(rows?.map((row) => row[0])).toEqual(['contentSelection']);
+    expect(JSON.parse(String(rows?.[0]?.[1]))).toEqual({ value: null });
+  });
 });
 
 describe('app settings as one atomic content selection', () => {

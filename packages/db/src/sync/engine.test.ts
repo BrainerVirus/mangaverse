@@ -20,14 +20,17 @@ import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { upsertChapterReadState } from '../repositories/read-state.js';
 import {
   changeReaderSettings,
+  getProviderSettingsRecord,
   upsertAppSettings,
+  upsertProviderSettingsRecord,
   upsertThemeSettings,
 } from '../repositories/settings.js';
+import { deleteInstalledExtension } from '../repositories/extensions.js';
 import { getAppSettings } from '../repositories/settings.js';
 import { createSyncEngine } from './engine.js';
 import { enqueueRecordUpsert, readSyncState, setSyncSession } from './local-state.js';
 import type { SyncSession, SyncTransport } from './types.js';
-import { providerMappingKey, toChapterId, toProviderMappingId } from '@app/shared';
+import { providerMappingKey, toChapterId, toMangaId, toProviderMappingId } from '@app/shared';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 
@@ -518,6 +521,114 @@ describe('sync engine', () => {
       b.raw.exec("SELECT hlc FROM sync_outbox WHERE record_key = 'manga-1'")[0]?.values[0]?.[0],
     );
     expect(Number(hlc.slice(0, 16))).toBe(T + 1_000);
+  });
+
+  it('converges read state by release id when the two devices raw chapter ids diverge', async () => {
+    const server = new FakeServer();
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    device(a, 'dev-a');
+    device(b, 'dev-b');
+    const { mangaId, mappingId } = await seedTitle(a, 'shared-release');
+    await engineFor(a, server, 'dev-a').syncNow();
+    await engineFor(b, server, 'dev-b').syncNow();
+
+    const chapterA = await upsertChapterMetadata(a.db, {
+      mangaId,
+      providerMappingId: toProviderMappingId(mappingId),
+      providerId: 'mangadex',
+      providerChapterId: 'raw-a',
+      releaseId: 'rel-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    expect(chapterA.ok).toBe(true);
+    if (!chapterA.ok) return;
+    const mappingRowB = b.raw.exec('SELECT id, manga_id FROM manga_provider_mappings LIMIT 1')[0]!
+      .values[0]!;
+    const chapterB = await upsertChapterMetadata(b.db, {
+      mangaId: toMangaId(String(mappingRowB[1])),
+      providerMappingId: toProviderMappingId(String(mappingRowB[0])),
+      providerId: 'mangadex',
+      providerChapterId: 'raw-b',
+      releaseId: 'rel-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    expect(chapterB.ok).toBe(true);
+
+    await upsertChapterReadState(a.db, {
+      chapterId: toChapterId(chapterA.value.chapterId),
+      mangaId,
+      providerMappingId: toProviderMappingId(mappingId),
+      progress: { readPercent: 60, lastPageIndex: 6, completed: false },
+    });
+
+    await engineFor(a, server, 'dev-a').syncNow();
+    const pulled = await engineFor(b, server, 'dev-b').syncNow();
+    expect(pulled.pendingHeld).toBe(0);
+    expect(
+      b.raw.exec('SELECT read_percent, last_page_index FROM chapter_read_state')[0]?.values,
+    ).toEqual([[60, 6]]);
+    // No duplicate chapter or read-state rows, and the pull is never echoed.
+    expect(b.raw.exec('SELECT COUNT(*) FROM chapters')[0]?.values[0]?.[0]).toBe(1);
+    expect(b.raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0]).toBe(0);
+  });
+
+  it('propagates a provider contentSelection removal and rejects an older stale replay', async () => {
+    const server = new FakeServer();
+    const a = await createSqlJsHarness();
+    const b = await createSqlJsHarness();
+    device(a, 'dev-a');
+    device(b, 'dev-b');
+    await upsertProviderSettingsRecord(a.db, {
+      providerId: 'mangadex',
+      label: 'A',
+      settings: { contentSelection: { kind: 'only', tags: ['ja'] }, enabled: true },
+    });
+    await upsertProviderSettingsRecord(b.db, {
+      providerId: 'mangadex',
+      label: 'B',
+      settings: { contentSelection: { kind: 'only', tags: ['ja'] }, enabled: false },
+    });
+    // B already agrees locally; only A should seed the server in this fixture.
+    b.raw.run('DELETE FROM sync_outbox');
+    await engineFor(a, server, 'dev-a').syncNow();
+    await engineFor(b, server, 'dev-b').syncNow();
+    expect((await getProviderSettingsRecord(b.db, 'mangadex'))?.settings.contentSelection).toEqual({
+      kind: 'only',
+      tags: ['ja'],
+    });
+
+    await deleteInstalledExtension(a.db, 'mangadex');
+    await engineFor(a, server, 'dev-a').syncNow();
+    await engineFor(b, server, 'dev-b').syncNow();
+    expect(await getProviderSettingsRecord(b.db, 'mangadex')).toEqual({
+      label: 'B',
+      settings: { enabled: false },
+    });
+
+    // A stale replica edit ordered before the tombstone is rejected by the server's
+    // setting-field HLC and cannot restore the removed selection on either device.
+    b.raw.run(
+      `INSERT INTO sync_outbox
+         (id, account_id, collection, record_key, field, hlc, device_id, op, payload_json, created_at)
+       VALUES ('stale-replay', ?, 'provider_settings', 'mangadex', 'contentSelection',
+         ?, 'dev-b', 'upsert', ?, '2026-01-01T00:00:00.000Z')`,
+      [ACCOUNT, encodeHlc(1, 0), JSON.stringify({ value: { kind: 'all' } })],
+    );
+    const replay = await engineFor(b, server, 'dev-b').syncNow();
+    // The stale rejection drops the outbox row (the server kept the tombstone).
+    expect(replay.rejected).toEqual([]);
+    expect(
+      b.raw.exec("SELECT COUNT(*) FROM sync_outbox WHERE id = 'stale-replay'")[0]?.values,
+    ).toEqual([[0]]);
+    expect(await getProviderSettingsRecord(b.db, 'mangadex')).toEqual({
+      label: 'B',
+      settings: { enabled: false },
+    });
+    await engineFor(a, server, 'dev-a').syncNow();
+    expect(await getProviderSettingsRecord(a.db, 'mangadex')).toBeUndefined();
   });
 
   it('records the offset from a push response too (FU6)', async () => {

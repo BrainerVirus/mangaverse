@@ -96,21 +96,32 @@ export function membershipPayload(mangaId: string, categoryId: string): Record<s
  */
 export function chapterReadStatePayload(
   row: ReadStateRow,
-  chapter: { readonly providerChapterId: string | null; readonly providerId: string | null },
+  chapter: {
+    readonly providerChapterId: string | null;
+    readonly releaseId?: string | null;
+    readonly providerId: string | null;
+  },
   mapping: { readonly providerId: string; readonly providerMangaId: string } | undefined,
 ): Record<string, unknown> | undefined {
-  if (
-    mapping === undefined ||
-    !defined(chapter.providerChapterId) ||
-    chapter.providerChapterId === ''
-  ) {
+  const providerChapterId =
+    defined(chapter.providerChapterId) && chapter.providerChapterId !== ''
+      ? chapter.providerChapterId
+      : undefined;
+  const releaseId =
+    defined(chapter.releaseId) && chapter.releaseId !== '' ? chapter.releaseId : undefined;
+  if (mapping === undefined || (providerChapterId === undefined && releaseId === undefined)) {
     return undefined;
   }
   return {
     mangaId: row.mangaId,
     providerId: mapping.providerId,
     providerMangaId: mapping.providerMangaId,
-    providerChapterId: chapter.providerChapterId,
+    // `releaseId` is the stable attachment key when a source's raw request id
+    // diverges from its release (S8/S16); `providerChapterId` stays the raw id
+    // for pre-S16 clients and legacy unresolved rows. Both are portable; neither
+    // is a local row id or path.
+    ...(releaseId !== undefined ? { releaseId } : {}),
+    ...(providerChapterId !== undefined ? { providerChapterId } : {}),
     readPercent: row.readPercent,
     lastPageIndex: row.lastPageIndex,
     completed: row.completed,
