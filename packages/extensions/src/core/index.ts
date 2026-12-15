@@ -118,10 +118,7 @@ export {
   loadInstallLifecycles,
   toProviderTrustSummary,
 } from './install-lifecycle.js';
-export type {
-  InstallLifecycle,
-  InstallTrustClass,
-} from './install-lifecycle.js';
+export type { InstallLifecycle, InstallTrustClass } from './install-lifecycle.js';
 export type {
   RecipeInstallAuthenticity,
   RecipeInstallDependencies,

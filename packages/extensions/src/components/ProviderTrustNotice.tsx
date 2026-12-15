@@ -112,7 +112,9 @@ function HoldConfirmDialog({
 }) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button type="button" size="sm" variant="outline" disabled={isBusy} />}>
+      <DialogTrigger
+        render={<Button type="button" size="sm" variant="outline" disabled={isBusy} />}
+      >
         Put on hold
       </DialogTrigger>
       <DialogContent size="sm" data-testid="provider-hold-dialog">

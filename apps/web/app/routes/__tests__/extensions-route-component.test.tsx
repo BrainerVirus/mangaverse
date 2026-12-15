@@ -535,7 +535,12 @@ describe('ExtensionsRoute recipe dialog', () => {
     const { client } = renderRoute();
     const closeCb = mocks.useRecipeInstall.mock.calls[0]?.[2] as () => void;
 
-    expect(mocks.useRecipeInstall).toHaveBeenCalledWith(DB, client, expect.any(Function), undefined);
+    expect(mocks.useRecipeInstall).toHaveBeenCalledWith(
+      DB,
+      client,
+      expect.any(Function),
+      undefined,
+    );
     expect(recipeProps().reinstall).toBeNull();
     expect(recipeProps().open).toBe(true);
     expect(recipeProps().onReviewText).toBe(mocks.recipeController.prepareText);

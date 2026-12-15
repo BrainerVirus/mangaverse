@@ -392,7 +392,9 @@ describe('explicit cutover flows on a real database', () => {
     const held = await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
     expect(held.ok && held.value.refusal?.code).toBe('extensions.install.held');
     expect(await disableInstalledProvider('edge-recipe', { db })).toMatchObject({ ok: true });
-    expect(await enableInstalledProvider('edge-recipe', { db, policy })).toMatchObject({ ok: true });
+    expect(await enableInstalledProvider('edge-recipe', { db, policy })).toMatchObject({
+      ok: true,
+    });
     expect((await lifecycleOf(db, 'edge-recipe'))?.refusal?.code).toBe('extensions.install.held');
 
     // An unsigned update re-reviews but re-verifies nothing: the hold stays.
