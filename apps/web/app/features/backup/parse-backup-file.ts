@@ -1,7 +1,12 @@
 import type { BackupValidationResult } from '@app/shared';
 import { createAppError, validateBackupDocument } from '@app/shared';
 
-export function parseBackupFileContent(content: string): BackupValidationResult {
+export type ParsedBackupFileResult = BackupValidationResult & {
+  /** The raw JSON object as read, so preview can report refused legacy fields. */
+  readonly sourceDocument?: unknown;
+};
+
+export function parseBackupFileContent(content: string): ParsedBackupFileResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
@@ -11,8 +16,10 @@ export function parseBackupFileContent(content: string): BackupValidationResult 
       ok: false,
       error: createAppError({ code: 'backup.invalid', message }),
       issues: [{ path: '', code: 'backup.invalid', message }],
+      refusedSettings: [],
     };
   }
 
-  return validateBackupDocument(parsed);
+  const result = validateBackupDocument(parsed);
+  return result.ok ? { ...result, sourceDocument: parsed } : result;
 }

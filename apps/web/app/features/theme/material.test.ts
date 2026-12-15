@@ -217,7 +217,7 @@ describe('geometry and material through validation and backup', () => {
       metadata: { createdAt: '2026-12-11T00:00:00.000Z', appVersion: '0.0.1' },
       library: [],
       mangaIdentities: [],
-      installedExtensions: [],
+      sourceReferences: [],
       readerSettings: getDefaultReaderSettings(),
       providerSettings: { providerSnapshots: [] },
       themeSettings: { themeId: 'custom:old', dark: false },

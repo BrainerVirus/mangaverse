@@ -3,7 +3,7 @@ import { BACKUP_SCHEMA_VERSION, dedupeBackupLibrary, validateBackupDocument } fr
 import { toChapterId } from './chapter';
 import { toCategoryId, toLibraryEntryId, type LibraryEntry } from './library';
 import { toMangaId, toProviderMappingId } from './manga';
-import { getDefaultAppSettings } from './app-settings';
+import { getDefaultAppSettings, shareableAppSettings } from './app-settings';
 import { getDefaultReaderSettings } from './reader-settings';
 
 const baseManifest = {
@@ -46,26 +46,63 @@ const minimalValidBackup = {
       defaultProviderMappingId: 'map1',
     },
   ],
-  installedExtensions: [
-    {
-      id: 'ext1',
-      manifest: baseManifest,
-      sourceUrl: 'https://example.com/ext',
-      installedVersion: '1.0.0',
-      enabled: true,
-      installedAt: new Date().toISOString(),
-      state: 'installed',
-      health: 'ok',
-      warnings: [],
-    },
-  ],
+  sourceReferences: [],
   readerSettings: getDefaultReaderSettings(),
-  providerSettings: { providerSnapshots: [{ providerId: 'p1', settings: { a: 1 } }] },
+  providerSettings: { providerSnapshots: [] },
   themeSettings: { presetId: 'default', dark: false },
 };
 
+function legacyV4Backup(patch: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    schemaVersion: 4,
+    metadata: { createdAt: new Date().toISOString(), appVersion: '0.0.1' },
+    library: [
+      {
+        id: 'le1',
+        mangaId: 'm1',
+        favorite: false,
+        categoryIds: [],
+        status: 'reading',
+        unreadCount: 0,
+      },
+    ],
+    mangaIdentities: [
+      {
+        id: 'm1',
+        canonicalTitle: 'Test Manga',
+        alternativeTitles: [],
+        authors: [],
+        artists: [],
+        tags: [],
+        status: 'unknown',
+        contentRating: 'unknown',
+        merged: false,
+        providerMappings: [{ id: 'map1', providerId: 'p1', providerMangaId: 'pm1' }],
+        defaultProviderMappingId: 'map1',
+      },
+    ],
+    installedExtensions: [
+      {
+        id: 'ext1',
+        manifest: baseManifest,
+        sourceUrl: 'https://example.com/ext',
+        installedVersion: '1.0.0',
+        enabled: true,
+        installedAt: new Date().toISOString(),
+        state: 'installed',
+        health: 'ok',
+        warnings: [],
+      },
+    ],
+    readerSettings: getDefaultReaderSettings(),
+    providerSettings: { providerSnapshots: [{ providerId: 'p1', settings: { a: 1 } }] },
+    themeSettings: { presetId: 'default', dark: false },
+    ...patch,
+  };
+}
+
 describe('backup document', () => {
-  it('accepts a current v4 backup', () => {
+  it('accepts a current v5 backup', () => {
     const res = validateBackupDocument(minimalValidBackup);
     expect(res.ok).toBe(true);
     if (!res.ok) {
@@ -76,7 +113,7 @@ describe('backup document', () => {
   });
 
   it('keeps the v4 sections absent on a v3 backup', () => {
-    const res = validateBackupDocument({ ...minimalValidBackup, schemaVersion: 3 });
+    const res = validateBackupDocument({ ...legacyV4Backup(), schemaVersion: 3 });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.categories).toBeUndefined();
@@ -107,6 +144,8 @@ describe('backup document', () => {
           providerMappingId: 'map1',
           providerId: 'p1',
           providerChapterId: 'remote-ch1',
+          releaseId: 'rel-ch1',
+          language: 'EN',
           title: 'Chapter 1',
           index: 1,
         },
@@ -154,10 +193,15 @@ describe('backup document', () => {
     expect(res.value.chapterReadStates?.[0]?.progress.readPercent).toBe(42);
     expect(res.value.readingHistory?.[0]?.chapterId).toBe('ch1');
     expect(res.value.migrationHistory?.[0]?.batchId).toBe('batch-1');
+    expect(res.value.chapters?.[0]).toMatchObject({
+      providerChapterId: 'remote-ch1',
+      releaseId: 'rel-ch1',
+      language: 'en',
+    });
   });
 
   it('accepts a legacy v1 backup and maps presetId', () => {
-    const res = validateBackupDocument({ ...minimalValidBackup, schemaVersion: 1 });
+    const res = validateBackupDocument({ ...legacyV4Backup(), schemaVersion: 1 });
     expect(res.ok).toBe(true);
     if (!res.ok) {
       throw new Error('expected res.ok to be true');
@@ -167,7 +211,7 @@ describe('backup document', () => {
   });
 
   it('accepts a v2 backup without app settings and keeps the field absent', () => {
-    const res = validateBackupDocument({ ...minimalValidBackup, schemaVersion: 2 });
+    const res = validateBackupDocument({ ...legacyV4Backup(), schemaVersion: 2 });
     expect(res.ok).toBe(true);
     if (!res.ok) {
       throw new Error('expected res.ok to be true');
@@ -175,14 +219,22 @@ describe('backup document', () => {
     expect(res.value.appSettings).toBeUndefined();
   });
 
-  it('accepts and validates app settings in a v3 backup', () => {
+  it('accepts and projects shareable app settings in a legacy v3 backup', () => {
     const appSettings = { ...getDefaultAppSettings(), explicitContent: true };
-    const res = validateBackupDocument({ ...minimalValidBackup, appSettings });
+    const res = validateBackupDocument({ ...legacyV4Backup(), schemaVersion: 3, appSettings });
     expect(res.ok).toBe(true);
     if (!res.ok) {
       throw new Error('expected res.ok to be true');
     }
-    expect(res.value.appSettings).toEqual(appSettings);
+    expect(res.value.appSettings).toEqual(shareableAppSettings(appSettings));
+    expect(res.refusedSettings.map((entry) => entry.key)).toEqual(
+      expect.arrayContaining([
+        'imageCacheLimitBytes',
+        'lowMemoryMode',
+        'dnsResolver',
+        'dnsCustomUrl',
+      ]),
+    );
   });
 
   it('rejects malformed app settings and names the field', () => {
@@ -195,7 +247,7 @@ describe('backup document', () => {
   });
 
   it('rejects an unknown schema version', () => {
-    const res = validateBackupDocument({ ...minimalValidBackup, schemaVersion: 5 });
+    const res = validateBackupDocument({ ...minimalValidBackup, schemaVersion: 6 });
     expect(res.ok).toBe(false);
     expect(res.issues.length).toBeGreaterThan(0);
   });
@@ -236,7 +288,7 @@ describe('backup document', () => {
     expect(res.issues.length).toBeGreaterThan(0);
   });
 
-  it('accepts a v3 backup with pre-PR free-form shortcuts and defaults them', () => {
+  it('accepts a backup with pre-PR free-form shortcuts and defaults them', () => {
     const res = validateBackupDocument({
       ...minimalValidBackup,
       readerSettings: {
@@ -280,17 +332,15 @@ describe('backup document', () => {
     expect(res.issues.map((issue) => issue.path)).toContain('readerSettings');
   });
 
-  it('rejects invalid extension manifest', () => {
+  it('rejects invalid extension manifest in a legacy v4 backup', () => {
+    const base = legacyV4Backup();
+    const extensions = base['installedExtensions'] as Record<string, unknown>[];
     const res = validateBackupDocument({
-      ...minimalValidBackup,
-      installedExtensions: [
-        {
-          ...minimalValidBackup.installedExtensions[0],
-          manifest: { ...baseManifest, languages: [] },
-        },
-      ],
+      ...base,
+      installedExtensions: [{ ...extensions[0], manifest: { ...baseManifest, languages: [] } }],
     });
     expect(res.ok).toBe(false);
+    expect(res.issues.map((issue) => issue.path)).toContain('installedExtensions.0.manifest');
   });
 
   it('rejects incomplete manga identities with the failing field paths', () => {
@@ -377,15 +427,12 @@ describe('malformed nested backup data', () => {
     );
   });
 
-  it('rejects extension warnings that are not warning records', () => {
+  it('rejects extension warnings that are not warning records in a legacy v4 backup', () => {
+    const base = legacyV4Backup();
+    const extensions = base['installedExtensions'] as Record<string, unknown>[];
     const res = validateBackupDocument({
-      ...minimalValidBackup,
-      installedExtensions: [
-        {
-          ...minimalValidBackup.installedExtensions[0],
-          warnings: [{ code: 'manifest.deprecated' }],
-        },
-      ],
+      ...base,
+      installedExtensions: [{ ...extensions[0], warnings: [{ code: 'manifest.deprecated' }] }],
     });
     expect(res.ok).toBe(false);
     expect(res.issues.map((issue) => issue.path)).toContain(
@@ -393,9 +440,9 @@ describe('malformed nested backup data', () => {
     );
   });
 
-  it('rejects a provider snapshot without a settings object', () => {
+  it('rejects a legacy provider snapshot without a settings object', () => {
     const res = validateBackupDocument({
-      ...minimalValidBackup,
+      ...legacyV4Backup(),
       providerSettings: { providerSnapshots: [{ providerId: 'p1', settings: null }] },
     });
     expect(res.ok).toBe(false);
@@ -736,11 +783,11 @@ describe('backup schema refinements', () => {
   });
 
   it('rejects a javascript: extension source URL instead of trusting the file', () => {
+    const base = legacyV4Backup();
+    const extensions = base['installedExtensions'] as Record<string, unknown>[];
     const res = validateBackupDocument({
-      ...minimalValidBackup,
-      installedExtensions: [
-        { ...minimalValidBackup.installedExtensions[0], sourceUrl: 'javascript:alert(1)' },
-      ],
+      ...base,
+      installedExtensions: [{ ...extensions[0], sourceUrl: 'javascript:alert(1)' }],
     });
     expect(res.ok).toBe(false);
     if (res.ok) return;

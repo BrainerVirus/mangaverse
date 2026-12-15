@@ -9,7 +9,6 @@ import { applyBackupRestore, listInstalledExtensions } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
 import type { ExtensionInstallMetadata, ProviderManifest } from '@app/shared';
 import {
-  BACKUP_SCHEMA_VERSION,
   getDefaultReaderSettings,
   toChapterId,
   toExtensionInstallId,
@@ -174,7 +173,7 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
       network: { domains: ['evil.example'] },
     };
     const doc = {
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 4,
       metadata: { createdAt: '2026-01-01T00:00:00Z', appVersion: 'test' },
       library: [],
       mangaIdentities: [],
@@ -198,12 +197,11 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
 
     expect((await applyBackupRestore(db, doc)).ok).toBe(true);
 
+    // A legacy backup never promotes its recipe-backed install row; the safe
+    // source reference cannot become a recipe binding, so detail and page
+    // hydration cannot run the crafted document.
     const installed = await listInstalledExtensions(db);
-    expect(installed[0]?.manifest.recipe).toBeUndefined();
-    expect(installed[0]?.manifest.approvedForWeb).toBeUndefined();
-
-    // With no recipe left, the restored record cannot become a recipe binding,
-    // so detail and page hydration cannot run the crafted document.
+    expect(installed).toEqual([]);
     await registerInstalledRecipeProviders(db, installed);
     expect(getProviderBinding('comick-recipe')).toBeNull();
     expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();

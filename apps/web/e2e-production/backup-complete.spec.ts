@@ -217,7 +217,7 @@ test('Given a backup with categories, read state and migration history, When loc
   await expect(history.getByRole('listitem')).toHaveCount(1);
 
   const backup = await exportBackup(page);
-  expect(backup.schemaVersion).toBe(4);
+  expect(backup.schemaVersion).toBe(5);
   expect(backup.categories).toEqual([expect.objectContaining({ name: CATEGORY, pinned: true })]);
   expect(backup.library[0]?.categoryIds).toEqual([backup.categories?.[0]?.id]);
   expect(backup.chapters?.length).toBeGreaterThan(0);

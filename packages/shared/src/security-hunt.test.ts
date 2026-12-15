@@ -61,7 +61,7 @@ function backup(patch: Record<string, unknown> = {}): Record<string, unknown> {
       },
     ],
     mangaIdentities: [identity],
-    installedExtensions: [extension],
+    sourceReferences: [],
     readerSettings: getDefaultReaderSettings(),
     providerSettings: { providerSnapshots: [] },
     themeSettings: { presetId: 'default', dark: false },
@@ -114,11 +114,11 @@ describe('DATA-BK backup import validation', () => {
     ['DATA-BK-07 unknown manga status', { mangaIdentities: [{ ...identity, status: 'pwned' }] }],
     [
       'DATA-BK-08 extension state outside the enum',
-      { installedExtensions: [{ ...extension, state: 'root' }] },
+      { schemaVersion: 4, installedExtensions: [{ ...extension, state: 'root' }] },
     ],
     [
       'DATA-BK-09 extension manifest that fails validation',
-      { installedExtensions: [{ ...extension, manifest: { id: 'x' } }] },
+      { schemaVersion: 4, installedExtensions: [{ ...extension, manifest: { id: 'x' } }] },
     ],
     [
       'DATA-BK-10 empty canonical title',
@@ -153,6 +153,7 @@ describe('DATA-BK backup import validation', () => {
   it('DATA-BK-14 an installed extension sourceUrl must be http(s)', () => {
     const result = validateBackupDocument(
       backup({
+        schemaVersion: 4,
         installedExtensions: [{ ...extension, sourceUrl: 'data:text/html,<script>1</script>' }],
       }),
     );

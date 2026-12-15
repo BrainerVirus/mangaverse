@@ -1,10 +1,21 @@
-import type { BackupDocumentV1, BackupMetadata, BackupSettingsSnapshot } from '@app/shared';
+import type {
+  BackupDocumentV5,
+  BackupMetadata,
+  BackupProviderSnapshot,
+  BackupSettingsSnapshot,
+  ExtensionSourceReference,
+} from '@app/shared';
 import {
   BACKUP_SCHEMA_VERSION,
+  normalizeChapterLanguage,
+  shareableAppSettings,
+  storedProviderContentSelection,
   toChapterId,
+  toExtensionSourceReference,
   toMangaId,
   toProviderId,
   toProviderMappingId,
+  validateReaderSettings,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { chapters, providerSettings } from '../schema.js';
@@ -19,7 +30,7 @@ import { listThemeDefinitions } from '../repositories/themes.js';
 export async function exportBackupDocumentV1(
   db: AppDrizzleDb,
   metadata: BackupMetadata,
-): Promise<BackupDocumentV1> {
+): Promise<BackupDocumentV5> {
   const [
     library,
     mangaIdentities,
@@ -46,19 +57,35 @@ export async function exportBackupDocumentV1(
     listMigrationHistory(db, undefined),
   ]);
 
+  const normalizedReaderSettings = validateReaderSettings(readerSettings);
+  const readerSettingsOut = normalizedReaderSettings.ok
+    ? normalizedReaderSettings.value
+    : readerSettings;
+
   const providerRows = db.select().from(providerSettings).all();
-  const providerSnapshots = providerRows.map((r) => ({
-    providerId: toProviderId(r.providerId),
-    ...(r.label !== null && r.label !== undefined && r.label !== '' ? { label: r.label } : {}),
-    settings: r.settingsJson,
-  }));
+  const providerSnapshots: BackupProviderSnapshot[] = providerRows
+    .map((row) => {
+      const contentSelection = storedProviderContentSelection(row.settingsJson);
+      return contentSelection === undefined
+        ? undefined
+        : {
+            providerId: toProviderId(row.providerId),
+            contentSelection,
+          };
+    })
+    .filter((snapshot): snapshot is BackupProviderSnapshot => snapshot !== undefined)
+    .sort((a, b) => (a.providerId < b.providerId ? -1 : a.providerId > b.providerId ? 1 : 0));
 
   const providerSettingsOut: BackupSettingsSnapshot = { providerSnapshots };
+  // Export-device annotations for preview only: restore never persists these.
+  const sourceReferences: ExtensionSourceReference[] = installedExtensions
+    .map(toExtensionSourceReference)
+    .sort((a, b) => (a.providerId < b.providerId ? -1 : a.providerId > b.providerId ? 1 : 0));
 
   const chapterRows = db
     .select()
     .from(chapters)
-    .orderBy(chapters.mangaId, chapters.chapterIndex)
+    .orderBy(chapters.mangaId, chapters.chapterIndex, chapters.id)
     .all();
 
   return {
@@ -66,12 +93,12 @@ export async function exportBackupDocumentV1(
     metadata,
     library,
     mangaIdentities,
-    installedExtensions,
-    readerSettings,
+    sourceReferences,
+    readerSettings: readerSettingsOut,
     providerSettings: providerSettingsOut,
     themeSettings,
     themes,
-    appSettings,
+    appSettings: shareableAppSettings(appSettings),
     categories,
     chapters: chapterRows.map((row) => ({
       id: toChapterId(row.id),
@@ -80,17 +107,17 @@ export async function exportBackupDocumentV1(
       ...(row.providerId !== null && row.providerId !== undefined && row.providerId !== ''
         ? { providerId: toProviderId(row.providerId) }
         : {}),
-      ...(row.providerChapterId !== null &&
-      row.providerChapterId !== undefined &&
-      row.providerChapterId !== ''
-        ? { providerChapterId: row.providerChapterId }
-        : {}),
-      ...(row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
-        ? { releaseId: row.releaseId }
-        : {}),
-      ...(row.language !== null && row.language !== undefined && row.language !== ''
-        ? { language: row.language }
-        : {}),
+      providerChapterId:
+        row.providerChapterId !== null &&
+        row.providerChapterId !== undefined &&
+        row.providerChapterId !== ''
+          ? row.providerChapterId
+          : null,
+      releaseId:
+        row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
+          ? row.releaseId
+          : null,
+      language: normalizeChapterLanguage(row.language),
       title: row.title,
       index: row.chapterIndex,
       ...(row.volume !== null && row.volume !== undefined && row.volume !== ''

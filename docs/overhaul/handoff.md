@@ -440,6 +440,52 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
 - **Provider seam.** `ProviderContext.contentSelection` and `RecipeRuntimeRunContext.contentSelection` carry the resolved choice; only v2 documents receive it. `createRecipeProvider` returns the accumulated v2 feed items until S12 consumes `next`; the paged result is available at `runRecipeOperationPage` and over RPC.
 - **Deferred to later slices.** `firstWhere`/`sortBy`, named path/split/base64 transforms, the extended CSS subset, browse latest/popular sections, multi-step plans, POST/state transport (S14b), the host-side per-op route policy (S14a owns the gateway), expiring at-home locator refresh (S14b/S15), `ProviderDetails` language typing, and the UI/query consumption of `next` (S12). No DB/schema change: chapter windows and release dedupe already landed in S8.
 
+## Backup format v5 (S11)
+
+- **One codec, v1-v5.** `@app/shared` `backup.ts` / `backup-schema.ts` accept schema versions 1-5 and
+  migrate legacy v1-v4 through one canonical adapter before validating against the v5 model. New exports
+  write v5. A v5 document carries `sourceReferences` (safe reviewed references: `providerId`, `name`,
+  `version`, optional public origin-root `sourceUrl` without credentials/query/fragment/path and `hasRecipe`; never raw
+  install rows, recipes, approval flags, enablement, health, warnings or private locators), typed
+  `BackupChapter` fields (`providerChapterId` raw request id, nullable `releaseId` stable release identity,
+  canonical `language` with `und` default), and typed provider `contentSelection` overrides through the
+  shared `ContentSelection` parser. The app-settings section is the shareable projection of
+  `validateAppSettings` (explicit content, provider errors, content languages, motion/transparency, locale);
+  device-local DNS/cache/low-memory settings are omitted from v5 files and stay local.
+- **Cross-version semantics.** A pre-S8 v4 document without chapter language/release fields restores as
+  `language: 'und'`, `releaseId: null`, `providerChapterId` retaining the legacy raw id; legacy
+  `preferredLanguages` app/provider arrays are adapted through the canonical read adapters; same-number
+  translations with distinct releases/languages restore (the old preview slot rule was replaced by a
+  release-id duplicate check). Older apps reject v5 explicitly at the schemaVersion union; a frozen copy of
+  main's v4 schema proves no silent narrowing. A legacy backup's embedded install rows become safe source
+  references shown at preview only and never promote an install or binding; local installed extensions stay
+  untouched.
+- **Restore whitelist.** Only shareable S8 policy fields restore: app settings (`explicitContent`,
+  `showProviderErrors`, `contentLanguages`, `reduceMotion`, `reduceTransparency`, `locale`) and the host-owned
+  provider `contentSelection` key. Unknown/device/credential/health/rate-limit/provider-specific keys are
+  refused and reported as typed `refusedSettings` and `restore.setting_field_refused` preview warnings (no
+  values included); local non-allowlisted settings stay intact instead of being overwritten. A manifest's
+  `settingsSupport` cannot widen this list. App settings writes merge onto local device fields through
+  `storedAppSettingsValue`; provider selection writes merge onto the local provider record.
+- **Export/round-trip.** Export reads live SQLite state: typed chapter language/release, typed provider
+  selections from the shared stored-record adapter, sorted source references and normalized reader settings.
+  Export→wipe→restore→export is byte-identical over persisted fields (integration test asserts equal JSON
+  after removing `sourceReferences`); `sourceReferences` are export-device annotations shown at preview and
+  intentionally not carried or persisted by restore, so a re-export on the restored device has `[]` (the
+  test also proves non-empty references are dropped and no install/reference rows appear). Canary secrets
+  planted in sync auth, raw app settings, provider settings and an installed recipe never appear in the v5
+  document or restored rows.
+- **Bounds and safety.** New fields are bounded (language tag 35, releaseId 256, providerChapterId 1024,
+  public locator 2048, selection list 32 tags) and malformed v5 fails typed before any DB write; restore
+  remains one transaction and preview/confirm UX is unchanged. No SQLite migration was needed (0013 already
+  covers chapters).
+- **Conservative readings.** S10 appearance persistence is not in this base tree, so v5 carries the current
+  canonical app-settings projection (a future `appearanceMode` shareable key flows through the same codec
+  once added). No `identityAliases` shape exists yet; existing identity `mergedFromIds` and mapping IDs are
+  preserved unchanged. S16 cross-device/remote completeness is untouched; downloads, cache and page bytes
+  remain unbacked-up. No pre-existing total backup byte cap exists in the codebase (audit DATA-038 keeps
+  JSON parse bounds), so bounds are per typed field.
+
 ## Waiting on the owner
 
 | Needed                                              | Blocks                    |

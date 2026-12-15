@@ -57,8 +57,9 @@ function BackupRoute() {
         // Says what is wrong with the file, in words written for the user.
         throw new UserFacingError(parsed.error.message);
       }
-      const report = await previewBackupImport(db!, parsed.value);
-      return { document: parsed.value, report };
+      const sourceDocument = parsed.sourceDocument ?? parsed.value;
+      const report = await previewBackupImport(db!, sourceDocument);
+      return { document: sourceDocument, report };
     },
     onSuccess: ({ document, report }) => {
       setPendingDocument(document);
@@ -98,8 +99,9 @@ function BackupRoute() {
       void queryClient.invalidateQueries({ queryKey: themeQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: migrationQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: readerQueryKeys.all });
-      // Restore also replaces the installed-extension snapshots and provider
-      // settings the provider pickers and search fan-out read.
+      // Restore leaves local installed-extension rows in place and restores only
+      // the whitelisted provider content selection; invalidate provider pickers
+      // and search fan-out so they drop pre-restore rows.
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
       // Search pages read restored local identities; discover feeds read the

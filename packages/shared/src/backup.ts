@@ -1,21 +1,32 @@
-import type { AppSettings } from './app-settings.js';
-import { backupDocumentSchema, toBackupValidationIssues } from './backup-schema.js';
+import type { BackupAppSettings } from './app-settings.js';
+import {
+  adaptLegacyBackupDocument,
+  legacyBackupDocumentSchema,
+  parseV5BackupDocument,
+  toBackupValidationIssues,
+  type BackupParseOutcome,
+} from './backup-schema.js';
 import type { ChapterId, ChapterReadState } from './chapter.js';
-import type { ExtensionInstallMetadata } from './extension-install.js';
+import type { ProviderContentSelection } from './content-selection.js';
+import type { ExtensionSourceReference } from './extension-install.js';
 import type { CategoryId, LibraryCategory, LibraryEntry, LibraryEntryId } from './library.js';
 import type { MangaId, MangaIdentity, ProviderId, ProviderMappingId } from './manga.js';
 import { isPlainObject } from './object.js';
 import type { ReaderSettings } from './reader-settings.js';
-import { createAppError, type AppResult } from './result.js';
+import { createAppError, type AppError } from './result.js';
 import type { ThemeDefinition } from './theme-definition.js';
 
-export const BACKUP_SCHEMA_VERSION = 4 as const;
+export const BACKUP_SCHEMA_VERSION = 5 as const;
 /**
  * v1 predates custom themes, v2 predates app settings, v3 predates categories,
- * chapter metadata, chapter read state, reading history and migration history;
- * all are readable, new exports write v4.
+ * chapter metadata, chapter read state, reading history and migration history,
+ * v4 predates typed chapter languages/release identity, content selections,
+ * provider overrides and source references; all are readable through the
+ * canonical v5 adapter, and new exports write v5.
  */
-export const SUPPORTED_BACKUP_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4];
+export const SUPPORTED_BACKUP_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
+
+export { BACKUP_LIMITS } from './backup-schema.js';
 
 export interface BackupMetadata {
   readonly createdAt: string;
@@ -23,10 +34,14 @@ export interface BackupMetadata {
   readonly deviceName?: string;
 }
 
+/**
+ * A provider's language override: one typed `contentSelection` from the shared
+ * model (`inherit`, `all`, or ordered `only`). Provider enablement, health,
+ * credentials, rate limits and arbitrary settings are not part of a backup.
+ */
 export interface BackupProviderSnapshot {
   readonly providerId: ProviderId;
-  readonly label?: string;
-  readonly settings: Readonly<Record<string, unknown>>;
+  readonly contentSelection: ProviderContentSelection;
 }
 
 export interface BackupSettingsSnapshot {
@@ -47,17 +62,21 @@ export interface BackupReadingHistoryEntry {
   readonly providerMappingId?: ProviderMappingId;
 }
 
-/** Chapter metadata only: pages are rehydrated from the provider on open. */
+/**
+ * Chapter metadata only: pages are rehydrated from the provider on open.
+ * `providerChapterId` (raw request/locator id) and `releaseId` (stable release
+ * identity) are distinct typed fields; `language` is the canonical content
+ * language with `und` for unknown. Legacy v4 files without language/releaseId
+ * are adapted to `language: 'und'`, `releaseId: null`, `providerChapterId: null`.
+ */
 export interface BackupChapter {
   readonly id: ChapterId;
   readonly mangaId: MangaId;
   readonly providerMappingId: ProviderMappingId;
   readonly providerId?: ProviderId;
-  readonly providerChapterId?: string;
-  /** Stable provider release identity within the mapping (S8). */
-  readonly releaseId?: string;
-  /** Canonical content language, `und` when unknown (S8). */
-  readonly language?: string;
+  readonly providerChapterId: string | null;
+  readonly releaseId: string | null;
+  readonly language: string;
   readonly title: string;
   readonly index: number;
   readonly volume?: string;
@@ -84,19 +103,24 @@ export interface BackupMigrationHistoryEntry {
   readonly previousActiveMappingId?: ProviderMappingId;
 }
 
-export interface BackupDocumentV1 {
+export interface BackupDocumentV5 {
   readonly schemaVersion: typeof BACKUP_SCHEMA_VERSION;
   readonly metadata: BackupMetadata;
   readonly library: readonly LibraryEntry[];
   readonly mangaIdentities: readonly MangaIdentity[];
-  readonly installedExtensions: readonly ExtensionInstallMetadata[];
+  /**
+   * Safe reviewed export-device annotations shown at preview (never raw install
+   * rows, recipes or approvals). Restore neither persists them nor creates
+   * installs/bindings, so a re-export after a wipe has `[]`.
+   */
+  readonly sourceReferences: readonly ExtensionSourceReference[];
   readonly readerSettings: ReaderSettings;
   readonly providerSettings: BackupSettingsSnapshot;
   readonly themeSettings: ThemeSettings;
   /** Custom themes only: built-ins are resolved from code. */
   readonly themes: readonly ThemeDefinition[];
   /** Absent in v1 and v2 backups, which predate app settings. */
-  readonly appSettings?: AppSettings;
+  readonly appSettings?: BackupAppSettings;
   /** Absent in v1-v3 backups. Category memberships travel on `library[].categoryIds`. */
   readonly categories?: readonly LibraryCategory[];
   /** Absent in v1-v3 backups: metadata for the chapters read state points at. */
@@ -109,21 +133,45 @@ export interface BackupDocumentV1 {
   readonly migrationHistory?: readonly BackupMigrationHistoryEntry[];
 }
 
+/** Historical name kept for callers; validation always returns the newest canonical model. */
+export type BackupDocumentV1 = BackupDocumentV5;
+export type BackupDocument = BackupDocumentV5;
+
+export type BackupRefusedSettingReason = 'device_local' | 'not_host_allowlisted';
+
+/** A settings field present in a backup that this build refuses to restore. */
+export interface BackupRefusedSetting {
+  readonly path: string;
+  readonly key: string;
+  readonly reason: BackupRefusedSettingReason;
+}
+
 export interface BackupValidationIssue {
   readonly path: string;
   readonly code: string;
   readonly message: string;
 }
 
-export type BackupValidationResult = AppResult<BackupDocumentV1> & {
-  readonly issues: readonly BackupValidationIssue[];
-};
+export type BackupValidationResult =
+  | {
+      readonly ok: true;
+      readonly value: BackupDocumentV5;
+      readonly issues: readonly BackupValidationIssue[];
+      readonly refusedSettings: readonly BackupRefusedSetting[];
+    }
+  | {
+      readonly ok: false;
+      readonly error: AppError;
+      readonly issues: readonly BackupValidationIssue[];
+      readonly refusedSettings: readonly BackupRefusedSetting[];
+    };
 
 /**
- * Validates a whole backup document, nested entities included, through
- * `backupDocumentSchema`. The `{ok, error, issues}` shape and the schema versions
- * stay stable so `parse-backup-file`, `restore-preview` and `restore-apply` need
- * no changes.
+ * Validates a whole backup document, nested entities included. Legacy v1-v4
+ * inputs pass the frozen legacy schema and one canonical adapter into the v5
+ * model; v5 inputs validate directly against the newest model. The `{ok,
+ * value?, error?, issues, refusedSettings}` shape keeps parse-backup-file,
+ * restore-preview and restore-apply on one canonical contract.
  */
 export function validateBackupDocument(input: unknown): BackupValidationResult {
   if (!isPlainObject(input)) {
@@ -132,10 +180,12 @@ export function validateBackupDocument(input: unknown): BackupValidationResult {
       ok: false,
       error: createAppError({ code: 'backup.invalid', message }),
       issues: [{ path: '', code: 'backup.invalid', message }],
+      refusedSettings: [],
     };
   }
 
-  if (!SUPPORTED_BACKUP_SCHEMA_VERSIONS.includes(Number(input['schemaVersion']))) {
+  const version = Number(input['schemaVersion']);
+  if (!SUPPORTED_BACKUP_SCHEMA_VERSIONS.includes(version)) {
     const message = `Expected schemaVersion ${SUPPORTED_BACKUP_SCHEMA_VERSIONS.join(' or ')}, got ${String(input['schemaVersion'])}`;
     return {
       ok: false,
@@ -145,23 +195,52 @@ export function validateBackupDocument(input: unknown): BackupValidationResult {
         details: { received: String(input['schemaVersion']) },
       }),
       issues: [{ path: 'schemaVersion', code: 'backup.invalid', message }],
+      refusedSettings: [],
     };
   }
 
-  const parsed = backupDocumentSchema.safeParse(input);
-  if (!parsed.success) {
-    const issues = toBackupValidationIssues(parsed.error);
+  let outcome: BackupParseOutcome;
+  if (version === 5) {
+    outcome = parseV5BackupDocument(input);
+  } else {
+    const legacy = legacyBackupDocumentSchema.safeParse(input);
+    if (!legacy.success) {
+      return {
+        ok: false,
+        error: createAppError({
+          code: 'backup.invalid',
+          message:
+            toBackupValidationIssues(legacy.error)[0]?.message ?? 'Backup validation failed.',
+        }),
+        issues: toBackupValidationIssues(legacy.error),
+        refusedSettings: [],
+      };
+    }
+    outcome = adaptLegacyBackupDocument(legacy.data, input);
+  }
+
+  if (!outcome.ok || outcome.value === undefined) {
+    const issues = outcome.issues;
+    const first = issues[0];
     return {
       ok: false,
-      error: createAppError({ code: 'backup.invalid', message: issues[0]!.message }),
+      error: createAppError({
+        code: first?.path.startsWith('readerSettings')
+          ? 'reader.settings.invalid'
+          : 'backup.invalid',
+        message: first?.message ?? 'Backup validation failed.',
+        ...(first !== undefined ? { details: { path: first.path } } : {}),
+      }),
       issues,
+      refusedSettings: outcome.refusedSettings,
     };
   }
 
   return {
     ok: true,
-    value: { ...parsed.data, schemaVersion: BACKUP_SCHEMA_VERSION } as unknown as BackupDocumentV1,
+    value: outcome.value,
     issues: [],
+    refusedSettings: outcome.refusedSettings,
   };
 }
 

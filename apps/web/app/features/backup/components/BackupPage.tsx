@@ -366,7 +366,7 @@ export function BackupPage({
                 <Fact term="Library entries">{lastExport.library.length}</Fact>
                 <Fact term="Categories">{lastExport.categories?.length ?? 0}</Fact>
                 <Fact term="Chapter progress">{lastExport.chapterReadStates?.length ?? 0}</Fact>
-                <Fact term="Providers">{lastExport.installedExtensions.length}</Fact>
+                <Fact term="Providers">{lastExport.sourceReferences.length}</Fact>
               </FactList>
             ) : null}
           </div>

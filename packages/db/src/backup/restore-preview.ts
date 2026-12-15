@@ -1,10 +1,5 @@
-import type { BackupValidationIssue } from '@app/shared';
-import {
-  BACKUP_SCHEMA_VERSION,
-  dedupeBackupLibrary,
-  validateBackupDocument,
-  toMangaId,
-} from '@app/shared';
+import type { BackupRefusedSetting, BackupValidationIssue } from '@app/shared';
+import { dedupeBackupLibrary, validateBackupDocument, toMangaId } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import {
   categories,
@@ -56,6 +51,8 @@ export interface RestorePreviewReport {
   /** Null when the document did not validate. */
   readonly schemaVersion: number | null;
   readonly counts: RestorePreviewCounts;
+  /** Settings fields present in the backup that restore refuses (typed, never silent). */
+  readonly refusedSettings?: readonly BackupRefusedSetting[];
 }
 
 function add(
@@ -90,12 +87,22 @@ export async function previewBackupRestore(
       previewIssues: [],
       schemaVersion: null,
       counts: EMPTY_COUNTS,
+      refusedSettings: validation.refusedSettings,
     };
   }
 
   const doc = validation.value;
   const schemaVersion = Number((input as { readonly schemaVersion?: unknown }).schemaVersion);
   const previewIssues: RestorePreviewIssue[] = [];
+
+  for (const refused of validation.refusedSettings) {
+    add(previewIssues, {
+      code: 'restore.setting_field_refused',
+      message: `Backup setting ${refused.path} is not eligible for restore and was refused.`,
+      severity: 'warning',
+      details: { path: refused.path, key: refused.key, reason: refused.reason },
+    });
+  }
 
   const remoteKey = (providerId: string, providerMangaId: string) =>
     `${providerId}::${providerMangaId}`;
@@ -183,7 +190,7 @@ export async function previewBackupRestore(
   }
 
   const carriedChapterIds = new Set<string>();
-  const carriedChapterSlots = new Set<string>();
+  const carriedChapterReleases = new Set<string>();
   const carriedChapterMangaIds = new Map<string, string>();
   for (const chapter of doc.chapters ?? []) {
     if (carriedChapterIds.has(chapter.id)) {
@@ -196,16 +203,23 @@ export async function previewBackupRestore(
     }
     carriedChapterIds.add(chapter.id);
     carriedChapterMangaIds.set(chapter.id, chapter.mangaId);
-    const slot = `${chapter.providerMappingId}::${chapter.index}`;
-    if (carriedChapterSlots.has(slot)) {
-      add(previewIssues, {
-        code: 'restore.duplicate_chapter_slot',
-        message: 'Backup contains two chapters for the same provider mapping and index.',
-        severity: 'error',
-        details: { providerMappingId: chapter.providerMappingId, index: chapter.index },
-      });
+    // S8 identity is the stable release within a mapping, not the display
+    // number: equal numbers with distinct releases/languages are valid rows.
+    if (chapter.releaseId !== null) {
+      const release = `${chapter.providerMappingId}::${chapter.releaseId}`;
+      if (carriedChapterReleases.has(release)) {
+        add(previewIssues, {
+          code: 'restore.duplicate_chapter_release',
+          message: 'Backup contains two chapters for the same provider mapping and release id.',
+          severity: 'error',
+          details: {
+            providerMappingId: chapter.providerMappingId,
+            releaseId: chapter.releaseId,
+          },
+        });
+      }
+      carriedChapterReleases.add(release);
     }
-    carriedChapterSlots.add(slot);
     if (!identityIds.has(chapter.mangaId)) {
       add(previewIssues, {
         code: 'restore.chapter_missing_identity',
@@ -469,14 +483,15 @@ export async function previewBackupRestore(
     }
   }
 
-  const installedProviderIds = new Set(doc.installedExtensions.map((e) => e.manifest.id));
+  const referencedProviderIds = new Set(
+    doc.sourceReferences.map((reference) => reference.providerId),
+  );
   for (const identity of doc.mangaIdentities) {
     for (const mapping of identity.providerMappings) {
-      if (!installedProviderIds.has(mapping.providerId)) {
+      if (!referencedProviderIds.has(mapping.providerId)) {
         add(previewIssues, {
           code: 'restore.missing_installed_provider',
-          message:
-            'Backup references a provider mapping without a matching installed extension snapshot.',
+          message: 'Backup references a provider mapping without a matching source reference.',
           severity: 'warning',
           details: { providerId: mapping.providerId, mangaId: identity.id },
         });
@@ -535,24 +550,24 @@ export async function previewBackupRestore(
   }
 
   const currentInstalled = await listInstalledExtensions(db);
-  const currentProviderIds = new Set(currentInstalled.map((e) => e.manifest.id));
-  for (const ext of doc.installedExtensions) {
-    if (ext.manifest.recipe !== undefined) {
+  const currentProviderIds = new Set(currentInstalled.map((e) => String(e.manifest.id)));
+  for (const reference of doc.sourceReferences) {
+    if (reference.hasRecipe === true) {
       add(previewIssues, {
         code: 'restore.recipe_not_restored',
         message:
-          'A recipe-backed extension in this backup is restored without its recipe; install it again through the recipe review flow to run it.',
+          'A recipe-backed extension in this backup is not restored or executed; install it again through the recipe review flow to run it.',
         severity: 'info',
-        details: { providerId: ext.manifest.id },
+        details: { providerId: reference.providerId },
       });
     }
-    if (currentProviderIds.has(ext.manifest.id) && ext.enabled === false) {
+    if (!currentProviderIds.has(String(reference.providerId))) {
       add(previewIssues, {
-        code: 'restore.provider_disabled_in_backup',
+        code: 'restore.provider_not_installed',
         message:
-          'Backup would import a disabled extension record for a provider that is currently installed.',
+          'Backup references a provider that is not installed on this device; reinstall it manually to use it.',
         severity: 'info',
-        details: { providerId: ext.manifest.id },
+        details: { providerId: reference.providerId },
       });
     }
   }
@@ -638,7 +653,7 @@ export async function previewBackupRestore(
       details: { localCount: localChapterCount, backupCount: counts.chapters },
     });
   }
-  if (schemaVersion < BACKUP_SCHEMA_VERSION) {
+  if (schemaVersion < 4) {
     add(previewIssues, {
       code: 'restore.legacy_sections_preserved',
       message:
@@ -654,5 +669,6 @@ export async function previewBackupRestore(
     previewIssues,
     schemaVersion,
     counts,
+    refusedSettings: validation.refusedSettings,
   };
 }

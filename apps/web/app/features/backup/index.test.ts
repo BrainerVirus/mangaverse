@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 import {
   BACKUP_SCHEMA_VERSION,
@@ -6,7 +8,8 @@ import {
   validateBackupDocument,
   type ThemeDefinition,
 } from '@app/shared';
-import { listThemeDefinitions, createSqlJsHarness } from '@/data/testing';
+import { getChapter, listThemeDefinitions, createSqlJsHarness } from '@/data/testing';
+import { listChapterWindow } from '@/data/manga-detail-repository';
 import { getThemePreset, presetToThemeDefinition } from '@/features/theme';
 
 import {
@@ -36,13 +39,42 @@ describe('parseBackupFileContent', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('rejects malformed v5 with a typed error before any restore', () => {
+    const result = parseBackupFileContent(
+      JSON.stringify({
+        schemaVersion: 5,
+        metadata: { createdAt: '2026-12-14T00:00:00.000Z', appVersion: 'test' },
+        library: [],
+        mangaIdentities: [],
+        sourceReferences: [],
+        readerSettings: getDefaultReaderSettings(),
+        providerSettings: { providerSnapshots: [] },
+        themeSettings: { themeId: 'default', dark: false },
+        chapters: [
+          {
+            id: 'c1',
+            mangaId: 'm1',
+            providerMappingId: 'map1',
+            language: { kind: 'unknown-enum' },
+            title: 'Chapter',
+            index: 1,
+          },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe('backup.invalid');
+    expect(result.issues.map((issue) => issue.path)).toContain('chapters.0.language');
+  });
+
   it('validates a minimal backup document', () => {
     const doc = {
       schemaVersion: BACKUP_SCHEMA_VERSION,
       metadata: { createdAt: new Date().toISOString(), appVersion: '0.0.1' },
       library: [],
       mangaIdentities: [],
-      installedExtensions: [],
+      sourceReferences: [],
       readerSettings: getDefaultReaderSettings(),
       providerSettings: { providerSnapshots: [] },
       themeSettings: { presetId: 'default', dark: false },
@@ -63,7 +95,7 @@ function backupWithTheme(change: (definition: ThemeDefinition) => ThemeDefinitio
     metadata: { createdAt: new Date().toISOString(), appVersion: '0.0.1' },
     library: [],
     mangaIdentities: [],
-    installedExtensions: [],
+    sourceReferences: [],
     readerSettings: getDefaultReaderSettings(),
     providerSettings: { providerSnapshots: [] },
     themeSettings: { themeId: definition.id, dark: false },
@@ -272,6 +304,46 @@ describe('backup duplicate library entries', () => {
     expect(
       preview.previewIssues.some((issue) => issue.code === 'restore.library_duplicates_merged'),
     ).toBe(false);
+  });
+});
+
+describe('legacy v4 restore on the v5 codec', () => {
+  it('restores a pre-S8 fixture and keeps und chapters addressable through S12', async () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../../../packages/shared/src/__fixtures__/backup-v4-pre-s8.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ) as unknown;
+    const parsed = parseBackupFileContent(JSON.stringify(fixture));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(parsed.value.chapters?.[0]).toMatchObject({
+      language: 'und',
+      releaseId: null,
+      providerChapterId: 'remote-ch-1',
+    });
+
+    const { db } = await createSqlJsHarness();
+    const restored = await applyBackupImport(db, fixture);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+
+    const chapter = await getChapter(db, 'chapter-legacy-1' as never);
+    expect(chapter?.language).toBe('und');
+    const all = await listChapterWindow(db, { mangaId: 'manga-legacy' as never, limit: 10 });
+    expect(all.map((row) => row.id)).toEqual(['chapter-legacy-1']);
+    expect(all[0]?.language).toBe('und');
+    const unknown = await listChapterWindow(db, {
+      mangaId: 'manga-legacy' as never,
+      limit: 10,
+      languages: ['und'],
+    });
+    expect(unknown.map((row) => row.id)).toEqual(['chapter-legacy-1']);
   });
 });
 

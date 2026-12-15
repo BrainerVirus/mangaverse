@@ -1,12 +1,12 @@
+import { eq } from 'drizzle-orm';
 import type {
   AppResult,
-  AppSettings,
   BackupChapter,
-  BackupDocumentV1,
+  BackupDocumentV5,
   BackupMigrationHistoryEntry,
+  BackupProviderSnapshot,
   BackupReadingHistoryEntry,
   ChapterReadState,
-  ExtensionInstallMetadata,
   LibraryCategory,
   MangaIdentity,
 } from '@app/shared';
@@ -15,13 +15,13 @@ import {
   createAppError,
   dedupeBackupLibrary,
   err,
+  getDefaultAppSettings,
   normalizeChapterLanguage,
   ok,
+  storedAppSettingsValue,
   validateAppSettings,
   validateBackupDocument,
-  validateProviderManifest,
   validateReaderSettings,
-  withoutRecipeFields,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import {
@@ -29,7 +29,6 @@ import {
   categories,
   chapterReadState,
   chapters,
-  installedExtensions,
   libraryCategoryMemberships,
   libraryEntries,
   mangaIdentities,
@@ -167,7 +166,7 @@ function insertMangaIdentitySync(tx: AppDrizzleDb, identity: MangaIdentity): voi
 
 function insertLibraryEntrySync(
   tx: AppDrizzleDb,
-  entry: BackupDocumentV1['library'][number],
+  entry: BackupDocumentV5['library'][number],
 ): void {
   tx.insert(libraryEntries)
     .values({
@@ -215,12 +214,12 @@ function insertChapterRowSync(tx: AppDrizzleDb, chapter: BackupChapter): void {
       mangaId: chapter.mangaId,
       providerMappingId: chapter.providerMappingId,
       ...(chapter.providerId !== undefined ? { providerId: chapter.providerId } : {}),
-      ...(chapter.providerChapterId !== undefined
+      // Raw request id and stable release id are distinct fields; absent legacy
+      // release identity stays NULL and unknown language stays `und`.
+      ...(chapter.providerChapterId !== null
         ? { providerChapterId: chapter.providerChapterId }
         : {}),
-      ...(chapter.releaseId !== undefined && chapter.releaseId.trim() !== ''
-        ? { releaseId: chapter.releaseId.trim() }
-        : {}),
+      ...(chapter.releaseId !== null ? { releaseId: chapter.releaseId } : {}),
       language: normalizeChapterLanguage(chapter.language),
       title: chapter.title,
       chapterIndex: chapter.index,
@@ -240,17 +239,17 @@ function backupChapterFromRow(row: typeof chapters.$inferSelect): BackupChapter 
     ...(row.providerId !== null && row.providerId !== undefined && row.providerId !== ''
       ? { providerId: row.providerId as NonNullable<BackupChapter['providerId']> }
       : {}),
-    ...(row.providerChapterId !== null &&
-    row.providerChapterId !== undefined &&
-    row.providerChapterId !== ''
-      ? { providerChapterId: row.providerChapterId }
-      : {}),
-    ...(row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
-      ? { releaseId: row.releaseId }
-      : {}),
-    ...(row.language !== null && row.language !== undefined && row.language !== ''
-      ? { language: row.language }
-      : {}),
+    providerChapterId:
+      row.providerChapterId !== null &&
+      row.providerChapterId !== undefined &&
+      row.providerChapterId !== ''
+        ? row.providerChapterId
+        : null,
+    releaseId:
+      row.releaseId !== null && row.releaseId !== undefined && row.releaseId !== ''
+        ? row.releaseId
+        : null,
+    language: normalizeChapterLanguage(row.language),
     title: row.title,
     index: row.chapterIndex,
     ...(row.volume !== null && row.volume !== undefined && row.volume !== ''
@@ -327,57 +326,9 @@ function migrationHistoryRowFromBackup(entry: BackupMigrationHistoryEntry): Migr
   };
 }
 
-function upsertInstalledExtensionSync(tx: AppDrizzleDb, metadata: ExtensionInstallMetadata): void {
-  const manifestResult = validateProviderManifest(metadata.manifest);
-  if (!manifestResult.ok) {
-    throw new Error(manifestResult.error.message);
-  }
-
-  // A backup is untrusted input. Recipe fields (the recipe document and the
-  // owner's web approval) are only ever written by the local recipe install
-  // flow, after review; a restored recipe record must be installed again
-  // through that flow, never enabled straight from a crafted backup.
-  const manifest = withoutRecipeFields(manifestResult.value);
-
-  const now = new Date().toISOString();
-  tx.insert(installedExtensions)
-    .values({
-      id: metadata.id,
-      manifestJson: manifest as unknown as Record<string, unknown>,
-      sourceUrl: metadata.sourceUrl,
-      manifestUrl: metadata.manifestUrl,
-      registryUrl: metadata.registryUrl,
-      checksum: metadata.checksum,
-      installedVersion: metadata.installedVersion,
-      enabled: metadata.enabled,
-      installedAt: metadata.installedAt,
-      updatedAt: metadata.updatedAt ?? now,
-      state: metadata.state,
-      health: metadata.health,
-      warningsJson: [...metadata.warnings],
-    })
-    .onConflictDoUpdate({
-      target: installedExtensions.id,
-      set: {
-        manifestJson: manifest as unknown as Record<string, unknown>,
-        sourceUrl: metadata.sourceUrl,
-        manifestUrl: metadata.manifestUrl,
-        registryUrl: metadata.registryUrl,
-        checksum: metadata.checksum,
-        installedVersion: metadata.installedVersion,
-        enabled: metadata.enabled,
-        updatedAt: metadata.updatedAt ?? now,
-        state: metadata.state,
-        health: metadata.health,
-        warningsJson: [...metadata.warnings],
-      },
-    })
-    .run();
-}
-
 function upsertReaderSettingsSync(
   tx: AppDrizzleDb,
-  settings: BackupDocumentV1['readerSettings'],
+  settings: BackupDocumentV5['readerSettings'],
 ): void {
   const parsed = validateReaderSettings(settings);
   if (!parsed.ok) {
@@ -400,7 +351,7 @@ function upsertReaderSettingsSync(
 
 function upsertThemeSettingsSync(
   tx: AppDrizzleDb,
-  settings: BackupDocumentV1['themeSettings'],
+  settings: BackupDocumentV5['themeSettings'],
 ): void {
   const now = new Date().toISOString();
   tx.insert(themePreferences)
@@ -419,20 +370,63 @@ function upsertThemeSettingsSync(
 
 /**
  * App settings are absent from v1 and v2 backups: those leave local preferences
- * untouched instead of resetting them to defaults.
+ * untouched instead of resetting them to defaults. For newer files only the
+ * whitelisted shareable fields are restored; local device-only fields (DNS,
+ * cache budget, low-memory mode) stay on this machine.
  */
-function upsertAppSettingsSync(tx: AppDrizzleDb, settings: AppSettings): void {
-  const parsed = validateAppSettings(settings);
+function mergeAppSettingsSync(
+  tx: AppDrizzleDb,
+  incoming: NonNullable<BackupDocumentV5['appSettings']>,
+): void {
+  const row = tx
+    .select({ valueJson: appSettings.valueJson })
+    .from(appSettings)
+    .where(eq(appSettings.key, APP_SETTINGS_STORAGE_KEY))
+    .get();
+  const local = row !== undefined ? validateAppSettings(row.valueJson) : undefined;
+  const base = local?.ok ? local.value : getDefaultAppSettings();
+  const parsed = validateAppSettings({ ...base, ...incoming });
   if (!parsed.ok) {
     throw new Error(parsed.error.message);
   }
 
   const now = new Date().toISOString();
+  const stored = storedAppSettingsValue(parsed.value);
   tx.insert(appSettings)
-    .values({ key: APP_SETTINGS_STORAGE_KEY, valueJson: parsed.value, updatedAt: now })
+    .values({ key: APP_SETTINGS_STORAGE_KEY, valueJson: stored, updatedAt: now })
     .onConflictDoUpdate({
       target: appSettings.key,
-      set: { valueJson: parsed.value, updatedAt: now },
+      set: { valueJson: stored, updatedAt: now },
+    })
+    .run();
+}
+
+/**
+ * Restores only the host-allowlisted provider field: the typed content
+ * selection override. Other local provider settings (filters, rate limits,
+ * credentials, health) are never read from the backup and stay local.
+ */
+function mergeProviderSelectionSync(tx: AppDrizzleDb, snapshot: BackupProviderSnapshot): void {
+  const existing = tx
+    .select()
+    .from(providerSettings)
+    .where(eq(providerSettings.providerId, snapshot.providerId))
+    .get();
+  const next = {
+    ...(existing?.settingsJson ?? {}),
+    contentSelection: snapshot.contentSelection,
+  };
+  const now = new Date().toISOString();
+  tx.insert(providerSettings)
+    .values({
+      providerId: snapshot.providerId,
+      label: existing?.label ?? null,
+      settingsJson: next,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: providerSettings.providerId,
+      set: { settingsJson: next, updatedAt: now },
     })
     .run();
 }
@@ -446,12 +440,13 @@ function upsertAppSettingsSync(tx: AppDrizzleDb, settings: AppSettings): void {
  * of being cleared. Category links in older documents resolve against the local
  * categories and unknown ids are skipped (the preview reports them). A library
  * resume pointer whose chapter the restore does not keep is cleared so the next
- * v4 export stays valid.
+ * export stays valid. Safe `sourceReferences` are preview annotations only: they
+ * are never persisted and never create installed-extension rows or bindings.
  */
 export async function applyBackupRestore(
   db: AppDrizzleDb,
   input: unknown,
-): Promise<AppResult<BackupDocumentV1>> {
+): Promise<AppResult<BackupDocumentV5>> {
   const validation = validateBackupDocument(input);
   if (!validation.ok) {
     return err(createAppError({ code: 'backup.invalid', message: validation.error.message }));
@@ -525,8 +520,6 @@ export async function applyBackupRestore(
       tx.delete(chapters).run();
       tx.delete(libraryEntries).run();
       tx.delete(mangaIdentities).run();
-      tx.delete(installedExtensions).run();
-      tx.delete(providerSettings).run();
       tx.delete(themes).run();
       if (doc.categories !== undefined) {
         tx.delete(categories).run();
@@ -609,27 +602,8 @@ export async function applyBackupRestore(
         }
       }
 
-      for (const extension of doc.installedExtensions) {
-        upsertInstalledExtensionSync(tx, extension);
-      }
       for (const snapshot of doc.providerSettings.providerSnapshots) {
-        const now = new Date().toISOString();
-        tx.insert(providerSettings)
-          .values({
-            providerId: snapshot.providerId,
-            label: snapshot.label,
-            settingsJson: snapshot.settings,
-            updatedAt: now,
-          })
-          .onConflictDoUpdate({
-            target: providerSettings.providerId,
-            set: {
-              label: snapshot.label,
-              settingsJson: snapshot.settings,
-              updatedAt: now,
-            },
-          })
-          .run();
+        mergeProviderSelectionSync(tx, snapshot);
       }
 
       for (const definition of doc.themes) {
@@ -648,7 +622,7 @@ export async function applyBackupRestore(
       upsertReaderSettingsSync(tx, doc.readerSettings);
       upsertThemeSettingsSync(tx, doc.themeSettings);
       if (doc.appSettings !== undefined) {
-        upsertAppSettingsSync(tx, doc.appSettings);
+        mergeAppSettingsSync(tx, doc.appSettings);
       }
     });
   } catch (error) {
