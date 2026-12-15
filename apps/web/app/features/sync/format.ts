@@ -37,5 +37,6 @@ export function uploadRows(counts: SyncLocalCounts): readonly UploadRow[] {
     { label: 'Theme settings', count: counts.themePreferences },
     { label: 'Custom themes', count: counts.themes },
     { label: 'App settings', count: counts.appSettings },
+    { label: 'Provider settings', count: counts.providerSettings },
   ];
 }

@@ -31,6 +31,7 @@ const PENDING: PendingSignIn = {
     themePreferences: 1,
     themes: 0,
     appSettings: 2,
+    providerSettings: 1,
   },
 };
 

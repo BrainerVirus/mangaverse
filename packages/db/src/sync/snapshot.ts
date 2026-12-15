@@ -4,10 +4,15 @@ import {
   appSettingSyncPolicy,
   categoryMembershipKey,
   chapterReadStateKey,
+  checkPulledAppSettingField,
+  checkPulledProviderSettingField,
   identityKey,
+  legacyContentSelection,
   libraryEntryKey,
   preferenceKey,
   providerMappingKey,
+  providerSettingSyncPolicy,
+  storedProviderContentSelection,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import {
@@ -19,13 +24,18 @@ import {
   libraryEntries,
   mangaIdentities,
   mangaProviderMappings,
+  providerSettings,
   readerPreferences,
   themePreferences,
   themes,
 } from '../schema.js';
 import { withTransaction } from '../transactions.js';
 import type { SyncSession } from './types.js';
-import { enqueueAppSettingField, enqueueRecordUpsert } from './local-state.js';
+import {
+  enqueueAppSettingField,
+  enqueueProviderSettingField,
+  enqueueRecordUpsert,
+} from './local-state.js';
 import {
   categoryPayload,
   chapterReadStatePayload,
@@ -55,6 +65,7 @@ export interface SyncLocalCounts {
   readonly themePreferences: number;
   readonly themes: number;
   readonly appSettings: number;
+  readonly providerSettings: number;
 }
 
 export function totalLocalCounts(counts: SyncLocalCounts): number {
@@ -68,7 +79,8 @@ export function totalLocalCounts(counts: SyncLocalCounts): number {
     counts.readerPreferences +
     counts.themePreferences +
     counts.themes +
-    counts.appSettings
+    counts.appSettings +
+    counts.providerSettings
   );
 }
 
@@ -78,6 +90,10 @@ export function totalLocalCounts(counts: SyncLocalCounts): number {
  * expanded into its fields so the first upload sends the same fields a live edit
  * would enqueue, and a device-only key inside the blob still stays home.
  */
+function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function shareableAppSettingRows(db: AppDrizzleDb): { key: string; value: unknown }[] {
   const out: { key: string; value: unknown }[] = [];
   for (const row of db
@@ -85,13 +101,67 @@ function shareableAppSettingRows(db: AppDrizzleDb): { key: string; value: unknow
     .from(appSettings)
     .all()) {
     if (row.key === APP_SETTINGS_STORAGE_KEY) {
-      if (typeof row.value !== 'object' || row.value === null || Array.isArray(row.value)) continue;
-      for (const [key, value] of Object.entries(row.value)) {
-        if (appSettingSyncPolicy(key) === 'share') out.push({ key, value });
+      if (!isPlainRecord(row.value)) continue;
+      const fields: Record<string, unknown> = { ...row.value };
+      // A pre-S8 global blob carried only the legacy array. Adapt it to the atomic
+      // selection so the first upload carries the current choice instead of waiting
+      // for the next save to rewrite the row.
+      if (
+        !Object.hasOwn(fields, 'contentLanguages') &&
+        Object.hasOwn(fields, 'preferredLanguages')
+      ) {
+        const legacy = legacyContentSelection(fields['preferredLanguages']);
+        if (legacy !== undefined) fields['contentLanguages'] = legacy;
+      }
+      for (const [key, value] of Object.entries(fields)) {
+        if (appSettingSyncPolicy(key) !== 'share') continue;
+        const checked = checkPulledAppSettingField(key, value);
+        if (checked.ok && checked.value !== null) out.push({ key, value: checked.value });
       }
       continue;
     }
-    if (appSettingSyncPolicy(row.key) === 'share') out.push({ key: row.key, value: row.value });
+    if (appSettingSyncPolicy(row.key) !== 'share') continue;
+    const checked = checkPulledAppSettingField(row.key, row.value);
+    if (checked.ok && checked.value !== null) out.push({ key: row.key, value: checked.value });
+  }
+  return out;
+}
+
+/**
+ * Every shareable provider setting field, expanded from each provider's whole
+ * settings record the same way a live edit would enqueue it. Only host-owned keys
+ * chosen by `providerSettingSyncPolicy` leave; a manifest cannot widen this.
+ * The atomic `contentSelection` is read through the shared legacy adapter, so an
+ * upgraded profile whose row still holds only `preferredLanguages` seeds its
+ * current selection as `contentSelection` on the first upload.
+ */
+function shareableProviderSettingRows(
+  db: AppDrizzleDb,
+): { providerId: string; key: string; value: unknown }[] {
+  const out: { providerId: string; key: string; value: unknown }[] = [];
+  for (const row of db.select().from(providerSettings).all()) {
+    const settings = row.settingsJson;
+    if (!isPlainRecord(settings)) continue;
+    const selection = storedProviderContentSelection(settings);
+    if (selection !== undefined) {
+      const checked = checkPulledProviderSettingField(
+        row.providerId,
+        'contentSelection',
+        selection,
+      );
+      if (checked.ok && checked.value !== null) {
+        out.push({ providerId: row.providerId, key: 'contentSelection', value: checked.value });
+      }
+    }
+    for (const [key, value] of Object.entries(settings)) {
+      if (key === 'contentSelection') continue;
+      if (providerSettingSyncPolicy(row.providerId, key) !== 'share') continue;
+      if (value === null) continue;
+      const checked = checkPulledProviderSettingField(row.providerId, key, value);
+      if (checked.ok && checked.value !== null) {
+        out.push({ providerId: row.providerId, key, value: checked.value });
+      }
+    }
   }
   return out;
 }
@@ -115,6 +185,7 @@ export function summarizeLocalSyncData(db: AppDrizzleDb): SyncLocalCounts {
     themePreferences: db.select({ id: themePreferences.id }).from(themePreferences).all().length,
     themes: db.select({ id: themes.id }).from(themes).all().length,
     appSettings: shareableAppSettingRows(db).length,
+    providerSettings: shareableProviderSettingRows(db).length,
   };
 }
 
@@ -140,6 +211,7 @@ export function enqueueLocalSnapshot(
       themePreferences: 0,
       themes: 0,
       appSettings: 0,
+      providerSettings: 0,
     };
   }
 
@@ -239,6 +311,9 @@ export function enqueueLocalSnapshot(
     }
     for (const row of shareableAppSettingRows(tx)) {
       enqueueAppSettingField(tx, row.key, row.value, now);
+    }
+    for (const row of shareableProviderSettingRows(tx)) {
+      enqueueProviderSettingField(tx, row.providerId, row.key, row.value, now);
     }
   });
 

@@ -58,6 +58,7 @@ describe('uploadRows', () => {
         themePreferences: 8,
         themes: 9,
         appSettings: 10,
+        providerSettings: 11,
       }),
     ).toEqual([
       { label: 'Titles', count: 1 },
@@ -70,6 +71,7 @@ describe('uploadRows', () => {
       { label: 'Theme settings', count: 8 },
       { label: 'Custom themes', count: 9 },
       { label: 'App settings', count: 10 },
+      { label: 'Provider settings', count: 11 },
     ]);
   });
 
@@ -85,9 +87,10 @@ describe('uploadRows', () => {
       themePreferences: 0,
       themes: 0,
       appSettings: 0,
+      providerSettings: 0,
     });
 
-    expect(rows).toHaveLength(10);
+    expect(rows).toHaveLength(11);
     expect(rows.every((row) => row.count === 0)).toBe(true);
   });
 });
