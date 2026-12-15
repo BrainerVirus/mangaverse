@@ -136,7 +136,7 @@ test("disabledOperations disables only that operation, explicitly or by URL matc
 });
 
 test("KV disabled-providers matches provider, @version and #digest with zero fetch", async () => {
-  for (const token of ["mangadex", "mangadex@0.1.1", `mangadex#${MANGADEX_DIGEST}`]) {
+  for (const token of ["mangadex", "mangadex@0.1.3", `mangadex#${MANGADEX_DIGEST}`]) {
     const harness = await createHarness({
       kv: kvStub({ "disabled-providers": JSON.stringify([token]) }),
       handler: jsonResponse,
@@ -153,7 +153,7 @@ test("KV disabled-providers matches provider, @version and #digest with zero fet
 test("KV disabled-routes kills one route (provider:op, @version and #digest forms) only", async () => {
   for (const token of [
     "mangadex:search",
-    "mangadex@0.1.1:search",
+    "mangadex@0.1.3:search",
     `mangadex#${MANGADEX_DIGEST}:search`,
   ]) {
     const harness = await createHarness({
@@ -241,7 +241,7 @@ test("the fixed registry route serves only reviewed entries and never proxies UR
   assert.equal(body.policyVersion, 1);
   assert.equal(body.minimumClientVersion, 2);
   assert.equal(body.entry.providerId, "mangadex");
-  assert.equal(body.entry.version, "0.1.1");
+  assert.equal(body.entry.version, "0.1.3");
   assert.equal(body.entry.digest, MANGADEX_DIGEST);
   assert.equal(body.entry.enabled, true);
   assert.deepEqual(body.entry.operations, ["search", "detail", "chapters", "pages"]);

@@ -356,18 +356,28 @@ Validation errors carry `details.path` (for example
 
 ## Examples and fixtures
 
-- `examples/mangadex.recipe.json` — official MangaDex API (JSON, offset
-  pagination, at-home pages with a template).
-- `examples/comick.recipe.json` — public Comick API (JSON, cover images on
-  `meo.comick.pictures`).
+- `examples/mangadex.recipe.json` — official MangaDex API, migrated to v2 (S15):
+  explicit GET request grants on every operation, search declares
+  `repeated` on `availableTranslatedLanguage[]`, chapters declares
+  `full-feed` + `localFilter: chapter-language` (omitting the language query),
+  detail and pages declare `none`. The frozen v1 document it replaced is
+  `fixtures/mangadex/v1.recipe.json`; its v1 golden digest (`07b7a9fd…6267be`)
+  stays pinned, while the migrated example pins `ff77a419…22020e`. Parity is
+  tested operation by operation against the v1 golden outputs.
+- `examples/comick.recipe.json`, `examples/mangaupdates.recipe.json` and
+  `examples/html-fixture.recipe.json` stay v1 on purpose: they need no v2-only
+  language or paged-feed feature, and v1 is the parity baseline for the v2
+  clone test (`v2-parity.test.ts`), the HTML-transform proof and the
+  search/detail-only MangaUpdates contract. Their v1 digests are unchanged.
 - `examples/mangaupdates.recipe.json` — live MangaUpdates HTML (series index and
   series page; covers on `cdn.mangaupdates.com`). Search and detail only: the
   fixture proves no chapters/pages.
 - `examples/html-fixture.recipe.json` — synthetic catalog proving CSS selection
   and all HTML transforms.
-- `fixtures/` — recorded MangaDex responses, recorded Comick-shaped responses,
-  the synthetic HTML document, and two MangaUpdates pages recorded on
-  2026-12-08 (`https://www.mangaupdates.com/series`, HTTP 200, first four cards;
+- `fixtures/` — recorded MangaDex responses (plus the legacy v1 MangaDex
+  recipe), recorded Comick-shaped responses, the synthetic HTML document, and
+  two MangaUpdates pages recorded on 2026-12-08
+  (`https://www.mangaupdates.com/series`, HTTP 200, first four cards;
   `https://www.mangaupdates.com/series/uikn3xv/villain-to-kill`, HTTP 200,
   mapped fields). Tests use the injected stub, never the network.
 
@@ -376,13 +386,20 @@ Validation errors carry `details.path` (for example
 - Install/review UI, signature/checksum, user confirmation and domain-change
   review are #218.
 - The v2 slice lands the discriminated format, per-operation request grants,
-  language modes, paged chapter feeds and safe budgets. Grammar extensions from
-  the proposal that are not here yet: `firstWhere`/`sortBy` relationship
-  selection, named path/split/base64 transforms, the extended CSS subset
-  (`:not`, `:nth-child`, sibling, `:contains`, `:has`), declared browse
-  latest/popular sections, multi-step request plans and POST/state/header
-  transport (S14b). `ProviderDetails` original/available/translated language
-  typing and metadata/cover relationship ordering are also follow-ups.
+  language modes, paged chapter feeds and safe budgets. **Deferred grammar stage
+  boundary (proposal §A.5 T2, S9 follow-up; not assigned to S15):**
+  `firstWhere`/`sortBy` relationship selection, named path/split/base64
+  transforms, the extended CSS subset (`:not`, `:nth-child`, sibling,
+  `:contains`, `:has`), declared browse latest/popular sections and multi-step
+  request plans are not implemented and have no silent stubs. The strict schema
+  rejects those constructs typed as `extensions.recipe.invalid` (unknown keys,
+  unknown transforms, unsupported selectors), so a recipe using one fails
+  validation before any request. They enter only with a replay fixture, a
+  complexity proof and a real consumer, with the external contract frozen at
+  S17/P8; POST/state/header transport is S14b. `ProviderDetails`
+  original/available/translated language typing and metadata/cover relationship
+  ordering are also follow-ups, and bundled-MangaDex retirement stays blocked
+  until the relationship/browse parity work lands.
 - Expiring page-locator refresh (MangaDex at-home hosts) belongs to the
   transport/image stage (S14b/S15): the engine returns stable release/page
   identity and a volatile URL, never a persisted signed locator.

@@ -15,7 +15,7 @@ export const KID = "test-key";
 export const USER_ID = "11111111-1111-4111-8111-111111111111";
 export const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
 export const POLICY_PROVIDER = "mangadex";
-export const POLICY_VERSION = "0.1.1";
+export const POLICY_VERSION = "0.1.3";
 
 function base64Url(bytes) {
   return Buffer.from(bytes).toString("base64url");

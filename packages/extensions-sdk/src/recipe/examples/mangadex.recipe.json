@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "mangadex-recipe",
   "name": "MangaDex (recipe)",
   "version": "1.0.0",
@@ -25,6 +25,7 @@
           "offset": { "type": "integer", "min": 0, "max": 1000000, "default": 0 }
         }
       },
+      "language": { "mode": "repeated", "queryParam": "availableTranslatedLanguage[]" },
       "items": "json.data[]",
       "map": {
         "mangaId": "id",
@@ -47,6 +48,7 @@
           "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 }
         }
       },
+      "language": { "mode": "none" },
       "items": "json.data",
       "map": {
         "mangaId": "id",
@@ -60,7 +62,7 @@
       "response": "json",
       "request": {
         "method": "GET",
-        "url": "https://api.mangadex.org/manga/{mangaId}/feed?limit={limit}&offset={offset}&order[chapter]=asc&translatedLanguage[]=en",
+        "url": "https://api.mangadex.org/manga/{mangaId}/feed?limit={limit}&offset={offset}&order[chapter]=asc",
         "params": {
           "mangaId": { "type": "string", "minLength": 1, "maxLength": 128 },
           "limit": { "type": "integer", "min": 1, "max": 100, "default": 100 },
@@ -68,6 +70,7 @@
           "offset": { "type": "integer", "min": 0, "max": 1000000, "default": 0 }
         }
       },
+      "language": { "mode": "full-feed", "localFilter": "chapter-language" },
       "items": "json.data[]",
       "map": {
         "chapterId": "id",
@@ -93,6 +96,7 @@
           "chapterId": { "type": "string", "minLength": 1, "maxLength": 128 }
         }
       },
+      "language": { "mode": "none" },
       "items": "json.chapter.dataSaver[]",
       "context": {
         "baseUrl": "json.baseUrl",

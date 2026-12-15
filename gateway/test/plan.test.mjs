@@ -51,7 +51,7 @@ test("the gateway digest matches the S9 golden digest definition", async () => {
   const document = example("mangadex");
   assert.equal(
     await documentDigest(document),
-    "07b7a9fd8053166d4274a0e9e5416c7649105e6121baf09ad85a3e8edb6267be",
+    "ff77a419f2788e2c021eeb07d2a9c57a51ff9545a734b36def31d11e7a22020e",
   );
   const reordered = Object.fromEntries(Object.entries(document).reverse());
   assert.equal(canonicalDocumentText(reordered), canonicalDocumentText(document));
@@ -65,7 +65,16 @@ test("the committed policy compiles, verifies every digest and keeps MangaDex en
   assert.equal(summary.entries.length, 1);
   const [entry] = summary.entries;
   assert.equal(entry.providerId, "mangadex");
-  assert.equal(entry.version, "0.1.1");
+  assert.equal(entry.version, "0.1.3");
+  const manifestSource = readFileSync(
+    new URL("../../packages/extensions/src/mangadex/manifest.ts", import.meta.url),
+    "utf8",
+  );
+  assert.equal(
+    /version:\s*'([^']+)'/.exec(manifestSource)?.[1],
+    entry.version,
+    "the reviewed gateway entry version matches the bundled manifest version the app sends",
+  );
   assert.equal(entry.enabled, true);
   assert.deepEqual(entry.operations, ["search", "detail", "chapters", "pages"]);
   assert.deepEqual(entry.resources, ["cover", "page"]);
@@ -89,7 +98,7 @@ test("a tampered reviewed document fails digest verification closed", async () =
   const registry = createPolicyRegistry(tampered);
   const evaluation = await registry.evaluate({
     providerId: "mangadex",
-    version: "0.1.1",
+    version: "0.1.3",
     digest: undefined,
     operation: "search",
     intent: intent("https://api.mangadex.org/manga?limit=1"),
@@ -128,7 +137,7 @@ test("a forged digest is refused typed and an unknown provider/version is plan_n
   const registry = createPolicyRegistry(policyArtifact);
   const forged = await registry.evaluate({
     providerId: "mangadex",
-    version: "0.1.1",
+    version: "0.1.3",
     digest: "f".repeat(64),
     operation: "search",
     intent: intent("https://api.mangadex.org/manga?limit=1"),
@@ -161,12 +170,18 @@ test("a forged digest is refused typed and an unknown provider/version is plan_n
   assert.equal(unknownProvider.error, "plan_not_found");
 });
 
-test("the S9 v1 MangaDex recipe compiles with its origin, path, query and literal grant", () => {
+test("the migrated v2 MangaDex recipe compiles with its origin, path, query, language and literal grants", () => {
   const document = compiled(example("mangadex"));
   const search = document.operations.get("search");
   assert.ok(search);
   assert.deepEqual(search.origins, ["https://api.mangadex.org"]);
   assert.deepEqual(search.paths, ["/manga"]);
+  assert.deepEqual(search.language, {
+    mode: "repeated",
+    queryParam: "availableTranslatedLanguage[]",
+    min: 1,
+    max: 16,
+  });
   assert.ok(search.query.get("limit")?.dynamic);
   assert.deepEqual(search.query.get("includes[]")?.literalValues, ["cover_art"]);
   assert.deepEqual(search.query.get("contentRating[]")?.literalValues, ["safe", "suggestive"]);
@@ -175,24 +190,54 @@ test("the S9 v1 MangaDex recipe compiles with its origin, path, query and litera
       document,
       search,
       intent(
-        "https://api.mangadex.org/manga?limit=24&offset=0&title=one&includes[]=cover_art&contentRating[]=safe",
+        "https://api.mangadex.org/manga?limit=24&offset=0&title=one&includes[]=cover_art&contentRating[]=safe&availableTranslatedLanguage[]=en",
       ),
     ).ok,
   );
   const undeclaredQuery = validatePlanIntent(
     document,
     search,
-    intent("https://api.mangadex.org/manga?limit=24&order[chapter]=asc"),
+    intent(
+      "https://api.mangadex.org/manga?limit=24&order[chapter]=asc&availableTranslatedLanguage[]=en",
+    ),
   );
   assert.equal(undeclaredQuery.ok, false);
   assert.equal(undeclaredQuery.constraint, "query");
   const changedLiteral = validatePlanIntent(
     document,
     search,
-    intent("https://api.mangadex.org/manga?contentRating[]=erotica"),
+    intent(
+      "https://api.mangadex.org/manga?contentRating[]=erotica&availableTranslatedLanguage[]=en",
+    ),
   );
   assert.equal(changedLiteral.ok, false);
   assert.equal(changedLiteral.constraint, "query");
+});
+
+test("every migrated v2 MangaDex operation validates inside its compiled gateway plan", () => {
+  const recipe = example("mangadex");
+  const document = compiled(recipe);
+  const cases = [
+    [
+      "search",
+      "https://api.mangadex.org/manga?limit=20&offset=0&title=&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&availableTranslatedLanguage[]=en",
+    ],
+    [
+      "detail",
+      "https://api.mangadex.org/manga/manga-1?includes[]=cover_art&includes[]=author&includes[]=artist",
+    ],
+    [
+      "chapters",
+      "https://api.mangadex.org/manga/manga-1/feed?limit=100&offset=0&order[chapter]=asc",
+    ],
+    ["pages", "https://api.mangadex.org/at-home/server/chapter-1"],
+  ];
+  for (const [operation, url] of cases) {
+    const plan = document.operations.get(operation);
+    assert.ok(plan, operation);
+    assert.equal(validatePlanIntent(document, plan, intent(url)).ok, true, `${operation}: ${url}`);
+  }
+  assert.deepEqual(recipe.capabilities.slice().sort(), Object.keys(recipe.operations).sort());
 });
 
 test("v2 language modes enforce one/repeated counts and full-feed is chapters-only", () => {
@@ -388,6 +433,159 @@ test("redirect edges must match the reviewed graph, path and content type", () =
     "https://uploads.mangadex.org/data/abc/1.jpg?token=1",
   );
   assert.equal(queryRedirect.ok, false);
+});
+
+test("a typed operation selects its reviewed plan directly and never falls back to URL inference", async () => {
+  const sharedPlan = {
+    response: "json",
+    contentTypes: ["application/json"],
+    request: { method: "GET", url: "https://api.example.com/shared/{id}" },
+  };
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "infer",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: {
+        schemaVersion: 2,
+        id: "infer",
+        version: "1.0.0",
+        domains: ["api.example.com"],
+        operations: { search: sharedPlan, detail: sharedPlan },
+      },
+    },
+  ]);
+  const registry = createPolicyRegistry(policy);
+  const search = await registry.evaluate({
+    providerId: "infer",
+    version: "1.0.0",
+    digest: undefined,
+    operation: "search",
+    intent: intent("https://api.example.com/shared/m1"),
+    nowMs: Date.now(),
+  });
+  assert.equal(search.ok, true);
+  assert.equal(search.plan.name, "search");
+  const detail = await registry.evaluate({
+    providerId: "infer",
+    version: "1.0.0",
+    digest: undefined,
+    operation: "detail",
+    intent: intent("https://api.example.com/shared/m1"),
+    nowMs: Date.now(),
+  });
+  assert.equal(detail.ok, true);
+  assert.equal(detail.plan.name, "detail");
+});
+
+test("a typed operation whose URL validates only under another plan is a typed refusal, never widened", async () => {
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "mismatch",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      document: {
+        schemaVersion: 2,
+        id: "mismatch",
+        version: "1.0.0",
+        domains: ["api.example.com"],
+        operations: {
+          search: {
+            response: "json",
+            contentTypes: ["application/json"],
+            request: { method: "GET", url: "https://api.example.com/search" },
+          },
+          detail: {
+            response: "json",
+            contentTypes: ["application/json"],
+            request: { method: "GET", url: "https://api.example.com/manga/{id}" },
+          },
+        },
+      },
+    },
+  ]);
+  const registry = createPolicyRegistry(policy);
+  const typed = await registry.evaluate({
+    providerId: "mismatch",
+    version: "1.0.0",
+    digest: undefined,
+    operation: "search",
+    intent: intent("https://api.example.com/manga/m1"),
+    nowMs: Date.now(),
+  });
+  assert.equal(typed.ok, false);
+  assert.equal(typed.error, "plan_denied");
+  assert.equal(typed.constraint, "path");
+  // The same target validates only through untyped legacy inference, which
+  // typed callers must never reach.
+  const inferred = await registry.evaluate({
+    providerId: "mismatch",
+    version: "1.0.0",
+    digest: undefined,
+    operation: undefined,
+    intent: intent("https://api.example.com/manga/m1"),
+    nowMs: Date.now(),
+  });
+  assert.equal(inferred.ok, true);
+  assert.equal(inferred.plan.name, "detail");
+});
+
+test("untyped legacy inference is deterministic first-validate in declared order and fails closed on no match", async () => {
+  async function registryWithOrder(order) {
+    const plan = {
+      response: "json",
+      contentTypes: ["application/json"],
+      request: { method: "GET", url: "https://api.example.com/shared/{id}" },
+    };
+    const operations = {};
+    for (const name of order) operations[name] = plan;
+    const policy = await createPolicyArtifact([
+      {
+        providerId: "legacy-infer",
+        version: "1.0.0",
+        revision: 1,
+        enabled: true,
+        document: {
+          schemaVersion: 2,
+          id: "legacy-infer",
+          version: "1.0.0",
+          domains: ["api.example.com"],
+          operations,
+        },
+      },
+    ]);
+    return createPolicyRegistry(policy);
+  }
+  for (const [order, expected] of [
+    [["search", "detail"], "search"],
+    [["detail", "search"], "detail"],
+  ]) {
+    const registry = await registryWithOrder(order);
+    const result = await registry.evaluate({
+      providerId: "legacy-infer",
+      version: "1.0.0",
+      digest: undefined,
+      operation: undefined,
+      intent: intent("https://api.example.com/shared/m1"),
+      nowMs: Date.now(),
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.plan.name, expected);
+  }
+  const registry = await registryWithOrder(["search"]);
+  const noMatch = await registry.evaluate({
+    providerId: "legacy-infer",
+    version: "1.0.0",
+    digest: undefined,
+    operation: undefined,
+    intent: intent("https://api.example.com/elsewhere/m1"),
+    nowMs: Date.now(),
+  });
+  assert.equal(noMatch.ok, false);
+  assert.equal(noMatch.error, "plan_denied");
+  assert.equal(noMatch.constraint, "path");
 });
 
 test("compile rejects unsafe templates, ports, fragments and unknown operations", () => {

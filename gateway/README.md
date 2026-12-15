@@ -40,6 +40,14 @@ claim headers) only for plan validation; the Worker never forwards extension
 headers upstream. Gateway-owned headers stay fixed (`User-Agent`, `Accept`,
 `Accept-Encoding`).
 
+**Typed operations.** Callers that know the reviewed operation send
+`operation=<search|detail|chapters|pages>`; the gateway selects that compiled
+plan directly. A typed operation whose URL validates only under a different
+plan is refused (`plan_denied`, zero upstream traffic) and never widened by
+inference. Untyped legacy requests still use the deterministic first-validate
+fallback over the provider's declared plans in order, fail closed when no plan
+matches, and report a matching disabled plan as `route_disabled`.
+
 `/fetch` responses pass the upstream status (2xx–4xx) and the safe headers
 (`content-type`, `content-length`, `cache-control`, `etag`, `last-modified`).
 Errors are JSON `{ error, ... }`:
@@ -172,7 +180,7 @@ with known propagation, never a strict atomic counter:
 | `disabled-gateway`   | `1`/`true` (anything except empty/`0`/`false`/`off`/`no`)                                       | `503 gateway_disabled`, zero outbound      |
 | `disabled-hosts`     | JSON array or newline list of hosts/wildcards, e.g. `["api.mangadex.org","*.mangadex.network"]` | `404 not_available`, no outbound request   |
 | `disabled-providers` | provider ids, `providerId@version` or `providerId#digest`                                       | `404 not_available` with `scope: provider` |
-| `disabled-routes`    | the same tokens plus `:operation` (e.g. `mangadex:pages`, `mangadex@0.1.1:search`)              | `404 not_available` with `scope: route`    |
+| `disabled-routes`    | the same tokens plus `:operation` (e.g. `mangadex:pages`, `mangadex@0.1.3:search`)              | `404 not_available` with `scope: route`    |
 | `disabled-users`     | Supabase user ids (`sub`)                                                                       | `404 not_available` for that account       |
 | `disabled-sessions`  | `sub:session_id` pairs (S5 emergency per-session kill)                                          | `404 not_available` for that session only  |
 

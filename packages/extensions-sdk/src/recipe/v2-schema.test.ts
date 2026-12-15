@@ -44,7 +44,7 @@ function expectInvalid(recipe: unknown, path: string): string {
 }
 
 describe('recipe v2 schema', () => {
-  it('accepts a v2 document and keeps every v1 example valid', () => {
+  it('accepts a v2 document and every example document (v1 or migrated v2)', () => {
     expect(validateRecipeDocument(v2Recipe()).ok).toBe(true);
     for (const name of ['mangadex', 'comick', 'html-fixture', 'mangaupdates']) {
       const result = validateRecipeDocument(loadJson(`../examples/${name}.recipe.json`));
