@@ -8,12 +8,14 @@ import type {
   ExtensionInstallSession,
   ExtensionInstallSource,
 } from './install-types.js';
+import type { PublisherKeyTrustInfo } from './registry-signatures.js';
 
 export interface BuildInstallPreviewVerification {
   readonly registryId: string;
   readonly publisherId: string;
   readonly keyId: string;
   readonly revision: number;
+  readonly keyTrust?: PublisherKeyTrustInfo;
 }
 
 export function createExtensionInstallSession(): ExtensionInstallSession {
@@ -178,6 +180,9 @@ export function buildInstallPreview(
           signaturePublisher: verification.publisherId,
           signatureKeyId: verification.keyId,
           signatureRevision: verification.revision,
+          ...(verification.keyTrust !== undefined
+            ? { signatureKeyTrust: verification.keyTrust }
+            : {}),
         }
       : {}),
     warnings,

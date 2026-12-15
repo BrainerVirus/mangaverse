@@ -4,6 +4,8 @@ import {
   extensionsQueryKeys,
   prepareRecipeInstall,
   prepareRecipeInstallFromUrl,
+  trustCustomPublisherKey,
+  type PublisherKeyTrustInfo,
   type RecipeInstallReview,
 } from '@app/extensions';
 import { useMutation, type QueryClient } from '@tanstack/react-query';
@@ -20,9 +22,12 @@ export interface RecipeInstallController {
   readonly ready: boolean;
   readonly isLoading: boolean;
   readonly error: string | null;
+  /** Updated key trust after an explicit out-of-band verification action. */
+  readonly trustedKey: PublisherKeyTrustInfo | null;
   readonly prepareText: (text: string) => void;
   readonly prepareUrl: (url: string) => void;
   readonly prepareFile: (file: File) => void;
+  readonly trustKey: (key: PublisherKeyTrustInfo) => void;
   readonly confirm: () => void;
   readonly reset: () => void;
 }
@@ -63,6 +68,23 @@ export function useRecipeInstall(
     },
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- ruling: web-mutation-no-cache-write: explicit key trust writes the device-local trust state; the extensions queries are invalidated below when it succeeds.
+  const trust = useMutation({
+    mutationFn: async (key: PublisherKeyTrustInfo): Promise<PublisherKeyTrustInfo> => {
+      if (db === null) {
+        throw new Error('Database is not ready.');
+      }
+      const result = await trustCustomPublisherKey(db, { key });
+      if (!result.ok) throw result.error;
+      await flushLocalDb();
+      return result.value;
+    },
+    onSuccess: () => {
+      if (db !== null) void syncProviderNetworkAllowlistReported(db);
+      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
+    },
+  });
+
   const confirm = useMutation({
     mutationFn: async (review: RecipeInstallReview): Promise<void> => {
       if (db === null) {
@@ -88,16 +110,29 @@ export function useRecipeInstall(
       ? actionFailureMessage(prepare.error, 'Could not review the recipe.')
       : confirm.error !== null
         ? actionFailureMessage(confirm.error, 'Could not install the recipe.')
-        : null;
+        : trust.error !== null
+          ? actionFailureMessage(trust.error, 'Could not verify the publisher key.')
+          : null;
 
   return {
     review: prepare.data ?? null,
     ready: db !== null,
-    isLoading: prepare.isPending || confirm.isPending,
+    isLoading: prepare.isPending || confirm.isPending || trust.isPending,
     error,
-    prepareText: (text) => prepare.mutate({ kind: 'text', text }),
-    prepareUrl: (url) => prepare.mutate({ kind: 'url', url }),
-    prepareFile: (file) => prepare.mutate({ kind: 'file', file }),
+    trustedKey: trust.data ?? null,
+    prepareText: (text) => {
+      trust.reset();
+      prepare.mutate({ kind: 'text', text });
+    },
+    prepareUrl: (url) => {
+      trust.reset();
+      prepare.mutate({ kind: 'url', url });
+    },
+    prepareFile: (file) => {
+      trust.reset();
+      prepare.mutate({ kind: 'file', file });
+    },
+    trustKey: (key) => trust.mutate(key),
     confirm: () => {
       if (prepare.data !== undefined) {
         confirm.mutate(prepare.data);
@@ -106,6 +141,7 @@ export function useRecipeInstall(
     reset: () => {
       prepare.reset();
       confirm.reset();
+      trust.reset();
     },
   };
 }

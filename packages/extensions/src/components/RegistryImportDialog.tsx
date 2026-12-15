@@ -16,11 +16,16 @@ import {
   ListRow,
   Textarea,
 } from '@app/design-system';
-import type { ExtensionImportPreview, ExtensionListImportPreparation } from '../core/index.js';
+import type {
+  ExtensionImportPreview,
+  ExtensionListImportPreparation,
+  PublisherKeyTrustInfo,
+} from '../core/index.js';
 import type { ExtensionInstallWarning } from '@app/shared';
 import { useState } from 'react';
 
 import { InstallPreviewPanel } from './InstallProviderDialog.js';
+import { KeyTrustPrompt } from './KeyTrustPrompt.js';
 
 export interface RegistryImportDialogProps {
   open: boolean;
@@ -33,6 +38,8 @@ export interface RegistryImportDialogProps {
   preparation: ExtensionListImportPreparation | null;
   isLoading: boolean;
   errorMessage: string | null;
+  /** Explicit out-of-band key verification, separate from registry import confirmation. */
+  onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
   onPreviewText: () => void;
   onPreviewUrl: () => void;
   onConfirm: () => void;
@@ -55,8 +62,29 @@ function WarningList({ warnings }: { warnings: readonly ExtensionInstallWarning[
   );
 }
 
-function RegistryPreview({ preview }: { preview: ExtensionImportPreview }) {
+function uniqueKeyTrusts(
+  entries: ExtensionImportPreview['entries'],
+): readonly PublisherKeyTrustInfo[] {
+  const byKey = new Map<string, PublisherKeyTrustInfo>();
+  for (const entry of entries) {
+    const trust = entry.verification?.keyTrust;
+    if (trust === undefined) continue;
+    byKey.set(`${trust.publisherId}/${trust.keyId}/${trust.fingerprint}`, trust);
+  }
+  return [...byKey.values()];
+}
+
+function RegistryPreview({
+  preview,
+  onTrustKey,
+  isLoading,
+}: {
+  preview: ExtensionImportPreview;
+  onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+  isLoading: boolean;
+}) {
   const registry = preview.registries[0];
+  const keyTrusts = uniqueKeyTrusts(preview.entries);
   return (
     <ListRow
       tone="outline"
@@ -80,9 +108,23 @@ function RegistryPreview({ preview }: { preview: ExtensionImportPreview }) {
               <span className="font-medium">{entry.name}</span>
               <span className="break-all text-muted-foreground">{entry.manifestUrl}</span>
               {entry.verification !== undefined ? (
-                <Badge variant="secondary" data-testid="registry-entry-verified">
+                <Badge
+                  variant={
+                    entry.verification.keyTrust?.status === 'trusted-custom' ||
+                    entry.verification.keyTrust?.status === 'official' ||
+                    entry.verification.keyTrust === undefined
+                      ? 'secondary'
+                      : 'outline'
+                  }
+                  data-testid="registry-entry-verified"
+                >
                   Signed · {entry.verification.publisherId} · key {entry.verification.keyId} · rev{' '}
                   {entry.verification.revision}
+                  {entry.verification.keyTrust !== undefined &&
+                  entry.verification.keyTrust.status !== 'official' &&
+                  entry.verification.keyTrust.status !== 'trusted-custom'
+                    ? ' · key unverified'
+                    : ''}
                 </Badge>
               ) : entry.descriptor !== undefined ? (
                 <Badge variant="outline" data-testid="registry-entry-unverified">
@@ -97,6 +139,14 @@ function RegistryPreview({ preview }: { preview: ExtensionImportPreview }) {
           ))}
         </ul>
       ) : null}
+      {keyTrusts.map((trust) => (
+        <KeyTrustPrompt
+          key={`${trust.publisherId}/${trust.keyId}/${trust.fingerprint}`}
+          trust={trust}
+          {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+          isBusy={isLoading}
+        />
+      ))}
       <WarningList warnings={preview.warnings} />
       <div className="flex flex-wrap gap-2">
         <Badge variant="secondary">Registry only</Badge>
@@ -234,6 +284,7 @@ export function RegistryImportDialog({
   preparation,
   isLoading,
   errorMessage,
+  onTrustKey,
   onPreviewText,
   onPreviewUrl,
   onConfirm,
@@ -321,7 +372,13 @@ export function RegistryImportDialog({
               </div>
             </div>
 
-            {preview?.kind === 'registry' ? <RegistryPreview preview={preview} /> : null}
+            {preview?.kind === 'registry' ? (
+              <RegistryPreview
+                preview={preview}
+                {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+                isLoading={isLoading}
+              />
+            ) : null}
             {preview?.kind === 'extension-list' ? (
               <ExtensionListPreview preview={preview} preparation={preparation} />
             ) : null}

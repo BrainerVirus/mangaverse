@@ -26,10 +26,13 @@ import {
 import {
   looksLikeSignedDescriptorDocument,
   parseSignedRecipeDescriptor,
+  publisherKeyRecordSchema,
   verifyDescriptorAgainstRecipe,
   verifySignedRecipeDescriptor,
   type CatalogTrustRoot,
   type CatalogTrustState,
+  type PublisherKeyRecord,
+  type PublisherKeyTrustInfo,
   type SignedRecipeDescriptor,
 } from './registry-signatures.js';
 
@@ -40,6 +43,8 @@ export type RecipeInstallAuthenticity =
       readonly publisherId: string;
       readonly keyId: string;
       readonly revision: number;
+      /** Publisher key fingerprint and trust state (official, trusted custom, pinned or first-use). */
+      readonly keyTrust: PublisherKeyTrustInfo;
     }
   | { readonly status: 'unverified'; readonly reason: 'unsigned-manual' };
 
@@ -107,22 +112,57 @@ function unsignedAuthenticity(): RecipeInstallAuthenticity {
   return { status: 'unverified', reason: 'unsigned-manual' };
 }
 
-function verifiedAuthenticity(descriptor: SignedRecipeDescriptor): RecipeInstallAuthenticity {
+function verifiedAuthenticity(
+  descriptor: SignedRecipeDescriptor,
+  keyTrust: PublisherKeyTrustInfo,
+): RecipeInstallAuthenticity {
   return {
     status: 'verified',
     registryId: descriptor.registryId,
     publisherId: descriptor.publisherId,
     keyId: descriptor.keyId,
     revision: descriptor.revision,
+    keyTrust,
   };
 }
 
-function verificationOptions(deps: RecipeInstallDependencies, trustState?: CatalogTrustState) {
+function parseEnvelopePublisherKeys(raw: unknown): AppResult<readonly PublisherKeyRecord[]> {
+  if (raw === undefined) return ok([]);
+  if (!Array.isArray(raw) || raw.length > 64) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.publisher_key_invalid',
+        message: 'Signed install publisher keys must be a bounded array of public key records.',
+      }),
+    );
+  }
+  const keys: PublisherKeyRecord[] = [];
+  for (const item of raw) {
+    const parsed = publisherKeyRecordSchema.safeParse(item);
+    if (!parsed.success) {
+      return err(
+        createAppError({
+          code: 'extensions.catalog.publisher_key_invalid',
+          message: 'Signed install publisher key record is invalid (public keys only).',
+        }),
+      );
+    }
+    keys.push(parsed.data);
+  }
+  return ok(keys);
+}
+
+function verificationOptions(
+  deps: RecipeInstallDependencies,
+  trustState?: CatalogTrustState,
+  presentedKeys?: readonly PublisherKeyRecord[],
+) {
   return {
     trustRoot: deps.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT,
     ...(trustState !== undefined ? { trustState } : {}),
     nowMs: (deps.now ?? Date.now)(),
     ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
+    ...(presentedKeys !== undefined && presentedKeys.length > 0 ? { presentedKeys } : {}),
   };
 }
 
@@ -185,17 +225,19 @@ async function verifySignedRecipe(
   descriptorRaw: unknown,
   recipe: Recipe,
   deps: RecipeInstallDependencies,
+  presentedKeys: readonly PublisherKeyRecord[] = [],
 ): Promise<
   AppResult<{
     readonly descriptor: SignedRecipeDescriptor;
     readonly nextTrustState: CatalogTrustState;
+    readonly keyTrust: PublisherKeyTrustInfo;
   }>
 > {
   const stateResult = await loadCatalogTrustState(deps.db);
   if (!stateResult.ok) return stateResult;
   const verified = await verifySignedRecipeDescriptor(
     descriptorRaw,
-    verificationOptions(deps, stateResult.value),
+    verificationOptions(deps, stateResult.value, presentedKeys),
   );
   if (!verified.ok) return verified;
   const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe);
@@ -205,6 +247,7 @@ async function verifySignedRecipe(
   return ok({
     descriptor: verified.value.descriptor,
     nextTrustState: verified.value.trustState,
+    keyTrust: verified.value.keyTrust,
   });
 }
 
@@ -213,6 +256,7 @@ async function buildReview(
   deps: RecipeInstallDependencies,
   manifestUrl: string | null,
   descriptor: SignedRecipeDescriptor | null,
+  keyTrust?: PublisherKeyTrustInfo,
 ): Promise<AppResult<RecipeInstallReview>> {
   const [checksum, installed] = await Promise.all([
     recipeChecksum(recipe),
@@ -269,7 +313,10 @@ async function buildReview(
     contentFlags: recipe.contentFlags,
     capabilities: recipe.capabilities,
     update: previous === null ? null : buildRecipeUpdateDiff(previous, recipe),
-    authenticity: descriptor === null ? unsignedAuthenticity() : verifiedAuthenticity(descriptor),
+    authenticity:
+      descriptor === null || keyTrust === undefined
+        ? unsignedAuthenticity()
+        : verifiedAuthenticity(descriptor, keyTrust),
   };
   reviews.set(review, { checksum, manifestUrl, previous: installSnapshot(existing), descriptor });
   return ok(review);
@@ -278,11 +325,12 @@ async function buildReview(
 async function finishSignedReview(
   recipe: Recipe,
   descriptor: SignedRecipeDescriptor,
+  keyTrust: PublisherKeyTrustInfo,
   nextTrustState: CatalogTrustState,
   manifestUrl: string | null,
   deps: RecipeInstallDependencies,
 ): Promise<AppResult<RecipeInstallReview>> {
-  const review = await buildReview(recipe, deps, manifestUrl, descriptor);
+  const review = await buildReview(recipe, deps, manifestUrl, descriptor, keyTrust);
   if (!review.ok) return review;
   const saved = await saveCatalogTrustState(deps.db, nextTrustState);
   if (!saved.ok) return saved;
@@ -313,13 +361,21 @@ async function prepareSignedEnvelope(
   }
   const parsedDescriptor = parseSignedRecipeDescriptor(envelope['descriptor']);
   if (!parsedDescriptor.ok) return parsedDescriptor;
+  const publisherKeys = parseEnvelopePublisherKeys(envelope['publisherKeys']);
+  if (!publisherKeys.ok) return publisherKeys;
   const recipe = validateRecipeDocument(envelope['recipe']);
   if (!recipe.ok) return recipe;
-  const verified = await verifySignedRecipe(parsedDescriptor.value, recipe.value, deps);
+  const verified = await verifySignedRecipe(
+    parsedDescriptor.value,
+    recipe.value,
+    deps,
+    publisherKeys.value,
+  );
   if (!verified.ok) return verified;
   return finishSignedReview(
     recipe.value,
     verified.value.descriptor,
+    verified.value.keyTrust,
     verified.value.nextTrustState,
     manifestUrl,
     deps,
@@ -354,6 +410,7 @@ async function prepareSignedDescriptorFromUrl(
   return finishSignedReview(
     recipe.value,
     verified.value.descriptor,
+    verified.value.keyTrust,
     verified.value.trustState,
     descriptorUrl,
     deps,

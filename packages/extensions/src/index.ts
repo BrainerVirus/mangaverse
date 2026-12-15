@@ -118,7 +118,9 @@ export {
   importExtensionRegistry,
   parseExtensionImportDocument,
   parseExtensionRegistryDocument,
+  pinCustomPublisherKey,
   prepareExtensionImport,
+  trustCustomPublisherKey,
   verifyExtensionImportPreview,
 } from './core/index.js';
 export type {
@@ -128,4 +130,5 @@ export type {
   ExtensionListProviderEntry,
   ExtensionRegistryExport,
   ExtensionRegistryImportResult,
+  PublisherKeyTrustInfo,
 } from './core/index.js';

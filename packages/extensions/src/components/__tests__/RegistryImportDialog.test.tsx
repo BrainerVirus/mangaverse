@@ -9,10 +9,48 @@ import type {
   ExtensionInstallPreview,
   ExtensionInstallSession,
   ExtensionListImportPreparation,
+  PublisherKeyTrustInfo,
 } from '../../core/index.js';
 import { toProviderId } from '@app/shared';
 
 import { RegistryImportDialog } from '../RegistryImportDialog.js';
+
+const OFFICIAL_KEY_TRUST: PublisherKeyTrustInfo = {
+  publisherId: 'mangaverse',
+  keyId: 'mangaverse-slice13-reference',
+  algorithm: 'Ed25519',
+  publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+  fingerprint: 'A'.repeat(43),
+  displayFingerprint: 'AAAA AAAA AAAA AAAA AAAA AA',
+  status: 'official',
+  trusted: true,
+  record: {
+    keyId: 'mangaverse-slice13-reference',
+    publisherId: 'mangaverse',
+    algorithm: 'Ed25519',
+    publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+    status: 'active',
+  },
+};
+
+const CUSTOM_FIRST_USE_KEY_TRUST: PublisherKeyTrustInfo = {
+  publisherId: 'custom-publisher',
+  keyId: 'custom-key-1',
+  algorithm: 'Ed25519',
+  publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+  fingerprint: 'dBGrIDHriRriGJrsBWMU8WZCq_r46XoR5wWRt3sBxeo',
+  displayFingerprint: 'dBGr IDHr iRri GJrs BWMU 8Q',
+  status: 'first-use',
+  trusted: false,
+  firstSeenAt: '2026-06-01T00:00:00.000Z',
+  record: {
+    keyId: 'custom-key-1',
+    publisherId: 'custom-publisher',
+    algorithm: 'Ed25519',
+    publicKey: 'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k',
+    status: 'active',
+  },
+};
 
 const preview: ExtensionImportPreview = {
   kind: 'registry',
@@ -213,6 +251,7 @@ describe('RegistryImportDialog', () => {
               publisherId: 'mangaverse',
               keyId: 'mangaverse-slice13-reference',
               revision: 1,
+              keyTrust: OFFICIAL_KEY_TRUST,
             },
           },
         ],
@@ -221,6 +260,75 @@ describe('RegistryImportDialog', () => {
     expect(screen.getByTestId('registry-entry-verified')).toHaveTextContent(
       'Signed · mangaverse · key mangaverse-slice13-reference · rev 1',
     );
+    expect(screen.queryByTestId('key-trust-prompt')).not.toBeInTheDocument();
+  });
+
+  it('shows a custom key first-use prompt and keeps trust separate from import confirmation', async () => {
+    const user = userEvent.setup();
+    const onTrustKey = vi.fn<(trust: PublisherKeyTrustInfo) => void>();
+    const onConfirm = vi.fn<() => void>();
+    renderDialog({
+      preview: {
+        ...preview,
+        entries: [
+          {
+            name: 'Signed',
+            manifestUrl: 'https://catalog.example/recipe.json',
+            verification: {
+              registryId: 'custom',
+              publisherId: 'custom-publisher',
+              keyId: 'custom-key-1',
+              revision: 1,
+              keyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+            },
+          },
+        ],
+      },
+      onTrustKey,
+      onConfirm,
+    });
+
+    const prompt = screen.getByTestId('key-trust-prompt');
+    expect(prompt).toHaveTextContent('custom-publisher');
+    expect(prompt).toHaveTextContent('custom-key-1');
+    expect(screen.getByTestId('key-trust-fingerprint')).toHaveTextContent(
+      'dBGr IDHr iRri GJrs BWMU 8Q',
+    );
+    expect(screen.getByTestId('key-trust-status')).toHaveTextContent('First use (unverified)');
+    expect(screen.getByTestId('registry-entry-verified')).toHaveTextContent('key unverified');
+
+    await user.click(screen.getByRole('button', { name: 'Trust this key' }));
+    expect(onTrustKey).toHaveBeenCalledExactlyOnceWith(CUSTOM_FIRST_USE_KEY_TRUST);
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Import registry' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onTrustKey).toHaveBeenCalledOnce();
+  });
+
+  it('shows the possible key-substitution warning and blocks confirming', () => {
+    const { onConfirm } = renderDialog({
+      errorMessage:
+        'The presented publisher key does not match the pinned fingerprint. Possible key substitution (man-in-the-middle); the key was refused.',
+      preview: {
+        ...preview,
+        entries: [
+          {
+            name: 'Signed',
+            manifestUrl: 'https://catalog.example/recipe.json',
+            verification: {
+              registryId: 'custom',
+              publisherId: 'custom-publisher',
+              keyId: 'custom-key-1',
+              revision: 1,
+              keyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+            },
+          },
+        ],
+      },
+    });
+    expect(screen.getByText(/Possible key substitution \(man-in-the-middle\)/)).toBeVisible();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('labels a legacy unsigned registry entry explicitly as unverified', () => {

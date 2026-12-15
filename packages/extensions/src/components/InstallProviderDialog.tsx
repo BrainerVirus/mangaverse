@@ -15,8 +15,13 @@ import {
   ListRow,
 } from '@app/design-system';
 import type { ReactNode } from 'react';
-import type { ExtensionInstallPreview, ExtensionInstallSession } from '../core/index.js';
+import type {
+  ExtensionInstallPreview,
+  ExtensionInstallSession,
+  PublisherKeyTrustInfo,
+} from '../core/index.js';
 import { ContentFlagsGrid } from './ContentFlagsGrid.js';
+import { KeyTrustPrompt } from './KeyTrustPrompt.js';
 
 export interface InstallProviderDialogProps {
   open: boolean;
@@ -28,6 +33,8 @@ export interface InstallProviderDialogProps {
   errorMessage: string | null;
   /** Typed content-selection no-match warning rendered inside the review. */
   contentNoMatchNotice?: ReactNode;
+  /** Explicit out-of-band key verification, separate from install confirmation. */
+  onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
   onFetchManifest: () => void;
   onConfirmInstall: () => void;
   onCancel: () => void;
@@ -39,7 +46,45 @@ const CONTENT_FLAGS = [
   { key: 'violence', label: 'Violence' },
 ] as const;
 
-export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPreview }) {
+function signatureLabel(preview: ExtensionInstallPreview): string {
+  if (preview.signatureStatus === 'present_unverified') return 'Unverified (present)';
+  if (preview.signatureStatus !== 'verified') return 'Unverified (not provided)';
+  const keyId = preview.signatureKeyId ?? 'unknown key';
+  const keyTrust = preview.signatureKeyTrust;
+  const untrustedCustom =
+    keyTrust !== undefined &&
+    keyTrust.status !== 'official' &&
+    keyTrust.status !== 'trusted-custom';
+  return untrustedCustom
+    ? `Signature valid (Ed25519, ${keyId}) · publisher key unverified`
+    : `Verified (Ed25519, ${keyId})`;
+}
+
+function customKeyTrust(
+  keyTrust: PublisherKeyTrustInfo | undefined,
+): PublisherKeyTrustInfo | undefined {
+  return keyTrust !== undefined && keyTrust.status !== 'official' ? keyTrust : undefined;
+}
+
+function PreviewKeyTrust({
+  keyTrust,
+  onTrustKey,
+}: {
+  readonly keyTrust: PublisherKeyTrustInfo | undefined;
+  readonly onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+}) {
+  const custom = customKeyTrust(keyTrust);
+  if (custom === undefined) return null;
+  return <KeyTrustPrompt trust={custom} {...(onTrustKey !== undefined ? { onTrustKey } : {})} />;
+}
+
+export function InstallPreviewPanel({
+  preview,
+  onTrustKey,
+}: {
+  preview: ExtensionInstallPreview;
+  onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+}) {
   const enabledCapabilities = Object.entries(preview.capabilities)
     .filter(([, enabled]) => enabled)
     .map(([key]) => key);
@@ -126,15 +171,13 @@ export function InstallPreviewPanel({ preview }: { preview: ExtensionInstallPrev
         </div>
         <div>
           <dt className="text-muted-foreground">Signature</dt>
-          <dd data-testid="install-signature">
-            {preview.signatureStatus === 'verified'
-              ? `Verified (Ed25519, ${preview.signatureKeyId ?? 'unknown key'})`
-              : preview.signatureStatus === 'present_unverified'
-                ? 'Unverified (present)'
-                : 'Unverified (not provided)'}
-          </dd>
+          <dd data-testid="install-signature">{signatureLabel(preview)}</dd>
         </div>
       </dl>
+      <PreviewKeyTrust
+        keyTrust={preview.signatureKeyTrust}
+        {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+      />
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Content flags</p>
         <ContentFlagsGrid flags={preview.contentFlags} />
@@ -173,6 +216,7 @@ export function InstallProviderDialog({
   isLoading,
   errorMessage,
   contentNoMatchNotice,
+  onTrustKey,
   onFetchManifest,
   onConfirmInstall,
   onCancel,
@@ -215,7 +259,10 @@ export function InstallProviderDialog({
 
             {awaitingConfirmation ? (
               <>
-                <InstallPreviewPanel preview={session.preview!} />
+                <InstallPreviewPanel
+                  preview={session.preview!}
+                  {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+                />
                 {contentNoMatchNotice}
               </>
             ) : null}

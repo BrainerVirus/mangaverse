@@ -41,6 +41,8 @@ import {
   verifyDescriptorAgainstRecipe,
   verifySignedRecipeDescriptor,
   type CatalogTrustRoot,
+  type PublisherKeyRecord,
+  type PublisherKeyTrustInfo,
   type SignedRecipeDescriptor,
 } from './registry-signatures.js';
 
@@ -49,6 +51,7 @@ export interface ExtensionTrustDependencies {
   readonly trustRoot?: CatalogTrustRoot;
   readonly now?: () => number;
   readonly subtle?: SubtleCrypto | null;
+  readonly presentedKeys?: readonly PublisherKeyRecord[];
 }
 
 export interface RegistryEntryVerification {
@@ -56,6 +59,8 @@ export interface RegistryEntryVerification {
   readonly publisherId: string;
   readonly keyId: string;
   readonly revision: number;
+  /** Publisher key fingerprint/trust state (official, trusted custom, pinned, or first-use). */
+  readonly keyTrust: PublisherKeyTrustInfo;
 }
 
 export interface RegistryProviderEntry {
@@ -67,6 +72,8 @@ export interface RegistryProviderEntry {
   readonly contentFlags?: ProviderContentFlags;
   /** Present for a signed catalog entry; verified before any artifact fetch. */
   readonly descriptor?: SignedRecipeDescriptor;
+  /** Custom publisher public keys presented with the registry document. */
+  readonly publisherKeys?: readonly PublisherKeyRecord[];
   /** Present only after signature verification succeeded. */
   readonly verification?: RegistryEntryVerification;
 }
@@ -214,9 +221,16 @@ async function prepareSignedRegistryEntry(
   }
   const stateResult = await loadTrustStateFor(trust);
   if (!stateResult.ok) return stateResult;
+  const presentedKeys = [...(trust.presentedKeys ?? []), ...(entry.publisherKeys ?? [])];
   const verified = await verifySignedRecipeDescriptor(
     descriptor,
-    verificationOptionsFor(trust, stateResult.value),
+    verificationOptionsFor(
+      {
+        ...trust,
+        ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
+      },
+      stateResult.value,
+    ),
   );
   if (!verified.ok) return verified;
 
@@ -264,6 +278,7 @@ async function prepareSignedRegistryEntry(
     publisherId: descriptor.publisherId,
     keyId: descriptor.keyId,
     revision: descriptor.revision,
+    keyTrust: verified.value.keyTrust,
   });
   session = transitionExtensionInstall(session, {
     type: 'manifestFetched',

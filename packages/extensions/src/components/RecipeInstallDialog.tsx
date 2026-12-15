@@ -16,8 +16,9 @@ import {
   Textarea,
 } from '@app/design-system';
 import { useRef, type ReactNode, type RefObject } from 'react';
-import type { RecipeInstallReview } from '../core/index.js';
+import type { PublisherKeyTrustInfo, RecipeInstallReview } from '../core/index.js';
 import { ContentFlagsGrid } from './ContentFlagsGrid.js';
+import { KeyTrustPrompt } from './KeyTrustPrompt.js';
 
 export interface RecipeInstallDialogProps {
   open: boolean;
@@ -29,6 +30,10 @@ export interface RecipeInstallDialogProps {
   errorMessage: string | null;
   /** Typed content-selection no-match warning rendered with the review. */
   contentNoMatchNotice?: ReactNode;
+  /** Explicit out-of-band key verification, separate from install confirmation. */
+  onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+  /** Updated key trust after the explicit trust action succeeded. */
+  trustedKey?: PublisherKeyTrustInfo | null;
   onReviewText: (text: string) => void;
   onReviewUrl: (url: string) => void;
   onReviewFile: (file: File) => void;
@@ -45,7 +50,44 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ReviewPanel({ review }: { review: RecipeInstallReview }) {
+function resolvedKeyTrust(
+  review: RecipeInstallReview,
+  trustedKey: PublisherKeyTrustInfo | null | undefined,
+): PublisherKeyTrustInfo | null {
+  if (review.authenticity.status !== 'verified') return null;
+  const current = review.authenticity.keyTrust;
+  if (
+    trustedKey !== null &&
+    trustedKey !== undefined &&
+    trustedKey.publisherId === current.publisherId &&
+    trustedKey.keyId === current.keyId &&
+    trustedKey.fingerprint === current.fingerprint
+  ) {
+    return trustedKey;
+  }
+  return current;
+}
+
+function signatureText(
+  authenticity: RecipeInstallReview['authenticity'],
+  keyTrust: PublisherKeyTrustInfo | null,
+): string {
+  if (authenticity.status !== 'verified') return 'Unverified — unsigned manual recipe';
+  const base = `Verified Ed25519 (key ${authenticity.keyId}, revision ${authenticity.revision})`;
+  if (keyTrust === null || keyTrust.status === 'official') return base;
+  if (keyTrust.status === 'trusted-custom') return `${base} · custom key trusted out of band`;
+  return `Signature valid Ed25519 (key ${authenticity.keyId}, revision ${authenticity.revision}) · publisher key unverified`;
+}
+
+function ReviewPanel({
+  review,
+  trustedKey,
+}: {
+  review: RecipeInstallReview;
+  trustedKey: PublisherKeyTrustInfo | null | undefined;
+}) {
+  const keyTrust = resolvedKeyTrust(review, trustedKey);
+  const authenticity = review.authenticity;
   return (
     <ListRow
       tone="outline"
@@ -68,11 +110,7 @@ function ReviewPanel({ review }: { review: RecipeInstallReview }) {
             : 'Unverified'}
         </Field>
         <Field label="Signature">
-          <span data-testid="recipe-signature">
-            {review.authenticity.status === 'verified'
-              ? `Verified Ed25519 (key ${review.authenticity.keyId}, revision ${review.authenticity.revision})`
-              : 'Unverified — unsigned manual recipe'}
-          </span>
+          <span data-testid="recipe-signature">{signatureText(authenticity, keyTrust)}</span>
         </Field>
         <Field label="Permissions">{review.permissions.join(', ') || 'None declared'}</Field>
         <Field label="Updates">{review.manifestUrl ?? 'Manual (paste or file)'}</Field>
@@ -235,6 +273,139 @@ function InstallFields({
   );
 }
 
+function RecipeReviewExtras({
+  review,
+  trustedKey,
+  onTrustKey,
+  isLoading,
+  contentNoMatchNotice,
+}: {
+  readonly review: RecipeInstallReview;
+  readonly trustedKey: PublisherKeyTrustInfo | null | undefined;
+  readonly onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+  readonly isLoading: boolean;
+  readonly contentNoMatchNotice?: ReactNode;
+}) {
+  const keyTrust = resolvedKeyTrust(review, trustedKey);
+  return (
+    <>
+      <ReviewPanel review={review} trustedKey={trustedKey} />
+      {keyTrust !== null && keyTrust.status !== 'official' ? (
+        <KeyTrustPrompt
+          trust={keyTrust}
+          {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+          isBusy={isLoading}
+        />
+      ) : null}
+      <DiffPanel review={review} />
+      {contentNoMatchNotice}
+    </>
+  );
+}
+
+function RecipeBody({
+  errorMessage,
+  review,
+  trustedKey,
+  jsonRef,
+  urlRef,
+  ready,
+  isLoading,
+  onTrustKey,
+  contentNoMatchNotice,
+  onReviewFile,
+  onReviewUrl,
+}: {
+  readonly errorMessage: string | null;
+  readonly review: RecipeInstallReview | null;
+  readonly trustedKey: PublisherKeyTrustInfo | null | undefined;
+  readonly jsonRef: RefObject<HTMLTextAreaElement | null>;
+  readonly urlRef: RefObject<HTMLInputElement | null>;
+  readonly ready: boolean;
+  readonly isLoading: boolean;
+  readonly onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+  readonly contentNoMatchNotice?: ReactNode;
+  readonly onReviewFile: (file: File) => void;
+  readonly onReviewUrl: (url: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4 py-1.5">
+      {errorMessage !== null ? (
+        <Alert variant="destructive">
+          <AlertTitle>Recipe rejected</AlertTitle>
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {review === null ? (
+        <InstallFields
+          jsonRef={jsonRef}
+          urlRef={urlRef}
+          ready={ready}
+          isLoading={isLoading}
+          onReviewFile={onReviewFile}
+          onReviewUrl={onReviewUrl}
+        />
+      ) : (
+        <RecipeReviewExtras
+          review={review}
+          trustedKey={trustedKey}
+          {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+          isLoading={isLoading}
+          contentNoMatchNotice={contentNoMatchNotice}
+        />
+      )}
+    </div>
+  );
+}
+
+function RecipeFooter({
+  review,
+  ready,
+  isLoading,
+  isUpdate,
+  jsonRef,
+  onReviewText,
+  onConfirm,
+  onCancel,
+}: {
+  readonly review: RecipeInstallReview | null;
+  readonly ready: boolean;
+  readonly isLoading: boolean;
+  readonly isUpdate: boolean;
+  readonly jsonRef: RefObject<HTMLTextAreaElement | null>;
+  readonly onReviewText: (text: string) => void;
+  readonly onConfirm: () => void;
+  readonly onCancel: () => void;
+}) {
+  if (review === null) {
+    return (
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          onClick={() => onReviewText(jsonRef.current?.value ?? '')}
+          disabled={isLoading || !ready}
+        >
+          {!ready ? 'Loading…' : isLoading ? 'Reviewing…' : 'Review recipe'}
+        </Button>
+      </DialogFooter>
+    );
+  }
+  return (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
+        Cancel
+      </Button>
+      <Button type="button" onClick={() => onConfirm()} disabled={isLoading}>
+        {isLoading ? 'Applying…' : isUpdate ? 'Apply update' : 'Confirm install'}
+      </Button>
+    </DialogFooter>
+  );
+}
+
 /**
  * Reviews one recipe document before anything is stored. A recipe with the same
  * id as an installed provider is an update: the diff is shown and must be
@@ -248,6 +419,8 @@ export function RecipeInstallDialog({
   isLoading,
   errorMessage,
   contentNoMatchNotice,
+  onTrustKey,
+  trustedKey,
   onReviewText,
   onReviewUrl,
   onReviewFile,
@@ -256,7 +429,6 @@ export function RecipeInstallDialog({
 }: RecipeInstallDialogProps) {
   const jsonRef = useRef<HTMLTextAreaElement | null>(null);
   const urlRef = useRef<HTMLInputElement | null>(null);
-
   const isUpdate = review?.state === 'update';
 
   return (
@@ -271,51 +443,31 @@ export function RecipeInstallDialog({
         </DialogHeader>
 
         <DialogBody data-testid="recipe-install-body">
-          <div className="flex flex-col gap-4 py-1.5">
-            {errorMessage !== null ? (
-              <Alert variant="destructive">
-                <AlertTitle>Recipe rejected</AlertTitle>
-                <AlertDescription>{errorMessage}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {review === null ? (
-              <InstallFields
-                jsonRef={jsonRef}
-                urlRef={urlRef}
-                ready={ready}
-                isLoading={isLoading}
-                onReviewFile={onReviewFile}
-                onReviewUrl={onReviewUrl}
-              />
-            ) : (
-              <>
-                <ReviewPanel review={review} />
-                <DiffPanel review={review} />
-                {contentNoMatchNotice}
-              </>
-            )}
-          </div>
+          <RecipeBody
+            errorMessage={errorMessage}
+            review={review}
+            trustedKey={trustedKey}
+            jsonRef={jsonRef}
+            urlRef={urlRef}
+            ready={ready}
+            isLoading={isLoading}
+            {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+            contentNoMatchNotice={contentNoMatchNotice}
+            onReviewFile={onReviewFile}
+            onReviewUrl={onReviewUrl}
+          />
         </DialogBody>
 
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
-            Cancel
-          </Button>
-          {review === null ? (
-            <Button
-              type="button"
-              onClick={() => onReviewText(jsonRef.current?.value ?? '')}
-              disabled={isLoading || !ready}
-            >
-              {!ready ? 'Loading…' : isLoading ? 'Reviewing…' : 'Review recipe'}
-            </Button>
-          ) : (
-            <Button type="button" onClick={() => onConfirm()} disabled={isLoading}>
-              {isLoading ? 'Applying…' : isUpdate ? 'Apply update' : 'Confirm install'}
-            </Button>
-          )}
-        </DialogFooter>
+        <RecipeFooter
+          review={review}
+          ready={ready}
+          isLoading={isLoading}
+          isUpdate={isUpdate}
+          jsonRef={jsonRef}
+          onReviewText={onReviewText}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
       </DialogContent>
     </Dialog>
   );
