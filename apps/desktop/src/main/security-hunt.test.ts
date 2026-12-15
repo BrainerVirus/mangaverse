@@ -169,7 +169,7 @@ describe('EL-CSP production renderer policy', () => {
       (v) => v !== undefined && !v.includes('https:'),
     ],
     ['EL-CSP-07 default-src self', 'default-src', (v) => v === "'self'"],
-    ['EL-CSP-08 worker-src self/blob', 'worker-src', (v) => v === "'self' blob:"],
+    ['EL-CSP-08 worker-src self only (no blob loophole)', 'worker-src', (v) => v === "'self'"],
   ];
   for (const [label, name, check] of cases) {
     it(`${label}`, () => {

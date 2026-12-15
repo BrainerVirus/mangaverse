@@ -57,6 +57,21 @@ export function buildContentSecurityPolicy(env: SecurityHeaderEnv = {}): string 
   ].join('; ');
 }
 
+/**
+ * CSP for the recipe worker chunk response (S7b, proposal §4 Isolation): the
+ * shipped interpreter is a pure, I/O-free module worker, so its own response
+ * denies ambient connections. The page policy still governs creating it
+ * (`worker-src 'self'` above); this only changes what the chunk response
+ * itself carries. Must stay identical to the desktop app:// policy.
+ */
+export const RECIPE_WORKER_CONTENT_SECURITY_POLICY =
+  "default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'";
+
+/** Vite names the shipped worker entry `engine-worker-<hash>.js`. */
+export function isRecipeWorkerPath(pathname: string): boolean {
+  return /(?:^|\/)engine-worker-[A-Za-z0-9_-]+\.js$/.test(pathname);
+}
+
 const STRICT_TRANSPORT_SECURITY = 'max-age=31536000; includeSubDomains';
 
 /**

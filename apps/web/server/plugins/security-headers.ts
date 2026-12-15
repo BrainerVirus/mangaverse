@@ -6,7 +6,12 @@
  * Nitro's `scanDirs` empty, so `server/plugins` is not auto-scanned here.
  */
 import { definePlugin } from 'nitro';
-import { buildSecurityHeaders, requestProtocol } from '../security-headers.js';
+import {
+  RECIPE_WORKER_CONTENT_SECURITY_POLICY,
+  buildSecurityHeaders,
+  isRecipeWorkerPath,
+  requestProtocol,
+} from '../security-headers.js';
 
 export default definePlugin((nitro) => {
   nitro.hooks.hook('response', (response, event) => {
@@ -18,6 +23,12 @@ export default definePlugin((nitro) => {
       }),
     )) {
       response.headers.set(name, value);
+    }
+    // The recipe interpreter chunk carries the stricter worker policy (S7b):
+    // it can run only its own same-origin script and connect nowhere.
+    const pathname = URL.canParse(event.req.url) ? new URL(event.req.url).pathname : event.req.url;
+    if (isRecipeWorkerPath(pathname)) {
+      response.headers.set('Content-Security-Policy', RECIPE_WORKER_CONTENT_SECURITY_POLICY);
     }
   });
 });

@@ -4,7 +4,7 @@ import { recipeDocumentDigest } from './canonical';
 import { RECIPE_ENGINE_VERSION } from './constants';
 import { runRecipeOperation } from './engine';
 import { RECIPE_ERROR_CODES } from './errors';
-import { createStubRequest, singleResponse } from './__tests__/support';
+import { createStubRequest, loadJson, singleResponse } from './__tests__/support';
 import {
   createRecipeRpcJobMessage,
   type RecipeRpcJobFields,
@@ -328,6 +328,58 @@ describe('recipe worker runtime', () => {
     expect(result.kind).toBe('result');
     if (result.kind !== 'result' || result.payload.outcome.ok) throw new Error('expected an error');
     expect(result.payload.outcome.error.code).toBe(RECIPE_ERROR_CODES.operationUnsupported);
+    link.dispose();
+  });
+
+  it('pins the committed parity fixture: direct engine, worker loopback and golden agree', async () => {
+    // The same JSON drives the Electron (packaged and unpackaged) and Chromium
+    // worker parity suites; this test is its committed anchor in Node.
+    const fixture = loadJson('./parity-fixture.json') as {
+      recipe: Record<string, unknown> & { id: string };
+      bodyText: string;
+      golden: unknown;
+    };
+    const recipeDigest = await digestOf(fixture.recipe);
+    expect(recipeDigest).toBe('17ae14c8b6374465dae729521b6da2b4679442bc5290f00a2ed1c24e155be71e');
+
+    const direct = await runRecipeOperation(
+      fixture.recipe,
+      'search',
+      { query: 'first' },
+      { request: createStubRequest(singleResponse(fixture.bodyText)).request },
+    );
+    if (!direct.ok) throw new Error('the direct engine rejected the parity fixture');
+    expect(direct.value).toEqual(fixture.golden);
+
+    const link = loopback();
+    serve(link, fixture.bodyText);
+    const loaded = nextMessage(
+      link,
+      (message) => message.kind === 'loaded' || message.kind === 'error',
+    );
+    link.postToWorker(
+      createRecipeRpcJobMessage('load', fields({ providerId: fixture.recipe.id, recipeDigest }), {
+        recipe: fixture.recipe,
+        engineVersion: String(RECIPE_ENGINE_VERSION),
+      }),
+    );
+    expect((await loaded).kind).toBe('loaded');
+    const worked = nextMessage(
+      link,
+      (message) => message.kind === 'result' || message.kind === 'error',
+    );
+    link.postToWorker(
+      createRecipeRpcJobMessage('run', fields({ providerId: fixture.recipe.id, recipeDigest }), {
+        params: { query: 'first' },
+      }),
+    );
+    const workerResult = await worked;
+    expect(workerResult.kind).toBe('result');
+    if (workerResult.kind !== 'result' || !workerResult.payload.outcome.ok) {
+      throw new Error('expected a worker result');
+    }
+    expect(workerResult.payload.outcome.value).toEqual(direct.value);
+    expect(workerResult.payload.outcome.value).toEqual(fixture.golden);
     link.dispose();
   });
 

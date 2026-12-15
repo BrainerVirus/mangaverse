@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildContentSecurityPolicy } from './content-security-policy.js';
+import {
+  buildContentSecurityPolicy,
+  RECIPE_WORKER_CONTENT_SECURITY_POLICY,
+} from './content-security-policy.js';
 
 describe('buildContentSecurityPolicy', () => {
   it('allows Vite HMR origins in dev', () => {
@@ -41,6 +44,18 @@ describe('buildContentSecurityPolicy', () => {
     expect(csp).not.toMatch(/127\.0\.0\.1|localhost/);
     expect(csp).toContain("object-src 'none'");
     expect(csp).not.toContain('mangadex');
+  });
+
+  it('allows only same-origin workers in production, with no blob or data loophole', () => {
+    const directives = buildContentSecurityPolicy(false).split('; ');
+    expect(directives).toContain("worker-src 'self'");
+    expect(directives.filter((directive) => directive.startsWith('worker-src'))).toHaveLength(1);
+  });
+
+  it('denies ambient connections on the recipe worker response itself', () => {
+    expect(RECIPE_WORKER_CONTENT_SECURITY_POLICY).toBe(
+      "default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'",
+    );
   });
 
   it('lets images, and only images, load from the page store', () => {

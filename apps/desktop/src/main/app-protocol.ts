@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
-import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 /** The renderer origin: a privileged standard scheme with one fixed host. */
 export const APP_SCHEME = 'app';
@@ -133,10 +133,18 @@ async function readNoFollowOrNull(path: string): Promise<Buffer | null> {
   return body;
 }
 
-/** The `protocol.handle` callback: every response, refusals included, carries the CSP. */
+/** The shipped recipe interpreter chunk (Vite names worker entries this way). */
+const RECIPE_WORKER_CHUNK = /^engine-worker-[A-Za-z0-9_-]+\.js$/;
+
+/**
+ * The `protocol.handle` callback: every response, refusals included, carries the CSP.
+ * The recipe worker chunk instead carries `workerContentSecurityPolicy` when one is
+ * configured, so the interpreter's own response denies ambient connections (S7b).
+ */
 export function createAppProtocolHandler(options: {
   readonly root: string;
   readonly contentSecurityPolicy: string;
+  readonly workerContentSecurityPolicy?: string;
 }): (request: Request) => Promise<Response> {
   const baseHeaders = {
     'Content-Security-Policy': options.contentSecurityPolicy,
@@ -151,10 +159,15 @@ export function createAppProtocolHandler(options: {
     }
     const body = await readNoFollowOrNull(resolution.path);
     if (body === null) return new Response(null, { status: 404, headers: baseHeaders });
+    const headers =
+      options.workerContentSecurityPolicy !== undefined &&
+      RECIPE_WORKER_CHUNK.test(basename(resolution.path))
+        ? { ...baseHeaders, 'Content-Security-Policy': options.workerContentSecurityPolicy }
+        : baseHeaders;
     return new Response(request.method === 'HEAD' ? null : new Uint8Array(body), {
       status: 200,
       headers: {
-        ...baseHeaders,
+        ...headers,
         'Content-Type': resolution.mimeType,
         'Content-Length': String(body.byteLength),
       },

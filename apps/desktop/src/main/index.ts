@@ -59,6 +59,7 @@ import { createScriptUpdater, hasScriptInstall } from './script-updater.js';
 import {
   buildContentSecurityPolicy,
   PAGE_CONTENT_SECURITY_POLICY,
+  RECIPE_WORKER_CONTENT_SECURITY_POLICY,
   registerDevContentSecurityPolicy,
 } from './content-security-policy.js';
 import { registerNavigationGuards, registerPermissionPolicy } from './window-security.js';
@@ -99,6 +100,7 @@ function registerAppProtocol() {
   const handler = createAppProtocolHandler({
     root: join(__dirname, '../renderer'),
     contentSecurityPolicy: buildContentSecurityPolicy(false),
+    workerContentSecurityPolicy: RECIPE_WORKER_CONTENT_SECURITY_POLICY,
   });
   session.defaultSession.protocol.handle(APP_SCHEME, handler);
 }

@@ -2,8 +2,9 @@ import type { RecipeWorkerTransport } from '@app/extensions';
 
 /**
  * The real transport: a separately served module Worker (S7, proposal §4
- * "Isolation"). Vite emits the entry as its own chunk; the app CSP allows
- * `worker-src 'self'` in the served shell and `self blob:` in Electron.
+ * "Isolation"). Vite emits the entry as its own chunk; production CSP allows
+ * `worker-src 'self'` only, in both the served shell and Electron (S7b), and
+ * the chunk response itself carries a deny-connections worker policy.
  *
  * There is no inline fallback. If this environment cannot create the worker,
  * the host fails closed with `extensions.recipe.rpc.worker_unavailable` rather
