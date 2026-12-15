@@ -866,3 +866,342 @@ describe('sync engine reset comparison', () => {
     expect(countOf(harness, 'SELECT COUNT(*) FROM manga_identities')).toBe(1);
   });
 });
+
+describe('sync engine push and pull edge paths', () => {
+  function rawOutbox(
+    harness: SqlJsHarness,
+    row: {
+      id?: string;
+      collection: string;
+      recordKey: string;
+      field?: string | null;
+      hlc?: string;
+      op?: string;
+      payloadJson?: string | null;
+    },
+  ): void {
+    harness.raw.run(
+      `INSERT INTO sync_outbox (id, account_id, collection, record_key, field, hlc, device_id, op, payload_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'dev-a', ?, ?, '2026-01-01T00:00:00.000Z')`,
+      [
+        row.id ?? 'outbox-1',
+        ACCOUNT,
+        row.collection,
+        row.recordKey,
+        row.field === undefined ? '' : row.field,
+        row.hlc ?? encodeHlc(9_500_000, 0),
+        row.op ?? 'upsert',
+        row.payloadJson === undefined ? JSON.stringify({ id: 'x' }) : row.payloadJson,
+      ],
+    );
+  }
+
+  function stubTransport(overrides: Partial<SyncTransport>): SyncTransport {
+    return {
+      push: async () => ({
+        kind: 'merged',
+        result: { accepted: [], rejected: [], server_time: new Date().toISOString() },
+      }),
+      pull: async ({ cursor }) => ({
+        cursor,
+        has_more: false,
+        records: [],
+        setting_fields: [],
+        server_time: new Date().toISOString(),
+      }),
+      deleteMyData: async () => ({ generation: 1 }),
+      readGeneration: async () => 0,
+      ...overrides,
+    };
+  }
+
+  it('pushes rows with null field and payload fallbacks, and skips non-setting per-field rows', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    rawOutbox(harness, {
+      id: 'whole',
+      collection: 'categories',
+      recordKey: 'cat-raw',
+      field: null,
+      payloadJson: null,
+      op: 'delete',
+    });
+    rawOutbox(harness, {
+      id: 'field-skip',
+      collection: 'categories',
+      recordKey: 'cat-raw',
+      field: 'not-a-setting',
+      payloadJson: JSON.stringify({ value: 1 }),
+    });
+    rawOutbox(harness, {
+      id: 'setting-no-value',
+      collection: 'app_settings',
+      recordKey: 'global',
+      field: 'explicitContent',
+      payloadJson: JSON.stringify({ other: 1 }),
+    });
+    const pushed: unknown[] = [];
+    const server = new FakeServer();
+    const engine = createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({
+        push: async (input) => {
+          pushed.push(input);
+          return {
+            kind: 'merged',
+            result: {
+              accepted: input.records.flatMap((item) => {
+                if ('fields' in item) {
+                  return Object.entries(item.fields).map(([field, value]) => ({
+                    collection: item.collection,
+                    record_key: item.record_key,
+                    field,
+                    hlc: value.hlc,
+                    server_seq: 1,
+                  }));
+                }
+                return [
+                  {
+                    collection: item.collection,
+                    record_key: item.record_key,
+                    hlc: item.hlc,
+                    server_seq: 1,
+                  },
+                ];
+              }),
+              rejected: [],
+              server_time: new Date().toISOString(),
+            },
+          };
+        },
+        readGeneration: async () => server.generation,
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    });
+
+    const result = await engine.syncNow();
+    expect(result.pushed).toBe(2);
+    // The skipped per-field category row never appears in the input.
+    expect((pushed[0] as { records: unknown[] }).records).toHaveLength(2);
+    const pushedText = JSON.stringify(pushed[0]);
+    expect(pushedText).toContain('"deleted":true');
+    expect(pushedText).not.toContain('not-a-setting');
+    // The settings value without a value key pushes null.
+    expect(pushedText).toContain('"explicitContent":{"hlc"');
+    expect(pushedText).toContain('"value":null');
+    // The skip-only row remains in the outbox until a later pass can send nothing;
+    // the empty-input break stops the loop without spinning.
+    expect(
+      harness.raw.exec("SELECT COUNT(*) FROM sync_outbox WHERE id = 'field-skip'")[0]
+        ?.values[0]?.[0],
+    ).toBe(1);
+  });
+
+  it('covers ack and stale-drop guards when outbox rows vanish or change during push', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    rawOutbox(harness, { id: 'vanish', collection: 'categories', recordKey: 'cat-vanish' });
+    rawOutbox(harness, { id: 'changed', collection: 'categories', recordKey: 'cat-changed' });
+
+    const transport = stubTransport({
+      push: async ({ records }) => {
+        // Simulate a concurrent local edit removing one row and advancing another.
+        harness.raw.run("DELETE FROM sync_outbox WHERE id = 'vanish'");
+        harness.raw.run("UPDATE sync_outbox SET hlc = ? WHERE id = 'changed'", [
+          encodeHlc(9_999_000, 0),
+        ]);
+        return {
+          kind: 'merged',
+          result: {
+            accepted: records
+              .filter((item) => !('fields' in item))
+              .map((item) => ({
+                collection: item.collection,
+                // One accepted key is not in the index; one matches a vanished/changed row.
+                record_key: 'not-in-index',
+                hlc: 'hlc',
+                server_seq: 1,
+              }))
+              .concat([
+                {
+                  collection: 'categories',
+                  record_key: 'cat-vanish',
+                  hlc: 'hlc',
+                  server_seq: 2,
+                },
+                {
+                  collection: 'categories',
+                  record_key: 'cat-changed',
+                  hlc: 'hlc',
+                  server_seq: 3,
+                },
+              ]),
+            rejected: [{ reason: 'stale', collection: 'categories', record_key: 'missing-stale' }],
+            server_time: new Date().toISOString(),
+          },
+        };
+      },
+    });
+    await createSyncEngine({
+      db: harness.db,
+      transport,
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+
+    // Second scenario: stale rejection of rows that vanish/change during push.
+    const harness2 = await createSqlJsHarness();
+    device(harness2, 'dev-a');
+    rawOutbox(harness2, { id: 'stale-vanish', collection: 'categories', recordKey: 'cat-sv' });
+    rawOutbox(harness2, { id: 'stale-changed', collection: 'categories', recordKey: 'cat-sc' });
+    await createSyncEngine({
+      db: harness2.db,
+      transport: stubTransport({
+        push: async ({ records }) => {
+          harness2.raw.run("DELETE FROM sync_outbox WHERE id = 'stale-vanish'");
+          harness2.raw.run("UPDATE sync_outbox SET hlc = ? WHERE id = 'stale-changed'", [
+            encodeHlc(9_999_000, 0),
+          ]);
+          return {
+            kind: 'merged',
+            result: {
+              accepted: [],
+              rejected: [
+                { reason: 'other' },
+                { reason: 'stale', collection: 'categories', record_key: 'unknown-stale' },
+                ...records
+                  .filter((item) => !('fields' in item))
+                  .flatMap((item) => [
+                    {
+                      reason: 'stale' as const,
+                      collection: item.collection,
+                      record_key: item.record_key,
+                    },
+                  ]),
+              ],
+              server_time: 'not-a-date',
+            },
+          };
+        },
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+  });
+
+  it('accepts a newer remote generation when the local state lags the expected one', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    const { writeSyncState } = await import('./local-state.js');
+    writeSyncState(harness.db, ACCOUNT, { generation: 7 }, Date.now());
+    const server = new FakeServer();
+    server.generation = 0;
+    const result = await createSyncEngine({
+      db: harness.db,
+      transport: server,
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(result.stopped).toBeUndefined();
+    expect(readSyncState(harness.db, ACCOUNT).generation).toBe(0);
+  });
+
+  it('stops pulling when a page makes no progress and retries later, and accepts multiple pages', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    let pulls = 0;
+    const held = await createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({
+        pull: async () => {
+          pulls += 1;
+          return {
+            cursor: pulls,
+            has_more: true,
+            records: [
+              {
+                collection: 'manga_titles',
+                record_key: 'orphan',
+                hlc: encodeHlc(9_000_000 + pulls, 0),
+                device_id: 'dev-remote',
+                deleted: false,
+                deleted_at: null,
+                payload: { mangaId: 'missing-identity', value: 'Orphan' },
+                updated_at: new Date().toISOString(),
+                server_seq: pulls,
+              },
+            ],
+            setting_fields: [],
+            server_time: 'not-a-date',
+          };
+        },
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(held.pendingHeld).toBe(1);
+    // The loop breaks after a page that applied nothing and held work, instead of spinning.
+    expect(pulls).toBe(1);
+
+    // A page with more data continues across has_more with a valid server time.
+    const harness2 = await createSqlJsHarness();
+    device(harness2, 'dev-a');
+    let page = 0;
+    const synced = await createSyncEngine({
+      db: harness2.db,
+      transport: stubTransport({
+        pull: async () => {
+          page += 1;
+          return {
+            cursor: page,
+            has_more: page < 2,
+            records:
+              page === 1
+                ? [
+                    {
+                      collection: 'categories',
+                      record_key: 'cat-page-1',
+                      hlc: encodeHlc(9_100_000, 0),
+                      device_id: 'dev-remote',
+                      deleted: false,
+                      deleted_at: null,
+                      payload: { id: 'cat-page-1', name: 'Page One' },
+                      updated_at: new Date().toISOString(),
+                      server_seq: 1,
+                    },
+                  ]
+                : [],
+            setting_fields: [],
+            ...(page === 1 ? { server_time: new Date().toISOString() } : {}),
+          };
+        },
+      }),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).syncNow();
+    expect(synced.pulled).toBe(1);
+    expect(page).toBe(2);
+  });
+
+  it('treats acknowledged rows missing locally as in sync without queueing deletes', async () => {
+    const harness = await createSqlJsHarness();
+    device(harness, 'dev-a');
+    const keys: readonly (readonly [string, string])[] = [
+      ['manga_identities', 'missing-identity'],
+      ['manga_provider_mappings', providerMappingKey('mangadex', 'missing-remote')],
+      ['library_entries', 'missing-identity'],
+      ['categories', 'missing-category'],
+      ['reader_preferences', 'global'],
+      ['theme_preferences', 'global'],
+    ];
+    for (const [collection, recordKey] of keys) {
+      harness.raw.run(
+        `INSERT INTO sync_acked (account_id, collection, record_key, field, hlc, device_id, server_seq, deleted, updated_at)
+         VALUES (?, ?, ?, '', ?, 'dev-a', 1, 0, '2026-01-01T00:00:00.000Z')`,
+        [ACCOUNT, collection, recordKey, encodeHlc(1_700_000_000_000, 0)],
+      );
+    }
+    const { decisions } = await createSyncEngine({
+      db: harness.db,
+      transport: stubTransport({}),
+      session: { accountId: ACCOUNT, deviceId: 'dev-a', expectedGeneration: 0 },
+    }).resetComparison();
+    expect(decisions.every((entry) => entry.decision === 'in-sync')).toBe(true);
+    expect(harness.raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0]).toBe(0);
+  });
+});

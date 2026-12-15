@@ -3,7 +3,9 @@ import { resolveContentSelection, toChapterId, toChapterPageId, toProviderId } f
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
   getChapter,
+  getChapterProviderMappingId,
   getChapterRows,
+  listChapterHeadersForMapping,
   listChapterWindow,
   updateChapterPageDimensions,
   upsertChapterMetadata,
@@ -635,6 +637,197 @@ describe('chapter release identity', () => {
         mangaId,
         limit: 10,
         ...(noMatch.languages === undefined ? {} : { languages: noMatch.languages }),
+      }),
+    ).toEqual([]);
+    raw.close();
+  });
+});
+
+describe('chapter metadata and optional fields', () => {
+  it('refuses metadata for a missing mapping and accepts empty dimension updates', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    expect(
+      await upsertChapterMetadata(db, {
+        mangaId: 'missing-manga' as never,
+        providerMappingId: 'missing-mapping' as never,
+        title: 'Orphan',
+        index: 1,
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.chapters.mapping_missing' } });
+    expect(await updateChapterPageDimensions(db, toChapterId('missing'), [])).toEqual({
+      ok: true,
+      value: 0,
+    });
+    expect(await getChapter(db, toChapterId('missing'))).toBeUndefined();
+    expect(await getChapterProviderMappingId(db, toChapterId('missing'))).toBeUndefined();
+    raw.close();
+  });
+
+  it('lists headers with optional release and publication fields present and absent', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Header fixture',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-h',
+      providerMangaId: 'header-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('h-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-h',
+      title: 'Dated',
+      index: 1,
+      releaseId: 'rel-1',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('h-2'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-h',
+      title: 'Bare',
+      index: 2,
+    });
+
+    const headers = await listChapterHeadersForMapping(db, mappingId);
+    expect(headers).toHaveLength(2);
+    expect(headers.find((header) => header.id === 'h-1')).toMatchObject({
+      releaseId: 'rel-1',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(headers.find((header) => header.id === 'h-2')?.releaseId).toBeUndefined();
+    expect(headers.find((header) => header.id === 'h-2')?.publishedAt).toBeUndefined();
+    expect(await getChapterProviderMappingId(db, toChapterId('h-1'))).toBe(mappingId);
+    raw.close();
+  });
+
+  it('projects populated and absent page metadata fields', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Page metadata',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-p',
+      providerMangaId: 'page-meta',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('p-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-p',
+      title: 'Chapter',
+      index: 1,
+      volume: '2',
+      publishedAt: '2026-02-01T00:00:00.000Z',
+    });
+    raw.run(
+      `INSERT INTO chapter_pages
+        (id, chapter_id, page_index, image_url, width, height, bytes, mime_type, load_failed, retry_count, last_error_code)
+       VALUES
+        ('full-page', 'p-1', 0, 'https://img/full', 800, 1200, 999, 'image/webp', 1, 2, 'E_TIMEOUT'),
+        ('bare-page', 'p-1', 1, 'https://img/bare', NULL, NULL, NULL, '', 0, 0, NULL)`,
+    );
+    const chapter = await getChapter(db, toChapterId('p-1'));
+    expect(chapter).toMatchObject({
+      volume: '2',
+      publishedAt: '2026-02-01T00:00:00.000Z',
+    });
+    expect(chapter?.pages[0]).toMatchObject({
+      image: { width: 800, height: 1200, bytes: 999, mimeType: 'image/webp' },
+      loadFailed: true,
+      retryCount: 2,
+      lastErrorCode: 'E_TIMEOUT',
+    });
+    expect(chapter?.pages[1]).toMatchObject({ image: { url: 'https://img/bare' } });
+    expect(chapter?.pages[1]?.image.bytes).toBeUndefined();
+    expect(chapter?.pages[1]?.image.mimeType).toBeUndefined();
+    expect(chapter?.pages[1]?.lastErrorCode).toBeUndefined();
+
+    // A chapter row with NULL timestamps and volume/publishedAt set.
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('p-null-dates'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-p',
+      title: 'Null dates',
+      index: 2,
+    });
+    raw.run(
+      "UPDATE chapters SET created_at = NULL, updated_at = NULL, volume = '3', published_at = '2026-03-01T00:00:00.000Z' WHERE id = 'p-null-dates'",
+    );
+    const bare = await getChapter(db, toChapterId('p-null-dates'));
+    expect(bare?.createdAt).toBeUndefined();
+    expect(bare?.updatedAt).toBeUndefined();
+    expect(bare?.volume).toBe('3');
+    expect(bare?.publishedAt).toBe('2026-03-01T00:00:00.000Z');
+    raw.close();
+  });
+
+  it('returns optional volume/publishedAt in windows and filters by mapping and multiple languages', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Window fields',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-w',
+      providerMangaId: 'window-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+    const mapped = await upsertChapterMetadata(db, {
+      chapterId: toChapterId('w-1'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-w',
+      providerChapterId: 'raw-w1',
+      releaseId: 'rel-w1',
+      language: 'ja',
+      title: 'Japanese',
+      index: 1,
+      volume: '1',
+      publishedAt: '2026-04-01T00:00:00.000Z',
+    });
+    expect(mapped.ok).toBe(true);
+    await upsertChapterMetadata(db, {
+      chapterId: toChapterId('w-2'),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-w',
+      providerChapterId: 'raw-w2',
+      releaseId: 'rel-w2',
+      language: 'en',
+      title: 'English',
+      index: 2,
+    });
+
+    const rows = await listChapterWindow(db, { mangaId, limit: 10, providerMappingId: mappingId });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      id: 'w-1',
+      volume: '1',
+      publishedAt: '2026-04-01T00:00:00.000Z',
+    });
+    expect(rows[1]?.volume).toBeUndefined();
+    expect(rows[1]?.publishedAt).toBeUndefined();
+
+    const filtered = await listChapterWindow(db, {
+      mangaId,
+      limit: 10,
+      languages: ['ja', 'en'],
+      providerMappingId: mappingId,
+    });
+    expect(filtered.map((row) => row.id)).toEqual([toChapterId('w-1'), toChapterId('w-2')]);
+    expect(
+      await listChapterWindow(db, {
+        mangaId,
+        limit: 10,
+        providerMappingId: 'other-mapping' as never,
       }),
     ).toEqual([]);
     raw.close();
