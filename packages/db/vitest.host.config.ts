@@ -63,7 +63,8 @@ export default defineConfig({
         '**/e2e*/**',
         '**/dist/**',
       ],
-      thresholds: { statements: 75, branches: 65, functions: 80, lines: 80 },
+      // Branches measured 83.85% (data-host suite); threshold is measured minus a ~3pt margin.
+      thresholds: { statements: 75, branches: 81, functions: 80, lines: 80 },
     },
 
     // Concurrent runs race on node_modules/.vitest-cache cleanup (ENOTEMPTY, #261).
@@ -95,6 +96,14 @@ export default defineConfig({
       // Likewise: it calls the operation itself on the local handle. The routed procedure
       // over a MessageChannel is covered by host-operations.integration.test.ts.
       'src/sync/gateway-access.test.ts',
+      // Drives the sync lifecycle against a local sql.js handle and a direct fetch/transport
+      // seam. The procedure-level host flows over MessageChannel live in
+      // host-operations.integration.test.ts (session heartbeat cadence/revocation/outage,
+      // 401 refresh vs 503 retryable, session list/rename/revoke, remove-previous clearing,
+      // replaced and scoped preview retirement). Only in-process interleavings stay
+      // local-only: superseding an attempt mid-verify needs overlapping calls or a db handle
+      // inside authStore callbacks, which the serialized host port does not expose.
+      'src/sync/operations.test.ts',
       // Merges progress between two sql.js byte snapshots; the data host has no sql.js
       // Database or byte export to merge into.
       'src/merge-uncommitted-progress.test.ts',

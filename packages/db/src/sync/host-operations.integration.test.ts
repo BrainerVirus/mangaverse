@@ -24,13 +24,18 @@ import {
   deleteSyncData,
   getSyncOverview,
   listLibraryEntries,
+  listSyncSessions,
   readSyncGatewayAccess,
   removeLocalSyncData,
+  renameSyncSession,
   requestSyncSignInCode,
   restoreSyncAfterGenerationStop,
+  revokeSyncSessionByRef,
   runSyncPass,
   signOutSync,
 } from '../routed.gen.js';
+import type { AuthSessionStore } from '../sync/account.js';
+import type { SyncAuthSession } from '../sync/auth.js';
 
 const CLEANUPS: (() => void)[] = [];
 
@@ -53,9 +58,21 @@ interface StoredRecord {
 interface FakeSupabase {
   readonly fetchImpl: typeof fetch;
   readonly requests: string[];
+  /** Bodies sent to register_session (heartbeat, sign-in registration and rename). */
+  readonly registrationCalls: Array<{ device_id?: unknown; label?: unknown; platform?: unknown }>;
   beforePush?: () => Promise<void>;
   /** When set, every push answers HTTP 400 with this SQLSTATE. */
   pushErrorCode?: 'SG002';
+  /** When set, verify hands out this session-aware token instead of the claimless stub. */
+  sessionToken?: string;
+  /** Number of upcoming /rest/v1 requests that answer 401 before succeeding. */
+  unauthorizedRemaining?: number;
+  /** HTTP status of the refresh-token grant; 200 rotates normally. */
+  refreshStatus?: number;
+  /** Failure mode of the per-session RPCs. */
+  registerError?: 'revoked' | 'unavailable' | undefined;
+  listError?: 'revoked' | 'unavailable';
+  revokeError?: 'revoked' | 'unavailable';
   generation: number;
   /** Records deleted through delete_my_data, proving the server copy was cleared. */
   deletedAccounts: number;
@@ -64,6 +81,7 @@ interface FakeSupabase {
 }
 
 const ACCOUNT_A = '11111111-1111-4111-8111-111111111111';
+const ACCOUNT_B = '22222222-2222-4222-8222-222222222222';
 
 /** What the stub auth endpoint hands out; the stored session must hold exactly these. */
 const STUB_ACCESS_TOKEN = 'stub-access-token';
@@ -71,6 +89,17 @@ const STUB_REFRESH_TOKEN = 'stub-refresh-token';
 /** What a refresh rotates the session to. */
 const ROTATED_ACCESS_TOKEN = 'stub-access-token-rotated';
 const ROTATED_REFRESH_TOKEN = 'stub-refresh-token-rotated';
+
+/** A compact JWT with a session_id claim so the server-side session RPCs are exercised. */
+function jwt(payload: Record<string, unknown>): string {
+  const segment = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  return `${segment({ alg: 'ES256', typ: 'JWT' })}.${segment(payload)}.sig`;
+}
+const SESSION_ACCESS_TOKEN = jwt({
+  sub: ACCOUNT_A,
+  session_id: 'sess-a-0001',
+  role: 'authenticated',
+});
 
 /** A minimal PostgREST + auth stub with the merged merge semantics the engine needs. */
 function fakeSupabase(): FakeSupabase {
@@ -80,6 +109,8 @@ function fakeSupabase(): FakeSupabase {
   let seq = 0;
   let deletedAccounts = 0;
   let refreshes = 0;
+  let sessionLabel = 'Desk';
+  const registrationCalls: FakeSupabase['registrationCalls'] = [];
 
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -98,20 +129,93 @@ function fakeSupabase(): FakeSupabase {
       return json(200, {});
     }
     if (url.pathname === '/auth/v1/verify') {
+      const email = String((body as { email?: unknown })?.email ?? 'a@test');
       return json(200, {
-        access_token: STUB_ACCESS_TOKEN,
+        access_token: stub.sessionToken ?? STUB_ACCESS_TOKEN,
         refresh_token: STUB_REFRESH_TOKEN,
         expires_in: 3600,
-        user: { id: ACCOUNT_A, email: String((body as { email?: unknown })?.email ?? 'a@test') },
+        user: { id: email === 'b@test' ? ACCOUNT_B : ACCOUNT_A, email },
       });
     }
     if (url.pathname === '/auth/v1/token') {
       refreshes += 1;
+      if ((stub.refreshStatus ?? 200) !== 200) {
+        return json(stub.refreshStatus ?? 500, { message: 'refresh refused' });
+      }
       return json(200, {
         access_token: ROTATED_ACCESS_TOKEN,
         refresh_token: ROTATED_REFRESH_TOKEN,
         expires_in: 3600,
         user: { id: ACCOUNT_A, email: 'a@test' },
+      });
+    }
+    if ((stub.unauthorizedRemaining ?? 0) > 0 && url.pathname.startsWith('/rest/v1/')) {
+      stub.unauthorizedRemaining = (stub.unauthorizedRemaining ?? 1) - 1;
+      return json(401, { message: 'JWT expired' });
+    }
+    if (url.pathname === '/rest/v1/rpc/session_state') {
+      return json(200, { status: 'active', required: false });
+    }
+    if (url.pathname === '/rest/v1/rpc/register_session') {
+      const args = (body ?? {}) as {
+        p_device_id?: unknown;
+        p_label?: unknown;
+        p_platform?: unknown;
+      };
+      registrationCalls.push({
+        device_id: args.p_device_id,
+        label: args.p_label,
+        platform: args.p_platform,
+      });
+      if (typeof args.p_label === 'string' && args.p_label.length > 0) {
+        sessionLabel = args.p_label;
+      }
+      if (stub.registerError === 'revoked') return json(403, { message: 'session revoked' });
+      if (stub.registerError === 'unavailable') return json(503, { message: 'sync unavailable' });
+      return json(200, {
+        status: 'active',
+        session_ref: 'sess-a-0001',
+        device_id: String(args.p_device_id ?? ''),
+        server_time: new Date(1_000_000).toISOString(),
+      });
+    }
+    if (url.pathname === '/rest/v1/rpc/list_sessions') {
+      if (stub.listError === 'revoked') return json(403, { message: 'session revoked' });
+      if (stub.listError === 'unavailable') return json(503, { message: 'sync unavailable' });
+      return json(200, {
+        sessions: [
+          {
+            session_ref: 'sess-a-0001',
+            device_id: 'device',
+            label: sessionLabel,
+            platform: 'macos',
+            registered_at: '2026-01-01T00:00:00.000Z',
+            last_seen_at: '2026-01-02T00:00:00.000Z',
+            status: 'active',
+            revoked_at: null,
+            current: true,
+          },
+          {
+            session_ref: 'sess-b-0002',
+            device_id: 'other-device',
+            label: null,
+            platform: 'linux',
+            registered_at: '2026-01-01T00:00:00.000Z',
+            last_seen_at: '2026-01-01T00:00:00.000Z',
+            status: 'active',
+            revoked_at: null,
+            current: false,
+          },
+        ],
+      });
+    }
+    if (url.pathname === '/rest/v1/rpc/revoke_session') {
+      const args = (body ?? {}) as { p_session_id?: unknown };
+      if (stub.revokeError === 'revoked') return json(403, { message: 'session revoked' });
+      if (stub.revokeError === 'unavailable') return json(503, { message: 'sync unavailable' });
+      return json(200, {
+        session_ref: String(args.p_session_id ?? ''),
+        revoked_at: '2026-01-02T00:00:00.000Z',
       });
     }
     if (url.pathname === '/rest/v1/accounts') {
@@ -221,6 +325,7 @@ function fakeSupabase(): FakeSupabase {
   const stub: FakeSupabase = {
     fetchImpl,
     requests,
+    registrationCalls,
     get generation() {
       return generation;
     },
@@ -247,12 +352,16 @@ interface Device {
  * `gatewayTokens` stands the host in for the web's OPFS Worker host, the one backend that
  * hands its token to the gateway (#504); the default is the Electron data host.
  */
-function device(supabase: FakeSupabase, options: { gatewayTokens?: boolean } = {}): Device {
+function device(
+  supabase: FakeSupabase,
+  options: { gatewayTokens?: boolean; authStore?: AuthSessionStore } = {},
+): Device {
   const directory = mkdtempSync(join(tmpdir(), 'mangaverse-sync-host-'));
   const host = createDataHost({
     databasePath: join(directory, 'library.sqlite'),
     syncService: { url: 'http://sync.test', anonKey: 'anon-key', fetchImpl: supabase.fetchImpl },
     ...(options.gatewayTokens === undefined ? {} : { gatewayTokens: options.gatewayTokens }),
+    ...(options.authStore === undefined ? {} : { authStore: options.authStore }),
   });
   const { port1, port2 } = new MessageChannel();
   host.attach({
@@ -279,7 +388,7 @@ function device(supabase: FakeSupabase, options: { gatewayTokens?: boolean } = {
 
 async function opened(
   supabase: FakeSupabase,
-  options: { gatewayTokens?: boolean } = {},
+  options: { gatewayTokens?: boolean; authStore?: AuthSessionStore } = {},
 ): Promise<Device> {
   const created = device(supabase, options);
   const result = await created.client.open(null);
@@ -295,6 +404,45 @@ function expectNoStoredTokens(target: Device) {
   } finally {
     side.close();
   }
+}
+
+/** Read-only SQL against the host's native file, for rows no procedure exposes. */
+function nativeRows(target: Device, sql: string): unknown[] {
+  const side = openNativeDatabase(join(target.directory, 'library.sqlite'));
+  try {
+    return side.client.database.prepare(sql).all();
+  } finally {
+    side.close();
+  }
+}
+
+/**
+ * A host-side auth session store with observable retirement calls. No mock functions are
+ * needed: hosts own this object directly and call it during sign-in/sign-out operations.
+ */
+function hostAuthStore(options: { verify?: NonNullable<AuthSessionStore['verify']> } = {}) {
+  const saved = new Map<string, string>();
+  const revoked: SyncAuthSession[] = [];
+  const cancelled: string[] = [];
+  const store: AuthSessionStore = {
+    kind: 'desktop',
+    read: async (_subject, id) => saved.get(id) ?? null,
+    save: async (_subject, id, refresh) => {
+      saved.set(id, refresh);
+      return true;
+    },
+    clear: async (_subject, id) => {
+      saved.delete(id);
+    },
+    revoke: async (session) => {
+      revoked.push(session);
+    },
+    cancelPreview: async (slot) => {
+      cancelled.push(slot);
+    },
+    ...(options.verify === undefined ? {} : { verify: options.verify }),
+  };
+  return { store, saved, revoked, cancelled };
 }
 
 /** A key no renderer-visible sync result may carry, in camelCase or snake_case. */
@@ -607,5 +755,336 @@ describe('sync operations in the data host', () => {
 
     await signOutSync(web.client.handle);
     expect(await readSyncGatewayAccess(web.client.handle, null)).toBeNull();
+  }, 60_000);
+
+  it('sends session heartbeats on sign-in and post-sync, skips the in-window start heartbeat and signs out on a revoked heartbeat', async () => {
+    const NOW = 1_700_000_000_000;
+    const supabase = fakeSupabase();
+    supabase.sessionToken = SESSION_ACCESS_TOKEN;
+    const a = await opened(supabase);
+
+    const started = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(started.kind).toBe('ready');
+    const signed = await completeSyncSignIn(a.client.handle, null, 'keep', NOW);
+    expect(signed).toEqual({
+      kind: 'signed-in',
+      sync: { kind: 'synced', pushed: 0, pulled: 0, pending: 0 },
+    });
+    // Start-of-pass registration plus the forced post-sync heartbeat.
+    expect(supabase.registrationCalls).toHaveLength(2);
+    expect(supabase.registrationCalls[0]?.platform).toEqual(expect.any(String));
+
+    // Inside the 15-minute window the start heartbeat is skipped, but the forced
+    // post-sync heartbeat still runs once and the pass reaches pull.
+    const beforePass = supabase.requests.length;
+    expect(await runSyncPass(a.client.handle, null, NOW + 60_000)).toMatchObject({
+      kind: 'synced',
+    });
+    expect(supabase.registrationCalls).toHaveLength(3);
+    expect(supabase.requests.slice(beforePass)).toEqual([
+      'GET /rest/v1/accounts',
+      'POST /rest/v1/rpc/pull',
+      'POST /rest/v1/rpc/register_session',
+    ]);
+
+    // Once the cadence window elapses, the start registration runs and can revoke.
+    supabase.registerError = 'revoked';
+    const expired = await runSyncPass(a.client.handle, null, NOW + 17 * 60_000);
+    expect(expired).toEqual({
+      kind: 'signed-out',
+      reason: 'session-expired',
+      message: 'Your sync session expired. Sign in again.',
+    });
+    expect(supabase.registrationCalls).toHaveLength(4);
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: false,
+      lastAccountId: ACCOUNT_A,
+    });
+  }, 60_000);
+
+  it('fails closed when session registration is unavailable and recovers on the next pass', async () => {
+    const NOW = 1_700_000_000_000;
+    const supabase = fakeSupabase();
+    supabase.sessionToken = SESSION_ACCESS_TOKEN;
+    const a = await opened(supabase);
+
+    const started = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(started.kind).toBe('ready');
+    supabase.registerError = 'unavailable';
+    const signed = await completeSyncSignIn(a.client.handle, null, 'keep', NOW);
+    expect(signed).toEqual({
+      kind: 'signed-in',
+      sync: { kind: 'failed', message: 'Sync session request failed (HTTP 503).' },
+    });
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: true,
+      lastSyncedAt: null,
+    });
+
+    supabase.registerError = undefined;
+    const recovered = await runSyncPass(a.client.handle, null, NOW + 60_000);
+    expect(recovered).toEqual({
+      kind: 'synced',
+      pushed: 0,
+      pulled: 0,
+      pending: 0,
+    });
+    expect(supabase.registrationCalls).toHaveLength(3);
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: true,
+      lastSyncedAt: new Date(NOW + 60_000).toISOString(),
+    });
+  }, 60_000);
+
+  it('retries a 401 once and distinguishes an expired refresh from a retryable outage', async () => {
+    const signedInDevice = async (supabase: FakeSupabase) => {
+      const device = await opened(supabase);
+      const started = await beginSyncSignIn(device.client.handle, null, {
+        email: 'a@test',
+        code: '123456',
+      });
+      expect(started.kind).toBe('ready');
+      expect(await completeSyncSignIn(device.client.handle, null, 'keep')).toMatchObject({
+        kind: 'signed-in',
+        sync: { kind: 'synced' },
+      });
+      return device;
+    };
+
+    const retry = fakeSupabase();
+    const a = await signedInDevice(retry);
+    retry.unauthorizedRemaining = 1;
+    const offset = retry.requests.length;
+    const refreshesBefore = retry.refreshes;
+    expect(await runSyncPass(a.client.handle, null)).toEqual({
+      kind: 'synced',
+      pushed: 0,
+      pulled: 0,
+      pending: 0,
+    });
+    expect(retry.refreshes).toBe(refreshesBefore + 1);
+    expect(retry.requests.slice(offset)).toEqual([
+      'GET /rest/v1/accounts',
+      'POST /auth/v1/token',
+      'GET /rest/v1/accounts',
+      'POST /rest/v1/rpc/pull',
+    ]);
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ signedIn: true });
+
+    const refused = fakeSupabase();
+    const b = await signedInDevice(refused);
+    refused.unauthorizedRemaining = 1;
+    refused.refreshStatus = 401;
+    expect(await runSyncPass(b.client.handle, null)).toEqual({
+      kind: 'signed-out',
+      reason: 'session-expired',
+      message: 'Your sync session expired. Sign in again.',
+    });
+    expect(await getSyncOverview(b.client.handle, true)).toMatchObject({
+      signedIn: false,
+      lastAccountId: ACCOUNT_A,
+    });
+
+    const outage = fakeSupabase();
+    const c = await signedInDevice(outage);
+    outage.unauthorizedRemaining = 1;
+    outage.refreshStatus = 503;
+    expect(await runSyncPass(c.client.handle, null)).toEqual({
+      kind: 'failed',
+      message: 'Could not refresh the session (HTTP 503).',
+    });
+    expect(await getSyncOverview(c.client.handle, true)).toMatchObject({
+      signedIn: true,
+      lastAccountId: ACCOUNT_A,
+    });
+  }, 60_000);
+
+  it('lists and renames sessions over the host and signs out only when revoking this session', async () => {
+    const NOW = 1_700_000_000_000;
+    const supabase = fakeSupabase();
+    supabase.sessionToken = SESSION_ACCESS_TOKEN;
+    const a = await opened(supabase);
+    const started = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(started.kind).toBe('ready');
+    await completeSyncSignIn(a.client.handle, null, 'keep', NOW);
+
+    const listed = await listSyncSessions(a.client.handle, null, NOW);
+    expect(listed).toEqual({
+      kind: 'ready',
+      sessions: [
+        expect.objectContaining({
+          sessionRef: 'sess-a-0001',
+          label: 'Desk',
+          current: true,
+          status: 'active',
+        }),
+        expect.objectContaining({ sessionRef: 'sess-b-0002', current: false }),
+      ],
+    });
+
+    expect(await renameSyncSession(a.client.handle, null, '   ', NOW)).toEqual({
+      kind: 'error',
+      message: 'Enter a name for this device.',
+    });
+    expect(await renameSyncSession(a.client.handle, null, '  My   Desk  ', NOW)).toEqual({
+      kind: 'done',
+    });
+    expect(supabase.registrationCalls.at(-1)).toMatchObject({ label: 'My Desk' });
+    expect(await listSyncSessions(a.client.handle, null, NOW)).toMatchObject({
+      kind: 'ready',
+      sessions: [
+        expect.objectContaining({ sessionRef: 'sess-a-0001', label: 'My Desk', current: true }),
+        expect.objectContaining({ sessionRef: 'sess-b-0002', current: false }),
+      ],
+    });
+
+    expect(await revokeSyncSessionByRef(a.client.handle, null, 'sess-b-0002', NOW)).toEqual({
+      kind: 'done',
+    });
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ signedIn: true });
+
+    expect(await revokeSyncSessionByRef(a.client.handle, null, 'sess-a-0001', NOW)).toEqual({
+      kind: 'done',
+    });
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({ signedIn: false });
+
+    const revokedSupabase = fakeSupabase();
+    revokedSupabase.sessionToken = SESSION_ACCESS_TOKEN;
+    const b = await opened(revokedSupabase);
+    const startedB = await beginSyncSignIn(b.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(startedB.kind).toBe('ready');
+    await completeSyncSignIn(b.client.handle, null, 'keep', NOW);
+    revokedSupabase.listError = 'revoked';
+    expect(await listSyncSessions(b.client.handle, null, NOW)).toEqual({
+      kind: 'error',
+      message: 'This sync session was revoked. Sign in again.',
+    });
+    expect(await getSyncOverview(b.client.handle, true)).toMatchObject({ signedIn: false });
+  }, 60_000);
+
+  it('clears the previous account sync data when a second account signs in with remove-previous', async () => {
+    const supabase = fakeSupabase();
+    const a = await opened(supabase);
+    const created = await createMangaIdentityWithInitialMapping(a.client.handle, {
+      canonicalTitle: 'First Account Title',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'mangadex',
+      providerMangaId: 'first-account',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    await addLibraryEntry(a.client.handle, {
+      mangaId: created.value.mangaId,
+      status: 'reading',
+    });
+    const startedA = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(startedA.kind).toBe('ready');
+    expect(await completeSyncSignIn(a.client.handle, null, 'upload')).toMatchObject({
+      kind: 'signed-in',
+      sync: { kind: 'synced' },
+    });
+
+    const pending = await createMangaIdentityWithInitialMapping(a.client.handle, {
+      canonicalTitle: 'Pending Before Switch',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'mangadex',
+      providerMangaId: 'before-switch',
+    });
+    expect(pending.ok).toBe(true);
+    expect(
+      nativeRows(a, `SELECT id FROM sync_outbox WHERE account_id = '${ACCOUNT_A}'`).length,
+    ).toBeGreaterThan(0);
+
+    const startedB = await beginSyncSignIn(a.client.handle, null, {
+      email: 'b@test',
+      code: '123456',
+    });
+    expect(startedB).toMatchObject({
+      kind: 'ready',
+      pending: {
+        mode: 'second-account',
+        previousAccountId: ACCOUNT_A,
+        previousEmail: 'a@test',
+      },
+    });
+    expect(await completeSyncSignIn(a.client.handle, null, 'remove-previous')).toMatchObject({
+      kind: 'signed-in',
+      sync: { kind: 'synced' },
+    });
+    expect(await getSyncOverview(a.client.handle, true)).toMatchObject({
+      signedIn: true,
+      accountId: ACCOUNT_B,
+      lastAccountId: ACCOUNT_B,
+      email: 'b@test',
+    });
+    expect(nativeRows(a, `SELECT id FROM sync_outbox WHERE account_id = '${ACCOUNT_A}'`)).toEqual(
+      [],
+    );
+    expect(
+      nativeRows(a, `SELECT collection FROM sync_acked WHERE account_id = '${ACCOUNT_A}'`),
+    ).toEqual([]);
+  }, 60_000);
+
+  it('retires replaced and scoped pending sign-in previews through the host auth store', async () => {
+    const supabase = fakeSupabase();
+    const auth = hostAuthStore();
+    const a = await opened(supabase, { authStore: auth.store });
+    const first = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(first.kind).toBe('ready');
+    const second = await beginSyncSignIn(a.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    expect(second.kind).toBe('ready');
+    expect(auth.revoked).toHaveLength(1);
+    expect(auth.revoked[0]).toMatchObject({ userId: ACCOUNT_A, email: 'a@test' });
+    expect(auth.cancelled).toEqual([]);
+    expect(await completeSyncSignIn(a.client.handle, null, 'keep')).toMatchObject({
+      kind: 'signed-in',
+    });
+
+    const session: SyncAuthSession = {
+      userId: ACCOUNT_A,
+      email: 'a@test',
+      accessToken: 'slot-access-token',
+      refreshToken: 'slot-refresh-token',
+      expiresAt: Date.now() + 3_600_000,
+      uploadLocalData: false,
+      slot: 'slot-host-1',
+    };
+    const slotAuth = hostAuthStore({
+      verify: async () => ({ ok: true, value: { session, generation: 0 } }),
+    });
+    const b = await opened(fakeSupabase(), { authStore: slotAuth.store });
+    const started = await beginSyncSignIn(b.client.handle, null, {
+      email: 'a@test',
+      code: '123456',
+    });
+    if (started.kind !== 'ready') throw new Error('expected ready preview');
+    expect(slotAuth.revoked).toEqual([]);
+    expect(slotAuth.cancelled).toEqual([]);
+    await signOutSync(b.client.handle, { previewId: started.pending.previewId });
+    expect(slotAuth.cancelled).toEqual(['slot-host-1']);
+    expect(slotAuth.revoked).toEqual([]);
   }, 60_000);
 });

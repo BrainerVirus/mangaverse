@@ -1,20 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { exportBackupDocumentV1 } from '../backup/export.js';
 import {
   clearAccountSyncData,
   clearAuthSession,
   countPendingOutbox,
+  forgetSession,
   getOrCreateDeviceId,
   initializeAuth,
   persistSession,
   type AuthSessionStore,
   readAuthSession,
   readKnownAccount,
+  readSessionLabel,
   writeAuthSession,
   writeKnownAccount,
+  writeSessionLabel,
 } from './account.js';
-import { enqueueRecordUpsert, setSyncSession } from './local-state.js';
+import {
+  enqueueRecordUpsert,
+  getSyncSession,
+  setSyncSession,
+  clearSyncSession,
+} from './local-state.js';
 import type { SyncAuthSession } from './auth.js';
 
 const ACCOUNT_A = '11111111-1111-4111-8111-111111111111';
@@ -128,5 +136,222 @@ describe('clearAccountSyncData', () => {
     expect(cleared.outbox).toBe(1);
     expect(countPendingOutbox(db, ACCOUNT_A)).toBe(0);
     expect(countPendingOutbox(db, ACCOUNT_B)).toBe(2);
+  });
+});
+
+function storeFor(
+  kind: 'browser' | 'desktop',
+  overrides: Partial<AuthSessionStore> = {},
+): {
+  store: AuthSessionStore;
+  saved: Array<[string, string, string]>;
+  cleared: Array<[string, string]>;
+} {
+  const saved: Array<[string, string, string]> = [];
+  const cleared: Array<[string, string]> = [];
+  const store: AuthSessionStore = {
+    kind,
+    read: async () => null,
+    save: async (subject, id, refresh) => {
+      saved.push([subject, id, refresh]);
+      return true;
+    },
+    clear: async (subject, id) => {
+      cleared.push([subject, id]);
+    },
+    ...overrides,
+  };
+  return { store, saved, cleared };
+}
+
+describe('initializeAuth active-session recovery', () => {
+  const ACTIVE = 'active-auth-v2';
+
+  function insertActive(
+    raw: Awaited<ReturnType<typeof createSqlJsHarness>>['raw'],
+    metadata: Record<string, unknown>,
+  ) {
+    raw.run("INSERT INTO sync_state(key, value_json, updated_at) VALUES (?, ?, '2026-01-01')", [
+      ACTIVE,
+      JSON.stringify(metadata),
+    ]);
+  }
+
+  it('clears a sync session whose account does not match the active metadata', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    setSyncSession(db, { accountId: ACCOUNT_B, deviceId: 'dev', expectedGeneration: 0 });
+    insertActive(raw, {
+      userId: ACCOUNT_A,
+      email: 'a@example.test',
+      uploadLocalData: true,
+      id: 'slot-1',
+    });
+    await initializeAuth(db, storeFor('browser').store);
+    expect(getSyncSession(db)).toBeUndefined();
+    expect(readAuthSession(db)).toBeUndefined();
+  });
+
+  it('does nothing when there is no session subject to clear', async () => {
+    const { db } = await createSqlJsHarness();
+    await initializeAuth(db, storeFor('browser').store);
+    expect(getSyncSession(db)).toBeUndefined();
+  });
+
+  it('clears the active metadata when the store has no refresh token', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'dev', expectedGeneration: 0 });
+    insertActive(raw, {
+      userId: ACCOUNT_A,
+      email: 'a@example.test',
+      uploadLocalData: true,
+      id: 'slot-1',
+    });
+    await initializeAuth(db, storeFor('browser', { read: async () => null }).store);
+    expect(getSyncSession(db)).toBeUndefined();
+    expect(readAuthSession(db)).toBeUndefined();
+    expect(raw.exec("SELECT key FROM sync_state WHERE key='active-auth-v2'")).toEqual([]);
+  });
+
+  it('restores a slot-bound session from the store without tokens in SQLite', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'dev', expectedGeneration: 0 });
+    insertActive(raw, {
+      userId: ACCOUNT_A,
+      email: 'a@example.test',
+      uploadLocalData: false,
+      id: 'slot-1',
+    });
+    const { store } = storeFor('browser', { read: async () => 'refresh-1' });
+    await initializeAuth(db, store);
+    expect(readAuthSession(db)).toMatchObject({
+      userId: ACCOUNT_A,
+      email: 'a@example.test',
+      uploadLocalData: false,
+      slot: 'slot-1',
+      accessToken: '',
+      refreshToken: '',
+      expiresAt: 0,
+    });
+  });
+});
+
+describe('persistSession edges', () => {
+  it('returns false for a browser session with no slot', async () => {
+    const { db } = await createSqlJsHarness();
+    const { store } = storeFor('browser');
+    await initializeAuth(db, store);
+    expect(await persistSession(db, SESSION, 1, true)).toBe(false);
+  });
+
+  it('keeps the desktop slot and skips the vault save when the token is already blank', async () => {
+    const { db } = await createSqlJsHarness();
+    const { store, saved } = storeFor('desktop');
+    await initializeAuth(db, store);
+    expect(await persistSession(db, SESSION, 1, true)).toBe(true);
+    expect(saved).toHaveLength(1);
+    expect(await persistSession(db, { ...SESSION, refreshToken: '' }, 2)).toBe(true);
+    expect(saved).toHaveLength(1);
+    expect(readAuthSession(db)).toMatchObject({ userId: ACCOUNT_A, refreshToken: '' });
+  });
+
+  it('returns false and leaves no live session when a browser store refuses to save', async () => {
+    const { db } = await createSqlJsHarness();
+    const { store, saved } = storeFor('browser', { save: async () => false });
+    await initializeAuth(db, store);
+    const session = { ...SESSION, slot: 'slot-1' };
+    expect(await persistSession(db, session, 1, true)).toBe(false);
+    expect(saved).toEqual([]);
+    expect(readAuthSession(db)).toBeUndefined();
+  });
+
+  it('clears the previous slot when a desktop save fails without changing the live session', async () => {
+    const { db } = await createSqlJsHarness();
+    let fail = false;
+    const { store, saved, cleared } = storeFor('desktop', {
+      save: async (...args) => {
+        saved.push(args);
+        return !fail;
+      },
+    });
+    await initializeAuth(db, store);
+    await persistSession(db, SESSION, 1, true);
+    const firstId = saved[0]?.[1];
+    fail = true;
+    const session = { ...SESSION, refreshToken: 'refresh-2' };
+    expect(await persistSession(db, session, 2)).toBe(true);
+    expect(cleared).toEqual([[ACCOUNT_A, firstId]]);
+    expect(readAuthSession(db)?.refreshToken).toBe('refresh-2');
+  });
+
+  it('clears the replaced slot when a browser session rotates its id', async () => {
+    const { db } = await createSqlJsHarness();
+    const { store, cleared } = storeFor('browser');
+    await initializeAuth(db, store);
+    await persistSession(db, { ...SESSION, slot: 'slot-1' }, 1, true);
+    expect(readAuthSession(db)).toMatchObject({ slot: 'slot-1' });
+    await persistSession(db, { ...SESSION, slot: 'slot-2', email: 'new@example.test' }, 2, true);
+    expect(cleared).toEqual([[ACCOUNT_A, 'slot-1']]);
+    expect(readAuthSession(db)).toMatchObject({ slot: 'slot-2', email: 'new@example.test' });
+  });
+
+  it('returns false when the live session is replaced during the store save', async () => {
+    const { db } = await createSqlJsHarness();
+    const { store } = storeFor('desktop', {
+      save: async () => {
+        writeAuthSession(db, { ...SESSION, userId: ACCOUNT_B }, 1);
+        return true;
+      },
+    });
+    await initializeAuth(db, store);
+    expect(await persistSession(db, SESSION, 1, true)).toBe(false);
+    expect(readAuthSession(db)).toMatchObject({ userId: ACCOUNT_B });
+  });
+
+  it('forgets the active slot and revokes the token on forgetSession', async () => {
+    const { db } = await createSqlJsHarness();
+    const revoke = vi.fn<(session: SyncAuthSession) => Promise<void>>(async () => {});
+    const { store, cleared } = storeFor('desktop', { revoke });
+    await initializeAuth(db, store);
+    writeAuthSession(db, SESSION, 1);
+    await persistSession(db, SESSION, 1, true);
+    setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'dev', expectedGeneration: 0 });
+
+    await forgetSession(db);
+
+    expect(readAuthSession(db)).toBeUndefined();
+    expect(getSyncSession(db)).toBeUndefined();
+    expect(cleared).toHaveLength(1);
+    expect(revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides a slot-bound session whose store marks the slot invalid', async () => {
+    const { db } = await createSqlJsHarness();
+    const { store } = storeFor('browser', { valid: () => false });
+    await initializeAuth(db, store);
+    writeAuthSession(db, { ...SESSION, slot: 'slot-1' }, 1);
+    expect(readAuthSession(db)).toBeUndefined();
+  });
+
+  it('ignores an empty label, writes a label with the default clock, and falls back to the session device id', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    expect(readSessionLabel(db)).toBeUndefined();
+    raw.run("INSERT INTO sync_state(key, value_json, updated_at) VALUES (?, ?, '2026-01-01')", [
+      'session-device-label',
+      JSON.stringify('   '),
+    ]);
+    expect(readSessionLabel(db)).toBe('   ');
+    raw.run("UPDATE sync_state SET value_json = ? WHERE key = 'session-device-label'", [
+      JSON.stringify(''),
+    ]);
+    expect(readSessionLabel(db)).toBeUndefined();
+    writeSessionLabel(db, 'Desk');
+    expect(readSessionLabel(db)).toBe('Desk');
+
+    setSyncSession(db, { accountId: ACCOUNT_A, deviceId: 'session-device', expectedGeneration: 0 });
+    expect(getOrCreateDeviceId(db)).toBe('session-device');
+    clearSyncSession(db);
+    const fresh = await createSqlJsHarness();
+    setSyncSession(fresh.db, { accountId: ACCOUNT_A, deviceId: '', expectedGeneration: 0 });
+    expect(getOrCreateDeviceId(fresh.db)).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

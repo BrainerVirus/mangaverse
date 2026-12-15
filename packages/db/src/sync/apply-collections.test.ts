@@ -3,8 +3,10 @@ import {
   categoryMembershipKey,
   chapterReadStateKey,
   encodeHlc,
+  mangaTitleKey,
   providerMappingKey,
   toProviderMappingId,
+  trackingLinkKey,
   type SyncRecordRow,
   type SyncSettingFieldRow,
 } from '@app/shared';
@@ -14,7 +16,7 @@ import { createMangaIdentityWithInitialMapping } from '../repositories/identitie
 import { upsertChapterMetadata } from '../repositories/chapters.js';
 import { changeReaderSettings, upsertProviderSettingsRecord } from '../repositories/settings.js';
 import { applyPulledRecord, applyPulledSettingField, drainPending } from './apply.js';
-import { setSyncSession } from './local-state.js';
+import { enqueueAppSettingField, setSyncSession } from './local-state.js';
 import type { SyncSession } from './types.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
@@ -1683,5 +1685,781 @@ describe('apply setting field tombstones and validation', () => {
     expect(
       rows(harness, "SELECT COUNT(*) FROM provider_settings WHERE provider_id = 'absent-provider'"),
     ).toEqual([[0]]);
+  });
+});
+
+describe('apply full-record defaults and validation edges', () => {
+  it('applies minimal identities, categories, library entries and preferences without optional fields', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+
+    // Identity without id is acknowledged without writing.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'manga_identities', record_key: 'no-id', payload: {} }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM manga_identities')).toBe(0);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'manga_identities', record_key: 'm-min', payload: { id: 'm-min' } }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT canonical_title, status, content_rating, default_provider_mapping_id, user_overrides_json FROM manga_identities WHERE id = 'm-min'",
+      ),
+    ).toEqual([['', 'unknown', 'unknown', '', null]]);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'manga_identities',
+          record_key: 'm-min',
+          payload: {
+            id: 'm-min',
+            canonicalTitle: 'Named',
+            status: 'ongoing',
+            contentRating: 'safe',
+            defaultProviderMappingId: 'map-min',
+            mergedFromIds: ['old'],
+            userOverrides: { title: 'Custom' },
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT canonical_title, user_overrides_json, merged_from_ids_json FROM manga_identities WHERE id = 'm-min'",
+      ),
+    ).toEqual([['Named', JSON.stringify({ title: 'Custom' }), JSON.stringify(['old'])]]);
+
+    // Category without id writes nothing; id-only uses defaults.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'categories', record_key: 'no-id', payload: {} }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'categories', record_key: 'cat-min', payload: { id: 'cat-min' } }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT name, color, pinned, sort_index, created_at, updated_at FROM categories WHERE id = 'cat-min'",
+      ),
+    ).toEqual([['', null, 0, null, null, null]]);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'categories',
+          record_key: 'cat-min',
+          payload: {
+            id: 'cat-min',
+            name: 'Full',
+            color: '#ff00aa',
+            pinned: true,
+            sortIndex: 4,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-02T00:00:00.000Z',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT name, color, pinned, sort_index, created_at, updated_at FROM categories WHERE id = 'cat-min'",
+      ),
+    ).toEqual([['Full', '#ff00aa', 1, 4, null, '2026-01-02T00:00:00.000Z']]);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'categories',
+          record_key: 'cat-full',
+          payload: {
+            id: 'cat-full',
+            name: 'Fresh',
+            color: '#00ffaa',
+            pinned: false,
+            sortIndex: 1,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-02T00:00:00.000Z',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT name, color, pinned, sort_index, created_at, updated_at FROM categories WHERE id = 'cat-full'",
+      ),
+    ).toEqual([['Fresh', '#00ffaa', 0, 1, '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z']]);
+
+    // Library entry without mangaId holds; minimal payload uses defaults, full updates.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'library_entries', record_key: 'missing', payload: {} }),
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'library_entries',
+          record_key: 'm-min',
+          payload: { mangaId: 'm-min' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT favorite, status, unread_count, progress_percent, last_read_chapter_id FROM library_entries WHERE manga_id = 'm-min'",
+      ),
+    ).toEqual([[0, 'reading', 0, null, null]]);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'library_entries',
+          record_key: 'm-min',
+          payload: {
+            mangaId: 'm-min',
+            favorite: true,
+            status: 'completed',
+            unreadCount: 3,
+            progressPercent: 90,
+            lastReadChapterId: 'ch',
+            activeProviderMappingId: 'map-min',
+            notes: 'note',
+            addedAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-02T00:00:00.000Z',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT favorite, status, unread_count, progress_percent, last_read_chapter_id, active_provider_mapping_id, notes FROM library_entries WHERE manga_id = 'm-min'",
+      ),
+    ).toEqual([[1, 'completed', 3, 90, 'ch', 'map-min', 'note']]);
+
+    // Reader and theme preference defaults and updates.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'reader_preferences', record_key: 'global', payload: {} }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'reader_preferences',
+          record_key: 'global',
+          payload: { id: 'global' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(harness, "SELECT settings_json, updated_at FROM reader_preferences WHERE id = 'global'"),
+    ).toEqual([['{}', null]]);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'reader_preferences',
+          record_key: 'global',
+          payload: {
+            id: 'global',
+            settings: { fitMode: 'width' },
+            updatedAt: '2026-01-03T00:00:00.000Z',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(harness, "SELECT settings_json, updated_at FROM reader_preferences WHERE id = 'global'"),
+    ).toEqual([[JSON.stringify({ fitMode: 'width' }), '2026-01-03T00:00:00.000Z']]);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'theme_preferences', record_key: 'global', payload: {} }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'theme_preferences',
+          record_key: 'global',
+          payload: { id: 'global' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT preset_id, dark, updated_at FROM theme_preferences WHERE id = 'global'",
+      ),
+    ).toEqual([['hanko-pop', 0, null]]);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'theme_preferences',
+          record_key: 'global',
+          payload: {
+            id: 'global',
+            presetId: 'high-contrast',
+            dark: true,
+            updatedAt: '2026-01-04T00:00:00.000Z',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT preset_id, dark, updated_at FROM theme_preferences WHERE id = 'global'",
+      ),
+    ).toEqual([['high-contrast', 1, '2026-01-04T00:00:00.000Z']]);
+
+    // Theme defaults: id-only takes fallback name/definition/timestamps; createdAt feeds updatedAt.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({ collection: 'themes', record_key: 'theme-none', payload: {} }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'themes',
+          record_key: 'theme-min',
+          payload: { id: 'theme-min' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'themes',
+          record_key: 'theme-created',
+          payload: { id: 'theme-created', createdAt: '2026-01-05T00:00:00.000Z' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        'SELECT id, name, definition_json, created_at, updated_at FROM themes ORDER BY id',
+      ),
+    ).toMatchObject([
+      ['theme-created', '', '{}', '2026-01-05T00:00:00.000Z', '2026-01-05T00:00:00.000Z'],
+      ['theme-min', '', '{}', expect.any(String), expect.any(String)],
+    ]);
+  });
+
+  it('inserts a pulled mapping without an id and updates tracking links in place', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    const { mangaId } = await seedTitle(harness, 'mapping-no-id');
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'manga_provider_mappings',
+          record_key: providerMappingKey('mangadex', 'mapped-new'),
+          payload: { mangaId, providerId: 'mangadex', providerMangaId: 'mapped-new' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    const inserted = rows(
+      harness,
+      "SELECT id, manga_id, provider_id, provider_manga_id FROM manga_provider_mappings WHERE provider_manga_id = 'mapped-new'",
+    )[0];
+    expect(inserted?.[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(inserted?.slice(1)).toEqual([mangaId, 'mangadex', 'mapped-new']);
+
+    const link = {
+      collection: 'tracking_links' as const,
+      payload: {
+        mangaId,
+        service: 'anilist',
+        externalId: '1',
+        externalUrl: 'https://anilist/1',
+      },
+    };
+    expect(
+      await applyPulledRecord(harness.db, session, record({ ...link, record_key: 'l-1' }), NOW),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          ...link,
+          record_key: 'l-1',
+          payload: { ...link.payload, externalId: '2', externalUrl: 'https://anilist/2' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT external_id, external_url FROM tracking_links WHERE service = 'anilist'",
+      ),
+    ).toEqual([['2', 'https://anilist/2']]);
+    // Re-applying the same external id leaves the row untouched but acknowledged.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          ...link,
+          record_key: 'l-1',
+          payload: { ...link.payload, externalId: '2', externalUrl: 'https://changed/2' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT external_id, external_url FROM tracking_links WHERE service = 'anilist'",
+      ),
+    ).toEqual([['2', 'https://anilist/2']]);
+  });
+
+  it('defaults missing chapter read-state fields and supports raw-only and release-only chapters', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    const { mangaId, mappingId } = await seedTitle(harness, 'read-defaults');
+    harness.raw.run(
+      `INSERT INTO chapters (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, release_id, language, title, chapter_index)
+       VALUES ('ch-raw', ?, ?, 'mangadex', 'raw-only', NULL, 'und', 'Raw only', 1),
+              ('ch-rel', ?, ?, 'mangadex', NULL, 'rel-only', 'und', 'Release only', 2)`,
+      [mangaId, mappingId, mangaId, mappingId],
+    );
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', 'read-defaults', 'raw-only'),
+          payload: {
+            providerId: 'mangadex',
+            providerMangaId: 'read-defaults',
+            providerChapterId: 'raw-only',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT read_percent, last_page_index, completed, updated_at FROM chapter_read_state WHERE chapter_id = 'ch-raw'",
+      ),
+    ).toEqual([[0, 0, 0, expect.any(String)]]);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', 'read-defaults', 'rel-only'),
+          payload: {
+            providerId: 'mangadex',
+            providerMangaId: 'read-defaults',
+            releaseId: 'rel-only',
+            readPercent: 55,
+            lastPageIndex: 2,
+            completed: false,
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT read_percent, last_page_index FROM chapter_read_state WHERE chapter_id = 'ch-rel'",
+      ),
+    ).toEqual([[55, 2]]);
+
+    // Non-deleted chapter read state with no payload is acknowledged without a write.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', 'read-defaults', 'rel-only'),
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      count(
+        harness,
+        "SELECT COUNT(*) FROM sync_acked WHERE collection = 'chapter_read_state' AND deleted = 0",
+      ),
+    ).toBeGreaterThanOrEqual(2);
+
+    // Tombstone whose target no longer exists is still acknowledged harmlessly.
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'chapter_read_state',
+          record_key: chapterReadStateKey('mangadex', 'gone', 'rel'),
+          deleted: true,
+          deleted_at: new Date().toISOString(),
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
+  it('deletes manga titles, tracking links and theme preferences, skipping malformed keys', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    const { mangaId } = await seedTitle(harness, 'delete-more');
+    for (const payload of [
+      { mangaId, locale: 'en', value: 'Alt' },
+      { mangaId, value: 'Plain' },
+    ]) {
+      expect(
+        await applyPulledRecord(
+          harness.db,
+          session,
+          record({ collection: 'manga_titles', record_key: `t-${payload.value}`, payload }),
+          NOW,
+        ),
+      ).toBe(true);
+    }
+    for (const recordKey of [
+      mangaTitleKey(mangaId, 'en', 'Alt'),
+      mangaTitleKey(mangaId, '', 'Plain'),
+    ]) {
+      expect(
+        await applyPulledRecord(
+          harness.db,
+          session,
+          record({
+            collection: 'manga_titles',
+            record_key: recordKey,
+            deleted: true,
+            deleted_at: new Date().toISOString(),
+            payload: null,
+          }),
+          NOW,
+        ),
+      ).toBe(true);
+    }
+    expect(count(harness, 'SELECT COUNT(*) FROM manga_titles')).toBe(0);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'tracking_links',
+          record_key: 'l-del',
+          payload: { mangaId, service: 'mal', externalId: '9' },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'tracking_links',
+          record_key: trackingLinkKey(mangaId, 'mal'),
+          deleted: true,
+          deleted_at: new Date().toISOString(),
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM tracking_links')).toBe(0);
+
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'theme_preferences',
+          record_key: 'global',
+          payload: { id: 'global', presetId: 'p', dark: false },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'theme_preferences',
+          record_key: 'global',
+          deleted: true,
+          deleted_at: new Date().toISOString(),
+          payload: null,
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(count(harness, 'SELECT COUNT(*) FROM theme_preferences')).toBe(0);
+
+    // Malformed composite keys are acknowledged without throwing or deleting.
+    for (const collection of [
+      'manga_provider_mappings',
+      'manga_titles',
+      'library_category_memberships',
+      'tracking_links',
+    ] as const) {
+      expect(
+        await applyPulledRecord(
+          harness.db,
+          session,
+          record({
+            collection,
+            record_key: 'malformed-key',
+            deleted: true,
+            deleted_at: new Date().toISOString(),
+            payload: null,
+          }),
+          NOW,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('ignores a setting field shadowed by a newer pending local edit', async () => {
+    const harness = await createSqlJsHarness();
+    const session = sessionOf(harness);
+    enqueueAppSettingField(harness.db, 'explicitContent', true, 9_500_000);
+    applyPulledSettingField(
+      harness.db,
+      session,
+      {
+        collection: 'app_settings',
+        record_key: 'global',
+        field: 'explicitContent',
+        hlc: encodeHlc(9_000_000, 0),
+        device_id: 'dev-x',
+        value: false,
+        updated_at: new Date(9_000_000).toISOString(),
+        server_seq: 1,
+      } as SyncSettingFieldRow,
+      NOW,
+    );
+    expect(count(harness, 'SELECT COUNT(*) FROM app_settings')).toBe(0);
+    expect(count(harness, 'SELECT COUNT(*) FROM sync_setting_state')).toBe(0);
+
+    // A newer remote value than the pending local edit applies.
+    applyPulledSettingField(
+      harness.db,
+      session,
+      {
+        collection: 'app_settings',
+        record_key: 'global',
+        field: 'explicitContent',
+        hlc: encodeHlc(9_600_000, 0),
+        device_id: 'dev-x',
+        value: false,
+        updated_at: new Date(9_600_000).toISOString(),
+        server_seq: 2,
+      } as SyncSettingFieldRow,
+      NOW,
+    );
+    expect(
+      rows(
+        harness,
+        "SELECT json_extract(value_json, '$.explicitContent') FROM app_settings WHERE key = 'global'",
+      ),
+    ).toEqual([[0]]);
+  });
+});
+
+describe('apply mapping collision merge', () => {
+  function seedPair(ids: { localId: string; incomingId: string }) {
+    return createSqlJsHarness().then((harness) => {
+      harness.raw.run(
+        `INSERT INTO manga_identities
+          (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+         VALUES (?, 'Local', 'ongoing', 'safe', 0, 'local-map')`,
+        [ids.localId],
+      );
+      harness.raw.run(
+        `INSERT INTO manga_identities
+          (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+         VALUES (?, 'Incoming', 'ongoing', 'safe', 0, 'incoming-map')`,
+        [ids.incomingId],
+      );
+      harness.raw.run(
+        `INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id)
+         VALUES ('local-map', ?, 'mangadex', 'collide')`,
+        [ids.localId],
+      );
+      harness.raw.run(
+        `INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id)
+         VALUES ('incoming-map', ?, 'mangadex', 'incoming-only')`,
+        [ids.incomingId],
+      );
+      return { harness, session: sessionOf(harness) };
+    });
+  }
+
+  it('merges the incoming identity into the lower local identity, reassigning the mapping first', async () => {
+    const { harness, session } = await seedPair({ localId: 'a-local', incomingId: 'z-incoming' });
+    harness.raw.run('DELETE FROM sync_outbox');
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'manga_provider_mappings',
+          record_key: providerMappingKey('mangadex', 'collide'),
+          payload: {
+            mangaId: 'z-incoming',
+            providerId: 'mangadex',
+            providerMangaId: 'collide',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT manga_id FROM manga_provider_mappings WHERE provider_id = 'mangadex' AND provider_manga_id = 'collide'",
+      ),
+    ).toEqual([['a-local']]);
+    expect(count(harness, "SELECT COUNT(*) FROM manga_identities WHERE id = 'z-incoming'")).toBe(0);
+    expect(rows(harness, "SELECT merged FROM manga_identities WHERE id = 'a-local'")).toEqual([
+      [1],
+    ]);
+    // The merge correction is enqueued for other devices.
+    expect(
+      count(harness, "SELECT COUNT(*) FROM sync_outbox WHERE collection = 'manga_identities'"),
+    ).toBeGreaterThan(0);
+  });
+
+  it('merges the local identity into the lower incoming identity with its library entry and membership', async () => {
+    const { harness, session } = await seedPair({ localId: 'z-local', incomingId: 'a-incoming' });
+    harness.raw.run(`
+      INSERT INTO categories (id, name) VALUES ('cat-1', 'Category');
+      INSERT INTO library_entries (id, manga_id, status) VALUES ('entry-local', 'z-local', 'reading');
+      INSERT INTO library_category_memberships (library_entry_id, category_id)
+      VALUES ('entry-local', 'cat-1');
+      DELETE FROM sync_outbox;
+    `);
+    expect(
+      await applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'manga_provider_mappings',
+          record_key: providerMappingKey('mangadex', 'collide'),
+          payload: {
+            mangaId: 'a-incoming',
+            providerId: 'mangadex',
+            providerMangaId: 'collide',
+          },
+        }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      rows(
+        harness,
+        "SELECT manga_id FROM manga_provider_mappings WHERE provider_manga_id = 'collide'",
+      ),
+    ).toEqual([['a-incoming']]);
+    expect(count(harness, "SELECT COUNT(*) FROM manga_identities WHERE id = 'z-local'")).toBe(0);
+    expect(rows(harness, "SELECT manga_id FROM library_entries WHERE id = 'entry-local'")).toEqual([
+      ['a-incoming'],
+    ]);
+    // The loser membership tombstone and winner rows travel in the outbox.
+    expect(
+      count(
+        harness,
+        "SELECT COUNT(*) FROM sync_outbox WHERE collection = 'library_category_memberships'",
+      ),
+    ).toBeGreaterThanOrEqual(2);
   });
 });

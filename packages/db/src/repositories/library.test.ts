@@ -3,11 +3,25 @@ import { toCategoryId, toLibraryEntryId, toProviderId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
 import {
+  addLibraryEntriesToCategories,
   addLibraryEntry,
+  createLibraryCategory,
+  deleteLibraryCategory,
+  getLibraryEntry,
   listLibraryContinueReading,
   listLibraryEntries,
+  listLibraryEntryPage,
+  listRecentlyReadLibraryEntries,
   listLibraryRecentlyUpdated,
+  removeLibraryEntriesFromCategories,
+  removeLibraryEntry,
+  setLibraryCategoryPinned,
+  setLibraryEntriesFavorite,
+  setLibraryEntriesStatus,
+  setLibraryEntryActiveProviderMapping,
   setLibraryEntryCategories,
+  setLibraryEntryFavorite,
+  updateLibraryCategory,
 } from './library.js';
 
 async function createManga(
@@ -353,5 +367,159 @@ describe('library overview shelves', () => {
         (entry) => entry.mangaId,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('library entry and category edge paths', () => {
+  it('reports missing identities and entries across single-entry operations', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    expect(
+      await addLibraryEntry(db, { mangaId: 'missing' as never, status: 'reading' }),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.manga_missing' } });
+
+    const mangaId = await createManga(db, 'edges-1');
+    const entry = await addLibraryEntry(db, { mangaId, status: 'reading' });
+    if (!entry.ok) throw new Error(entry.error.message);
+    const entryId = entry.value;
+
+    await removeLibraryEntry(db, toLibraryEntryId('missing-entry'));
+    expect(await getLibraryEntry(db, toLibraryEntryId('missing-entry'))).toBeUndefined();
+
+    expect(
+      await setLibraryEntryFavorite(db, toLibraryEntryId('missing-entry'), true),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'db.library.entry_missing' },
+    });
+    expect(
+      await setLibraryEntryCategories(db, toLibraryEntryId('missing-entry'), []),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.entry_missing' } });
+    expect(
+      await setLibraryEntryActiveProviderMapping(db, toLibraryEntryId('missing-entry'), undefined),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.entry_missing' } });
+
+    const otherManga = await createManga(db, 'edges-2');
+    const otherEntry = await addLibraryEntry(db, { mangaId: otherManga, status: 'reading' });
+    if (!otherEntry.ok) throw new Error(otherEntry.error.message);
+
+    expect(
+      await setLibraryEntryActiveProviderMapping(db, entryId, 'missing-mapping' as never),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.mapping_not_found' } });
+    const other = raw.exec(
+      `SELECT default_provider_mapping_id FROM manga_identities WHERE id = '${otherManga}'`,
+    )[0]?.values[0]?.[0] as string;
+    expect(await setLibraryEntryActiveProviderMapping(db, entryId, other as never)).toMatchObject({
+      ok: false,
+      error: { code: 'db.library.mapping_wrong_manga' },
+    });
+
+    expect(await setLibraryEntryFavorite(db, entryId, true)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect((await getLibraryEntry(db, entryId))?.favorite).toBe(true);
+
+    // Clearing the active mapping follows the manga default.
+    expect(await setLibraryEntryActiveProviderMapping(db, entryId, undefined)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+
+    const category = await createLibraryCategory(db, { name: 'Remove me' });
+    if (!category.ok) throw new Error(category.error.message);
+    expect(await setLibraryEntryCategories(db, entryId, [category.value])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    await removeLibraryEntry(db, entryId);
+    expect(await getLibraryEntry(db, entryId)).toBeUndefined();
+    expect(raw.exec('SELECT COUNT(*) FROM library_category_memberships')[0]?.values[0]?.[0]).toBe(
+      0,
+    );
+  });
+
+  it('lists recently read entries with and without categories and supports empty-agent limit', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    expect(await listRecentlyReadLibraryEntries(db, 0)).toEqual([]);
+
+    const a = await createManga(db, 'recent-a');
+    const b = await createManga(db, 'recent-b');
+    const entryA = await addLibraryEntry(db, {
+      mangaId: a,
+      id: toLibraryEntryId('ea'),
+      status: 'reading',
+    });
+    const entryB = await addLibraryEntry(db, {
+      mangaId: b,
+      id: toLibraryEntryId('eb'),
+      status: 'reading',
+    });
+    if (!entryA.ok || !entryB.ok) throw new Error('setup failed');
+    const catA = await createLibraryCategory(db, { name: 'One' });
+    const catB = await createLibraryCategory(db, { name: 'Two' });
+    if (!catA.ok || !catB.ok) throw new Error('setup failed');
+    expect(
+      await addLibraryEntriesToCategories(db, [entryA.value], [catA.value, catB.value]),
+    ).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    raw.run(
+      "UPDATE library_entries SET last_read_chapter_id = 'ch-a', updated_at = '2026-05-01T00:00:00.000Z' WHERE id = 'ea'",
+    );
+    raw.run(
+      "UPDATE library_entries SET last_read_chapter_id = 'ch-b', updated_at = '2026-04-01T00:00:00.000Z' WHERE id = 'eb'",
+    );
+
+    const recent = await listRecentlyReadLibraryEntries(db, 10);
+    expect(recent.map((entry) => entry.id)).toEqual([
+      toLibraryEntryId('ea'),
+      toLibraryEntryId('eb'),
+    ]);
+    const compareIds = (left: string, right: string) => left.localeCompare(right);
+    expect([...(recent[0]?.categoryIds ?? [])].sort(compareIds)).toEqual(
+      [catA.value, catB.value].sort(compareIds),
+    );
+    expect(recent[1]?.categoryIds).toEqual([]);
+
+    const page = await listLibraryEntryPage(db, { limit: 0 });
+    expect(page.items).toEqual([]);
+    expect(page.total).toBe(2);
+  });
+
+  it('validates category updates, pins and bulk operations', async () => {
+    const { db } = await createSqlJsHarness();
+    const first = await createLibraryCategory(db, { name: 'Alpha' });
+    const second = await createLibraryCategory(db, { name: 'Beta' });
+    if (!first.ok || !second.ok) throw new Error('setup failed');
+
+    expect(
+      await updateLibraryCategory(db, toCategoryId('missing'), { name: 'Nope' }),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.category_missing' } });
+    expect(await updateLibraryCategory(db, second.value, { name: 'alpha' })).toMatchObject({
+      ok: false,
+    });
+    expect(await setLibraryCategoryPinned(db, toCategoryId('missing'), true)).toMatchObject({
+      ok: false,
+      error: { code: 'db.library.category_missing' },
+    });
+    expect(await deleteLibraryCategory(db, toCategoryId('missing'))).toMatchObject({
+      ok: false,
+      error: { code: 'db.library.category_missing' },
+    });
+
+    expect(
+      await removeLibraryEntriesFromCategories(db, [toLibraryEntryId('missing')], [first.value]),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.category_assignment_invalid' } });
+    expect(
+      await removeLibraryEntriesFromCategories(db, [], [toCategoryId('missing')]),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.category_assignment_invalid' } });
+    expect(
+      await setLibraryEntriesStatus(db, [toLibraryEntryId('missing')], 'completed'),
+    ).toMatchObject({ ok: false, error: { code: 'db.library.entry_missing' } });
+    expect(await setLibraryEntriesFavorite(db, [toLibraryEntryId('missing')], true)).toMatchObject({
+      ok: false,
+      error: { code: 'db.library.entry_missing' },
+    });
   });
 });

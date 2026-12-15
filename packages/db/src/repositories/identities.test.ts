@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { toMangaId } from '@app/shared';
+import {
+  toMangaId,
+  toProviderId,
+  toProviderMangaId,
+  toProviderMappingId,
+  type MangaIdentity,
+} from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
+  addProviderMapping,
   createMangaIdentityWithInitialMapping,
   getMangaIdentities,
+  getMangaIdentity,
   listMangaTagLabels,
+  setDefaultProviderMapping,
+  setMangaCoverOverride,
+  setPreferredChapterSource,
+  upsertMangaIdentity,
 } from './identities.js';
 
 describe('getMangaIdentities', () => {
@@ -114,5 +126,350 @@ describe('listMangaTagLabels', () => {
     ]);
     expect(await listMangaTagLabels(db, toMangaId('missing'))).toEqual([]);
     raw.close();
+  });
+});
+
+describe('identity read optional fields', () => {
+  it('projects every optional relation field and leaves absent ones off', async () => {
+    const { raw, db } = await createSqlJsHarness();
+    raw.run(`
+      INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, language, description, cover_image_url,
+         merged, merged_from_ids_json, user_overrides_json, default_provider_mapping_id,
+         preferred_chapter_source_id, created_at, updated_at)
+      VALUES
+        ('m-full', 'Full', 'ongoing', 'safe', 'ja', 'A description', 'https://covers/full.jpg',
+         1, '["m-old"]', '{"title":"Custom"}', 'map-full', 'map-full',
+         '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
+        ('m-sparse', 'Sparse', 'ongoing', 'safe', NULL, NULL, NULL,
+         0, NULL, NULL, 'map-sparse', NULL, NULL, NULL);
+      INSERT INTO manga_provider_mappings
+        (id, manga_id, provider_id, provider_manga_id, provider_title, provider_url, last_synced_at)
+      VALUES
+        ('map-full', 'm-full', 'alpha', 'a-1', 'Alpha Title', 'https://alpha/1', '2026-01-03T00:00:00.000Z'),
+        ('map-sparse', 'm-sparse', 'beta', 'b-1', NULL, NULL, NULL);
+      INSERT INTO manga_titles (id, manga_id, value, locale)
+      VALUES ('t-1', 'm-full', 'Alt', 'en'), ('t-2', 'm-full', 'No Locale', NULL);
+      INSERT INTO manga_people (id, manga_id, name, kind, role)
+      VALUES
+        ('p-1', 'm-full', 'Author One', 'author', 'Story'),
+        ('p-2', 'm-full', 'Author Two', 'author', NULL),
+        ('p-3', 'm-full', 'Artist One', 'artist', 'Art'),
+        ('p-4', 'm-full', 'Artist Two', 'artist', '');
+      INSERT INTO manga_tags (id, label, namespace) VALUES
+        ('tag-1', 'Action', 'genre'), ('tag-2', 'Plain', NULL);
+      INSERT INTO manga_tag_memberships (manga_id, tag_id) VALUES
+        ('m-full', 'tag-1'), ('m-full', 'tag-2');
+      INSERT INTO tracking_links (id, manga_id, service, external_id, external_url, last_synced_at)
+      VALUES
+        ('tr-1', 'm-full', 'anilist', '1', 'https://anilist/1', '2026-01-04T00:00:00.000Z'),
+        ('tr-2', 'm-full', 'mal', '2', NULL, NULL);
+    `);
+
+    const [full, sparse] = await getMangaIdentities(db, [
+      toMangaId('m-full'),
+      toMangaId('m-sparse'),
+    ]);
+
+    expect(full).toMatchObject({
+      language: 'ja',
+      description: 'A description',
+      coverImageUrl: 'https://covers/full.jpg',
+      userOverrides: { title: 'Custom' },
+      mergedFromIds: ['m-old'],
+      preferredChapterSourceId: 'map-full',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      alternativeTitles: [{ value: 'Alt', locale: 'en' }, { value: 'No Locale' }],
+      authors: [{ name: 'Author One', role: 'Story' }, { name: 'Author Two' }],
+      artists: [{ name: 'Artist One', role: 'Art' }, { name: 'Artist Two' }],
+      providerMappings: [
+        {
+          id: 'map-full',
+          providerTitle: 'Alpha Title',
+          providerUrl: 'https://alpha/1',
+          lastSyncedAt: '2026-01-03T00:00:00.000Z',
+        },
+      ],
+      tags: [
+        { id: 'tag-1', label: 'Action', namespace: 'genre' },
+        { id: 'tag-2', label: 'Plain' },
+      ],
+      trackingLinks: [
+        {
+          service: 'anilist',
+          externalId: '1',
+          externalUrl: 'https://anilist/1',
+          lastSyncedAt: '2026-01-04T00:00:00.000Z',
+        },
+        { service: 'mal', externalId: '2' },
+      ],
+    });
+    expect(sparse).toMatchObject({
+      providerMappings: [{ id: 'map-sparse', providerId: 'beta' }],
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+    });
+    expect(sparse?.language).toBeUndefined();
+    expect(sparse?.createdAt).toBeUndefined();
+    expect(sparse?.trackingLinks).toBeUndefined();
+  });
+
+  it('reads an identity with no mappings or relations', async () => {
+    const { raw, db } = await createSqlJsHarness();
+    raw.run(`
+      INSERT INTO manga_identities (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+      VALUES ('m-bare', 'Bare', 'ongoing', 'safe', 0, '');
+    `);
+    const [bare] = await getMangaIdentities(db, [toMangaId('m-bare')]);
+    expect(bare).toMatchObject({ id: 'm-bare', providerMappings: [], tags: [] });
+  });
+});
+
+describe('identity write validation and upsert', () => {
+  it('refuses duplicate provider mappings when creating and adding', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Duplicate',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
+    });
+    if (!created.ok) throw new Error('setup failed');
+
+    expect(
+      await createMangaIdentityWithInitialMapping(db, {
+        canonicalTitle: 'Duplicate Again',
+        status: 'ongoing',
+        contentRating: 'safe',
+        providerId: toProviderId('alpha'),
+        providerMangaId: toProviderMangaId('a-1'),
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.duplicate_mapping' } });
+
+    expect(
+      await addProviderMapping(db, {
+        mangaId: created.value.mangaId,
+        providerId: toProviderId('alpha'),
+        providerMangaId: toProviderMangaId('a-1'),
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.duplicate_mapping' } });
+  });
+
+  it('adds a mapping with a provider URL and refuses an unknown default mapping', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Mapping',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
+      language: 'en',
+    });
+    if (!created.ok) throw new Error('setup failed');
+
+    const added = await addProviderMapping(db, {
+      mangaId: created.value.mangaId,
+      providerId: toProviderId('beta'),
+      providerMangaId: toProviderMangaId('b-1'),
+      providerTitle: 'Beta',
+      providerUrl: 'https://beta/1',
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    const identity = await getMangaIdentity(db, created.value.mangaId);
+    expect(identity?.providerMappings).toHaveLength(2);
+    expect(identity?.providerMappings[1]).toMatchObject({
+      id: added.value,
+      providerTitle: 'Beta',
+      providerUrl: 'https://beta/1',
+    });
+
+    expect(
+      await setDefaultProviderMapping(db, created.value.mangaId, toProviderMappingId('missing')),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.mapping_not_found' } });
+  });
+
+  it('validates and clears the custom cover override', async () => {
+    const { db } = await createSqlJsHarness();
+    expect(
+      await setMangaCoverOverride(db, toMangaId('missing'), 'https://covers/1.jpg'),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.missing' } });
+
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Cover',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
+    });
+    if (!created.ok) throw new Error('setup failed');
+
+    expect(
+      await setMangaCoverOverride(db, created.value.mangaId, 'ftp://covers/1.jpg'),
+    ).toMatchObject({ ok: false, error: { code: 'db.identity.invalid_cover_url' } });
+    expect(
+      await setMangaCoverOverride(db, created.value.mangaId, 'https://covers/custom.jpg'),
+    ).toMatchObject({ ok: true });
+    expect((await getMangaIdentity(db, created.value.mangaId))?.userOverrides).toEqual({
+      coverImageUrl: 'https://covers/custom.jpg',
+    });
+    expect(await setMangaCoverOverride(db, created.value.mangaId, undefined)).toMatchObject({
+      ok: true,
+    });
+    expect((await getMangaIdentity(db, created.value.mangaId))?.userOverrides).toBeUndefined();
+  });
+
+  it('clears a preferred chapter source when set to undefined', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Preferred',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
+    });
+    if (!created.ok) throw new Error('setup failed');
+    expect(
+      await setPreferredChapterSource(db, created.value.mangaId, created.value.mappingId),
+    ).toEqual({ ok: true, value: undefined });
+    expect((await getMangaIdentity(db, created.value.mangaId))?.preferredChapterSourceId).toBe(
+      created.value.mappingId,
+    );
+    expect(await setPreferredChapterSource(db, created.value.mangaId, undefined)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(
+      (await getMangaIdentity(db, created.value.mangaId))?.preferredChapterSourceId,
+    ).toBeUndefined();
+  });
+
+  it('inserts a full identity with mappings, then updates metadata and mappings by id', async () => {
+    const { db } = await createSqlJsHarness();
+    const mappingId = toProviderMappingId('map-1');
+    const secondMappingId = toProviderMappingId('map-2');
+    const identity: MangaIdentity = {
+      id: toMangaId('m-upsert'),
+      canonicalTitle: 'Upserted',
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
+          providerTitle: 'Alpha',
+          providerUrl: 'https://alpha/1',
+        },
+        {
+          id: secondMappingId,
+          providerId: toProviderId('beta'),
+          providerMangaId: toProviderMangaId('b-1'),
+        },
+      ],
+      defaultProviderMappingId: mappingId,
+      merged: false,
+      language: 'en',
+      description: 'First description',
+      coverImageUrl: 'https://covers/1.jpg',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    await upsertMangaIdentity(db, identity);
+
+    expect(await getMangaIdentity(db, identity.id)).toMatchObject({
+      canonicalTitle: 'Upserted',
+      language: 'en',
+      description: 'First description',
+      coverImageUrl: 'https://covers/1.jpg',
+      providerMappings: [
+        {
+          id: mappingId,
+          providerTitle: 'Alpha',
+          providerUrl: 'https://alpha/1',
+        },
+        { id: secondMappingId, providerId: toProviderId('beta') },
+      ],
+    });
+
+    const { coverImageUrl: _omittedCover, ...withoutCover } = identity;
+    await upsertMangaIdentity(db, {
+      ...withoutCover,
+      canonicalTitle: 'Upserted Renamed',
+      description: 'Second description',
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
+          providerTitle: 'Alpha New Title',
+        },
+        {
+          id: secondMappingId,
+          providerId: toProviderId('beta'),
+          providerMangaId: toProviderMangaId('b-1'),
+          providerUrl: 'https://beta/1',
+        },
+      ],
+    });
+
+    const updated = await getMangaIdentity(db, identity.id);
+    expect(updated).toMatchObject({
+      canonicalTitle: 'Upserted Renamed',
+      description: 'Second description',
+      providerMappings: [
+        { id: mappingId, providerTitle: 'Alpha New Title' },
+        { id: secondMappingId, providerUrl: 'https://beta/1' },
+      ],
+    });
+    expect(updated?.providerMappings[1]?.providerTitle).toBeUndefined();
+    // An omitted optional field on update does not clear the stored value.
+    expect(updated?.coverImageUrl).toBe('https://covers/1.jpg');
+  });
+
+  it('inserts an identity without optional fields and updates an existing one without optional fields', async () => {
+    const { db } = await createSqlJsHarness();
+    const mappingId = toProviderMappingId('map-min');
+    const identity: MangaIdentity = {
+      id: toMangaId('m-min'),
+      canonicalTitle: 'Minimal',
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
+        },
+      ],
+      defaultProviderMappingId: mappingId,
+      merged: false,
+    };
+    await upsertMangaIdentity(db, identity);
+    expect((await getMangaIdentity(db, identity.id))?.createdAt).toBeDefined();
+    await upsertMangaIdentity(db, {
+      ...identity,
+      canonicalTitle: 'Minimal Updated',
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
+        },
+      ],
+    });
+    expect((await getMangaIdentity(db, identity.id))?.canonicalTitle).toBe('Minimal Updated');
   });
 });

@@ -4,9 +4,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
-import { readAuthSession, writeAuthSession } from './account.js';
+import {
+  initializeAuth,
+  readAuthSession,
+  writeAuthSession,
+  type AuthSessionStore,
+} from './account.js';
 import type { SyncAuthSession } from './auth.js';
-import { readGatewaySession, type GatewayAccessOutcome } from './gateway-access.js';
+import {
+  authConfig,
+  freshAuthSession,
+  readGatewaySession,
+  resolveSyncServiceConfig,
+  type GatewayAccessOutcome,
+} from './gateway-access.js';
 import { setSyncSession } from './local-state.js';
 import { readGatewayAccess, runSyncPass, signOutSync } from './operations.js';
 
@@ -273,6 +284,244 @@ describe('runSyncPass session end', () => {
     expect(await runSyncPass(db, service(stubAuth()), NOW)).toMatchObject({
       kind: 'signed-out',
       reason: 'signed-out',
+    });
+  });
+});
+
+describe('service config resolution', () => {
+  it('returns null unless both URL and anon key are present and http(s)', () => {
+    expect(resolveSyncServiceConfig({})).toBeNull();
+    expect(resolveSyncServiceConfig({ SUPABASE_URL: '  ' })).toBeNull();
+    expect(resolveSyncServiceConfig({ SUPABASE_ANON_KEY: 'anon' })).toBeNull();
+    expect(
+      resolveSyncServiceConfig({ SUPABASE_URL: 'http://sync.test', SUPABASE_ANON_KEY: '' }),
+    ).toBeNull();
+    expect(
+      resolveSyncServiceConfig({ SUPABASE_URL: 'ftp://sync.test', SUPABASE_ANON_KEY: 'anon' }),
+    ).toBeNull();
+    expect(
+      resolveSyncServiceConfig({ SUPABASE_URL: 'http://sync.test', SUPABASE_ANON_KEY: 'anon' }),
+    ).toEqual({
+      url: 'http://sync.test',
+      anonKey: 'anon',
+    });
+  });
+
+  it('trims the pair and strips trailing slashes from the URL', () => {
+    expect(
+      resolveSyncServiceConfig({
+        SUPABASE_URL: '  https://sync.example.test/base///  ',
+        SUPABASE_ANON_KEY: '  anon-key  ',
+      }),
+    ).toEqual({ url: 'https://sync.example.test/base', anonKey: 'anon-key' });
+  });
+
+  it('copies fetchImpl and now only when provided to authConfig', () => {
+    const fetchImpl = (async () => new Response('{}')) as unknown as typeof fetch;
+    const now = () => 123;
+    expect(authConfig({ url: 'http://sync.test', anonKey: 'anon', fetchImpl, now })).toEqual({
+      url: 'http://sync.test',
+      anonKey: 'anon',
+      fetchImpl,
+      now,
+    });
+    expect(authConfig({ url: 'http://sync.test', anonKey: 'anon' })).toEqual({
+      url: 'http://sync.test',
+      anonKey: 'anon',
+    });
+  });
+});
+
+describe('freshAuthSession through a session store', () => {
+  function store(overrides: Partial<AuthSessionStore>): AuthSessionStore {
+    return {
+      kind: 'browser',
+      read: async () => 'refresh-1',
+      save: async () => true,
+      clear: async () => {},
+      ...overrides,
+    };
+  }
+
+  it('uses store.refresh for a near-expiry token and persists the rotated session', async () => {
+    const refresh = async () => ({
+      ok: true as const,
+      value: {
+        ...SESSION,
+        slot: 'slot-1',
+        accessToken: 'store-access',
+        refreshToken: 'store-refresh',
+      },
+    });
+    const { db } = await createSqlJsHarness();
+    await initializeAuth(db, store({ refresh }));
+    const auth = { ...SESSION, slot: 'slot-1', expiresAt: NOW - 1 };
+    writeAuthSession(db, auth, NOW);
+    const saved: string[] = [];
+    const withSave = store({
+      refresh,
+      save: async (_subject, id, refreshToken) => {
+        saved.push(`${id}:${refreshToken}`);
+        return true;
+      },
+    });
+    await initializeAuth(db, withSave);
+    // initializeAuth clears the live session when no active metadata exists; re-seed it.
+    writeAuthSession(db, auth, NOW);
+    setSyncSession(db, { accountId: ACCOUNT, deviceId: 'device', expectedGeneration: 0 }, NOW);
+
+    expect(await readGatewayAccess(db, service(stubAuth()), NOW)).toEqual({
+      accessToken: 'store-access',
+    });
+    expect(saved).toEqual(['slot-1:store-refresh']);
+  });
+
+  it('reports unreachable when a store refresh returns another account', async () => {
+    const refresh = async () => ({
+      ok: true as const,
+      value: { ...SESSION, userId: OTHER_ACCOUNT, accessToken: 'other-access' },
+    });
+    const { db } = await createSqlJsHarness();
+    await initializeAuth(db, store({ refresh }));
+    writeAuthSession(db, { ...SESSION, slot: 'slot-1', expiresAt: NOW - 1 }, NOW);
+    setSyncSession(db, { accountId: ACCOUNT, deviceId: 'device', expectedGeneration: 0 }, NOW);
+
+    const outcome = await readGatewaySession(db, service(stubAuth()), NOW);
+
+    expect(outcome).toMatchObject({ kind: 'unavailable' });
+    expect(JSON.stringify(outcome)).not.toContain('other-access');
+  });
+
+  it('reports unreachable when the store refuses to save the rotated session', async () => {
+    const refresh = async () => ({
+      ok: true as const,
+      value: {
+        ...SESSION,
+        slot: 'slot-1',
+        accessToken: 'store-access',
+        refreshToken: 'store-refresh',
+      },
+    });
+    const { db } = await createSqlJsHarness();
+    await initializeAuth(db, store({ refresh, save: async () => false }));
+    writeAuthSession(db, { ...SESSION, slot: 'slot-1', expiresAt: NOW - 1 }, NOW);
+    setSyncSession(db, { accountId: ACCOUNT, deviceId: 'device', expectedGeneration: 0 }, NOW);
+
+    const outcome = await readGatewaySession(db, service(stubAuth()), NOW);
+
+    expect(outcome).toMatchObject({ kind: 'unavailable' });
+    expect(JSON.stringify(outcome)).not.toContain('store-access');
+  });
+
+  it('reports unreachable when the stored session object was replaced mid-refresh', async () => {
+    const { db } = await createSqlJsHarness();
+    const refresh = async () => {
+      writeAuthSession(
+        db,
+        { ...SESSION, slot: 'slot-1', accessToken: 'other-access', refreshToken: 'refresh-2' },
+        NOW,
+      );
+      return { ok: true as const, value: { ...SESSION, accessToken: 'store-access' } };
+    };
+    await initializeAuth(db, store({ refresh }));
+    writeAuthSession(db, { ...SESSION, slot: 'slot-1', expiresAt: NOW - 1 }, NOW);
+    setSyncSession(db, { accountId: ACCOUNT, deviceId: 'device', expectedGeneration: 0 }, NOW);
+
+    const outcome = await readGatewaySession(db, service(stubAuth()), NOW);
+
+    expect(outcome).toMatchObject({ kind: 'unavailable' });
+    expect(readAuthSession(db)).toMatchObject({ accessToken: 'other-access' });
+  });
+
+  it('cleans up the in-flight entry only for the refresh that owns it', async () => {
+    let releaseA: (() => void) | undefined;
+    let releaseB: (() => void) | undefined;
+    const calls: string[] = [];
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { refresh_token?: string };
+      calls.push(body.refresh_token ?? '');
+      if (body.refresh_token === 'refresh-a') {
+        await new Promise<void>((resolve) => {
+          releaseA = resolve;
+        });
+        return new Response(
+          JSON.stringify({
+            access_token: 'access-a-new',
+            refresh_token: 'refresh-a-new',
+            expires_in: 3600,
+            user: { id: ACCOUNT, email: 'a@example.test' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      await new Promise<void>((resolve) => {
+        releaseB = resolve;
+      });
+      return new Response(
+        JSON.stringify({
+          access_token: 'access-b-new',
+          refresh_token: 'refresh-b-new',
+          expires_in: 3600,
+          user: { id: ACCOUNT, email: 'a@example.test' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+    const { db } = await createSqlJsHarness();
+    const authA = {
+      ...SESSION,
+      accessToken: 'access-a',
+      refreshToken: 'refresh-a',
+      expiresAt: NOW - 1,
+    };
+    const authB = {
+      ...SESSION,
+      accessToken: 'access-b',
+      refreshToken: 'refresh-b',
+      expiresAt: NOW - 1,
+    };
+    writeAuthSession(db, authA, NOW);
+    const serviceB = {
+      url: 'http://sync.test',
+      anonKey: 'anon',
+      fetchImpl,
+      now: () => NOW,
+    };
+
+    const pendingA = freshAuthSession(db, serviceB, authA, NOW);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    writeAuthSession(db, authB, NOW);
+    const pendingB = freshAuthSession(db, serviceB, authB, NOW);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    releaseA?.();
+    const resultA = await pendingA;
+    expect(resultA).toEqual({ ok: true, value: authB });
+    releaseB?.();
+    const resultB = await pendingB;
+    expect(resultB).toMatchObject({ ok: true, value: { accessToken: 'access-b-new' } });
+    expect(calls).toEqual(['refresh-a', 'refresh-b']);
+  });
+
+  it('reports session-expired when the refreshed token is already expired', async () => {
+    const fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          access_token: 'access-expired',
+          refresh_token: 'refresh-expired',
+          expires_in: 0,
+          user: { id: ACCOUNT, email: 'a@example.test' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )) as typeof fetch;
+    const db = await signedIn({ ...SESSION, expiresAt: NOW - 1 });
+    const outcome = await readGatewaySession(
+      db,
+      { url: 'http://sync.test', anonKey: 'anon', fetchImpl, now: () => NOW },
+      NOW,
+    );
+    expect(outcome).toEqual({
+      kind: 'session-expired',
+      message: 'Your sync session expired. Sign in again.',
     });
   });
 });

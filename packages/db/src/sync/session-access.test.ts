@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   decodeSessionId,
   refreshAuthSession,
@@ -338,5 +338,189 @@ describe('label and platform helpers', () => {
     expect(['windows', 'macos', 'linux', 'ios', 'android', 'web', 'unknown']).toContain(
       detectSyncPlatform(),
     );
+  });
+
+  it.each([
+    [{ platform: 'iPhone', userAgent: 'Safari' }, { platform: 'browser' }, 'ios'],
+    [{ platform: 'iPad', userAgent: '' }, { platform: 'browser' }, 'ios'],
+    [{ platform: 'iPod', userAgent: '' }, { platform: 'browser' }, 'ios'],
+    [{ platform: 'Linux armv8', userAgent: 'Android 14' }, { platform: 'browser' }, 'android'],
+    [{ platform: 'Win32', userAgent: '' }, { platform: 'browser' }, 'windows'],
+    [{ platform: 'MacIntel', userAgent: '' }, { platform: 'browser' }, 'macos'],
+    [{ platform: 'Linux x86_64', userAgent: '' }, { platform: 'browser' }, 'linux'],
+    [{ platform: 'MysteryOS', userAgent: 'Mystery' }, { platform: 'browser' }, 'web'],
+    [undefined, undefined, 'unknown'],
+  ] as const)('tags %j / %j as the bounded platform %s', (nav, proc, expected) => {
+    vi.stubGlobal('navigator', nav);
+    vi.stubGlobal('process', proc);
+    try {
+      expect(detectSyncPlatform()).toBe(expected);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('session RPC error and response edges', () => {
+  it('maps an unreachable RPC to unreachable', async () => {
+    const config: SupabaseAuthConfig = {
+      url: 'http://sync.test',
+      anonKey: 'anon',
+      fetchImpl: (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch,
+      now: () => 1_000_000,
+    };
+
+    const result = await listSyncSessions(config, ACCESS_A);
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'unreachable',
+      message: 'Could not reach the sync service. Check your connection.',
+    });
+  });
+
+  it.each([
+    ['session device mismatch', 'different device'],
+    ['session claim unavailable', 'could not be registered'],
+    ['session not registered', 'could not be registered'],
+  ] as const)('maps a %j refusal to a server error', async (message, expected) => {
+    const { config } = fakeConfig([['/rpc/list_sessions', { status: 403, body: { message } }]]);
+    const result = await listSyncSessions(config, ACCESS_A);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('server-error');
+    expect(result.message).toContain(expected);
+  });
+
+  it('uses the generic message when an error body has no usable message', async () => {
+    const { config } = fakeConfig([
+      ['/rpc/list_sessions', { status: 500, body: null }],
+      ['/rpc/register_session', { status: 500, body: { message: 42 } }],
+    ]);
+    const listed = await listSyncSessions(config, ACCESS_A);
+    expect(listed).toEqual({
+      ok: false,
+      code: 'server-error',
+      message: 'Sync session request failed (HTTP 500).',
+    });
+    const registered = await registerSyncSession(config, ACCESS_A, {
+      deviceId: DEVICE_A,
+      platform: 'ios',
+    });
+    expect(registered).toEqual({
+      ok: false,
+      code: 'server-error',
+      message: 'Sync session request failed (HTTP 500).',
+    });
+  });
+
+  it('falls back to the global fetch when the config omits fetchImpl', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ sessions: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    try {
+      const result = await listSyncSessions(
+        { url: 'http://sync.test', anonKey: 'anon', now: () => 1_000_000 },
+        ACCESS_A,
+      );
+      expect(result).toEqual({ ok: true, value: [] });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('rejects malformed register responses', async () => {
+    const { config } = fakeConfig([
+      ['/rpc/register_session', { body: { session_ref: 'sess-a-0001', device_id: DEVICE_A } }],
+    ]);
+    const result = await registerSyncSession(config, ACCESS_A, {
+      deviceId: DEVICE_A,
+      platform: 'ios',
+    });
+    expect(result).toEqual({
+      ok: false,
+      code: 'server-error',
+      message: 'The sync service returned an unexpected session response.',
+    });
+  });
+
+  it('rejects a list response without a sessions array', async () => {
+    const { config } = fakeConfig([['/rpc/list_sessions', { body: { sessions: 'nope' } }]]);
+    expect(await listSyncSessions(config, ACCESS_A)).toEqual({
+      ok: false,
+      code: 'server-error',
+      message: 'The sync service returned an unexpected session list.',
+    });
+  });
+
+  it('drops non-object rows and defaults absent display fields', async () => {
+    const { config } = fakeConfig([
+      [
+        '/rpc/list_sessions',
+        {
+          body: {
+            sessions: [
+              null,
+              'not-an-object',
+              {
+                session_ref: 'sess-c-0003',
+                device_id: DEVICE_B,
+                registered_at: '2026-12-13T00:00:00.000Z',
+                last_seen_at: '2026-12-13T01:00:00.000Z',
+                status: 'active',
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+    const result = await listSyncSessions(config, ACCESS_A);
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          sessionRef: 'sess-c-0003',
+          deviceId: DEVICE_B,
+          label: null,
+          platform: 'unknown',
+          registeredAt: '2026-12-13T00:00:00.000Z',
+          lastSeenAt: '2026-12-13T01:00:00.000Z',
+          status: 'active',
+          revokedAt: null,
+          current: false,
+        },
+      ],
+    });
+  });
+
+  it('propagates a revoked list refusal as session-expired', async () => {
+    const { config } = fakeConfig([
+      ['/rpc/list_sessions', { status: 403, body: { message: 'session revoked' } }],
+    ]);
+    const result = await listSyncSessions(config, ACCESS_A);
+    expect(result).toMatchObject({ ok: false, code: 'session-expired' });
+  });
+
+  it('rejects malformed revoke responses and normalizes a missing revoked_at', async () => {
+    const malformed = fakeConfig([['/rpc/revoke_session', { body: {} }]]);
+    expect(await revokeSyncSession(malformed.config, ACCESS_A, 'sess-b-0002')).toEqual({
+      ok: false,
+      code: 'server-error',
+      message: 'The sync service returned an unexpected session response.',
+    });
+
+    const missingAt = fakeConfig([
+      ['/rpc/revoke_session', { body: { session_ref: 'sess-b-0002' } }],
+    ]);
+    expect(await revokeSyncSession(missingAt.config, ACCESS_A, 'sess-b-0002')).toEqual({
+      ok: true,
+      value: { sessionRef: 'sess-b-0002', revokedAt: null },
+    });
   });
 });
