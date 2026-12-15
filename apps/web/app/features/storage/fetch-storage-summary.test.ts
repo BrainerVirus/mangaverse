@@ -6,9 +6,19 @@ import { fetchStorageSummary } from './fetch-storage-summary.js';
 import {
   createSqlJsHarness,
   appendSearchHistory,
+  createMangaIdentityWithInitialMapping,
+  upsertAppSetting,
   upsertCacheEntry,
+  upsertChapterWithPages,
   upsertDownload,
+  upsertInstalledExtension,
 } from '@/data/testing';
+import {
+  getDefaultAppSettings,
+  toChapterId,
+  toExtensionInstallId,
+  toProviderId,
+} from '@app/shared';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 
 const adapter = {
@@ -161,5 +171,77 @@ describe('storage services', () => {
     expect(after.cacheTotalBytes).toBe(7);
     expect(after.downloads.count).toBe(1);
     expect(after.cacheEvictableBytes).toBe(0);
+  });
+
+  it('keeps downloads outside the current content selection listed and reports their count', async () => {
+    const { db } = await createSqlJsHarness();
+    const installed = await upsertInstalledExtension(db, {
+      id: toExtensionInstallId('prov-a'),
+      manifest: {
+        id: toProviderId('prov-a'),
+        name: 'Provider A',
+        version: '1.0.0',
+        source: { url: 'https://prov.example' },
+        compatibility: { platforms: ['desktop'] },
+        capabilities: { 'metadata.chapters': true },
+        permissions: ['network.http'],
+        languages: ['en', 'ja'],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+      },
+      sourceUrl: 'https://prov.example/manifest.json',
+      installedVersion: '1.0.0',
+      enabled: true,
+      installedAt: '2026-01-01T00:00:00Z',
+      state: 'installed',
+      health: 'ok',
+      warnings: [],
+    });
+    expect(installed.ok).toBe(true);
+    await upsertAppSetting(db, 'global', {
+      ...getDefaultAppSettings(),
+      contentLanguages: { kind: 'only', tags: ['ja'] },
+    });
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Multilingual',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-a',
+      providerMangaId: 'remote-1',
+    });
+    if (!created.ok) throw new Error('expected identity');
+    const chapter = await upsertChapterWithPages(db, {
+      chapterId: toChapterId('chapter-en'),
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerId: 'prov-a',
+      providerChapterId: 'remote-chapter-1',
+      releaseId: 'remote-chapter-1',
+      language: 'en',
+      title: 'English Chapter',
+      index: 1,
+      pages: [],
+    });
+    expect(chapter.ok).toBe(true);
+    await upsertDownload(db, {
+      chapterId: 'chapter-en',
+      mangaId: created.value.mangaId,
+      providerId: 'prov-a',
+      status: 'complete',
+      pageCount: 1,
+      completedPages: 1,
+    });
+
+    const summary = await fetchStorageSummary({ db, adapter, capabilities: webCapabilities });
+
+    expect(summary.downloads.count).toBe(1);
+    expect(summary.downloads.excludedBySelectionCount).toBe(1);
+    expect(summary.downloads.items).toEqual([
+      expect.objectContaining({
+        chapterId: 'chapter-en',
+        title: 'English Chapter',
+        status: 'complete',
+        outsideSelection: true,
+      }),
+    ]);
   });
 });

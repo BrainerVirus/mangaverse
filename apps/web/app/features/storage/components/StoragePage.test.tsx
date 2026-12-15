@@ -36,6 +36,7 @@ const summary: StorageSummary = {
     count: 2,
     pageCount: 30,
     bytes: 30,
+    excludedBySelectionCount: 0,
     items: [
       {
         chapterId: 'chapter-1',
@@ -49,6 +50,7 @@ const summary: StorageSummary = {
         title: 'Chapter 1',
         chapterIndex: 1,
         mangaTitle: 'A Title',
+        outsideSelection: false,
       },
       {
         chapterId: 'chapter-2',
@@ -61,6 +63,7 @@ const summary: StorageSummary = {
         bytes: 10,
         title: 'Chapter 2',
         chapterIndex: 2,
+        outsideSelection: false,
       },
     ],
   },

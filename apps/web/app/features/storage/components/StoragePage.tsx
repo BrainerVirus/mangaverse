@@ -19,6 +19,7 @@ import {
   PageHeader,
 } from '@app/design-system';
 import { formatCacheBytes } from '@app/cache';
+import { DownloadSelectionNotice } from '@/components/DownloadSelectionNotice.js';
 import type { DownloadStatus } from '@/data/downloads-repository';
 import type { PlatformCapabilities } from '@app/platform';
 import { useState } from 'react';
@@ -187,6 +188,12 @@ function DownloadsSection({
         <InfoRow label="Downloaded chapters" value={String(downloads.count)} />
         <InfoRow label="Download size" value={formatCacheBytes(downloads.bytes)} />
       </dl>
+
+      {downloads.excludedBySelectionCount > 0 ? (
+        <div className="mt-4">
+          <DownloadSelectionNotice count={downloads.excludedBySelectionCount} />
+        </div>
+      ) : null}
 
       {downloads.items.length > 0 ? (
         <DividedList className="mt-4" aria-label="Downloaded chapters">

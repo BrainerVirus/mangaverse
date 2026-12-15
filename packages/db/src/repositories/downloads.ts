@@ -43,6 +43,7 @@ export interface DownloadRecord {
 export interface DownloadDetail extends DownloadRecord {
   readonly chapterTitle?: string;
   readonly chapterIndex?: number;
+  readonly chapterLanguage?: string;
   readonly mangaTitle?: string;
 }
 
@@ -247,6 +248,7 @@ export async function listDownloadDetails(db: AppDrizzleDb): Promise<DownloadDet
       completedAt: downloads.completedAt,
       chapterTitle: chapters.title,
       chapterIndex: chapters.chapterIndex,
+      chapterLanguage: chapters.language,
       mangaTitle: mangaIdentities.canonicalTitle,
     })
     .from(downloads)
@@ -262,6 +264,9 @@ export async function listDownloadDetails(db: AppDrizzleDb): Promise<DownloadDet
       : {}),
     ...(row.chapterIndex !== null && row.chapterIndex !== undefined
       ? { chapterIndex: row.chapterIndex }
+      : {}),
+    ...(row.chapterLanguage !== null && row.chapterLanguage !== undefined
+      ? { chapterLanguage: row.chapterLanguage }
       : {}),
     ...(row.mangaTitle !== null && row.mangaTitle !== undefined
       ? { mangaTitle: row.mangaTitle }

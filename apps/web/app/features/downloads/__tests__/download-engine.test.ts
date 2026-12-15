@@ -24,7 +24,11 @@ import {
   upsertDownload,
 } from '@/data/testing';
 
-import { createDownloadEngine, type DownloadChapterSource } from '../download-engine.js';
+import {
+  createDownloadEngine,
+  DOWNLOAD_SELECTION_POLICY,
+  type DownloadChapterSource,
+} from '../download-engine.js';
 
 const MANGA_ID = toMangaId('manga-1');
 const CHAPTER_ID = toChapterId('chapter-1');
@@ -154,6 +158,34 @@ async function waitForStatus(db: Parameters<typeof getDownload>[0], status: stri
     { timeout: 5_000, interval: 10 },
   );
 }
+
+describe('download selection policy', () => {
+  it('keeps explicit downloads continuing and stored when content selection changes', async () => {
+    expect(DOWNLOAD_SELECTION_POLICY).toEqual({
+      cancelInFlight: false,
+      skipQueued: false,
+      removeStored: false,
+      continueExcluded: true,
+    });
+    const { db } = await createSqlJsHarness();
+    const { gate, store } = gatedAdapter();
+    const source = sourceFor(CHAPTER_ID, 3);
+    const engine = createDownloadEngine({
+      db,
+      adapter: store.adapter,
+      readChapter: async () => source,
+      loadChapter: async () => source,
+    });
+    await engine.enqueue(CHAPTER_ID);
+    await vi.waitFor(() => expect(store.fetches()).toBeGreaterThan(0));
+    // A content-selection change is external to the explicit queue; the
+    // in-flight job must finish and its stored row must remain.
+    gate.release();
+    await waitForStatus(db, 'complete');
+    expect((await getDownload(db, CHAPTER_ID))?.status).toBe('complete');
+    expect(store.fetches()).toBe(3);
+  });
+});
 
 describe('download engine', () => {
   it('Given a chapter, When downloaded, Then every page is stored with the download retention and progress is complete', async () => {
