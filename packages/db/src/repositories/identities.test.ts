@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { toMangaId, toProviderMappingId, type MangaIdentity } from '@app/shared';
+import {
+  toMangaId,
+  toProviderId,
+  toProviderMangaId,
+  toProviderMappingId,
+  type MangaIdentity,
+} from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
   addProviderMapping,
@@ -229,8 +235,8 @@ describe('identity write validation and upsert', () => {
       canonicalTitle: 'Duplicate',
       status: 'ongoing',
       contentRating: 'safe',
-      providerId: 'alpha',
-      providerMangaId: 'a-1',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
     });
     if (!created.ok) throw new Error('setup failed');
 
@@ -239,16 +245,16 @@ describe('identity write validation and upsert', () => {
         canonicalTitle: 'Duplicate Again',
         status: 'ongoing',
         contentRating: 'safe',
-        providerId: 'alpha',
-        providerMangaId: 'a-1',
+        providerId: toProviderId('alpha'),
+        providerMangaId: toProviderMangaId('a-1'),
       }),
     ).toMatchObject({ ok: false, error: { code: 'db.identity.duplicate_mapping' } });
 
     expect(
       await addProviderMapping(db, {
         mangaId: created.value.mangaId,
-        providerId: 'alpha',
-        providerMangaId: 'a-1',
+        providerId: toProviderId('alpha'),
+        providerMangaId: toProviderMangaId('a-1'),
       }),
     ).toMatchObject({ ok: false, error: { code: 'db.identity.duplicate_mapping' } });
   });
@@ -259,16 +265,16 @@ describe('identity write validation and upsert', () => {
       canonicalTitle: 'Mapping',
       status: 'ongoing',
       contentRating: 'safe',
-      providerId: 'alpha',
-      providerMangaId: 'a-1',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
       language: 'en',
     });
     if (!created.ok) throw new Error('setup failed');
 
     const added = await addProviderMapping(db, {
       mangaId: created.value.mangaId,
-      providerId: 'beta',
-      providerMangaId: 'b-1',
+      providerId: toProviderId('beta'),
+      providerMangaId: toProviderMangaId('b-1'),
       providerTitle: 'Beta',
       providerUrl: 'https://beta/1',
     });
@@ -297,8 +303,8 @@ describe('identity write validation and upsert', () => {
       canonicalTitle: 'Cover',
       status: 'ongoing',
       contentRating: 'safe',
-      providerId: 'alpha',
-      providerMangaId: 'a-1',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
     });
     if (!created.ok) throw new Error('setup failed');
 
@@ -323,8 +329,8 @@ describe('identity write validation and upsert', () => {
       canonicalTitle: 'Preferred',
       status: 'ongoing',
       contentRating: 'safe',
-      providerId: 'alpha',
-      providerMangaId: 'a-1',
+      providerId: toProviderId('alpha'),
+      providerMangaId: toProviderMangaId('a-1'),
     });
     if (!created.ok) throw new Error('setup failed');
     expect(
@@ -358,15 +364,15 @@ describe('identity write validation and upsert', () => {
       providerMappings: [
         {
           id: mappingId,
-          providerId: 'alpha',
-          providerMangaId: 'a-1',
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
           providerTitle: 'Alpha',
           providerUrl: 'https://alpha/1',
         },
         {
           id: secondMappingId,
-          providerId: 'beta',
-          providerMangaId: 'b-1',
+          providerId: toProviderId('beta'),
+          providerMangaId: toProviderMangaId('b-1'),
         },
       ],
       defaultProviderMappingId: mappingId,
@@ -390,26 +396,26 @@ describe('identity write validation and upsert', () => {
           providerTitle: 'Alpha',
           providerUrl: 'https://alpha/1',
         },
-        { id: secondMappingId, providerId: 'beta' },
+        { id: secondMappingId, providerId: toProviderId('beta') },
       ],
     });
 
+    const { coverImageUrl: _omittedCover, ...withoutCover } = identity;
     await upsertMangaIdentity(db, {
-      ...identity,
+      ...withoutCover,
       canonicalTitle: 'Upserted Renamed',
       description: 'Second description',
-      coverImageUrl: undefined,
       providerMappings: [
         {
           id: mappingId,
-          providerId: 'alpha',
-          providerMangaId: 'a-1',
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
           providerTitle: 'Alpha New Title',
         },
         {
           id: secondMappingId,
-          providerId: 'beta',
-          providerMangaId: 'b-1',
+          providerId: toProviderId('beta'),
+          providerMangaId: toProviderMangaId('b-1'),
           providerUrl: 'https://beta/1',
         },
       ],
@@ -441,7 +447,13 @@ describe('identity write validation and upsert', () => {
       tags: [],
       status: 'ongoing',
       contentRating: 'safe',
-      providerMappings: [{ id: mappingId, providerId: 'alpha', providerMangaId: 'a-1' }],
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
+        },
+      ],
       defaultProviderMappingId: mappingId,
       merged: false,
     };
@@ -450,7 +462,13 @@ describe('identity write validation and upsert', () => {
     await upsertMangaIdentity(db, {
       ...identity,
       canonicalTitle: 'Minimal Updated',
-      providerMappings: [{ id: mappingId, providerId: 'alpha', providerMangaId: 'a-1' }],
+      providerMappings: [
+        {
+          id: mappingId,
+          providerId: toProviderId('alpha'),
+          providerMangaId: toProviderMangaId('a-1'),
+        },
+      ],
     });
     expect((await getMangaIdentity(db, identity.id))?.canonicalTitle).toBe('Minimal Updated');
   });

@@ -476,7 +476,10 @@ describe('library entry and category edge paths', () => {
       toLibraryEntryId('ea'),
       toLibraryEntryId('eb'),
     ]);
-    expect([...(recent[0]?.categoryIds ?? [])].sort()).toEqual([catA.value, catB.value].sort());
+    const compareIds = (left: string, right: string) => left.localeCompare(right);
+    expect([...(recent[0]?.categoryIds ?? [])].sort(compareIds)).toEqual(
+      [catA.value, catB.value].sort(compareIds),
+    );
     expect(recent[1]?.categoryIds).toEqual([]);
 
     const page = await listLibraryEntryPage(db, { limit: 0 });

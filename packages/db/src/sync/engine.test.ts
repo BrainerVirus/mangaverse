@@ -915,6 +915,33 @@ describe('sync engine push and pull edge paths', () => {
     };
   }
 
+  function acceptedFor(
+    records: Parameters<SyncTransport['push']>[0]['records'],
+  ): SyncPushResult['accepted'] {
+    const accepted: SyncPushResult['accepted'][number][] = [];
+    for (const item of records) {
+      if ('fields' in item) {
+        for (const [field, value] of Object.entries(item.fields)) {
+          accepted.push({
+            collection: item.collection,
+            record_key: item.record_key,
+            field,
+            hlc: value.hlc,
+            server_seq: 1,
+          });
+        }
+        continue;
+      }
+      accepted.push({
+        collection: item.collection,
+        record_key: item.record_key,
+        hlc: item.hlc,
+        server_seq: 1,
+      });
+    }
+    return accepted;
+  }
+
   it('pushes rows with null field and payload fallbacks, and skips non-setting per-field rows', async () => {
     const harness = await createSqlJsHarness();
     device(harness, 'dev-a');
@@ -950,25 +977,7 @@ describe('sync engine push and pull edge paths', () => {
           return {
             kind: 'merged',
             result: {
-              accepted: input.records.flatMap((item) => {
-                if ('fields' in item) {
-                  return Object.entries(item.fields).map(([field, value]) => ({
-                    collection: item.collection,
-                    record_key: item.record_key,
-                    field,
-                    hlc: value.hlc,
-                    server_seq: 1,
-                  }));
-                }
-                return [
-                  {
-                    collection: item.collection,
-                    record_key: item.record_key,
-                    hlc: item.hlc,
-                    server_seq: 1,
-                  },
-                ];
-              }),
+              accepted: acceptedFor(input.records),
               rejected: [],
               server_time: new Date().toISOString(),
             },

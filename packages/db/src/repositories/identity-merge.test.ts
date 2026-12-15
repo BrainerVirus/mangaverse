@@ -1881,8 +1881,6 @@ describe('identity merge edge behavior', () => {
       status: 'reading',
       lastReadChapterId: 'target-chapter',
       progressPercent: 30,
-      addedAt: null,
-      updatedAt: null,
     });
     raw.run(
       "UPDATE library_entries SET added_at = NULL, updated_at = NULL, notes = NULL WHERE id = 'entry-target'",

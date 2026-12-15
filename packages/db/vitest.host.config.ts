@@ -63,7 +63,8 @@ export default defineConfig({
         '**/e2e*/**',
         '**/dist/**',
       ],
-      thresholds: { statements: 75, branches: 65, functions: 80, lines: 80 },
+      // Branches measured 81.35% (data-host suite); threshold is measured minus a ~3pt margin.
+      thresholds: { statements: 75, branches: 78, functions: 80, lines: 80 },
     },
 
     // Concurrent runs race on node_modules/.vitest-cache cleanup (ENOTEMPTY, #261).
