@@ -37,6 +37,7 @@ import {
 } from './limits.ts';
 import { contentTypeAllowed, matchRedirect, type CompiledOperationPlan } from './plan.ts';
 import { createPolicyRegistry, type CompiledPolicyEntry } from './policy-artifact.ts';
+import { gatewaySignedDescriptor } from './signatures.ts';
 import { isBlockedNetworkHost, parseTargetUrl } from './policy.ts';
 import type { QuotaEnv } from './quota-do.ts';
 
@@ -66,6 +67,8 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   readonly GATEWAY_MAX_BYTES?: string;
   /** Secret required on GET /health (`x-health-token` header). Unset fails closed (404). */
   readonly HEALTH_TOKEN?: string;
+  /** Optional owner public-key trust-root JSON (never private keys). */
+  readonly GATEWAY_TRUST_ROOT?: string;
   readonly QUOTA_TIMEOUT_MS?: string;
   /** Durable Object namespace binding for strongly coordinated quotas. */
   readonly GATEWAY_QUOTA?: QuotaNamespaceLike;
@@ -615,7 +618,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     deps.fetchImpl ??
     ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const log = deps.log;
-  const policy = createPolicyRegistry(deps.policy ?? policyArtifact);
+  const policy = createPolicyRegistry(deps.policy ?? policyArtifact, {
+    ...(env.GATEWAY_TRUST_ROOT !== undefined ? { trustRootOverride: env.GATEWAY_TRUST_ROOT } : {}),
+    nowMs: now(),
+  });
   const auth = createAuthVerifier({
     env,
     deps: { fetchImpl, now, ...(log !== undefined ? { log } : {}) },
@@ -704,6 +710,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
         policyVersion: 1,
         minimumClientVersion: summary.minimumClientVersion,
         entry,
+        signedDescriptor: gatewaySignedDescriptor(entry),
       },
       200,
       cors,

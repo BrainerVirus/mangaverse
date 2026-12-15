@@ -11,6 +11,13 @@
  */
 import { documentDigest } from './canonical.ts';
 import {
+  CATALOG_TRUST_FORMAT_VERSION,
+  DESCRIPTOR_FORMAT_VERSION,
+  mergeTrustRoots,
+  parseTrustRoot,
+  verifyGatewayDescriptor,
+} from './signatures.ts';
+import {
   compileReviewedDocument,
   validatePlanIntent,
   type CompiledDocument,
@@ -24,6 +31,9 @@ export interface PolicyEntryInput {
   readonly version?: unknown;
   readonly revision?: unknown;
   readonly digest?: unknown;
+  readonly publisherId?: unknown;
+  readonly keyId?: unknown;
+  readonly signature?: unknown;
   readonly enabled?: unknown;
   readonly validFrom?: unknown;
   readonly validUntil?: unknown;
@@ -34,7 +44,16 @@ export interface PolicyEntryInput {
 export interface PolicyArtifactInput {
   readonly policyVersion?: unknown;
   readonly minimumClientVersion?: unknown;
+  readonly publisherKeys?: unknown;
+  readonly revokedKeys?: unknown;
+  readonly revokedDigests?: unknown;
   readonly entries?: unknown;
+}
+
+export interface PolicyRegistryOptions {
+  /** JSON text or object from owner deployment env (`GATEWAY_TRUST_ROOT`). */
+  readonly trustRootOverride?: unknown;
+  readonly nowMs?: number;
 }
 
 export interface CompiledPolicyEntry {
@@ -42,6 +61,9 @@ export interface CompiledPolicyEntry {
   readonly version: string;
   readonly revision: number;
   readonly digest: string;
+  readonly publisherId: string;
+  readonly keyId: string;
+  readonly signature: string;
   readonly document: CompiledDocument;
   readonly enabled: boolean;
   readonly validFromMs: number | undefined;
@@ -54,6 +76,9 @@ export interface PublicPolicyEntry {
   readonly version: string;
   readonly revision: number;
   readonly digest: string;
+  readonly publisherId: string;
+  readonly keyId: string;
+  readonly signature: string;
   readonly enabled: boolean;
   readonly validFrom: string | undefined;
   readonly validUntil: string | undefined;
@@ -110,6 +135,7 @@ export interface PolicyRegistry {
 
 const HEX_DIGEST = /^[a-f0-9]{64}$/;
 const OPERATION_PATTERN = /^[a-z][a-z0-9-]*$/;
+const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -169,7 +195,34 @@ function failure(
   };
 }
 
-async function compileState(artifact: unknown): Promise<CompiledState> {
+async function parseTrustOverrideInput(
+  raw: unknown,
+): Promise<{ readonly ok: true; readonly value: unknown } | { readonly ok: false }> {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (typeof raw !== 'string') return { ok: true, value: raw };
+  return new Response(raw).json().then(
+    (value) => ({ ok: true as const, value }),
+    () => ({ ok: false as const }),
+  );
+}
+
+function normalizeOverrideRoot(raw: unknown): unknown {
+  if (!isRecord(raw)) return raw;
+  if (raw['publisherKeys'] !== undefined) {
+    return {
+      formatVersion: CATALOG_TRUST_FORMAT_VERSION,
+      keys: raw['publisherKeys'],
+      ...(raw['revokedKeys'] !== undefined ? { revokedKeys: raw['revokedKeys'] } : {}),
+      ...(raw['revokedDigests'] !== undefined ? { revokedDigests: raw['revokedDigests'] } : {}),
+    };
+  }
+  return raw;
+}
+
+async function compileState(
+  artifact: unknown,
+  options: PolicyRegistryOptions = {},
+): Promise<CompiledState> {
   const empty = {
     entries: [] as CompiledPolicyEntry[],
     failuresByProvider: new Map<string, string>(),
@@ -186,6 +239,30 @@ async function compileState(artifact: unknown): Promise<CompiledState> {
   }
   const rawEntries = artifact['entries'];
   if (!Array.isArray(rawEntries)) return { ...empty, fatal: 'entries' };
+
+  const overrideParsed = await parseTrustOverrideInput(options.trustRootOverride);
+  if (!overrideParsed.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
+  const artifactHasKeys = artifact['publisherKeys'] !== undefined;
+  if (!artifactHasKeys && options.trustRootOverride === undefined) {
+    return { ...empty, fatal: 'trust_root_missing' };
+  }
+  const baseRootParsed = parseTrustRoot({
+    formatVersion: CATALOG_TRUST_FORMAT_VERSION,
+    keys: artifact['publisherKeys'] ?? [],
+    ...(artifact['revokedKeys'] !== undefined ? { revokedKeys: artifact['revokedKeys'] } : {}),
+    ...(artifact['revokedDigests'] !== undefined
+      ? { revokedDigests: artifact['revokedDigests'] }
+      : {}),
+  });
+  if (!baseRootParsed.ok) return { ...empty, fatal: 'trust_root_invalid' };
+  let trustRoot = baseRootParsed.value;
+  if (overrideParsed.value !== undefined) {
+    const overrideRootParsed = parseTrustRoot(normalizeOverrideRoot(overrideParsed.value));
+    if (!overrideRootParsed.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
+    trustRoot = mergeTrustRoots(baseRootParsed.value, overrideRootParsed.value);
+  }
+  const nowMs = options.nowMs ?? Date.now();
+  if (!Number.isFinite(nowMs)) return { ...empty, fatal: 'verification_time_invalid' };
 
   const entries: CompiledPolicyEntry[] = [];
   const failuresByProvider = new Map<string, string>();
@@ -218,6 +295,22 @@ async function compileState(artifact: unknown): Promise<CompiledState> {
     }
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) {
       failKey('entry_revision');
+      continue;
+    }
+    const publisherId = stringField(raw, 'publisherId');
+    const keyId = stringField(raw, 'keyId');
+    const signature = stringField(raw, 'signature');
+    if (
+      publisherId === undefined ||
+      !IDENTIFIER_PATTERN.test(publisherId) ||
+      keyId === undefined ||
+      !IDENTIFIER_PATTERN.test(keyId)
+    ) {
+      failKey('entry_signing_identity');
+      continue;
+    }
+    if (signature === undefined || signature.length === 0) {
+      failKey('entry_signature_missing');
       continue;
     }
     if (typeof raw['enabled'] !== 'boolean') {
@@ -271,11 +364,33 @@ async function compileState(artifact: unknown): Promise<CompiledState> {
       failKey('document_identity_mismatch');
       continue;
     }
+    const verified = await verifyGatewayDescriptor(
+      {
+        formatVersion: DESCRIPTOR_FORMAT_VERSION,
+        descriptorType: 'gateway',
+        publisherId,
+        providerId,
+        version,
+        revision,
+        keyId,
+        digest,
+        signature,
+      },
+      trustRoot,
+      nowMs,
+    );
+    if (!verified.ok) {
+      failKey(`entry_signature:${verified.reason}`);
+      continue;
+    }
     entries.push({
       providerId,
       version,
       revision,
       digest,
+      publisherId,
+      keyId,
+      signature,
       document: compiled.value,
       enabled: raw['enabled'] === true,
       validFromMs: validFrom === undefined ? undefined : validFrom,
@@ -300,6 +415,9 @@ function publicEntryOf(entry: CompiledPolicyEntry): PublicPolicyEntry {
     version: entry.version,
     revision: entry.revision,
     digest: entry.digest,
+    publisherId: entry.publisherId,
+    keyId: entry.keyId,
+    signature: entry.signature,
     enabled: entry.enabled,
     validFrom: isoTime(entry.validFromMs),
     validUntil: isoTime(entry.validUntilMs),
@@ -311,10 +429,13 @@ function publicEntryOf(entry: CompiledPolicyEntry): PublicPolicyEntry {
   };
 }
 
-export function createPolicyRegistry(artifact: unknown): PolicyRegistry {
+export function createPolicyRegistry(
+  artifact: unknown,
+  options: PolicyRegistryOptions = {},
+): PolicyRegistry {
   let statePromise: Promise<CompiledState> | undefined;
   const state = (): Promise<CompiledState> => {
-    statePromise ??= compileState(artifact);
+    statePromise ??= compileState(artifact, options);
     return statePromise;
   };
 

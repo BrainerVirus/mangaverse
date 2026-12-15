@@ -142,8 +142,67 @@ Compiled checks:
 The reviewed document is the authority. Do not edit a descriptor without
 recomputing its `digest` and reviewing the change; `gateway/test/plan.test.mjs`
 pins the canonical digest and golden cases. `/registry/<providerId>/<revision>`
-returns only the public metadata (identity, revision, digest, enabled state,
-operations/resources/domains), never the descriptor body or an arbitrary URL.
+returns only the public metadata (identity, revision, digest, publisher id, key
+id, signature, enabled state, operations/resources/domains), never the
+descriptor body or an arbitrary URL. The response also carries
+`signedDescriptor`, the exact canonical signing payload plus detached signature,
+so clients can verify the gateway descriptor independently.
+
+### Signed descriptors and publisher keys (S13)
+
+Every policy entry must carry `publisherId`, `keyId` and `signature` (detached
+Ed25519, base64url). Unsigned legacy entries are refused fail-closed
+(`plan_verification_failed` / zero outbound traffic); invalid, swapped or
+key-substituted signatures, an unknown key id, a revoked key or a revoked
+digest are refused the same way. The signed payload is the
+`mangaverse.descriptor.v2` domain prefix, a newline and the S9 canonical
+document text (sorted keys, arrays in place) of:
+
+```json
+{
+  "formatVersion": 2,
+  "descriptorType": "gateway",
+  "publisherId": "mangaverse",
+  "providerId": "mangadex",
+  "version": "0.1.3",
+  "revision": 1,
+  "keyId": "mangaverse-slice13-reference",
+  "digest": "<sha256 of canonical reviewed document>"
+}
+```
+
+The top-level owner policy carries the public trust root:
+
+- `publisherKeys`: public keys only (`keyId`, `publisherId`,
+  `algorithm: "Ed25519"`, raw 32-byte base64url `publicKey`, `status:
+  "active" | "revoked"`, optional `validFrom`/`validUntil`, optional
+  `rotatedFrom: { keyId, signature }`).
+- `revokedKeys`: additional key-id denials.
+- `revokedDigests`: digest denials (replayed/withdrawn content fails closed).
+
+Key rotation is a `mangaverse.key-rotation.v1` canonical statement signed by
+the previous trusted key; an invalid proof or a revoked key anywhere in the
+chain fails closed. No private key material is ever committed or accepted by
+the Worker: `gateway/policy.json` ships public keys and detached signatures
+only. The committed MangaDex entry is signed by the `mangaverse-slice13-reference`
+public key (`wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k`); its private half was
+generated transiently for this slice and may be replaced by the owner key
+ceremony without changing the Worker protocol.
+
+A deployment can inject or override the owner public trust root without editing
+the committed file: set `GATEWAY_TRUST_ROOT` (a JSON object with
+`publisherKeys`, optional `revokedKeys`/`revokedDigests`, or `keys` in trust-root
+shape) via `wrangler secret put GATEWAY_TRUST_ROOT` or a var. Same-`keyId`
+records override committed ones and revocations union; malformed JSON or an
+invalid trust root fails closed as `policy_unavailable`. The value contains
+public keys only.
+
+Ed25519 WebCrypto raw import/verify was verified in Node 25.9, workerd
+2026-12-03 (`wrangler` 4.171.1; the gateway pins `wrangler@4.172.1`) and the
+installed Playwright Chromium, Firefox and WebKit browsers (raw 32-byte public
+key, 64-byte signature, verify true). When a runtime lacks it the gateway
+refuses `crypto_unsupported` and the client refuses typed
+`extensions.catalog.crypto_unsupported` rather than skipping verification.
 
 ## Quotas, limits and kill switch
 
@@ -294,8 +353,10 @@ replace advice.
   direct-CORS allowances; direct attempts therefore remain CORS-governed and
   gateway-first/kill-switch behavior applies whenever the gateway is used.
   Consuming the fixed registry policy for direct browser calls is a follow-up
-  in S14a/registry integration (the signed S13 catalog is not present on this
-  branch yet).
+  in S14a/registry integration. S13 ships the signed descriptor/verifier,
+  signed gateway policy/registry response and client install/registry
+  verification; external catalog distribution and the owner key ceremony
+  remain follow-ups.
 - One region/one Worker for the small deployment; Durable Object quota state is
   persisted by the platform, while auth/JWKS/marker/kill snapshots remain
   bounded per-isolate caches with their documented ≤30 s windows.
