@@ -157,6 +157,17 @@ function rootFor(
   };
 }
 
+/**
+ * Mutates the final signature character to a guaranteed different one. Replacing
+ * a suffix with a fixed literal could be a no-op for a random key whose
+ * signature already ends that way (e.g. 1/4096 chance for 'AA').
+ */
+function tamperSignature(signature: string): string {
+  const last = signature.slice(-1);
+  const replacement = last === 'A' ? 'B' : 'A';
+  return `${signature.slice(0, -1)}${replacement}`;
+}
+
 function jsonFetch(routes: Record<string, unknown>) {
   const calls: string[] = [];
   const fetch = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(async (input) => {
@@ -599,7 +610,7 @@ describe('signed registry import and install', () => {
       registryUrl,
       {
         ...entry,
-        descriptor: { ...descriptor, signature: descriptor.signature.slice(0, -2) + 'AA' },
+        descriptor: { ...descriptor, signature: tamperSignature(descriptor.signature) },
       },
       { fetch: badSignatureFetch },
       policy,
