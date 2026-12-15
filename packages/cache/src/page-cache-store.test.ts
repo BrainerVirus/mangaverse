@@ -6,15 +6,18 @@ import {
   type PlatformNetworkFetchOptions,
 } from '@app/platform';
 import { createSqlJsHarness } from '@app/db/testing';
+import { jpegBytes } from './testing/image-fixtures.js';
 
 import {
   getCachedPageObjectUrl,
+  getCachedPageObjectUrlOutcome,
   listCachedChapterPageIndexes,
   markChapterPagesAsRead,
   markChapterPagesDownloaded,
   prefetchChapterPages,
   removeChapterPageEntries,
   resolvePageObjectUrl,
+  resolvePageObjectUrlOutcome,
   resolvePageUrl,
   runPrefetchQueue,
   storePageInCache,
@@ -25,6 +28,7 @@ import { runCacheMaintenance } from './cache-maintenance.js';
 import { blobLockName, withBlobWrite } from './blob-writes.js';
 import {
   buildPageBlobKey,
+  buildPageCacheEntryId,
   CACHE_RETENTION_DOWNLOAD,
   CACHE_RETENTION_READ,
   PAGE_CACHE_KIND,
@@ -81,7 +85,7 @@ function createPageAdapter(): {
           // Yield so every queued page overlaps the ones already in flight.
           await new Promise((resolve) => setTimeout(resolve, 0));
           inFlight -= 1;
-          return ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' });
+          return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
         },
       },
     } as unknown as PlatformAdapter,
@@ -390,7 +394,7 @@ describe('page cache store', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     controller.abort();
-    resolveFetch({ data: new Uint8Array([1]).buffer, mimeType: 'image/jpeg' });
+    resolveFetch({ data: jpegBytes(), mimeType: 'image/jpeg' });
     await prefetch;
 
     expect(putCalls).toEqual([]);
@@ -526,7 +530,7 @@ function createMainStoreAdapter() {
     network: {
       fetchBytes: async () => {
         fetchBytes += 1;
-        return ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' });
+        return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
       },
     },
   } as unknown as PlatformAdapter;
@@ -696,7 +700,7 @@ describe('page cache store with a main-side fetch-and-store', () => {
     const base = createPageAdapter().adapter;
     const fetchBytes = vi.fn<
       (url: string) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
-    >(async () => ok({ data: new Uint8Array([1]).buffer, mimeType: 'image/jpeg' }));
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
     const adapter: PlatformAdapter = {
       ...base,
       providerNetwork: { ...base.providerNetwork, isAllowedHost: () => false },
@@ -871,7 +875,7 @@ describe('page cache store with a main-side fetch-and-store', () => {
         url: string,
         options?: PlatformNetworkFetchOptions,
       ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
-    >(async () => ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' }));
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
     const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
 
     const resolved = await resolvePageObjectUrl({
@@ -995,7 +999,7 @@ describe('page cache store error, dedupe and retention semantics', () => {
       fetches += 1;
       started();
       await gate;
-      return ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' });
+      return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
     });
     const adapter: PlatformAdapter = { ...base.adapter, network: { fetchBytes } };
     const input = {
@@ -1122,7 +1126,7 @@ describe('page cache store error, dedupe and retention semantics', () => {
         ...input,
         db,
         adapter: putFail.adapter,
-        data: new Uint8Array([1]).buffer,
+        data: jpegBytes(),
         mimeType: 'image/jpeg',
       }),
     ).toBeUndefined();
@@ -1141,7 +1145,7 @@ describe('page cache store error, dedupe and retention semantics', () => {
         chapterId: 'url-fail',
         pageIndex: 0,
         remoteUrl: 'https://uploads.mangadex.org/url-fail.jpg',
-        data: new Uint8Array([1]).buffer,
+        data: jpegBytes(),
         mimeType: 'image/jpeg',
       }),
     ).toBeUndefined();
@@ -1324,7 +1328,7 @@ describe('page cache store error, dedupe and retention semantics', () => {
       ...CHAPTER,
       pageIndex: 0,
       remoteUrl: 'https://uploads.mangadex.org/recreated.jpg',
-      data: new Uint8Array(10).buffer,
+      data: jpegBytes(10),
       mimeType: 'image/jpeg',
     });
     const key = buildPageBlobKey(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, 0);
@@ -1372,7 +1376,7 @@ describe('page cache store error, dedupe and retention semantics', () => {
       ...CHAPTER,
       pageIndex: 0,
       remoteUrl: 'https://uploads.mangadex.org/inflight.jpg',
-      data: new Uint8Array(10).buffer,
+      data: jpegBytes(10),
       mimeType: 'image/jpeg',
     });
     const key = buildPageBlobKey(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, 0);
@@ -1423,5 +1427,187 @@ describe('page cache store error, dedupe and retention semantics', () => {
         remoteUrl: 'https://uploads.mangadex.org/resolve-url-fail.jpg',
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('page cache image codec gate', () => {
+  const RAW_JXL = new Uint8Array([0xff, 0x0a, 0x00, 0x01, 0x02]);
+  const BOXED_JXL = new Uint8Array([
+    0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+  ]);
+  const AVIF_HEADER = new Uint8Array([
+    0x00, 0x00, 0x00, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0x00, 0x00, 0x00, 0x00,
+    0x61, 0x76, 0x69, 0x66,
+  ]);
+  const DESKTOP_PROFILE = {
+    jpeg: true,
+    png: true,
+    gif: true,
+    webp: true,
+    avif: true,
+    jxl: false,
+  } as const;
+  const NO_AVIF_PROFILE = { ...DESKTOP_PROFILE, avif: false } as const;
+
+  function fetchAdapter(bytes: Uint8Array, mimeType: string) {
+    const base = createPageAdapter();
+    const calls = { fetch: 0, put: 0, objectUrl: 0 };
+    const originalPut = base.adapter.blobStorage.put.bind(base.adapter.blobStorage);
+    base.adapter.blobStorage.put = async (key, data, mime) => {
+      calls.put += 1;
+      return originalPut(key, data, mime);
+    };
+    const originalObjectUrl = base.adapter.blobStorage.createObjectUrl.bind(
+      base.adapter.blobStorage,
+    );
+    base.adapter.blobStorage.createObjectUrl = async (data, mime) => {
+      calls.objectUrl += 1;
+      return originalObjectUrl(data, mime);
+    };
+    base.adapter.network.fetchBytes = async () => {
+      calls.fetch += 1;
+      const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength));
+      copy.set(bytes);
+      return ok({ data: copy.buffer, mimeType });
+    };
+    return { adapter: base.adapter, calls };
+  }
+
+  it('Given raw JXL declared image/jpeg, When resolved, Then it fails typed mime-mismatch before any store or URL', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, calls } = fetchAdapter(RAW_JXL, 'image/jpeg');
+
+    const outcome = await resolvePageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/jxl.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+    expect(calls).toEqual({ fetch: 1, put: 0, objectUrl: 0 });
+  });
+
+  it('Given declared image/jxl, When prefetched, Then the download fails unsupported-format with nothing stored', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, calls } = fetchAdapter(RAW_JXL, 'image/jxl');
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/page.jxl' }],
+      retention: CACHE_RETENTION_DOWNLOAD,
+    });
+
+    expect(outcome).toMatchObject({
+      failedPages: 1,
+      failures: [{ pageIndex: 0, code: 'unsupported-format' }],
+    });
+    expect(calls.put).toBe(0);
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([]);
+  });
+
+  it('Given boxed JXL even declared generic octet-stream, When prefetched, Then it is refused unsupported-format', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter } = fetchAdapter(BOXED_JXL, 'application/octet-stream');
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/page.bin' }],
+    });
+
+    expect(outcome.failures).toEqual([{ pageIndex: 0, code: 'unsupported-format' }]);
+  });
+
+  it('Given unrecognized or truncated bytes declared image/png, When resolved, Then it fails typed unrecognized-format', async () => {
+    const { db } = await createSqlJsHarness();
+    for (const bytes of [new TextEncoder().encode('<html>'), new Uint8Array([0x89, 0x50])]) {
+      const { adapter } = fetchAdapter(bytes, 'image/png');
+      const outcome = await resolvePageObjectUrlOutcome({
+        db,
+        adapter,
+        ...CHAPTER,
+        pageIndex: 0,
+        remoteUrl: 'https://uploads.mangadex.org/broken.png',
+      });
+      expect(outcome).toMatchObject({
+        kind: 'failed',
+        failure: { code: 'unrecognized-format' },
+      });
+    }
+  });
+
+  it('Given AVIF bytes, When the runtime profile lacks AVIF, Then it is unsupported; when it has AVIF, it stores', async () => {
+    const { db } = await createSqlJsHarness();
+    const unsupported = await storePageInCache({
+      db,
+      adapter: createPageAdapter().adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/page.avif',
+      data: (() => {
+        const copy = new Uint8Array(new ArrayBuffer(AVIF_HEADER.byteLength));
+        copy.set(AVIF_HEADER);
+        return copy.buffer;
+      })(),
+      mimeType: 'image/avif',
+      imageCapabilities: NO_AVIF_PROFILE,
+    });
+    expect(unsupported).toBeUndefined();
+
+    const { adapter, calls } = fetchAdapter(AVIF_HEADER, 'image/avif');
+    const outcome = await resolvePageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 1,
+      remoteUrl: 'https://uploads.mangadex.org/page.avif',
+      imageCapabilities: DESKTOP_PROFILE,
+    });
+    expect(outcome).toMatchObject({ kind: 'resolved', result: { fromCache: false } });
+    expect(calls.objectUrl).toBe(1);
+  });
+
+  it('Given a legacy cached JXL blob, When resolved, Then it fails typed and creates no object URL', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, calls } = fetchAdapter(RAW_JXL, 'image/jxl');
+    const blobKey = buildPageBlobKey(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, 0);
+    const jxlCopy = new Uint8Array(new ArrayBuffer(RAW_JXL.byteLength));
+    jxlCopy.set(RAW_JXL);
+    await adapter.blobStorage.put(blobKey, jxlCopy.buffer, 'image/jxl');
+    await upsertCacheEntry(db, {
+      id: buildPageCacheEntryId(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, 0),
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      chapterId: CHAPTER.chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+      sourceUrl: 'https://uploads.mangadex.org/legacy.jxl',
+      mimeType: 'image/jxl',
+      byteSize: RAW_JXL.byteLength,
+      blobKey,
+      metadata: { pageIndex: 0, retention: 'read' },
+    });
+    const before = calls;
+
+    const outcome = await getCachedPageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/legacy.jxl',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'unsupported-format', format: 'jxl' },
+    });
+    expect(calls).toEqual(before);
   });
 });

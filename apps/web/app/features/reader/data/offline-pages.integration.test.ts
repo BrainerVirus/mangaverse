@@ -54,7 +54,11 @@ describe('formatUnavailableOfflinePages', () => {
         ...CHAPTER,
         pageIndex,
         remoteUrl: `https://example.com/${pageIndex}.jpg`,
-        data: new Uint8Array(10).buffer,
+        data: (() => {
+          const bytes = new Uint8Array(10);
+          bytes.set([0xff, 0xd8, 0xff]);
+          return bytes.buffer;
+        })(),
         mimeType: 'image/jpeg',
       });
     }

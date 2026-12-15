@@ -326,12 +326,15 @@ describe('page store', () => {
 
   it('refuses keys that are not pages and bodies that are not images', async () => {
     const notPage = 'Not a page store key.';
-    const notImage = 'Page is not a supported image type.';
     await expect(store.put('cover:p:m', JPEG, 'image/jpeg')).rejects.toThrow(notPage);
     const svg = new TextEncoder().encode('<svg/>');
-    await expect(store.put(KEY, svg, 'image/svg+xml')).rejects.toThrow(notImage);
+    await expect(store.put(KEY, svg, 'image/svg+xml')).rejects.toThrow(
+      "This image isn't in a format MangaVerse can display.",
+    );
     const html = new TextEncoder().encode('<html>');
-    await expect(store.put(KEY, html, 'text/html')).rejects.toThrow(notImage);
+    await expect(store.put(KEY, html, 'text/html')).rejects.toThrow(
+      "This image isn't in a format MangaVerse can display.",
+    );
     await expect(store.put(KEY, new Uint8Array(), 'image/jpeg')).rejects.toThrow(
       'Page size is out of bounds.',
     );
@@ -383,11 +386,29 @@ describe('page store', () => {
 });
 
 describe('pageMimeType', () => {
-  it('keeps an allowed declared type and sniffs a mislabeled image', () => {
-    expect(pageMimeType('image/webp; charset=binary', JPEG)).toBe('image/webp');
+  it('uses the sniffed bytes, accepts generic declarations, and refuses a lying image type', () => {
+    expect(pageMimeType('image/jpeg; charset=binary', JPEG)).toBe('image/jpeg');
     expect(pageMimeType('application/octet-stream', JPEG)).toBe('image/jpeg');
     expect(pageMimeType('', PNG)).toBe('image/png');
     expect(pageMimeType('text/html', new TextEncoder().encode('<script>'))).toBeUndefined();
+    // A specific image declaration that disagrees with the bytes is a typed refusal.
+    expect(pageMimeType('image/webp; charset=binary', JPEG)).toBeUndefined();
+  });
+
+  it('refuses both raw and boxed JXL and unsupported AVIF profiles typed', () => {
+    const rawJxl = new Uint8Array([0xff, 0x0a, 0x00, 0x01]);
+    const boxedJxl = new Uint8Array([
+      0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+    ]);
+    expect(pageMimeType('image/jxl', rawJxl)).toBeUndefined();
+    expect(pageMimeType('image/jpeg', rawJxl)).toBeUndefined();
+    expect(pageMimeType('image/jxl', boxedJxl)).toBeUndefined();
+    expect(
+      pageMimeType(
+        'image/avif',
+        new Uint8Array([0, 0, 0, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]),
+      ),
+    ).toBe('image/avif');
   });
 });
 

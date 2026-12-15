@@ -6,11 +6,13 @@ import type { CoverCacheContextValue } from './CoverCacheProvider.js';
 
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  resolveOutcome: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   requestMaintenance: vi.fn<(...args: unknown[]) => void>(),
 }));
 
 vi.mock('../cover-cache-store.js', () => ({
   resolveCoverObjectUrl: mocks.resolve,
+  resolveCoverObjectUrlOutcome: mocks.resolveOutcome,
 }));
 vi.mock('../cache-maintenance.js', () => ({
   requestCacheMaintenance: mocks.requestMaintenance,
@@ -18,6 +20,14 @@ vi.mock('../cache-maintenance.js', () => ({
 
 import { CoverCacheProvider } from './CoverCacheProvider.js';
 import { useCoverObjectUrl } from './use-cover-object-url.js';
+
+const GENERIC_COVER_FAILURE = { code: 'unknown', message: 'The cover could not be loaded.' };
+mocks.resolveOutcome.mockImplementation(async (...args) => {
+  const result = await mocks.resolve(...args);
+  if (result === undefined) return { kind: 'failed', failure: GENERIC_COVER_FAILURE };
+  if (typeof result === 'object' && result !== null && 'kind' in result) return result;
+  return { kind: 'resolved', result };
+});
 
 function createAdapter() {
   const revoked: string[] = [];

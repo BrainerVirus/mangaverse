@@ -22,7 +22,21 @@ const store = vi.hoisted(() => ({
     >(),
 }));
 
-vi.mock('./page-cache-store.js', () => store);
+vi.mock('./page-cache-store.js', () => ({
+  getCachedPageObjectUrlOutcome: async (input: PageCacheLookupInput) => {
+    const result = await store.getCachedPageObjectUrl(input);
+    return result === undefined ? { kind: 'miss' } : { kind: 'resolved', result };
+  },
+  resolvePageObjectUrlOutcome: async (input: PageCacheLookupInput) => {
+    const result = await store.resolvePageObjectUrl(input);
+    return result === undefined
+      ? {
+          kind: 'failed',
+          failure: { code: 'unknown', message: 'The page could not be downloaded.' },
+        }
+      : { kind: 'resolved', result };
+  },
+}));
 
 const revokeObjectUrl = vi.fn<(url: string) => Promise<{ ok: true; value: undefined }>>(
   async (_url: string) => ({ ok: true as const, value: undefined }),

@@ -57,4 +57,40 @@ describe('CachedCoverImage', () => {
 
     act(() => root.unmount());
   });
+
+  it('Given a boxed JXL cover, Then it renders the typed cover format state instead of a broken image', async () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(
+      ok({
+        data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer,
+        mimeType: 'image/jxl',
+      }),
+    );
+
+    await act(async () => {
+      root.render(
+        <CoverCacheProvider db={db} adapter={adapter}>
+          <CachedCoverImage
+            providerId="p"
+            mangaId="m"
+            remoteUrl="https://uploads.mangadex.org/covers/jxl.jxl"
+            alt="Manga"
+          />
+        </CoverCacheProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const fallback = container.querySelector('[data-cover-failure]');
+    expect(fallback?.getAttribute('data-cover-failure')).toBe('unsupported-format');
+    expect(fallback?.getAttribute('aria-label')).toContain(
+      "This image uses a format this device can't display.",
+    );
+    expect(container.querySelector('img')).toBeNull();
+    act(() => root.unmount());
+  });
 });

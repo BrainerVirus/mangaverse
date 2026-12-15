@@ -4,24 +4,43 @@ import type * as RegistryModule from './page-object-url-registry.js';
 import {
   acquirePageObjectUrl,
   releasePageObjectUrl,
+  type AcquirePageObjectUrlOptions,
   type PageObjectUrlInput,
 } from './page-object-url-registry.js';
+import type { PageCacheLookupOutcome } from './page-cache-store.js';
 
 type StoredPage = { objectUrl: string; fromCache: boolean; byteSize: number };
 
 const store = vi.hoisted(() => ({
   getCachedPageObjectUrl: vi.fn<(input: PageObjectUrlInput) => Promise<StoredPage | undefined>>(),
   resolvePageObjectUrl: vi.fn<(input: PageObjectUrlInput) => Promise<StoredPage | undefined>>(),
+  getCachedOutcome: vi.fn<(input: PageObjectUrlInput) => Promise<PageCacheLookupOutcome>>(),
+  resolveOutcome: vi.fn<(input: PageObjectUrlInput) => Promise<PageCacheLookupOutcome>>(),
 }));
 
-vi.mock('./page-cache-store.js', () => store);
+vi.mock('./page-cache-store.js', () => ({
+  getCachedPageObjectUrl: store.getCachedPageObjectUrl,
+  resolvePageObjectUrl: store.resolvePageObjectUrl,
+  getCachedPageObjectUrlOutcome: store.getCachedOutcome,
+  resolvePageObjectUrlOutcome: store.resolveOutcome,
+}));
 
 vi.mock('./page-object-url-registry.js', () => ({
   acquirePageObjectUrl: vi.fn<(input: PageObjectUrlInput) => Promise<StoredPage | undefined>>(),
+  acquirePageObjectUrlOutcome:
+    vi.fn<
+      (
+        input: PageObjectUrlInput,
+        options?: AcquirePageObjectUrlOptions,
+      ) => Promise<PageCacheLookupOutcome>
+    >(),
   releasePageObjectUrl: vi.fn<(input: PageObjectUrlInput) => Promise<void>>(async () => {}),
 }));
 
 const acquire = vi.mocked(acquirePageObjectUrl);
+const acquireOutcome = vi.mocked(
+  (await import('./page-object-url-registry.js')).acquirePageObjectUrlOutcome,
+);
 const release = vi.mocked(releasePageObjectUrl);
 
 const db = {} as never;
@@ -73,12 +92,32 @@ function deferredDecode() {
 
 beforeEach(() => {
   acquire.mockReset();
+  acquireOutcome.mockReset();
   release.mockReset();
   acquire.mockImplementation(async (input) => ({
     objectUrl: `blob:${input.pageIndex}`,
     fromCache: true,
     byteSize: 1,
   }));
+  acquireOutcome.mockImplementation(async (input, options) => {
+    const result = await acquire(input, options);
+    return result === undefined ? { kind: 'miss' } : { kind: 'resolved', result };
+  });
+  store.getCachedOutcome.mockReset();
+  store.resolveOutcome.mockReset();
+  store.getCachedOutcome.mockImplementation(async (input) => {
+    const result = await store.getCachedPageObjectUrl(input);
+    return result === undefined ? { kind: 'miss' } : { kind: 'resolved', result };
+  });
+  store.resolveOutcome.mockImplementation(async (input) => {
+    const result = await store.resolvePageObjectUrl(input);
+    return result === undefined
+      ? {
+          kind: 'failed',
+          failure: { code: 'unknown', message: 'The page could not be downloaded.' },
+        }
+      : { kind: 'resolved', result };
+  });
   release.mockResolvedValue(undefined);
 });
 
@@ -221,6 +260,7 @@ describe('createPageDecodePool URL ownership (real registry)', () => {
   beforeEach(async () => {
     const actual = await vi.importActual<typeof RegistryModule>('./page-object-url-registry.js');
     acquire.mockImplementation(actual.acquirePageObjectUrl);
+    acquireOutcome.mockImplementation(actual.acquirePageObjectUrlOutcome);
     release.mockImplementation(actual.releasePageObjectUrl);
     revokeObjectUrl.mockClear();
     store.getCachedPageObjectUrl.mockReset();
@@ -279,6 +319,26 @@ describe('createPageDecodePool URL ownership (real registry)', () => {
     await releasePageObjectUrl(holderInput(21));
     expect(revokeObjectUrl).toHaveBeenCalledTimes(1);
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:page-21');
+    pool.dispose();
+  });
+
+  it('Given a typed gate refusal from the cached lookup, When planned, Then no decode runs and the slot holds no URL or bitmap', async () => {
+    const { decode } = deferredDecode();
+    store.getCachedOutcome.mockResolvedValueOnce({
+      kind: 'failed',
+      failure: {
+        code: 'unsupported-format',
+        message: "This image uses a format this device can't display.",
+        format: 'jxl',
+      },
+    });
+    const pool = createWebPool(decode);
+    pool.setPlan(plan(31));
+
+    await vi.waitFor(() => expect(pool.snapshot().failures).toBe(1));
+    expect(decode).not.toHaveBeenCalled();
+    expect(revokeObjectUrl).not.toHaveBeenCalled();
+    expect(pool.snapshot()).toMatchObject({ decoded: 0, pending: 0, failures: 1 });
     pool.dispose();
   });
 });

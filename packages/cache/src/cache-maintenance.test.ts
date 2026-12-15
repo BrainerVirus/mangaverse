@@ -4,6 +4,7 @@ import type { PlatformAdapter } from '@app/platform';
 import type { AppDrizzleDb } from '@app/db';
 import { upsertCacheEntry } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
+import { jpegBytes } from './testing/image-fixtures.js';
 
 import {
   createCacheMaintenanceScheduler,
@@ -79,7 +80,7 @@ async function seedChapter(
       ...chapter,
       pageIndex,
       remoteUrl: `https://example.com/${chapter.chapterId}/${pageIndex}.jpg`,
-      data: new Uint8Array(PAGE_BYTES).buffer,
+      data: jpegBytes(PAGE_BYTES),
       mimeType: 'image/jpeg',
     });
   }
@@ -96,7 +97,7 @@ async function seedCover(
     providerId: 'mangadex',
     mangaId,
     remoteUrl: `https://example.com/${mangaId}.jpg`,
-    data: new Uint8Array(100).buffer,
+    data: jpegBytes(100),
     mimeType: 'image/jpeg',
   });
 }
@@ -204,7 +205,7 @@ describe('cache maintenance', () => {
         ...CHAPTER_1,
         pageIndex,
         remoteUrl: `https://example.com/${pageIndex}.jpg`,
-        data: new Uint8Array(50).buffer,
+        data: jpegBytes(50),
         mimeType: 'image/jpeg',
         retention: 'read',
       });
@@ -520,7 +521,7 @@ describe('cache maintenance', () => {
       ...CHAPTER_1,
       pageIndex: 0,
       remoteUrl: 'https://example.com/chapter-1/0.jpg',
-      data: new Uint8Array(PAGE_BYTES).buffer,
+      data: jpegBytes(PAGE_BYTES),
       mimeType: 'image/jpeg',
     });
     await putStarted;
@@ -651,7 +652,7 @@ describe('cache maintenance', () => {
         chapterId: 'chapter-download',
         pageIndex,
         remoteUrl: `https://example.com/download/${pageIndex}.jpg`,
-        data: new Uint8Array(PAGE_BYTES).buffer,
+        data: jpegBytes(PAGE_BYTES),
         mimeType: 'image/jpeg',
         retention: 'download',
       });
@@ -696,7 +697,7 @@ describe('cache maintenance', () => {
         ...CHAPTER_1,
         pageIndex,
         remoteUrl: `https://example.com/read-download/${pageIndex}.jpg`,
-        data: new Uint8Array(PAGE_BYTES).buffer,
+        data: jpegBytes(PAGE_BYTES),
         mimeType: 'image/jpeg',
         retention: 'download',
       });
@@ -808,7 +809,7 @@ describe('cache maintenance ordering, guards and scheduling resilience', () => {
     const { db } = await createSqlJsHarness();
     const { adapter, blobs } = createAdapter();
     const pinnedKey = buildCoverBlobKey('mangadex', 'pinned');
-    blobs.set(pinnedKey, new Uint8Array(100).buffer);
+    blobs.set(pinnedKey, jpegBytes(100));
     await upsertCacheEntry(db, {
       id: buildCoverCacheEntryId('mangadex', 'pinned'),
       providerId: 'mangadex',

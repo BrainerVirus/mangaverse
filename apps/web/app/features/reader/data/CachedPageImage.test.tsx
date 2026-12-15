@@ -34,7 +34,11 @@ describe('CachedPageImage recovery', () => {
       chapterId: 'c',
       pageIndex: 3,
       remoteUrl: 'https://example.com/3.png',
-      data: new Uint8Array(2048).buffer,
+      data: (() => {
+        const bytes = new Uint8Array(2048);
+        bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        return bytes.buffer;
+      })(),
       mimeType: 'image/png',
     });
     const onMetric = vi.fn<(metric: unknown) => void>();
@@ -127,6 +131,34 @@ describe('CachedPageImage recovery', () => {
     );
     expect(container.textContent).toContain('Could not load page 6');
     expect(container.querySelector('[data-overlay]')).toBeNull();
+    act(() => root.unmount());
+  });
+
+  it('Given a JXL page mislabeled image/jpeg, Then it renders the typed format state without Retry or an image', async () => {
+    const { container, root, render, fetchBytes } = await setup();
+    fetchBytes.mockResolvedValue(
+      ok({ data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer, mimeType: 'image/jpeg' }),
+    );
+    await render(
+      <CachedPageImage
+        providerId="p"
+        mangaId="m"
+        chapterId="c"
+        pageIndex={0}
+        remoteUrl="https://example.com/1.jpg"
+        onSkip={() => {}}
+        onBack={() => {}}
+      />,
+    );
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.getAttribute('data-page-failure')).toBe('mime-mismatch');
+    expect(alert?.textContent).toContain("This image doesn't match the type its source declared.");
+    expect(container.querySelector('img')).toBeNull();
+    expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      'Skip page',
+      'Back',
+    ]);
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
   });
 });

@@ -8,17 +8,35 @@ const mocks = vi.hoisted(() => ({
   acquire: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   resolve: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   release: vi.fn<() => Promise<void>>(async () => {}),
+  acquireOutcome: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  resolveOutcome: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
 vi.mock('../page-object-url-registry.js', () => ({
   acquirePageObjectUrl: mocks.acquire,
+  acquirePageObjectUrlOutcome: mocks.acquireOutcome,
   releasePageObjectUrl: mocks.release,
 }));
 vi.mock('../page-cache-store.js', () => ({
   resolvePageObjectUrl: mocks.resolve,
+  resolvePageObjectUrlOutcome: mocks.resolveOutcome,
 }));
 
 import { usePageObjectUrl } from './use-page-object-url.js';
+
+const GENERIC_FAILURE = { code: 'unknown', message: 'The page could not be loaded.' };
+mocks.acquireOutcome.mockImplementation(async (...args) => {
+  const result = await mocks.acquire(...args);
+  if (result === undefined) return { kind: 'failed', failure: GENERIC_FAILURE };
+  if (typeof result === 'object' && result !== null && 'kind' in result) return result;
+  return { kind: 'resolved', result };
+});
+mocks.resolveOutcome.mockImplementation(async (...args) => {
+  const result = await mocks.resolve(...args);
+  if (result === undefined) return { kind: 'failed', failure: GENERIC_FAILURE };
+  if (typeof result === 'object' && result !== null && 'kind' in result) return result;
+  return { kind: 'resolved', result };
+});
 
 const context = {
   db: {},

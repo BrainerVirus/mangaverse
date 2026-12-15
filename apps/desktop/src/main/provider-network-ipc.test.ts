@@ -216,7 +216,7 @@ describe('registerProviderNetworkIpc', () => {
       kind: 'response',
       status: 200,
       headers: { 'content-type': 'image/jpeg' },
-      body: Buffer.from([1, 2, 3]),
+      body: Buffer.from([0xff, 0xd8, 0xff]),
       finalUrl: 'https://api.mangadex.org/page.png',
     }));
     const { replace, call, put } = register({ requestHop });
@@ -236,6 +236,63 @@ describe('registerProviderNetworkIpc', () => {
     expect(result.value).not.toHaveProperty('data');
     expect(requestHop).toHaveBeenCalledOnce();
     expect(put).toHaveBeenCalledWith('page:mangadex:m:c:0', expect.any(Uint8Array), 'image/jpeg');
+  });
+
+  it('refuses JXL bytes typed even when the server labels them image/jpeg, and never writes the store', async () => {
+    const requestHop = vi.fn<RequestHop>(async () => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'image/jpeg' },
+      body: Buffer.from([0xff, 0x0a, 0x00, 0x01]),
+      finalUrl: 'https://api.mangadex.org/page.jpg',
+    }));
+    const { replace, call, put } = register({ requestHop });
+    await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+
+    const mismatch = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/page.jpg',
+      key: 'page:mangadex:m:c:0',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(mismatch).toMatchObject({ ok: false, error: { code: 'image.mime-mismatch' } });
+    expect(put).not.toHaveBeenCalled();
+
+    const boxed = vi.fn<RequestHop>(async () => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'image/jxl' },
+      body: Buffer.from([0, 0, 0, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a]),
+      finalUrl: 'https://api.mangadex.org/page.jxl',
+    }));
+    const second = register({ requestHop: boxed });
+    await second.replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+    const unsupported = (await second.call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/page.jxl',
+      key: 'page:mangadex:m:c:1',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(unsupported).toMatchObject({ ok: false, error: { code: 'image.unsupported-format' } });
+    expect(second.put).not.toHaveBeenCalled();
+  });
+
+  it('refuses bytes whose Content-Type lies about a supported image type', async () => {
+    const requestHop = vi.fn<RequestHop>(async () => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'image/png' },
+      body: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      finalUrl: 'https://api.mangadex.org/page.png',
+    }));
+    const { replace, call, put } = register({ requestHop });
+    await replace([{ providerId: 'mangadex', domains: ['api.mangadex.org'] }]);
+
+    const result = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/page.png',
+      key: 'page:mangadex:m:c:0',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(result).toMatchObject({ ok: false, error: { code: 'image.mime-mismatch' } });
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('refuses to store from a host the provider did not declare', async () => {
@@ -258,7 +315,7 @@ describe('registerProviderNetworkIpc', () => {
       kind: 'response',
       status: 200,
       headers: { 'content-type': 'image/jpeg' },
-      body: Buffer.from([1, 2, 3]),
+      body: Buffer.from([0xff, 0xd8, 0xff]),
       finalUrl: 'https://example.com/cover.jpg',
     }));
     const { call, put, replace } = register({ requestHop });

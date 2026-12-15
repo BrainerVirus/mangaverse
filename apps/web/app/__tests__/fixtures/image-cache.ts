@@ -43,5 +43,7 @@ export async function createImageCacheFixture() {
 }
 
 export function imageBytes(size = 10) {
-  return ok({ data: new Uint8Array(size).buffer, mimeType: 'image/png' });
+  const bytes = new Uint8Array(Math.max(8, size));
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return ok({ data: bytes.buffer, mimeType: 'image/png' });
 }

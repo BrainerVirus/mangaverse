@@ -96,13 +96,13 @@ describe('page store IPC', () => {
     }
   });
 
-  it('reports a non-image body as a failure, not a throw', async () => {
+  it('reports a non-image body as a typed format refusal, not a throw', async () => {
     const body = new TextEncoder().encode('<html>').buffer;
     expect(
       await invoke(PLATFORM_IPC.PAGE_STORE_PUT, trusted, KEY, body, 'text/html'),
     ).toMatchObject({
       ok: false,
-      error: { code: 'platform.io-failed' },
+      error: { code: 'image.unrecognized-format' },
     });
   });
 });
