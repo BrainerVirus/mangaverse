@@ -94,6 +94,7 @@ export const RECIPE_TRANSFORMS = [
   ...RECIPE_TRANSFORMS_V1,
   'path-segment',
   'split',
+  'replace',
   'base64',
   'base64-decode',
 ] as const;
@@ -236,6 +237,10 @@ export const RECIPE_LIMITS = {
   transformOutputLength: 8 * 1024,
   /** Longest separator literal an indexed `split` transform may declare. */
   transformSeparatorLength: 32,
+  /** Longest literal search pattern a `replace` transform may declare. */
+  transformPatternLength: 64,
+  /** Longest literal replacement text a `replace` transform may declare. */
+  transformReplacementLength: 1_024,
   /** Most indexed parts (`split` / `path-segment` index bound, 0-based). */
   transformParts: 64,
   /**

@@ -289,22 +289,27 @@ selectors, never a reset per inner selector.
 The v1 transforms keep their frozen behavior. V2 map entries (`transform` in
 JSON entries and HTML entries) also accept:
 
-| Name / descriptor                                                 | Behavior                                                                                                                         |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `"path-segment"` or `{ "name": "path-segment", "index"?: 0..63 }` | extracts the 0-based non-empty path segment (absolute http(s) URL pathname, else before `?`/`#`); default index 0                |
-| `{ "name": "split", "separator": "literal", "index": 0..63 }`     | literal indexed split, 0-based; separator 1–32 chars, no regex                                                                   |
-| `"base64"`                                                        | UTF-8 strict encode to standard Base64 with padding                                                                              |
-| `"base64-decode"`                                                 | trimmed standard/URL-safe Base64 decode to strict UTF-8 (rejects invalid alphabet/padding/canonical trailing bits/invalid UTF-8) |
+| Name / descriptor                                                       | Behavior                                                                                                                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"path-segment"` or `{ "name": "path-segment", "index"?: 0..63 }`       | extracts the 0-based non-empty path segment (absolute http(s) URL pathname, else before `?`/`#`); default index 0                                         |
+| `{ "name": "split", "separator": "literal", "index": 0..63 }`           | literal indexed split, 0-based; separator 1–32 chars, no regex                                                                                            |
+| `{ "name": "replace", "pattern": "literal", "replacement": "literal" }` | literal all-occurrences replacement; pattern 1–64 chars, replacement 0–1 024 chars, no regex, no `$` expansion, single pass (replacement never rescanned) |
+| `"base64"`                                                              | UTF-8 strict encode to standard Base64 with padding                                                                                                       |
+| `"base64-decode"`                                                       | trimmed standard/URL-safe Base64 decode to strict UTF-8 (rejects invalid alphabet/padding/canonical trailing bits/invalid UTF-8)                          |
 
 New transforms accept strings only, are linear and non-recursive, cap input at
 `transformInputLength` (16 KiB) and output at `transformOutputLength` (8 KiB)
 and fail bounds typed as `extensions.recipe.limit.string` with `transform`,
 `bound`, `limit` and `size` details. A value a transform cannot produce
-(invalid Base64/UTF-8, out-of-range segment) is omitted, matching the existing
-transform contract (`parse.missing` for required fields). Descriptor objects
-are strict and bounded (`index` 0..63); v1 rejects all new names and
-descriptors. A literal `replace` transform named in proposal §A.5 T2 is not in
-the S9 deferred list and remains unimplemented/rejected typed.
+(invalid Base64/UTF-8, out-of-range segment, non-string `replace` input) is
+omitted, matching the existing transform contract (`parse.missing` for required
+fields). Descriptor objects are strict and bounded (`index` 0..63, `replace`
+pattern 1–64 chars and replacement 0–1 024 chars; an empty pattern is rejected
+at schema validation). `replace` is descriptor-only: the bare string `"replace"`
+is invalid. It replaces every non-overlapping literal occurrence left to right
+in one pass, appends the replacement literally without JavaScript `$`-pattern
+expansion and never rescans replacement text; patterns are matched as literal
+UTF-16 strings (no regex). v1 rejects all new names and descriptors.
 
 ### Browse latest/popular sections (v2)
 
@@ -449,10 +454,15 @@ typed as `extensions.recipe.invalid` before I/O.
   single-request chapter feeds keep their existing 5-part `rc2:` tokens and
   behavior unchanged.
 
-### Still deferred beyond this slice
+### S9 grammar deferral status
 
-- **Literal `replace` transform.** Proposal T2's literal `replace` transform
-  remains unimplemented and rejected typed.
+The S9 mapping/grammar deferral list (proposal §A.5 T2) is empty: `firstWhere`/
+`sortBy`, `path-segment`/`split`/`replace`/`base64`/`base64-decode`, the
+extended CSS subset, browse latest/popular sections and multi-step request
+plans all validate and execute in v2 while v1 rejects them typed. Expiring
+page-locator refresh remains a transport-stage item (S14b/S15), not mapping
+grammar; `ProviderDetails` language typing and metadata/cover relationship
+ordering beyond mapping remain contract follow-ups.
 
 ## Operation
 
@@ -522,18 +532,19 @@ node and step counts (and the shared text/N-th budgets for v2).
 
 ## Transforms (closed set)
 
-| Name                 | Behavior                                                                  |
-| -------------------- | ------------------------------------------------------------------------- |
-| `trim`               | trims text (primitives are stringified)                                   |
-| `absolute-url`       | resolves against `baseUrl`; http(s) only, no credentials                  |
-| `number`             | finite number from a number or numeric string                             |
-| `date-iso`           | ISO 8601; small numeric values are Unix seconds, large ones milliseconds  |
-| `strip-html`         | removes tags, comments and script/style bodies, decodes entities, trims   |
-| `decode-entities`    | named, decimal and hex HTML entities                                      |
-| `path-segment` (v2)  | 0-based non-empty path segment; descriptor `{name:"path-segment",index?}` |
-| `split` (v2)         | `{name:"split", separator:"...", index:0..63}` literal indexed split      |
-| `base64` (v2)        | UTF-8 strict encode to standard padded Base64                             |
-| `base64-decode` (v2) | trimmed standard/URL-safe Base64 to strict UTF-8 (bounded)                |
+| Name                 | Behavior                                                                   |
+| -------------------- | -------------------------------------------------------------------------- |
+| `trim`               | trims text (primitives are stringified)                                    |
+| `absolute-url`       | resolves against `baseUrl`; http(s) only, no credentials                   |
+| `number`             | finite number from a number or numeric string                              |
+| `date-iso`           | ISO 8601; small numeric values are Unix seconds, large ones milliseconds   |
+| `strip-html`         | removes tags, comments and script/style bodies, decodes entities, trims    |
+| `decode-entities`    | named, decimal and hex HTML entities                                       |
+| `path-segment` (v2)  | 0-based non-empty path segment; descriptor `{name:"path-segment",index?}`  |
+| `split` (v2)         | `{name:"split", separator:"...", index:0..63}` literal indexed split       |
+| `replace` (v2)       | `{name:"replace", pattern, replacement}` literal all-occurrences, one pass |
+| `base64` (v2)        | UTF-8 strict encode to standard padded Base64                              |
+| `base64-decode` (v2) | trimmed standard/URL-safe Base64 to strict UTF-8 (bounded)                 |
 
 Any other name is a validation error. Transforms never throw; a value they
 cannot produce is omitted, and a required field then fails with `parse.missing`.
@@ -576,6 +587,7 @@ All values live in `RECIPE_LIMITS` and are enforced before or during the work:
 | v2 selection list / comparisons       | 1 000 / 20 000 |
 | v2 transform input / output chars     | 16 KiB / 8 KiB |
 | v2 transform separator / parts index  | 32 / 0..63     |
+| v2 replace pattern / replacement      | 64 / 1 024     |
 | template length                       | 2 048          |
 | context entries                       | 16             |
 | built URL / header values             | 2 048 / 512    |
@@ -664,7 +676,7 @@ Validation errors carry `details.path` (for example
 - The v2 slice lands the discriminated format, per-operation request grants,
   language modes, paged chapter feeds and safe budgets. **Mapping-layer grammar
   (proposal §A.5 T2, S9 follow-up)** landed in v2 only: `firstWhere`/`sortBy`
-  relationship selection, `path-segment`/`split`/`base64`/`base64-decode`
+  relationship selection, `path-segment`/`split`/`replace`/`base64`/`base64-decode`
   transforms with descriptors and bounded caps, and the extended CSS subset
   (`:not`, `:nth-child`, `+`/`~`, `:contains`, `:has`) with shared node/text
   budgets. **Browse latest/popular (the remaining S9 section slice)** landed
@@ -676,8 +688,10 @@ Validation errors carry `details.path` (for example
   plans, bounded `${stepN.body.x}` typed parameter refs, pre-I/O per-step host
   grant validation, shared job budgets, typed abort semantics, extended rc2
   continuation step/output binding and desktop/web/gateway surface rules above;
-  single-step recipes and digests are unchanged. **Still deferred and rejected
-  typed:** proposal T2's literal `replace` transform. `ProviderDetails`
+  the v2 literal `replace` transform completes the S9 grammar deferral list
+  (descriptor `{name:"replace", pattern, replacement}`, all non-overlapping
+  occurrences in one pass, no regex or `$` expansion), leaving single-step
+  recipes and digests unchanged and the S9 deferral list empty. `ProviderDetails`
   original/available/translated language typing and metadata/cover relationship
   ordering beyond mapping are also follow-ups, and bundled-MangaDex retirement
   stays blocked until the relationship/browse parity work lands.
