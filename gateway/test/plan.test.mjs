@@ -219,6 +219,12 @@ test("a v2 browse recipe compiles browseLatest/browsePopular plans and enforces 
   );
   assert.equal(missingLanguage.ok, false);
   assert.equal(missingLanguage.constraint, "language");
+  const post = validatePlanIntent(document, latest, {
+    ...intent("https://api.example.com/titles?page=1&limit=20&sort=latest&lang=en"),
+    method: "POST",
+  });
+  assert.equal(post.ok, false);
+  assert.equal(post.constraint, "method");
 });
 
 test("the migrated v2 MangaDex recipe compiles with its origin, path, query, language and literal grants", () => {

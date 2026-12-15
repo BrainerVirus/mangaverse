@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PLATFORM_IPC } from '@app/platform';
+import { PLATFORM_IPC, providerTransportPolicySchema } from '@app/platform';
 import type { ProviderNetworkRegistration, ProviderTransportPolicy } from '@app/platform';
 import type { RequestHop } from './main-process-fetch.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
@@ -226,6 +226,103 @@ describe('desktop provider transport v2', () => {
     expect(headHop?.headers).not.toHaveProperty('authorization');
   });
 
+  it('registers and authorizes browseLatest/browsePopular policies through the IPC schema', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: Buffer.from('{"data":[]}'),
+      finalUrl: request.url.toString(),
+    }));
+    const ctx = register({ requestHop });
+    const browsePolicy: ProviderTransportPolicy = {
+      sourceUrl: 'https://example.com',
+      operations: {
+        browseLatest: {
+          method: 'GET',
+          url: 'https://api.example.com/titles?page={page}&sort=latest',
+          params: { page: { type: 'integer', min: 1, max: 100 } },
+          query: {
+            page: { dynamic: true, maxValues: 16 },
+            sort: { literalValues: ['latest'] },
+          },
+        },
+        browsePopular: {
+          method: 'GET',
+          url: 'https://api.example.com/titles?page={page}&sort=popular',
+          params: { page: { type: 'integer', min: 1, max: 100 } },
+          query: {
+            page: { dynamic: true, maxValues: 16 },
+            sort: { literalValues: ['popular'] },
+          },
+        },
+      },
+    };
+    const replaced = (await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com'],
+        digest: DIGEST_A,
+        transport: browsePolicy,
+      },
+    ])) as { ok: boolean };
+    expect(replaced.ok).toBe(true);
+
+    const parsed = providerTransportPolicySchema.parse(browsePolicy);
+    const directGet = authorizeProviderRequest(
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com'],
+        digest: DIGEST_A,
+        transport: parsed,
+      },
+      {
+        url: 'https://api.example.com/titles?page=1&sort=latest',
+        operation: 'browseLatest',
+        method: 'GET',
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(directGet.ok).toBe(true);
+    expect(directGet.ok ? directGet.value.operation : null).toBe('browseLatest');
+
+    const directPost = authorizeProviderRequest(
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com'],
+        digest: DIGEST_A,
+        transport: parsed,
+      },
+      {
+        url: 'https://api.example.com/titles?page=1&sort=latest',
+        operation: 'browseLatest',
+        method: 'POST',
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(directPost.ok).toBe(false);
+    expect(directPost.ok ? 'ok' : directPost.error.code).toBe('network.request-denied');
+
+    const get = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/titles?page=1&sort=latest',
+      operation: 'browseLatest',
+      method: 'GET',
+    })) as { ok: boolean };
+    expect(get.ok).toBe(true);
+    expect(requestHop).toHaveBeenCalledTimes(1);
+
+    const post = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/titles?page=1&sort=latest',
+      operation: 'browseLatest',
+      method: 'POST',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(post.ok).toBe(false);
+    expect(post.error?.code).toBe('network.request-denied');
+    expect(requestHop).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses method, path, query, header, content-type and body escalation before I/O', async () => {
     const requestHop = vi.fn<RequestHop>(async (request) => ({
       kind: 'response',
@@ -282,7 +379,11 @@ describe('desktop provider transport v2', () => {
     for (const input of cases) {
       const result = (await ctx.request(input)) as { ok: boolean; error?: { code?: string } };
       expect(result.ok).toBe(false);
-      expect(['network.request-denied', 'network.blocked-url']).toContain(result.error?.code);
+      // An unknown operation is refused at the shared IPC schema boundary before main
+      // authorization; the rest are denied by main's plan check.
+      expect(['network.request-denied', 'network.blocked-url', 'platform.invalid-url']).toContain(
+        result.error?.code,
+      );
     }
     expect(requestHop).not.toHaveBeenCalled();
   });

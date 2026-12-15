@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { providerTransportPolicySchema } from '@app/platform';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import { buildRecipeTransportPolicy } from './recipe-transport.js';
 
@@ -110,6 +111,8 @@ describe('buildRecipeTransportPolicy', () => {
         },
       },
     });
+    // The built policy must round-trip through the desktop renderer/main IPC schema.
+    expect(providerTransportPolicySchema.safeParse(policy).success).toBe(true);
   });
 
   it('returns undefined for a frozen v1 document with no v2 declarations', () => {

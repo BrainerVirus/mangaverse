@@ -47,6 +47,43 @@ describe('provider transport policy', () => {
     ).toBe(true);
   });
 
+  it('round-trips browseLatest/browsePopular policies with the sibling operation shape', () => {
+    const policy: ProviderTransportPolicy = {
+      sourceUrl: 'https://example.com',
+      operations: {
+        browseLatest: {
+          method: 'GET',
+          url: 'https://api.example.com/titles?page={page}&sort=latest',
+          params: { page: { type: 'integer', min: 1, max: 100 } },
+          query: {
+            page: { dynamic: true, maxValues: 16 },
+            sort: { literalValues: ['latest'] },
+          },
+          headers: { accept: 'application/json' },
+        },
+        browsePopular: {
+          method: 'GET',
+          url: 'https://api.example.com/titles?page={page}&sort=popular',
+          params: { page: { type: 'integer', min: 1, max: 100 } },
+          query: {
+            page: { dynamic: true, maxValues: 16 },
+            sort: { literalValues: ['popular'] },
+          },
+        },
+      },
+    };
+    const parsed = providerTransportPolicySchema.parse(policy);
+    expect(parsed.operations.browseLatest).toEqual(policy.operations.browseLatest);
+    expect(parsed.operations.browsePopular).toEqual(policy.operations.browsePopular);
+    expect(
+      providerTransportPolicySchema.safeParse({
+        operations: {
+          browseTopRated: { method: 'GET', url: 'https://api.example.com/titles' },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it('keeps web GET-only even when a registration declares a desktop POST transport', async () => {
     const fetchImpl = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
       async () => new Response('{}', { status: 200 }),

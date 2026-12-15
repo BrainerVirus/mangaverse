@@ -1,3 +1,4 @@
+import { PROVIDER_OPERATION_NAMES } from '@app/extensions-sdk/contract-types';
 import { describe, expect, it } from 'vitest';
 
 import { PLATFORM_IPC, type PlatformIpcChannel } from './ipc-channels.js';
@@ -249,6 +250,44 @@ describe('platformIpcRequestSchema', () => {
     expect(new Set(valid.map((request) => request.channel))).toEqual(channels);
     expect(new Set(invalid.map((request) => request.channel))).toEqual(channels);
   });
+
+  it.each(PROVIDER_OPERATION_NAMES)(
+    'accepts the shared reviewed operation %s on the provider request channel',
+    (operation) => {
+      expect(
+        platformIpcRequestSchema.safeParse({
+          channel: PLATFORM_IPC.PROVIDER_NETWORK_REQUEST,
+          args: [
+            {
+              providerId: 'browse-recipe',
+              url: 'https://api.example.com/titles?page=1&sort=latest',
+              method: 'GET',
+              operation,
+            },
+          ],
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it.each(['BrowseLatest', 'browseLatestX', 'BROWSELATEST', 'browsePopular ', 'search ', 42])(
+    'rejects non-canonical operation value %p on the provider request channel',
+    (operation) => {
+      expect(
+        platformIpcRequestSchema.safeParse({
+          channel: PLATFORM_IPC.PROVIDER_NETWORK_REQUEST,
+          args: [
+            {
+              providerId: 'browse-recipe',
+              url: 'https://api.example.com/titles?page=1&sort=latest',
+              method: 'GET',
+              operation,
+            },
+          ],
+        }).success,
+      ).toBe(false);
+    },
+  );
 
   it.each(['/etc/passwd', '../escape.txt', 'C:\\secret.txt', 'dir/file.txt', '..', ''])(
     'rejects defaultPath %j',

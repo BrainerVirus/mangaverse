@@ -75,7 +75,18 @@ describe('createProviderFetch', () => {
     },
   );
 
-  it.each(['unknown-op', 'SEARCH', '', null, 1])(
+  it.each([
+    'unknown-op',
+    'SEARCH',
+    'BrowseLatest',
+    'browseLatestX',
+    'BROWSELATEST',
+    'browsePopular ',
+    'search ',
+    '',
+    null,
+    1,
+  ])(
     'refuses an invalid operation value %p with a typed failure before any network request',
     async (operation) => {
       request.mockClear();

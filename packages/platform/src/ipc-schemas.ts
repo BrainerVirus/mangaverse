@@ -1,5 +1,6 @@
 import * as z from 'zod';
 
+import { PROVIDER_OPERATION_NAMES } from '@app/extensions-sdk/contract-types';
 import { dnsSettingsSchema, isProviderDomainPattern } from '@app/shared';
 import { PLATFORM_IPC, type PlatformIpcChannel } from './ipc-channels.js';
 import { isBlockedNetworkHost, isSafeNetworkFetchUrl } from './network-url.js';
@@ -190,10 +191,7 @@ const providerNetworkRequest = z
       .refine((value) => Object.keys(value).length <= 32, { error: 'too many request headers' })
       .optional(),
     body: z.string().max(MAX_PROVIDER_REQUEST_BODY).optional(),
-    operation: z
-      .string()
-      .regex(/^[a-z][a-z0-9-]{0,63}$/)
-      .optional(),
+    operation: z.enum(PROVIDER_OPERATION_NAMES).optional(),
     timeoutMs: z.number().int().min(1).max(MAX_PROVIDER_REQUEST_TIMEOUT_MS).optional(),
   })
   .strict();

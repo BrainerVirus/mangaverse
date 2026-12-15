@@ -88,7 +88,10 @@ export interface PlatformProviderRequest {
   readonly method?: PlatformProviderRequestMethod;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
-  /** Typed reviewed operation (search/detail/chapters/pages) when the caller knows it. */
+  /**
+   * Typed reviewed operation from the shared `PROVIDER_OPERATION_NAMES` allowlist
+   * (search/detail/chapters/pages/browseLatest/browsePopular) when the caller knows it.
+   */
   readonly operation?: string;
   /** Bounded by main to 60 s; the caller's own abort only stops waiting. */
   readonly timeoutMs?: number;

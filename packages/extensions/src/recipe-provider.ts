@@ -90,9 +90,9 @@ function runtimeContext(ctx: ProviderContext, continuation?: string): RecipeRunt
 /**
  * A recipe as a normal provider contract. Every call runs the validated recipe
  * in the dedicated worker through the host's request gate and transport, so
- * search/detail/chapters/pages use the same allowlist, limits and cancellation
- * as a code provider. The renderer never parses provider documents or maps
- * them on the UI thread.
+ * search/detail/chapters/pages/browseLatest/browsePopular use the same
+ * allowlist, limits and cancellation as a code provider. The renderer never
+ * parses provider documents or maps them on the UI thread.
  */
 export function createRecipeProvider(
   recipe: Recipe,
