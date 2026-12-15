@@ -583,6 +583,34 @@ describe('runLibraryUpdateQueue', () => {
     expect(await listChapterHeadersForMapping(db, title.mappingId)).toEqual([]);
   });
 
+  it('a queued job re-resolves provider availability and content selection at run time', async () => {
+    const { db } = await createSqlJsHarness();
+    await addTitle(db, 'Changed Selection', 'prov-a');
+    const listChapters = vi.fn<() => Promise<readonly LibraryUpdateProviderChapter[]>>(async () => [
+      chapter(1),
+    ]);
+    let calls = 0;
+    const resolveProvider: LibraryUpdateProviderResolver = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return { status: 'available', provider: { listChapters } };
+      }
+      return {
+        status: 'unavailable',
+        reason: 'No chapters match the selected content languages for this provider.',
+      };
+    };
+
+    const report = await runLibraryUpdateQueue(db, { resolveProvider });
+
+    expect(report.items[0]).toMatchObject({
+      status: 'skipped',
+      providerId: 'prov-a',
+      reason: 'No chapters match the selected content languages for this provider.',
+    });
+    expect(listChapters).not.toHaveBeenCalled();
+  });
+
   it('aborting inside the provider call cancels the item instead of failing it', async () => {
     const { db } = await createSqlJsHarness();
     await addTitle(db, 'Aborty', 'prov-a');

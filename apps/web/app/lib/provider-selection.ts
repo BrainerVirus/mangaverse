@@ -17,11 +17,13 @@ export async function loadProviderCallSelection(input: {
   readonly db: LocalDataHandle;
   readonly manifestLanguages?: readonly string[] | undefined;
   readonly settings: ProviderSettingsValues;
+  readonly searchLanguage?: string | undefined;
 }): Promise<ProviderCallSelection> {
   const app = await getAppSettings(input.db).catch(() => getDefaultAppSettings());
   return resolveProviderCallSelection({
     app: app.contentLanguages,
     override: input.settings.contentSelection,
     declaredLanguages: input.manifestLanguages ?? [],
+    ...(input.searchLanguage === undefined ? {} : { searchLanguage: input.searchLanguage }),
   });
 }

@@ -5,11 +5,12 @@ import {
   recordProviderFailure,
 } from '@app/extensions';
 import type { ProviderContract } from '@app/extensions-sdk';
-import { createAppError } from '@app/shared';
+import { createAppError, providerApprovalRevision } from '@app/shared';
 import type { MangaIdentity, ProviderCallSelection, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
 
 import { providerCallError } from '../lib/provider-failure.js';
+import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
 import { markProviderReachable } from '../lib/provider-reachability.js';
 import { loadProviderCallSelection } from '../lib/provider-selection.js';
 import {
@@ -142,6 +143,10 @@ export interface DiscoverProviderDescriptor {
   readonly providerId: string;
   readonly providerName: string;
   readonly sections: readonly ProviderSectionDefinition[];
+  /** Normalized effective selection + approval revision for query-key scoping. */
+  readonly selectionScopeKey?: string | undefined;
+  readonly contentNoMatch?: boolean | undefined;
+  readonly available?: readonly string[] | undefined;
 }
 
 /**
@@ -153,24 +158,47 @@ export async function fetchDiscoverProviders(
   db: AppDrizzleDb,
 ): Promise<readonly DiscoverProviderDescriptor[]> {
   const installed = await readInstalledExtensions(db);
-  const descriptors: DiscoverProviderDescriptor[] = [];
+  const base: {
+    readonly binding: ProviderAppBinding;
+    readonly provider: ProviderContract;
+    readonly sections: readonly ProviderSectionDefinition[];
+  }[] = [];
   for (const binding of listProviderBindings()) {
     try {
       const provider = resolveInstalledProviderFrom(installed, binding.providerId);
       if (provider === null) continue;
       const sections = getEnabledSections(binding, provider.manifest.capabilities);
       if (sections.length === 0) continue;
-      descriptors.push({
-        providerId: binding.providerId,
-        providerName: provider.manifest.name,
-        sections,
-      });
+      base.push({ binding, provider, sections });
     } catch {
       // A provider that throws while resolving, or ships a malformed manifest,
       // must not blank the whole feed.
     }
   }
-  return descriptors;
+  return Promise.all(
+    base.map(async ({ binding, provider, sections }) => {
+      const settings = applyExplicitContentGate(
+        await loadProviderSettings(db, binding.providerId),
+        false,
+      );
+      const selection = await loadProviderCallSelection({
+        db,
+        manifestLanguages: provider.manifest.languages,
+        settings,
+      });
+      return {
+        providerId: binding.providerId,
+        providerName: provider.manifest.name,
+        sections,
+        selectionScopeKey: providerQueryScopeKey({
+          approvalRevision: providerApprovalRevision(provider.manifest),
+          resolution: selection.resolution,
+        }),
+        contentNoMatch: selection.resolution.noMatch,
+        available: selection.resolution.available,
+      };
+    }),
+  );
 }
 
 async function fetchSectionPreviewFor(

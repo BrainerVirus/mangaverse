@@ -167,6 +167,34 @@ describe('createLibraryUpdateProviderResolver availability', () => {
   });
 });
 
+describe('content selection at run time', () => {
+  it('resolves selection again whenever the queue resolves the provider', async () => {
+    mocks.listInstalledExtensions.mockResolvedValue([
+      installedEntry({
+        manifest: {
+          ...installedEntry().manifest,
+          languages: ['en'],
+        },
+      }),
+    ]);
+    mocks.loadProviderSettings.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['en'] },
+    });
+    const resolve = createLibraryUpdateProviderResolver(db);
+    await expect(resolve(toProviderId('fake'))).resolves.toMatchObject({ status: 'available' });
+
+    mocks.loadProviderSettings.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ko'] },
+    });
+    await expect(resolve(toProviderId('fake'))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'No chapters match the selected content languages for this provider.',
+    });
+    expect(mocks.loadProviderSettings).toHaveBeenCalledTimes(2);
+    expect(provider.getChapters).not.toHaveBeenCalled();
+  });
+});
+
 describe('rate budget', () => {
   it('an override wins and the interval rounds up', async () => {
     mocks.loadProviderSettings.mockResolvedValue({ rateLimitOverrideRpm: 7 });

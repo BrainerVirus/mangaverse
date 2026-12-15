@@ -101,12 +101,18 @@ export function migrationTargetSearchQueryOptions(
   query: string,
   enabled = true,
   explicitContent = false,
+  selectionScopeKey = 'unresolved',
 ) {
   const providerId = targetProviderId;
   const trimmed = query.trim();
 
   return queryOptions({
-    queryKey: migrationQueryKeys.targetSearch(providerId ?? 'none', trimmed, explicitContent),
+    queryKey: migrationQueryKeys.targetSearch(
+      providerId ?? 'none',
+      trimmed,
+      explicitContent,
+      selectionScopeKey,
+    ),
     queryFn: ({ signal }) => {
       if (providerId === null) {
         return searchMigrationTargets(trimmed, async () => {

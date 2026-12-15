@@ -169,12 +169,14 @@ function canLoadExpandedSection(
 function expandedSectionQueryKey(
   expandedSection: ExpandedSection | null,
   explicitContent: boolean,
+  selectionScopeKey: string,
 ) {
   return expandedSection !== null
     ? discoverQueryKeys.section(
         expandedSection.providerId,
         expandedSection.sectionId,
         explicitContent,
+        selectionScopeKey,
       )
     : (['discover', 'section', 'idle', explicitContent] as const);
 }
@@ -189,9 +191,10 @@ function useExpandedSection(
   providerEnabled: boolean,
   providerName: string,
   explicitContent: boolean,
+  selectionScopeKey: string,
 ) {
   const query = useInfiniteQuery({
-    queryKey: expandedSectionQueryKey(expandedSection, explicitContent),
+    queryKey: expandedSectionQueryKey(expandedSection, explicitContent, selectionScopeKey),
     queryFn: ({ pageParam, signal }) =>
       fetchProviderSectionPage(
         db!,
@@ -501,9 +504,16 @@ function useDiscoverActiveProvider(
   const activeSections = activeProvider?.sections ?? [];
   const activeProviderName = activeProvider?.providerName ?? 'This provider';
 
+  const selectionScopeKey = activeProvider?.selectionScopeKey ?? 'unresolved';
   const sectionQueries = useQueries({
     queries: activeSections.map((section) => ({
-      ...discoverPreviewQueryOptions(db!, activeProviderId ?? '', section.id, explicitContent),
+      ...discoverPreviewQueryOptions(
+        db!,
+        activeProviderId ?? '',
+        section.id,
+        explicitContent,
+        selectionScopeKey,
+      ),
       enabled: dbReady && activeProviderId !== null && providerEnabled,
     })),
   });
@@ -512,7 +522,14 @@ function useDiscoverActiveProvider(
     ? buildDiscoverData(providersData, activeProviderId, sectionQueries)
     : undefined;
 
-  return { activeProviderId, activeSections, activeProviderName, sectionQueries, data };
+  return {
+    activeProviderId,
+    activeSections,
+    activeProviderName,
+    stageSelectionScopeKey: selectionScopeKey,
+    sectionQueries,
+    data,
+  };
 }
 
 /** Every source Discover reads, so the route only wires its surfaces. */
@@ -525,16 +542,22 @@ function useDiscoverFeed(
   const account = useProviderAccount(db, dbStatus === 'ready');
   const providerEnabled = account.providerEnabled;
   const sources = useDiscoverSources(db, dbStatus, providerEnabled);
-  const { activeProviderId, activeSections, activeProviderName, sectionQueries, data } =
-    useDiscoverActiveProvider(
-      db,
-      sources.dbReady,
-      providerEnabled,
-      sources.providers,
-      sources.providersQuery.data,
-      searchProvider,
-      sources.explicitContent,
-    );
+  const {
+    activeProviderId,
+    activeSections,
+    activeProviderName,
+    stageSelectionScopeKey,
+    sectionQueries,
+    data,
+  } = useDiscoverActiveProvider(
+    db,
+    sources.dbReady,
+    providerEnabled,
+    sources.providers,
+    sources.providersQuery.data,
+    searchProvider,
+    sources.explicitContent,
+  );
 
   const expandedSection = useMemo(
     () => toExpandedSection(searchProvider, searchSection),
@@ -554,6 +577,7 @@ function useDiscoverFeed(
     providerEnabled,
     activeProviderName,
     sources.explicitContent,
+    stageSelectionScopeKey,
   );
 
   return {

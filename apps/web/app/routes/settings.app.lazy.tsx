@@ -3,7 +3,12 @@ import { createLazyFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCoverCacheUsage } from '@app/cache';
 import type { PlatformDnsState } from '@app/platform';
-import { validateAppSettings, type AppSettings } from '@app/shared';
+import {
+  contentSelectionsEqual,
+  validateAppSettings,
+  type AppSettings,
+  type ContentSelection,
+} from '@app/shared';
 import { searchQueryKeys } from '@/features/search';
 import { SyncSettingsSection } from '@/features/sync';
 import {
@@ -18,6 +23,7 @@ import {
   toggleSaveState,
 } from '@/features/settings';
 import { saveFeedback } from '../lib/feedback.js';
+import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -29,6 +35,7 @@ export const Route = createLazyFileRoute('/settings/app')({
 type AppSettingsEdit = {
   settings: AppSettings;
   field: 'cache' | 'dns' | undefined;
+  contentLanguagesChanged: boolean;
 };
 
 function SettingsAppRoute() {
@@ -37,6 +44,7 @@ function SettingsAppRoute() {
   const dbStatus = useLocalDbStatus();
   const retryLocalDb = useLocalDbRetry();
   const latestEdit = useRef<AppSettingsEdit | null>(null);
+  const lastContentLanguages = useRef<ContentSelection | undefined>(undefined);
 
   const { data, isLoading, isError } = useQuery({
     ...appSettingsQueryOptions(db!),
@@ -83,15 +91,26 @@ function SettingsAppRoute() {
       // briefly clobber it with the value that just landed.
       if (latestEdit.current !== nextSettings) return;
       void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.app() });
-      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ['discover'] });
+      if (nextSettings.contentLanguagesChanged) {
+        invalidateProviderContentQueries(queryClient);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: searchQueryKeys.all });
+        void queryClient.invalidateQueries({ queryKey: ['discover'] });
+      }
     },
   });
 
   const settingsWriter = useCoalescedSettingsWrite(saveMutation.mutate);
   const handleChange = (next: AppSettings, field?: 'cache' | 'dns') => {
     if (!validateAppSettings(next).ok) return;
-    const edit = { settings: next, field };
+    if (lastContentLanguages.current === undefined) {
+      lastContentLanguages.current = data?.settings.contentLanguages;
+    }
+    const contentLanguagesChanged =
+      lastContentLanguages.current !== undefined &&
+      !contentSelectionsEqual(lastContentLanguages.current, next.contentLanguages);
+    lastContentLanguages.current = next.contentLanguages;
+    const edit = { settings: next, field, contentLanguagesChanged };
     latestEdit.current = edit;
     // Keep the controls responsive on every edit; only the write is coalesced.
     queryClient.setQueryData(settingsQueryKeys.app(), { settings: next });
@@ -123,7 +142,7 @@ function SettingsAppRoute() {
       }}
       dnsSaveError={saveMutation.isError && saveMutation.variables?.field === 'dns'}
       onRetryCacheSave={(settings) => {
-        const edit = { settings, field: 'cache' as const };
+        const edit = { settings, field: 'cache' as const, contentLanguagesChanged: false };
         latestEdit.current = edit;
         saveMutation.mutate(edit);
       }}

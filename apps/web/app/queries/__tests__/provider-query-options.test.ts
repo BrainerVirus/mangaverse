@@ -602,6 +602,27 @@ describe('ensureProviderChapterPages gaps', () => {
     expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
   });
 
+  it('Given a no-match content selection, pages of a stored chapter are still fetched', async () => {
+    const chapter = { id: CHAPTER_ID, mangaId: MANGA_ID, pages: [] };
+    (provider.manifest as { languages?: readonly string[] }).languages = ['en'];
+    mocks.loadProviderSettings.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ko'] },
+    });
+    mocks.getChapter.mockResolvedValue(chapter);
+    provider.getPages = vi.fn<() => Promise<unknown>>(async () => [{ index: 0 }]);
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await ensureProviderChapterPages(db, CHAPTER_ID);
+
+    expect(provider.getPages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentSelectionResolution: expect.objectContaining({ noMatch: true }),
+      }),
+      'remote-1',
+      'pch-1',
+    );
+  });
+
   it('a page load failure is recorded and normalized', async () => {
     const failure = new Error('pages exploded');
     provider.getPages = vi.fn<() => Promise<unknown>>(async () => {

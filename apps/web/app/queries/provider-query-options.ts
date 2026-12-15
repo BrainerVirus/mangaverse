@@ -54,6 +54,7 @@ async function providerContext(
   providerId: string,
   signal?: AbortSignal,
   explicitContent = false,
+  searchLanguage?: string,
 ): Promise<{ ctx: ProviderContext; provider: ProviderContract } | null> {
   const provider = await resolveInstalledProvider(db, providerId);
   if (provider === null) {
@@ -67,6 +68,7 @@ async function providerContext(
     db,
     manifestLanguages: provider.manifest.languages,
     settings,
+    ...(searchLanguage === undefined ? {} : { searchLanguage }),
   });
   const ctx: ProviderContext = {
     manifest: provider.manifest,
@@ -114,11 +116,12 @@ export async function fetchProviderSearchIdentities(
   query: string,
   signal?: AbortSignal,
   explicitContent = false,
+  searchLanguage?: string,
 ): Promise<readonly MangaIdentity[]> {
   const trimmed = query.trim();
   if (trimmed.length === 0) return [];
 
-  const context = await providerContext(db, providerId, signal, explicitContent);
+  const context = await providerContext(db, providerId, signal, explicitContent, searchLanguage);
   const binding = getProviderBinding(providerId);
   if (context === null || binding === null || context.provider.search === undefined) return [];
   if (context.ctx.contentSelectionResolution?.noMatch === true) return [];

@@ -6,6 +6,7 @@ import {
   providerAllowsHost,
   providerDomainsAllowHost,
   providerNetworkDomains,
+  providerApprovalRevision,
   validateProviderManifest,
   withoutRecipeFields,
   type ProviderCapabilityMap,
@@ -26,6 +27,16 @@ const validManifestInput = {
 };
 
 describe('provider manifest', () => {
+  it('keys the approval revision by version, checksum and web approval', () => {
+    expect(
+      providerApprovalRevision({ version: '1.0.0', checksum: 'abc', approvedForWeb: false }),
+    ).toBe('1.0.0|abc|local');
+    expect(
+      providerApprovalRevision({ version: '1.1.0', checksum: 'def', approvedForWeb: true }),
+    ).toBe('1.1.0|def|web');
+    expect(providerApprovalRevision({ version: '1.0.0' })).toBe('1.0.0||local');
+  });
+
   it('hasProviderCapability reads structured capability map', () => {
     const manifest: ProviderManifest = {
       id: toProviderId('demo'),

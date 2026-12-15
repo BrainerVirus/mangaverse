@@ -43,9 +43,10 @@ export function discoverPreviewQueryOptions(
   providerId: string,
   sectionId: string,
   explicitContent: boolean,
+  selectionScopeKey = 'unresolved',
 ) {
   return queryOptions({
-    queryKey: discoverQueryKeys.preview(providerId, sectionId, explicitContent),
+    queryKey: discoverQueryKeys.preview(providerId, sectionId, explicitContent, selectionScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderSectionPreview(db, providerId, sectionId, signal, explicitContent),
     retry: false,
@@ -98,11 +99,12 @@ export async function warmDiscover(
   const active =
     providers.find((provider) => provider.providerId === search.provider) ?? providers[0];
   if (active === undefined) return;
+  const scopeKey = active.selectionScopeKey ?? 'unresolved';
   await Promise.all(
     active.sections.map((section) =>
       warmRouteQuery(
         queryClient,
-        discoverPreviewQueryOptions(db, active.providerId, section.id, explicitContent),
+        discoverPreviewQueryOptions(db, active.providerId, section.id, explicitContent, scopeKey),
         signal,
       ),
     ),

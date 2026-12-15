@@ -94,6 +94,7 @@ import { saveFeedback } from '../lib/feedback.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { failureMessage } from '../lib/app-feedback.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
+import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/manga/$id')({
@@ -180,7 +181,10 @@ function useDetailChapterWindow(input: {
   readonly activeProvider: ProviderUiInfo | undefined;
   readonly providerInfo: readonly ProviderUiInfo[] | undefined;
   readonly localLanguages: readonly string[];
-}): { readonly chapterWindowProps: ChapterWindowProps | undefined } {
+}): {
+  readonly chapterWindowProps: ChapterWindowProps | undefined;
+  readonly selectionScopeKey: string;
+} {
   const activeProviderId =
     input.activeMapping === undefined ? undefined : String(input.activeMapping.providerId);
   const appSettingsQuery = useQuery({
@@ -210,7 +214,14 @@ function useDetailChapterWindow(input: {
     languages: selection !== undefined && !noMatch ? selection.languages : undefined,
     enabled: input.ready && selection !== undefined && !noMatch,
   });
-  return { chapterWindowProps: chapterWindowPropsFor(selection, window) };
+  const selectionScopeKey =
+    selection === undefined
+      ? 'unresolved'
+      : providerQueryScopeKey({
+          approvalRevision: input.activeProvider?.approvalRevision ?? 'missing',
+          resolution: selection,
+        });
+  return { chapterWindowProps: chapterWindowPropsFor(selection, window), selectionScopeKey };
 }
 
 function MangaDetailRoute() {
@@ -313,7 +324,7 @@ function useMangaDetailRouteElement() {
   );
   const localChapterLanguages = localChapterLanguagesFor(data?.chapters ?? [], activeMapping?.id);
 
-  const { chapterWindowProps: chapterWindowProp } = useDetailChapterWindow({
+  const { chapterWindowProps: chapterWindowProp, selectionScopeKey } = useDetailChapterWindow({
     db,
     ready,
     mangaId,
@@ -324,7 +335,7 @@ function useMangaDetailRouteElement() {
   });
 
   const recommendationsQuery = useQuery({
-    queryKey: relatedQueryKey(mangaId, 'recommendations', activeMapping),
+    queryKey: relatedQueryKey(mangaId, 'recommendations', activeMapping, selectionScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderRelatedTitles(db!, activeMapping!, 'recommendations', signal),
     enabled: canLoadRelated(activeProvider, activeMapping, 'recommendations', ready),
@@ -333,7 +344,7 @@ function useMangaDetailRouteElement() {
   });
 
   const relatedTitlesQuery = useQuery({
-    queryKey: relatedQueryKey(mangaId, 'related', activeMapping),
+    queryKey: relatedQueryKey(mangaId, 'related', activeMapping, selectionScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderRelatedTitles(db!, activeMapping!, 'relatedTitles', signal),
     enabled: canLoadRelated(activeProvider, activeMapping, 'relatedTitles', ready),
@@ -342,7 +353,7 @@ function useMangaDetailRouteElement() {
   });
 
   const chapterHydrationQuery = useQuery({
-    queryKey: chapterHydrationQueryKey(mangaId, activeMapping),
+    queryKey: chapterHydrationQueryKey(mangaId, activeMapping, selectionScopeKey),
     queryFn: async ({ signal }) => {
       const written = await hydrateProviderChaptersForMapping(db!, mangaId, activeMapping!, signal);
       // The badge, not only the detail list, changed with the hydrated rows.

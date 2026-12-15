@@ -154,6 +154,18 @@ export interface ProviderSettingsValues {
   readonly defaultSort?: string;
 }
 
+/**
+ * The provider's approval revision: its reviewed manifest revision (checksum,
+ * which changes on any recipe update) plus its web-approval state. Provider
+ * query keys include it so an updated or re-approved install never reuses an
+ * answer computed under the previous approval.
+ */
+export function providerApprovalRevision(
+  manifest: Pick<ProviderManifest, 'version' | 'checksum' | 'approvedForWeb'>,
+): string {
+  return `${manifest.version}|${manifest.checksum ?? ''}|${manifest.approvedForWeb === true ? 'web' : 'local'}`;
+}
+
 export function hasProviderCapability(
   manifest: ProviderManifest,
   capability: ProviderCapabilityKey,
