@@ -2,13 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import {
-  fixturesDir,
-  keepUnsignedProvider,
-  test,
-  TINY_JPEG,
-  waitForPingQuiet,
-} from './helpers.js';
+import { fixturesDir, keepUnsignedProvider, test, TINY_JPEG, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
