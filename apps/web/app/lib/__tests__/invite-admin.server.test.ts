@@ -329,15 +329,20 @@ describe('createInviteAdmin list', () => {
     const { admin } = makeAdmin({ fetchImpl });
     expect(await admin.list()).toHaveLength(1);
 
-    const fullPage = Array.from({ length: 200 }, (_, index) =>
-      adminUser({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }),
-    );
+    // Only `id` is required by the parser; a shared static body avoids rebuilding
+    // 200 full user records per page on the way to the 1000-page cap.
+    const fullPageBody = JSON.stringify({
+      users: Array.from({ length: 200 }, () => ({ id: 'u' })),
+    });
     let pages = 0;
     const capped = makeAdmin({
       fetchImpl: fetcher((url) => {
         if (url.includes('/rest/v1/accounts')) return response([]);
         pages += 1;
-        return response(fullPage);
+        return new Response(fullPageBody, {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }),
     });
     const many = await capped.admin.list();
