@@ -220,15 +220,26 @@ describe('install trust classification matrix', () => {
         'unsigned',
       ],
     ];
+    // canStart: only undecided unsigned rows are held by default (proposal §6 step 5);
+    // signed classes keep S13 semantics, the bundled provider is unchanged.
+    const canStart: Record<string, boolean> = {
+      unsigned: false,
+      'signed-trusted': true,
+      'signed-unverified': true,
+      revoked: false,
+      'official-bundled': true,
+    };
     for (const [label, entry, context, expected] of cases) {
-      expect({ label, trustClass: classifyInstall(entry, context).trustClass }).toEqual({
+      const lifecycle = classifyInstall(entry, context);
+      expect({
         label,
-        trustClass: expected,
-      });
+        trustClass: lifecycle.trustClass,
+        canStart: lifecycle.refusal === null,
+      }).toEqual({ label, trustClass: expected, canStart: canStart[expected] });
     }
   });
 
-  it('offers actions per class: bundled none, trusted none, unverified all three, revoked reinstall only', async () => {
+  it('offers actions per class: bundled none, unsigned held by default with keep/reinstall, revoked reinstall only', async () => {
     const trust = emptyCatalogTrustState();
     const bundled = classifyInstall(bundledRow(), {
       trustState: trust,
@@ -250,10 +261,11 @@ describe('install trust classification matrix', () => {
       }),
     ).toMatchObject({
       needsDecision: true,
-      refusal: null,
+      heldByDefault: true,
+      refusal: { code: 'extensions.install.held', details: { heldBy: 'default' } },
       canReinstall: true,
       canDecline: true,
-      canHold: true,
+      canHold: false,
     });
     const revoked = classifyInstall(unsigned, {
       trustState: { ...trust, revokedDigests: [unsigned.checksum!] },
@@ -293,7 +305,12 @@ describe('install trust classification matrix', () => {
         ...base,
         lifecycle: lifecycleWith({ decisions: { 'edge-recipe': stale } }),
       }),
-    ).toMatchObject({ decision: null, needsDecision: true });
+    ).toMatchObject({
+      decision: null,
+      needsDecision: true,
+      heldByDefault: true,
+      refusal: { code: 'extensions.install.held' },
+    });
     const held = {
       kind: 'held' as const,
       checksum: 'other',
@@ -334,6 +351,15 @@ async function installUnsigned(
   if (!confirmed.ok) throw new Error(confirmed.error.message);
 }
 
+/** A row written before this cutover: no decision, exactly as pre-S15 installs exist. */
+async function seedLegacyUnsigned(
+  db: Awaited<ReturnType<typeof createSqlJsHarness>>['db'],
+  doc: Recipe,
+) {
+  const write = await upsertInstalledExtension(db, await row(doc));
+  if (!write.ok) throw new Error(write.error.message);
+}
+
 async function lifecycleOf(
   db: Awaited<ReturnType<typeof createSqlJsHarness>>['db'],
   id: string,
@@ -365,11 +391,18 @@ async function signedReview(
 }
 
 describe('explicit cutover flows on a real database', () => {
-  it('decline persists as a device-local choice and deletes nothing', async () => {
+  it('a legacy unsigned row is held by default; keep lifts it, persists device-locally and deletes nothing', async () => {
     const { db } = await createSqlJsHarness();
-    await installUnsigned(db, recipe());
+    await seedLegacyUnsigned(db, recipe());
     const before = await listInstalledExtensions(db);
-    expect((await lifecycleOf(db, 'edge-recipe'))?.needsDecision).toBe(true);
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      heldByDefault: true,
+      needsDecision: true,
+      refusal: { code: 'extensions.install.held' },
+    });
+    // Holding an already default-held row is not a new choice.
+    const hold = await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
+    expect(hold.ok ? null : hold.error.code).toBe('extensions.install.decision_not_applicable');
 
     const declined = await declineUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
     expect(declined.ok).toBe(true);
@@ -377,6 +410,7 @@ describe('explicit cutover flows on a real database', () => {
     expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
       trustClass: 'unsigned',
       decision: 'declined',
+      heldByDefault: false,
       needsDecision: false,
       refusal: null,
     });
@@ -389,7 +423,34 @@ describe('explicit cutover flows on a real database', () => {
     expect(again.ok ? null : again.error.code).toBe('extensions.install.decision_not_applicable');
   });
 
-  it('hold refuses new calls typed; the enable switch does not lift it; uninstall forgets it', async () => {
+  it('a digest change on a kept legacy row (outside review) re-asks: held by default again', async () => {
+    const { db } = await createSqlJsHarness();
+    await seedLegacyUnsigned(db, recipe());
+    await declineUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
+    await seedLegacyUnsigned(db, recipe({ version: '1.1.0' }));
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      decision: null,
+      heldByDefault: true,
+    });
+  });
+
+  it('confirming an unsigned review is explicit consent: the new install is kept, not held', async () => {
+    const { db } = await createSqlJsHarness();
+    await installUnsigned(db, recipe());
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      trustClass: 'unsigned',
+      decision: 'declined',
+      heldByDefault: false,
+      refusal: null,
+    });
+    // A reviewed unsigned update of a default-held legacy row is consent for its digest too.
+    const { db: legacyDb } = await createSqlJsHarness();
+    await seedLegacyUnsigned(legacyDb, recipe());
+    await installUnsigned(legacyDb, recipe({ version: '1.1.0' }));
+    expect((await lifecycleOf(legacyDb, 'edge-recipe'))?.refusal).toBeNull();
+  });
+
+  it('an explicit hold refuses typed, survives the enable switch, restart and unsigned update; keep lifts it; uninstall forgets it', async () => {
     const { db } = await createSqlJsHarness();
     await installUnsigned(db, recipe());
     const held = await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
@@ -398,17 +459,24 @@ describe('explicit cutover flows on a real database', () => {
     expect(await enableInstalledProvider('edge-recipe', { db, policy })).toMatchObject({
       ok: true,
     });
+    // A fresh read of the stored state stands in for a restart.
     expect((await lifecycleOf(db, 'edge-recipe'))?.refusal?.code).toBe('extensions.install.held');
 
     // An unsigned update re-reviews but re-verifies nothing: the hold stays.
     await installUnsigned(db, recipe({ version: '1.1.0' }));
     expect((await lifecycleOf(db, 'edge-recipe'))?.decision).toBe('held');
 
+    expect((await declineUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT })).ok).toBe(
+      true,
+    );
+    expect((await lifecycleOf(db, 'edge-recipe'))?.refusal).toBeNull();
+
+    await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
     await uninstallInstalledProvider('edge-recipe', { db });
-    await installUnsigned(db, recipe());
+    await seedLegacyUnsigned(db, recipe());
     expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
       decision: null,
-      needsDecision: true,
+      heldByDefault: true,
     });
   });
 
@@ -434,8 +502,8 @@ describe('explicit cutover flows on a real database', () => {
   it('reinstall through full verification replaces the row, records the key and clears a hold', async () => {
     const { db } = await createSqlJsHarness();
     const doc = recipe();
-    await installUnsigned(db, doc);
-    await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
+    await seedLegacyUnsigned(db, doc);
+    expect((await lifecycleOf(db, 'edge-recipe'))?.heldByDefault).toBe(true);
 
     const key = await createSignedTestKey();
     const root = rootForSignedKeys([key]);
@@ -455,6 +523,7 @@ describe('explicit cutover flows on a real database', () => {
     expect(await lifecycleOf(db, 'edge-recipe', root)).toMatchObject({
       trustClass: 'signed-trusted',
       decision: null,
+      heldByDefault: false,
       refusal: null,
       needsDecision: false,
     });
@@ -463,7 +532,7 @@ describe('explicit cutover flows on a real database', () => {
   it('a first-use key reinstall stays unverified until its fingerprint is trusted out of band', async () => {
     const { db } = await createSqlJsHarness();
     const doc = recipe();
-    await installUnsigned(db, doc);
+    await seedLegacyUnsigned(db, doc);
     const key = await createSignedTestKey('tofu-key', 'tofu-publisher');
     const review = await signedReview(db, key, doc, EMPTY_ROOT, true);
     expect(review.authenticity).toMatchObject({
@@ -477,7 +546,13 @@ describe('explicit cutover flows on a real database', () => {
       now: () => NOW,
     });
     expect(confirmed.ok).toBe(true);
-    expect((await lifecycleOf(db, 'edge-recipe'))?.trustClass).toBe('signed-unverified');
+    // S13 pin continuity: a first-use signed install runs until the user holds it.
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      trustClass: 'signed-unverified',
+      heldByDefault: false,
+      refusal: null,
+      needsDecision: true,
+    });
 
     if (review.authenticity.status !== 'verified') throw new Error('expected verified');
     const trusted = await trustCustomPublisherKey(db, { key: review.authenticity.keyTrust });

@@ -40,6 +40,8 @@ export interface ProviderTrustSummary {
   readonly needsDecision: boolean;
   /** Why new provider calls are refused, or null when they may start. */
   readonly refused: 'held' | 'revoked' | null;
+  /** Held because an unsigned row has no decision yet, not by the user's choice. */
+  readonly heldByDefault: boolean;
   readonly canReinstall: boolean;
   readonly canDecline: boolean;
   readonly canHold: boolean;

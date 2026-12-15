@@ -90,6 +90,12 @@ export interface InstallLifecycle {
   readonly decision: InstallDecision['kind'] | null;
   /** Unverified and undecided: the row shows the reinstall/decline/hold choice. */
   readonly needsDecision: boolean;
+  /**
+   * An unsigned row nobody has decided on is held by default (proposal §6
+   * runbook step 5: "non-runnable pending migration"). Keep or a verified
+   * reinstall lifts it; a confirmed unsigned install records Keep itself.
+   */
+  readonly heldByDefault: boolean;
   /** Typed refusal for new provider calls (held or revoked); null when calls may start. */
   readonly refusal: AppError | null;
   readonly canReinstall: boolean;
@@ -196,7 +202,7 @@ function baseTrustClass(
 function refusalFor(
   providerId: string,
   revokedBy: InstallRevocationReason | null,
-  held: boolean,
+  held: 'explicit' | 'default' | null,
 ): AppError | null {
   if (revokedBy !== null) {
     return lifecycleError(
@@ -207,11 +213,13 @@ function refusalFor(
       { providerId, revokedBy },
     );
   }
-  if (held) {
+  if (held !== null) {
     return lifecycleError(
       'extensions.install.held',
-      'This unverified provider is on hold until it is reinstalled from a verified source. Stored chapters stay readable.',
-      { providerId },
+      held === 'default'
+        ? 'This unsigned provider is on hold until you keep it or reinstall it from a verified source. Stored chapters stay readable.'
+        : 'This unverified provider is on hold until you keep it or reinstall it from a verified source. Stored chapters stay readable.',
+      { providerId, heldBy: held },
     );
   }
   return null;
@@ -239,24 +247,27 @@ export function classifyInstall(
       : null;
   const unverified = trustClass === 'unsigned' || trustClass === 'signed-unverified';
   const isRecipe = entry.manifest.recipe !== undefined;
+  // Signed rows (first-use pins, or signed before key bindings were recorded)
+  // keep S13 semantics and run until held; only unsigned rows default to held.
+  const heldByDefault = trustClass === 'unsigned' && decision === null;
+  const held = decision === 'held' ? 'explicit' : heldByDefault ? 'default' : null;
   return {
     providerId,
     trustClass,
     revokedBy,
     decision,
     needsDecision: unverified && decision === null,
-    refusal: refusalFor(providerId, revokedBy, decision === 'held'),
+    heldByDefault,
+    refusal: refusalFor(providerId, revokedBy, held),
     // Reinstall replaces a recipe row through full current verification; a
     // non-bundled code manifest has no recipe to re-verify.
     canReinstall: isRecipe && trustClass !== 'official-bundled' && trustClass !== 'signed-trusted',
     canDecline: unverified && decision !== 'declined',
-    canHold: unverified && decision !== 'held',
+    canHold: unverified && decision !== 'held' && !heldByDefault,
   };
 }
 
-function loadInstallLifecycleState(
-  db: AppDrizzleDb,
-): Promise<AppResult<InstallLifecycleState>> {
+function loadInstallLifecycleState(db: AppDrizzleDb): Promise<AppResult<InstallLifecycleState>> {
   return getAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY).then(
     (stored): AppResult<InstallLifecycleState> => {
       if (stored === undefined || stored === null) return ok(emptyInstallLifecycleState());
@@ -456,8 +467,9 @@ export function checkReinstallReview(
 /**
  * Records the outcome of a confirmed recipe install. A verified install stores
  * its key binding and clears any decision for that provider (the reinstall
- * flow's success path). An unsigned install drops stale provenance but keeps a
- * hold: only a verified reinstall or uninstall lifts it.
+ * flow's success path). Confirming an unsigned review is the explicit consent
+ * for that digest, so it records Keep (the row is not held by default), except
+ * that an explicit hold stays until Keep or a verified reinstall.
  */
 export async function recordConfirmedInstall(
   db: AppDrizzleDb,
@@ -473,14 +485,18 @@ export async function recordConfirmedInstall(
   const { [input.providerId]: _previousProvenance, ...provenance } = state.value.provenance;
   const { [input.providerId]: previousDecision, ...decisions } = state.value.decisions;
   if (input.keyTrust === null) {
-    if (_previousProvenance === undefined) return ok(undefined);
+    const kept: InstallDecision =
+      previousDecision?.kind === 'held'
+        ? previousDecision
+        : {
+            kind: 'declined',
+            checksum: input.digest,
+            decidedAt: new Date((input.now ?? Date.now)()).toISOString(),
+          };
     return saveInstallLifecycleState(db, {
-      ...state.value,
+      formatVersion: 1,
       provenance,
-      decisions: {
-        ...decisions,
-        ...(previousDecision?.kind === 'held' ? { [input.providerId]: previousDecision } : {}),
-      },
+      decisions: { ...decisions, [input.providerId]: kept },
     });
   }
   return saveInstallLifecycleState(db, {
@@ -526,9 +542,10 @@ export function toProviderTrustSummary(lifecycle: InstallLifecycle) {
     refused:
       lifecycle.revokedBy !== null
         ? ('revoked' as const)
-        : lifecycle.decision === 'held'
+        : lifecycle.decision === 'held' || lifecycle.heldByDefault
           ? ('held' as const)
           : null,
+    heldByDefault: lifecycle.heldByDefault,
     canReinstall: lifecycle.canReinstall,
     canDecline: lifecycle.canDecline,
     canHold: lifecycle.canHold,
