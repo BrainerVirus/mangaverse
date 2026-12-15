@@ -195,6 +195,8 @@ export const RECIPE_LIMITS = {
   templateLength: 2_048,
   /** Named context entries one operation may declare. */
   contextEntries: 16,
+  /** Most ordered request steps one v2 operation page may declare (default one). */
+  steps: 3,
   /** Longest request URL built from a template. */
   urlLength: 2_048,
   /** Longest request header value. */

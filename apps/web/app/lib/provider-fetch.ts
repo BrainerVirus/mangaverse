@@ -51,6 +51,15 @@ function readOperation(init: RequestInit | undefined): OperationRead {
   return { kind: 'invalid' };
 }
 
+function readStepIndex(init: RequestInit | undefined): number | undefined {
+  const value = (init as { readonly stepIndex?: unknown } | undefined)?.stepIndex;
+  if (value === undefined) return undefined;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2) {
+    return value;
+  }
+  return -1;
+}
+
 function invalidOperationFailure(): AppError {
   return createAppError({
     code: 'platform.invalid-request',
@@ -105,6 +114,8 @@ export function createProviderFetch(
 
     const operation = readOperation(init);
     if (operation.kind === 'invalid') throw invalidOperationFailure();
+    const stepIndex = readStepIndex(init);
+    if (stepIndex === -1) throw invalidOperationFailure();
 
     const requestHeaders = headersToRecord(init?.headers);
     const body = bodyOf(init);
@@ -115,6 +126,7 @@ export function createProviderFetch(
       ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}),
       ...(body !== undefined ? { body } : {}),
       ...(operation.kind === 'valid' ? { operation: operation.value } : {}),
+      ...(stepIndex !== undefined ? { stepIndex } : {}),
     });
 
     const aborted = new Promise<never>((_resolve, reject) => {

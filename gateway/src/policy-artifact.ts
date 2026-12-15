@@ -514,11 +514,33 @@ export function createPolicyRegistry(
         entry.document.operations.get(input.operation) ??
         entry.document.resources.get(input.operation);
       if (plan === undefined) return failure(403, 'plan_not_found', 'operation_not_reviewed');
-      const validated = validatePlanIntent(entry.document, plan, input.intent);
-      if (!validated.ok) {
-        return failure(403, 'plan_denied', validated.reason, validated.constraint);
+      const alternatives = plan.steps ?? [plan];
+      let matchedPlan: CompiledOperationPlan | undefined;
+      let matchedUrl: URL | undefined;
+      let best: { readonly constraint: PlanConstraint; readonly reason: string } | undefined;
+      for (const alternative of alternatives) {
+        const validated = validatePlanIntent(entry.document, alternative, input.intent);
+        if (validated.ok) {
+          matchedPlan = alternative;
+          matchedUrl = validated.url;
+          break;
+        }
+        if (
+          best === undefined ||
+          CONSTRAINT_RANK[validated.constraint] > CONSTRAINT_RANK[best.constraint]
+        ) {
+          best = { constraint: validated.constraint, reason: validated.reason };
+        }
       }
-      return { ok: true, entry, plan, url: validated.url };
+      if (matchedPlan === undefined || matchedUrl === undefined) {
+        return failure(
+          403,
+          'plan_denied',
+          best?.reason ?? 'no_request_step_matches',
+          best?.constraint,
+        );
+      }
+      return { ok: true, entry, plan: matchedPlan, url: matchedUrl };
     }
 
     // Untyped legacy caller fallback: no operation named. The server still
@@ -528,7 +550,13 @@ export function createPolicyRegistry(
     // a disabled plan that would match is reported as a disabled route, not
     // silently ignored. A typed operation above never falls back to this path.
     const allPlans: { readonly name: string; readonly plan: CompiledOperationPlan }[] = [];
-    for (const [name, plan] of entry.document.operations) allPlans.push({ name, plan });
+    for (const [name, plan] of entry.document.operations) {
+      if (plan.steps !== undefined) {
+        for (const step of plan.steps) allPlans.push({ name, plan: step });
+      } else {
+        allPlans.push({ name, plan });
+      }
+    }
     for (const [name, plan] of entry.document.resources) allPlans.push({ name, plan });
     let best:
       | { readonly constraint: PlanConstraint; readonly reason: string; readonly rank: number }

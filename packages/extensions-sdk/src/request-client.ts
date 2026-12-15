@@ -16,6 +16,7 @@ export interface ProviderRequestClientOptions {
 /** The fetch init a recipe/code provider transport receives, with the typed operation attached. */
 export interface ProviderFetchInit extends RequestInit {
   readonly operation?: ProviderOperationName;
+  readonly stepIndex?: number;
 }
 
 export interface ProviderRequestResponse {
@@ -139,6 +140,7 @@ export function createProviderRequestClient(
         signal: controller.signal,
         ...(input.body !== undefined ? { body: input.body } : {}),
         ...(input.operation !== undefined ? { operation: input.operation } : {}),
+        ...(input.stepIndex !== undefined ? { stepIndex: input.stepIndex } : {}),
       };
       const response = await fetchImpl(input.url, init);
 

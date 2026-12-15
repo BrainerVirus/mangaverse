@@ -620,7 +620,7 @@ describe('v2 GraphQL pinned document probes', () => {
       graphqlRecipe('query SearchManga($query: String!) { search(q: $query) { id } }'),
     );
     const operation = valid.operations.search as RecipeOperationV2 | undefined;
-    if (operation === undefined || operation.request.body?.kind !== 'graphql') {
+    if (operation === undefined || operation.request?.body?.kind !== 'graphql') {
       throw new Error('expected a GraphQL operation');
     }
     const tampered = {

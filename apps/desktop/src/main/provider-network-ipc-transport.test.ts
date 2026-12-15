@@ -673,4 +673,93 @@ describe('desktop GraphQL transport probes', () => {
     expect(result.ok).toBe(true);
     expect(requestHop).toHaveBeenCalledTimes(1);
   });
+
+  it('authorizes multi-step policies per declared step index and denies step/method/body escapes', async () => {
+    const multiPolicy: ProviderTransportPolicy = {
+      sourceUrl: 'https://example.com',
+      operations: {
+        search: {
+          steps: [
+            {
+              method: 'GET',
+              url: 'https://api.example.com/lookup?q={query}',
+              params: { query: { type: 'string', maxLength: 32 } },
+              query: { q: { dynamic: true, maxValues: 16 } },
+            },
+            {
+              method: 'POST',
+              url: 'https://api.example.com/search',
+              params: { token: { type: 'string', maxLength: 32 } },
+              body: { kind: 'json', fields: { token: { param: 'token' }, limit: 20 } },
+            },
+          ],
+        },
+      },
+    };
+    const parsed = providerTransportPolicySchema.parse(multiPolicy);
+    const entry = {
+      providerId: 'alpha',
+      domains: ['api.example.com'],
+      digest: DIGEST_A,
+      transport: parsed,
+    };
+    const allowedStep0 = authorizeProviderRequest(
+      entry,
+      {
+        url: 'https://api.example.com/lookup?q=hello',
+        operation: 'search',
+        method: 'GET',
+        stepIndex: 0,
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(allowedStep0.ok).toBe(true);
+    const missingIndex = authorizeProviderRequest(
+      entry,
+      {
+        url: 'https://api.example.com/lookup?q=hello',
+        operation: 'search',
+        method: 'GET',
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(missingIndex.ok).toBe(false);
+    const wrongStep = authorizeProviderRequest(
+      entry,
+      {
+        url: 'https://api.example.com/lookup?q=hello',
+        operation: 'search',
+        method: 'GET',
+        stepIndex: 1,
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(wrongStep.ok).toBe(false);
+    const allowedStep1 = authorizeProviderRequest(
+      entry,
+      {
+        url: 'https://api.example.com/search',
+        operation: 'search',
+        method: 'POST',
+        stepIndex: 1,
+        headers: { 'content-type': 'application/json' },
+        body: '{"token":"tok","limit":20}',
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(allowedStep1.ok).toBe(true);
+    const extraBody = authorizeProviderRequest(
+      entry,
+      {
+        url: 'https://api.example.com/search',
+        operation: 'search',
+        method: 'POST',
+        stepIndex: 1,
+        headers: { 'content-type': 'application/json' },
+        body: '{"token":"tok","limit":20,"extra":1}',
+      },
+      { userAgent: 'MangaVerse/test' },
+    );
+    expect(extraBody.ok).toBe(false);
+  });
 });

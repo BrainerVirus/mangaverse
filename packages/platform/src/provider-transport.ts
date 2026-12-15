@@ -108,7 +108,7 @@ export const providerParamSpecSchema = z.strictObject({
 });
 export type ProviderParamSpec = z.output<typeof providerParamSpecSchema>;
 
-export const providerOperationTransportSchema = z.strictObject({
+const providerOperationStepTransportSchema = z.strictObject({
   method: z.enum(PROVIDER_TRANSPORT_METHODS),
   url: z
     .string()
@@ -136,7 +136,19 @@ export const providerOperationTransportSchema = z.strictObject({
   state: providerTransportStateSchema.optional(),
   body: providerTransportBodySchema.optional(),
 });
-export type ProviderOperationTransport = z.output<typeof providerOperationTransportSchema>;
+export type ProviderOperationTransport = z.output<typeof providerOperationStepTransportSchema>;
+
+/** A single reviewed request plan or an ordered multi-step plan (at most three steps). */
+export const providerOperationTransportSchema = z.union([
+  providerOperationStepTransportSchema,
+  z.strictObject({
+    steps: z
+      .array(providerOperationStepTransportSchema)
+      .min(1)
+      .max(3, { message: 'too many request steps' }),
+  }),
+]);
+export type ProviderOperationPlan = z.output<typeof providerOperationTransportSchema>;
 
 export const providerTransportPolicySchema = z.strictObject({
   sourceUrl: z.string().max(2048).optional(),

@@ -11,7 +11,14 @@ import { isDeclaredRecipeHost } from './domain.js';
 import { parseBoundedJson } from './json.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
-import type { Recipe, RecipeOperationV2, RecipeParamSpec, RecipeRequestBodyV2 } from './schema.js';
+import {
+  recipeOperationSteps,
+  type Recipe,
+  type RecipeLanguagePlan,
+  type RecipeOperationV2,
+  type RecipeParamSpec,
+  type RecipeRequestBodyV2,
+} from './schema.js';
 
 /**
  * The host-side per-operation grant (proposal §S9 / §A.5 T2/T4). The worker may
@@ -36,6 +43,13 @@ export interface ValidateRecipeRequestOptions {
    * stricter web surface; the desktop host opts in explicitly.
    */
   readonly surface?: RecipeTransportSurface;
+  /**
+   * Which reviewed request step of a v2 operation this intent belongs to
+   * (0-based; absent means step 0, the only step for a single-step operation).
+   * Each step is validated pre-I/O against its own method/path/query/header/
+   * language/body grant.
+   */
+  readonly stepIndex?: number;
 }
 
 export interface NormalizedRecipeIntent {
@@ -125,7 +139,7 @@ function queryValues(url: URL, name: string): readonly string[] {
 
 function languageGrant(
   operation: RecipeOperationName,
-  plan: RecipeOperationV2['language'],
+  plan: RecipeLanguagePlan | undefined,
   url: URL,
 ): AppResult<void> {
   if (plan === undefined || plan.mode === 'none' || plan.mode === 'full-feed') return ok(undefined);
@@ -432,11 +446,11 @@ const HOST_OWNED_HEADERS = new Set([
 /** Mitigates header smuggling from the worker: only reviewed names/values pass. */
 function validateHeaders(
   operation: RecipeOperationName,
-  plan: RecipeOperationV2,
+  plan: { readonly headers?: Readonly<Record<string, string>> | undefined },
   intentHeaders: Readonly<Record<string, string>> | undefined,
 ): AppResult<void> {
   const declared = new Map(
-    Object.entries(plan.request.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    Object.entries(plan.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
   );
   for (const [rawName, value] of Object.entries(intentHeaders ?? {})) {
     const name = rawName.toLowerCase();
@@ -469,6 +483,9 @@ export function validateRecipeRequestIntent(
   // v1 is frozen: S7 already checked the declared host, GET-only method, global
   // header set and budget. Adding shape checks here could change v1 results.
   if (recipe.schemaVersion !== 2) {
+    if (options.stepIndex !== undefined && options.stepIndex !== 0) {
+      return denied(operation, 'path', 'A frozen v1 recipe has exactly one request step.');
+    }
     if (intent.method !== 'GET' || (intent.body !== undefined && intent.body !== '')) {
       return denied(operation, 'method', 'Only GET is allowed for a frozen v1 recipe.');
     }
@@ -479,25 +496,36 @@ export function validateRecipeRequestIntent(
     return denied(operation, 'path', 'The operation is not declared.');
   }
   const plan: RecipeOperationV2 = planned;
+  const steps = recipeOperationSteps(plan);
+  const requestedStep = options.stepIndex ?? 0;
+  if (!Number.isSafeInteger(requestedStep) || requestedStep < 0) {
+    return denied(operation, 'path', 'The request step is outside the declared operation plan.');
+  }
+  const step = steps[requestedStep];
+  if (step === undefined) {
+    return denied(operation, 'path', 'The request step is outside the declared operation plan.');
+  }
+  const request = step.request;
+  const languagePlan = step.language;
   if (surface !== 'desktop') {
-    if (plan.request.method !== 'GET' || intent.method !== 'GET') {
+    if (request.method !== 'GET' || intent.method !== 'GET') {
       return denied(operation, 'method', 'Only GET is allowed on this transport surface.');
     }
-    if (plan.request.contextHeaders !== undefined && plan.request.contextHeaders.length > 0) {
+    if (request.contextHeaders !== undefined && request.contextHeaders.length > 0) {
       return denied(operation, 'header', 'Context headers are desktop-only.');
     }
-    if (plan.request.state !== undefined) {
+    if (request.state !== undefined) {
       return denied(operation, 'state', 'Isolated state slots are desktop-only.');
     }
   }
-  if (intent.method !== plan.request.method) {
+  if (intent.method !== request.method) {
     return denied(
       operation,
       'method',
       'The request method is outside the declared operation plan.',
     );
   }
-  const template = templateInfo(plan.request.url);
+  const template = templateInfo(request.url);
   if (template === undefined) {
     return denied(operation, 'path', 'The operation request template is not an https URL.');
   }
@@ -516,7 +544,6 @@ export function validateRecipeRequestIntent(
   }
 
   const grants = queryGrants(template.query);
-  const languagePlan = plan.language;
   if (
     languagePlan !== undefined &&
     (languagePlan.mode === 'one' || languagePlan.mode === 'repeated')
@@ -545,24 +572,24 @@ export function validateRecipeRequestIntent(
     }
   }
 
-  const headers = validateHeaders(operation, plan, intent.headers);
+  const headers = validateHeaders(operation, request, intent.headers);
   if (!headers.ok) return headers;
 
-  if (plan.request.method !== 'POST') {
+  if (request.method !== 'POST') {
     if (intent.body !== undefined && intent.body !== '') {
       return denied(operation, 'body', 'Only POST operations may carry a request body.');
     }
   } else {
-    const bodyDeclaration = plan.request.body;
+    const bodyDeclaration = request.body;
     if (bodyDeclaration === undefined) {
       return denied(operation, 'body', 'This POST operation does not declare a body.');
     }
     if (typeof intent.body !== 'string') {
       return denied(operation, 'body', 'A POST operation requires its declared body.');
     }
-    const body = validateBody(operation, bodyDeclaration, intent.body, plan.request.params);
+    const body = validateBody(operation, bodyDeclaration, intent.body, request.params);
     if (!body.ok) return body;
-    const language = languageGrant(operation, plan.language, url);
+    const language = languageGrant(operation, languagePlan, url);
     if (!language.ok) return language;
     return ok({
       body: body.value,
@@ -570,7 +597,7 @@ export function validateRecipeRequestIntent(
     });
   }
 
-  const language = languageGrant(operation, plan.language, url);
+  const language = languageGrant(operation, languagePlan, url);
   if (!language.ok) return language;
   return ok({});
 }

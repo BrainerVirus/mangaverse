@@ -96,6 +96,8 @@ export interface RecipeRpcRequestPayload {
   readonly requestId: string;
   readonly url: string;
   readonly method: RecipeRequestMethod;
+  /** Reviewed request-step index for an explicit multi-step operation (absent = step 0). */
+  readonly stepIndex?: number;
   readonly headers?: Readonly<Record<string, string>>;
   /** Declared POST body bytes; only the host decides content type and grants it. */
   readonly body?: string;
@@ -494,6 +496,19 @@ function parseRequestPayload(value: unknown): AppResult<RecipeRpcRequestPayload>
   if (!url.ok) return url;
   const timeoutMs = parseTimeout(value['timeoutMs']);
   if (!timeoutMs.ok) return timeoutMs;
+  let stepIndex: number | undefined;
+  if (value['stepIndex'] !== undefined) {
+    const rawStep = value['stepIndex'];
+    if (
+      typeof rawStep !== 'number' ||
+      !Number.isSafeInteger(rawStep) ||
+      rawStep < 0 ||
+      rawStep >= RECIPE_LIMITS.steps
+    ) {
+      return err(payloadInvalid('A request step index is invalid.', 'stepIndex'));
+    }
+    stepIndex = rawStep;
+  }
   const headers = parseHeaders(value['headers']);
   if (!headers.ok) return headers;
   const body = value['body'];
@@ -510,6 +525,7 @@ function parseRequestPayload(value: unknown): AppResult<RecipeRpcRequestPayload>
     url: url.value,
     method: method as RecipeRequestMethod,
     timeoutMs: timeoutMs.value,
+    ...(stepIndex !== undefined ? { stepIndex } : {}),
     ...(headers.value !== undefined ? { headers: headers.value } : {}),
     ...(typeof body === 'string' ? { body } : {}),
   });

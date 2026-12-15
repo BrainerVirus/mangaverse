@@ -93,6 +93,8 @@ export interface PlatformProviderRequest {
    * (search/detail/chapters/pages/browseLatest/browsePopular) when the caller knows it.
    */
   readonly operation?: string;
+  /** Reviewed request-step index for an explicit multi-step recipe operation. */
+  readonly stepIndex?: number;
   /** Bounded by main to 60 s; the caller's own abort only stops waiting. */
   readonly timeoutMs?: number;
 }

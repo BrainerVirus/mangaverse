@@ -1,4 +1,4 @@
-import type { AppResult, ContentRating, ContentSelection } from '@app/shared';
+import type { AppError, AppResult, ContentRating, ContentSelection } from '@app/shared';
 import {
   chapterLanguageAllowed,
   createAppError,
@@ -30,7 +30,11 @@ import {
 import { isDeclaredRecipeHost } from './domain.js';
 import { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 import { parseBoundedJson, utf8ByteLength } from './json.js';
-import { resolveRecipeLanguagePlan, type ResolvedRecipeLanguagePlan } from './language-plan.js';
+import {
+  resolveRecipeLanguagePlan,
+  resolveRecipeLanguagePlanFor,
+  type ResolvedRecipeLanguagePlan,
+} from './language-plan.js';
 import {
   encodeChapterContinuation,
   parseChapterContinuation,
@@ -39,6 +43,7 @@ import {
   type RecipeContinuationBinding,
 } from './paging.js';
 import { evaluateJsonPath, parseJsonPath } from './path.js';
+import { canonicalDocumentText, canonicalTextHash } from './canonical.js';
 import {
   type Recipe,
   type RecipeHtmlMapEntry,
@@ -47,14 +52,17 @@ import {
   type RecipeMapEntryV2,
   type RecipeOperation,
   type RecipeOperationV2,
+  type RecipeOperationStepPlan,
   type RecipeParamSpec,
   type RecipeRequest,
   type RecipeRequestV2,
   type RecipeTransformV2,
   type RecipeV1,
   type RecipeV2,
+  recipeOperationSteps,
   validateRecipeDocument,
 } from './schema.js';
+import { parseRecipeStepRef } from './step-ref.js';
 import { parseSelector, selectElements } from './selectors.js';
 import { parseTemplate, substituteTemplate, substituteTemplateRaw } from './template.js';
 import { applyRecipeTransform } from './transforms.js';
@@ -1040,6 +1048,12 @@ function prepareParams(
   op: RecipeOperation | RecipeOperationV2,
   input: Readonly<Record<string, unknown>>,
 ): AppResult<Record<string, unknown>> {
+  const specs = op.request?.params;
+  if (specs === undefined) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.requestInvalid, 'The operation declares no request step.'),
+    );
+  }
   const candidates: Record<string, unknown> = { ...input };
   const pagination = op.pagination;
   if (pagination?.mode === 'offset') {
@@ -1047,11 +1061,11 @@ function prepareParams(
     // defaulted `limit`/`page` counts: deriving from a literal 20 while the request
     // sends the schema's default (e.g. 100) overlaps page N with N-1. The offset is
     // seeded before the one validation pass, so a recipe need not default it.
-    const page = effectiveInteger(op.request.params, input, pagination.pageParam) ?? 1;
-    const limit = effectiveInteger(op.request.params, input, pagination.limitParam) ?? 20;
+    const page = effectiveInteger(specs, input, pagination.pageParam) ?? 1;
+    const limit = effectiveInteger(specs, input, pagination.limitParam) ?? 20;
     candidates[pagination.offsetParam] = Math.max(0, (page - 1) * limit);
   }
-  return normalizeParamValues(op.request.params, candidates);
+  return normalizeParamValues(specs, candidates);
 }
 
 function checkPaginationBounds(
@@ -1802,6 +1816,15 @@ async function runV2SingleOperation(
       ),
     );
   }
+  if (op.steps !== undefined) {
+    return runV2SteppedSingleOperation(recipe, operation, op, params, deps);
+  }
+  const requestPlan = op.request;
+  if (requestPlan === undefined) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.requestInvalid, 'The operation declares no request step.'),
+    );
+  }
   const now = deps.now ?? Date.now;
   const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
   const prepared = prepareParams(op, params);
@@ -1810,26 +1833,26 @@ async function runV2SingleOperation(
   if (!bounds.ok) return bounds;
   const language = resolveRecipeLanguagePlan(recipe, op, deps.contentSelection);
   if (!language.ok) return language;
-  const built = buildRequestUrl(op.request, prepared.value, recipe.domains);
+  const built = buildRequestUrl(requestPlan, prepared.value, recipe.domains);
   if (!built.ok) return built;
   const requestUrl = applyLanguagePlan(built.value, language.value);
   if (!requestUrl.ok) return requestUrl;
   if (now() > deadline) return timeLimited();
 
-  const body = buildV2RequestBody(op.request, prepared.value);
+  const body = buildV2RequestBody(requestPlan, prepared.value);
   if (!body.ok) return body;
   const request: ProviderRequest = {
     url: requestUrl.value,
-    method: op.request.method,
+    method: requestPlan.method,
     operation,
-    timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+    timeoutMs: requestPlan.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
     ...(body.value !== undefined ? { body: body.value } : {}),
-    ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
+    ...(requestPlan.headers !== undefined ? { headers: requestPlan.headers } : {}),
   };
   const response = await deps.request(request);
   if (!response.ok) return transportFailure(response.error);
   if (now() > deadline) return timeLimited();
-  if (op.request.method === 'HEAD') return emptyHeadResult(operation, prepared.value);
+  if (requestPlan.method === 'HEAD') return emptyHeadResult(operation, prepared.value);
   if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
     return err(
       recipeError(
@@ -1861,6 +1884,580 @@ async function runV2SingleOperation(
     response.value.bodyText,
     now,
     deadline,
+  );
+}
+
+/** Canonical digest of the prior steps' parsed outputs a stepped continuation is bound to. */
+async function priorOutputsDigest(outputs: readonly unknown[]): Promise<string> {
+  return canonicalTextHash(canonicalDocumentText(outputs), 32);
+}
+
+/** Preserves typed recipe refusals/limits/cancellation; wraps transport failures like v1/v2. */
+function stepRequestFailure(error: AppError): AppResult<never> {
+  if (error.code.startsWith('extensions.recipe.')) return err(error);
+  return transportFailure(error);
+}
+
+function checkSteppedInputKeys(
+  steps: readonly RecipeOperationStepPlan[],
+  input: Readonly<Record<string, unknown>>,
+): AppResult<void> {
+  const declared = new Set<string>();
+  for (const step of steps) {
+    for (const name of Object.keys(step.request.params)) declared.add(name);
+  }
+  for (const name of Object.keys(input)) {
+    if (!declared.has(name)) {
+      return err(
+        recipeError(RECIPE_ERROR_CODES.paramsInvalid, `Unknown param "${name}".`, { param: name }),
+      );
+    }
+  }
+  return ok(undefined);
+}
+
+function resolveSteppedLanguages(
+  recipe: RecipeV2,
+  steps: readonly RecipeOperationStepPlan[],
+  selection: ContentSelection | undefined,
+): AppResult<readonly ResolvedRecipeLanguagePlan[]> {
+  const resolved: ResolvedRecipeLanguagePlan[] = [];
+  for (const step of steps) {
+    const language = resolveRecipeLanguagePlanFor(recipe, step.language, selection);
+    if (!language.ok) return language;
+    resolved.push(language.value);
+  }
+  return ok(resolved);
+}
+
+function resolveReferencedParam(
+  step: RecipeOperationStepPlan,
+  name: string,
+  from: string,
+  priorRoots: readonly unknown[],
+): AppResult<unknown> {
+  const ref = parseRecipeStepRef(from);
+  if (!ref.ok) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.paramsInvalid, `Param "${name}" reference is invalid.`, {
+        param: name,
+        step: step.index,
+      }),
+    );
+  }
+  if (ref.stepIndex >= step.index || ref.stepIndex >= priorRoots.length) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.paramsInvalid,
+        `Param "${name}" must reference an earlier declared step.`,
+        { param: name, step: step.index },
+      ),
+    );
+  }
+  const parsedPath = parseJsonPath(ref.path, false);
+  if (!parsedPath.ok) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.paramsInvalid, `Param "${name}" reference path is invalid.`, {
+        param: name,
+        step: step.index,
+      }),
+    );
+  }
+  const evaluation = evaluateJsonPath(
+    priorRoots[ref.stepIndex],
+    parsedPath.steps,
+    RECIPE_LIMITS.selectionList,
+  );
+  if (evaluation.overflow) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.itemLimit,
+        `Param "${name}" reference selected more than ${RECIPE_LIMITS.selectionList} values.`,
+        { param: name, limit: RECIPE_LIMITS.selectionList },
+      ),
+    );
+  }
+  if (evaluation.values.length === 0) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.paramsMissing,
+        `Param "${name}" reference selected no value.`,
+        {
+          param: name,
+          step: step.index,
+          ref: from,
+        },
+      ),
+    );
+  }
+  if (evaluation.values.length > 1) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.parseAmbiguous,
+        `Param "${name}" reference selected ${evaluation.values.length} values (expected one).`,
+        { param: name, step: step.index, count: evaluation.values.length },
+      ),
+    );
+  }
+  const value = evaluation.values[0];
+  if (value === null || typeof value === 'object') {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.paramsInvalid,
+        `Param "${name}" reference is not a scalar param value.`,
+        { param: name, step: step.index },
+      ),
+    );
+  }
+  return ok(value);
+}
+
+function prepareSteppedParams(
+  op: RecipeOperationV2,
+  step: RecipeOperationStepPlan,
+  input: Readonly<Record<string, unknown>>,
+  priorRoots: readonly unknown[],
+  finalIndex: number,
+): AppResult<Record<string, unknown>> {
+  const specs = step.request.params;
+  const candidates: Record<string, unknown> = {};
+  for (const name of Object.keys(specs)) {
+    if (Object.prototype.hasOwnProperty.call(input, name)) {
+      const spec = specs[name];
+      if (spec !== undefined && spec.from !== undefined) continue;
+      candidates[name] = input[name];
+    }
+  }
+  for (const [name, spec] of Object.entries(specs)) {
+    if (spec.from === undefined) continue;
+    const resolved = resolveReferencedParam(step, name, spec.from, priorRoots);
+    if (!resolved.ok) return resolved;
+    candidates[name] = resolved.value;
+  }
+  if (step.index === finalIndex && op.pagination?.mode === 'offset') {
+    const page = effectiveInteger(specs, candidates, op.pagination.pageParam) ?? 1;
+    const limit = effectiveInteger(specs, candidates, op.pagination.limitParam) ?? 20;
+    candidates[op.pagination.offsetParam] = Math.max(0, (page - 1) * limit);
+  }
+  return normalizeParamValues(specs, candidates);
+}
+
+async function executeSteppedRequest(
+  recipe: RecipeV2,
+  operation: RecipeOperationName,
+  step: RecipeOperationStepPlan,
+  preparedParams: Readonly<Record<string, unknown>>,
+  language: ResolvedRecipeLanguagePlan,
+  deps: RecipeEngineDeps,
+  now: () => number,
+  deadline: number,
+  onRequest?: () => AppResult<void>,
+): Promise<
+  AppResult<{
+    readonly bodyText: string;
+    readonly requestUrl: string;
+    readonly params: Readonly<Record<string, unknown>>;
+  }>
+> {
+  const built = buildRequestUrl(step.request, preparedParams, recipe.domains);
+  if (!built.ok) return built;
+  const requestUrl = applyLanguagePlan(built.value, language);
+  if (!requestUrl.ok) return requestUrl;
+  if (now() > deadline) return timeLimited();
+  const body = buildV2RequestBody(step.request, preparedParams);
+  if (!body.ok) return body;
+  if (onRequest !== undefined) {
+    const budget = onRequest();
+    if (!budget.ok) return budget;
+  }
+  const request: ProviderRequest = {
+    url: requestUrl.value,
+    method: step.request.method,
+    operation,
+    stepIndex: step.index,
+    timeoutMs: step.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+    ...(body.value !== undefined ? { body: body.value } : {}),
+    ...(step.request.headers !== undefined ? { headers: step.request.headers } : {}),
+  };
+  const response = await deps.request(request);
+  if (!response.ok) return stepRequestFailure(response.error);
+  if (now() > deadline) return timeLimited();
+  if (step.request.method === 'HEAD') {
+    return ok({ bodyText: '', requestUrl: requestUrl.value, params: preparedParams });
+  }
+  if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.responseLimit,
+        `Response body exceeds ${RECIPE_LIMITS.responseBytes} bytes.`,
+        { limit: RECIPE_LIMITS.responseBytes },
+      ),
+    );
+  }
+  return ok({
+    bodyText: response.value.bodyText,
+    requestUrl: requestUrl.value,
+    params: preparedParams,
+  });
+}
+
+/**
+ * Runs an explicit multi-step v2 single-result operation. Steps execute in
+ * order in the worker; every step's request is its own reviewed plan and the
+ * host re-validates each final intent before I/O. Any step failure aborts the
+ * plan typed with no partial result, and cancellation/staleness between steps
+ * prevents any later request.
+ */
+async function runV2SteppedSingleOperation(
+  recipe: RecipeV2,
+  operation: RecipeOperationName,
+  op: RecipeOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  deps: RecipeEngineDeps,
+): Promise<AppResult<RecipeOperationResult>> {
+  const steps = recipeOperationSteps(op);
+  const now = deps.now ?? Date.now;
+  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const input = params;
+  const keys = checkSteppedInputKeys(steps, input);
+  if (!keys.ok) return keys;
+  const languages = resolveSteppedLanguages(recipe, steps, deps.contentSelection);
+  if (!languages.ok) return languages;
+  const finalIndex = steps.length - 1;
+  const priorRoots: unknown[] = [];
+  for (const step of steps) {
+    const prepared = prepareSteppedParams(op, step, input, priorRoots, finalIndex);
+    if (!prepared.ok) return prepared;
+    const bounds = checkPaginationBounds(op, prepared.value);
+    if (!bounds.ok) return bounds;
+    const executed = await executeSteppedRequest(
+      recipe,
+      operation,
+      step,
+      prepared.value,
+      languages.value[step.index]!,
+      deps,
+      now,
+      deadline,
+    );
+    if (!executed.ok) return executed;
+    const isFinal = step.index === finalIndex;
+    if (step.request.method === 'HEAD') {
+      if (!isFinal) {
+        priorRoots.push(null);
+        continue;
+      }
+      return emptyHeadResult(operation, executed.value.params);
+    }
+    if (!isFinal) {
+      const parsed = parseBoundedJson(executed.value.bodyText, RECIPE_LIMITS.responseBytes);
+      if (!parsed.ok) {
+        return err(
+          recipeError(
+            RECIPE_ERROR_CODES.parseInvalid,
+            `Step ${step.index} response is not valid JSON.`,
+            { step: step.index, offset: parsed.offset },
+          ),
+        );
+      }
+      priorRoots.push(parsed.value);
+      continue;
+    }
+    if (op.response === 'json') {
+      return runJsonOperation(
+        recipe,
+        op as unknown as JsonOperation,
+        operation,
+        executed.value.params,
+        executed.value.requestUrl,
+        executed.value.bodyText,
+        now,
+        deadline,
+      );
+    }
+    return runHtmlOperation(
+      recipe,
+      op as unknown as HtmlOperation,
+      operation,
+      executed.value.params,
+      executed.value.requestUrl,
+      executed.value.bodyText,
+      now,
+      deadline,
+    );
+  }
+  return err(
+    recipeError(RECIPE_ERROR_CODES.requestInvalid, 'The operation declared no request steps.'),
+  );
+}
+
+async function steppedFeedIncomplete(
+  items: readonly ProviderChapter[],
+  state: RecipeChapterPageState | undefined,
+  reason: RecipeChapterFeedReason,
+  binding: RecipeContinuationBinding,
+  stepIndex: number,
+  outputsDigest: string,
+): Promise<RecipeChapterFeed> {
+  if (state === undefined) {
+    return { items: sortAndDedupeChapters(items), complete: false, reason };
+  }
+  const next = await encodeChapterContinuation(state, binding, 'chapters', {
+    stepIndex,
+    priorOutputsDigest: outputsDigest,
+  });
+  if (next === undefined) {
+    return {
+      items: sortAndDedupeChapters(items),
+      complete: false,
+      reason: 'continuation-too-long',
+    };
+  }
+  return { items: sortAndDedupeChapters(items), complete: false, next, reason };
+}
+
+/**
+ * Runs an explicit multi-step v2 chapter feed. Prior steps resolve values for
+ * the final paginated step; a continuation token binds the final step index and
+ * the digest of the prior parsed outputs (rc2-style extended binding), and any
+ * step failure or budget refusal aborts typed without a partial result. Caps
+ * (`page-limit`, `row-limit`, `no-progress`, `continuation-too-long`) still
+ * return an explicit incomplete feed with a continuation, never a complete one.
+ */
+async function runV2SteppedChapterFeed(
+  recipe: RecipeV2,
+  op: RecipeOperationV2,
+  params: Readonly<Record<string, unknown>>,
+  deps: RecipeEngineDeps,
+): Promise<AppResult<RecipeChapterFeed>> {
+  const steps = recipeOperationSteps(op);
+  const finalIndex = steps.length - 1;
+  const finalStep = steps[finalIndex]!;
+  const binding: RecipeContinuationBinding = deps.continuationBinding ?? {
+    providerId: '',
+    recipeDigest: '',
+  };
+  const continuationValue = params['continuation'];
+  const continuation = await parseChapterContinuation(continuationValue, op, binding, 'chapters');
+  if (!continuation.ok) return continuation;
+  const now = deps.now ?? Date.now;
+  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const baseInput: Record<string, unknown> = { ...params };
+  delete baseInput['continuation'];
+  const keys = checkSteppedInputKeys(steps, baseInput);
+  if (!keys.ok) return keys;
+  const languages = resolveSteppedLanguages(recipe, steps, deps.contentSelection);
+  if (!languages.ok) return languages;
+  const finalLanguage = languages.value[finalIndex]!;
+  const filter = finalLanguage.localFilter;
+  const priorRoots: unknown[] = [];
+  let totalRequests = 0;
+
+  for (const step of steps.slice(0, finalIndex)) {
+    const prepared = prepareSteppedParams(op, step, baseInput, priorRoots, finalIndex);
+    if (!prepared.ok) return prepared;
+    const bounds = checkPaginationBounds(op, prepared.value);
+    if (!bounds.ok) return bounds;
+    const executed = await executeSteppedRequest(
+      recipe,
+      'chapters',
+      step,
+      prepared.value,
+      languages.value[step.index]!,
+      deps,
+      now,
+      deadline,
+      () => {
+        if (totalRequests >= RECIPE_LIMITS.chapterPages) {
+          return err(
+            recipeError(
+              RECIPE_ERROR_CODES.budgetLimit,
+              `The plan exceeded its ${RECIPE_LIMITS.chapterPages}-request shared budget.`,
+              { limit: RECIPE_LIMITS.chapterPages },
+            ),
+          );
+        }
+        totalRequests += 1;
+        return ok(undefined);
+      },
+    );
+    if (!executed.ok) return executed;
+    if (step.request.method === 'HEAD') {
+      priorRoots.push(null);
+      continue;
+    }
+    const parsed = parseBoundedJson(executed.value.bodyText, RECIPE_LIMITS.responseBytes);
+    if (!parsed.ok) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.parseInvalid,
+          `Step ${step.index} response is not valid JSON.`,
+          { step: step.index, offset: parsed.offset },
+        ),
+      );
+    }
+    priorRoots.push(parsed.value);
+  }
+
+  const outputsDigest = await priorOutputsDigest(priorRoots);
+  if (continuationValue !== undefined) {
+    const state = continuation.value;
+    if (
+      state === undefined ||
+      state.stepIndex !== finalIndex ||
+      state.priorOutputsDigest !== outputsDigest
+    ) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.continuationInvalid,
+          'A chapter continuation does not match the prior step outputs.',
+          { limit: RECIPE_LIMITS.continuationLength },
+        ),
+      );
+    }
+  }
+  let pageState: RecipeChapterPageState | undefined =
+    continuationValue === undefined ? undefined : continuation.value;
+  if (continuationValue !== undefined && pageState === undefined) {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.continuationInvalid,
+        'A chapter continuation is missing its page state.',
+        { limit: RECIPE_LIMITS.continuationLength },
+      ),
+    );
+  }
+  const collected: ProviderChapter[] = [];
+  let rawRows = 0;
+  const pagesCap = RECIPE_LIMITS.chapterPages;
+  while (rawRows < RECIPE_LIMITS.chapterRows) {
+    const pageStateAtStart = pageState;
+    const pageInput = paramsWithPageState(op, baseInput, pageStateAtStart);
+    const prepared = prepareSteppedParams(op, finalStep, pageInput, priorRoots, finalIndex);
+    if (!prepared.ok) return prepared;
+    const bounds = checkPaginationBounds(op, prepared.value);
+    if (!bounds.ok) return bounds;
+    if (totalRequests >= pagesCap) {
+      return ok(
+        await steppedFeedIncomplete(
+          collected,
+          pageStateAtStart,
+          'page-limit',
+          binding,
+          finalIndex,
+          outputsDigest,
+        ),
+      );
+    }
+    const executed = await executeSteppedRequest(
+      recipe,
+      'chapters',
+      finalStep,
+      prepared.value,
+      finalLanguage,
+      deps,
+      now,
+      deadline,
+      () => {
+        if (totalRequests >= pagesCap) {
+          return err(
+            recipeError(
+              RECIPE_ERROR_CODES.budgetLimit,
+              `The plan exceeded its ${pagesCap}-request shared budget.`,
+              { limit: pagesCap },
+            ),
+          );
+        }
+        totalRequests += 1;
+        return ok(undefined);
+      },
+    );
+    if (!executed.ok) return executed;
+    if (finalStep.request.method === 'HEAD') {
+      return ok({ items: sortAndDedupeChapters(collected), complete: true });
+    }
+    const page =
+      op.response === 'json'
+        ? mapJsonChapterPage(
+            recipe,
+            op as JsonOperationV2,
+            prepared.value,
+            executed.value.requestUrl,
+            executed.value.bodyText,
+            now,
+            deadline,
+          )
+        : mapHtmlChapterPage(
+            recipe,
+            op as HtmlOperationV2,
+            prepared.value,
+            executed.value.requestUrl,
+            executed.value.bodyText,
+            now,
+            deadline,
+          );
+    if (!page.ok) return page;
+    rawRows += page.value.chapters.length;
+    for (const chapter of page.value.chapters) {
+      if (filter !== undefined && !chapterLanguageAllowed(filter, chapter.language ?? 'und')) {
+        continue;
+      }
+      collected.push(chapter);
+    }
+    if (!page.value.hasMore) {
+      return ok({ items: sortAndDedupeChapters(collected), complete: true });
+    }
+    const nextState = nextPageState(op, finalStep.request.params, prepared.value, page.value);
+    if (!nextState.ok) return nextState;
+    const next = nextState.value;
+    if (next === undefined) return ok({ items: sortAndDedupeChapters(collected), complete: true });
+    if (samePageState(pageStateAtStart, next)) {
+      return ok(
+        await steppedFeedIncomplete(
+          collected,
+          undefined,
+          'no-progress',
+          binding,
+          finalIndex,
+          outputsDigest,
+        ),
+      );
+    }
+    if (rawRows >= RECIPE_LIMITS.chapterRows) {
+      return ok(
+        await steppedFeedIncomplete(
+          collected,
+          next,
+          'row-limit',
+          binding,
+          finalIndex,
+          outputsDigest,
+        ),
+      );
+    }
+    if (totalRequests >= pagesCap) {
+      return ok(
+        await steppedFeedIncomplete(
+          collected,
+          next,
+          'page-limit',
+          binding,
+          finalIndex,
+          outputsDigest,
+        ),
+      );
+    }
+    pageState = next;
+  }
+  return ok(
+    await steppedFeedIncomplete(
+      collected,
+      pageState,
+      'row-limit',
+      binding,
+      finalIndex,
+      outputsDigest,
+    ),
   );
 }
 
@@ -1960,19 +2557,50 @@ function mapHtmlChapterPage(
   return ok({ chapters: managed, hasMore: hasMore.value === true });
 }
 
+/**
+ * Derives the next page state from the params of the request that was actually
+ * sent: for a single-step operation that is `request.params`, and for an
+ * explicit stepped operation it is the final (paginated) step's params. It
+ * never reads the implicit `request` of a stepped operation, and a pagination
+ * param the reviewed plan cannot carry fails typed instead of throwing.
+ */
 function nextPageState(
   op: RecipeOperationV2,
+  specs: Readonly<Record<string, RecipeParamSpec>>,
   params: Readonly<Record<string, unknown>>,
   page: ChapterPage,
-): RecipeChapterPageState | undefined {
-  if (!page.hasMore) return undefined;
+): AppResult<RecipeChapterPageState | undefined> {
+  if (!page.hasMore) return ok(undefined);
   const pagination = op.pagination;
-  if (pagination === undefined) return undefined;
+  if (pagination === undefined) return ok(undefined);
   if (pagination.mode === 'cursor') {
-    return page.nextCursor === undefined ? undefined : { mode: 'cursor', cursor: page.nextCursor };
+    if (page.nextCursor === undefined) return ok(undefined);
+    if (
+      pagination.cursorParam.length === 0 ||
+      !Object.prototype.hasOwnProperty.call(specs, pagination.cursorParam)
+    ) {
+      return err(
+        recipeError(
+          RECIPE_ERROR_CODES.requestInvalid,
+          `Pagination param "${pagination.cursorParam}" is not declared on the final request step.`,
+          { param: pagination.cursorParam },
+        ),
+      );
+    }
+    return ok({ mode: 'cursor', cursor: page.nextCursor });
   }
-  const current = effectiveInteger(op.request.params, params, pagination.pageParam) ?? 1;
-  return { mode: pagination.mode, page: current + 1 };
+  const pageSpec = specs[pagination.pageParam];
+  if (pageSpec === undefined || pageSpec.type !== 'integer') {
+    return err(
+      recipeError(
+        RECIPE_ERROR_CODES.requestInvalid,
+        `Pagination param "${pagination.pageParam}" is not an integer on the final request step.`,
+        { param: pagination.pageParam },
+      ),
+    );
+  }
+  const current = effectiveInteger(specs, params, pagination.pageParam) ?? 1;
+  return ok({ mode: pagination.mode, page: current + 1 });
 }
 
 function paramsWithPageState(
@@ -2034,6 +2662,15 @@ async function runV2ChapterFeed(
   params: Readonly<Record<string, unknown>>,
   deps: RecipeEngineDeps,
 ): Promise<AppResult<RecipeChapterFeed>> {
+  if (op.steps !== undefined) {
+    return runV2SteppedChapterFeed(recipe, op, params, deps);
+  }
+  const requestPlan = op.request;
+  if (requestPlan === undefined) {
+    return err(
+      recipeError(RECIPE_ERROR_CODES.requestInvalid, 'The operation declares no request step.'),
+    );
+  }
   const binding: RecipeContinuationBinding = deps.continuationBinding ?? {
     providerId: '',
     recipeDigest: '',
@@ -2060,21 +2697,21 @@ async function runV2ChapterFeed(
     if (!prepared.ok) return prepared;
     const bounds = checkPaginationBounds(op, prepared.value);
     if (!bounds.ok) return bounds;
-    const built = buildRequestUrl(op.request, prepared.value, recipe.domains);
+    const built = buildRequestUrl(requestPlan, prepared.value, recipe.domains);
     if (!built.ok) return built;
     const requestUrl = applyLanguagePlan(built.value, language.value);
     if (!requestUrl.ok) return requestUrl;
     if (now() > deadline) return timeLimited();
 
-    const body = buildV2RequestBody(op.request, prepared.value);
+    const body = buildV2RequestBody(requestPlan, prepared.value);
     if (!body.ok) return body;
     const request: ProviderRequest = {
       url: requestUrl.value,
-      method: op.request.method,
+      method: requestPlan.method,
       operation: 'chapters',
-      timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
+      timeoutMs: requestPlan.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
       ...(body.value !== undefined ? { body: body.value } : {}),
-      ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
+      ...(requestPlan.headers !== undefined ? { headers: requestPlan.headers } : {}),
     };
     const response = await deps.request(request);
     if (!response.ok) {
@@ -2089,7 +2726,7 @@ async function runV2ChapterFeed(
       return transportFailure(response.error);
     }
     if (now() > deadline) return timeLimited();
-    if (op.request.method === 'HEAD') {
+    if (requestPlan.method === 'HEAD') {
       return ok({ items: sortAndDedupeChapters(collected), complete: true });
     }
     if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
@@ -2134,7 +2771,9 @@ async function runV2ChapterFeed(
     if (!page.value.hasMore) {
       return ok({ items: sortAndDedupeChapters(collected), complete: true });
     }
-    const next = nextPageState(op, prepared.value, page.value);
+    const nextState = nextPageState(op, requestPlan.params, prepared.value, page.value);
+    if (!nextState.ok) return nextState;
+    const next = nextState.value;
     if (next === undefined) return ok({ items: sortAndDedupeChapters(collected), complete: true });
     if (samePageState(pageState, next)) {
       return ok(await feedIncomplete(collected, undefined, 'no-progress', binding));

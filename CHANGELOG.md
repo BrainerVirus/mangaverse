@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- recipes can now chain up to three ordered requests in one operation: later requests can use typed fields from earlier responses, every step is grant-checked before fetch, all steps share the same request/byte/time budget, and paged chapter continuations bind the step and prior outputs (single-step recipes are unchanged)
 - recipes can now declare their own Latest and Popular sections, which appear on Discover only when the source actually provides them
 - recipes can now pick the first matching entry, sort results, take pieces of paths and text, and target page elements with richer selectors — all with strict size limits, and older recipes are unchanged
 - page and cover images are now checked by their actual bytes against the browser or desktop build's measured decode support: AVIF and the standard formats render, JPEG XL is refused with a clear typed message instead of a broken image, mislabeled or unsupported bytes are never stored or downloaded, and pre-existing stored pages with lying or unsupported metadata are excluded from cached/download completion and refused typed at resolution without issuing a URL

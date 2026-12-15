@@ -186,17 +186,42 @@ describe('S9 grammar v2: implemented constructs validate and remaining deferrals
     expect(typedInvalidPath(fullFeed)).toBe('operations.browseLatest.language');
   });
 
-  it('still rejects multi-step request plans instead of silently running the first step', () => {
-    const requestSteps = baseRecipe();
-    (searchOf(requestSteps)['request'] as JsonObject)['steps'] = [
-      { url: 'https://api.example.com/search?q={query}' },
+  it('accepts multi-step request plans in v2 and rejects any step syntax in v1', () => {
+    const multiStep = baseRecipe();
+    const search = searchOf(multiStep);
+    delete search['request'];
+    search['steps'] = [
+      {
+        method: 'GET',
+        url: 'https://api.example.com/lookup?q={query}',
+        params: { query: { type: 'string', required: false, default: '' } },
+      },
+      {
+        method: 'GET',
+        url: 'https://api.example.com/search/{remoteId}',
+        params: {
+          remoteId: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 64,
+            from: '${step0.body.data.token}',
+          },
+        },
+      },
     ];
-    expect(typedInvalidPath(requestSteps)).toContain('operations.search.request');
+    expect(validateRecipeDocument(multiStep).ok).toBe(true);
 
-    const operationSteps = baseRecipe();
-    searchOf(operationSteps)['steps'] = [
-      { id: 'step0', url: 'https://api.example.com/search?q={query}' },
+    const v1OperationSteps = baseRecipe();
+    v1OperationSteps['schemaVersion'] = 1;
+    const v1Search = searchOf(v1OperationSteps);
+    v1Search['steps'] = [{ method: 'GET', url: 'https://api.example.com/search?q={query}' }];
+    expect(typedInvalidPath(v1OperationSteps)).toContain('operations.search.steps');
+
+    const v1RequestSteps = baseRecipe();
+    v1RequestSteps['schemaVersion'] = 1;
+    (searchOf(v1RequestSteps)['request'] as JsonObject)['steps'] = [
+      { method: 'GET', url: 'https://api.example.com/search?q={query}' },
     ];
-    expect(typedInvalidPath(operationSteps)).toContain('operations.search.steps');
+    expect(typedInvalidPath(v1RequestSteps)).toContain('operations.search.request');
   });
 });

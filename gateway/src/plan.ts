@@ -61,6 +61,17 @@ export type PlanConstraint =
   | 'header'
   | 'language';
 
+const CONSTRAINT_RANK: Readonly<Record<PlanConstraint, number>> = {
+  method: 1,
+  url: 2,
+  origin: 3,
+  domain: 4,
+  path: 5,
+  query: 6,
+  header: 7,
+  language: 8,
+};
+
 export interface QueryGrant {
   readonly literalValues: readonly string[];
   readonly dynamic: boolean;
@@ -82,6 +93,12 @@ export interface CompiledOperationPlan {
   readonly headers: readonly string[];
   readonly language: LanguageConstraint | undefined;
   readonly contentTypes: readonly string[];
+  /**
+   * Explicit multi-step operation alternatives. Each step is compiled as its
+   * own reviewed GET plan; a request must match one declared step plan (no
+   * cross-step origin/path/query/header mix). Single-step plans omit this.
+   */
+  readonly steps?: readonly CompiledOperationPlan[];
 }
 
 export interface CompiledRedirectEdge {
@@ -356,27 +373,16 @@ function languageFrom(
   };
 }
 
-function parseOperation(
+function compileOperationRequest(
   name: string,
-  raw: unknown,
+  rawOperation: Readonly<Record<string, unknown>>,
+  request: Readonly<Record<string, unknown>>,
+  languageRaw: unknown,
   domains: readonly string[],
   path: string,
 ):
   | { readonly ok: true; readonly value: CompiledOperationPlan }
   | { readonly ok: false; readonly error: PlanCompileError } {
-  if (!isRecord(raw)) {
-    return {
-      ok: false,
-      error: { code: 'invalid_operation', message: 'operation must be an object', path },
-    };
-  }
-  const request = field(raw, 'request');
-  if (!isRecord(request)) {
-    return {
-      ok: false,
-      error: { code: 'invalid_operation', message: 'request must be an object', path },
-    };
-  }
   const method = field(request, 'method') ?? 'GET';
   if (method !== 'GET') {
     return {
@@ -417,18 +423,16 @@ function parseOperation(
       error: { code: 'invalid_operation', message: queryResult.message, path },
     };
   }
-  const language = languageFrom(
-    field(raw, 'language'),
-    name,
-    queryResult.value,
-    `${path}.language`,
-  );
+  const language = languageFrom(languageRaw, name, queryResult.value, `${path}.language`);
   if (!language.ok) return { ok: false, error: language.error };
   const headers = headersFrom(field(request, 'headers'));
   if (!headers.ok) {
     return { ok: false, error: { code: 'invalid_operation', message: headers.message, path } };
   }
-  const contentTypes = contentTypesFrom(field(raw, 'contentTypes'), field(raw, 'response'));
+  const contentTypes = contentTypesFrom(
+    field(rawOperation, 'contentTypes'),
+    field(rawOperation, 'response'),
+  );
   if (!contentTypes.ok) {
     return {
       ok: false,
@@ -447,6 +451,89 @@ function parseOperation(
       contentTypes: contentTypes.value,
     },
   };
+}
+
+function parseOperation(
+  name: string,
+  raw: unknown,
+  domains: readonly string[],
+  path: string,
+):
+  | { readonly ok: true; readonly value: CompiledOperationPlan }
+  | { readonly ok: false; readonly error: PlanCompileError } {
+  if (!isRecord(raw)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'operation must be an object', path },
+    };
+  }
+  const stepsRaw = field(raw, 'steps');
+  if (stepsRaw !== undefined) {
+    if (field(raw, 'request') !== undefined) {
+      return {
+        ok: false,
+        error: {
+          code: 'invalid_operation',
+          message: 'declare either request or steps, not both',
+          path: `${path}.steps`,
+        },
+      };
+    }
+    if (!Array.isArray(stepsRaw) || stepsRaw.length === 0 || stepsRaw.length > 3) {
+      return {
+        ok: false,
+        error: { code: 'invalid_operation', message: 'steps must be 1-3 request plans', path },
+      };
+    }
+    const alternatives: CompiledOperationPlan[] = [];
+    for (const [index, stepRaw] of stepsRaw.entries()) {
+      if (!isRecord(stepRaw)) {
+        return {
+          ok: false,
+          error: {
+            code: 'invalid_operation',
+            message: 'a step must be an object',
+            path: `${path}.steps.${index}`,
+          },
+        };
+      }
+      const isFinal = index === stepsRaw.length - 1;
+      const stepLanguage = field(stepRaw, 'language');
+      const languageRaw =
+        stepLanguage !== undefined ? stepLanguage : isFinal ? field(raw, 'language') : undefined;
+      const compiled = compileOperationRequest(
+        name,
+        raw,
+        stepRaw,
+        languageRaw,
+        domains,
+        `${path}.steps.${index}`,
+      );
+      if (!compiled.ok) return compiled;
+      alternatives.push(compiled.value);
+    }
+    return {
+      ok: true,
+      value: {
+        name,
+        origins: [],
+        paths: [],
+        query: new Map(),
+        headers: [],
+        language: undefined,
+        contentTypes: [],
+        steps: alternatives,
+      },
+    };
+  }
+  const request = field(raw, 'request');
+  if (!isRecord(request)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_operation', message: 'request must be an object', path },
+    };
+  }
+  return compileOperationRequest(name, raw, request, field(raw, 'language'), domains, path);
 }
 
 function parseResource(
@@ -897,7 +984,7 @@ function headerIntentIsSafe(headers: Readonly<Record<string, string>>): boolean 
  * plan map is rebuilt from the reviewed document; no value on the caller's
  * request can add an origin, path, query name, header or language value.
  */
-export function validatePlanIntent(
+function validateSinglePlanIntent(
   document: CompiledDocument,
   plan: CompiledOperationPlan,
   intent: RequestIntent,
@@ -955,6 +1042,32 @@ export function validatePlanIntent(
     }
   }
   return { ok: true, url };
+}
+
+/**
+ * Independently re-checks one request intent against one compiled plan. For an
+ * explicit multi-step operation, the intent must satisfy one declared step's
+ * complete plan (method/path/origin/query/header/language), never a cross-step
+ * mix. The policy registry selects and returns that matched step plan.
+ */
+export function validatePlanIntent(
+  document: CompiledDocument,
+  plan: CompiledOperationPlan,
+  intent: RequestIntent,
+): PlanValidation {
+  if (plan.steps === undefined) return validateSinglePlanIntent(document, plan, intent);
+  let best: { readonly constraint: PlanConstraint; readonly reason: string } | undefined;
+  for (const step of plan.steps) {
+    const validation = validateSinglePlanIntent(document, step, intent);
+    if (validation.ok) return validation;
+    if (
+      best === undefined ||
+      CONSTRAINT_RANK[validation.constraint] > CONSTRAINT_RANK[best.constraint]
+    ) {
+      best = { constraint: validation.constraint, reason: validation.reason };
+    }
+  }
+  return denied(best?.constraint ?? 'origin', best?.reason ?? 'no_request_step_matches');
 }
 
 /** True when a reviewed plan's response content type is allowed. */
