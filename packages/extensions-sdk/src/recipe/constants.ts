@@ -51,10 +51,10 @@ export const RECIPE_CHAPTER_FEED_REASONS = [
 export type RecipeChapterFeedReason = (typeof RECIPE_CHAPTER_FEED_REASONS)[number];
 
 /**
- * The closed transform set. A recipe names one of these; it never carries code.
- * Adding a name is a schema change, not a recipe change.
+ * The frozen v1 transform set. A v1 document still accepts only these names
+ * and the same closed shapes; new grammar is v2-only.
  */
-export const RECIPE_TRANSFORMS = [
+export const RECIPE_TRANSFORMS_V1 = [
   'trim',
   'absolute-url',
   'number',
@@ -62,7 +62,30 @@ export const RECIPE_TRANSFORMS = [
   'strip-html',
   'decode-entities',
 ] as const;
+export type RecipeTransformNameV1 = (typeof RECIPE_TRANSFORMS_V1)[number];
+
+/**
+ * The v2 closed transform set. A recipe names one of these (or a bounded
+ * descriptor for a parameterized one); it never carries code, a regex or an
+ * expression. Adding a name is a schema change, not a recipe change.
+ */
+export const RECIPE_TRANSFORMS = [
+  ...RECIPE_TRANSFORMS_V1,
+  'path-segment',
+  'split',
+  'base64',
+  'base64-decode',
+] as const;
 export type RecipeTransformName = (typeof RECIPE_TRANSFORMS)[number];
+
+/** Transform names that never take parameters and may be written as a string. */
+export const RECIPE_TRANSFORM_STRING_NAMES_V2 = [
+  ...RECIPE_TRANSFORMS_V1,
+  'path-segment',
+  'base64',
+  'base64-decode',
+] as const;
+export type RecipeTransformStringNameV2 = (typeof RECIPE_TRANSFORM_STRING_NAMES_V2)[number];
 
 /** Response formats a recipe operation can select from. */
 export const RECIPE_RESPONSE_FORMATS = ['json', 'html'] as const;
@@ -138,6 +161,15 @@ export const RECIPE_LIMITS = {
   selectorSteps: 16,
   /** DOM elements a selector walk may visit before it stops. */
   selectorNodes: 20_000,
+  /** Total characters a bounded `:contains` predicate may inspect per walk. */
+  selectorTextChars: 1_000_000,
+  /** Pseudo-classes allowed in one v2 selector / one compound. */
+  selectorPseudos: 8,
+  selectorPseudosPerCompound: 4,
+  /** Elements a relationship/selection list (`firstWhere`/`sortBy`) may inspect. */
+  selectionList: 1_000,
+  /** Path/key comparisons one selection expression may make before it fails. */
+  selectionComparisons: 20_000,
   /** Characters in a map template. */
   templateLength: 2_048,
   /** Named context entries one operation may declare. */
@@ -175,6 +207,14 @@ export const RECIPE_LIMITS = {
   chapterRows: 2_000,
   /** Longest opaque chapter continuation token. */
   continuationLength: 512,
+  /** Longest input string a bounded v2 transform will inspect. */
+  transformInputLength: 16 * 1024,
+  /** Longest string a bounded v2 transform may produce. */
+  transformOutputLength: 8 * 1024,
+  /** Longest separator literal an indexed `split` transform may declare. */
+  transformSeparatorLength: 32,
+  /** Most indexed parts (`split` / `path-segment` index bound, 0-based). */
+  transformParts: 64,
   /**
    * Cooperative budget for the synchronous part of one operation (JSON parse,
    * selection, mapping). It is checked between steps; the network wait is

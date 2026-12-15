@@ -19,7 +19,9 @@ export {
   RECIPE_SCHEMA_VERSION,
   RECIPE_SCHEMA_VERSION_V1,
   RECIPE_SUPPORTED_SCHEMA_VERSIONS,
+  RECIPE_TRANSFORM_STRING_NAMES_V2,
   RECIPE_TRANSFORMS,
+  RECIPE_TRANSFORMS_V1,
 } from './constants.js';
 export type {
   RecipeAllowedHeader,
@@ -33,6 +35,8 @@ export type {
   RecipeRequestMethod,
   RecipeResponseFormat,
   RecipeTransformName,
+  RecipeTransformNameV1,
+  RecipeTransformStringNameV2,
 } from './constants.js';
 export { isDeclaredRecipeHost, normalizeRecipeDomain } from './domain.js';
 export type { DomainValidation } from './domain.js';
@@ -41,9 +45,12 @@ export type { RecipeErrorCode, RecipeErrorDetails } from './errors.js';
 export { parseRecipeDocument, isRecipeDocument, validateRecipeDocument } from './schema.js';
 export type {
   Recipe,
+  RecipeFirstWhere,
   RecipeHtmlMapEntry,
+  RecipeHtmlMapEntryV2,
   RecipeLanguagePlan,
   RecipeMapEntry,
+  RecipeMapEntryV2,
   RecipeOperation,
   RecipeOperationV2,
   RecipePagination,
@@ -52,6 +59,7 @@ export type {
   RecipeRequestBodyV2,
   RecipeRequestState,
   RecipeRequestV2,
+  RecipeTransformV2,
   RecipeV1,
   RecipeV2,
 } from './schema.js';

@@ -21,7 +21,8 @@ import {
   RECIPE_SCHEMA_VERSION,
   RECIPE_SCHEMA_VERSION_V1,
   RECIPE_SUPPORTED_SCHEMA_VERSIONS,
-  RECIPE_TRANSFORMS,
+  RECIPE_TRANSFORM_STRING_NAMES_V2,
+  RECIPE_TRANSFORMS_V1,
   type RecipeOperationName,
 } from './constants.js';
 import { isDeclaredRecipeHost, normalizeRecipeDomain } from './domain.js';
@@ -52,12 +53,21 @@ const itemPathSchema = z
     error: 'must be a JSON path relative to the item (for example title or data[0].id)',
   });
 
-const selectorSchema = z
+const selectorSchemaV1 = z
   .string({ error: 'must be a CSS selector' })
   .min(1)
   .max(RECIPE_LIMITS.selectorLength)
   .refine((value) => parseSelector(value).ok, {
     error: 'must be a supported CSS selector (tag, .class, #id, [attr], >, space, comma)',
+  });
+
+const selectorSchemaV2 = z
+  .string({ error: 'must be a CSS selector' })
+  .min(1)
+  .max(RECIPE_LIMITS.selectorLength)
+  .refine((value) => parseSelector(value, { extended: true }).ok, {
+    error:
+      'must be a supported v2 CSS selector (tag, .class, #id, [attr], >, space, comma, +, ~, :not, :nth-child, :contains, :has)',
   });
 
 const templateSchema = z
@@ -66,9 +76,36 @@ const templateSchema = z
   .max(RECIPE_LIMITS.templateLength)
   .refine((value) => parseTemplate(value).ok, { error: 'must contain well-formed {placeholders}' });
 
-const transformSchema = z.enum(RECIPE_TRANSFORMS, {
-  error: `must be one of: ${RECIPE_TRANSFORMS.join(', ')}`,
+const transformSchemaV1 = z.enum(RECIPE_TRANSFORMS_V1, {
+  error: `must be one of: ${RECIPE_TRANSFORMS_V1.join(', ')}`,
 });
+
+const transformNameV2Schema = z.enum(RECIPE_TRANSFORM_STRING_NAMES_V2, {
+  error: `must be one of: ${RECIPE_TRANSFORM_STRING_NAMES_V2.join(', ')} or a bounded descriptor`,
+});
+
+const transformDescriptorV2Schema = z.union([
+  z.strictObject({
+    name: z.literal('path-segment'),
+    index: z
+      .number()
+      .int()
+      .min(0)
+      .max(RECIPE_LIMITS.transformParts - 1)
+      .optional(),
+  }),
+  z.strictObject({
+    name: z.literal('split'),
+    separator: z.string().min(1).max(RECIPE_LIMITS.transformSeparatorLength),
+    index: z
+      .number()
+      .int()
+      .min(0)
+      .max(RECIPE_LIMITS.transformParts - 1),
+  }),
+]);
+
+const transformSchemaV2 = z.union([transformNameV2Schema, transformDescriptorV2Schema]);
 
 const paramNameSchema = z
   .string()
@@ -523,16 +560,76 @@ const paginationSchema = z.discriminatedUnion('mode', [
   cursorPaginationSchema,
 ]);
 
+const literalEqualsSchema = z.union([
+  z.string().max(RECIPE_LIMITS.stringLength),
+  z.number().refine(Number.isFinite, { error: 'must be a finite number' }),
+  z.boolean(),
+  z.null(),
+]);
+
+const firstWhereSchema = z.strictObject({
+  field: itemPathSchema,
+  equals: literalEqualsSchema,
+  select: itemPathSchema.optional(),
+});
+
+const jsonPathSelectionV2Schema = z
+  .strictObject({
+    path: itemPathSchema,
+    transform: transformSchemaV2.optional(),
+    sortBy: itemPathSchema.optional(),
+    order: z.enum(['asc', 'desc']).optional(),
+    select: itemPathSchema.optional(),
+    firstWhere: firstWhereSchema.optional(),
+  })
+  .superRefine((selection, ctx) => {
+    if (selection.sortBy === undefined) {
+      if (selection.order !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'order requires sortBy',
+          path: ['order'],
+        });
+      }
+      if (selection.select !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'select requires sortBy',
+          path: ['select'],
+        });
+      }
+    }
+    if (selection.select !== undefined && selection.firstWhere !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'select cannot be combined with firstWhere (use firstWhere.select)',
+        path: ['select'],
+      });
+    }
+  });
+
 const jsonMapValueSchema = z.union([
   itemPathSchema,
-  z.strictObject({ path: itemPathSchema, transform: transformSchema.optional() }),
-  z.strictObject({ template: templateSchema, transform: transformSchema.optional() }),
+  z.strictObject({ path: itemPathSchema, transform: transformSchemaV1.optional() }),
+  z.strictObject({ template: templateSchema, transform: transformSchemaV1.optional() }),
+]);
+
+const jsonMapValueV2Schema = z.union([
+  itemPathSchema,
+  jsonPathSelectionV2Schema,
+  z.strictObject({ template: templateSchema, transform: transformSchemaV2.optional() }),
 ]);
 
 const htmlMapValueSchema = z.strictObject({
-  selector: selectorSchema.optional(),
+  selector: selectorSchemaV1.optional(),
   attr: z.string().min(1).max(64).optional(),
-  transform: transformSchema.optional(),
+  transform: transformSchemaV1.optional(),
+});
+
+const htmlMapValueV2Schema = z.strictObject({
+  selector: selectorSchemaV2.optional(),
+  attr: z.string().min(1).max(64).optional(),
+  transform: transformSchemaV2.optional(),
 });
 
 const operationBaseFields = {
@@ -557,7 +654,7 @@ const jsonOperationSchema = z.strictObject({
 const htmlOperationSchema = z.strictObject({
   response: z.literal('html'),
   ...operationBaseFields,
-  items: selectorSchema,
+  items: selectorSchemaV1,
   map: z.record(z.string(), htmlMapValueSchema),
 });
 
@@ -583,14 +680,14 @@ const jsonOperationV2Schema = z.strictObject({
       message: `context has more than ${RECIPE_LIMITS.contextEntries} entries`,
     })
     .optional(),
-  map: z.record(z.string(), jsonMapValueSchema),
+  map: z.record(z.string(), jsonMapValueV2Schema),
 });
 
 const htmlOperationV2Schema = z.strictObject({
   response: z.literal('html'),
   ...operationV2BaseFields,
-  items: selectorSchema,
-  map: z.record(z.string(), htmlMapValueSchema),
+  items: selectorSchemaV2,
+  map: z.record(z.string(), htmlMapValueV2Schema),
 });
 
 const operationV2Schema = z.discriminatedUnion('response', [
@@ -607,7 +704,11 @@ export type RecipeRequestV2 = z.output<typeof requestV2Schema>;
 export type RecipeRequestBodyV2 = z.output<typeof bodyV2Schema>;
 export type RecipeRequestState = z.output<typeof requestStateSchema>;
 export type RecipeMapEntry = z.output<typeof jsonMapValueSchema>;
+export type RecipeMapEntryV2 = z.output<typeof jsonMapValueV2Schema>;
 export type RecipeHtmlMapEntry = z.output<typeof htmlMapValueSchema>;
+export type RecipeHtmlMapEntryV2 = z.output<typeof htmlMapValueV2Schema>;
+export type RecipeTransformV2 = z.output<typeof transformSchemaV2>;
+export type RecipeFirstWhere = z.output<typeof firstWhereSchema>;
 
 function addOperationIssue(
   ctx: z.RefinementCtx,
