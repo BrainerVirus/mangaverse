@@ -14,11 +14,20 @@ import { createAppError, err, ok } from '@app/shared';
 
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import {
+  buildPublisherKeyTrustInfo,
+  catalogKeyPinId,
   emptyCatalogTrustState,
+  publisherKeyFingerprint,
+  publisherKeyRecordSchema,
+  validateCatalogTrustRoot,
   validateCatalogTrustState,
+  verifyPresentedPublisherKey,
+  type CatalogKeyPin,
   type CatalogTrustRoot,
   type CatalogTrustState,
   type CatalogVerificationOptions,
+  type PublisherKeyRecord,
+  type PublisherKeyTrustInfo,
 } from './registry-signatures.js';
 
 export const CATALOG_TRUST_STATE_SETTING_KEY = 'extensions.catalog.trust-state' as const;
@@ -28,6 +37,7 @@ export interface CatalogTrustContext {
   readonly trustRoot?: CatalogTrustRoot;
   readonly now?: () => number;
   readonly subtle?: SubtleCrypto | null;
+  readonly presentedKeys?: readonly PublisherKeyRecord[];
 }
 
 function trustStoreError(code: string, message: string, cause?: unknown) {
@@ -100,5 +110,423 @@ export function verificationOptionsFor(
     trustState,
     nowMs: (ctx.now ?? Date.now)(),
     ...(ctx.subtle !== undefined ? { subtle: ctx.subtle } : {}),
+    ...(ctx.presentedKeys !== undefined ? { presentedKeys: ctx.presentedKeys } : {}),
   };
+}
+
+export interface TrustCustomPublisherKeyInput {
+  /** Public key trust info returned by verification/preview (public fields only). */
+  readonly key: PublisherKeyTrustInfo;
+  readonly trustRoot?: CatalogTrustRoot;
+  readonly now?: () => number;
+  readonly subtle?: SubtleCrypto | null;
+}
+
+export interface PinCustomPublisherKeyInput {
+  readonly record: PublisherKeyRecord;
+  readonly trustRoot?: CatalogTrustRoot;
+  readonly now?: () => number;
+  readonly subtle?: SubtleCrypto | null;
+}
+
+function keyTrustError(code: string, message: string, details?: Readonly<Record<string, string>>) {
+  return createAppError({
+    code,
+    message,
+    ...(details !== undefined ? { details } : {}),
+  });
+}
+
+function parseCustomKeyRecord(record: unknown): AppResult<PublisherKeyRecord> {
+  const parsed = publisherKeyRecordSchema.safeParse(record);
+  if (!parsed.success) {
+    return err(
+      keyTrustError(
+        'extensions.catalog.publisher_key_invalid',
+        'Custom publisher key record is invalid; it has no private fields and a 32-byte Ed25519 public key.',
+      ),
+    );
+  }
+  return ok(parsed.data);
+}
+
+function appendCustomKey(
+  customKeys: readonly PublisherKeyRecord[],
+  record: PublisherKeyRecord,
+): readonly PublisherKeyRecord[] {
+  const existing = customKeys.find((candidate) => candidate.keyId === record.keyId);
+  if (existing === undefined) return [...customKeys, record];
+  return customKeys.map((candidate) => (candidate.keyId === record.keyId ? record : candidate));
+}
+
+async function buildTrustedKeyResult(
+  db: AppDrizzleDb,
+  input: {
+    readonly record: PublisherKeyRecord;
+    readonly trustRoot: CatalogTrustRoot;
+    readonly trustState: CatalogTrustState;
+    readonly nowMs: number;
+    readonly subtle?: SubtleCrypto | null;
+  },
+): Promise<AppResult<PublisherKeyTrustInfo>> {
+  const fingerprint = await publisherKeyFingerprint(input.record, input.subtle);
+  if (!fingerprint.ok) return fingerprint;
+  const fingerprintValue = fingerprint.value;
+  const pinId = catalogKeyPinId(input.record.publisherId, input.record.keyId);
+  const existingPin = input.trustState.pinnedKeys[pinId];
+  const existingCustom = input.trustState.customKeys.find(
+    (candidate) => candidate.keyId === input.record.keyId,
+  );
+  if (
+    existingCustom !== undefined &&
+    (existingCustom.publisherId !== input.record.publisherId ||
+      existingCustom.publicKey !== input.record.publicKey ||
+      existingCustom.algorithm !== input.record.algorithm)
+  ) {
+    return err(
+      keyTrustError(
+        'extensions.catalog.key_substitution',
+        'The publisher key does not match the already trusted key material. Possible key substitution (man-in-the-middle); the key was refused.',
+        { keyId: input.record.keyId, publisherId: input.record.publisherId },
+      ),
+    );
+  }
+  if (existingPin !== undefined) {
+    if (
+      existingPin.publisherId !== input.record.publisherId ||
+      existingPin.keyId !== input.record.keyId ||
+      existingPin.fingerprint !== fingerprintValue ||
+      existingPin.record.publicKey !== input.record.publicKey ||
+      existingPin.record.algorithm !== input.record.algorithm
+    ) {
+      return err(
+        keyTrustError(
+          'extensions.catalog.key_substitution',
+          'The publisher key does not match the pinned fingerprint. Possible key substitution (man-in-the-middle); the key was refused.',
+          {
+            keyId: input.record.keyId,
+            publisherId: input.record.publisherId,
+            pinnedFingerprint: existingPin.fingerprint,
+            presentedFingerprint: fingerprintValue,
+          },
+        ),
+      );
+    }
+    if (existingPin.trusted && existingCustom !== undefined) {
+      return ok(
+        buildPublisherKeyTrustInfo(
+          existingPin.record,
+          existingPin.fingerprint,
+          'trusted-custom',
+          existingPin,
+        ),
+      );
+    }
+    const nowIso = new Date(input.nowMs).toISOString();
+    const trustedPin: CatalogKeyPin = {
+      ...existingPin,
+      trusted: true,
+      verifiedAt: nowIso,
+    };
+    const nextState: CatalogTrustState = {
+      ...input.trustState,
+      customKeys: appendCustomKey(input.trustState.customKeys, trustedPin.record),
+      pinnedKeys: {
+        ...input.trustState.pinnedKeys,
+        [pinId]: trustedPin,
+      },
+    };
+    const saved = await saveCatalogTrustState(db, nextState);
+    if (!saved.ok) return saved;
+    return ok(
+      buildPublisherKeyTrustInfo(
+        trustedPin.record,
+        trustedPin.fingerprint,
+        'trusted-custom',
+        trustedPin,
+      ),
+    );
+  }
+  const chainCheck = await verifyPresentedPublisherKey({
+    record: input.record,
+    trustRoot: input.trustRoot,
+    trustState: input.trustState,
+    nowMs: input.nowMs,
+    ...(input.subtle !== undefined ? { subtle: input.subtle } : {}),
+  });
+  if (!chainCheck.ok) return chainCheck;
+  const nowIso = new Date(input.nowMs).toISOString();
+  const trustedPin: CatalogKeyPin = {
+    publisherId: input.record.publisherId,
+    keyId: input.record.keyId,
+    record: input.record,
+    fingerprint: fingerprintValue,
+    trusted: true,
+    firstSeenAt: nowIso,
+    verifiedAt: nowIso,
+    ...(chainCheck.value.rotatedFromKeyId !== undefined
+      ? { rotatedFromKeyId: chainCheck.value.rotatedFromKeyId }
+      : {}),
+  };
+  const nextState: CatalogTrustState = {
+    ...input.trustState,
+    customKeys: appendCustomKey(input.trustState.customKeys, input.record),
+    pinnedKeys: {
+      ...input.trustState.pinnedKeys,
+      [pinId]: trustedPin,
+    },
+  };
+  const saved = await saveCatalogTrustState(db, nextState);
+  if (!saved.ok) return saved;
+  return ok(
+    buildPublisherKeyTrustInfo(
+      trustedPin.record,
+      trustedPin.fingerprint,
+      'trusted-custom',
+      trustedPin,
+    ),
+  );
+}
+
+/**
+ * Explicit out-of-band verification of a custom publisher key. The caller must
+ * pass the key trust info whose displayed fingerprint the user compared out of
+ * band; the recomputed fingerprint must match it. This never grants campaign
+ * signature trust by itself beyond this pinned key and never crosses devices.
+ */
+export async function trustCustomPublisherKey(
+  db: AppDrizzleDb,
+  input: TrustCustomPublisherKeyInput,
+): Promise<AppResult<PublisherKeyTrustInfo>> {
+  const recordResult = parseCustomKeyRecord(input.key.record);
+  if (!recordResult.ok) return recordResult;
+  const record = recordResult.value;
+  if (
+    input.key.publisherId !== record.publisherId ||
+    input.key.keyId !== record.keyId ||
+    input.key.algorithm !== record.algorithm ||
+    input.key.publicKey !== record.publicKey
+  ) {
+    return err(
+      keyTrustError(
+        'extensions.catalog.publisher_key_invalid',
+        'Confirmed publisher key info does not match its key record.',
+      ),
+    );
+  }
+  const nowMs = (input.now ?? Date.now)();
+  if (!Number.isFinite(nowMs)) {
+    return err(
+      keyTrustError('extensions.catalog.descriptor_invalid', 'Key trust time is invalid.'),
+    );
+  }
+  const subtle = input.subtle;
+  const fingerprint = await publisherKeyFingerprint(record, subtle);
+  if (!fingerprint.ok) return fingerprint;
+  if (input.key.fingerprint !== fingerprint.value) {
+    return err(
+      keyTrustError(
+        'extensions.catalog.key_fingerprint_mismatch',
+        'The confirmed fingerprint does not match the presented publisher key.',
+        {
+          keyId: record.keyId,
+          publisherId: record.publisherId,
+          confirmedFingerprint: input.key.fingerprint,
+          presentedFingerprint: fingerprint.value,
+        },
+      ),
+    );
+  }
+  const rootResult = validateCatalogTrustRoot(input.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT);
+  if (!rootResult.ok) return rootResult;
+  const trustRoot = rootResult.value;
+  const stateResult = await loadCatalogTrustState(db);
+  if (!stateResult.ok) return stateResult;
+  const trustState = stateResult.value;
+  const official = trustRoot.keys.find((candidate) => candidate.keyId === record.keyId);
+  if (official !== undefined) {
+    if (
+      official.publisherId === record.publisherId &&
+      official.algorithm === record.algorithm &&
+      official.publicKey === record.publicKey
+    ) {
+      return ok(buildPublisherKeyTrustInfo(record, fingerprint.value, 'official'));
+    }
+    const officialFingerprint = await publisherKeyFingerprint(official, subtle);
+    return err(
+      keyTrustError(
+        'extensions.catalog.key_substitution',
+        'The publisher key conflicts with the shipped official key. Possible key substitution (man-in-the-middle); the key was refused.',
+        {
+          keyId: record.keyId,
+          publisherId: record.publisherId,
+          officialFingerprint: officialFingerprint.ok
+            ? officialFingerprint.value
+            : fingerprint.value,
+          presentedFingerprint: fingerprint.value,
+        },
+      ),
+    );
+  }
+  if (
+    record.status === 'revoked' ||
+    (trustRoot.revokedKeys ?? []).includes(record.keyId) ||
+    trustState.revokedKeyIds.includes(record.keyId) ||
+    trustState.revokedKeyFingerprints.includes(fingerprint.value)
+  ) {
+    return err(
+      keyTrustError('extensions.catalog.key_revoked', 'The publisher key has been revoked.', {
+        keyId: record.keyId,
+      }),
+    );
+  }
+  return buildTrustedKeyResult(db, {
+    record,
+    trustRoot,
+    trustState,
+    nowMs,
+    ...(subtle !== undefined ? { subtle } : {}),
+  });
+}
+
+/**
+ * Records an unverified first-use pin for a manually presented custom key (or
+ * a chain-verified rotation). Never marks a first-use key trusted; use
+ * `trustCustomPublisherKey` for explicit out-of-band verification.
+ */
+export async function pinCustomPublisherKey(
+  db: AppDrizzleDb,
+  input: PinCustomPublisherKeyInput,
+): Promise<AppResult<PublisherKeyTrustInfo>> {
+  const recordResult = parseCustomKeyRecord(input.record);
+  if (!recordResult.ok) return recordResult;
+  const record = recordResult.value;
+  const nowMs = (input.now ?? Date.now)();
+  if (!Number.isFinite(nowMs)) {
+    return err(
+      keyTrustError('extensions.catalog.descriptor_invalid', 'Key trust time is invalid.'),
+    );
+  }
+  const subtle = input.subtle;
+  const fingerprint = await publisherKeyFingerprint(record, subtle);
+  if (!fingerprint.ok) return fingerprint;
+  const rootResult = validateCatalogTrustRoot(input.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT);
+  if (!rootResult.ok) return rootResult;
+  const trustRoot = rootResult.value;
+  const stateResult = await loadCatalogTrustState(db);
+  if (!stateResult.ok) return stateResult;
+  const trustState = stateResult.value;
+  const official = trustRoot.keys.find((candidate) => candidate.keyId === record.keyId);
+  if (official !== undefined) {
+    if (
+      official.publisherId === record.publisherId &&
+      official.algorithm === record.algorithm &&
+      official.publicKey === record.publicKey
+    ) {
+      return ok(buildPublisherKeyTrustInfo(record, fingerprint.value, 'official'));
+    }
+    return err(
+      keyTrustError(
+        'extensions.catalog.key_substitution',
+        'The publisher key conflicts with the shipped official key. Possible key substitution (man-in-the-middle); the key was refused.',
+        { keyId: record.keyId, publisherId: record.publisherId },
+      ),
+    );
+  }
+  if (
+    record.status === 'revoked' ||
+    (trustRoot.revokedKeys ?? []).includes(record.keyId) ||
+    trustState.revokedKeyIds.includes(record.keyId) ||
+    trustState.revokedKeyFingerprints.includes(fingerprint.value)
+  ) {
+    return err(
+      keyTrustError('extensions.catalog.key_revoked', 'The publisher key has been revoked.', {
+        keyId: record.keyId,
+      }),
+    );
+  }
+  const pinId = catalogKeyPinId(record.publisherId, record.keyId);
+  const existingPin = trustState.pinnedKeys[pinId];
+  const existingCustom = trustState.customKeys.find(
+    (candidate) => candidate.keyId === record.keyId,
+  );
+  if (existingCustom !== undefined) {
+    if (
+      existingCustom.publisherId !== record.publisherId ||
+      existingCustom.publicKey !== record.publicKey ||
+      existingCustom.algorithm !== record.algorithm
+    ) {
+      return err(
+        keyTrustError(
+          'extensions.catalog.key_substitution',
+          'The publisher key does not match the already trusted key material. Possible key substitution (man-in-the-middle); the key was refused.',
+          { keyId: record.keyId, publisherId: record.publisherId },
+        ),
+      );
+    }
+    return ok(
+      buildPublisherKeyTrustInfo(existingCustom, fingerprint.value, 'trusted-custom', existingPin),
+    );
+  }
+  if (existingPin !== undefined) {
+    if (
+      existingPin.fingerprint !== fingerprint.value ||
+      existingPin.record.publicKey !== record.publicKey ||
+      existingPin.record.algorithm !== record.algorithm
+    ) {
+      return err(
+        keyTrustError(
+          'extensions.catalog.key_substitution',
+          'The publisher key does not match the pinned fingerprint. Possible key substitution (man-in-the-middle); the key was refused.',
+          {
+            keyId: record.keyId,
+            publisherId: record.publisherId,
+            pinnedFingerprint: existingPin.fingerprint,
+            presentedFingerprint: fingerprint.value,
+          },
+        ),
+      );
+    }
+    const status = existingPin.trusted ? 'trusted-custom' : 'pinned-unverified';
+    return ok(
+      buildPublisherKeyTrustInfo(existingPin.record, existingPin.fingerprint, status, existingPin),
+    );
+  }
+  const chainCheck = await verifyPresentedPublisherKey({
+    record,
+    trustRoot,
+    trustState,
+    nowMs,
+    ...(subtle !== undefined ? { subtle } : {}),
+  });
+  if (!chainCheck.ok) return chainCheck;
+  const nowIso = new Date(nowMs).toISOString();
+  const trusted = !chainCheck.value.firstUse && chainCheck.value.inheritedTrust;
+  const pin: CatalogKeyPin = {
+    publisherId: record.publisherId,
+    keyId: record.keyId,
+    record,
+    fingerprint: fingerprint.value,
+    trusted,
+    firstSeenAt: nowIso,
+    ...(chainCheck.value.firstUse ? {} : { verifiedAt: nowIso }),
+    ...(chainCheck.value.rotatedFromKeyId !== undefined
+      ? { rotatedFromKeyId: chainCheck.value.rotatedFromKeyId }
+      : {}),
+  };
+  const nextState: CatalogTrustState = {
+    ...trustState,
+    customKeys: trusted ? appendCustomKey(trustState.customKeys, record) : trustState.customKeys,
+    pinnedKeys: { ...trustState.pinnedKeys, [pinId]: pin },
+  };
+  const saved = await saveCatalogTrustState(db, nextState);
+  if (!saved.ok) return saved;
+  return ok(
+    buildPublisherKeyTrustInfo(
+      record,
+      fingerprint.value,
+      trusted ? 'trusted-custom' : chainCheck.value.firstUse ? 'first-use' : 'pinned-unverified',
+      pin,
+    ),
+  );
 }

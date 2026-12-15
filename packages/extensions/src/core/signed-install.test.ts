@@ -206,12 +206,13 @@ describe('signed recipe install and update', () => {
     );
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
-    expect(prepared.value.authenticity).toEqual({
+    expect(prepared.value.authenticity).toMatchObject({
       status: 'verified',
       registryId: 'official',
       publisherId: 'test-publisher',
       keyId: 'test-key-2026',
       revision: 1,
+      keyTrust: { status: 'official', trusted: true },
     });
 
     const state = await loadCatalogTrustState(db);
@@ -452,11 +453,12 @@ describe('signed registry import and install', () => {
     );
     expect(fetched.ok).toBe(true);
     if (!fetched.ok) return;
-    expect(fetched.value.entries[0]?.verification).toEqual({
+    expect(fetched.value.entries[0]?.verification).toMatchObject({
       registryId: 'official',
       publisherId: 'test-publisher',
       keyId: 'test-key-2026',
       revision: 1,
+      keyTrust: { status: 'official', trusted: true },
     });
 
     const imported = await importExtensionRegistry(
@@ -512,11 +514,12 @@ describe('signed registry import and install', () => {
     });
     expect(verified.ok).toBe(true);
     if (!verified.ok) return;
-    expect(verified.value.entries[0]?.verification).toEqual({
+    expect(verified.value.entries[0]?.verification).toMatchObject({
       registryId: 'official',
       publisherId: 'test-publisher',
       keyId: 'test-key-2026',
       revision: 1,
+      keyTrust: { status: 'official', trusted: true },
     });
 
     const tamperedPreview = {

@@ -536,12 +536,55 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   its private half was generated transiently, never committed. This is the
   slice reference key, not the owner's production key ceremony. Gateway env
   `GATEWAY_TRUST_ROOT` accepts owner-injected public trust root JSON.
-- **Stage boundary/residuals.** External catalog distribution/bucket, custom
-  desktop registry first-import fingerprint approval UI and out-of-band key
-  trust flow, persistent revocation feed/owner rotation ceremony, runtime
-  job-start revocation checks beyond install/update verification, and full
-  publisher diff fields in the update UI remain follow-ups; no catalog recipe
-  document is bundled and S1 explicit confirmation is unchanged.
+- **Stage boundary/residuals.** External catalog distribution/bucket, persistent
+  revocation feed/owner rotation ceremony, runtime job-start revocation checks
+  beyond install/update verification, full publisher diff fields in the update
+  UI, and S18 conversion of extension component copy to Lingui catalogs remain
+  follow-ups; no catalog recipe document is bundled and S1 explicit confirmation
+  is unchanged. Custom desktop first-import TOFU fingerprint recording and
+  explicit out-of-band key verification UI landed in the slice below.
+
+## Custom registry TOFU fingerprint trust (S13 residual)
+
+- **Fingerprint.** `publisherKeyFingerprint` computes
+  `base64url(SHA-256("mangaverse.publisher-key.v1\n" + JCS({algorithm, keyId,
+  publicKey, publisherId})))` (43 characters); the display form truncates to
+  128 bits (first 16 bytes) and groups 4 characters for comparison, e.g. the
+  reference key is `dBGr IDHr iRri GJrs BWMU 8Q`. `publisherKeyFingerprintText`
+  and bytes are exported for goldens/tests; no private material is accepted or
+  stored.
+- **Trust lifecycle.** Device trust state (`extensions.catalog.trust-state`,
+  unmarked `app_settings`, device-only sync policy) gains `pinnedKeys` keyed by
+  `publisherId/keyId`, each holding the public key record, full fingerprint,
+  `trusted`, `firstSeenAt`, optional `verifiedAt` and `rotatedFromKeyId`, plus
+  `revokedKeyFingerprints`. First signed use of an unknown custom key from a
+  registry `publisherKeys` list or signed recipe envelope records an unverified
+  pin (`status: first-use`, returns `requiresKeyTrustPrompt: true`); preview
+  verification stays pure and import/prepare persists it. Same fingerprint
+  later proceeds silently (`pinned-unverified`/`trusted-custom`, no new
+  prompt). `trustCustomPublisherKey` is the explicit out-of-band confirmation:
+  it requires the confirmed fingerprint to match the record, marks the pin
+  trusted and adds the key to `customKeys` without installing anything; it is
+  separate from install/import confirmation. `pinCustomPublisherKey` records an
+  unverified/manual pin. A presented key with the same `publisherId/keyId` but
+  a different fingerprint refuses typed `extensions.catalog.key_substitution`
+  with the possible MITM warning and both fingerprints; new unrotated key ids
+  under an existing publisher are refused the same way. A rotation record whose
+  `mangaverse.key-rotation.v1` statement chains to a trusted/pinned key updates
+  the rotated-to fingerprint (`rotatedFromKeyId`) and inherits trust without a
+  second OOB prompt (unverified pins inherit unverified). Revoked key ids,
+  revoked fingerprints (including rotation-chain anchors) and revoked records
+  refuse `key_revoked` before trust; trust-state deletion loses the pin (fresh
+  TOFU) and tampered state fails closed `trust_state_invalid`.
+- **UI/tests.** `KeyTrustPrompt` shows publisher, keyId, grouped fingerprint,
+  status and a distinct “Trust this key” action in `RegistryImportDialog`,
+  `RecipeInstallDialog` and `InstallProviderDialog` previews for custom keys;
+  official root keys never render it, and unsigned manual recipes stay
+  unverified and never record trust. `catalog-tofu.test.ts`, component tests,
+  `useRecipeInstall`/route tests cover goldens, first-use, substitution,
+  rotation, revocation, tamper/deletion, sync classification and the separate
+  confirmations. Extension component copy is plain English until S18 Lingui
+  conversion (no Lingui runtime in `@app/extensions` yet).
 
 ## Desktop transport v2 (S14b)
 

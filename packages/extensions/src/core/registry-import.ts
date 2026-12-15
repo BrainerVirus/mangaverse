@@ -23,8 +23,10 @@ import {
 } from './catalog-trust-store.js';
 import {
   parseSignedRecipeDescriptor,
+  publisherKeyRecordSchema,
   verifySignedRecipeDescriptor,
   type CatalogTrustState,
+  type PublisherKeyRecord,
 } from './registry-signatures.js';
 import type { ExtensionInstallSession } from './install-types.js';
 import type { ExtensionInstallPolicy } from './install-policy.js';
@@ -35,12 +37,15 @@ export interface ExtensionRegistryImportDocument {
   readonly registryUrl: string;
   readonly description?: string;
   readonly entries: readonly unknown[];
+  /** Custom publisher public keys presented with the registry (TOFU candidates; never private). */
+  readonly publisherKeys?: readonly PublisherKeyRecord[];
 }
 
 export interface ExtensionRegistryImportResult {
   readonly registry: ExtensionRegistryEntry;
   readonly entries: readonly RegistryProviderEntry[];
   readonly warnings: readonly ExtensionInstallWarning[];
+  readonly publisherKeys?: readonly PublisherKeyRecord[];
 }
 
 export interface ExtensionRegistryExportEntry {
@@ -107,6 +112,8 @@ export interface ExtensionImportPreview {
   /** Providers from an extension list export, fetched only after review. */
   readonly providers: readonly ExtensionListProviderEntry[];
   readonly warnings: readonly ExtensionInstallWarning[];
+  /** Presented custom publisher keys for registry preview verification/trust UI. */
+  readonly publisherKeys?: readonly PublisherKeyRecord[];
 }
 
 export interface ExtensionListImportSession {
@@ -128,6 +135,32 @@ export interface ExtensionListImportResult {
 
 function isNonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.trim().length > 0;
+}
+
+function parsePresentedPublisherKeys(raw: unknown): AppResult<readonly PublisherKeyRecord[]> {
+  if (raw === undefined) return ok([]);
+  if (!Array.isArray(raw) || raw.length > 64) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.publisher_key_invalid',
+        message: 'Registry publisher keys must be a bounded array of public key records.',
+      }),
+    );
+  }
+  const keys: PublisherKeyRecord[] = [];
+  for (const item of raw) {
+    const parsed = publisherKeyRecordSchema.safeParse(item);
+    if (!parsed.success) {
+      return err(
+        createAppError({
+          code: 'extensions.catalog.publisher_key_invalid',
+          message: 'Registry publisher key record is invalid (public keys only).',
+        }),
+      );
+    }
+    keys.push(parsed.data);
+  }
+  return ok(keys);
 }
 
 function validateDocument(input: unknown): AppResult<ExtensionRegistryImportDocument> {
@@ -163,11 +196,14 @@ function validateDocument(input: unknown): AppResult<ExtensionRegistryImportDocu
       }),
     );
   }
+  const publisherKeys = parsePresentedPublisherKeys(input['publisherKeys']);
+  if (!publisherKeys.ok) return publisherKeys;
   return ok({
     name: String(input['name']),
     registryUrl: String(input['registryUrl']),
     ...(typeof input['description'] === 'string' ? { description: input['description'] } : {}),
     entries: input['entries'],
+    ...(input['publisherKeys'] !== undefined ? { publisherKeys: publisherKeys.value } : {}),
   });
 }
 
@@ -327,14 +363,22 @@ export function parseExtensionRegistryDocument(
   });
   if (signedEntryError !== undefined) return signedEntryError;
 
+  const publisherKeys = doc.publisherKeys ?? [];
+  const entriesWithKeys =
+    publisherKeys.length === 0
+      ? entries
+      : entries.map((entry) =>
+          entry.descriptor !== undefined ? { ...entry, publisherKeys } : entry,
+        );
   return ok({
     registry: {
       name: doc.name,
       registryUrl: registryUrlResult.value,
       ...(doc.description !== undefined ? { description: doc.description } : {}),
     },
-    entries,
+    entries: entriesWithKeys,
     warnings,
+    ...(doc.publisherKeys !== undefined ? { publisherKeys } : {}),
   });
 }
 
@@ -498,6 +542,9 @@ export function parseExtensionImportDocument(input: unknown): AppResult<Extensio
       entries: parsed.value.entries,
       providers: [],
       warnings: parsed.value.warnings,
+      ...(parsed.value.publisherKeys !== undefined
+        ? { publisherKeys: parsed.value.publisherKeys }
+        : {}),
     });
   }
   return err(
@@ -530,6 +577,17 @@ export async function verifyExtensionRegistryEntries(
   const stateResult = await loadTrustStateFor(trust);
   if (!stateResult.ok) return stateResult;
   let trustState = stateResult.value;
+  const presentedKeys: PublisherKeyRecord[] = [];
+  const seenPresented = new Set<string>();
+  for (const key of [
+    ...(trust.presentedKeys ?? []),
+    ...entries.flatMap((entry) => entry.publisherKeys ?? []),
+  ]) {
+    const identity = `${key.keyId}\n${key.publisherId}\n${key.algorithm}\n${key.publicKey}`;
+    if (seenPresented.has(identity)) continue;
+    seenPresented.add(identity);
+    presentedKeys.push(key);
+  }
   const verifiedEntries: RegistryProviderEntry[] = [];
   for (const entry of entries) {
     if (entry.descriptor === undefined) {
@@ -539,7 +597,13 @@ export async function verifyExtensionRegistryEntries(
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- entries share one publisher revision floor and must verify in document order so a replay inside the same document cannot slip through.
     const verified = await verifySignedRecipeDescriptor(
       entry.descriptor,
-      verificationOptionsFor(trust, trustState),
+      verificationOptionsFor(
+        {
+          ...trust,
+          ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
+        },
+        trustState,
+      ),
     );
     if (!verified.ok) return verified;
     trustState = verified.value.trustState;
@@ -551,6 +615,7 @@ export async function verifyExtensionRegistryEntries(
         publisherId: descriptor.publisherId,
         keyId: descriptor.keyId,
         revision: descriptor.revision,
+        keyTrust: verified.value.keyTrust,
       },
     });
   }
@@ -568,7 +633,12 @@ export async function verifyExtensionImportPreview(
   trust: ExtensionTrustDependencies = {},
 ): Promise<AppResult<ExtensionImportPreview>> {
   if (preview.kind !== 'registry') return ok(preview);
-  const verified = await verifyExtensionRegistryEntries(preview.entries, trust);
+  const verified = await verifyExtensionRegistryEntries(
+    preview.entries,
+    preview.publisherKeys !== undefined && trust.presentedKeys === undefined
+      ? { ...trust, presentedKeys: preview.publisherKeys }
+      : trust,
+  );
   if (!verified.ok) return verified;
   return ok({ ...preview, entries: verified.value.entries });
 }
@@ -583,7 +653,12 @@ export async function fetchExtensionRegistryDocumentFromUrl(
   if (!fetched.ok) return fetched;
   const parsed = parseExtensionRegistryDocument(fetched.value.json);
   if (!parsed.ok) return parsed;
-  const verified = await verifyExtensionRegistryEntries(parsed.value.entries, trust);
+  const verified = await verifyExtensionRegistryEntries(
+    parsed.value.entries,
+    parsed.value.publisherKeys !== undefined && trust.presentedKeys === undefined
+      ? { ...trust, presentedKeys: parsed.value.publisherKeys }
+      : trust,
+  );
   if (!verified.ok) return verified;
   return ok({ ...parsed.value, entries: verified.value.entries });
 }
@@ -601,7 +676,12 @@ export async function fetchExtensionImportDocumentFromUrl(
   if (preview.value.kind !== 'registry') {
     return ok({ document: fetched.value.json, preview: preview.value });
   }
-  const verified = await verifyExtensionRegistryEntries(preview.value.entries, trust);
+  const verified = await verifyExtensionRegistryEntries(
+    preview.value.entries,
+    preview.value.publisherKeys !== undefined && trust.presentedKeys === undefined
+      ? { ...trust, presentedKeys: preview.value.publisherKeys }
+      : trust,
+  );
   if (!verified.ok) return verified;
   return ok({
     document: fetched.value.json,

@@ -1,5 +1,5 @@
 import type { AppError, ExtensionInstallWarning, ProviderManifest } from '@app/shared';
-import type { SignedRecipeDescriptor } from './registry-signatures.js';
+import type { PublisherKeyTrustInfo, SignedRecipeDescriptor } from './registry-signatures.js';
 
 export type ExtensionInstallSource =
   | { readonly kind: 'manual'; readonly manifestUrl: string }
@@ -42,6 +42,8 @@ export interface ExtensionInstallPreview {
   readonly signaturePublisher?: string;
   readonly signatureKeyId?: string;
   readonly signatureRevision?: number;
+  /** Publisher key fingerprint and trust state, present for signed descriptors. */
+  readonly signatureKeyTrust?: PublisherKeyTrustInfo;
   readonly warnings: readonly ExtensionInstallWarning[];
 }
 
