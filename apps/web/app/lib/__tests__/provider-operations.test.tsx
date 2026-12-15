@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   createUserInitiatedFetch: vi.fn<() => typeof fetch>(),
   syncAllowlist: vi.fn<(...args: never[]) => Promise<void>>(),
   getBinding: vi.fn<(providerId: string) => unknown>(),
-  getRefusal: vi.fn<(providerId: string) => unknown>(() => null),
+  getRefusal: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null),
   userFetch: vi.fn<typeof fetch>(),
 }));
 
@@ -54,7 +54,7 @@ vi.mock('../provider-allowlist-sync.js', () => ({
 }));
 vi.mock('../provider-registry.js', () => ({
   getProviderBinding: mocks.getBinding,
-  getProviderRefusal: mocks.getRefusal,
+  currentProviderRefusal: mocks.getRefusal,
 }));
 
 import {
@@ -252,7 +252,7 @@ describe('useProviderHealth', () => {
       search: vi.fn<() => Promise<unknown>>(),
     }));
     mocks.getBinding.mockReturnValue({ createProvider });
-    mocks.getRefusal.mockReturnValue({ code: 'extensions.install.held' });
+    mocks.getRefusal.mockResolvedValue({ code: 'extensions.install.held' });
     const { wrapper } = setup();
     const { result } = renderHook(() => useProviderHealth(db, 'mangadex', options()), { wrapper });
     await act(async () => {
@@ -265,7 +265,7 @@ describe('useProviderHealth', () => {
     const call = mocks.runHealthCheck.mock.calls[0] as unknown as [string, Record<string, unknown>];
     expect(call[1]).not.toHaveProperty('networkProbe');
     expect(createProvider).not.toHaveBeenCalled();
-    mocks.getRefusal.mockReturnValue(null);
+    mocks.getRefusal.mockResolvedValue(null);
   });
 
   it('Given a searchable binding and network checks on, When running, Then the probe searches with saved settings', async () => {
