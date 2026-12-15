@@ -104,6 +104,11 @@ const transformDescriptorV2Schema = z.union([
       .min(0)
       .max(RECIPE_LIMITS.transformParts - 1),
   }),
+  z.strictObject({
+    name: z.literal('replace'),
+    pattern: z.string().min(1).max(RECIPE_LIMITS.transformPatternLength),
+    replacement: z.string().max(RECIPE_LIMITS.transformReplacementLength),
+  }),
 ]);
 
 const transformSchemaV2 = z.union([transformNameV2Schema, transformDescriptorV2Schema]);

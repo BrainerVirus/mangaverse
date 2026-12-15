@@ -44,14 +44,14 @@ function typedInvalidPath(recipe: unknown): string {
 }
 
 /**
- * S9 deferred grammar stage (proposal §A.5 T2). `firstWhere`/`sortBy`,
- * `path-segment`/`split`/`base64`/`base64-decode` transforms, the bounded
- * extended CSS subset (`:not`, `:nth-child`, `+`/`~`, `:contains`, `:has`)
- * and explicit browse latest/popular operations with declared sections have
- * landed. Multi-step request plans remain explicitly rejected typed (see the
- * README design notes).
+ * S9 mapping/grammar stage (proposal §A.5 T2). `firstWhere`/`sortBy`,
+ * `path-segment`/`split`/`replace`/`base64`/`base64-decode` transforms, the
+ * bounded extended CSS subset (`:not`, `:nth-child`, `+`/`~`, `:contains`,
+ * `:has`), explicit browse latest/popular operations with declared sections
+ * and multi-step request plans have all landed. The S9 deferred grammar list is
+ * empty; what remains here pins typed rejection of v1 and malformed spellings.
  */
-describe('S9 grammar v2: implemented constructs validate and remaining deferrals reject typed', () => {
+describe('S9 grammar v2: implemented constructs validate and malformed/v1 shapes reject typed', () => {
   it('accepts firstWhere and sortBy relationship predicates in v2 documents', () => {
     const firstWhere = baseRecipe();
     (searchOf(firstWhere)['map'] as JsonObject)['coverUrl'] = {
@@ -73,6 +73,7 @@ describe('S9 grammar v2: implemented constructs validate and remaining deferrals
     ['path-segment', 'path-segment'],
     ['path-segment-indexed', { name: 'path-segment', index: 1 }],
     ['split', { name: 'split', separator: '/', index: 1 }],
+    ['replace', { name: 'replace', pattern: 'old', replacement: 'new' }],
     ['base64', 'base64'],
     ['base64-decode', 'base64-decode'],
   ])('accepts the implemented %s transform in v2 documents', (_label, transform) => {
@@ -118,6 +119,14 @@ describe('S9 grammar v2: implemented constructs validate and remaining deferrals
       transform: 'base64-decode',
     };
     expect(typedInvalidPath(v1Transform)).toContain('operations.search.map.title');
+
+    const v1Replace = baseRecipe();
+    v1Replace['schemaVersion'] = 1;
+    (searchOf(v1Replace)['map'] as JsonObject)['title'] = {
+      path: 'title',
+      transform: { name: 'replace', pattern: 'old', replacement: 'new' },
+    };
+    expect(typedInvalidPath(v1Replace)).toContain('operations.search.map.title');
 
     const v1Selector = baseRecipe();
     v1Selector['schemaVersion'] = 1;

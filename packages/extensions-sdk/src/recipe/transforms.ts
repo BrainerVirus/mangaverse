@@ -11,8 +11,8 @@ import type { RecipeTransformV2 } from './schema.js';
  * expressions, no eval, no recipe-supplied code.
  *
  * The v1 transforms keep their frozen behavior. The v2 additions (`path-segment`,
- * `split`, `base64`, `base64-decode`) are pure, bounded in input/output size and
- * never touch the network or the filesystem.
+ * `split`, `replace`, `base64`, `base64-decode`) are pure, bounded in input/output
+ * size and never touch the network or the filesystem.
  */
 
 export interface TransformContext {
@@ -416,6 +416,62 @@ function base64Decode(raw: string): string | undefined {
   return decodeUtf8Strict(bytes);
 }
 
+function replaceLiteral(
+  text: string,
+  pattern: string,
+  replacement: string,
+): { readonly text: string } | { readonly size: number } {
+  // Replace every non-overlapping occurrence left to right in one pass. The
+  // replacement is appended literally (no `$` expansion) and never rescanned.
+  let size = 0;
+  let index = 0;
+  for (;;) {
+    const found = text.indexOf(pattern, index);
+    if (found < 0) {
+      size += text.length - index;
+      break;
+    }
+    size += found - index + replacement.length;
+    index = found + pattern.length;
+  }
+  if (size > RECIPE_LIMITS.transformOutputLength) return { size };
+  let out = '';
+  index = 0;
+  for (;;) {
+    const found = text.indexOf(pattern, index);
+    if (found < 0) {
+      out += text.slice(index);
+      break;
+    }
+    out += text.slice(index, found);
+    out += replacement;
+    index = found + pattern.length;
+  }
+  return { text: out };
+}
+
+function replaceResult(value: unknown, pattern: string, replacement: string): AppResult<unknown> {
+  if (typeof value !== 'string') return ok(undefined);
+  if (value.length > RECIPE_LIMITS.transformInputLength) {
+    return transformLimitError(
+      'replace',
+      'input',
+      RECIPE_LIMITS.transformInputLength,
+      value.length,
+    );
+  }
+  const replaced = replaceLiteral(value, pattern, replacement);
+  if ('size' in replaced) {
+    return transformLimitError(
+      'replace',
+      'output',
+      RECIPE_LIMITS.transformOutputLength,
+      replaced.size,
+    );
+  }
+  return ok(replaced.text);
+}
+
 function applyDescriptorTransform(
   transform: Extract<RecipeTransformV2, { readonly name: string }>,
   value: unknown,
@@ -429,6 +485,10 @@ function applyDescriptorTransform(
     return boundedStringResult('split', value, (text) =>
       indexedSplit(text, transform.separator, transform.index),
     );
+  }
+  if (transform.name === 'replace') {
+    if (transform.pattern.length === 0) return ok(undefined);
+    return replaceResult(value, transform.pattern, transform.replacement);
   }
   return ok(undefined);
 }
