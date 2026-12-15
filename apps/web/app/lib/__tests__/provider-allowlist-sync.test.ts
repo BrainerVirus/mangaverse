@@ -38,6 +38,7 @@ const {
     checkInstalledRecipe: undefined as undefined | ((...a: unknown[]) => unknown),
     buildRecipeTransportPolicy: undefined as undefined | ((...a: unknown[]) => unknown),
     validateRecipeDocument: undefined as undefined | ((...a: unknown[]) => unknown),
+    loadInstallLifecycles: undefined as undefined | ((...a: unknown[]) => unknown),
   },
 }));
 
@@ -68,6 +69,8 @@ vi.mock('@app/extensions/core', async (importOriginal) => {
       policyMock.checkInstalledRecipe?.(...a) ?? ok(undefined),
     buildRecipeTransportPolicy: (...a: unknown[]) =>
       policyMock.buildRecipeTransportPolicy?.(...a) ?? { built: true },
+    loadInstallLifecycles: (...a: unknown[]) =>
+      policyMock.loadInstallLifecycles?.(...a) ?? Promise.resolve(ok(new Map())),
   };
 });
 

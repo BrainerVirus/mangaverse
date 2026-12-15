@@ -31,6 +31,7 @@ import { createProviderFetch } from './provider-fetch.js';
 import { createModuleRecipeWorker } from './recipe-worker/module-worker.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import type {
+  AppError,
   Chapter,
   ChapterId,
   ChapterPage,
@@ -185,6 +186,54 @@ interface RecipeBindingState {
 }
 const recipeBindingStates = new Map<string, RecipeBindingState>();
 let registrationGeneration = 0;
+
+/**
+ * Typed refusals for installed rows that may not start new provider calls: a
+ * held unverified row or a revoked digest/key (S15 cutover). Rebuilt with the
+ * bindings; stored chapters never consult it, so they stay readable.
+ */
+let providerRefusals: ReadonlyMap<string, AppError> = new Map();
+
+/** The typed refusal for new calls through this provider, or null. */
+export function getProviderRefusal(providerId: string): AppError | null {
+  return providerRefusals.get(providerId) ?? null;
+}
+
+async function loadProviderRefusals(
+  db: AppDrizzleDb,
+  installed: readonly ExtensionInstallMetadata[],
+): Promise<ReadonlyMap<string, AppError>> {
+  const { loadInstallLifecycles } = await import('@app/extensions/core');
+  const result = await loadInstallLifecycles({ db }, installed);
+  const refusals = new Map<string, AppError>();
+  if (!result.ok) {
+    // Fail closed for installed recipes: without the trust state a revocation
+    // cannot be ruled out. The bundled provider is not a recipe and keeps working.
+    for (const entry of installed) {
+      if (entry.manifest.recipe !== undefined) refusals.set(String(entry.id), result.error);
+    }
+    return refusals;
+  }
+  for (const lifecycle of result.value.values()) {
+    if (lifecycle.refusal !== null) refusals.set(lifecycle.providerId, lifecycle.refusal);
+  }
+  return refusals;
+}
+
+/**
+ * Job-start check against the current device state (not the last binding
+ * snapshot): a revocation or hold recorded since the last sync still refuses.
+ */
+export async function currentProviderRefusal(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<AppError | null> {
+  const installed = await listInstalledExtensions(db);
+  const entry = installed.find((item) => String(item.id) === providerId);
+  if (entry === undefined) return null;
+  const refusals = await loadProviderRefusals(db, [entry]);
+  return refusals.get(providerId) ?? null;
+}
 let bindingRevision = 0;
 let recipeRuntimeHost: RecipeRuntimeHost | null = null;
 
@@ -229,6 +278,9 @@ export async function registerInstalledRecipeProviders(
   const generation = ++registrationGeneration;
   recipeBindings.clear();
   recipeBindingStates.clear();
+  const refusals = await loadProviderRefusals(db, installed);
+  if (generation !== registrationGeneration) return;
+  providerRefusals = refusals;
   if (
     !hasDesktopBridge() ||
     !installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)
@@ -241,6 +293,8 @@ export async function registerInstalledRecipeProviders(
   const reviews = Promise.all(
     installed.map(async (entry) => {
       if (!entry.enabled || entry.manifest.recipe === undefined) return null;
+      // A held or revoked recipe owns nothing, like a disabled one.
+      if (refusals.has(String(entry.id))) return null;
       const result = await checkInstalledRecipe(entry);
       return result.ok ? { entry, recipe: result.value } : null;
     }),
@@ -350,6 +404,9 @@ export function resolveInstalledProviderFrom(
 ): ProviderContract | null {
   const entry = installed.find((item) => String(item.manifest.id) === providerId && item.enabled);
   if (entry === undefined) {
+    return null;
+  }
+  if (providerRefusals.has(providerId)) {
     return null;
   }
 

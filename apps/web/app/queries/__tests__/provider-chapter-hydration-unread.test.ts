@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/provider-registry.js', () => ({
+  currentProviderRefusal: async () => null,
   getProviderBinding: mocks.getProviderBinding,
   getBindingForChapterId: () => null,
   listProviderBindings: () => [],

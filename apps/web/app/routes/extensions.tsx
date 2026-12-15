@@ -15,6 +15,8 @@ const extensionsSearchSchema = z.object({
     .transform(() => true)
     .catch(false),
   provider: z.string().optional(),
+  /** S15 reinstall target: the recipe review must replace this same provider. */
+  reinstall: z.string().min(1).max(256).optional().catch(undefined),
 });
 
 type ExtensionsSearch = {
@@ -22,6 +24,7 @@ type ExtensionsSearch = {
   recipe?: boolean;
   key?: boolean;
   provider?: string | undefined;
+  reinstall?: string | undefined;
 };
 
 export const Route = createFileRoute('/extensions')({

@@ -49,6 +49,7 @@ import { providerCallError } from '../lib/provider-failure.js';
 import { markProviderReachable } from '../lib/provider-reachability.js';
 import {
   canRunRecipeOnThisRuntime,
+  currentProviderRefusal,
   getBindingForChapterId,
   getProviderBinding,
   listProviderBindings,
@@ -68,6 +69,10 @@ async function providerContext(
   explicitContent = false,
   searchLanguage?: string,
 ): Promise<{ ctx: ProviderContext; provider: ProviderContract } | null> {
+  // Job-start check (S15): a held or revoked provider refuses new calls typed
+  // instead of failing silently; stored chapters never reach this seam.
+  const refusal = await currentProviderRefusal(db, providerId);
+  if (refusal !== null) throw refusal;
   const provider = await resolveInstalledProvider(db, providerId);
   if (provider === null) {
     return null;

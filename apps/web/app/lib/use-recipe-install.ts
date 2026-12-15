@@ -1,5 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import {
+  checkReinstallReview,
   confirmRecipeInstall,
   extensionsQueryKeys,
   prepareRecipeInstall,
@@ -45,6 +46,8 @@ export function useRecipeInstall(
   db: AppDrizzleDb | null,
   queryClient: QueryClient,
   close: () => void,
+  /** S15 reinstall target: the confirmed review must be a verified recipe for this id. */
+  reinstallProviderId?: string,
 ): RecipeInstallController {
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- ruling: web-mutation-no-cache-write: preparing a recipe only validates and checksums a local document and writes it to the mutation result, which renders the review; the confirm mutation below invalidates the extensions query once it persists.
   const prepare = useMutation({
@@ -89,6 +92,10 @@ export function useRecipeInstall(
     mutationFn: async (review: RecipeInstallReview): Promise<void> => {
       if (db === null) {
         throw new Error('Database is not ready.');
+      }
+      if (reinstallProviderId !== undefined) {
+        const target = checkReinstallReview(review, reinstallProviderId);
+        if (!target.ok) throw target.error;
       }
       const result = await confirmRecipeInstall(review, { db });
       if (!result.ok) throw result.error;

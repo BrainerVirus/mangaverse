@@ -422,6 +422,7 @@ function ExtensionsDialogs({
   registry,
   publisherKey,
   recipeOpen,
+  reinstallName,
   keyOpen,
   installContentNoMatchNotice,
   recipeContentNoMatchNotice,
@@ -435,6 +436,7 @@ function ExtensionsDialogs({
   registry: ReturnType<typeof useRegistryImport>;
   publisherKey: ReturnType<typeof useManualPublisherKey>;
   recipeOpen: boolean;
+  reinstallName: string | undefined;
   keyOpen: boolean;
   installContentNoMatchNotice: ReactNode;
   recipeContentNoMatchNotice: ReactNode;
@@ -464,6 +466,7 @@ function ExtensionsDialogs({
         trustedKey={recipe.trustedKey}
         onConfirm={recipe.confirm}
         onCancel={onCancelRecipe}
+        reinstall={reinstallName === undefined ? null : { providerName: reinstallName }}
       />
 
       <RegistryImportDialog
@@ -694,7 +697,17 @@ function ExtensionsRoute() {
     },
   });
 
-  const recipe = useRecipeInstall(db, queryClient, () => void navigate({ search: {} }));
+  const recipe = useRecipeInstall(
+    db,
+    queryClient,
+    () => void navigate({ search: {} }),
+    search.reinstall,
+  );
+  const reinstallName =
+    search.reinstall === undefined
+      ? undefined
+      : (data?.providers.find((provider) => provider.id === search.reinstall)?.name ??
+        search.reinstall);
   const recipeOpen = search.recipe === true;
   const publisherKey = useManualPublisherKey(db, queryClient);
   const keyOpen = search.key === true;
@@ -819,6 +832,7 @@ function ExtensionsRoute() {
         registry={registry}
         publisherKey={publisherKey}
         recipeOpen={recipeOpen}
+        reinstallName={reinstallName}
         keyOpen={keyOpen}
         installContentNoMatchNotice={installContentNoMatchNotice}
         recipeContentNoMatchNotice={recipeContentNoMatchNotice}
