@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PROVIDER_OPERATION_NAMES } from '@app/extensions-sdk/contract-types';
 import { ok, err, createAppError } from '@app/shared';
 
 const { request, fetchBytes } = vi.hoisted(() => ({
@@ -46,7 +47,57 @@ describe('createProviderFetch', () => {
     expect(await response.text()).toBe('{"data":[]}');
   });
 
-  it('forwards a typed operation from the request init to the platform transport', async () => {
+  it.each(PROVIDER_OPERATION_NAMES)(
+    'forwards the typed operation %s from the request init to the platform transport',
+    async (operation) => {
+      request.mockClear();
+      request.mockResolvedValue(
+        ok({
+          status: 200,
+          headers: {},
+          bodyText: '{}',
+          finalUrl: 'https://api.mangadex.org/manga',
+        }),
+      );
+      const providerFetch = createProviderFetch('mangadex');
+
+      await providerFetch('https://api.mangadex.org/manga?limit=1', {
+        method: 'GET',
+        operation,
+      } as RequestInit & { operation: string });
+
+      expect(request).toHaveBeenCalledWith({
+        providerId: 'mangadex',
+        url: 'https://api.mangadex.org/manga?limit=1',
+        method: 'GET',
+        operation,
+      });
+    },
+  );
+
+  it.each(['unknown-op', 'SEARCH', '', null, 1])(
+    'refuses an invalid operation value %p with a typed failure before any network request',
+    async (operation) => {
+      request.mockClear();
+      const providerFetch = createProviderFetch('mangadex');
+
+      await expect(
+        providerFetch('https://api.mangadex.org/manga?limit=1', {
+          method: 'GET',
+          operation,
+        } as RequestInit & { operation: unknown }),
+      ).rejects.toMatchObject({
+        code: 'platform.invalid-request',
+        message: 'The provider request named an unsupported operation.',
+        retryable: false,
+        details: { field: 'operation' },
+      });
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps an absent operation on the legacy untyped path', async () => {
+    request.mockClear();
     request.mockResolvedValue(
       ok({
         status: 200,
@@ -57,34 +108,7 @@ describe('createProviderFetch', () => {
     );
     const providerFetch = createProviderFetch('mangadex');
 
-    await providerFetch('https://api.mangadex.org/manga?limit=1', {
-      method: 'GET',
-      operation: 'search',
-    } as RequestInit & { operation: string });
-
-    expect(request).toHaveBeenCalledWith({
-      providerId: 'mangadex',
-      url: 'https://api.mangadex.org/manga?limit=1',
-      method: 'GET',
-      operation: 'search',
-    });
-  });
-
-  it('greys out an unknown operation key instead of forwarding it', async () => {
-    request.mockResolvedValue(
-      ok({
-        status: 200,
-        headers: {},
-        bodyText: '{}',
-        finalUrl: 'https://api.mangadex.org/manga',
-      }),
-    );
-    const providerFetch = createProviderFetch('mangadex');
-
-    await providerFetch('https://api.mangadex.org/manga?limit=1', {
-      method: 'GET',
-      operation: 'unknown-op',
-    } as RequestInit & { operation: string });
+    await providerFetch('https://api.mangadex.org/manga?limit=1', { method: 'GET' });
 
     expect(request).toHaveBeenCalledWith({
       providerId: 'mangadex',

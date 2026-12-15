@@ -1,3 +1,4 @@
+export { PROVIDER_OPERATION_NAMES } from './contract-types.js';
 export type {
   ProviderAuthState,
   ProviderChapter,

@@ -237,7 +237,12 @@ test("every migrated v2 MangaDex operation validates inside its compiled gateway
     assert.ok(plan, operation);
     assert.equal(validatePlanIntent(document, plan, intent(url)).ok, true, `${operation}: ${url}`);
   }
-  assert.deepEqual(recipe.capabilities.slice().sort(), Object.keys(recipe.operations).sort());
+  assert.deepEqual(
+    recipe.capabilities.slice().sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),
+    Object.keys(recipe.operations).sort((left, right) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    ),
+  );
 });
 
 test("v2 language modes enforce one/repeated counts and full-feed is chapters-only", () => {

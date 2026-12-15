@@ -70,7 +70,13 @@ describe('MangaDex recipe v1 to v2 migration', () => {
     if (!validated.ok) throw new Error(validated.error.message);
     const recipe = validated.value;
     if (recipe.schemaVersion !== 2) throw new Error('expected a migrated v2 recipe');
-    expect([...recipe.capabilities].sort()).toEqual(Object.keys(recipe.operations).sort());
+    expect(
+      [...recipe.capabilities].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),
+    ).toEqual(
+      Object.keys(recipe.operations).sort((left, right) =>
+        left < right ? -1 : left > right ? 1 : 0,
+      ),
+    );
 
     for (const operation of recipe.capabilities) {
       const stub = createStubRequest(mangadexHandler);

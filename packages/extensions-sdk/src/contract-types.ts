@@ -9,7 +9,8 @@ import type {
 } from '@app/shared';
 
 /** The reviewed operation a provider request belongs to (proposal §4 Gateway v2). */
-export type ProviderOperationName = 'search' | 'detail' | 'chapters' | 'pages';
+export const PROVIDER_OPERATION_NAMES = ['search', 'detail', 'chapters', 'pages'] as const;
+export type ProviderOperationName = (typeof PROVIDER_OPERATION_NAMES)[number];
 
 export type ProviderMethodName =
   | 'search'
