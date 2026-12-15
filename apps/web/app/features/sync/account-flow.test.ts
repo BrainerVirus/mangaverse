@@ -312,6 +312,187 @@ describe('second account on the same device', () => {
   });
 });
 
+describe('account bookkeeping isolation', () => {
+  function seedAccountAState(harness: Awaited<ReturnType<typeof seedLibrary>>) {
+    harness.raw.run(
+      `INSERT INTO app_settings (key, value_json, updated_at)
+       VALUES ('extensions.catalog.trust-state', '{"revisions":{"p/d":1}}', '')`,
+    );
+    harness.raw.run(
+      `INSERT INTO sync_outbox
+         (id, account_id, collection, record_key, field, hlc, device_id, op, payload_json, created_at)
+       VALUES ('a-outbox', ?, 'categories', 'cat-a', '', '0000017000000000-000000', 'dev-a',
+         'upsert', '{"id":"cat-a","name":"A"}', '2026-01-01T00:00:00.000Z')`,
+      [USER_A],
+    );
+    harness.raw.run(
+      `INSERT INTO sync_acked
+         (account_id, collection, record_key, field, hlc, device_id, server_seq, deleted, updated_at)
+       VALUES (?, 'categories', 'cat-acked', '', '0000017000000000-000000', 'dev-a', 7, 0, '')`,
+      [USER_A],
+    );
+    harness.raw.run(
+      `INSERT INTO sync_pending
+         (account_id, collection, record_key, hlc, device_id, deleted, payload_json, server_seq, created_at)
+       VALUES (?, 'library_entries', 'pending-a', '0000017000000000-000000', 'dev-a', 0,
+         '{"mangaId":"pending-a"}', 8, '2026-01-01T00:00:00.000Z')`,
+      [USER_A],
+    );
+    harness.raw.run(
+      `INSERT INTO sync_setting_state
+         (account_id, collection, record_key, field, hlc, device_id, updated_at)
+       VALUES (?, 'app_settings', 'global', 'explicitContent', '0000017000000000-000000', 'dev-a', '')`,
+      [USER_A],
+    );
+    harness.raw.run(
+      `INSERT INTO sync_state (key, value_json, updated_at)
+       VALUES (?, '{"cursor":42,"generation":0,"clock":null,"serverTimeMs":null,"serverOffsetMs":null,"lastSyncedAt":null}', '')
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
+      [`state:${USER_A}`],
+    );
+  }
+
+  function countRows(harness: Awaited<ReturnType<typeof seedLibrary>>, sql: string) {
+    return Number(harness.raw.exec(sql)[0]?.values[0]?.[0] ?? 0);
+  }
+
+  function pushRecordKeys(calls: readonly Call[]): string[] {
+    return calls
+      .filter((call) => call.url.includes('/rpc/push'))
+      .flatMap((call) => {
+        const body = call.body as {
+          readonly p_records?: readonly { readonly record_key?: unknown }[];
+        };
+        return (body.p_records ?? []).map((item) => String(item.record_key));
+      });
+  }
+
+  it('never sends the previous account bookkeeping under the new account', async () => {
+    const { harness, result } = await readySignIn();
+    if (result.kind !== 'ready') return;
+    const first = fakeSupabase();
+    await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl: first.fetchImpl },
+      result.pending,
+      'keep',
+      NOW,
+    );
+    seedAccountAState(harness);
+    signOut(harness.db);
+
+    const second = fakeSupabase();
+    const started = await startSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl: second.fetchImpl },
+      { email: 'b@test', code: 'invite-code' },
+    );
+    expect(started.kind).toBe('ready');
+    if (started.kind !== 'ready') return;
+    expect(started.pending.mode).toBe('second-account');
+    await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl: second.fetchImpl },
+      started.pending,
+      'keep',
+      NOW,
+    );
+
+    // The new account gets its own session; A's rows stay untouched for a later resume.
+    expect(currentSyncSession(harness.db)?.accountId).toBe(USER_B);
+    expect(
+      countRows(harness, `SELECT COUNT(*) FROM sync_outbox WHERE account_id = '${USER_A}'`),
+    ).toBe(1);
+    expect(
+      countRows(harness, `SELECT COUNT(*) FROM sync_acked WHERE account_id = '${USER_A}'`),
+    ).toBe(1);
+    expect(
+      countRows(harness, `SELECT COUNT(*) FROM sync_pending WHERE account_id = '${USER_A}'`),
+    ).toBe(1);
+    expect(
+      countRows(harness, `SELECT COUNT(*) FROM sync_setting_state WHERE account_id = '${USER_A}'`),
+    ).toBe(1);
+    expect(
+      countRows(
+        harness,
+        `SELECT COUNT(*) FROM sync_state WHERE key = 'state:${USER_A}'
+           AND json_extract(value_json, '$.cursor') = 42`,
+      ),
+    ).toBe(1);
+    expect(countPendingOutbox(harness.db, USER_B)).toBe(0);
+
+    // A local edit while B is signed in pushes only B's key, never A's held row.
+    enqueueRecordUpsert(harness.db, 'categories', 'cat-b', { id: 'cat-b', name: 'B' }, NOW + 1);
+    const synced = await runSyncNow(
+      harness.db,
+      { ...CONFIG, fetchImpl: second.fetchImpl },
+      NOW + 2,
+    );
+    expect(synced.kind).toBe('synced');
+    expect(pushRecordKeys(second.calls)).toEqual(['cat-b']);
+    expect(pushRecordKeys(second.calls)).not.toContain('cat-a');
+    expect(
+      countRows(harness, `SELECT COUNT(*) FROM sync_outbox WHERE account_id = '${USER_A}'`),
+    ).toBe(1);
+    // Device trust-state stays device-local across the account switch.
+    expect(
+      countRows(
+        harness,
+        "SELECT COUNT(*) FROM app_settings WHERE key = 'extensions.catalog.trust-state'",
+      ),
+    ).toBe(1);
+    expect(JSON.stringify(second.calls.map((call) => call.body))).not.toContain('trust-state');
+  });
+
+  it('remove-previous clears only the previous account and keeps device-local state', async () => {
+    const { harness, result } = await readySignIn();
+    if (result.kind !== 'ready') return;
+    const first = fakeSupabase();
+    await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl: first.fetchImpl },
+      result.pending,
+      'keep',
+      NOW,
+    );
+    seedAccountAState(harness);
+    signOut(harness.db);
+
+    const second = fakeSupabase();
+    const started = await startSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl: second.fetchImpl },
+      { email: 'b@test', code: 'invite-code' },
+    );
+    if (started.kind !== 'ready') return;
+    await completeSignIn(
+      harness.db,
+      { ...CONFIG, fetchImpl: second.fetchImpl },
+      started.pending,
+      'remove-previous',
+      NOW,
+    );
+
+    expect(currentSyncSession(harness.db)?.accountId).toBe(USER_B);
+    for (const table of ['sync_outbox', 'sync_acked', 'sync_pending', 'sync_setting_state']) {
+      expect(
+        countRows(harness, `SELECT COUNT(*) FROM ${table} WHERE account_id = '${USER_A}'`),
+      ).toBe(0);
+    }
+    expect(
+      countRows(harness, `SELECT COUNT(*) FROM sync_state WHERE key = 'state:${USER_A}'`),
+    ).toBe(0);
+    // Device library and device-local trust stay.
+    expect(summarizeLocalSyncData(harness.db).libraryEntries).toBe(1);
+    expect(
+      countRows(
+        harness,
+        "SELECT COUNT(*) FROM app_settings WHERE key = 'extensions.catalog.trust-state'",
+      ),
+    ).toBe(1);
+  });
+});
+
 describe('sign-out and local removal', () => {
   it('sign-out keeps the library and the held outbox', async () => {
     const { harness, result } = await readySignIn();

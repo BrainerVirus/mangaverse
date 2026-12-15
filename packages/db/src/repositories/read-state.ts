@@ -149,7 +149,11 @@ function enqueueChapterReadState(
   if (row === undefined) return;
   const payload = chapterReadStatePayload(
     row,
-    { providerChapterId: chapter.providerChapterId, providerId: mapping.providerId },
+    {
+      providerChapterId: chapter.providerChapterId,
+      releaseId: chapter.releaseId ?? null,
+      providerId: mapping.providerId,
+    },
     { providerId: mapping.providerId, providerMangaId: mapping.providerMangaId },
   );
   if (payload === undefined) return;

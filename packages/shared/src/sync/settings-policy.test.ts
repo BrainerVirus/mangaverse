@@ -67,4 +67,30 @@ describe('pulled setting field validation', () => {
       ok: false,
     });
   });
+
+  it('treats a null shareable field as the per-field tombstone and refuses malformed scalars', () => {
+    // A deleted/reset field arrives as null; apply resets it to the canonical default
+    // (or drops the provider field) rather than writing null into the blob.
+    expect(checkPulledAppSettingField('explicitContent', null)).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(checkPulledAppSettingField('contentLanguages', null)).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(checkPulledProviderSettingField('mangadex', 'contentSelection', null)).toEqual({
+      ok: true,
+      value: null,
+    });
+    // Even a null on a device-only key stays rejected: device keys never cross.
+    expect(checkPulledAppSettingField('imageCacheLimitBytes', null)).toEqual({ ok: false });
+    // A malformed shareable scalar must not poison the whole blob on the next read.
+    expect(checkPulledAppSettingField('explicitContent', 'yes')).toEqual({ ok: false });
+    expect(checkPulledAppSettingField('locale', 'not a locale')).toEqual({ ok: false });
+    expect(checkPulledAppSettingField('locale', 'pt-BR')).toEqual({
+      ok: true,
+      value: 'pt-BR',
+    });
+  });
 });

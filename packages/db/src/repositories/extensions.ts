@@ -4,6 +4,8 @@ import {
   createAppError,
   err,
   ok,
+  providerSettingSyncPolicy,
+  storedProviderContentSelection,
   validateProviderManifest,
   toExtensionInstallId,
   type ExtensionInstallMetadata,
@@ -12,6 +14,7 @@ import {
 import type { AppDrizzleDb } from '../adapter.js';
 import { extensionRegistries, installedExtensions, providerSettings } from '../schema.js';
 import { withTransaction } from '../transactions.js';
+import { enqueueProviderSettingField } from '../sync/local-state.js';
 
 function newId(): string {
   return crypto.randomUUID();
@@ -187,10 +190,37 @@ export async function upsertExtensionRegistry(
     });
 }
 
-/** Uninstall: the install row and its saved settings go together, or neither does. */
+/**
+ * Uninstall: the install row and its saved settings go together, or neither does.
+ * Shareable provider fields (only the host-owned content selection) get a per-field
+ * tombstone in the same transaction, so the removal propagates to other devices
+ * instead of leaving a stale override that would resurrect if the source is
+ * installed again. Local downloads, library data and other devices' own installed
+ * rows are untouched: a synced setting tombstone never installs or removes a source.
+ */
 export async function deleteInstalledExtension(db: AppDrizzleDb, id: string): Promise<void> {
   withTransaction(db, (tx) => {
+    const existing = tx
+      .select()
+      .from(providerSettings)
+      .where(eq(providerSettings.providerId, id))
+      .get();
     tx.delete(installedExtensions).where(eq(installedExtensions.id, id)).run();
     tx.delete(providerSettings).where(eq(providerSettings.providerId, id)).run();
+    if (existing === undefined) return;
+    const sharedKeys = new Set<string>();
+    const settings = existing.settingsJson;
+    if (settings !== null && typeof settings === 'object' && !Array.isArray(settings)) {
+      for (const [key, value] of Object.entries(settings)) {
+        if (value === null) continue;
+        if (providerSettingSyncPolicy(id, key) === 'share') sharedKeys.add(key);
+      }
+      if (storedProviderContentSelection(settings) !== undefined) {
+        sharedKeys.add('contentSelection');
+      }
+    }
+    for (const key of sharedKeys) {
+      enqueueProviderSettingField(tx, id, key, null);
+    }
   });
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_DEFINITION_SCHEMA_VERSION, type ThemeDefinition } from '@app/shared';
+import {
+  chapterReadStateKey,
+  THEME_DEFINITION_SCHEMA_VERSION,
+  type ThemeDefinition,
+} from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
   appSettings,
@@ -10,7 +14,9 @@ import {
   libraryEntries,
   mangaIdentities,
   mangaProviderMappings,
+  providerSettings,
   readerPreferences,
+  syncState,
   themePreferences,
   themes,
 } from '../schema.js';
@@ -125,6 +131,7 @@ describe('summarizeLocalSyncData', () => {
       themePreferences: 1,
       themes: 1,
       appSettings: 1,
+      providerSettings: 0,
     });
     expect(totalLocalCounts(counts)).toBe(10);
   });
@@ -197,5 +204,188 @@ describe('enqueueLocalSnapshot', () => {
       .all()
       .filter((row) => row.collection === 'app_settings');
     expect(settingRows.map((row) => row.field)).toEqual(['explicitContent']);
+  });
+
+  it('adapts a pre-S8 app blob to atomic contentLanguages on the first upload', async () => {
+    const { db } = await seededHarness();
+    const session = { accountId: ACCOUNT, deviceId: DEVICE, expectedGeneration: 0 };
+    setSyncSession(db, session);
+    db.insert(appSettings)
+      .values({
+        key: 'global',
+        valueJson: {
+          explicitContent: false,
+          preferredLanguages: ['ja', 'en'],
+          locale: 'pt-BR',
+          imageCacheLimitBytes: 1000,
+          lowMemoryMode: true,
+        },
+      })
+      .run();
+
+    enqueueLocalSnapshot(db, session);
+
+    const fields = new Map(
+      db
+        .select()
+        .from(syncOutbox)
+        .all()
+        .filter((row) => row.collection === 'app_settings')
+        .map((row) => [row.field, row.payloadJson as { value: unknown }]),
+    );
+    expect(fields.get('contentLanguages')?.value).toEqual({ kind: 'only', tags: ['ja', 'en'] });
+    expect(fields.has('preferredLanguages')).toBe(false);
+    expect(fields.has('imageCacheLimitBytes')).toBe(false);
+  });
+
+  it('seeds chapter read state with releaseId when resolved and raw-only for legacy rows', async () => {
+    const { db } = await seededHarness();
+    const session = { accountId: ACCOUNT, deviceId: DEVICE, expectedGeneration: 0 };
+    setSyncSession(db, session);
+    db.insert(chapters)
+      .values({
+        id: 'chapter-resolved',
+        mangaId: MANGA,
+        providerMappingId: MAPPING,
+        providerId: 'mangadex',
+        providerChapterId: 'raw-snap',
+        releaseId: 'rel-snap',
+        title: 'Resolved chapter',
+        chapterIndex: 2,
+      })
+      .run();
+    db.insert(chapterReadState)
+      .values({
+        chapterId: 'chapter-resolved',
+        mangaId: MANGA,
+        providerMappingId: MAPPING,
+        readPercent: 65,
+        lastPageIndex: 6,
+        completed: false,
+      })
+      .run();
+
+    const counts = enqueueLocalSnapshot(db, session, 1_000);
+    expect(counts.chapterReadStates).toBe(2);
+    const outbox = db
+      .select()
+      .from(syncOutbox)
+      .all()
+      .filter((row) => row.collection === 'chapter_read_state');
+    const byKey = new Map(
+      outbox.map((row) => [row.recordKey, row.payloadJson as Record<string, unknown>]),
+    );
+    expect(byKey.get(chapterReadStateKey('mangadex', 'remote-1', 'rel-snap'))).toMatchObject({
+      providerId: 'mangadex',
+      providerMangaId: 'remote-1',
+      releaseId: 'rel-snap',
+      providerChapterId: 'raw-snap',
+      readPercent: 65,
+    });
+    const rawOnly = byKey.get(chapterReadStateKey('mangadex', 'remote-1', 'ch-1'));
+    expect(rawOnly).toMatchObject({
+      providerId: 'mangadex',
+      providerMangaId: 'remote-1',
+      providerChapterId: 'ch-1',
+      readPercent: 40,
+    });
+    expect(rawOnly).not.toHaveProperty('releaseId');
+  });
+
+  it('seeds every provider contentSelection, including a legacy array-only record', async () => {
+    const { db } = await seededHarness();
+    const session = { accountId: ACCOUNT, deviceId: DEVICE, expectedGeneration: 0 };
+    setSyncSession(db, session);
+    db.insert(providerSettings)
+      .values([
+        {
+          providerId: 'mangadex',
+          label: 'MangaDex',
+          settingsJson: {
+            contentSelection: { kind: 'only', tags: ['ES', 'ja'] },
+            nsfwAllowed: true,
+            enabled: true,
+            token: 'canary-provider-secret',
+          },
+        },
+        {
+          providerId: 'legacy-source',
+          settingsJson: {
+            preferredLanguages: ['pt-br', 'en'],
+            enabled: false,
+          },
+        },
+        {
+          providerId: 'no-selection',
+          settingsJson: { enabled: true, regionLocale: 'es' },
+        },
+      ])
+      .run();
+
+    const counts = summarizeLocalSyncData(db);
+    expect(counts.providerSettings).toBe(2);
+    expect(totalLocalCounts(counts)).toBe(12);
+    enqueueLocalSnapshot(db, session, 1_000);
+
+    const rows = db
+      .select()
+      .from(syncOutbox)
+      .all()
+      .filter((row) => row.collection === 'provider_settings');
+    expect(rows).toHaveLength(2);
+    const byProvider = new Map(
+      rows.map((row) => [
+        row.recordKey,
+        { field: row.field, value: (row.payloadJson as { value: unknown }).value },
+      ]),
+    );
+    expect(byProvider.get('mangadex')).toEqual({
+      field: 'contentSelection',
+      value: { kind: 'only', tags: ['es', 'ja'] },
+    });
+    expect(byProvider.get('legacy-source')).toEqual({
+      field: 'contentSelection',
+      value: { kind: 'only', tags: ['pt-BR', 'en'] },
+    });
+    // Device-local provider fields and credentials never reach the outbox.
+    const serialized = JSON.stringify(db.select().from(syncOutbox).all());
+    expect(serialized).not.toContain('canary-provider-secret');
+    expect(serialized).not.toContain('nsfwAllowed');
+    expect(serialized).not.toContain('"enabled"');
+  });
+
+  it('keeps device-only trust state and canary credentials out of the snapshot', async () => {
+    const { db } = await seededHarness();
+    const session = { accountId: ACCOUNT, deviceId: DEVICE, expectedGeneration: 0 };
+    setSyncSession(db, session);
+    db.insert(appSettings)
+      .values([
+        {
+          key: 'global',
+          valueJson: {
+            explicitContent: true,
+            dnsCustomUrl: 'https://dns.example.test/canary-app-secret',
+            somePrivateKey: 'canary-unknown-key',
+            extensionsCatalogTrustState: 'canary-trust',
+          },
+        },
+        { key: 'extensions.catalog.trust-state', valueJson: { revisions: { 'p/d': 1 } } },
+      ])
+      .run();
+    db.insert(syncState)
+      .values({ key: 'auth', valueJson: { refreshToken: 'canary-refresh-token' }, updatedAt: '' })
+      .run();
+
+    enqueueLocalSnapshot(db, session);
+
+    const outbox = db.select().from(syncOutbox).all();
+    const serialized = JSON.stringify(outbox);
+    expect(serialized).not.toContain('canary');
+    expect(serialized).not.toContain('dnsCustomUrl');
+    expect(serialized).not.toContain('extensions.catalog.trust-state');
+    // Only the shareable field was seeded (the fixture also has a single-key row).
+    expect(
+      new Set(outbox.filter((row) => row.collection === 'app_settings').map((row) => row.field)),
+    ).toEqual(new Set(['explicitContent']));
   });
 });
