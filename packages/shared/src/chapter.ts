@@ -22,6 +22,12 @@ export interface ChapterPageImageMeta {
   readonly height?: number;
   readonly bytes?: number;
   readonly mimeType?: string;
+  /**
+   * Typed expiry of the volatile remote locator (ISO-8601 UTC), when the
+   * provider supplied one. Absent means no typed expiry signal: reading never
+   * infers expiry from a generic HTTP 403/404.
+   */
+  readonly locatorExpiresAt?: string;
 }
 
 export interface ChapterPage {

@@ -118,7 +118,7 @@ describe('data host', () => {
     const migrations = side.client.database
       .prepare('SELECT count(*) AS n FROM __drizzle_migrations')
       .get();
-    expect(migrations?.n).toBe(14);
+    expect(migrations?.n).toBe(15);
     side.close();
   });
 

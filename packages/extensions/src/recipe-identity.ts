@@ -188,7 +188,12 @@ export function createRecipeIdentityMapping(
       pages.map((page) => ({
         id: toRecipeAppPageId(providerId, releaseId, page.index),
         index: page.index,
-        image: { url: page.imageUrl },
+        image: {
+          url: page.imageUrl,
+          ...(page.locatorExpiresAt !== undefined
+            ? { locatorExpiresAt: page.locatorExpiresAt }
+            : {}),
+        },
       })),
   };
 }

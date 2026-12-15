@@ -154,6 +154,10 @@ export interface CreateMangaDexProviderOptions {
   readonly gate?: RequestGate;
   readonly timeoutMs?: number;
   readonly apiBaseUrl?: string;
+  /** Clock for at-home locator expiry; injectable for tests. */
+  readonly now?: () => number;
+  /** Conservative at-home locator TTL override, clamped by `toPages`. */
+  readonly locatorTtlMs?: number;
 }
 
 export function createMangaDexProvider(options: CreateMangaDexProviderOptions): ProviderContract {
@@ -317,7 +321,10 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
         await requestJson(ctx, url, 'pages'),
         '/at-home/server/{id}',
       );
-      return toPages(atHome, 'data-saver');
+      return toPages(atHome, 'data-saver', {
+        nowMs: (options.now ?? Date.now)(),
+        ...(options.locatorTtlMs !== undefined ? { locatorTtlMs: options.locatorTtlMs } : {}),
+      });
     },
   };
 

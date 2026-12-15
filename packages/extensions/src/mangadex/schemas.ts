@@ -55,6 +55,13 @@ export interface MdAtHome {
   readonly hash: string;
   readonly data: readonly string[];
   readonly dataSaver: readonly string[];
+  /**
+   * Optional provider expiry field (ISO-8601 string or epoch number). MangaDex's
+   * documented at-home response has no expiry field or header, so real
+   * responses fall back to the conservative TTL in `mapping.ts`; fixtures may
+   * supply this typed signal to exercise short expiry.
+   */
+  readonly expiresAt?: unknown;
 }
 
 export interface MdCollection {
@@ -237,6 +244,7 @@ const feedSchema = z
 const atHomeSchema = z
   .object({
     baseUrl: z.string().min(1),
+    expiresAt: z.unknown().optional(),
     chapter: z.object({
       hash: z.string().min(1),
       data: z.array(z.string().min(1)),
@@ -248,6 +256,7 @@ const atHomeSchema = z
     hash: raw.chapter.hash,
     data: raw.chapter.data,
     dataSaver: raw.chapter.dataSaver,
+    ...(raw.expiresAt !== undefined ? { expiresAt: raw.expiresAt } : {}),
   }));
 
 /** Names the first failing field; message wording is not part of the contract. */

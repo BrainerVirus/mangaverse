@@ -71,6 +71,10 @@ export const getAppSettings = route('getAppSettings', procedures.getAppSettings)
 export const getCacheEntryById = route('getCacheEntryById', procedures.getCacheEntryById);
 export const getCacheEntryByKey = route('getCacheEntryByKey', procedures.getCacheEntryByKey);
 export const getChapter = route('getChapter', procedures.getChapter);
+export const getChapterPageLocator = route(
+  'getChapterPageLocator',
+  procedures.getChapterPageLocator,
+);
 export const getChapterProviderMappingId = route(
   'getChapterProviderMappingId',
   procedures.getChapterProviderMappingId,
@@ -256,6 +260,10 @@ export const reorderLibraryCategories = route(
   'reorderLibraryCategories',
   procedures.reorderLibraryCategories,
 );
+export const replaceChapterPageLocators = route(
+  'replaceChapterPageLocators',
+  procedures.replaceChapterPageLocators,
+);
 export const requestSyncSignInCode = route(
   'requestSyncSignInCode',
   procedures.requestSyncSignInCode,
@@ -423,6 +431,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getCacheEntryById',
   'getCacheEntryByKey',
   'getChapter',
+  'getChapterPageLocator',
   'getChapterProviderMappingId',
   'getChapterReadState',
   'getChapterReadStateOrdering',
@@ -497,6 +506,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'removeSavedSearch',
   'renameSyncSession',
   'reorderLibraryCategories',
+  'replaceChapterPageLocators',
   'requestSyncSignInCode',
   'resetTitleReaderSettings',
   'restoreSyncAfterGenerationStop',

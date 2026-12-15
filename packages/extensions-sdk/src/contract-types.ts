@@ -137,8 +137,16 @@ export interface ProviderChapter {
 }
 
 export interface ProviderPage {
+  /** Stable page position within the release (0-based). */
   readonly index: number;
+  /** Volatile page locator URL; never the page identity or cache key. */
   readonly imageUrl: string;
+  /**
+   * Typed expiry of the volatile locator (ISO-8601 UTC), when the provider
+   * response carries one. Absent means no typed signal; generic HTTP 403/404
+   * never triggers a locator refresh.
+   */
+  readonly locatorExpiresAt?: string;
 }
 
 export type ProviderAuthState =

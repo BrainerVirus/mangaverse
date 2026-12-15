@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, like, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, like, ne, notInArray, or, type SQL } from 'drizzle-orm';
 import type { AppResult } from '@app/shared';
 import {
   createAppError,
@@ -6,6 +6,7 @@ import {
   normalizeChapterLanguage,
   normalizeContentLanguages,
   ok,
+  parseLocatorExpiresAt,
   toChapterId,
   toChapterPageId,
   toMangaId,
@@ -15,6 +16,7 @@ import {
   type Chapter,
   type ChapterPage,
   type ChapterId,
+  type ChapterPageId,
   type MangaId,
   type ProviderMappingId,
 } from '@app/shared';
@@ -261,6 +263,7 @@ export async function upsertChapterWithPages(
         chapterId: resolvedId,
         pageIndex: p.index,
         imageUrl: p.image.url,
+        locatorExpiresAt: p.image.locatorExpiresAt,
         width: p.image.width,
         height: p.image.height,
         bytes: p.image.bytes,
@@ -391,6 +394,11 @@ export async function getChapter(
     index: p.pageIndex,
     image: {
       url: p.imageUrl,
+      ...(p.locatorExpiresAt !== null &&
+      p.locatorExpiresAt !== undefined &&
+      p.locatorExpiresAt !== ''
+        ? { locatorExpiresAt: p.locatorExpiresAt }
+        : {}),
       ...(p.width !== null && p.width !== undefined ? { width: p.width } : {}),
       ...(p.height !== null && p.height !== undefined ? { height: p.height } : {}),
       ...(p.bytes !== null && p.bytes !== undefined ? { bytes: p.bytes } : {}),
@@ -464,6 +472,174 @@ export async function getChapterProviderMappingId(
     .where(eq(chapters.id, chapterId))
     .get();
   return row === undefined ? undefined : toProviderMappingId(row.providerMappingId);
+}
+
+export interface ChapterPageLocator {
+  readonly pageId: ChapterPageId;
+  readonly pageIndex: number;
+  readonly url: string;
+  readonly locatorExpiresAt?: string;
+}
+
+/** Reads one page's persisted volatile locator and its optional typed expiry. */
+export async function getChapterPageLocator(
+  db: AppDrizzleDb,
+  chapterId: ChapterId,
+  pageIndex: number,
+): Promise<ChapterPageLocator | undefined> {
+  if (!Number.isInteger(pageIndex) || pageIndex < 0) return undefined;
+  const row = db
+    .select({
+      id: chapterPages.id,
+      pageIndex: chapterPages.pageIndex,
+      imageUrl: chapterPages.imageUrl,
+      locatorExpiresAt: chapterPages.locatorExpiresAt,
+    })
+    .from(chapterPages)
+    .where(and(eq(chapterPages.chapterId, chapterId), eq(chapterPages.pageIndex, pageIndex)))
+    .get();
+  if (row === undefined) return undefined;
+  return {
+    pageId: toChapterPageId(row.id),
+    pageIndex: row.pageIndex,
+    url: row.imageUrl,
+    ...(row.locatorExpiresAt !== null &&
+    row.locatorExpiresAt !== undefined &&
+    row.locatorExpiresAt !== ''
+      ? { locatorExpiresAt: row.locatorExpiresAt }
+      : {}),
+  };
+}
+
+export interface ChapterPageLocatorReplacement {
+  readonly pageIndex: number;
+  /** Deterministic page id (release identity + index) used only when inserting a new row. */
+  readonly pageId: ChapterPageId;
+  readonly url: string;
+  readonly locatorExpiresAt?: string;
+}
+
+/**
+ * Replaces a chapter's volatile page locators keyed by stable page identity
+ * (`(chapter_id, page_index)`; the chapter carries the S8 stable release id).
+ * Existing rows keep their deterministic id and recorded dimensions/metadata;
+ * stale page rows not in the refreshed page list are removed so no orphan
+ * locator remains. Runs in one transaction.
+ */
+export async function replaceChapterPageLocators(
+  db: AppDrizzleDb,
+  chapterId: ChapterId,
+  pages: readonly ChapterPageLocatorReplacement[],
+): Promise<AppResult<number>> {
+  const chapter = db
+    .select({ id: chapters.id })
+    .from(chapters)
+    .where(eq(chapters.id, chapterId))
+    .get();
+  if (chapter === undefined) {
+    return err(
+      createAppError({
+        code: 'db.chapters.missing',
+        message: 'Chapter not found.',
+      }),
+    );
+  }
+
+  const seen = new Set<number>();
+  const normalized: ChapterPageLocatorReplacement[] = [];
+  for (const page of pages) {
+    if (!Number.isInteger(page.pageIndex) || page.pageIndex < 0) {
+      return err(
+        createAppError({
+          code: 'db.chapters.invalid_page_locator',
+          message: 'Page locator indexes must be non-negative integers.',
+        }),
+      );
+    }
+    if (seen.has(page.pageIndex)) {
+      return err(
+        createAppError({
+          code: 'db.chapters.duplicate_page_locator',
+          message: 'A page locator list must not repeat a page index.',
+          details: { pageIndex: page.pageIndex },
+        }),
+      );
+    }
+    if (page.url.trim().length === 0 || String(page.pageId).trim().length === 0) {
+      return err(
+        createAppError({
+          code: 'db.chapters.invalid_page_locator',
+          message: 'Page locators need a page id and URL.',
+          details: { pageIndex: page.pageIndex },
+        }),
+      );
+    }
+    let locatorExpiresAt: string | undefined;
+    if (page.locatorExpiresAt !== undefined) {
+      locatorExpiresAt = parseLocatorExpiresAt(page.locatorExpiresAt);
+      if (locatorExpiresAt === undefined) {
+        return err(
+          createAppError({
+            code: 'db.chapters.invalid_page_locator',
+            message: 'A page locator expiry must be an ISO-8601 timestamp.',
+            details: { pageIndex: page.pageIndex },
+          }),
+        );
+      }
+    }
+    seen.add(page.pageIndex);
+    normalized.push({
+      pageIndex: page.pageIndex,
+      pageId: page.pageId,
+      url: page.url,
+      ...(locatorExpiresAt !== undefined ? { locatorExpiresAt } : {}),
+    });
+  }
+
+  const changed = withTransaction(db, (tx) => {
+    const existing = tx
+      .select({ id: chapterPages.id, pageIndex: chapterPages.pageIndex })
+      .from(chapterPages)
+      .where(eq(chapterPages.chapterId, chapterId))
+      .all();
+    const byIndex = new Map(existing.map((row) => [row.pageIndex, row]));
+    for (const page of normalized) {
+      const current = byIndex.get(page.pageIndex);
+      if (current !== undefined) {
+        tx.update(chapterPages)
+          .set({
+            imageUrl: page.url,
+            locatorExpiresAt: page.locatorExpiresAt ?? null,
+          })
+          .where(eq(chapterPages.id, current.id))
+          .run();
+      } else {
+        tx.insert(chapterPages)
+          .values({
+            id: String(page.pageId),
+            chapterId,
+            pageIndex: page.pageIndex,
+            imageUrl: page.url,
+            locatorExpiresAt: page.locatorExpiresAt ?? null,
+          })
+          .run();
+      }
+    }
+    const keep = [...seen];
+    const stale = existing.filter((row) => !seen.has(row.pageIndex));
+    if (stale.length > 0) {
+      tx.delete(chapterPages)
+        .where(
+          keep.length > 0
+            ? and(eq(chapterPages.chapterId, chapterId), notInArray(chapterPages.pageIndex, keep))
+            : eq(chapterPages.chapterId, chapterId),
+        )
+        .run();
+    }
+    return normalized.length;
+  });
+
+  return ok(changed);
 }
 
 /** A chapter's list fields, without pages: what a window holds while scrolling a chapter list. */

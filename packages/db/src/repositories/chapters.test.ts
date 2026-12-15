@@ -3,10 +3,12 @@ import { resolveContentSelection, toChapterId, toChapterPageId, toProviderId } f
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
   getChapter,
+  getChapterPageLocator,
   getChapterProviderMappingId,
   getChapterRows,
   listChapterHeadersForMapping,
   listChapterWindow,
+  replaceChapterPageLocators,
   updateChapterPageDimensions,
   upsertChapterMetadata,
   upsertChapterWithPages,
@@ -739,7 +741,12 @@ describe('chapter metadata and optional fields', () => {
       publishedAt: '2026-02-01T00:00:00.000Z',
     });
     expect(chapter?.pages[0]).toMatchObject({
-      image: { width: 800, height: 1200, bytes: 999, mimeType: 'image/webp' },
+      image: {
+        width: 800,
+        height: 1200,
+        bytes: 999,
+        mimeType: 'image/webp',
+      },
       loadFailed: true,
       retryCount: 2,
       lastErrorCode: 'E_TIMEOUT',
@@ -830,6 +837,114 @@ describe('chapter metadata and optional fields', () => {
         providerMappingId: 'other-mapping' as never,
       }),
     ).toEqual([]);
+    raw.close();
+  });
+});
+
+describe('chapter page locator persistence', () => {
+  it('persists typed expiry, reads it back and replaces locators by stable page identity', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Locator fixture',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-l',
+      providerMangaId: 'locator-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+    const chapterId = toChapterId('ch-locator');
+    const expired = '2026-12-15T12:00:00.000Z';
+    const fresh = '2026-12-15T12:10:00.000Z';
+    const upserted = await upsertChapterWithPages(db, {
+      chapterId,
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-l',
+      providerChapterId: 'release-1',
+      releaseId: 'release-1',
+      title: 'Chapter 1',
+      index: 1,
+      pages: [
+        {
+          id: toChapterPageId('locator-1-0'),
+          index: 0,
+          image: {
+            url: 'https://old.example/0.jpg',
+            locatorExpiresAt: expired,
+            width: 800,
+            height: 1200,
+          },
+        },
+        {
+          id: toChapterPageId('locator-1-1'),
+          index: 1,
+          image: { url: 'https://old.example/1.jpg', locatorExpiresAt: expired },
+        },
+      ],
+    });
+    expect(upserted.ok).toBe(true);
+    expect(await getChapterPageLocator(db, chapterId, 0)).toEqual({
+      pageId: toChapterPageId('locator-1-0'),
+      pageIndex: 0,
+      url: 'https://old.example/0.jpg',
+      locatorExpiresAt: expired,
+    });
+
+    const replaced = await replaceChapterPageLocators(db, chapterId, [
+      {
+        pageIndex: 0,
+        pageId: toChapterPageId('locator-1-0'),
+        url: 'https://new.example/0.jpg',
+        locatorExpiresAt: fresh,
+      },
+      {
+        pageIndex: 1,
+        pageId: toChapterPageId('locator-1-1'),
+        url: 'https://new.example/1.jpg',
+      },
+    ]);
+    expect(replaced).toEqual({ ok: true, value: 2 });
+
+    const chapter = await getChapter(db, chapterId);
+    expect(chapter?.pages.map((page) => page.id)).toEqual([
+      toChapterPageId('locator-1-0'),
+      toChapterPageId('locator-1-1'),
+    ]);
+    expect(chapter?.pages[0]?.image).toEqual({
+      url: 'https://new.example/0.jpg',
+      locatorExpiresAt: fresh,
+      width: 800,
+      height: 1200,
+    });
+    expect(chapter?.pages[1]?.image).toEqual({ url: 'https://new.example/1.jpg' });
+    const rows = raw.exec("SELECT COUNT(*) FROM chapter_pages WHERE chapter_id = 'ch-locator'");
+    expect(rows[0]?.values[0]?.[0]).toBe(2);
+
+    // A refreshed list without page 1 removes its orphan locator row.
+    const trimmed = await replaceChapterPageLocators(db, chapterId, [
+      { pageIndex: 0, pageId: toChapterPageId('locator-1-0'), url: 'https://newer.example/0.jpg' },
+    ]);
+    expect(trimmed).toEqual({ ok: true, value: 1 });
+    expect((await getChapter(db, chapterId))?.pages).toHaveLength(1);
+    expect(await getChapterPageLocator(db, chapterId, 1)).toBeUndefined();
+
+    const duplicate = await replaceChapterPageLocators(db, chapterId, [
+      { pageIndex: 0, pageId: toChapterPageId('a'), url: 'https://x.example/a.jpg' },
+      { pageIndex: 0, pageId: toChapterPageId('b'), url: 'https://x.example/b.jpg' },
+    ]);
+    expect(duplicate.ok).toBe(false);
+    const badExpiry = await replaceChapterPageLocators(db, chapterId, [
+      {
+        pageIndex: 0,
+        pageId: toChapterPageId('a'),
+        url: 'https://x.example/a.jpg',
+        locatorExpiresAt: 'not-a-date',
+      },
+    ]);
+    expect(badExpiry.ok).toBe(false);
+    const missingChapter = await replaceChapterPageLocators(db, toChapterId('missing'), []);
+    expect(missingChapter.ok).toBe(false);
     raw.close();
   });
 });

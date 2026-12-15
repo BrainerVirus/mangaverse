@@ -8,6 +8,7 @@ export * from './title-match.js';
 export * from './description.js';
 export * from './provider.js';
 export * from './chapter.js';
+export * from './locator-expiry.js';
 export * from './chapter-groups.js';
 export * from './language-tags.js';
 export * from './content-selection.js';
