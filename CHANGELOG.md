@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- page and cover images are now checked by their actual bytes against the browser or desktop build's measured decode support: AVIF and the standard formats render, JPEG XL is refused with a clear typed message instead of a broken image, and mislabeled or unsupported bytes are never stored or downloaded
 - recipe v2: a discriminated document format with per-operation GET request grants, declared one/repeated/full-feed language modes, paged chapter feeds with validated continuations and release dedupe, and bounded per-job and rolling provider request/byte budgets, while v1 recipes keep their exact results and digests
 - MangaDex's code provider now sends its reviewed operation key through the platform transport so the web gateway selects the matching plan directly; untyped legacy callers keep deterministic inference and a typed mismatch is refused instead of widened, and an invalid operation key on the provider fetch seam fails closed before any request
 - the MangaDex recipe example is migrated to v2 with per-operation language modes (repeated search filter, full-feed chapter filter) and the reviewed gateway policy entry follows its manifest version and recomputed digest; the frozen v1 recipe stays pinned for parity
