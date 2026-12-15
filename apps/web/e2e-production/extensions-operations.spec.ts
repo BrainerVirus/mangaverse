@@ -160,7 +160,7 @@ test.describe('provider operations at 1440x900', () => {
 test.describe('unverified provider lifecycle at 1440x900', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('Given an unsigned provider, When it is kept and then held, Then each choice is explicit, persists and nothing is removed', async ({
+  test('Given an unsigned provider, Then it is held by default; Keep lifts it, a hold returns it to held and Keep works again, all across reload', async ({
     page,
     quickOnboarding,
   }) => {
@@ -174,9 +174,14 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
     );
     await installProvider(page);
 
-    // S15 cutover: an unsigned row is identified, and nothing changes until the user chooses.
+    const nav = page.getByRole('navigation', { name: 'Installed providers' });
+    const row = nav.getByRole('listitem').filter({ hasText: 'Ops Audit Provider' });
     const notice = page.getByTestId('provider-trust-notice');
-    await expect(notice).toContainText('Unverified provider', { timeout: 20_000 });
+
+    // S15 cutover (proposal §6 step 5): an unsigned row is non-runnable until the user chooses.
+    await expect(notice).toContainText('Unsigned provider on hold', { timeout: 20_000 });
+    await expect(row.getByTestId('provider-trust-badge')).toHaveText('On hold');
+    await expect(notice.getByRole('button', { name: 'Put on hold' })).toHaveCount(0);
     // A code manifest has no recipe to re-verify, so reinstall is not offered.
     await expect(
       notice.getByRole('button', { name: 'Reinstall from a signed source' }),
@@ -184,6 +189,7 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
 
     await notice.getByRole('button', { name: 'Keep as is' }).click();
     await expect(notice).toContainText('Kept as unverified', { timeout: 20_000 });
+    await expect(row.getByTestId('provider-trust-badge')).toHaveText('Unverified');
 
     await notice.getByRole('button', { name: 'Put on hold' }).click();
     const dialog = page.getByRole('dialog', { name: 'Put Ops Audit Provider on hold?' });
@@ -195,9 +201,19 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
     await expect(page.getByTestId('provider-trust-notice')).toContainText('Provider on hold', {
       timeout: 20_000,
     });
-    const nav = page.getByRole('navigation', { name: 'Installed providers' });
-    const row = nav.getByRole('listitem').filter({ hasText: 'Ops Audit Provider' });
     await expect(row.getByTestId('provider-trust-badge')).toHaveText('On hold');
+
+    await page
+      .getByTestId('provider-trust-notice')
+      .getByRole('button', { name: 'Keep as is' })
+      .click();
+    await expect(page.getByTestId('provider-trust-notice')).toContainText('Kept as unverified', {
+      timeout: 20_000,
+    });
+    await page.reload();
+    await expect(page.getByTestId('provider-trust-notice')).toContainText('Kept as unverified', {
+      timeout: 20_000,
+    });
     await expectNoHorizontalOverflow(page);
   });
 });
