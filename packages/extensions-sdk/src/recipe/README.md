@@ -356,17 +356,103 @@ explicit `sections` declaration:
   rather than an opaque continuation, browse pages stay single-request
   operations like `search`; continuation tokens remain chapters-feed-only.
 
+### Multi-step request plans (v2)
+
+A v2 operation may declare an ordered `steps` array instead of `request`
+(`request` is implicit one-step syntax; `request.steps` is not a separate
+spelling and stays a strict-schema rejection; `request` and `steps` are
+mutually exclusive). The bounds are the design note's: **default one step, at
+most three per operation page** (`RECIPE_LIMITS.steps = 3`). Browse operations
+stay single-request and reject `steps`; a v1 document rejects every step shape
+typed as `extensions.recipe.invalid` before I/O.
+
+```jsonc
+{
+  "operations": {
+    "search": {
+      "response": "json",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "https://api.example.com/lookup?q={query}",
+          "params": { "query": { "type": "string", "required": false, "default": "" } },
+        },
+        {
+          "method": "GET",
+          "url": "https://api.example.com/search/{remoteId}?page={page}",
+          "params": {
+            "remoteId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "from": "${step0.body.data.id}",
+            },
+            "page": { "type": "integer", "min": 1, "default": 1 },
+          },
+          "language": { "mode": "one", "queryParam": "language" },
+        },
+      ],
+      "items": "json.data[]",
+      "map": { "mangaId": "id", "title": "title" },
+    },
+  },
+}
+```
+
+- **Step plans and grants.** Each step is its own reviewed request plan: direct
+  `method` (`GET`/`HEAD`/`POST`), static https origin/path template, `params`,
+  `headers`, optional declared POST `body`, desktop `contextHeaders`/`state`,
+  `timeoutMs`, and optional `language` grant. The final step inherits
+  operation-level `language` only when it declares none (declaring both is
+  rejected). The final step's response is mapped with the operation's
+  `response`/`items`/`context`/`map`/`baseUrl`/`pagination`; intermediate steps
+  must return bounded JSON. The engine runs steps sequentially inside the
+  worker; each request intent carries its `stepIndex` over the RPC and the host
+  re-validates the **final** intent URL/method/query/header/language/body
+  against that exact step's plan pre-I/O. A substituted output that escapes its
+  template (path traversal, encoded separators, extra query keys, changed host
+  or method) is `extensions.recipe.grant.denied` with zero fetch for that step.
+  Desktop may use declared `HEAD`/`POST`/context/state per step; web and the
+  gateway remain GET-only per step (the gateway compiles each step as its own
+  reviewed GET alternative; the desktop transport policy mirrors `steps` and
+  requires a `stepIndex` that selects one declared step).
+- **Typed parameter refs.** A step param may declare `from` with exactly one
+  bounded reference `${stepN.body.<field-path>}`: `N` is a canonical
+  non-negative step index that must name an **earlier** step (no self, forward
+  or nonexistent references), and `<field-path>` is the bounded JSONPath-lite
+  item path grammar (at most `pathSteps` = 24; no expressions, status/headers,
+  eval or templates). A referenced param cannot also declare `default`. The
+  value is read from the prior step's bounded parsed JSON response and must be
+  one scalar matching the param's declared `type`, bounds and `enum`; missing is
+  typed `params.missing`, multiple/ambiguous is `parse.ambiguous`, and wrong
+  type/object is `params.invalid`. All step languages resolve before the first
+  request, so an unsupported selection fails typed with zero fetches.
+- **Failure and budgets.** Any step failure (transport, grant, parse, language,
+  cancellation or staleness) aborts the whole plan typed with no partial
+  result; cancellation/staleness between steps issues no later fetch. All steps
+  share the job-total budgets — 20 requests, 8 MiB response bytes and the 60 s
+  host watchdog — never multiplied per step; mid-plan budget exhaustion is a
+  typed `extensions.recipe.limit.budget`/request-limit refusal, never a complete
+  result. Stepped chapters count prior steps against the 20-request pass cap and
+  report an explicit incomplete feed continuation at caps, never `complete:
+  true`. Desktop transport already refuses every POST redirect (no cross-origin
+  replay) and the host re-checks redirect final hosts per step.
+- **Continuation binding.** Stepped `chapters` tokens extend the rc2 binding to
+  a 7-part token `rc2:<bound>:<stepIndex>:<outputsDigest>:<kind>:<payload>:<check>`
+  where `bound` hashes provider id, recipe digest, operation and the final
+  (paginated) step index, and `outputsDigest` hashes the prior steps' canonical
+  parsed outputs. The host validates token shape/binding/checksum/mode before
+  creating a worker; the worker re-resolves prior steps and rejects a changed
+  prior-output digest before fetching the final step. A wrong-step, legacy
+  5-part, cross-provider, cross-digest, cross-operation, bit-flipped or
+  changed-output token is `extensions.recipe.continuation.invalid`. Non-step
+  single-request chapter feeds keep their existing 5-part `rc2:` tokens and
+  behavior unchanged.
+
 ### Still deferred beyond this slice
 
-- **Multi-step request plans.** `request.steps` and operation `steps` remain
-  typed rejections. Design note: default one step, at most three per operation
-  page, only earlier declared typed references (`${stepN.body.x}`) from bounded
-  parsed output; each step's method/path/origin/query/header/language/body grant
-  must validate pre-I/O against the reviewed plan, all steps share the same
-  20-request/8 MiB/time budget (never multiplied by steps), continuations bind
-  step index/state for retry, and redirects must not replay a POST across
-  origins. This requires RPC job-state/continuation and host/gateway plan-shape
-  changes, so it is deferred rather than bolted onto the mapping layer.
+- **Literal `replace` transform.** Proposal T2's literal `replace` transform
+  remains unimplemented and rejected typed.
 
 ## Operation
 
@@ -495,6 +581,7 @@ All values live in `RECIPE_LIMITS` and are enforced before or during the work:
 | built URL / header values             | 2 048 / 512    |
 | page / page size                      | 10 000 / 100   |
 | v2 repeated language values           | 16             |
+| v2 request steps per operation        | 3              |
 | v2 chapter pages / raw rows           | 20 / 2 000     |
 | v2 continuation token length          | 512            |
 | synchronous operation budget          | 1 500 ms       |
@@ -585,11 +672,12 @@ Validation errors carry `details.path` (for example
   `sections` declarations, capability/RPC/host/gateway plan plumbing and
   Discover consumption. V1 documents reject every new construct typed as
   `extensions.recipe.invalid` and keep byte-identical behavior and digests.
-  **Still deferred and rejected typed with a design note above:** multi-step
-  request plans (`request.steps`/`steps`), plus proposal T2's literal `replace`
-  transform. They wait for a dedicated host/gateway/contract slice with a
-  replay fixture and complexity proof, with the external contract frozen at
-  S17/P8; POST/state/header transport is S14b. `ProviderDetails`
+  **Multi-step request plans (`steps`) landed in v2** with ordered per-step
+  plans, bounded `${stepN.body.x}` typed parameter refs, pre-I/O per-step host
+  grant validation, shared job budgets, typed abort semantics, extended rc2
+  continuation step/output binding and desktop/web/gateway surface rules above;
+  single-step recipes and digests are unchanged. **Still deferred and rejected
+  typed:** proposal T2's literal `replace` transform. `ProviderDetails`
   original/available/translated language typing and metadata/cover relationship
   ordering beyond mapping are also follow-ups, and bundled-MangaDex retirement
   stays blocked until the relationship/browse parity work lands.
