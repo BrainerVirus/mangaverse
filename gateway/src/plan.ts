@@ -18,7 +18,14 @@
  */
 import { hostMatches, isBlockedNetworkHost } from './policy.ts';
 
-export const PLAN_OPERATIONS = ['search', 'detail', 'chapters', 'pages'] as const;
+export const PLAN_OPERATIONS = [
+  'search',
+  'detail',
+  'chapters',
+  'pages',
+  'browseLatest',
+  'browsePopular',
+] as const;
 export type PlanOperationName = (typeof PLAN_OPERATIONS)[number];
 
 /** The header names S9 lets a recipe declare. The gateway never forwards them. */

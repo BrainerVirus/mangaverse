@@ -170,6 +170,57 @@ test("a forged digest is refused typed and an unknown provider/version is plan_n
   assert.equal(unknownProvider.error, "plan_not_found");
 });
 
+test("a v2 browse recipe compiles browseLatest/browsePopular plans and enforces their grants", () => {
+  const recipe = JSON.parse(
+    readFileSync(
+      new URL(
+        "../../packages/extensions-sdk/src/recipe/fixtures/browse/recipe.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const document = compiled(recipe);
+  const latest = document.operations.get("browseLatest");
+  const popular = document.operations.get("browsePopular");
+  assert.ok(latest);
+  assert.ok(popular);
+  assert.deepEqual(latest.language, {
+    mode: "repeated",
+    queryParam: "lang",
+    min: 1,
+    max: 16,
+  });
+  assert.ok(
+    validatePlanIntent(
+      document,
+      latest,
+      intent("https://api.example.com/titles?page=1&limit=20&sort=latest&lang=en&lang=es"),
+    ).ok,
+  );
+  const wrongSort = validatePlanIntent(
+    document,
+    latest,
+    intent("https://api.example.com/titles?page=1&limit=20&sort=popular"),
+  );
+  assert.equal(wrongSort.ok, false);
+  assert.equal(wrongSort.constraint, "query");
+  assert.ok(
+    validatePlanIntent(
+      document,
+      popular,
+      intent("https://api.example.com/titles?page=1&limit=20&sort=popular"),
+    ).ok,
+  );
+  const missingLanguage = validatePlanIntent(
+    document,
+    latest,
+    intent("https://api.example.com/titles?page=1&limit=20&sort=latest"),
+  );
+  assert.equal(missingLanguage.ok, false);
+  assert.equal(missingLanguage.constraint, "language");
+});
+
 test("the migrated v2 MangaDex recipe compiles with its origin, path, query, language and literal grants", () => {
   const document = compiled(example("mangadex"));
   const search = document.operations.get("search");

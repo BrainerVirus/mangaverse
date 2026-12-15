@@ -10,6 +10,7 @@ import type {
 } from '@app/extensions-sdk';
 import {
   defineProvider,
+  isRecipeSearchShapedOperation,
   RECIPE_ERROR_CODES,
   recipeError,
   type Recipe,
@@ -104,7 +105,10 @@ export function createRecipeProvider(
     continuation?: string,
   ): Promise<RecipeRuntimeResultMap[K]> => {
     const resolution = ctx.contentSelectionResolution;
-    if (resolution?.noMatch === true && (operation === 'search' || operation === 'chapters')) {
+    if (
+      resolution?.noMatch === true &&
+      (isRecipeSearchShapedOperation(operation) || operation === 'chapters')
+    ) {
       throw contentSelectionNoMatchError({
         providerId: ctx.providerId,
         available: resolution.available,
@@ -163,9 +167,13 @@ export function createRecipeProvider(
     );
   };
 
+  const operationEntries = recipe.operations as Readonly<Record<string, unknown>>;
+  const hasOperation = (operation: RecipeOperationName): boolean =>
+    operationEntries[operation] !== undefined;
+
   /** Only params the recipe declares may reach the engine. */
   const declares = (operation: RecipeOperationName, name: string): boolean => {
-    const entry = recipe.operations[operation];
+    const entry = operationEntries[operation];
     if (entry === undefined || typeof entry !== 'object') return false;
     const request = (entry as { readonly request?: unknown }).request;
     if (request === null || typeof request !== 'object') return false;
@@ -185,6 +193,32 @@ export function createRecipeProvider(
                 ? { page: input.page }
                 : {}),
               ...(input.limit !== undefined && declares('search', 'limit')
+                ? { limit: input.limit }
+                : {}),
+            }),
+        }
+      : {}),
+    ...(hasOperation('browseLatest')
+      ? {
+          browseLatest: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
+            invoke('browseLatest', ctx, {
+              ...(input.page !== undefined && declares('browseLatest', 'page')
+                ? { page: input.page }
+                : {}),
+              ...(input.limit !== undefined && declares('browseLatest', 'limit')
+                ? { limit: input.limit }
+                : {}),
+            }),
+        }
+      : {}),
+    ...(hasOperation('browsePopular')
+      ? {
+          browsePopular: async (ctx: ProviderContext, input): Promise<ProviderSearchResult> =>
+            invoke('browsePopular', ctx, {
+              ...(input.page !== undefined && declares('browsePopular', 'page')
+                ? { page: input.page }
+                : {}),
+              ...(input.limit !== undefined && declares('browsePopular', 'limit')
                 ? { limit: input.limit }
                 : {}),
             }),

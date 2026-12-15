@@ -72,6 +72,46 @@ describe('buildRecipeTransportPolicy', () => {
     });
   });
 
+  it('mirrors declared browse operations into the desktop transport policy', () => {
+    const parsed = validateRecipeDocument({
+      schemaVersion: 2,
+      id: 'browse-transport',
+      name: 'Browse transport',
+      version: '2.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['browseLatest'],
+      sections: { latest: { operation: 'browseLatest' } },
+      operations: {
+        browseLatest: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/titles?page={page}&sort=latest',
+            params: { page: { type: 'integer', min: 1, max: 10 } },
+          },
+          language: { mode: 'none' },
+          pagination: { mode: 'page', pageParam: 'page' },
+          items: 'json.data[]',
+          map: { mangaId: 'id', title: 'title' },
+        },
+      },
+    });
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const policy = buildRecipeTransportPolicy(parsed.value);
+    expect(policy).toMatchObject({
+      operations: {
+        browseLatest: {
+          method: 'GET',
+          url: 'https://api.example.com/titles?page={page}&sort=latest',
+          params: { page: { type: 'integer', min: 1, max: 10 } },
+        },
+      },
+    });
+  });
+
   it('returns undefined for a frozen v1 document with no v2 declarations', () => {
     const v1 = validateRecipeDocument({
       schemaVersion: 1,
