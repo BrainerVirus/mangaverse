@@ -47,6 +47,8 @@ export interface ProviderRequest {
    * one from the URL; it never widens what the plan allows.
    */
   readonly operation?: ProviderOperationName;
+  /** Reviewed request-step index for an explicit multi-step recipe operation (default step 0). */
+  readonly stepIndex?: number;
   /** Per-request rate override, forwarded to the provider's request gate. */
   readonly requestsPerMinute?: number;
   /**

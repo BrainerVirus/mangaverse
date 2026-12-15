@@ -47,7 +47,12 @@ export { isDeclaredRecipeHost, normalizeRecipeDomain } from './domain.js';
 export type { DomainValidation } from './domain.js';
 export { RECIPE_ERROR_CODES, recipeError } from './errors.js';
 export type { RecipeErrorCode, RecipeErrorDetails } from './errors.js';
-export { parseRecipeDocument, isRecipeDocument, validateRecipeDocument } from './schema.js';
+export {
+  parseRecipeDocument,
+  isRecipeDocument,
+  recipeOperationSteps,
+  validateRecipeDocument,
+} from './schema.js';
 export type {
   Recipe,
   RecipeFirstWhere,
@@ -57,14 +62,17 @@ export type {
   RecipeMapEntry,
   RecipeMapEntryV2,
   RecipeOperation,
+  RecipeOperationStepPlan,
   RecipeOperationV2,
   RecipePagination,
   RecipeParamSpec,
+  RecipeParamSpecV2,
   RecipeRequest,
   RecipeRequestBodyV2,
   RecipeRequestState,
   RecipeRequestV2,
   RecipeSections,
+  RecipeStepV2,
   RecipeTransformV2,
   RecipeV1,
   RecipeV2,
@@ -77,6 +85,7 @@ export type {
   RecipeChapterFeed,
   RecipeChapterPageState,
   RecipeContinuationBinding,
+  RecipeContinuationStepBinding,
 } from './paging.js';
 export { recipeQueryGrants, validateRecipeRequestIntent } from './plan.js';
 export type {

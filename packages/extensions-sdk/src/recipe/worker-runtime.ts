@@ -317,6 +317,7 @@ export function createRecipeWorkerRuntime(
           requestId,
           url: input.url,
           method: method as RecipeRequestMethod,
+          ...(input.stepIndex !== undefined ? { stepIndex: input.stepIndex } : {}),
           ...(input.headers !== undefined ? { headers: input.headers } : {}),
           ...(typeof input.body === 'string' ? { body: input.body } : {}),
           timeoutMs,

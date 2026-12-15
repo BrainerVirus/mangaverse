@@ -25,8 +25,30 @@ export interface RecipeChapterFeed {
 
 /** The next page this feed should request. It never carries source text as identity. */
 export type RecipeChapterPageState =
-  | { readonly mode: 'page' | 'offset'; readonly page: number }
-  | { readonly mode: 'cursor'; readonly cursor: string };
+  | {
+      readonly mode: 'page' | 'offset';
+      readonly page: number;
+      /** Present on explicit multi-step operations: final step index and prior-output binding. */
+      readonly stepIndex?: number;
+      readonly priorOutputsDigest?: string;
+    }
+  | {
+      readonly mode: 'cursor';
+      readonly cursor: string;
+      readonly stepIndex?: number;
+      readonly priorOutputsDigest?: string;
+    };
+
+/**
+ * Extended rc2-style continuation binding for an explicit multi-step operation:
+ * the token is bound to the final (paginated) step index and carries a digest of
+ * the prior steps' parsed outputs, so a token from another step/provider/digest/
+ * operation or a different prior-output state cannot resume the plan.
+ */
+export interface RecipeContinuationStepBinding {
+  readonly stepIndex: number;
+  readonly priorOutputsDigest: string;
+}
 
 /** The installation tuple a continuation token is bound to. */
 export interface RecipeContinuationBinding {
@@ -48,9 +70,11 @@ function continuationError(message: string): AppResult<never> {
 async function bindingHash(
   binding: RecipeContinuationBinding,
   operation: RecipeOperationName,
+  stepIndex?: number,
 ): Promise<string> {
+  const step = stepIndex === undefined ? '' : `|step:${stepIndex}`;
   return canonicalTextHash(
-    `recipe-continuation-binding|${binding.providerId}|${binding.recipeDigest}|${operation}`,
+    `recipe-continuation-binding|${binding.providerId}|${binding.recipeDigest}|${operation}${step}`,
     TOKEN_HASH_LENGTH,
   );
 }
@@ -69,9 +93,16 @@ export async function encodeChapterContinuation(
   state: RecipeChapterPageState,
   binding: RecipeContinuationBinding,
   operation: RecipeOperationName,
+  stepBinding?: RecipeContinuationStepBinding,
 ): Promise<string | undefined> {
-  const bindingPart = await bindingHash(binding, operation);
-  const body = `${TOKEN_VERSION}:${bindingPart}:${stateValue(state)}`;
+  let body: string;
+  if (stepBinding === undefined) {
+    const bindingPart = await bindingHash(binding, operation);
+    body = `${TOKEN_VERSION}:${bindingPart}:${stateValue(state)}`;
+  } else {
+    const bindingPart = await bindingHash(binding, operation, stepBinding.stepIndex);
+    body = `${TOKEN_VERSION}:${bindingPart}:${stepBinding.stepIndex}:${stepBinding.priorOutputsDigest}:${stateValue(state)}`;
+  }
   const check = await canonicalTextHash(body, TOKEN_HASH_LENGTH);
   const token = `${body}:${check}`;
   return token.length <= RECIPE_LIMITS.continuationLength ? token : undefined;
@@ -101,7 +132,52 @@ export async function parseChapterContinuation(
   if (value.length > RECIPE_LIMITS.continuationLength) {
     return continuationError('A chapter continuation is too long.');
   }
+  const stepped = operation.steps !== undefined;
+  const expectedStepIndex = stepped ? operation.steps!.length - 1 : undefined;
   const parts = value.split(':');
+  if (stepped) {
+    if (parts.length !== 7) {
+      return continuationError('A chapter continuation has the wrong shape.');
+    }
+    const [version, bound, stepRaw, outputsDigest, kind, payload, check] = parts;
+    if (version !== TOKEN_VERSION) {
+      return continuationError('A chapter continuation has an unknown version.');
+    }
+    if (
+      bound === undefined ||
+      stepRaw === undefined ||
+      outputsDigest === undefined ||
+      kind === undefined ||
+      payload === undefined ||
+      check === undefined ||
+      !/^[0-9a-f]{32}$/.test(bound) ||
+      !/^[0-9a-f]{32}$/.test(check)
+    ) {
+      return continuationError('A chapter continuation is malformed.');
+    }
+    if (!/^(0|[1-9][0-9]*)$/.test(stepRaw)) {
+      return continuationError('A chapter continuation has an invalid step index.');
+    }
+    const stepIndex = Number(stepRaw);
+    if (!Number.isSafeInteger(stepIndex) || stepIndex !== expectedStepIndex) {
+      return continuationError('A chapter continuation belongs to another request step.');
+    }
+    if (!/^[0-9a-f]{32}$/.test(outputsDigest)) {
+      return continuationError('A chapter continuation has an invalid prior-output digest.');
+    }
+    const expectedBinding = await bindingHash(binding, operationName, stepIndex);
+    if (bound !== expectedBinding) {
+      return continuationError('A chapter continuation belongs to another provider or recipe.');
+    }
+    const body = `${version}:${bound}:${stepRaw}:${outputsDigest}:${kind}:${payload}`;
+    const expectedCheck = await canonicalTextHash(body, TOKEN_HASH_LENGTH);
+    if (check !== expectedCheck) {
+      return continuationError('A chapter continuation failed its integrity check.');
+    }
+    const state = validatePageState(operation, kind, payload);
+    if (!state.ok) return state;
+    return ok({ ...state.value, stepIndex, priorOutputsDigest: outputsDigest });
+  }
   if (parts.length !== 5) {
     return continuationError('A chapter continuation has the wrong shape.');
   }
@@ -127,12 +203,22 @@ export async function parseChapterContinuation(
   if (check !== expectedCheck) {
     return continuationError('A chapter continuation failed its integrity check.');
   }
+  return validatePageState(operation, kind, payload);
+}
+
+function validatePageState(
+  operation: RecipeOperationV2,
+  kind: string | undefined,
+  payload: string | undefined,
+): AppResult<RecipeChapterPageState> {
   const mode = paginationMode(operation.pagination);
   if (mode !== 'page' && mode !== 'offset' && mode !== 'cursor') {
     return continuationError('This chapter operation has no resumable pagination.');
   }
   if (mode === 'cursor') {
-    if (kind !== 'c') return continuationError('A cursor continuation has the wrong shape.');
+    if (kind !== 'c' || payload === undefined) {
+      return continuationError('A cursor continuation has the wrong shape.');
+    }
     const cursor = new URLSearchParams(`c=${payload}`).get('c');
     if (
       cursor === null ||
@@ -146,7 +232,7 @@ export async function parseChapterContinuation(
   if (kind !== (mode === 'page' ? 'p' : 'o')) {
     return continuationError('A page continuation has the wrong shape.');
   }
-  if (!/^[1-9][0-9]{0,4}$/.test(payload)) {
+  if (payload === undefined || !/^[1-9][0-9]{0,4}$/.test(payload)) {
     return continuationError('A page continuation is not a page number.');
   }
   const page = Number(payload);

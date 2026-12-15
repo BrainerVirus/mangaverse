@@ -31,6 +31,7 @@ import { parseBoundedJson, utf8ByteLength } from './json.js';
 import { isJsonItemPath, isJsonRootPath } from './path.js';
 import { parseSelector } from './selectors.js';
 import { parseTemplate } from './template.js';
+import { parseRecipeStepRef } from './step-ref.js';
 
 const httpsUrlSchema = z.url({
   protocol: /^https$/,
@@ -236,6 +237,62 @@ const paramSpecSchema = z
     }
   });
 
+const paramSpecSchemaV2 = z
+  .strictObject({
+    type: z.enum(RECIPE_PARAM_TYPES, { error: 'must be string, integer or boolean' }),
+    required: z.boolean().optional(),
+    default: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    minLength: z.number().int().nonnegative().optional(),
+    maxLength: z.number().int().nonnegative().optional(),
+    enum: z
+      .array(z.union([z.string(), z.number(), z.boolean()]))
+      .min(1)
+      .max(50)
+      .optional(),
+    /** A bounded prior-step parameter ref (`${step0.body.data.id}`), v2 multi-step only. */
+    from: z.string().min(1).max(RECIPE_LIMITS.templateLength).optional(),
+  })
+  .superRefine((spec, ctx) => {
+    const { from: _ignoredFrom, ...baseSpec } = spec;
+    const base = paramSpecSchema.safeParse(baseSpec);
+    if (!base.success) {
+      for (const issue of base.error.issues) {
+        ctx.addIssue({
+          code: 'custom',
+          message: issue.message,
+          path: issue.path,
+        });
+      }
+    }
+    if (spec.from === undefined) return;
+    const ref = parseRecipeStepRef(spec.from);
+    if (!ref.ok) {
+      ctx.addIssue({ code: 'custom', message: ref.reason, path: ['from'] });
+    }
+    if (spec.default !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a referenced param cannot also declare a default',
+        path: ['default'],
+      });
+    }
+  });
+
+const paramsSchemaV2 = z.record(z.string(), paramSpecSchemaV2).superRefine((params, ctx) => {
+  for (const name of Object.keys(params)) {
+    const parsed = parseTemplate(`{${name}}`);
+    if (!parsed.ok || parsed.names[0] !== name) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'param names must be letters, digits and _, starting with a letter or _',
+        path: [name],
+      });
+    }
+  }
+});
+
 const paramsSchema = z.record(z.string(), paramSpecSchema).superRefine((params, ctx) => {
   for (const name of Object.keys(params)) {
     const parsed = parseTemplate(`{${name}}`);
@@ -278,17 +335,24 @@ const headersSchema = z
     }
   });
 
+const requestUrlField = z
+  .string()
+  .min(1)
+  .max(RECIPE_LIMITS.urlLength)
+  .refine((value) => value.startsWith('https://'), {
+    error: 'must start with https:// (the scheme cannot be templated)',
+  });
+
 const requestShape = {
-  url: z
-    .string()
-    .min(1)
-    .max(RECIPE_LIMITS.urlLength)
-    .refine((value) => value.startsWith('https://'), {
-      error: 'must start with https:// (the scheme cannot be templated)',
-    }),
+  url: requestUrlField,
   params: paramsSchema.default({}),
   headers: headersSchema.optional(),
   timeoutMs: z.number().int().min(1_000).max(RECIPE_MAX_TIMEOUT_MS).optional(),
+};
+
+const requestShapeV2 = {
+  ...requestShape,
+  params: paramsSchemaV2.default({}),
 };
 
 function refineRequest(
@@ -432,10 +496,87 @@ function checkBodyValueParams(
   }
 }
 
+function refineRequestV2(
+  request: {
+    readonly url: string;
+    readonly params: Readonly<Record<string, unknown>>;
+    readonly method: string;
+    readonly body?: unknown;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  refineRequest(request, ctx);
+  const authority = /^https:\/\/([^/?#]+)/.exec(request.url)?.[1];
+  if (authority === undefined || authority.includes('{')) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'the request host must be a static https origin',
+      path: ['url'],
+    });
+  } else if (authority.includes(':')) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'the request host must not carry a port',
+      path: ['url'],
+    });
+  }
+  if (request.url.includes('#')) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'a request URL may not carry a fragment',
+      path: ['url'],
+    });
+  }
+  const query = request.url.includes('?') ? request.url.slice(request.url.indexOf('?') + 1) : '';
+  for (const part of query.split('&')) {
+    const name = part.split('=')[0] ?? '';
+    if (name.includes('{')) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a query parameter name may not be templated',
+        path: ['url'],
+      });
+    }
+  }
+  const body = request.body as
+    | { readonly kind: string; readonly fields?: unknown; readonly variables?: unknown }
+    | undefined;
+  if (request.method === 'POST') {
+    if (body === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a POST request must declare its body',
+        path: ['body'],
+      });
+    }
+  } else if (body !== undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'only POST requests may declare a body',
+      path: ['body'],
+    });
+  }
+  if (body !== undefined) {
+    if (body.kind === 'graphql') {
+      checkBodyValueParams(
+        (body.variables ?? {}) as Readonly<Record<string, unknown>>,
+        request.params,
+        ctx,
+        ['body', 'variables'],
+      );
+    } else {
+      checkBodyValueParams(body.fields as Readonly<Record<string, unknown>>, request.params, ctx, [
+        'body',
+        'fields',
+      ]);
+    }
+  }
+}
+
 const requestV2Schema = z
   .strictObject({
     method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }),
-    ...requestShape,
+    ...requestShapeV2,
     body: bodyV2Schema.optional(),
     contextHeaders: z
       .array(z.enum(RECIPE_CONTEXT_HEADERS))
@@ -446,66 +587,7 @@ const requestV2Schema = z
       .optional(),
     state: requestStateSchema.optional(),
   })
-  .superRefine((request, ctx) => {
-    refineRequest(request, ctx);
-    const authority = /^https:\/\/([^/?#]+)/.exec(request.url)?.[1];
-    if (authority === undefined || authority.includes('{')) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'the request host must be a static https origin',
-        path: ['url'],
-      });
-    } else if (authority.includes(':')) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'the request host must not carry a port',
-        path: ['url'],
-      });
-    }
-    if (request.url.includes('#')) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a request URL may not carry a fragment',
-        path: ['url'],
-      });
-    }
-    const query = request.url.includes('?') ? request.url.slice(request.url.indexOf('?') + 1) : '';
-    for (const part of query.split('&')) {
-      const name = part.split('=')[0] ?? '';
-      if (name.includes('{')) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a query parameter name may not be templated',
-          path: ['url'],
-        });
-      }
-    }
-    if (request.method === 'POST') {
-      if (request.body === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a POST request must declare its body',
-          path: ['body'],
-        });
-      }
-    } else if (request.body !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'only POST requests may declare a body',
-        path: ['body'],
-      });
-    }
-    if (request.body !== undefined) {
-      if (request.body.kind === 'graphql') {
-        checkBodyValueParams(request.body.variables ?? {}, request.params, ctx, [
-          'body',
-          'variables',
-        ]);
-      } else {
-        checkBodyValueParams(request.body.fields, request.params, ctx, ['body', 'fields']);
-      }
-    }
-  });
+  .superRefine(refineRequestV2);
 
 const languageQueryParamSchema = z
   .string()
@@ -532,6 +614,32 @@ const languagePlanSchema = z.discriminatedUnion('mode', [
 ]);
 
 export type RecipeLanguagePlan = z.output<typeof languagePlanSchema>;
+
+/**
+ * One ordered v2 request step (at most `RECIPE_LIMITS.steps` per operation).
+ * A step is its own reviewed request plan — method, https origin/path template,
+ * params (with typed prior-step refs), headers, optional POST body, desktop
+ * context/state declarations and an optional language grant — so the host can
+ * validate every final intent against the exact step that emitted it.
+ */
+const stepV2Schema = z
+  .strictObject({
+    method: z.enum(RECIPE_REQUEST_METHODS, { error: 'must be GET, HEAD or POST' }),
+    ...requestShapeV2,
+    body: bodyV2Schema.optional(),
+    contextHeaders: z
+      .array(z.enum(RECIPE_CONTEXT_HEADERS))
+      .max(RECIPE_CONTEXT_HEADERS.length)
+      .refine((headers) => new Set(headers).size === headers.length, {
+        message: 'contextHeaders must not repeat',
+      })
+      .optional(),
+    state: requestStateSchema.optional(),
+    language: languagePlanSchema.optional(),
+  })
+  .superRefine(refineRequestV2);
+
+export type RecipeStepV2 = z.output<typeof stepV2Schema>;
 
 const pagePaginationSchema = z.strictObject({
   mode: z.literal('page'),
@@ -664,7 +772,15 @@ const operationSchema = z.discriminatedUnion('response', [
 ]);
 
 const operationV2BaseFields = {
-  request: requestV2Schema,
+  request: requestV2Schema.optional(),
+  /** Ordered multi-step request plan; mutually exclusive with `request`. */
+  steps: z
+    .array(stepV2Schema)
+    .min(1)
+    .max(RECIPE_LIMITS.steps, {
+      message: `an operation may declare at most ${RECIPE_LIMITS.steps} steps`,
+    })
+    .optional(),
   baseUrl: httpsUrlSchema.optional(),
   pagination: paginationSchema.optional(),
   language: languagePlanSchema.optional(),
@@ -724,6 +840,7 @@ export type RecipeOperationV2 = z.output<typeof operationV2Schema>;
 export type RecipeParamSpec = z.output<typeof paramSpecSchema>;
 export type RecipeRequest = z.output<typeof requestSchema>;
 export type RecipeRequestV2 = z.output<typeof requestV2Schema>;
+export type RecipeParamSpecV2 = z.output<typeof paramSpecSchemaV2>;
 export type RecipeRequestBodyV2 = z.output<typeof bodyV2Schema>;
 export type RecipeRequestState = z.output<typeof requestStateSchema>;
 export type RecipeMapEntry = z.output<typeof jsonMapValueSchema>;
@@ -732,6 +849,43 @@ export type RecipeHtmlMapEntry = z.output<typeof htmlMapValueSchema>;
 export type RecipeHtmlMapEntryV2 = z.output<typeof htmlMapValueV2Schema>;
 export type RecipeTransformV2 = z.output<typeof transformSchemaV2>;
 export type RecipeFirstWhere = z.output<typeof firstWhereSchema>;
+
+/** One normalized step plan of a validated v2 operation (default single step). */
+export interface RecipeOperationStepPlan {
+  readonly index: number;
+  readonly request: RecipeRequestV2;
+  readonly language?: RecipeLanguagePlan;
+}
+
+/**
+ * Returns the reviewed ordered request steps of a v2 operation. A single-step
+ * operation keeps its existing `request` (and operation-level `language`) as
+ * implicit step 0 with no behavior change; explicit `steps` are returned in
+ * order with their own request plan and effective language grant (the final
+ * step inherits operation-level `language` only when it does not declare one).
+ */
+export function recipeOperationSteps(op: RecipeOperationV2): readonly RecipeOperationStepPlan[] {
+  if (op.steps !== undefined) {
+    const last = op.steps.length - 1;
+    return op.steps.map((step, index) => {
+      const { language, ...request } = step;
+      const effectiveLanguage = language ?? (index === last ? op.language : undefined);
+      return {
+        index,
+        request: request as RecipeRequestV2,
+        ...(effectiveLanguage !== undefined ? { language: effectiveLanguage } : {}),
+      };
+    });
+  }
+  if (op.request === undefined) return [];
+  return [
+    {
+      index: 0,
+      request: op.request,
+      ...(op.language !== undefined ? { language: op.language } : {}),
+    },
+  ];
+}
 
 function addOperationIssue(
   ctx: z.RefinementCtx,
@@ -790,12 +944,13 @@ function checkPaginationOperation(
   ctx: z.RefinementCtx,
   operation: RecipeOperationName,
   op: RecipeOperation | RecipeOperationV2,
+  declared: Readonly<Record<string, unknown>> | undefined,
 ): void {
   const pagination = op.pagination;
   if (pagination === undefined) return;
-  const declared = op.request.params;
+  if (declared === undefined) return;
   const requireParam = (name: string, expected: 'integer' | 'string'): void => {
-    const spec = declared[name];
+    const spec = declared[name] as { readonly type?: string } | undefined;
     if (spec === undefined) {
       addOperationIssue(ctx, operation, `pagination param "${name}" is not declared`, [
         'pagination',
@@ -829,11 +984,45 @@ function checkOperation(
   domains: readonly string[],
 ): void {
   checkMapOperation(ctx, operation, op);
-  checkPaginationOperation(ctx, operation, op);
+  const explicitSteps = 'steps' in op ? op.steps : undefined;
+  const singleRequest = 'request' in op ? op.request : undefined;
+  if (explicitSteps !== undefined && singleRequest !== undefined) {
+    addOperationIssue(ctx, operation, 'declare either request or steps, not both', ['steps']);
+  }
+  if (explicitSteps === undefined && singleRequest === undefined) {
+    addOperationIssue(ctx, operation, 'an operation needs a request or steps', ['request']);
+  }
   if (
     (operation === 'browseLatest' || operation === 'browsePopular') &&
-    'method' in op.request &&
-    op.request.method !== 'GET'
+    explicitSteps !== undefined
+  ) {
+    addOperationIssue(
+      ctx,
+      operation,
+      'browse operations are single-request and cannot declare steps',
+      ['steps'],
+    );
+  }
+  const steps: Array<{
+    readonly request: RecipeRequestV2;
+    readonly index: number;
+    readonly explicit: boolean;
+  }> =
+    explicitSteps !== undefined
+      ? explicitSteps.map((step, index) => ({
+          request: step as RecipeRequestV2,
+          index,
+          explicit: true,
+        }))
+      : singleRequest !== undefined
+        ? [{ request: singleRequest as RecipeRequestV2, index: 0, explicit: false }]
+        : [];
+  const finalStep = steps[steps.length - 1];
+  checkPaginationOperation(ctx, operation, op, finalStep?.request.params);
+  if (
+    (operation === 'browseLatest' || operation === 'browsePopular') &&
+    steps.length > 0 &&
+    steps[0]!.request.method !== 'GET'
   ) {
     addOperationIssue(ctx, operation, 'browse operations must use GET', ['request', 'method']);
   }
@@ -847,37 +1036,58 @@ function checkOperation(
       }
     }
   }
-  const parsed = parseTemplate(op.request.url);
-  if (parsed.ok) {
+  for (const step of steps) {
     const derived = new Set<string>();
-    if (op.pagination?.mode === 'offset') derived.add(op.pagination.pageParam);
-    const body = (op.request as { readonly body?: RecipeRequestBodyV2 }).body;
-    if (body !== undefined) {
-      const fields = body.kind === 'graphql' ? body.variables : body.fields;
-      for (const value of Object.values(fields ?? {})) {
-        if (typeof value === 'object' && value !== null && 'param' in value) {
-          derived.add(value.param);
+    if (op.pagination?.mode === 'offset' && step === finalStep) {
+      derived.add(op.pagination.pageParam);
+    }
+    const parsed = parseTemplate(step.request.url);
+    if (parsed.ok) {
+      const body = step.request.body;
+      if (body !== undefined) {
+        const fields = body.kind === 'graphql' ? body.variables : body.fields;
+        for (const value of Object.values(fields ?? {})) {
+          if (typeof value === 'object' && value !== null && 'param' in value) {
+            derived.add(value.param);
+          }
+        }
+      }
+      for (const name of Object.keys(step.request.params)) {
+        const spec = step.request.params[name] as { readonly from?: unknown } | undefined;
+        const from = spec?.from;
+        if (typeof from === 'string') {
+          const ref = parseRecipeStepRef(from);
+          if (ref.ok && ref.stepIndex >= step.index) {
+            addOperationIssue(
+              ctx,
+              operation,
+              `param "${name}" must reference an earlier declared step (no self or forward references)`,
+              step.explicit
+                ? ['steps', step.index, 'params', name, 'from']
+                : ['request', 'params', name, 'from'],
+            );
+          }
+        }
+        if (!parsed.names.includes(name) && !derived.has(name)) {
+          addOperationIssue(
+            ctx,
+            operation,
+            `declared param "${name}" is not used in the url template`,
+            step.explicit ? ['steps', step.index, 'params', name] : ['request', 'params', name],
+          );
         }
       }
     }
-    for (const name of Object.keys(op.request.params)) {
-      if (!parsed.names.includes(name) && !derived.has(name)) {
+    if (parsed.ok && parsed.names.length === 0 && URL.canParse(step.request.url)) {
+      const host = new URL(step.request.url).hostname;
+      if (!isDeclaredRecipeHost(domains, host)) {
         addOperationIssue(
           ctx,
           operation,
-          `declared param "${name}" is not used in the url template`,
-          ['request', 'params', name],
+          `request host "${host}" is not in domains`,
+          step.explicit ? ['steps', step.index, 'url'] : ['request', 'url'],
         );
       }
-    }
-  }
-  if (parsed.ok && parsed.names.length === 0 && URL.canParse(op.request.url)) {
-    const host = new URL(op.request.url).hostname;
-    if (!isDeclaredRecipeHost(domains, host)) {
-      addOperationIssue(ctx, operation, `request host "${host}" is not in domains`, [
-        'request',
-        'url',
-      ]);
     }
   }
 }
@@ -887,16 +1097,17 @@ function checkOperation(
  * already be a declared request param or a literal query parameter, a chapter
  * full feed must filter locally, and a local filter belongs only to chapters.
  */
-function checkLanguagePlan(
+function checkLanguagePlanFor(
   ctx: z.RefinementCtx,
   operation: RecipeOperationName,
-  op: RecipeOperationV2,
+  plan: RecipeLanguagePlan | undefined,
+  request: RecipeRequestV2,
+  path: readonly (string | number)[],
 ): void {
-  const plan: RecipeLanguagePlan | undefined = op.language;
   if (plan === undefined || plan.mode === 'none') return;
   if (plan.mode === 'full-feed') {
     if (operation !== 'chapters') {
-      addOperationIssue(ctx, operation, 'full-feed is only supported for chapters', ['language']);
+      addOperationIssue(ctx, operation, 'full-feed is only supported for chapters', path);
       return;
     }
     if (plan.localFilter === undefined) {
@@ -904,23 +1115,23 @@ function checkLanguagePlan(
         ctx,
         operation,
         'a full-feed chapters operation must declare localFilter: chapter-language',
-        ['language'],
+        path,
       );
     }
     return;
   }
-  if (Object.prototype.hasOwnProperty.call(op.request.params, plan.queryParam)) {
+  if (Object.prototype.hasOwnProperty.call(request.params, plan.queryParam)) {
     addOperationIssue(
       ctx,
       operation,
       `language query param "${plan.queryParam}" is also a declared request param`,
-      ['language', 'queryParam'],
+      [...path, 'queryParam'],
     );
     return;
   }
-  const queryStart = op.request.url.indexOf('?');
+  const queryStart = request.url.indexOf('?');
   if (queryStart >= 0) {
-    const query = op.request.url.slice(queryStart + 1);
+    const query = request.url.slice(queryStart + 1);
     const names = new URLSearchParams(query).keys();
     for (const name of names) {
       if (name === plan.queryParam) {
@@ -928,12 +1139,49 @@ function checkLanguagePlan(
           ctx,
           operation,
           `language query param "${plan.queryParam}" already appears in the URL template`,
-          ['language', 'queryParam'],
+          [...path, 'queryParam'],
         );
         return;
       }
     }
   }
+}
+
+function checkLanguagePlan(
+  ctx: z.RefinementCtx,
+  operation: RecipeOperationName,
+  op: RecipeOperationV2,
+): void {
+  if (op.steps !== undefined) {
+    const last = op.steps.length - 1;
+    for (let index = 0; index < op.steps.length; index += 1) {
+      const step = op.steps[index]!;
+      const { language, ...request } = step;
+      checkLanguagePlanFor(ctx, operation, language, request as RecipeRequestV2, [
+        'steps',
+        index,
+        'language',
+      ]);
+    }
+    if (op.language !== undefined) {
+      if (op.steps[last]?.language !== undefined) {
+        addOperationIssue(
+          ctx,
+          operation,
+          'language is already declared by the final step; declare it once',
+          ['language'],
+        );
+      } else {
+        const { ...finalRequest } = op.steps[last]!;
+        checkLanguagePlanFor(ctx, operation, op.language, finalRequest as RecipeRequestV2, [
+          'language',
+        ]);
+      }
+    }
+    return;
+  }
+  if (op.request === undefined) return;
+  checkLanguagePlanFor(ctx, operation, op.language, op.request, ['language']);
 }
 
 const operationsSchema = z.strictObject({

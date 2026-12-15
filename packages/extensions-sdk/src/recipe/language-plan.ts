@@ -88,7 +88,18 @@ export function resolveRecipeLanguagePlan(
   operation: RecipeOperationV2,
   selection: ContentSelection | undefined,
 ): AppResult<ResolvedRecipeLanguagePlan> {
-  const plan: RecipeLanguagePlan | undefined = operation.language;
+  return resolveRecipeLanguagePlanFor(recipe, operation.language, selection);
+}
+
+/**
+ * Resolves one explicit language plan (a single-step operation's plan or one
+ * reviewed multi-step step's effective plan) without reading raw language arrays.
+ */
+export function resolveRecipeLanguagePlanFor(
+  recipe: RecipeV2,
+  plan: RecipeLanguagePlan | undefined,
+  selection: ContentSelection | undefined,
+): AppResult<ResolvedRecipeLanguagePlan> {
   if (plan === undefined || plan.mode === 'none') return ok({ mode: 'none' });
   const effective: ContentSelection = selection ?? { kind: 'all' };
 
