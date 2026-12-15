@@ -4,14 +4,33 @@ import type { PlatformAdapter } from '@app/platform';
 import { DEFAULT_IMAGE_CACHE_LIMIT_BYTES } from '@app/shared';
 
 import { requestCacheMaintenance } from '../cache-maintenance.js';
+import type { PageLocatorRefreshHandler } from '../page-locator-refresh.js';
 
 export interface CoverCacheContextValue {
   readonly db: AppDrizzleDb;
   readonly adapter: PlatformAdapter;
   readonly cacheLimitBytes: number;
+  /**
+   * Reader-session locator refresh handler. Absent outside a reader session
+   * (for example during a background download), where expired remote locators
+   * are never refreshed.
+   */
+  readonly refreshPageLocator?: PageLocatorRefreshHandler;
 }
 
 const CoverCacheContext = createContext<CoverCacheContextValue | null>(null);
+const PageLocatorRefreshContext = createContext<PageLocatorRefreshHandler | null>(null);
+
+/** Provides the current reader session's bounded locator refresh handler. */
+export function PageLocatorRefreshProvider({
+  refresh,
+  children,
+}: {
+  readonly refresh: PageLocatorRefreshHandler | null;
+  readonly children: ReactNode;
+}) {
+  return <PageLocatorRefreshContext value={refresh}>{children}</PageLocatorRefreshContext>;
+}
 
 export interface CoverCacheProviderProps {
   readonly db: AppDrizzleDb | null;
@@ -51,5 +70,11 @@ export function CoverCacheProvider({
 }
 
 export function useCoverCacheContext(): CoverCacheContextValue | null {
-  return use(CoverCacheContext);
+  const base = use(CoverCacheContext);
+  const refreshPageLocator = use(PageLocatorRefreshContext);
+  return useMemo(() => {
+    if (base === null) return null;
+    if (refreshPageLocator === null) return base;
+    return { ...base, refreshPageLocator };
+  }, [base, refreshPageLocator]);
 }

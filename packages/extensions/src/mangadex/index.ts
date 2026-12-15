@@ -1,5 +1,10 @@
 export { MANGADEX_MANIFEST } from './manifest.js';
 export {
+  MANGADEX_AT_HOME_LOCATOR_TTL_MAX_MS,
+  MANGADEX_AT_HOME_LOCATOR_TTL_MIN_MS,
+  MANGADEX_AT_HOME_LOCATOR_TTL_MS,
+} from './mapping.js';
+export {
   createMangaDexProvider,
   MANGADEX_API_BASE,
   type CreateMangaDexProviderOptions,

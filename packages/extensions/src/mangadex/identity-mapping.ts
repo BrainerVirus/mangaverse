@@ -118,9 +118,12 @@ export function toMangadexChapterPages(
   mangadexChapterId: string,
   pages: readonly ProviderPage[],
 ): readonly ChapterPage[] {
-  return pages.map((page, position) => ({
-    id: toMangadexChapterPageId(mangadexChapterId, position),
+  return pages.map((page) => ({
+    id: toMangadexChapterPageId(mangadexChapterId, page.index),
     index: page.index,
-    image: { url: page.imageUrl },
+    image: {
+      url: page.imageUrl,
+      ...(page.locatorExpiresAt !== undefined ? { locatorExpiresAt: page.locatorExpiresAt } : {}),
+    },
   }));
 }

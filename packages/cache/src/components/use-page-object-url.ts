@@ -169,6 +169,9 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
         remoteUrl: input.remoteUrl,
         retention: input.retention,
         maxDisplayEdge: input.maxDisplayEdge,
+        ...(context.refreshPageLocator !== undefined
+          ? { refreshPageLocator: context.refreshPageLocator }
+          : {}),
       };
       const outcome = isRetry
         ? await resolvePageObjectUrlOutcome({ ...pageInput, refresh: true })

@@ -21,6 +21,7 @@ import {
   type ReaderSettingsScope,
 } from '@app/reader/core';
 import { ReaderScreen } from '@app/reader/react';
+import { PageLocatorRefreshProvider } from '@app/cache';
 import { buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { toChapterId, type ChapterId } from '@app/shared';
 import {
@@ -36,6 +37,7 @@ import { useReaderPageShape } from '../lib/use-reader-page-shape.js';
 import { getBindingForChapterId } from '../lib/provider-registry.js';
 import { useLayoutStore } from '../stores/useLayoutStore.js';
 import { ensureProviderChapterPages } from '../queries/provider-query-options.js';
+import { createReaderPageLocatorRefresh } from '../lib/page-locator-refresh.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
 
 export const Route = createLazyFileRoute('/reader/$chapterId')({
@@ -109,6 +111,10 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const ports = useMemo(() => (db === null ? null : createReaderDataPorts(db)), [db]);
+  const locatorRefresh = useMemo(
+    () => (db === null ? null : createReaderPageLocatorRefresh(db)),
+    [db],
+  );
   const dbStatus = useLocalDbStatus();
   const retryDb = useLocalDbRetry();
   const reportPersistenceError = useReportPersistenceError();
@@ -266,51 +272,53 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
 
   return (
     <>
-      <ReaderScreen
-        key={chapterId}
-        data={readerData ?? undefined}
-        isLoading={dbStatus === 'loading' || isLoading}
-        isError={dbStatus === 'error' || isError}
-        isChapterMissing={isMissingChapter}
-        isHydrating={isHydrating}
-        isHydrationError={isHydrationError}
-        chromeVisible={readerChromeVisible}
-        onToggleChrome={toggleReaderChrome}
-        onPersistProgress={handlePersistProgress}
-        onChangeSettings={handleChangeSettings}
-        onResetTitleSettings={handleResetTitleSettings}
-        moreSettingsLink={
-          data ? (
-            <Link
-              to="/settings/reader"
-              search={{ title: data.mangaId, chapter: chapterId }}
-              state={(previous) => ({ ...previous, navigationOpener: 'reader-settings' })}
-              className={cn(buttonVariants.outline, buttonSizes.default, 'self-start')}
-              onClick={() => {
-                settingsWriter.flush();
-                // The first decode's decision can be ahead of the durable
-                // dimensions. Show the chapter the reader actually displayed.
-                if (readerData) {
-                  queryClient.setQueryData(
-                    settingsQueryKeys.readerChapter(data.mangaId, chapterId),
-                    {
-                      pages: readerData.chapter.pages,
-                      tags: readerData.titleTags,
-                      autoStripDecision: readerData.autoStripDecision,
-                    },
-                  );
-                }
-              }}
-            >
-              More settings
-            </Link>
-          ) : undefined
-        }
-        onPageMeasured={handlePageMeasured}
-        isOffline={!isOnline}
-        onRetry={handleRetry}
-        {...chapterActions}
-      />
+      <PageLocatorRefreshProvider refresh={locatorRefresh}>
+        <ReaderScreen
+          key={chapterId}
+          data={readerData ?? undefined}
+          isLoading={dbStatus === 'loading' || isLoading}
+          isError={dbStatus === 'error' || isError}
+          isChapterMissing={isMissingChapter}
+          isHydrating={isHydrating}
+          isHydrationError={isHydrationError}
+          chromeVisible={readerChromeVisible}
+          onToggleChrome={toggleReaderChrome}
+          onPersistProgress={handlePersistProgress}
+          onChangeSettings={handleChangeSettings}
+          onResetTitleSettings={handleResetTitleSettings}
+          moreSettingsLink={
+            data ? (
+              <Link
+                to="/settings/reader"
+                search={{ title: data.mangaId, chapter: chapterId }}
+                state={(previous) => ({ ...previous, navigationOpener: 'reader-settings' })}
+                className={cn(buttonVariants.outline, buttonSizes.default, 'self-start')}
+                onClick={() => {
+                  settingsWriter.flush();
+                  // The first decode's decision can be ahead of the durable
+                  // dimensions. Show the chapter the reader actually displayed.
+                  if (readerData) {
+                    queryClient.setQueryData(
+                      settingsQueryKeys.readerChapter(data.mangaId, chapterId),
+                      {
+                        pages: readerData.chapter.pages,
+                        tags: readerData.titleTags,
+                        autoStripDecision: readerData.autoStripDecision,
+                      },
+                    );
+                  }
+                }}
+              >
+                More settings
+              </Link>
+            ) : undefined
+          }
+          onPageMeasured={handlePageMeasured}
+          isOffline={!isOnline}
+          onRetry={handleRetry}
+          {...chapterActions}
+        />
+      </PageLocatorRefreshProvider>
     </>
   );
 }

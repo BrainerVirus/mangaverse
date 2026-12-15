@@ -120,6 +120,9 @@ export function useChapterPrefetch(
       retention: 'read',
       budgetBytes,
       signal: controller.signal,
+      ...(cacheContext.refreshPageLocator !== undefined
+        ? { refreshPageLocator: cacheContext.refreshPageLocator }
+        : {}),
     }).then(async (outcome) => {
       // Unmounting cancels the sweep; the rows it already wrote are still a
       // valid prefetch, but no cleanup may run against a route that is gone.

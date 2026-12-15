@@ -6,6 +6,7 @@ import * as react from './react/index.js';
 
 const REACT_EXPORTS = [
   'CoverCacheProvider',
+  'PageLocatorRefreshProvider',
   'useCoverCacheContext',
   'useCoverObjectUrl',
   'usePageObjectUrl',
@@ -20,6 +21,7 @@ describe('@app/cache entries', () => {
       'COVER_CACHE_KIND',
       'CoverCacheProvider',
       'PAGE_CACHE_KIND',
+      'PageLocatorRefreshProvider',
       'acquirePageObjectUrl',
       'acquirePageObjectUrlOutcome',
       'buildCoverBlobKey',
@@ -28,6 +30,7 @@ describe('@app/cache entries', () => {
       'buildPageCacheEntryId',
       'bytesToMegabytes',
       'createPageDecodePool',
+      'createPageLocatorRefreshSession',
       'deleteBlobKeys',
       'evictCacheToLimit',
       'formatCacheBytes',

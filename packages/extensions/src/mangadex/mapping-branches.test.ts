@@ -146,9 +146,21 @@ describe('MangaDex mapping branch behavior', () => {
         { baseUrl: 'https://x.example', hash: 'h', data: ['1.png'], dataSaver: ['s1.png'] },
         'data-saver',
       ),
-    ).toEqual([{ index: 0, imageUrl: 'https://x.example/data-saver/h/s1.png' }]);
+    ).toEqual([
+      {
+        index: 0,
+        imageUrl: 'https://x.example/data-saver/h/s1.png',
+        locatorExpiresAt: expect.any(String) as unknown as string,
+      },
+    ]);
     expect(
       toPages({ baseUrl: 'https://x.example', hash: 'h', data: ['1.png'], dataSaver: [] }, 'data'),
-    ).toEqual([{ index: 0, imageUrl: 'https://x.example/data/h/1.png' }]);
+    ).toEqual([
+      {
+        index: 0,
+        imageUrl: 'https://x.example/data/h/1.png',
+        locatorExpiresAt: expect.any(String) as unknown as string,
+      },
+    ]);
   });
 });

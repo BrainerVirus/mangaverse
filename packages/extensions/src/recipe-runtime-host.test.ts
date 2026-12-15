@@ -1358,3 +1358,119 @@ describe('recipe runtime host v2 transport surfaces', () => {
     tinyBudget.dispose();
   });
 });
+
+describe('pages re-resolve charges the shared provider budget', () => {
+  const PAGES_RECIPE = {
+    schemaVersion: 1,
+    id: 'host-pages-refresh',
+    name: 'Host pages fixture',
+    version: '1.0.0',
+    source: 'https://example.com',
+    domains: ['api.example.com'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    capabilities: ['pages'],
+    operations: {
+      pages: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/at-home/{chapterId}',
+          params: { chapterId: { type: 'string', minLength: 1, maxLength: 128 } },
+        },
+        items: 'json.chapter.data[]',
+        context: { baseUrl: 'json.baseUrl', hash: 'json.chapter.hash' },
+        map: {
+          imageUrl: {
+            template: '{baseUrl}/data/{hash}/{item}',
+            transform: 'absolute-url',
+          },
+        },
+      },
+    },
+  } as const;
+
+  async function pagesInstallation() {
+    const parsed = validateRecipeDocument(PAGES_RECIPE);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return {
+      providerId: parsed.value.id,
+      recipe: parsed.value,
+      digest: await recipeDocumentDigest(parsed.value),
+      revision: 1,
+    };
+  }
+
+  it('Given a rolling request budget of one, When a pages refresh runs after the first resolve, Then it is refused typed without I/O', async () => {
+    const fetchImpl = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async (input) => {
+        expect(String(input)).toContain('/at-home/chapter-1');
+        return new Response(
+          JSON.stringify({
+            baseUrl: 'https://api.example.com',
+            chapter: { hash: 'h', data: ['0.jpg'] },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    );
+    const host = createRecipeRuntimeHost({
+      createWorker: () => {
+        const workerListeners = new Set<(message: unknown) => void>();
+        const hostListeners = new Set<(message: unknown) => void>();
+        const deliver = (listeners: Set<(message: unknown) => void>, message: unknown) => {
+          void Promise.resolve().then(() => {
+            for (const listener of listeners) listener(message);
+          });
+        };
+        const runtime = createRecipeWorkerRuntime({
+          engineVersion: String(RECIPE_ENGINE_VERSION),
+          port: {
+            post: (message) => deliver(hostListeners, message),
+            subscribe: (handler) => {
+              workerListeners.add(handler);
+              return () => workerListeners.delete(handler);
+            },
+          },
+        });
+        return {
+          post: (message: RecipeRpcHostMessage) => deliver(workerListeners, message),
+          subscribe: (handler: (message: unknown) => void) => {
+            hostListeners.add(handler);
+            return () => hostListeners.delete(handler);
+          },
+          terminate: () => runtime.dispose(),
+        } satisfies RecipeWorkerTransport;
+      },
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL) => {
+          onFinalUrl(String(input));
+          return fetchImpl(input);
+        }) as RecipeProviderFetch,
+      gateFor: () => gate() as never,
+      providerBudget: { requests: 1, responseBytes: 1_000_000, windowMs: 60_000 },
+      idleTimeoutMs: 0,
+      loadTimeoutMs: 500,
+      jobTimeoutMs: 2_000,
+      requestTimeoutMs: 1_000,
+    });
+    const runtime = host.runtimeFor(await pagesInstallation());
+    const initial = await runtime.run('pages', { chapterId: 'chapter-1' });
+    expect(initial).toMatchObject({
+      ok: true,
+      value: [
+        {
+          index: 0,
+          imageUrl: 'https://api.example.com/data/h/0.jpg',
+        },
+      ],
+    });
+    const refresh = await runtime.run('pages', { chapterId: 'chapter-1' });
+    expect(refresh).toMatchObject({
+      ok: false,
+      error: { code: RECIPE_ERROR_CODES.budgetLimit },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    host.dispose();
+  });
+});

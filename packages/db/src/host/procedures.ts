@@ -123,6 +123,7 @@ const chapterPage = z
         height: count.optional(),
         bytes: count.optional(),
         mimeType: text.optional(),
+        locatorExpiresAt: text.optional(),
       })
       .loose(),
     loadFailed: flag.optional(),
@@ -271,6 +272,20 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   upsertChapterWithPages: z.tuple([chapterMetadata.extend({ pages: z.array(chapterPage) })]),
   listChapterHeadersForMapping: z.tuple([id]),
   getChapter: z.tuple([id]),
+  getChapterPageLocator: z.tuple([id, z.number().int().nonnegative()]),
+  replaceChapterPageLocators: z.tuple([
+    id,
+    z
+      .array(
+        z.object({
+          pageIndex: z.number().int().nonnegative(),
+          pageId: id,
+          url: text,
+          locatorExpiresAt: text.optional(),
+        }),
+      )
+      .max(10_000),
+  ]),
   updateChapterPageDimensions: z.tuple([
     id,
     z

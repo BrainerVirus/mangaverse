@@ -1,5 +1,10 @@
 import type { ContentRating, MangaTitle } from '@app/shared';
-import { toProviderMangaId } from '@app/shared';
+import {
+  deriveLocatorExpiresAt,
+  LOCATOR_EXPIRY_MAX_TTL_MS,
+  LOCATOR_EXPIRY_MIN_TTL_MS,
+  toProviderMangaId,
+} from '@app/shared';
 import type {
   ProviderChapter,
   ProviderDetails,
@@ -169,17 +174,50 @@ export function toChapters(
 }
 
 /**
+ * Conservative locator TTL assumption for MangaDex at-home responses. The API
+ * documents a 15-minute guarantee for `.baseUrl` and no expiry field/header in
+ * the response shape (`GET /at-home/server/{chapterId}` has only result,
+ * baseUrl and chapter fields). We refresh 5 minutes early: 10 minutes from
+ * response receipt, clamped to 1–15 minutes. A response that carries the
+ * optional `expiresAt` field (used by replay fixtures / forward-compatible
+ * providers) takes precedence as the explicit typed signal.
+ */
+export const MANGADEX_AT_HOME_LOCATOR_TTL_MS = 10 * 60_000;
+export const MANGADEX_AT_HOME_LOCATOR_TTL_MIN_MS = LOCATOR_EXPIRY_MIN_TTL_MS;
+export const MANGADEX_AT_HOME_LOCATOR_TTL_MAX_MS = LOCATOR_EXPIRY_MAX_TTL_MS;
+
+export interface ToPagesOptions {
+  /** Clock at response receipt; injectable for deterministic expiry tests. */
+  readonly nowMs?: number;
+  /** Conservative TTL override, clamped to the at-home bounds. */
+  readonly locatorTtlMs?: number;
+}
+
+/**
  * Builds page URLs. When the requested quality is `data-saver` but the chapter
  * has no saver renditions, both the folder and the filenames fall back to the
  * original data rendition together — mixing a saver folder with data filenames
- * would produce broken URLs.
+ * would produce broken URLs. Each page carries the same typed locator expiry
+ * because the at-home base URL is chapter-scoped.
  */
-export function toPages(atHome: MdAtHome, quality: 'data' | 'data-saver'): readonly ProviderPage[] {
+export function toPages(
+  atHome: MdAtHome,
+  quality: 'data' | 'data-saver',
+  options: ToPagesOptions = {},
+): readonly ProviderPage[] {
   const useSaver = quality === 'data-saver' && atHome.dataSaver.length > 0;
   const folder = useSaver ? 'data-saver' : 'data';
   const files = useSaver ? atHome.dataSaver : atHome.data;
+  const locatorExpiresAt = deriveLocatorExpiresAt({
+    explicit: atHome.expiresAt,
+    nowMs: options.nowMs ?? Date.now(),
+    ttlMs: options.locatorTtlMs ?? MANGADEX_AT_HOME_LOCATOR_TTL_MS,
+    minTtlMs: MANGADEX_AT_HOME_LOCATOR_TTL_MIN_MS,
+    maxTtlMs: MANGADEX_AT_HOME_LOCATOR_TTL_MAX_MS,
+  });
   return files.map((file, index) => ({
     index,
     imageUrl: `${atHome.baseUrl}/${folder}/${atHome.hash}/${file}`,
+    locatorExpiresAt,
   }));
 }

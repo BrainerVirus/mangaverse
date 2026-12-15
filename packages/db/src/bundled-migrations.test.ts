@@ -48,6 +48,10 @@ const chapterReleaseIdentitySql = readFileSync(
   `${migrationsRoot}/0013_chapter_release_identity.sql`,
   'utf8',
 );
+const chapterPageLocatorExpirySql = readFileSync(
+  `${migrationsRoot}/0014_chapter_page_locator_expiry.sql`,
+  'utf8',
+);
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -120,6 +124,11 @@ const migrationFiles = [
     tag: '0013_chapter_release_identity',
     sql: chapterReleaseIdentitySql,
     hash: 'f655b10e2a6d198320a7a24bfc91906c5f8b3b364041a14ff8d21d083afc3bd4',
+  },
+  {
+    tag: '0014_chapter_page_locator_expiry',
+    sql: chapterPageLocatorExpirySql,
+    hash: 'ced8c8f46714427c6f9aa5999b0f461a5fbc558582f78b687e26830e2953b231',
   },
 ];
 
@@ -453,6 +462,75 @@ describe('0013 chapter release identity', () => {
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
     expect(singleValue(raw, 'SELECT COUNT(*) FROM chapters')).toBe(4);
     expect(singleValue(raw, "SELECT release_id FROM chapters WHERE id = 'legacy-a'")).toBe('rel-a');
+    raw.close();
+  });
+});
+
+describe('0014 chapter page locator expiry', () => {
+  it('Given a pre-S14b profile, When migrated, Then locators gain typed expiry, duplicates collapse and metadata survives', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    // A profile stopped at 0013, with a chapter and page rows already in it.
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 14) },
+      migrationFiles.slice(0, 14),
+    );
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('manga-1', 'Legacy', 'ongoing', 'safe', 0, 'map-1')`,
+    );
+    raw.run(
+      `INSERT INTO manga_provider_mappings
+        (id, manga_id, provider_id, provider_manga_id)
+       VALUES ('map-1', 'manga-1', 'prov-1', 'legacy-1')`,
+    );
+    raw.run(
+      `INSERT INTO chapters
+        (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, release_id, title, chapter_index)
+       VALUES ('chapter-1', 'manga-1', 'map-1', 'prov-1', 'rel-1', 'rel-1', 'Ch. 1', 1)`,
+    );
+    raw.run(
+      `INSERT INTO chapter_pages (id, chapter_id, page_index, image_url, width, height)
+       VALUES ('page-keep', 'chapter-1', 0, 'https://old.example/0.jpg', 800, 1200),
+              ('page-dup', 'chapter-1', 0, 'https://old.example/dup.jpg', 1, 1),
+              ('page-1', 'chapter-1', 1, 'https://old.example/1.jpg', 640, 960)`,
+    );
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    const columns = (raw.exec("PRAGMA table_info('chapter_pages')")[0]?.values ?? []).map(
+      (row) => row[1],
+    );
+    expect(columns).toContain('locator_expires_at');
+    const rows = (
+      raw.exec(
+        `SELECT id, page_index, image_url, locator_expires_at, width, height
+         FROM chapter_pages ORDER BY page_index`,
+      )[0]?.values ?? []
+    ).map((row) => [row[0], row[1], row[2], row[3], row[4], row[5]]);
+    expect(rows).toEqual([
+      ['page-keep', 0, 'https://old.example/0.jpg', null, 800, 1200],
+      ['page-1', 1, 'https://old.example/1.jpg', null, 640, 960],
+    ]);
+    expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
+    expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
+
+    const indexes = (raw.exec("PRAGMA index_list('chapter_pages')")[0]?.values ?? []).map(
+      (row) => row[1],
+    );
+    expect(indexes).toContain('chapter_pages_chapter_index_uidx');
+    expect(() =>
+      raw.run(
+        `INSERT INTO chapter_pages (id, chapter_id, page_index, image_url)
+         VALUES ('page-dup-2', 'chapter-1', 0, 'https://old.example/dup2.jpg')`,
+      ),
+    ).toThrow(/UNIQUE constraint failed/);
+
+    // Running the migration again changes nothing.
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM chapter_pages')).toBe(2);
     raw.close();
   });
 });

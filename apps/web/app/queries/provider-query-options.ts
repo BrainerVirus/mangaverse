@@ -1,9 +1,11 @@
 import type { AppDrizzleDb } from '@app/db/browser';
 import {
   getChapter,
+  getChapterPageLocator,
   getLibraryEntryForManga,
   getMangaIdentity,
   refreshLibraryUnreadCount,
+  replaceChapterPageLocators,
   upsertChapterWithPages,
 } from '@app/db/browser';
 import {
@@ -18,15 +20,25 @@ import type {
   ProviderDetails,
   ProviderPage,
 } from '@app/extensions-sdk';
+import { normalizeProviderError } from '@app/extensions-sdk/errors';
 import type { MangaDetailData } from '@/features/library';
 import type {
   ChapterId,
+  ChapterPage,
   MangaId,
   MangaIdentity,
   MangaProviderMapping,
   ProviderCapabilityKey,
 } from '@app/shared';
-import { hasProviderCapability, toProviderMangaId } from '@app/shared';
+import {
+  createAppError,
+  err,
+  hasProviderCapability,
+  isLocatorExpired,
+  ok,
+  toProviderMangaId,
+  type AppResult,
+} from '@app/shared';
 
 import {
   persistChapterPagesToDb,
@@ -405,4 +417,245 @@ export async function ensureProviderChapterPages(
     chapter,
     binding.toChapterPages(chapter.releaseId ?? providerChapterId, pages),
   );
+}
+
+const inFlightChapterLocatorRefreshes = new Map<
+  string,
+  Promise<AppResult<readonly ChapterPage[]>>
+>();
+
+async function providerCurrencySnapshot(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<string | null> {
+  const installed = await readInstalledExtensions(db);
+  const entry = installed.find((item) => String(item.manifest.id) === providerId && item.enabled);
+  if (entry === undefined) return null;
+  if (!canRunRecipeOnThisRuntime(entry.manifest)) return null;
+  if (entry.manifest.recipe !== undefined && getProviderBinding(providerId) === null) return null;
+  return [
+    providerId,
+    entry.checksum ?? '',
+    entry.manifest.checksum ?? '',
+    entry.manifest.version,
+    entry.manifest.recipe === undefined ? 'code' : 'recipe',
+    entry.sourceUrl,
+    entry.updatedAt ?? '',
+  ].join('|');
+}
+
+async function performProviderPagesRefresh(input: {
+  readonly db: AppDrizzleDb;
+  readonly providerId: string;
+  readonly chapter: NonNullable<Awaited<ReturnType<typeof getChapter>>>;
+  readonly binding: ProviderAppBinding;
+  readonly providerChapterId: string;
+  readonly providerMangaId: string;
+  readonly beforeCurrency: string;
+}): Promise<AppResult<readonly ChapterPage[]>> {
+  const { db, providerId, chapter, binding, providerChapterId, providerMangaId } = input;
+  const context = await providerContext(db, providerId);
+  if (context === null || context.provider.getPages === undefined) {
+    return err(
+      createAppError({
+        code: 'page.locator.stale',
+        message: 'The page link is no longer authorized for this source.',
+        retryable: false,
+      }),
+    );
+  }
+
+  const pagesResult = await Promise.resolve(
+    context.provider.getPages(context.ctx, toProviderMangaId(providerMangaId), providerChapterId),
+  ).then(
+    (pages): AppResult<readonly ProviderPage[]> => {
+      markProviderReachable(providerId);
+      return ok(pages);
+    },
+    async (error: unknown) => {
+      await recordProviderFailure(db, {
+        providerId,
+        operation: 'pages',
+        error,
+      });
+      return err(normalizeProviderError(error, { providerId, operation: 'pages' }));
+    },
+  );
+  if (!pagesResult.ok) return pagesResult;
+  const pages = pagesResult.value;
+
+  // Revalidate grant/revision/digest currency before writing refreshed locators:
+  // a recipe revocation, digest change or binding rebuild mid-flight must never
+  // silently persist or continue on old locators.
+  const afterCurrency = await providerCurrencySnapshot(db, providerId);
+  const currentBinding = getBindingForChapterId(chapter.id);
+  const currentChapter = await getChapter(db, chapter.id);
+  if (
+    afterCurrency === null ||
+    afterCurrency !== input.beforeCurrency ||
+    currentBinding !== binding ||
+    currentChapter === undefined ||
+    currentChapter.providerChapterId !== chapter.providerChapterId ||
+    currentChapter.releaseId !== chapter.releaseId ||
+    String(currentChapter.mangaId) !== String(chapter.mangaId)
+  ) {
+    return err(
+      createAppError({
+        code: 'page.locator.stale',
+        message: 'The page link is no longer authorized for this source.',
+        retryable: false,
+      }),
+    );
+  }
+
+  const mapped = binding.toChapterPages(chapter.releaseId ?? providerChapterId, pages);
+  if (mapped.length === 0 || new Set(mapped.map((page) => page.index)).size !== mapped.length) {
+    return err(
+      createAppError({
+        code: 'page.locator.invalid',
+        message: 'The provider returned an invalid page locator list.',
+        retryable: false,
+      }),
+    );
+  }
+  const replaced = await replaceChapterPageLocators(
+    db,
+    chapter.id,
+    mapped.map((page) => ({
+      pageIndex: page.index,
+      pageId: page.id,
+      url: page.image.url,
+      ...(page.image.locatorExpiresAt !== undefined
+        ? { locatorExpiresAt: page.image.locatorExpiresAt }
+        : {}),
+    })),
+  );
+  if (!replaced.ok) return err(replaced.error);
+  return ok(mapped);
+}
+
+export interface RefreshChapterPageLocatorInput {
+  readonly providerId: string;
+  readonly mangaId: string;
+  readonly chapterId: string;
+  readonly pageIndex: number;
+  readonly staleUrl: string;
+}
+
+/**
+ * Bounded at-home locator re-resolve through the provider's pages operation.
+ * Re-resolves once for a stale page through a chapter-level single-flight,
+ * revalidating the provider grant/revision/digest before and after I/O. The
+ * pages operation charges the provider's existing rate gate and worker job /
+ * rolling budgets and watchdog; concurrent callers share one in-flight call.
+ * Refreshed locators replace rows by stable page identity and the next byte
+ * fetch goes through the normal S14c image gate.
+ */
+export async function refreshProviderChapterPageLocator(
+  db: AppDrizzleDb,
+  input: RefreshChapterPageLocatorInput,
+): Promise<AppResult<{ readonly url: string; readonly locatorExpiresAt?: string }>> {
+  const chapterId = input.chapterId as ChapterId;
+  const chapter = await getChapter(db, chapterId);
+  if (chapter === undefined) {
+    return err(
+      createAppError({
+        code: 'page.locator.stale',
+        message: 'The page link is no longer authorized for this source.',
+        retryable: false,
+      }),
+    );
+  }
+  const binding = getBindingForChapterId(chapter.id);
+  if (
+    binding === null ||
+    binding.providerId !== input.providerId ||
+    String(chapter.mangaId) !== String(input.mangaId) ||
+    (chapter.providerId !== undefined && String(chapter.providerId) !== input.providerId)
+  ) {
+    return err(
+      createAppError({
+        code: 'page.locator.stale',
+        message: 'The page link is no longer authorized for this source.',
+        retryable: false,
+      }),
+    );
+  }
+  const providerChapterId = binding.parseAppChapterId(chapter.id);
+  const providerMangaId = binding.parseAppMangaId(chapter.mangaId);
+  if (providerChapterId === null || providerMangaId === null) {
+    return err(
+      createAppError({
+        code: 'page.locator.stale',
+        message: 'The page link is no longer authorized for this source.',
+        retryable: false,
+      }),
+    );
+  }
+
+  // Another refresh may already have replaced this locator with a fresh one
+  // (for example page 0 refreshed the whole chapter while page 1 raced in).
+  const current = await getChapterPageLocator(db, chapter.id, input.pageIndex);
+  if (
+    current !== undefined &&
+    (current.url !== input.staleUrl
+      ? !isLocatorExpired(current.locatorExpiresAt)
+      : current.locatorExpiresAt !== undefined && !isLocatorExpired(current.locatorExpiresAt))
+  ) {
+    return ok({
+      url: current.url,
+      ...(current.locatorExpiresAt !== undefined
+        ? { locatorExpiresAt: current.locatorExpiresAt }
+        : {}),
+    });
+  }
+
+  const beforeCurrency = await providerCurrencySnapshot(db, binding.providerId);
+  if (beforeCurrency === null || getBindingForChapterId(chapter.id) !== binding) {
+    return err(
+      createAppError({
+        code: 'page.locator.stale',
+        message: 'The page link is no longer authorized for this source.',
+        retryable: false,
+      }),
+    );
+  }
+
+  const key = `${binding.providerId}\u0000${chapter.id}`;
+  let inFlight = inFlightChapterLocatorRefreshes.get(key);
+  if (inFlight === undefined) {
+    inFlight = performProviderPagesRefresh({
+      db,
+      providerId: binding.providerId,
+      chapter,
+      binding,
+      providerChapterId,
+      providerMangaId,
+      beforeCurrency,
+    });
+    inFlightChapterLocatorRefreshes.set(key, inFlight);
+    void inFlight.finally(() => {
+      if (inFlightChapterLocatorRefreshes.get(key) === inFlight) {
+        inFlightChapterLocatorRefreshes.delete(key);
+      }
+    });
+  }
+  const refreshed = await inFlight;
+  if (!refreshed.ok) return refreshed;
+  const target = refreshed.value.find((page) => page.index === input.pageIndex);
+  if (target === undefined) {
+    return err(
+      createAppError({
+        code: 'page.locator.invalid',
+        message: 'The refreshed page list does not contain this page.',
+        retryable: false,
+      }),
+    );
+  }
+  return ok({
+    url: target.image.url,
+    ...(target.image.locatorExpiresAt !== undefined
+      ? { locatorExpiresAt: target.image.locatorExpiresAt }
+      : {}),
+  });
 }

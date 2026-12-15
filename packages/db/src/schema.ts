@@ -244,6 +244,7 @@ export const chapterPages = sqliteTable(
       .references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
     pageIndex: integer('page_index').notNull(),
     imageUrl: text('image_url').notNull(),
+    locatorExpiresAt: text('locator_expires_at'),
     width: integer('width'),
     height: integer('height'),
     bytes: integer('bytes'),
@@ -252,7 +253,11 @@ export const chapterPages = sqliteTable(
     retryCount: integer('retry_count'),
     lastErrorCode: text('last_error_code'),
   },
-  (t) => [index('chapter_pages_chapter_idx').on(t.chapterId)],
+  (t) => [
+    index('chapter_pages_chapter_idx').on(t.chapterId),
+    // Stable page identity: one locator row per chapter release and page index.
+    uniqueIndex('chapter_pages_chapter_index_uidx').on(t.chapterId, t.pageIndex),
+  ],
 );
 
 export const chapterReadState = sqliteTable(
