@@ -1611,3 +1611,314 @@ describe('page cache image codec gate', () => {
     expect(calls).toEqual(before);
   });
 });
+
+describe('legacy page rows and completion semantics', () => {
+  const RAW_JXL = new Uint8Array([0xff, 0x0a, 0x00, 0x01, 0x02]);
+  const BOXED_JXL = new Uint8Array([
+    0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+  ]);
+
+  function copyBuffer(bytes: Uint8Array): ArrayBuffer {
+    const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength));
+    copy.set(bytes);
+    return copy.buffer;
+  }
+
+  async function seedLegacyRow(
+    db: Awaited<ReturnType<typeof createSqlJsHarness>>['db'],
+    adapter: PlatformAdapter,
+    input: {
+      readonly pageIndex?: number;
+      readonly recordedMimeType: string;
+      readonly blobMimeType: string;
+      readonly bytes: Uint8Array;
+      readonly blobKey?: string;
+    },
+  ) {
+    const pageIndex = input.pageIndex ?? 0;
+    const blobKey =
+      input.blobKey ??
+      buildPageBlobKey(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, pageIndex);
+    const put = await adapter.blobStorage.put(blobKey, copyBuffer(input.bytes), input.blobMimeType);
+    expect(put.ok).toBe(true);
+    await upsertCacheEntry(db, {
+      id: buildPageCacheEntryId(CHAPTER.providerId, CHAPTER.mangaId, CHAPTER.chapterId, pageIndex),
+      providerId: CHAPTER.providerId,
+      mangaId: CHAPTER.mangaId,
+      chapterId: CHAPTER.chapterId,
+      cacheKind: PAGE_CACHE_KIND,
+      sourceUrl: `https://uploads.mangadex.org/legacy-${pageIndex}.jpg`,
+      mimeType: input.recordedMimeType,
+      byteSize: input.bytes.byteLength,
+      blobKey,
+      metadata: { pageIndex, retention: 'read' },
+    });
+    return blobKey;
+  }
+
+  it('Given a desktop legacy row with jpeg metadata but JXL bytes, When resolving, Then the serve gate refusal is typed and no URL is issued', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter = {
+      ...base.adapter,
+      blobStorage: {
+        ...base.adapter.blobStorage,
+        resolveUrl: async () => ({
+          ok: false as const,
+          error: {
+            code: 'image.mime-mismatch',
+            message: "This image doesn't match the type its source declared.",
+            retryable: false,
+            details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+          },
+        }),
+      },
+    } as unknown as PlatformAdapter;
+    await seedLegacyRow(db, base.adapter, {
+      recordedMimeType: 'image/jpeg',
+      blobMimeType: 'image/jpeg',
+      bytes: RAW_JXL,
+    });
+
+    const outcome = await getCachedPageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+    expect(base.calls.createObjectUrl()).toBe(0);
+  });
+
+  it('Given a supported legacy desktop row, When resolving, Then its page:// URL still resolves', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    const adapter = {
+      ...base.adapter,
+      blobStorage: {
+        ...base.adapter.blobStorage,
+        resolveUrl: async () => ({ ok: true as const, value: 'page://store/legacy-ok' }),
+      },
+    } as unknown as PlatformAdapter;
+    await seedLegacyRow(db, base.adapter, {
+      recordedMimeType: 'image/jpeg',
+      blobMimeType: 'image/jpeg',
+      bytes: new Uint8Array(jpegBytes()),
+    });
+
+    const outcome = await getCachedPageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'resolved',
+      result: { objectUrl: 'page://store/legacy-ok', fromCache: true },
+    });
+  });
+
+  it('Given a web legacy row with jpeg metadata but JXL bytes, When reading cached bytes, Then it fails typed mismatch', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, calls } = createPageAdapter();
+    await seedLegacyRow(db, adapter, {
+      recordedMimeType: 'image/jpeg',
+      blobMimeType: 'image/jpeg',
+      bytes: BOXED_JXL,
+    });
+
+    const outcome = await getCachedPageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+    expect(calls.createObjectUrl()).toBe(0);
+  });
+
+  it('Given a legacy row recorded as unsupported image/jxl, When listing with or without the adapter, Then it is never counted cached', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter } = createPageAdapter();
+    await seedLegacyRow(db, adapter, {
+      recordedMimeType: 'image/jxl',
+      blobMimeType: 'image/jxl',
+      bytes: RAW_JXL,
+    });
+
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([]);
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([]);
+  });
+
+  it('Given a legacy image/jxl row, When verified prefetch runs, Then it excludes it and re-fetches through admission to replace it', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, calls } = createPageAdapter();
+    await seedLegacyRow(db, adapter, {
+      recordedMimeType: 'image/jxl',
+      blobMimeType: 'image/jxl',
+      bytes: RAW_JXL,
+    });
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg' }],
+      verifyCachedBlobs: true,
+    });
+
+    expect(outcome).toMatchObject({ cachedPages: 0, fetchedPages: 1, failedPages: 0 });
+    expect(calls.fetch()).toBe(1);
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([0]);
+    const entries = await listCacheEntriesForManga(db, CHAPTER.providerId, CHAPTER.mangaId);
+    expect(entries[0]?.mimeType).toBe('image/jpeg');
+  });
+
+  it('Given a legacy unsupported row whose source still serves JXL, When verified prefetch runs, Then it fails typed and stays uncounted', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter } = createPageAdapter();
+    adapter.network.fetchBytes = async () =>
+      ok({ data: copyBuffer(RAW_JXL), mimeType: 'image/jxl' });
+    await seedLegacyRow(db, adapter, {
+      recordedMimeType: 'image/jxl',
+      blobMimeType: 'image/jxl',
+      bytes: RAW_JXL,
+    });
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg' }],
+      verifyCachedBlobs: true,
+    });
+
+    expect(outcome).toMatchObject({
+      fetchedPages: 0,
+      failedPages: 1,
+      failures: [{ pageIndex: 0, code: 'unsupported-format' }],
+    });
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([]);
+  });
+
+  it('Given a lying-metadata web row with JXL bytes, When listing with the adapter, Then it is excluded and verified prefetch re-fetches and replaces it', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter, calls } = createPageAdapter();
+    await seedLegacyRow(db, adapter, {
+      recordedMimeType: 'image/jpeg',
+      blobMimeType: 'image/jpeg',
+      bytes: RAW_JXL,
+    });
+
+    // Without an adapter the listing is only a metadata hint.
+    expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual([0]);
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([]);
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg' }],
+      verifyCachedBlobs: true,
+    });
+
+    expect(outcome).toMatchObject({ cachedPages: 0, fetchedPages: 1, failedPages: 0 });
+    expect(calls.fetch()).toBe(1);
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([0]);
+    const entries = await listCacheEntriesForManga(db, CHAPTER.providerId, CHAPTER.mangaId);
+    expect(entries[0]?.mimeType).toBe('image/jpeg');
+  });
+
+  it('Given a lying-metadata desktop row whose serve gate refuses, When listing with the adapter, Then it is excluded and verified prefetch re-fetches', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter } = createPageAdapter();
+    let refused = true;
+    adapter.blobStorage.resolveUrl = async () =>
+      refused
+        ? err({
+            code: 'image.mime-mismatch',
+            message: "This image doesn't match the type its source declared.",
+            details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+          })
+        : ok('page://store/replaced');
+    await seedLegacyRow(db, adapter, {
+      recordedMimeType: 'image/jpeg',
+      blobMimeType: 'image/jpeg',
+      bytes: RAW_JXL,
+    });
+
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([]);
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg' }],
+      verifyCachedBlobs: true,
+    });
+    expect(outcome).toMatchObject({ cachedPages: 0, fetchedPages: 1, failedPages: 0 });
+    refused = false;
+    expect(await listCachedChapterPageIndexes(db, { ...CHAPTER, adapter })).toEqual([0]);
+  });
+
+  it('Given a lying-metadata desktop row whose source still lies, When resolving after re-fetch, Then the serve gate still refuses typed', async () => {
+    const { db } = await createSqlJsHarness();
+    const base = createPageAdapter();
+    base.adapter.network.fetchBytes = async () =>
+      ok({ data: copyBuffer(RAW_JXL), mimeType: 'image/jpeg' });
+    const adapter = {
+      ...base.adapter,
+      blobStorage: {
+        ...base.adapter.blobStorage,
+        resolveUrl: async () => ({
+          ok: false as const,
+          error: {
+            code: 'image.mime-mismatch',
+            message: "This image doesn't match the type its source declared.",
+            details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+          },
+        }),
+      },
+    } as unknown as PlatformAdapter;
+    await seedLegacyRow(db, base.adapter, {
+      recordedMimeType: 'image/jpeg',
+      blobMimeType: 'image/jpeg',
+      bytes: RAW_JXL,
+    });
+
+    const outcome = await prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg' }],
+      verifyCachedBlobs: true,
+    });
+    expect(outcome).toMatchObject({
+      fetchedPages: 0,
+      failedPages: 1,
+      failures: [{ pageIndex: 0, code: 'mime-mismatch' }],
+    });
+    const resolved = await resolvePageObjectUrlOutcome({
+      db,
+      adapter,
+      ...CHAPTER,
+      pageIndex: 0,
+      remoteUrl: 'https://uploads.mangadex.org/legacy-0.jpg',
+    });
+    expect(resolved).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+  });
+});

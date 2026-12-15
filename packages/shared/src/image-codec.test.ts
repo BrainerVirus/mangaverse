@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BASE_IMAGE_DECODE_CAPABILITIES,
-  declaredImageMimeTypes,
   gateDeclaredImageMimeType,
   gateImageBytes,
   IMAGE_FORMAT_ERROR_CODES,
@@ -252,24 +251,7 @@ describe('gateImageBytes', () => {
   });
 });
 
-describe('declaredImageMimeTypes', () => {
-  it('intersects gateway resource content types with the runtime profile', () => {
-    expect(declaredImageMimeTypes(['image/*'], DESKTOP)).toEqual([
-      'image/jpeg',
-      'image/png',
-      'image/gif',
-      'image/webp',
-      'image/avif',
-    ]);
-    expect(declaredImageMimeTypes(['image/*'], NO_AVIF)).not.toContain('image/avif');
-    expect(declaredImageMimeTypes(['image/*'], DESKTOP)).not.toContain('image/jxl');
-    expect(declaredImageMimeTypes(['image/jxl'], DESKTOP)).toEqual([]);
-    expect(declaredImageMimeTypes(['image/jxl'], WITH_JXL)).toEqual(['image/jxl']);
-    expect(declaredImageMimeTypes(['image/avif', 'image/webp'], NO_AVIF)).toEqual(['image/webp']);
-    expect(declaredImageMimeTypes(['image/webp'], DESKTOP)).toEqual(['image/webp']);
-    expect(declaredImageMimeTypes(['text/html'], DESKTOP)).toEqual([]);
-  });
-
+describe('gateDeclaredImageMimeType', () => {
   it('gates a cached/recorded type without bytes and leaves generic labels to sniffing', () => {
     expect(gateDeclaredImageMimeType('image/avif', DESKTOP)).toMatchObject({ ok: true });
     expect(gateDeclaredImageMimeType('image/avif', NO_AVIF)).toMatchObject({

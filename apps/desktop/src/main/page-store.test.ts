@@ -688,3 +688,69 @@ describe('page protocol', () => {
     });
   });
 });
+
+describe('legacy stored rows (serve-time byte gate)', () => {
+  const RAW_JXL = new Uint8Array([0xff, 0x0a, 0x00, 0x01, 0x02]);
+  const BOXED_JXL = new Uint8Array([
+    0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+  ]);
+
+  async function seedLegacyRow(
+    key: string,
+    bytes: Uint8Array,
+    recordedMimeType: string,
+  ): Promise<{ readonly id: string; readonly path: string }> {
+    const id = pageIdForKey(key);
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, id), bytes);
+    await writeFile(join(root, `${id}.json`), JSON.stringify({ key, mimeType: recordedMimeType }));
+    return { id, path: join(root, id) };
+  }
+
+  it('Given a legacy row with image/jpeg metadata but raw JXL bytes, When resolving its URL, Then it throws typed mismatch and issues no URL', async () => {
+    const { id } = await seedLegacyRow(KEY, RAW_JXL, 'image/jpeg');
+
+    await expect(store.urlFor(KEY)).rejects.toMatchObject({
+      name: 'ImageGateError',
+      code: 'image.mime-mismatch',
+      details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+    });
+    expect(await store.resolve(pageUrlForId(id))).toEqual({ kind: 'refused', status: 415 });
+    const response = await handler()(pageRequest(pageUrlForId(id), { initiatorOrigin: APP }));
+    expect(response.status).toBe(415);
+  });
+
+  it('Given a legacy row with image/png metadata but boxed JXL bytes, When resolving, Then it refuses typed mismatch too', async () => {
+    const { id } = await seedLegacyRow(KEY, BOXED_JXL, 'image/png');
+
+    await expect(store.urlFor(KEY)).rejects.toMatchObject({
+      code: 'image.mime-mismatch',
+      details: { format: 'jxl', declaredMimeType: 'image/png' },
+    });
+    expect(await store.resolve(pageUrlForId(id))).toEqual({ kind: 'refused', status: 415 });
+  });
+
+  it('Given a supported legacy row written before the gate, When resolving, Then it returns the same page:// URL and serves its bytes', async () => {
+    const { id, path } = await seedLegacyRow(KEY, PNG, 'image/png');
+
+    expect(await store.urlFor(KEY)).toBe(pageUrlForId(id));
+    expect(await store.resolve(pageUrlForId(id))).toMatchObject({
+      kind: 'file',
+      path,
+      mimeType: 'image/png',
+      id,
+    });
+    const response = await handler()(pageRequest(pageUrlForId(id), { initiatorOrigin: APP }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/png');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+  });
+
+  it('Given a legacy row with non-image bytes, When resolving, Then it refuses typed unrecognized-format', async () => {
+    await seedLegacyRow(KEY, new TextEncoder().encode('<html>'), 'image/jpeg');
+
+    await expect(store.urlFor(KEY)).rejects.toMatchObject({
+      code: 'image.unrecognized-format',
+    });
+  });
+});
