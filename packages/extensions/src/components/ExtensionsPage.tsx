@@ -38,6 +38,7 @@ import type {
   InstalledProviderSummary,
   ProviderUnreachableCauses,
 } from '../types.js';
+import { ProviderTrustBadge } from './ProviderTrustNotice.js';
 
 export interface ExtensionsPageProps {
   data: ExtensionsPageData | undefined;
@@ -163,6 +164,7 @@ function ProviderNavigation({
                   <Badge variant={healthBadgeVariant(provider.health)}>
                     {healthLabel(provider.health)}
                   </Badge>
+                  <ProviderTrustBadge trust={provider.trust} />
                   {providerFailures[provider.id] !== undefined ? (
                     <Badge variant="destructive">
                       Unreachable: {networkCausePhrase(providerFailures[provider.id]!)}
@@ -214,6 +216,7 @@ function ExtensionsProviderDetail({
             <Badge variant={healthBadgeVariant(provider.health)}>
               {healthLabel(provider.health)}
             </Badge>
+            <ProviderTrustBadge trust={provider.trust} />
             {unreachableCause === undefined ? null : (
               <Badge variant="destructive">
                 Unreachable: {networkCausePhrase(unreachableCause)}
