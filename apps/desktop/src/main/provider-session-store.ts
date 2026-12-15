@@ -123,9 +123,12 @@ function parseSetCookie(header: string, requestUrl: URL, now: number): ParsedCoo
   let hostOnly = true;
   let path = defaultCookiePath(requestUrl.pathname);
   let secure = false;
-  let expiresAt: number | undefined;
-  let maxAgeSeen = false;
-  let remove = false;
+  // RFC 6265: Max-Age takes precedence over Expires by attribute type, not by
+  // the order attributes appear in the Set-Cookie header. Collect both first;
+  // invalid Max-Age / Expires values are ignored.
+  let hasValidMaxAge = false;
+  let maxAgeSeconds: number | undefined;
+  let parsedExpires: number | undefined;
   for (const rawAttribute of parts.slice(1)) {
     const attribute = rawAttribute.trim();
     if (attribute.length === 0) continue;
@@ -157,23 +160,27 @@ function parseSetCookie(header: string, requestUrl: URL, now: number): ParsedCoo
       if (!/^-?\d+$/.test(attributeValue)) continue;
       const seconds = Number(attributeValue);
       if (!Number.isSafeInteger(seconds)) continue;
-      maxAgeSeen = true;
-      if (seconds <= 0) {
-        remove = true;
-        expiresAt = now;
-      } else {
-        expiresAt = now + seconds * 1000;
-      }
+      hasValidMaxAge = true;
+      maxAgeSeconds = seconds;
       continue;
     }
     if (attributeName === 'expires') {
-      if (maxAgeSeen) continue;
       const parsed = Date.parse(attributeValue);
-      if (Number.isFinite(parsed)) {
-        if (parsed <= now) remove = true;
-        expiresAt = parsed;
-      }
+      if (Number.isFinite(parsed)) parsedExpires = parsed;
     }
+  }
+  let expiresAt: number | undefined;
+  let remove = false;
+  if (hasValidMaxAge && maxAgeSeconds !== undefined) {
+    if (maxAgeSeconds <= 0) {
+      remove = true;
+      expiresAt = now;
+    } else {
+      expiresAt = now + maxAgeSeconds * 1000;
+    }
+  } else if (parsedExpires !== undefined) {
+    expiresAt = parsedExpires;
+    if (parsedExpires <= now) remove = true;
   }
   if (secure && requestUrl.protocol !== 'https:') return undefined;
   return { name, value, path, domain, hostOnly, secure, expiresAt, remove };

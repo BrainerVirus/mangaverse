@@ -142,3 +142,57 @@ describe('provider session store', () => {
     await expect(store.cookiesFor('p', url)).resolves.toBeUndefined();
   });
 });
+
+describe('provider session cookie attribute precedence', () => {
+  it('applies Max-Age over Expires regardless of attribute order', async () => {
+    let now = 1_700_000_000_000;
+    const directory = tempDirectory();
+    const store = createProviderSessionStore({
+      directory,
+      storage: fakeStorage(),
+      platform: 'darwin',
+      now: () => now,
+    });
+    const url = new URL('https://api.example.com/v1');
+    const past = 'Thu, 01 Jan 1970 00:00:00 GMT';
+    const future = 'Thu, 01 Jan 2099 00:00:00 GMT';
+
+    await store.storeSetCookie('past-then-max', url, `a=1; Expires=${past}; Max-Age=3600`);
+    await store.storeSetCookie('max-then-past', url, `b=2; Max-Age=3600; Expires=${past}`);
+    await store.storeSetCookie('future-then-zero', url, `c=3; Expires=${future}; Max-Age=0`);
+    await store.storeSetCookie('zero-then-future', url, `d=4; Max-Age=0; Expires=${future}`);
+    await store.storeSetCookie('negative-max', url, `e=5; Max-Age=-1; Expires=${future}`);
+    await store.storeSetCookie(
+      'invalid-max-future-expires',
+      url,
+      `f=6; Max-Age=abc; Expires=${future}`,
+    );
+    await store.storeSetCookie(
+      'invalid-max-past-expires',
+      url,
+      `g=7; Max-Age=abc; Expires=${past}`,
+    );
+    await store.storeSetCookie(
+      'future-expires-positive-max',
+      url,
+      `h=8; Expires=${future}; Max-Age=10`,
+    );
+
+    await expect(store.cookiesFor('past-then-max', url)).resolves.toBe('a=1');
+    await expect(store.cookiesFor('max-then-past', url)).resolves.toBe('b=2');
+    await expect(store.cookiesFor('future-then-zero', url)).resolves.toBeUndefined();
+    await expect(store.cookiesFor('zero-then-future', url)).resolves.toBeUndefined();
+    await expect(store.cookiesFor('negative-max', url)).resolves.toBeUndefined();
+    await expect(store.cookiesFor('invalid-max-future-expires', url)).resolves.toBe('f=6');
+    await expect(store.cookiesFor('invalid-max-past-expires', url)).resolves.toBeUndefined();
+
+    now += 9_999;
+    await expect(store.cookiesFor('past-then-max', url)).resolves.toBe('a=1');
+    await expect(store.cookiesFor('future-expires-positive-max', url)).resolves.toBe('h=8');
+    now += 2;
+    await expect(store.cookiesFor('future-expires-positive-max', url)).resolves.toBeUndefined();
+    await expect(store.cookiesFor('past-then-max', url)).resolves.toBe('a=1');
+    now += 3_600_000;
+    await expect(store.cookiesFor('past-then-max', url)).resolves.toBeUndefined();
+  });
+});
