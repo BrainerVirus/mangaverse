@@ -133,8 +133,8 @@ test('Given an uncached chapter, When it opens, Then progress shows and the open
     await new Promise((resolve) => setTimeout(resolve, 120));
     await route.fulfill({
       status: 200,
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect width="800" height="1200" fill="white"/></svg>',
+      contentType: 'image/png',
+      body: PAGE,
     });
   });
   await page.route('**/api.mangadex.org/at-home/**', async (route) => {

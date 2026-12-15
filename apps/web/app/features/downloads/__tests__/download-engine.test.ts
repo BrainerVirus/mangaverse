@@ -109,7 +109,7 @@ function createAdapter(options: AdapterOptions = {}): {
             if (options.failFetchFor?.(url) === true) {
               return { ok: false as const, error: { code: 'network.failed', message: 'offline' } };
             }
-            return ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' });
+            return ok({ data: new Uint8Array([0xff, 0xd8, 0xff]).buffer, mimeType: 'image/jpeg' });
           } finally {
             inFlight -= 1;
           }

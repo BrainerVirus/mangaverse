@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, ok, type AppResult } from '@app/shared';
 import type { PlatformAdapter, PlatformNetworkFetchOptions } from '@app/platform';
 import { createSqlJsHarness } from '@app/db/testing';
+import { jpegBytes, pngBytes } from './testing/image-fixtures.js';
 
 import {
   getCachedCoverObjectUrl,
+  getCachedCoverObjectUrlOutcome,
   getCoverCacheUsage,
   resolveCoverObjectUrl,
+  resolveCoverObjectUrlOutcome,
   resolveCoverUrl,
   storeCoverInCache,
 } from './cover-cache-store.js';
@@ -91,7 +94,7 @@ function createMockAdapter(
         if (url.includes('fail')) {
           return ok(undefined);
         }
-        return ok({ data: new Uint8Array([9, 8, 7]).buffer, mimeType: 'image/jpeg' });
+        return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
       },
     },
   };
@@ -111,7 +114,7 @@ describe('cover cache store', () => {
   it('stores and reads cover blobs from cache metadata + blob storage', async () => {
     const { db } = await createSqlJsHarness();
     const adapter = createMockAdapter();
-    const data = new Uint8Array([1, 2, 3]).buffer;
+    const data = jpegBytes();
 
     const stored = await storeCoverInCache({
       db,
@@ -153,7 +156,7 @@ describe('cover cache store', () => {
       providerId: 'mangadex',
       mangaId: 'dev-md-old',
       remoteUrl: 'https://example.com/old.jpg',
-      data: new Uint8Array(100).buffer,
+      data: jpegBytes(100),
       mimeType: 'image/jpeg',
     });
 
@@ -163,7 +166,7 @@ describe('cover cache store', () => {
       providerId: 'mangadex',
       mangaId: 'dev-md-new',
       remoteUrl: 'https://example.com/new.jpg',
-      data: new Uint8Array(200).buffer,
+      data: jpegBytes(200),
       mimeType: 'image/jpeg',
     });
 
@@ -186,7 +189,7 @@ describe('cover cache store', () => {
       providerId: 'mangadex',
       mangaId: 'dev-md-override',
       remoteUrl: 'https://uploads.mangadex.org/covers/provider.jpg',
-      data: new Uint8Array([1, 1, 1]).buffer,
+      data: jpegBytes(),
       mimeType: 'image/jpeg',
     });
     expect(old?.fromCache).toBe(false);
@@ -239,7 +242,7 @@ describe('cover cache store', () => {
         await oldGate;
       }
       return ok({
-        data: new Uint8Array(url.includes('/old.jpg') ? [1] : [2]).buffer,
+        data: url.includes('/old.jpg') ? jpegBytes() : jpegBytes(),
         mimeType: 'image/jpeg',
       });
     };
@@ -493,7 +496,7 @@ describe('cover cache store with a main-side fetch-and-store', () => {
     const base = createMockAdapter();
     const fetchBytes = vi.fn<
       (url: string) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
-    >(async () => ok({ data: new Uint8Array([1]).buffer, mimeType: 'image/jpeg' }));
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
     const adapter: PlatformAdapter = {
       ...base,
       providerNetwork: { ...base.providerNetwork, isAllowedHost: () => false },
@@ -520,7 +523,7 @@ describe('cover cache store with a main-side fetch-and-store', () => {
         url: string,
         options?: PlatformNetworkFetchOptions,
       ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
-    >(async () => ok({ data: new Uint8Array([1, 2, 3]).buffer, mimeType: 'image/jpeg' }));
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
     const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
 
     const resolved = await resolveCoverObjectUrl({
@@ -548,7 +551,7 @@ describe('cover cache store failure paths and concurrency', () => {
       providerId: 'mangadex',
       mangaId: 'fallback-url',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: new Uint8Array([1, 2]).buffer,
+      data: jpegBytes(),
       mimeType: 'image/jpeg',
     });
     const originalGet = adapter.blobStorage.get.bind(adapter.blobStorage);
@@ -578,7 +581,7 @@ describe('cover cache store failure paths and concurrency', () => {
       providerId: 'mangadex',
       mangaId: 'missing-file',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: new Uint8Array([1]).buffer,
+      data: jpegBytes(),
       mimeType: 'image/jpeg',
     });
     adapter.blobStorage.resolveUrl = async () => ok(undefined);
@@ -607,7 +610,7 @@ describe('cover cache store failure paths and concurrency', () => {
       providerId: 'mangadex',
       mangaId: 'blob-missing',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: new Uint8Array([1]).buffer,
+      data: jpegBytes(),
       mimeType: 'image/jpeg',
     });
     const input = {
@@ -636,7 +639,7 @@ describe('cover cache store failure paths and concurrency', () => {
       providerId: 'mangadex',
       mangaId: 'no-url',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: new Uint8Array([1]).buffer,
+      data: jpegBytes(),
       mimeType: 'image/jpeg',
     });
     expect(stored).toBeUndefined();
@@ -664,7 +667,7 @@ describe('cover cache store failure paths and concurrency', () => {
       providerId: 'mangadex',
       mangaId: 'put-failed',
       remoteUrl: 'https://example.com/cover.jpg',
-      data: new Uint8Array([1]).buffer,
+      data: jpegBytes(),
       mimeType: 'image/jpeg',
     });
 
@@ -711,7 +714,7 @@ describe('cover cache store failure paths and concurrency', () => {
       fetchBytes += 1;
       started();
       await gate;
-      return ok({ data: new Uint8Array([5, 6]).buffer, mimeType: 'image/png' });
+      return ok({ data: pngBytes(), mimeType: 'image/png' });
     };
     const input = {
       db,
@@ -772,7 +775,7 @@ describe('cover cache store failure paths and concurrency', () => {
 
     adapter.network.fetchBytes = async () => {
       fetchBytes += 1;
-      return ok({ data: new Uint8Array([7]).buffer, mimeType: 'image/jpeg' });
+      return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
     };
     const retried = await resolveCoverObjectUrl(input);
     expect(retried?.fromCache).toBe(false);
@@ -858,5 +861,192 @@ describe('cover cache store failure paths and concurrency', () => {
       remoteUrl: 'https://uploads.mangadex.org/fail.jpg',
     });
     expect(failed).toBeUndefined();
+  });
+});
+
+describe('cover cache image codec gate', () => {
+  const RAW_JXL = new Uint8Array([0xff, 0x0a, 0x00, 0x01]);
+  const JXL_BOXED = new Uint8Array([
+    0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+  ]);
+
+  it('Given a JXL cover declared image/jpeg, When resolved, Then it fails typed mismatch and creates no object URL', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    adapter.network.fetchBytes = async () =>
+      ok({
+        data: (() => {
+          const copy = new Uint8Array(new ArrayBuffer(RAW_JXL.byteLength));
+          copy.set(RAW_JXL);
+          return copy.buffer;
+        })(),
+        mimeType: 'image/jpeg',
+      });
+    const createObjectUrl = vi.spyOn(adapter.blobStorage, 'createObjectUrl');
+
+    const outcome = await resolveCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'dev-md-jxl',
+      remoteUrl: 'https://uploads.mangadex.org/covers/jxl.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+    expect(createObjectUrl).not.toHaveBeenCalled();
+  });
+
+  it('Given boxed JXL declared image/jxl, When stored or resolved, Then it is refused unsupported-format', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    adapter.network.fetchBytes = async () =>
+      ok({
+        data: (() => {
+          const copy = new Uint8Array(new ArrayBuffer(JXL_BOXED.byteLength));
+          copy.set(JXL_BOXED);
+          return copy.buffer;
+        })(),
+        mimeType: 'image/jxl',
+      });
+
+    const outcome = await resolveCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'dev-md-jxl-box',
+      remoteUrl: 'https://uploads.mangadex.org/covers/jxl.jxl',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'unsupported-format', format: 'jxl' },
+    });
+    expect(
+      await storeCoverInCache({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'dev-md-jxl-direct',
+        remoteUrl: 'https://example.com/cover.jxl',
+        data: (() => {
+          const copy = new Uint8Array(new ArrayBuffer(JXL_BOXED.byteLength));
+          copy.set(JXL_BOXED);
+          return copy.buffer;
+        })(),
+        mimeType: 'image/jxl',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('Given main reports a typed format refusal, When resolving a cover, Then it survives as the same typed failure', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    Object.assign(adapter.providerNetwork, {
+      fetchAndStore: async () => ({
+        ok: false as const,
+        error: {
+          code: 'image.unsupported-format',
+          message: "This image uses a format this device can't display.",
+          details: { format: 'jxl' },
+        },
+      }),
+    });
+
+    const outcome = await resolveCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'dev-md-main-refused',
+      remoteUrl: 'https://uploads.mangadex.org/covers/refused.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'unsupported-format', format: 'jxl' },
+    });
+  });
+});
+
+describe('legacy cover rows (desktop serve-time gate)', () => {
+  const RAW_JXL = new Uint8Array([0xff, 0x0a, 0x00, 0x01]);
+
+  it('Given a legacy desktop cover row whose stored bytes fail the serve gate, Then the refusal is typed and no URL is issued', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'legacy-cover-refused',
+      remoteUrl: 'https://uploads.mangadex.org/covers/legacy.jpg',
+      data: jpegBytes(),
+      mimeType: 'image/jpeg',
+    });
+    adapter.blobStorage.resolveUrl = async () => ({
+      ok: false as const,
+      error: {
+        code: 'image.mime-mismatch',
+        message: "This image doesn't match the type its source declared.",
+        details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+      },
+    });
+    const getSpy = vi.spyOn(adapter.blobStorage, 'get');
+    const createObjectUrl = vi.spyOn(adapter.blobStorage, 'createObjectUrl');
+
+    const outcome = await getCachedCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'legacy-cover-refused',
+      remoteUrl: 'https://uploads.mangadex.org/covers/legacy.jpg',
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(createObjectUrl).not.toHaveBeenCalled();
+    expect(
+      await getCachedCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'legacy-cover-refused',
+        remoteUrl: 'https://uploads.mangadex.org/covers/legacy.jpg',
+      }),
+    ).toBeUndefined();
+    expect(RAW_JXL.byteLength).toBeGreaterThan(0);
+  });
+
+  it('Given a supported legacy desktop cover row, When resolved, Then its page:// URL still resolves', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    await storeCoverInCache({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'legacy-cover-ok',
+      remoteUrl: 'https://uploads.mangadex.org/covers/ok.jpg',
+      data: jpegBytes(),
+      mimeType: 'image/jpeg',
+    });
+    adapter.blobStorage.resolveUrl = async () => ok('page://store/legacy-cover');
+
+    expect(
+      await getCachedCoverObjectUrlOutcome({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'legacy-cover-ok',
+        remoteUrl: 'https://uploads.mangadex.org/covers/ok.jpg',
+      }),
+    ).toMatchObject({
+      kind: 'resolved',
+      result: { objectUrl: 'page://store/legacy-cover', fromCache: true },
+    });
   });
 });

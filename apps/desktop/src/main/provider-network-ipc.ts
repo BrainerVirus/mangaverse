@@ -1,4 +1,4 @@
-import { err, ok, type AppResult } from '@app/shared';
+import { err, imageGateError, ok, type AppResult } from '@app/shared';
 import type { IpcMain, IpcMainInvokeEvent, WebFrameMain } from 'electron';
 import {
   isStorageFullFailure,
@@ -20,7 +20,7 @@ import {
   type NetworkTransportDeps,
 } from './main-process-fetch.js';
 import type { PageStore } from './page-store.js';
-import { pageMimeType } from './page-store.js';
+import { pageImageGate } from './page-store.js';
 import type { ProviderAllowlist } from './provider-allowlist.js';
 import { networkErrorToAppError, toIpcAppResult } from './platform-ipc.js';
 import { probeNetworkTarget } from './network-probe.js';
@@ -338,11 +338,15 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
     key: string,
   ): Promise<AppResult<unknown>> {
     const bytes = new Uint8Array(fetched.data);
+    // Gate on the actual bytes before anything reaches the page store or a
+    // decoder: a lying Content-Type or unsupported JXL/AVIF is refused typed.
+    const gate = pageImageGate(fetched.mimeType, bytes);
+    if (!gate.ok) return err(imageGateError(gate.failure));
     // Main writes the page; the renderer only learns the URL and size.
-    const url = await deps.pageStore.put(key, bytes, fetched.mimeType);
+    const url = await deps.pageStore.put(key, bytes, gate.mimeType);
     return ok({
       url,
-      mimeType: pageMimeType(fetched.mimeType, bytes) ?? fetched.mimeType,
+      mimeType: gate.mimeType,
       byteSize: bytes.byteLength,
     });
   }

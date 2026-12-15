@@ -6,7 +6,7 @@ import {
   upsertCacheEntry,
 } from '@app/db';
 import type { PlatformAdapter } from '@app/platform';
-import type { MangaId, ProviderId } from '@app/shared';
+import type { ImageDecodeCapabilities, MangaId, ProviderId } from '@app/shared';
 
 import {
   buildCoverBlobKey,
@@ -15,6 +15,14 @@ import {
   COVER_CACHE_KIND,
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
+import {
+  gateCachedImageBytes,
+  gateCachedImageMetadata,
+  imageCacheFailureFromError,
+  imageCacheFailureFromGateError,
+  imageDecodeCapabilities,
+  type CoverCacheFailure,
+} from './image-codec.js';
 
 export interface CoverCacheLookupInput {
   readonly db: AppDrizzleDb;
@@ -28,6 +36,8 @@ export interface CoverCacheLookupInput {
    * redirect, size and time checks.
    */
   readonly userProvided?: boolean;
+  /** Explicit runtime decode profile (tests/host); production probes once. */
+  readonly imageCapabilities?: ImageDecodeCapabilities | undefined;
 }
 
 export interface CoverCacheStoreResult {
@@ -35,24 +45,41 @@ export interface CoverCacheStoreResult {
   readonly fromCache: boolean;
 }
 
+export type CoverCacheLookupOutcome =
+  | { readonly kind: 'resolved'; readonly result: CoverCacheStoreResult }
+  | { readonly kind: 'miss' }
+  | { readonly kind: 'failed'; readonly failure: CoverCacheFailure };
+
 export interface CoverCacheUsageSummary {
   readonly totalBytes: number;
   readonly totalCount: number;
 }
 
-const inFlightFetches = new Map<string, Promise<string | undefined>>();
+const inFlightFetches = new Map<string, Promise<CoverCacheLookupOutcome>>();
+
+type StoredCoverUrl =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'resolved'; readonly url: string }
+  | { readonly kind: 'refused'; readonly failure: CoverCacheFailure };
 
 /**
  * The store's own URL for a cover, when it serves covers by URL (desktop: `page://`).
- * `null` means this store has none, so the caller reads IndexedDB bytes instead.
+ * `none` means this store has none, so the caller reads IndexedDB bytes instead. A
+ * main-side serve gate refusal (legacy cover row with lying metadata/bytes) stays
+ * typed; other URL-lookup failures keep the existing byte fallback.
  */
 async function resolveStoredCoverUrl(
   adapter: PlatformAdapter,
   blobKey: string,
-): Promise<string | undefined | null> {
-  if (adapter.blobStorage.resolveUrl === undefined) return null;
+): Promise<StoredCoverUrl> {
+  if (adapter.blobStorage.resolveUrl === undefined) return { kind: 'none' };
   const result = await adapter.blobStorage.resolveUrl(blobKey);
-  return result.ok ? result.value : null;
+  if (!result.ok) {
+    const refusal = imageCacheFailureFromGateError(result.error);
+    return refusal === undefined ? { kind: 'none' } : { kind: 'refused', failure: refusal };
+  }
+  return result.value === undefined ? { kind: 'missing' } : { kind: 'resolved', url: result.value };
 }
 
 async function createObjectUrlFromBlob(
@@ -64,9 +91,9 @@ async function createObjectUrlFromBlob(
   return result.ok ? result.value : undefined;
 }
 
-export async function getCachedCoverObjectUrl(
+export async function getCachedCoverObjectUrlOutcome(
   input: CoverCacheLookupInput,
-): Promise<CoverCacheStoreResult | undefined> {
+): Promise<CoverCacheLookupOutcome> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const entry = await getCacheEntryByKey(input.db, {
@@ -78,32 +105,110 @@ export async function getCachedCoverObjectUrl(
   // The entry is keyed by provider + manga, so a changed source URL (for
   // example a custom cover) must miss instead of painting the previous blob.
   if (entry?.blobKey === undefined || entry.sourceUrl !== input.remoteUrl) {
-    return undefined;
+    return { kind: 'miss' };
+  }
+
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const metadataFailure = gateCachedImageMetadata(entry.mimeType, capabilities);
+  if (metadataFailure !== undefined) {
+    return { kind: 'failed', failure: metadataFailure };
   }
 
   const storedUrl = await resolveStoredCoverUrl(input.adapter, entry.blobKey);
-  if (storedUrl !== null) {
-    if (storedUrl === undefined) return undefined;
+  if (storedUrl.kind === 'refused') {
+    return { kind: 'failed', failure: storedUrl.failure };
+  }
+  if (storedUrl.kind === 'missing') return { kind: 'miss' };
+  if (storedUrl.kind === 'resolved') {
     await touchCacheEntry(input.db, entry.id);
-    return { objectUrl: storedUrl, fromCache: true };
+    return { kind: 'resolved', result: { objectUrl: storedUrl.url, fromCache: true } };
   }
 
   const blobResult = await input.adapter.blobStorage.get(entry.blobKey);
   if (!blobResult.ok || blobResult.value === undefined) {
-    return undefined;
+    return { kind: 'miss' };
+  }
+
+  const gated = gateCachedImageBytes(
+    blobResult.value.data,
+    blobResult.value.mimeType,
+    capabilities,
+  );
+  if (!gated.ok) {
+    return { kind: 'failed', failure: gated.failure };
   }
 
   const objectUrl = await createObjectUrlFromBlob(
     input.adapter,
     blobResult.value.data,
-    blobResult.value.mimeType,
+    gated.mimeType,
   );
   if (objectUrl === undefined) {
-    return undefined;
+    return {
+      kind: 'failed',
+      failure: { code: 'storage', message: 'The cover could not be displayed.' },
+    };
   }
 
   await touchCacheEntry(input.db, entry.id);
-  return { objectUrl, fromCache: true };
+  return { kind: 'resolved', result: { objectUrl, fromCache: true } };
+}
+
+export async function getCachedCoverObjectUrl(
+  input: CoverCacheLookupInput,
+): Promise<CoverCacheStoreResult | undefined> {
+  const outcome = await getCachedCoverObjectUrlOutcome(input);
+  return outcome.kind === 'resolved' ? outcome.result : undefined;
+}
+
+async function storeCoverInCacheOutcome(
+  input: CoverCacheLookupInput & {
+    readonly data: ArrayBuffer;
+    readonly mimeType: string;
+  },
+): Promise<CoverCacheLookupOutcome> {
+  const providerId = String(input.providerId);
+  const mangaId = String(input.mangaId);
+  const blobKey = buildCoverBlobKey(providerId, mangaId);
+  const entryId = buildCoverCacheEntryId(providerId, mangaId);
+  const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+  const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
+  if (!gated.ok) {
+    return { kind: 'failed', failure: gated.failure };
+  }
+  const mimeType = gated.mimeType;
+
+  const putResult = await withBlobWrite(blobKey, async () => {
+    const put = await input.adapter.blobStorage.put(blobKey, input.data, mimeType);
+    if (!put.ok) return false;
+    await upsertCacheEntry(input.db, {
+      id: entryId,
+      providerId,
+      mangaId,
+      cacheKind: COVER_CACHE_KIND,
+      sourceUrl: input.remoteUrl,
+      mimeType,
+      byteSize: input.data.byteLength,
+      blobKey,
+    });
+    return true;
+  });
+  if (!putResult) {
+    return {
+      kind: 'failed',
+      failure: { code: 'storage', message: 'The cover could not be stored.' },
+    };
+  }
+
+  const objectUrl = await createObjectUrlFromBlob(input.adapter, input.data, mimeType);
+  if (objectUrl === undefined) {
+    return {
+      kind: 'failed',
+      failure: { code: 'storage', message: 'The cover could not be displayed.' },
+    };
+  }
+
+  return { kind: 'resolved', result: { objectUrl, fromCache: false } };
 }
 
 export async function storeCoverInCache(
@@ -112,36 +217,8 @@ export async function storeCoverInCache(
     readonly mimeType: string;
   },
 ): Promise<CoverCacheStoreResult | undefined> {
-  const providerId = String(input.providerId);
-  const mangaId = String(input.mangaId);
-  const blobKey = buildCoverBlobKey(providerId, mangaId);
-  const entryId = buildCoverCacheEntryId(providerId, mangaId);
-
-  const putResult = await withBlobWrite(blobKey, async () => {
-    const put = await input.adapter.blobStorage.put(blobKey, input.data, input.mimeType);
-    if (!put.ok) return false;
-    await upsertCacheEntry(input.db, {
-      id: entryId,
-      providerId,
-      mangaId,
-      cacheKind: COVER_CACHE_KIND,
-      sourceUrl: input.remoteUrl,
-      mimeType: input.mimeType,
-      byteSize: input.data.byteLength,
-      blobKey,
-    });
-    return true;
-  });
-  if (!putResult) {
-    return undefined;
-  }
-
-  const objectUrl = await createObjectUrlFromBlob(input.adapter, input.data, input.mimeType);
-  if (objectUrl === undefined) {
-    return undefined;
-  }
-
-  return { objectUrl, fromCache: false };
+  const outcome = await storeCoverInCacheOutcome(input);
+  return outcome.kind === 'resolved' ? outcome.result : undefined;
 }
 
 /**
@@ -152,7 +229,8 @@ export async function storeCoverInCache(
  */
 async function storeCoverInMain(
   input: CoverCacheLookupInput,
-): Promise<CoverCacheStoreResult | undefined> {
+  capabilities: ImageDecodeCapabilities,
+): Promise<CoverCacheLookupOutcome> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
   const blobKey = buildCoverPageKey(providerId, mangaId);
@@ -161,7 +239,7 @@ async function storeCoverInMain(
   // Main writes the file, so the guard must start before that call: a sweep in the window
   // between the file landing and the row upsert would see a row-less, not-in-flight blob
   // and reclaim it. Holding the key from before the request through the upsert closes it.
-  const stored = await withBlobWrite(blobKey, async () => {
+  const stored = await withBlobWrite(blobKey, async (): Promise<CoverCacheLookupOutcome> => {
     const result = userProvided
       ? await input.adapter.providerNetwork.fetchAndStoreUserInitiated?.({
           url: input.remoteUrl,
@@ -172,9 +250,24 @@ async function storeCoverInMain(
           url: input.remoteUrl,
           key: blobKey,
         });
-    if (result === undefined || !result.ok || result.value === undefined) return undefined;
-
+    if (result === undefined) {
+      return {
+        kind: 'failed',
+        failure: { code: 'storage', message: 'The cover store is unavailable.' },
+      };
+    }
+    if (!result.ok) {
+      return { kind: 'failed', failure: imageCacheFailureFromError(result.error, 'storage') };
+    }
+    if (result.value === undefined) {
+      return {
+        kind: 'failed',
+        failure: { code: 'storage', message: 'The cover store is unavailable.' },
+      };
+    }
     const value = result.value;
+    const metadataFailure = gateCachedImageMetadata(value.mimeType, capabilities);
+    if (metadataFailure !== undefined) return { kind: 'failed', failure: metadataFailure };
     await upsertCacheEntry(input.db, {
       id: buildCoverCacheEntryId(providerId, mangaId),
       providerId,
@@ -185,9 +278,9 @@ async function storeCoverInMain(
       byteSize: value.byteSize,
       blobKey,
     });
-    return value;
+    return { kind: 'resolved', result: { objectUrl: value.url, fromCache: false } };
   });
-  return stored === undefined ? undefined : { objectUrl: stored.url, fromCache: false };
+  return stored;
 }
 
 async function fetchRemoteCover(
@@ -195,7 +288,10 @@ async function fetchRemoteCover(
   providerId: string,
   remoteUrl: string,
   userProvided: boolean,
-): Promise<{ data: ArrayBuffer; mimeType: string } | undefined> {
+): Promise<
+  | { readonly kind: 'fetched'; readonly data: ArrayBuffer; readonly mimeType: string }
+  | { readonly kind: 'failed'; readonly failure: CoverCacheFailure }
+> {
   // Web has no main process; the same manifest-domain table the provider adapter
   // enforces also gates cover bytes fetched here. A user-supplied custom cover
   // bypasses the provider allowlist, exactly like the desktop user-initiated path.
@@ -204,7 +300,10 @@ async function fetchRemoteCover(
     adapter.providerNetwork.isAllowedHost !== undefined &&
     !adapter.providerNetwork.isAllowedHost(providerId, remoteUrl)
   ) {
-    return undefined;
+    return {
+      kind: 'failed',
+      failure: { code: 'network', message: 'This cover host is not allowed by the provider.' },
+    };
   }
   // Web also checks the URL a redirect lands on, so the declared host cannot
   // hand bytes over from an undeclared one; desktop leaves that to main.
@@ -212,17 +311,23 @@ async function fetchRemoteCover(
     remoteUrl,
     userProvided ? undefined : { providerId },
   );
-  if (!result.ok || result.value === undefined) {
-    return undefined;
+  if (!result.ok) {
+    return { kind: 'failed', failure: imageCacheFailureFromError(result.error, 'network') };
   }
-  return result.value;
+  if (result.value === undefined) {
+    return {
+      kind: 'failed',
+      failure: { code: 'network', message: 'The cover could not be downloaded.' },
+    };
+  }
+  return { kind: 'fetched', data: result.value.data, mimeType: result.value.mimeType };
 }
 
-export async function resolveCoverObjectUrl(
+export async function resolveCoverObjectUrlOutcome(
   input: CoverCacheLookupInput,
-): Promise<CoverCacheStoreResult | undefined> {
-  const cached = await getCachedCoverObjectUrl(input);
-  if (cached !== undefined) {
+): Promise<CoverCacheLookupOutcome> {
+  const cached = await getCachedCoverObjectUrlOutcome(input);
+  if (cached.kind !== 'miss') {
     return cached;
   }
 
@@ -232,18 +337,20 @@ export async function resolveCoverObjectUrl(
   )}\u0000${input.remoteUrl}`;
   const existingFetch = inFlightFetches.get(fetchKey);
   if (existingFetch !== undefined) {
-    const objectUrl = await existingFetch;
-    return objectUrl !== undefined ? { objectUrl, fromCache: false } : undefined;
+    const outcome = await existingFetch;
+    return outcome.kind === 'resolved'
+      ? { kind: 'resolved', result: { objectUrl: outcome.result.objectUrl, fromCache: false } }
+      : outcome;
   }
 
-  const fetchPromise = (async () => {
+  const fetchPromise = (async (): Promise<CoverCacheLookupOutcome> => {
+    const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
     const canStoreInMain =
       input.userProvided === true
         ? input.adapter.providerNetwork.fetchAndStoreUserInitiated !== undefined
         : input.adapter.providerNetwork.fetchAndStore !== undefined;
     if (canStoreInMain) {
-      const stored = await storeCoverInMain(input);
-      return stored?.objectUrl;
+      return storeCoverInMain(input, capabilities);
     }
     const remote = await fetchRemoteCover(
       input.adapter,
@@ -251,20 +358,28 @@ export async function resolveCoverObjectUrl(
       input.remoteUrl,
       input.userProvided === true,
     );
-    if (remote === undefined) {
-      return undefined;
+    if (remote.kind === 'failed') {
+      return remote;
     }
-    const stored = await storeCoverInCache({ ...input, ...remote });
-    return stored?.objectUrl;
+    return storeCoverInCacheOutcome({ ...input, ...remote });
   })();
 
   inFlightFetches.set(fetchKey, fetchPromise);
   try {
-    const objectUrl = await fetchPromise;
-    return objectUrl !== undefined ? { objectUrl, fromCache: false } : undefined;
+    const outcome = await fetchPromise;
+    return outcome.kind === 'resolved'
+      ? { kind: 'resolved', result: { objectUrl: outcome.result.objectUrl, fromCache: false } }
+      : outcome;
   } finally {
     inFlightFetches.delete(fetchKey);
   }
+}
+
+export async function resolveCoverObjectUrl(
+  input: CoverCacheLookupInput,
+): Promise<CoverCacheStoreResult | undefined> {
+  const outcome = await resolveCoverObjectUrlOutcome(input);
+  return outcome.kind === 'resolved' ? outcome.result : undefined;
 }
 
 export async function getCoverCacheUsage(db: AppDrizzleDb): Promise<CoverCacheUsageSummary> {

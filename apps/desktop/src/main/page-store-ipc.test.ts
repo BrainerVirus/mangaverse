@@ -1,11 +1,11 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PLATFORM_IPC } from '@app/platform';
 import type { IpcMainInvokeEvent, WebFrameMain } from 'electron';
-import { createPageStore } from './page-store.js';
+import { createPageStore, pageIdForKey } from './page-store.js';
 import {
   PAGE_STORE_CHANNELS,
   PAGE_STORE_UNAUTHORIZED_FRAME,
@@ -96,13 +96,44 @@ describe('page store IPC', () => {
     }
   });
 
-  it('reports a non-image body as a failure, not a throw', async () => {
+  it('reports a non-image body as a typed format refusal, not a throw', async () => {
     const body = new TextEncoder().encode('<html>').buffer;
     expect(
       await invoke(PLATFORM_IPC.PAGE_STORE_PUT, trusted, KEY, body, 'text/html'),
     ).toMatchObject({
       ok: false,
-      error: { code: 'platform.io-failed' },
+      error: { code: 'image.unrecognized-format' },
+    });
+  });
+});
+
+describe('page store IPC legacy rows', () => {
+  it('returns a typed gate error for a legacy row whose bytes disagree with its recorded MIME, and no URL', async () => {
+    const root = join(base, 'pages');
+    const id = pageIdForKey(KEY);
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, id), new Uint8Array([0xff, 0x0a, 0x00, 0x01]));
+    await writeFile(join(root, `${id}.json`), JSON.stringify({ key: KEY, mimeType: 'image/jpeg' }));
+
+    expect(await invoke(PLATFORM_IPC.PAGE_STORE_URL, trusted, KEY)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'image.mime-mismatch',
+        details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+      },
+    });
+  });
+
+  it('still resolves a supported legacy row to its page:// URL', async () => {
+    const root = join(base, 'pages');
+    const id = pageIdForKey(KEY);
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, id), JPEG);
+    await writeFile(join(root, `${id}.json`), JSON.stringify({ key: KEY, mimeType: 'image/jpeg' }));
+
+    expect(await invoke(PLATFORM_IPC.PAGE_STORE_URL, trusted, KEY)).toEqual({
+      ok: true,
+      value: `page://store/${id}`,
     });
   });
 });

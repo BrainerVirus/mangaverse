@@ -14,6 +14,7 @@ export * from './content-selection.js';
 export * from './reader-settings.js';
 export * from './reader-settings-presentation.js';
 export * from './display-downscale.js';
+export * from './image-codec.js';
 export * from './keyboard-shortcuts.js';
 export * from './theme-definition.js';
 export * from './app-settings.js';

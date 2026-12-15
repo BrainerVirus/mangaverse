@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+import { grayscalePng, MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -54,8 +54,8 @@ async function servePortraitPages(page: Page) {
   await page.route('**/*.mangadex.network/**', (route) =>
     route.fulfill({
       status: 200,
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect width="800" height="1200" fill="white"/></svg>',
+      contentType: 'image/png',
+      body: grayscalePng(800, 1200),
     }),
   );
 }

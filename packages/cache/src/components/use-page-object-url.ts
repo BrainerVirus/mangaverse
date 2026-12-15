@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
-import { resolvePageObjectUrl } from '../page-cache-store.js';
+import type { PageCacheFailure } from '../image-codec.js';
+import { resolvePageObjectUrlOutcome } from '../page-cache-store.js';
 import {
-  acquirePageObjectUrl,
+  acquirePageObjectUrlOutcome,
   releasePageObjectUrl,
   type PageObjectUrlInput as RegistryPageObjectUrlInput,
 } from '../page-object-url-registry.js';
@@ -44,10 +45,14 @@ interface PageLoadState {
  * regression). Successful loads and Retry clear the entry, and the map is bounded.
  */
 const PAGE_FAILURE_LIMIT = 256;
-const failedPages = new Map<string, true>();
+const GENERIC_PAGE_FAILURE: PageCacheFailure = {
+  code: 'unknown',
+  message: 'The page could not be loaded.',
+};
+const failedPages = new Map<string, PageCacheFailure>();
 
-function rememberPageFailure(key: string): void {
-  failedPages.set(key, true);
+function rememberPageFailure(key: string, failure: PageCacheFailure): void {
+  failedPages.set(key, failure);
   while (failedPages.size > PAGE_FAILURE_LIMIT) {
     const oldest = failedPages.keys().next().value;
     if (oldest === undefined) break;
@@ -81,6 +86,8 @@ function takePageMetric(
 export function usePageObjectUrl(input: PageObjectUrlInput): {
   readonly src: string | undefined;
   readonly failed: boolean;
+  /** Typed refusal for the failed box (unsupported/mismatch vs generic). */
+  readonly failure: PageCacheFailure | undefined;
   readonly retry: () => void;
   readonly reportLoaded: () => void;
   readonly reportFailed: () => void;
@@ -88,7 +95,10 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   const context = input.context;
   const requestKey = `${String(input.providerId)}\u0000${String(input.mangaId)}\u0000${String(input.chapterId)}\u0000${String(input.pageIndex)}\u0000${input.remoteUrl}\u0000${input.retention}\u0000${String(input.maxDisplayEdge)}`;
   const [src, setSrc] = useState<string | undefined>(undefined);
-  const [failed, setFailed] = useState(() => failedPages.has(requestKey));
+  const [failure, setFailure] = useState<PageCacheFailure | undefined>(() =>
+    failedPages.get(requestKey),
+  );
+  const failed = failure !== undefined;
   const [attempt, setAttempt] = useState(0);
   const loadRef = useRef<PageLoadState>({
     startedAt: 0,
@@ -104,7 +114,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   );
   if (resetKey.context !== context || resetKey.request !== requestKey) {
     setResetKey({ context, request: requestKey });
-    setFailed(failedPages.has(requestKey));
+    setFailure(failedPages.get(requestKey));
   }
 
   const emitFailure = useEffectEvent(() => {
@@ -120,7 +130,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     const recoverOnline = () => {
       if (cancelled || !failedPages.has(requestKey)) return;
       forgetPageFailure(requestKey);
-      setFailed(false);
+      setFailure(undefined);
       setSrc(undefined);
       setAttempt((current) => current + 1);
     };
@@ -160,26 +170,28 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
         retention: input.retention,
         maxDisplayEdge: input.maxDisplayEdge,
       };
-      const result = isRetry
-        ? await resolvePageObjectUrl({ ...pageInput, refresh: true })
-        : await acquirePageObjectUrl(pageInput);
+      const outcome = isRetry
+        ? await resolvePageObjectUrlOutcome({ ...pageInput, refresh: true })
+        : await acquirePageObjectUrlOutcome(pageInput);
 
       if (cancelled) {
-        if (result !== undefined) {
-          if (isRetry) void context.adapter.blobStorage.revokeObjectUrl(result.objectUrl);
+        if (outcome.kind === 'resolved') {
+          if (isRetry) void context.adapter.blobStorage.revokeObjectUrl(outcome.result.objectUrl);
           else void releasePageObjectUrl(pageInput);
         }
         return;
       }
 
-      if (result === undefined) {
-        rememberPageFailure(requestKey);
-        setFailed(true);
+      if (outcome.kind !== 'resolved') {
+        const nextFailure = outcome.kind === 'failed' ? outcome.failure : GENERIC_PAGE_FAILURE;
+        rememberPageFailure(requestKey, nextFailure);
+        setFailure(nextFailure);
         setSrc(undefined);
         emitFailure();
         return;
       }
 
+      const result = outcome.result;
       release = isRetry
         ? () => {
             void context.adapter.blobStorage.revokeObjectUrl(result.objectUrl);
@@ -189,13 +201,14 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
           };
 
       forgetPageFailure(requestKey);
+      setFailure(undefined);
       loadRef.current.fromCache = result.fromCache;
       loadRef.current.byteSize = result.byteSize;
       setSrc(result.objectUrl);
     })().catch(() => {
       if (!cancelled) {
-        rememberPageFailure(requestKey);
-        setFailed(true);
+        rememberPageFailure(requestKey, GENERIC_PAGE_FAILURE);
+        setFailure(GENERIC_PAGE_FAILURE);
         setSrc(undefined);
         emitFailure();
       }
@@ -223,20 +236,22 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   return {
     src,
     failed,
+    failure,
     retry: () => {
       forgetPageFailure(requestKey);
-      setFailed(false);
+      setFailure(undefined);
       setSrc(undefined);
       setAttempt((value) => value + 1);
     },
     reportLoaded: () => {
       forgetPageFailure(requestKey);
+      setFailure(undefined);
       const metric = takePageMetric(loadRef.current, 'loaded');
       if (metric !== undefined) input.onMetric?.(metric);
     },
     reportFailed: () => {
-      rememberPageFailure(requestKey);
-      setFailed(true);
+      rememberPageFailure(requestKey, GENERIC_PAGE_FAILURE);
+      setFailure(GENERIC_PAGE_FAILURE);
       const metric = takePageMetric(loadRef.current, 'failed');
       if (metric !== undefined) input.onMetric?.(metric);
     },

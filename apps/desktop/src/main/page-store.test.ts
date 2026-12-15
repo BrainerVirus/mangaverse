@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -326,12 +336,15 @@ describe('page store', () => {
 
   it('refuses keys that are not pages and bodies that are not images', async () => {
     const notPage = 'Not a page store key.';
-    const notImage = 'Page is not a supported image type.';
     await expect(store.put('cover:p:m', JPEG, 'image/jpeg')).rejects.toThrow(notPage);
     const svg = new TextEncoder().encode('<svg/>');
-    await expect(store.put(KEY, svg, 'image/svg+xml')).rejects.toThrow(notImage);
+    await expect(store.put(KEY, svg, 'image/svg+xml')).rejects.toThrow(
+      "This image isn't in a format MangaVerse can display.",
+    );
     const html = new TextEncoder().encode('<html>');
-    await expect(store.put(KEY, html, 'text/html')).rejects.toThrow(notImage);
+    await expect(store.put(KEY, html, 'text/html')).rejects.toThrow(
+      "This image isn't in a format MangaVerse can display.",
+    );
     await expect(store.put(KEY, new Uint8Array(), 'image/jpeg')).rejects.toThrow(
       'Page size is out of bounds.',
     );
@@ -383,11 +396,29 @@ describe('page store', () => {
 });
 
 describe('pageMimeType', () => {
-  it('keeps an allowed declared type and sniffs a mislabeled image', () => {
-    expect(pageMimeType('image/webp; charset=binary', JPEG)).toBe('image/webp');
+  it('uses the sniffed bytes, accepts generic declarations, and refuses a lying image type', () => {
+    expect(pageMimeType('image/jpeg; charset=binary', JPEG)).toBe('image/jpeg');
     expect(pageMimeType('application/octet-stream', JPEG)).toBe('image/jpeg');
     expect(pageMimeType('', PNG)).toBe('image/png');
     expect(pageMimeType('text/html', new TextEncoder().encode('<script>'))).toBeUndefined();
+    // A specific image declaration that disagrees with the bytes is a typed refusal.
+    expect(pageMimeType('image/webp; charset=binary', JPEG)).toBeUndefined();
+  });
+
+  it('refuses both raw and boxed JXL and unsupported AVIF profiles typed', () => {
+    const rawJxl = new Uint8Array([0xff, 0x0a, 0x00, 0x01]);
+    const boxedJxl = new Uint8Array([
+      0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+    ]);
+    expect(pageMimeType('image/jxl', rawJxl)).toBeUndefined();
+    expect(pageMimeType('image/jpeg', rawJxl)).toBeUndefined();
+    expect(pageMimeType('image/jxl', boxedJxl)).toBeUndefined();
+    expect(
+      pageMimeType(
+        'image/avif',
+        new Uint8Array([0, 0, 0, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]),
+      ),
+    ).toBe('image/avif');
   });
 });
 
@@ -664,6 +695,72 @@ describe('page protocol', () => {
 
       expect((await get(`${pageUrlForId(linkedId)}?display=2048`)).status).toBe(403);
       expect(resize).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('legacy stored rows (serve-time byte gate)', () => {
+  const RAW_JXL = new Uint8Array([0xff, 0x0a, 0x00, 0x01, 0x02]);
+  const BOXED_JXL = new Uint8Array([
+    0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20, 0x0d, 0x0a, 0x87, 0x0a,
+  ]);
+
+  async function seedLegacyRow(
+    key: string,
+    bytes: Uint8Array,
+    recordedMimeType: string,
+  ): Promise<{ readonly id: string; readonly path: string }> {
+    const id = pageIdForKey(key);
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, id), bytes);
+    await writeFile(join(root, `${id}.json`), JSON.stringify({ key, mimeType: recordedMimeType }));
+    return { id, path: await realpath(join(root, id)) };
+  }
+
+  it('Given a legacy row with image/jpeg metadata but raw JXL bytes, When resolving its URL, Then it throws typed mismatch and issues no URL', async () => {
+    const { id } = await seedLegacyRow(KEY, RAW_JXL, 'image/jpeg');
+
+    await expect(store.urlFor(KEY)).rejects.toMatchObject({
+      name: 'ImageGateError',
+      code: 'image.mime-mismatch',
+      details: { format: 'jxl', declaredMimeType: 'image/jpeg' },
+    });
+    expect(await store.resolve(pageUrlForId(id))).toEqual({ kind: 'refused', status: 415 });
+    const response = await handler()(pageRequest(pageUrlForId(id), { initiatorOrigin: APP }));
+    expect(response.status).toBe(415);
+  });
+
+  it('Given a legacy row with image/png metadata but boxed JXL bytes, When resolving, Then it refuses typed mismatch too', async () => {
+    const { id } = await seedLegacyRow(KEY, BOXED_JXL, 'image/png');
+
+    await expect(store.urlFor(KEY)).rejects.toMatchObject({
+      code: 'image.mime-mismatch',
+      details: { format: 'jxl', declaredMimeType: 'image/png' },
+    });
+    expect(await store.resolve(pageUrlForId(id))).toEqual({ kind: 'refused', status: 415 });
+  });
+
+  it('Given a supported legacy row written before the gate, When resolving, Then it returns the same page:// URL and serves its bytes', async () => {
+    const { id, path } = await seedLegacyRow(KEY, PNG, 'image/png');
+
+    expect(await store.urlFor(KEY)).toBe(pageUrlForId(id));
+    expect(await store.resolve(pageUrlForId(id))).toMatchObject({
+      kind: 'file',
+      path,
+      mimeType: 'image/png',
+      id,
+    });
+    const response = await handler()(pageRequest(pageUrlForId(id), { initiatorOrigin: APP }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/png');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+  });
+
+  it('Given a legacy row with non-image bytes, When resolving, Then it refuses typed unrecognized-format', async () => {
+    await seedLegacyRow(KEY, new TextEncoder().encode('<html>'), 'image/jpeg');
+
+    await expect(store.urlFor(KEY)).rejects.toMatchObject({
+      code: 'image.unrecognized-format',
     });
   });
 });

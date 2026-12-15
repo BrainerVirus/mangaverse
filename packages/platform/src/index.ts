@@ -8,6 +8,7 @@ export * from './network-url.js';
 export * from './network-probe.js';
 export * from './ipc-schemas.js';
 export * from './capabilities.js';
+export * from './image-codecs.js';
 export * from './web.js';
 export * from './electron.js';
 export * from './unsupported.js';

@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useRef } from 'react';
 import type { MangaId, ProviderId } from '@app/shared';
 
-import { resolveCoverObjectUrl } from '../cover-cache-store.js';
+import { resolveCoverObjectUrlOutcome } from '../cover-cache-store.js';
+import type { CoverCacheFailure } from '../image-codec.js';
 import { requestCacheMaintenance } from '../cache-maintenance.js';
 import { useCoverCacheContext, type CoverCacheContextValue } from './CoverCacheProvider.js';
 
@@ -18,21 +19,38 @@ interface CoverState {
   readonly request: string;
   readonly src: string | undefined;
   readonly failed: boolean;
+  readonly failure: CoverCacheFailure | undefined;
 }
 
 type CoverEvent =
   | { readonly type: 'reset'; readonly context: CoverState['context']; readonly request: string }
   | { readonly type: 'resolved'; readonly src: string }
-  | { readonly type: 'failed' };
+  | { readonly type: 'failed'; readonly failure: CoverCacheFailure };
+
+const GENERIC_COVER_FAILURE: CoverCacheFailure = {
+  code: 'unknown',
+  message: 'The cover could not be loaded.',
+};
 
 function reduceCover(state: CoverState, event: CoverEvent): CoverState {
   switch (event.type) {
     case 'reset':
-      return { ...state, context: event.context, request: event.request, failed: false };
+      return {
+        ...state,
+        context: event.context,
+        request: event.request,
+        failed: false,
+        failure: undefined,
+      };
     case 'resolved':
-      return state.src === event.src ? state : { ...state, src: event.src };
+      return {
+        ...state,
+        src: event.src,
+        failed: false,
+        failure: undefined,
+      };
     case 'failed':
-      return { ...state, src: undefined, failed: true };
+      return { ...state, src: undefined, failed: true, failure: event.failure };
     default:
       return state;
   }
@@ -46,6 +64,8 @@ export function useCoverObjectUrl({
 }: CoverObjectUrlInput): {
   readonly src: string | undefined;
   readonly failed: boolean;
+  /** Typed refusal for the failed cover (unsupported/mismatch vs generic). */
+  readonly failure: CoverCacheFailure | undefined;
   readonly cacheReady: boolean;
 } {
   const context = useCoverCacheContext();
@@ -61,6 +81,7 @@ export function useCoverObjectUrl({
     request: requestKey,
     src: undefined,
     failed: false,
+    failure: undefined,
   });
   if (state.context !== context || state.request !== requestKey) {
     dispatch({ type: 'reset', context, request: requestKey });
@@ -73,7 +94,7 @@ export function useCoverObjectUrl({
     let cancelled = false;
 
     void (async () => {
-      const result = await resolveCoverObjectUrl({
+      const outcome = await resolveCoverObjectUrlOutcome({
         db: context.db,
         adapter: context.adapter,
         providerId,
@@ -86,11 +107,15 @@ export function useCoverObjectUrl({
         return;
       }
 
-      if (result === undefined) {
-        dispatch({ type: 'failed' });
+      if (outcome.kind !== 'resolved') {
+        dispatch({
+          type: 'failed',
+          failure: outcome.kind === 'failed' ? outcome.failure : GENERIC_COVER_FAILURE,
+        });
         return;
       }
 
+      const result = outcome.result;
       if (objectUrlRef.current !== undefined && objectUrlRef.current !== result.objectUrl) {
         void context.adapter.blobStorage.revokeObjectUrl(objectUrlRef.current);
       }
@@ -116,5 +141,10 @@ export function useCoverObjectUrl({
     };
   }, [context, mangaId, providerId, remoteUrl, userProvided]);
 
-  return { src: state.src, failed: state.failed, cacheReady: context !== null };
+  return {
+    src: state.src,
+    failed: state.failed,
+    failure: state.failure,
+    cacheReady: context !== null,
+  };
 }
