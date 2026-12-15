@@ -11,6 +11,8 @@ export async function fetchProviderDetail(
     buildPermissionDisplay,
     getProviderSettings,
     listInstalledProviders,
+    loadInstallLifecycles,
+    toProviderTrustSummary,
   } = await import('./core/index.js');
 
   const list = await listInstalledProviders(db);
@@ -28,8 +30,15 @@ export async function fetchProviderDetail(
     throw settingsResult.error;
   }
 
+  const lifecycles = await loadInstallLifecycles({ db }, [provider]);
+  if (!lifecycles.ok) {
+    throw lifecycles.error;
+  }
+  const lifecycle = lifecycles.value.get(String(provider.id));
+
   return {
     provider,
+    ...(lifecycle !== undefined ? { trust: toProviderTrustSummary(lifecycle) } : {}),
     capabilities: buildCapabilityDisplay(provider.manifest),
     permissions: buildPermissionDisplay(provider.manifest),
     settings: settingsResult.value,

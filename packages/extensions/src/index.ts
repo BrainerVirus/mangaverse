@@ -44,7 +44,12 @@ export {
   settingsFromDraft,
 } from './settings-draft.js';
 export type { ProviderSettingsDraft, ProviderSettingsSupportView } from './settings-draft.js';
-export { setProviderEnabled, removeProvider } from './provider-actions.js';
+export {
+  declineUnverifiedProvider,
+  holdUnverifiedProvider,
+  removeProvider,
+  setProviderEnabled,
+} from './provider-actions.js';
 export {
   clearProviderActivity,
   fetchProviderActivity,
@@ -81,6 +86,9 @@ export {
   prepareRecipeInstallFromUrl,
   RECIPE_DEFAULT_RATE_LIMIT_RPM,
   recipeChecksum,
+  checkReinstallReview,
+  loadInstallLifecycles,
+  type InstallLifecycle,
   type RecipeInstallReview,
 } from './core/index.js';
 export {
@@ -111,6 +119,7 @@ export type {
   ExtensionsPageData,
   InstalledProviderSummary,
   ProviderDetailData,
+  ProviderTrustSummary,
   ProviderUnreachableCauses,
 } from './types.js';
 export { downloadJson } from './download-json.js';
