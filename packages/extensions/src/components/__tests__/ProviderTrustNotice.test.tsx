@@ -14,10 +14,23 @@ import { ProviderDetailPage } from '../ProviderDetailPage.js';
 import { RecipeInstallDialog } from '../RecipeInstallDialog.js';
 import { ProviderTrustBadge, ProviderTrustNotice } from '../ProviderTrustNotice.js';
 
+/** Default state of an undecided unsigned row: held (proposal §6 runbook step 5). */
 const UNSIGNED: ProviderTrustSummary = {
   trustClass: 'unsigned',
   decision: null,
   needsDecision: true,
+  heldByDefault: true,
+  refused: 'held',
+  canReinstall: true,
+  canDecline: true,
+  canHold: false,
+};
+/** Signed rows keep S13 semantics: undecided, still running, all three choices. */
+const SIGNED_UNVERIFIED: ProviderTrustSummary = {
+  trustClass: 'signed-unverified',
+  decision: null,
+  needsDecision: true,
+  heldByDefault: false,
   refused: null,
   canReinstall: true,
   canDecline: true,
@@ -27,19 +40,25 @@ const DECLINED: ProviderTrustSummary = {
   ...UNSIGNED,
   decision: 'declined',
   needsDecision: false,
+  heldByDefault: false,
+  refused: null,
   canDecline: false,
+  canHold: true,
 };
 const HELD: ProviderTrustSummary = {
   ...UNSIGNED,
   decision: 'held',
   needsDecision: false,
+  heldByDefault: false,
   refused: 'held',
+  canDecline: true,
   canHold: false,
 };
 const REVOKED: ProviderTrustSummary = {
   trustClass: 'revoked',
   decision: null,
   needsDecision: false,
+  heldByDefault: false,
   refused: 'revoked',
   canReinstall: true,
   canDecline: false,
@@ -49,6 +68,7 @@ const BUNDLED: ProviderTrustSummary = {
   trustClass: 'official-bundled',
   decision: null,
   needsDecision: false,
+  heldByDefault: false,
   refused: null,
   canReinstall: false,
   canDecline: false,
@@ -58,8 +78,9 @@ const TRUSTED: ProviderTrustSummary = { ...BUNDLED, trustClass: 'signed-trusted'
 
 describe('ProviderTrustBadge', () => {
   it.each([
-    [UNSIGNED, 'Unverified'],
-    [{ ...UNSIGNED, trustClass: 'signed-unverified' as const }, 'Unverified'],
+    [UNSIGNED, 'On hold'],
+    [SIGNED_UNVERIFIED, 'Unverified'],
+    [DECLINED, 'Unverified'],
     [HELD, 'On hold'],
     [REVOKED, 'Revoked'],
     [BUNDLED, 'Built-in'],
@@ -96,12 +117,14 @@ function renderNotice(trust: ProviderTrustSummary) {
 }
 
 describe('ProviderTrustNotice', () => {
-  it('offers reinstall, keep and hold for an undecided unverified provider', async () => {
+  it('an undecided unsigned provider is held by default and offers keep and reinstall, not hold', async () => {
     const user = userEvent.setup({ delay: null });
     const { onReinstall, onDecline } = renderNotice(UNSIGNED);
     const notice = screen.getByTestId('provider-trust-notice');
-    expect(within(notice).getByText('Unverified provider')).toBeInTheDocument();
+    expect(within(notice).getByText('Unsigned provider on hold')).toBeInTheDocument();
     expect(within(notice).getByText(/without a publisher signature/)).toBeInTheDocument();
+    expect(within(notice).getByText(/stay readable/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Put on hold' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Reinstall from a signed source' }));
     expect(onReinstall).toHaveBeenCalledTimes(1);
@@ -109,9 +132,19 @@ describe('ProviderTrustNotice', () => {
     expect(onDecline).toHaveBeenCalledTimes(1);
   });
 
+  it('a signed-unverified provider keeps S13 semantics: runs until held, all three choices', () => {
+    renderNotice(SIGNED_UNVERIFIED);
+    expect(screen.getByText('Unverified provider')).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Reinstall from a signed source',
+      'Keep as is',
+      'Put on hold',
+    ]);
+  });
+
   it('asks for confirmation before a hold and only then calls it', async () => {
     const user = userEvent.setup({ delay: null });
-    const { onHold } = renderNotice(UNSIGNED);
+    const { onHold } = renderNotice(DECLINED);
     await user.click(screen.getByRole('button', { name: 'Put on hold' }));
     expect(onHold).not.toHaveBeenCalled();
     const dialog = await screen.findByTestId('provider-hold-dialog');
@@ -131,12 +164,13 @@ describe('ProviderTrustNotice', () => {
     ).toBeInTheDocument();
   });
 
-  it('a held provider explains the refusal and offers reinstall only', () => {
+  it('a provider the user held explains the refusal and offers reinstall or keep', () => {
     renderNotice(HELD);
     expect(screen.getByText('Provider on hold')).toBeInTheDocument();
     expect(screen.getByText(/stay readable/)).toBeInTheDocument();
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Reinstall from a signed source',
+      'Keep as is',
     ]);
   });
 
@@ -243,7 +277,7 @@ describe('trust state on the provider list and detail page', () => {
         trustActions={{ onDecline }}
       />,
     );
-    expect(screen.getAllByTestId('provider-trust-badge')[0]).toHaveTextContent('Unverified');
+    expect(screen.getAllByTestId('provider-trust-badge')[0]).toHaveTextContent('On hold');
     // Only wired actions render: no reinstall or hold handler was passed.
     expect(screen.queryByRole('button', { name: 'Reinstall from a signed source' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Keep as is' }));

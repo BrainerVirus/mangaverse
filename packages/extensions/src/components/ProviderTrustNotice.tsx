@@ -74,10 +74,17 @@ function noticeCopy(trust: ProviderTrustSummary): {
       destructive: true,
     };
   }
+  if (trust.refused === 'held' && trust.heldByDefault) {
+    return {
+      title: 'Unsigned provider on hold',
+      body: 'It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it again, or reinstall it from a signed source. Chapters already stored on this device stay readable.',
+      destructive: false,
+    };
+  }
   if (trust.refused === 'held') {
     return {
       title: 'Provider on hold',
-      body: 'New provider calls are refused until you reinstall it from a signed source that passes publisher verification. Chapters already stored on this device stay readable.',
+      body: 'You put it on hold, so new provider calls are refused until you keep it or reinstall it from a signed source. Chapters already stored on this device stay readable.',
       destructive: false,
     };
   }
@@ -100,7 +107,7 @@ function noticeCopy(trust: ProviderTrustSummary): {
   };
 }
 
-/** Hold needs a confirmation: only a verified reinstall or uninstall lifts it. */
+/** Hold needs a confirmation: only Keep, a verified reinstall or uninstall lifts it. */
 function HoldConfirmDialog({
   providerName,
   isBusy,
@@ -122,8 +129,8 @@ function HoldConfirmDialog({
           <DialogTitle>Put {providerName} on hold?</DialogTitle>
           <DialogDescription>
             It stays installed and its stored chapters stay readable, but it makes no new provider
-            calls until you reinstall it from a verified source. Turning it on again does not lift
-            the hold.
+            calls until you keep it or reinstall it from a verified source. Turning it on again does
+            not lift the hold.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -156,7 +163,8 @@ export function ProviderTrustNotice({
   const copy = noticeCopy(trust);
   if (copy === null) return null;
   const reinstall = trust.canReinstall && onReinstall !== undefined;
-  const decline = trust.canDecline && trust.refused === null && onDecline !== undefined;
+  // Keep lifts a hold (default or chosen) but never a revocation.
+  const decline = trust.canDecline && trust.refused !== 'revoked' && onDecline !== undefined;
   const holdAction = trust.canHold && trust.refused === null ? onHold : undefined;
   const hold = holdAction !== undefined;
   return (
