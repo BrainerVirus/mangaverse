@@ -2,15 +2,20 @@ import type { ProviderOperationTransport, ProviderTransportPolicy } from '@app/p
 import {
   RECIPE_LIMITS,
   RECIPE_OPERATIONS,
+  recipeOperationSteps,
   recipeQueryGrants,
   type Recipe,
+  type RecipeLanguagePlan,
+  type RecipeOperationStepPlan,
   type RecipeOperationV2,
+  type RecipeRequestV2,
 } from '@app/extensions-sdk';
 
-function queryGrantsForOperation(
-  operation: RecipeOperationV2,
+function queryGrantsForRequest(
+  request: RecipeRequestV2,
+  languagePlan: RecipeLanguagePlan | undefined,
 ): ProviderOperationTransport['query'] {
-  const url = operation.request.url;
+  const url = request.url;
   const query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
   const grants: Record<
     string,
@@ -23,9 +28,11 @@ function queryGrantsForOperation(
       maxValues: RECIPE_LIMITS.languageValues,
     };
   }
-  const language = operation.language;
-  if (language !== undefined && (language.mode === 'one' || language.mode === 'repeated')) {
-    grants[language.queryParam] = {
+  if (
+    languagePlan !== undefined &&
+    (languagePlan.mode === 'one' || languagePlan.mode === 'repeated')
+  ) {
+    grants[languagePlan.queryParam] = {
       dynamic: true,
       maxValues: RECIPE_LIMITS.languageValues,
     };
@@ -33,19 +40,18 @@ function queryGrantsForOperation(
   return Object.keys(grants).length > 0 ? grants : undefined;
 }
 
-function operationPolicy(operation: RecipeOperationV2): ProviderOperationTransport {
+function stepPolicy(step: RecipeOperationStepPlan): ProviderOperationTransport {
+  const request = step.request;
+  const languagePlan = step.language;
   const headers =
-    operation.request.headers !== undefined
+    request.headers !== undefined
       ? Object.fromEntries(
-          Object.entries(operation.request.headers).map(([name, value]) => [
-            name.toLowerCase(),
-            value,
-          ]),
+          Object.entries(request.headers).map(([name, value]) => [name.toLowerCase(), value]),
         )
       : undefined;
-  const query = queryGrantsForOperation(operation);
+  const query = queryGrantsForRequest(request, languagePlan);
   const params = Object.fromEntries(
-    Object.entries(operation.request.params).map(([name, spec]) => [
+    Object.entries(request.params).map(([name, spec]) => [
       name,
       {
         type: spec.type,
@@ -58,31 +64,34 @@ function operationPolicy(operation: RecipeOperationV2): ProviderOperationTranspo
     ]),
   );
   return {
-    method: operation.request.method,
-    url: operation.request.url,
+    method: request.method,
+    url: request.url,
     params,
     ...(query !== undefined ? { query } : {}),
     ...(headers !== undefined && Object.keys(headers).length > 0 ? { headers } : {}),
-    ...(operation.request.contextHeaders !== undefined &&
-    operation.request.contextHeaders.length > 0
-      ? { contextHeaders: [...operation.request.contextHeaders] }
+    ...(request.contextHeaders !== undefined && request.contextHeaders.length > 0
+      ? { contextHeaders: [...request.contextHeaders] }
       : {}),
-    ...(operation.request.state !== undefined
+    ...(request.state !== undefined
       ? {
           state: {
-            ...(operation.request.state.cookies !== undefined
-              ? { cookies: operation.request.state.cookies }
-              : {}),
-            ...(operation.request.state.token !== undefined
-              ? { token: { ...operation.request.state.token } }
-              : {}),
+            ...(request.state.cookies !== undefined ? { cookies: request.state.cookies } : {}),
+            ...(request.state.token !== undefined ? { token: { ...request.state.token } } : {}),
           },
         }
       : {}),
-    ...(operation.request.body !== undefined
-      ? { body: structuredClone(operation.request.body) }
-      : {}),
+    ...(request.body !== undefined ? { body: structuredClone(request.body) } : {}),
   };
+}
+
+function operationPolicy(
+  operation: RecipeOperationV2,
+): ProviderOperationTransport | { readonly steps: readonly ProviderOperationTransport[] } {
+  const steps = recipeOperationSteps(operation);
+  if (operation.steps !== undefined) {
+    return { steps: steps.map(stepPolicy) };
+  }
+  return stepPolicy(steps[0]!);
 }
 
 /**
@@ -92,7 +101,10 @@ function operationPolicy(operation: RecipeOperationV2): ProviderOperationTranspo
  */
 export function buildRecipeTransportPolicy(recipe: Recipe): ProviderTransportPolicy | undefined {
   if (recipe.schemaVersion !== 2) return undefined;
-  const operations: Record<string, ProviderOperationTransport> = {};
+  const operations: Record<
+    string,
+    ProviderOperationTransport | { readonly steps: readonly ProviderOperationTransport[] }
+  > = {};
   const declared = recipe.operations as Readonly<Record<string, unknown>>;
   for (const name of RECIPE_OPERATIONS) {
     const operation = declared[name];

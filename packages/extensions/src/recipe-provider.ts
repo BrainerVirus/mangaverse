@@ -171,15 +171,19 @@ export function createRecipeProvider(
   const hasOperation = (operation: RecipeOperationName): boolean =>
     operationEntries[operation] !== undefined;
 
-  /** Only params the recipe declares may reach the engine. */
+  /** Only params the recipe declares (any request step) may reach the engine. */
   const declares = (operation: RecipeOperationName, name: string): boolean => {
     const entry = operationEntries[operation];
     if (entry === undefined || typeof entry !== 'object') return false;
-    const request = (entry as { readonly request?: unknown }).request;
-    if (request === null || typeof request !== 'object') return false;
-    const params = (request as { readonly params?: unknown }).params;
-    if (params === null || typeof params !== 'object') return false;
-    return Object.prototype.hasOwnProperty.call(params, name);
+    const hasParam = (request: unknown): boolean => {
+      if (request === null || typeof request !== 'object') return false;
+      const params = (request as { readonly params?: unknown }).params;
+      if (params === null || typeof params !== 'object') return false;
+      return Object.prototype.hasOwnProperty.call(params, name);
+    };
+    const steps = (entry as { readonly steps?: unknown }).steps;
+    if (Array.isArray(steps)) return steps.some((step) => hasParam(step));
+    return hasParam((entry as { readonly request?: unknown }).request);
   };
 
   const provider: ProviderContract = {

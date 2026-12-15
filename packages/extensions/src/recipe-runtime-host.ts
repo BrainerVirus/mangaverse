@@ -581,7 +581,12 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         ...(message.payload.body !== undefined ? { body: message.payload.body } : {}),
         timeoutMs: message.payload.timeoutMs,
       },
-      { surface },
+      {
+        surface,
+        ...(message.payload.stepIndex !== undefined
+          ? { stepIndex: message.payload.stepIndex }
+          : {}),
+      },
     );
     if (!intent.ok) {
       respondError(
@@ -734,6 +739,9 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         url,
         method,
         operation: job.operation,
+        ...(message.payload.stepIndex !== undefined
+          ? { stepIndex: message.payload.stepIndex }
+          : {}),
         ...(Object.keys(requestHeaders).length > 0 ? { headers: requestHeaders } : {}),
         ...(intent.value.body !== undefined ? { body: intent.value.body } : {}),
         timeoutMs,

@@ -192,6 +192,7 @@ const providerNetworkRequest = z
       .optional(),
     body: z.string().max(MAX_PROVIDER_REQUEST_BODY).optional(),
     operation: z.enum(PROVIDER_OPERATION_NAMES).optional(),
+    stepIndex: z.number().int().min(0).max(2).optional(),
     timeoutMs: z.number().int().min(1).max(MAX_PROVIDER_REQUEST_TIMEOUT_MS).optional(),
   })
   .strict();

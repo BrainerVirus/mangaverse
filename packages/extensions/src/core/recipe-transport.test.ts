@@ -115,6 +115,61 @@ describe('buildRecipeTransportPolicy', () => {
     expect(providerTransportPolicySchema.safeParse(policy).success).toBe(true);
   });
 
+  it('mirrors ordered steps with per-step methods, bodies and language grants', () => {
+    const parsed = validateRecipeDocument({
+      schemaVersion: 2,
+      id: 'multi-transport',
+      name: 'Multi transport',
+      version: '2.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com'],
+      languages: ['en', 'es'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['search'],
+      operations: {
+        search: {
+          response: 'json',
+          steps: [
+            {
+              method: 'GET',
+              url: 'https://api.example.com/lookup?q={query}',
+              params: { query: { type: 'string', maxLength: 64 } },
+            },
+            {
+              method: 'POST',
+              url: 'https://api.example.com/search',
+              params: {
+                token: { type: 'string', maxLength: 32, from: '${step0.body.id}' },
+              },
+              body: { kind: 'json', fields: { token: { param: 'token' }, limit: 20 } },
+              language: { mode: 'one', queryParam: 'language' },
+            },
+          ],
+          items: 'json.data[]',
+          map: { mangaId: 'id', title: 'title' },
+        },
+      },
+    });
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const policy = buildRecipeTransportPolicy(parsed.value);
+    expect(policy).toMatchObject({
+      operations: {
+        search: {
+          steps: [
+            { method: 'GET', url: 'https://api.example.com/lookup?q={query}' },
+            {
+              method: 'POST',
+              url: 'https://api.example.com/search',
+              body: { kind: 'json', fields: { token: { param: 'token' }, limit: 20 } },
+              query: { language: { dynamic: true, maxValues: 16 } },
+            },
+          ],
+        },
+      },
+    });
+    expect(providerTransportPolicySchema.safeParse(policy).success).toBe(true);
+  });
+
   it('returns undefined for a frozen v1 document with no v2 declarations', () => {
     const v1 = validateRecipeDocument({
       schemaVersion: 1,

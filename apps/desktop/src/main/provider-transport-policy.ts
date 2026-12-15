@@ -9,6 +9,7 @@ import {
 import {
   PROVIDER_BODY_CONTENT_TYPES,
   PROVIDER_TRANSPORT_MAX_BODY_BYTES,
+  type ProviderOperationPlan,
   type ProviderOperationTransport,
   type ProviderParamSpec,
   type ProviderTransportBody,
@@ -31,6 +32,7 @@ export interface IncomingProviderRequest {
   readonly headers?: Readonly<Record<string, string>> | undefined;
   readonly body?: string | undefined;
   readonly operation?: string | undefined;
+  readonly stepIndex?: number | undefined;
 }
 
 export interface AuthorizedProviderRequest {
@@ -634,9 +636,28 @@ export function authorizeProviderRequest(
   if (typeof operation !== 'string' || operation.length === 0) {
     return denied('The request does not name a declared operation.');
   }
-  const plan = policy.operations[operation as keyof typeof policy.operations];
-  if (plan === undefined) {
+  const operationPlan: ProviderOperationPlan | undefined =
+    policy.operations[operation as keyof typeof policy.operations];
+  if (operationPlan === undefined) {
     return denied('The request operation is not declared.');
+  }
+  let plan: ProviderOperationTransport;
+  if ('steps' in operationPlan) {
+    const stepIndex = request.stepIndex;
+    if (
+      typeof stepIndex !== 'number' ||
+      !Number.isSafeInteger(stepIndex) ||
+      stepIndex < 0 ||
+      stepIndex >= operationPlan.steps.length
+    ) {
+      return denied('The request step is outside the declared operation plan.');
+    }
+    plan = operationPlan.steps[stepIndex]!;
+  } else {
+    if (request.stepIndex !== undefined && request.stepIndex !== 0) {
+      return denied('The request step is outside the declared operation plan.');
+    }
+    plan = operationPlan;
   }
   const method = (request.method ?? 'GET') as ProviderTransportMethod;
   if (method !== plan.method) {
