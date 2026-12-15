@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page, type Worker } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * Shared S7b parity fixture for the desktop suites: the recipe document,
@@ -160,21 +160,5 @@ export async function driveShippedWorker(input: {
         );
       }
     };
-  });
-}
-
-/** Live JS heap of a captured dedicated worker, when Chromium exposes it. */
-export async function workerHeapBytes(
-  worker: Worker,
-): Promise<{ used: number; total: number } | null> {
-  return worker.evaluate(() => {
-    const memory = (
-      performance as unknown as {
-        memory?: { usedJSHeapSize: number; totalJSHeapSize: number };
-      }
-    ).memory;
-    return memory === undefined
-      ? null
-      : { used: memory.usedJSHeapSize, total: memory.totalJSHeapSize };
   });
 }

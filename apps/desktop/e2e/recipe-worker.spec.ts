@@ -11,7 +11,6 @@ import {
   parityEngineVersion,
   parityFixture,
   parityRecipeDigest,
-  workerHeapBytes,
 } from './recipe-parity.js';
 
 // S7b real-path parity on the unpackaged production build: install the
@@ -155,8 +154,8 @@ test('Given an installed fixture recipe, When search runs through the registry w
   await expect.poll(() => workers.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
   expect(workers[0]?.url()).toContain('engine-worker-');
 
-  // One-worker idle footprint under the shipped pool caps (host: at most two
-  // workers, idle terminated after 60s; worker: at most four loaded recipes).
+  // Shipped worker chunk size (the heap measurement lives in the browser
+  // parity spec, which reads Runtime.getHeapUsage from the worker target).
   const chunkName = readdirSync(join(desktopRoot, 'dist/renderer/assets')).find((name) =>
     /^engine-worker-[A-Za-z0-9_-]+\.js$/.test(name),
   );
@@ -166,20 +165,12 @@ test('Given an installed fixture recipe, When search runs through the registry w
       type: 'worker-chunk-bytes',
       description: String(bytes),
     });
-    process.stdout.write(`[recipe-worker] chunk=${chunkName} bytes=${bytes}\n`);
-  }
-  const heap = await workerHeapBytes(workers[0]!).catch(() => null);
-  if (heap !== null) {
-    test.info().annotations.push({
-      type: 'worker-heap-bytes',
-      description: `used=${heap.used} total=${heap.total}`,
-    });
     process.stdout.write(
-      `[recipe-worker] idle heap used=${heap.used} total=${heap.total} digest=${parityRecipeDigest} engine=${parityEngineVersion}\n`,
+      `[recipe-worker] chunk=${chunkName} bytes=${bytes} digest=${parityRecipeDigest} engine=${parityEngineVersion}\n`,
     );
   }
 
-  expect(
-    errors.filter((text) => !/Refused to connect|Content Security Policy/i.test(text)),
-  ).toEqual([]);
+  // Nothing in this flow does a direct renderer fetch, so any console error —
+  // CSP refusals included — is a regression; no filter is applied.
+  expect(errors).toEqual([]);
 });

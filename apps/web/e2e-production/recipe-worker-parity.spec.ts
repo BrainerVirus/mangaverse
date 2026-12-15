@@ -155,32 +155,104 @@ async function driveShippedWorker(input: {
   });
 }
 
+interface WorkerHeap {
+  /** True only when the attached target really is a worker global scope. */
+  readonly workerGlobal: boolean;
+  readonly hasDocument: boolean;
+  readonly used: number;
+  readonly total: number;
+  readonly embedderUsed: number;
+  readonly backingStorage: number;
+}
+
 /**
- * Idle JS heap of the captured worker target via CDP Performance metrics.
- * `performance.memory` is not exposed in dedicated workers, so the heap is
- * read from the worker's own target instead (one worker, after load+run).
+ * Idle JS heap of the shipped worker target. `performance.memory` is not
+ * exposed in dedicated workers, and the page CDP session measures the page
+ * heap, so this attaches to the worker's own target and reads
+ * `Runtime.getHeapUsage` from inside that target (one worker, after load+run).
+ *
+ * Playwright's `CDPSession.send(method, params, options)` has no session id
+ * parameter (its third argument is options), so a flattened child session
+ * cannot be addressed directly. The session attaches non-flattened and routes
+ * messages to the worker with `Target.sendMessageToTarget` /
+ * `Target.receivedMessageFromTarget`. `Runtime.evaluate` in the same session
+ * proves the target is a WorkerGlobalScope with no `document` before the heap
+ * is trusted.
  */
-async function workerHeap(page: Page): Promise<{ used: number; total: number } | null> {
+async function workerHeap(page: Page): Promise<WorkerHeap | null> {
   const session = await page.context().newCDPSession(page);
-  await session.send('Target.setDiscoverTargets', { discover: true });
-  const { targetInfos } = (await session.send('Target.getTargets')) as {
-    targetInfos: { targetId: string; type: string; url: string }[];
-  };
-  const target = targetInfos.find(
-    (info) => info.type === 'worker' && info.url.includes('engine-worker-'),
-  );
-  if (target === undefined) return null;
-  const { sessionId } = (await session.send('Target.attachToTarget', {
-    targetId: target.targetId,
-    flatten: true,
-  })) as { sessionId: string };
-  await session.send('Performance.enable', {}, sessionId);
-  const { metrics } = (await session.send('Performance.getMetrics', {}, sessionId)) as {
-    metrics: { name: string; value: number }[];
-  };
-  const used = metrics.find((metric) => metric.name === 'JSHeapUsedSize')?.value;
-  const total = metrics.find((metric) => metric.name === 'JSHeapTotalSize')?.value;
-  return used === undefined || total === undefined ? null : { used, total };
+  try {
+    const { targetInfos } = (await session.send('Target.getTargets')) as {
+      targetInfos: { targetId: string; type: string; url: string }[];
+    };
+    const target = targetInfos.find(
+      (info) => info.type === 'worker' && info.url.includes('engine-worker-'),
+    );
+    if (target === undefined) return null;
+    const { sessionId } = (await session.send('Target.attachToTarget', {
+      targetId: target.targetId,
+      flatten: false,
+    })) as { sessionId: string };
+    let nextId = 0;
+    const sendToWorker = <T>(method: string, params: Record<string, unknown> = {}): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const id = ++nextId;
+        const timer = setTimeout(() => {
+          session.off('Target.receivedMessageFromTarget', onMessage);
+          reject(new Error(`Worker CDP ${method} timed out`));
+        }, 10_000);
+        const onMessage = (payload: { sessionId: string; message: string }): void => {
+          if (payload.sessionId !== sessionId) return;
+          const parsed = JSON.parse(payload.message) as {
+            id?: number;
+            result?: T;
+            error?: { message?: string };
+          };
+          if (parsed.id !== id) return;
+          clearTimeout(timer);
+          session.off('Target.receivedMessageFromTarget', onMessage);
+          if (parsed.error !== undefined) {
+            reject(new Error(parsed.error.message ?? `Worker CDP ${method} failed`));
+          } else {
+            resolve(parsed.result as T);
+          }
+        };
+        session.on('Target.receivedMessageFromTarget', onMessage);
+        void session
+          .send('Target.sendMessageToTarget', {
+            sessionId,
+            message: JSON.stringify({ id, method, params }),
+          })
+          .catch((error: unknown) => {
+            clearTimeout(timer);
+            session.off('Target.receivedMessageFromTarget', onMessage);
+            reject(error);
+          });
+      });
+    const scope = await sendToWorker<{
+      result: { value?: { kind?: string; hasDocument?: string } };
+    }>('Runtime.evaluate', {
+      expression:
+        '({ kind: typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope ? "worker-global" : "other", hasDocument: typeof document })',
+      returnByValue: true,
+    });
+    const heap = await sendToWorker<{
+      usedSize: number;
+      totalSize: number;
+      embedderHeapUsedSize?: number;
+      backingStorageSize?: number;
+    }>('Runtime.getHeapUsage');
+    return {
+      workerGlobal: scope.result.value?.kind === 'worker-global',
+      hasDocument: scope.result.value?.hasDocument !== 'undefined',
+      used: heap.usedSize,
+      total: heap.totalSize,
+      embedderUsed: heap.embedderHeapUsedSize ?? 0,
+      backingStorage: heap.backingStorageSize ?? 0,
+    };
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
 }
 
 test('Given the production build, When the shipped module worker runs a fixture search, Then it returns the Node golden result', async ({
@@ -213,21 +285,30 @@ test('Given the production build, When the shipped module worker runs a fixture 
   );
 
   // Idle footprint, one worker: the shipped chunk bytes plus the live JS
-  // heap read over CDP after the job. Reported as test annotations; the
-  // host pool caps stay as shipped unless this evidence says otherwise
-  // (see docs/overhaul/handoff.md, S7b).
+  // heap of the worker target itself (after the job). The measurement must be
+  // a real worker global scope and within sane bounds; a page-target reading
+  // (tens of MB, with a document) cannot satisfy these. Reported as test
+  // annotations; the host pool caps stay as shipped unless this evidence says
+  // otherwise (see docs/overhaul/handoff.md, S7b).
   const chunkBytes = (await workerResponse.body()).byteLength;
   test.info().annotations.push({ type: 'worker-chunk-bytes', description: String(chunkBytes) });
-  const heap = await workerHeap(page).catch(() => null);
-  if (heap !== null) {
-    test.info().annotations.push({
-      type: 'worker-heap-bytes',
-      description: `used=${heap.used} total=${heap.total}`,
-    });
-    process.stdout.write(
-      `[recipe-worker-parity] idle heap used=${heap.used} total=${heap.total}\n`,
-    );
-  }
+  const heap = await workerHeap(page);
+  expect(heap, 'worker target attached for heap measurement').not.toBeNull();
+  if (heap === null) throw new Error('worker heap target missing');
+  expect(heap.workerGlobal, 'heap read from a WorkerGlobalScope').toBe(true);
+  expect(heap.hasDocument, 'worker scope has no document').toBe(false);
+  expect(heap.used).toBeGreaterThan(0);
+  // Observed ~3 MiB used for this 593 KB chunk; 16 MiB is a generous ceiling
+  // that still rejects measuring the page heap instead of the worker's.
+  expect(heap.used).toBeLessThan(16 * 1024 * 1024);
+  expect(heap.total).toBeGreaterThanOrEqual(heap.used);
+  test.info().annotations.push({
+    type: 'worker-heap-bytes',
+    description: `used=${heap.used} total=${heap.total} embedder=${heap.embedderUsed} backing=${heap.backingStorage}`,
+  });
+  process.stdout.write(
+    `[recipe-worker-parity] worker heap used=${heap.used} total=${heap.total} embedder=${heap.embedderUsed} backing=${heap.backingStorage} workerGlobal=${heap.workerGlobal}\n`,
+  );
   process.stdout.write(
     `[recipe-worker-parity] chunk=${result.workerUrl} bytes=${chunkBytes} digest=${recipeDigest}\n`,
   );

@@ -17,7 +17,6 @@ import {
   parityEngineVersion,
   parityFixture,
   parityRecipeDigest,
-  workerHeapBytes,
 } from './recipe-parity.js';
 
 // #215 live proof on the packaged macOS app: launch MangaVerse.app from release/ (not the
@@ -541,6 +540,10 @@ test('the packaged app installs a fixture recipe and runs the shipped worker to 
   expect(result.helloEngineVersion).toBe(parityEngineVersion);
   expect(result.requestUrl).toBe('https://example.com/search?q=first');
   expect(result.outcome).toEqual({ ok: true, value: parityFixture.golden });
+  // The packaged app serves the shipped chunk from its own app:// protocol.
+  expect(result.workerUrl).toMatch(/^app:\/\/app\/assets\/engine-worker-[A-Za-z0-9_-]+\.js$/);
+  await expect.poll(() => workers.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+  expect(workers[0]?.url()).toMatch(/^app:\/\/app\/assets\/engine-worker-/);
 
   // Worker-response CSP on the chunk, and same-origin-only worker-src on the
   // page policy that governs creating workers (no blob loophole).
@@ -560,16 +563,6 @@ test('the packaged app installs a fixture recipe and runs the shipped worker to 
   expect(policies.pageCsp?.split('; ')).toContain("worker-src 'self'");
 
   test.info().annotations.push({ type: 'worker-chunk-bytes', description: String(policies.bytes) });
-  const captured = workers[0];
-  if (captured !== undefined) {
-    const heap = await workerHeapBytes(captured).catch(() => null);
-    if (heap !== null) {
-      test.info().annotations.push({
-        type: 'worker-heap-bytes',
-        description: `used=${heap.used} total=${heap.total}`,
-      });
-    }
-  }
   process.stdout.write(
     `[recipe-worker-parity] packaged chunk=${result.workerUrl} bytes=${policies.bytes} digest=${parityRecipeDigest}\n`,
   );
