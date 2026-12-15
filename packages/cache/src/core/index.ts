@@ -90,3 +90,11 @@ export {
   type PageObjectUrlInput,
   type PageObjectUrlOutcome,
 } from '../page-object-url-registry.js';
+
+export {
+  createPageLocatorRefreshSession,
+  type PageLocatorRefreshHandler,
+  type PageLocatorRefreshInput,
+  type PageLocatorRefreshResolver,
+  type RefreshedPageLocator,
+} from '../page-locator-refresh.js';

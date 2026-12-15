@@ -23,7 +23,19 @@ import {
   storePageInCache,
   summarizeDownloadCache,
 } from './page-cache-store.js';
-import { listCacheEntriesForManga, upsertCacheEntry } from '@app/db';
+import {
+  createMangaIdentityWithInitialMapping,
+  getChapterPageLocator,
+  listCacheEntriesForManga,
+  replaceChapterPageLocators,
+  upsertCacheEntry,
+  upsertChapterWithPages,
+} from '@app/db';
+import { toChapterId, toChapterPageId, toProviderId } from '@app/shared';
+import {
+  createPageLocatorRefreshSession,
+  type PageLocatorRefreshHandler,
+} from './page-locator-refresh.js';
 import { runCacheMaintenance } from './cache-maintenance.js';
 import { blobLockName, withBlobWrite } from './blob-writes.js';
 import {
@@ -1920,5 +1932,208 @@ describe('legacy page rows and completion semantics', () => {
       kind: 'failed',
       failure: { code: 'mime-mismatch', format: 'jxl' },
     });
+  });
+});
+
+describe('expired page locator refresh', () => {
+  const OLD_URL = 'https://old.example/0.jpg';
+  const NEW_URL = 'https://new.example/0.jpg';
+  const EXPIRED = new Date(Date.now() - 60_000).toISOString();
+  const FRESH = new Date(Date.now() + 600_000).toISOString();
+  const PAGE_ID = toChapterPageId('stable-page-0');
+  const CHAPTER_ID = toChapterId('chapter-locator');
+
+  async function seedExpiredPage(expiresAt = EXPIRED) {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Locator cache',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-l'),
+      providerMangaId: 'locator-cache-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const mapped = await upsertChapterWithPages(db, {
+      chapterId: CHAPTER_ID,
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerId: 'prov-l',
+      providerChapterId: 'release-locator',
+      releaseId: 'release-locator',
+      title: 'Chapter 1',
+      index: 1,
+      pages: [
+        {
+          id: PAGE_ID,
+          index: 0,
+          image: { url: OLD_URL, locatorExpiresAt: expiresAt, width: 800, height: 1200 },
+        },
+      ],
+    });
+    if (!mapped.ok) throw new Error(mapped.error.message);
+    const base = createPageAdapter();
+    const fetchedUrls: string[] = [];
+    base.adapter.network.fetchBytes = async (url: string) => {
+      fetchedUrls.push(url);
+      return ok({ data: jpegBytes(), mimeType: 'image/jpeg' });
+    };
+    return {
+      db,
+      adapter: base.adapter,
+      calls: base.calls,
+      fetchedUrls,
+      providerId: 'prov-l',
+      mangaId: created.value.mangaId,
+      chapterId: CHAPTER_ID,
+    };
+  }
+
+  it('Given an expired locator, When resolving, Then one refresh updates the stable row, gated bytes are stored and served', async () => {
+    const seeded = await seedExpiredPage();
+    const refresh = vi.fn<
+      (input: {
+        pageIndex: number;
+        staleUrl: string;
+      }) => Promise<ReturnType<typeof ok<{ url: string; locatorExpiresAt: string }>>>
+    >(async (input) => {
+      const replaced = await replaceChapterPageLocators(seeded.db, seeded.chapterId, [
+        {
+          pageIndex: input.pageIndex,
+          pageId: PAGE_ID,
+          url: NEW_URL,
+          locatorExpiresAt: FRESH,
+        },
+      ]);
+      if (!replaced.ok) throw new Error(replaced.error.message);
+      return ok({ url: NEW_URL, locatorExpiresAt: FRESH });
+    });
+
+    const outcome = await resolvePageObjectUrlOutcome({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+      refreshPageLocator: createPageLocatorRefreshSession(refresh),
+    });
+
+    expect(outcome).toMatchObject({ kind: 'resolved', result: { fromCache: false } });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh.mock.calls[0]?.[0]).toMatchObject({
+      pageIndex: 0,
+      staleUrl: OLD_URL,
+      providerId: 'prov-l',
+      chapterId: CHAPTER_ID,
+    });
+    expect(seeded.fetchedUrls).toEqual([NEW_URL]);
+    const storedLocator = await getChapterPageLocator(seeded.db, seeded.chapterId, 0);
+    expect(storedLocator).toEqual({
+      pageId: PAGE_ID,
+      pageIndex: 0,
+      url: NEW_URL,
+      locatorExpiresAt: FRESH,
+    });
+    const entries = await listCacheEntriesForManga(seeded.db, 'prov-l', seeded.mangaId);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.sourceUrl).toBe(NEW_URL);
+
+    // Once the page bytes are cached, a stale locator never re-resolves.
+    await replaceChapterPageLocators(seeded.db, seeded.chapterId, [
+      { pageIndex: 0, pageId: PAGE_ID, url: NEW_URL, locatorExpiresAt: EXPIRED },
+    ]);
+    const cached = await resolvePageObjectUrlOutcome({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+      refreshPageLocator: createPageLocatorRefreshSession(refresh),
+    });
+    expect(cached).toMatchObject({ kind: 'resolved', result: { fromCache: true } });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(seeded.fetchedUrls).toEqual([NEW_URL]);
+  });
+
+  it('Given an expired locator whose refresh fails, Then no stale URL is fetched and the typed page failure surfaces', async () => {
+    const seeded = await seedExpiredPage();
+    const refresh = vi.fn<PageLocatorRefreshHandler>(async () =>
+      err({ code: 'extensions.recipe.rpc.stale', message: 'This recipe was replaced.' }),
+    );
+    const outcome = await resolvePageObjectUrlOutcome({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+      refreshPageLocator: refresh,
+    });
+    expect(outcome).toMatchObject({ kind: 'failed', failure: { code: 'network' } });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(seeded.fetchedUrls).toEqual([]);
+  });
+
+  it('Given refreshed bytes fail the S14c image gate, Then they are refused typed and never stored', async () => {
+    const seeded = await seedExpiredPage();
+    seeded.adapter.network.fetchBytes = async () =>
+      ok({ data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer, mimeType: 'image/jpeg' });
+    const refresh = vi.fn<PageLocatorRefreshHandler>(async () =>
+      ok({ url: NEW_URL, locatorExpiresAt: FRESH }),
+    );
+    const outcome = await resolvePageObjectUrlOutcome({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+      refreshPageLocator: refresh,
+    });
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      failure: { code: 'mime-mismatch', format: 'jxl' },
+    });
+    expect(seeded.calls.put()).toBe(0);
+    expect(await listCacheEntriesForManga(seeded.db, 'prov-l', seeded.mangaId)).toEqual([]);
+  });
+
+  it('Given an expired locator and no reader-session handler, Then the stale URL is tried once without a refresh loop', async () => {
+    const seeded = await seedExpiredPage();
+    const outcome = await resolvePageObjectUrlOutcome({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+    });
+    expect(outcome).toMatchObject({ kind: 'resolved' });
+    expect(seeded.fetchedUrls).toEqual([OLD_URL]);
+  });
+
+  it('Given prefetch of an expired locator, Then the refresh URL is fetched and cached through the same gate', async () => {
+    const seeded = await seedExpiredPage();
+    const refresh = vi.fn<PageLocatorRefreshHandler>(async () =>
+      ok({ url: NEW_URL, locatorExpiresAt: FRESH }),
+    );
+    const outcome = await prefetchChapterPages({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pages: [{ pageIndex: 0, remoteUrl: OLD_URL }],
+      refreshPageLocator: createPageLocatorRefreshSession(refresh),
+    });
+    expect(outcome).toMatchObject({ fetchedPages: 1, failedPages: 0 });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(seeded.fetchedUrls).toEqual([NEW_URL]);
   });
 });

@@ -2,6 +2,7 @@ import type { AppDrizzleDb } from '@app/db';
 import {
   deleteCacheEntries,
   getCacheEntryById,
+  getChapterPageLocator,
   listCacheEntriesByKind,
   listCacheEntriesForManga,
   touchCacheEntry,
@@ -12,6 +13,8 @@ import type { PlatformAdapter } from '@app/platform';
 import {
   clampDisplayMaxEdge,
   DISPLAY_DOWNSCALE_QUERY,
+  isLocatorExpired,
+  toChapterId,
   type AppError,
   type ChapterId,
   type ImageDecodeCapabilities,
@@ -39,6 +42,7 @@ import {
   type PageCacheFailure,
   type PageCacheFailureCode,
 } from './image-codec.js';
+import type { PageLocatorRefreshHandler } from './page-locator-refresh.js';
 
 export type { PageCacheFailure, PageCacheFailureCode };
 
@@ -67,6 +71,17 @@ export interface PageCacheLookupInput {
   readonly chapterId: ChapterId | string;
   readonly pageIndex: number;
   readonly remoteUrl: string;
+  /**
+   * Explicit locator expiry fallback when no persisted chapter page row carries
+   * one (tests/headless callers). The DB row's expiry wins when present.
+   */
+  readonly locatorExpiresAt?: string | undefined;
+  /**
+   * Reader-session bounded refresh handler. When a persisted locator's typed
+   * expiry has been reached, this is called once per page per session; cached
+   * bytes never reach this path.
+   */
+  readonly refreshPageLocator?: PageLocatorRefreshHandler | undefined;
   /**
    * Display only: a page whose decoded long edge exceeds this many pixels is shown
    * from a smaller copy. The stored blob is never rewritten; absent shows the original.
@@ -225,6 +240,56 @@ async function storeRemotePageInMain(
   } finally {
     inFlightPageStores.delete(blobKey);
   }
+}
+
+type ResolvedRemoteLocator =
+  | {
+      readonly kind: 'ok';
+      readonly url: string;
+      readonly locatorExpiresAt?: string;
+    }
+  | { readonly kind: 'failed'; readonly failure: PageCacheFailure };
+
+/**
+ * Resolves the volatile remote locator before a live fetch. The persisted
+ * chapter page row keyed by stable page identity (chapter + index) is the
+ * source of truth; the caller's URL is the fallback for headless callers with
+ * no chapter row. A typed expiry that has been reached triggers the session's
+ * single bounded refresh, and a refresh failure surfaces as the same typed
+ * page-failure state as a remote fetch (never a format failure, never a loop).
+ * Cached bytes never call this path.
+ */
+async function resolveRemotePageLocator(
+  input: PageCacheLookupInput,
+): Promise<ResolvedRemoteLocator> {
+  const stored = await getChapterPageLocator(
+    input.db,
+    toChapterId(String(input.chapterId)),
+    input.pageIndex,
+  );
+  const url = stored?.url ?? input.remoteUrl;
+  const expiresAt = stored?.locatorExpiresAt ?? input.locatorExpiresAt;
+  const withExpiry = (nextUrl: string, nextExpiry: string | undefined) => ({
+    kind: 'ok' as const,
+    url: nextUrl,
+    ...(nextExpiry !== undefined ? { locatorExpiresAt: nextExpiry } : {}),
+  });
+  if (!isLocatorExpired(expiresAt)) return withExpiry(url, expiresAt);
+  const refresh = input.refreshPageLocator;
+  // No reader-session handler (for example a background download): try the
+  // stale locator once, never infer expiry from a 403/404 and never loop.
+  if (refresh === undefined) return withExpiry(url, expiresAt);
+  const refreshed = await refresh({
+    providerId: String(input.providerId),
+    mangaId: String(input.mangaId),
+    chapterId: String(input.chapterId),
+    pageIndex: input.pageIndex,
+    staleUrl: url,
+  });
+  if (!refreshed.ok) {
+    return { kind: 'failed', failure: failureFromError(refreshed.error, 'network') };
+  }
+  return withExpiry(refreshed.value.url, refreshed.value.locatorExpiresAt);
 }
 
 async function fetchRemotePage(
@@ -484,8 +549,20 @@ async function prefetchPageToCache(
     }
   }
 
+  const locator = await resolveRemotePageLocator(input);
+  if (locator.kind === 'failed') {
+    return { status: 'failed', failure: locator.failure };
+  }
+  const remoteInput: PageCacheLookupInput = {
+    ...input,
+    remoteUrl: locator.url,
+    ...(locator.locatorExpiresAt !== undefined
+      ? { locatorExpiresAt: locator.locatorExpiresAt }
+      : {}),
+  };
+
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
-    const stored = await storeRemotePageInMain(input);
+    const stored = await storeRemotePageInMain(remoteInput);
     if (stored.kind === 'unsupported') {
       return {
         status: 'failed',
@@ -497,7 +574,7 @@ async function prefetchPageToCache(
       : { status: 'failed', failure: stored.failure };
   }
 
-  const remote = await fetchPageBytes(input);
+  const remote = await fetchPageBytes(remoteInput);
   if (signal?.aborted === true) {
     return {
       status: 'failed',
@@ -508,29 +585,41 @@ async function prefetchPageToCache(
     return { status: 'failed', failure: remote.failure };
   }
 
-  const write = await storePageBlob({ ...input, data: remote.data, mimeType: remote.mimeType });
+  const write = await storePageBlob({
+    ...remoteInput,
+    data: remote.data,
+    mimeType: remote.mimeType,
+  });
   return write.kind === 'failed'
     ? { status: 'failed', failure: write.failure }
     : { status: 'fetched', byteSize: write.byteSize };
 }
 
-export async function resolvePageObjectUrlOutcome(
+/** In-flight remote resolves by page identity and display cap (bytes already cached never enter). */
+const inFlightPageResolutions = new Map<string, Promise<PageCacheLookupOutcome>>();
+
+async function resolvePageObjectUrlUncached(
   input: PageCacheLookupInput & {
     readonly retention?: CacheRetention;
     readonly refresh?: boolean;
   },
 ): Promise<PageCacheLookupOutcome> {
-  if (input.refresh !== true) {
-    const cached = await getCachedPageObjectUrlOutcome(input);
-    if (cached.kind !== 'miss') {
-      return cached;
-    }
+  const locator = await resolveRemotePageLocator(input);
+  if (locator.kind === 'failed') {
+    return { kind: 'failed', failure: locator.failure };
   }
+  const remoteInput: PageCacheLookupInput = {
+    ...input,
+    remoteUrl: locator.url,
+    ...(locator.locatorExpiresAt !== undefined
+      ? { locatorExpiresAt: locator.locatorExpiresAt }
+      : {}),
+  };
 
   // Desktop: main stores the page and returns only its URL and size. No bytes
   // reach this process, and a failure is final rather than a byte fallback.
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
-    const stored = await storeRemotePageInMain(input);
+    const stored = await storeRemotePageInMain(remoteInput);
     if (stored.kind === 'stored') {
       return {
         kind: 'resolved',
@@ -550,12 +639,16 @@ export async function resolvePageObjectUrlOutcome(
     };
   }
 
-  const remote = await fetchPageBytes(input);
+  const remote = await fetchPageBytes(remoteInput);
   if (remote.kind === 'failed') {
     return { kind: 'failed', failure: remote.failure };
   }
 
-  const write = await storePageBlob({ ...input, data: remote.data, mimeType: remote.mimeType });
+  const write = await storePageBlob({
+    ...remoteInput,
+    data: remote.data,
+    mimeType: remote.mimeType,
+  });
   if (write.kind === 'failed') {
     return { kind: 'failed', failure: write.failure };
   }
@@ -603,6 +696,36 @@ export async function resolvePageObjectUrlOutcome(
     kind: 'resolved',
     result: { objectUrl, fromCache: false, byteSize: write.byteSize },
   };
+}
+
+export async function resolvePageObjectUrlOutcome(
+  input: PageCacheLookupInput & {
+    readonly retention?: CacheRetention;
+    readonly refresh?: boolean;
+  },
+): Promise<PageCacheLookupOutcome> {
+  if (input.refresh === true) return resolvePageObjectUrlUncached(input);
+
+  const cached = await getCachedPageObjectUrlOutcome(input);
+  if (cached.kind !== 'miss') {
+    return cached;
+  }
+
+  const key = `${buildPageBlobKey(
+    String(input.providerId),
+    String(input.mangaId),
+    String(input.chapterId),
+    input.pageIndex,
+  )}\u0000${input.maxDisplayEdge === undefined ? 'original' : String(input.maxDisplayEdge)}`;
+  const existing = inFlightPageResolutions.get(key);
+  if (existing !== undefined) return existing;
+  const promise = resolvePageObjectUrlUncached(input);
+  inFlightPageResolutions.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    if (inFlightPageResolutions.get(key) === promise) inFlightPageResolutions.delete(key);
+  }
 }
 
 export async function resolvePageObjectUrl(
@@ -806,6 +929,7 @@ const PREFETCH_CONCURRENCY = 4;
 export interface PrefetchPage {
   readonly pageIndex: number;
   readonly remoteUrl: string;
+  readonly locatorExpiresAt?: string;
 }
 
 interface PrefetchPageFailure {
@@ -915,6 +1039,12 @@ export async function prefetchChapterPages(
               chapterId: input.chapterId,
               pageIndex: page.pageIndex,
               remoteUrl: page.remoteUrl,
+              ...(page.locatorExpiresAt !== undefined
+                ? { locatorExpiresAt: page.locatorExpiresAt }
+                : {}),
+              ...(input.refreshPageLocator !== undefined
+                ? { refreshPageLocator: input.refreshPageLocator }
+                : {}),
               ...(input.retention !== undefined ? { retention: input.retention } : {}),
               ...(input.verifyCachedBlobs === true ? { verifyCached: true } : {}),
             },
