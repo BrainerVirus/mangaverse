@@ -1,10 +1,19 @@
 import type {
   AppResult,
   ContentRating,
+  ContentSelection,
+  ContentSelectionResolution,
   ProviderManifest,
   ProviderSettingsValues,
 } from '@app/shared';
-import { createAppError, onlyContentLanguages } from '@app/shared';
+import {
+  ALL_CONTENT_LANGUAGES,
+  createAppError,
+  INHERIT_CONTENT_SELECTION,
+  normalizeContentLanguages,
+  onlyContentLanguages,
+  resolveContentSelection,
+} from '@app/shared';
 
 /** Which provider settings this manifest can actually honor. */
 export interface ProviderSettingsSupportView {
@@ -105,6 +114,40 @@ function splitList(text: string): string[] {
         .filter((value) => value.length > 0),
     ),
   ];
+}
+
+/**
+ * Inline preview of the resolution the draft would save, before saving: app
+ * choice combined with the draft override and narrowed to the manifest's
+ * declared languages. An incomplete `only` list is a field error on save, not a
+ * no-match preview; a no-match preview warns and never blocks saving the rest
+ * of the settings.
+ */
+export function providerSettingsSelectionPreview(
+  draft: ProviderSettingsDraft,
+  appSelection: ContentSelection,
+  manifestLanguages: readonly string[],
+): ContentSelectionResolution {
+  const override =
+    draft.contentSelection === 'inherit'
+      ? INHERIT_CONTENT_SELECTION
+      : draft.contentSelection === 'all'
+        ? ALL_CONTENT_LANGUAGES
+        : onlyContentLanguages(splitList(draft.contentLanguages));
+  if (override === undefined) {
+    return {
+      selection: appSelection,
+      source: 'app',
+      languages: appSelection.kind === 'only' ? appSelection.tags : undefined,
+      noMatch: false,
+      available: normalizeContentLanguages(manifestLanguages),
+    };
+  }
+  return resolveContentSelection({
+    app: appSelection,
+    override,
+    declaredLanguages: manifestLanguages,
+  });
 }
 
 /**

@@ -15,6 +15,7 @@ import { EMPTY_SYNC_OVERVIEW } from '@/features/sync/status';
 import { formatters } from '../formatters.js';
 import { cookieLocale, direction, LOCALE_COOKIE, resolveLocale } from '../locale.js';
 import { activateLocale, followLocale } from '../runtime.js';
+import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 
 vi.mock('@/providers/local-db-provider', () => ({
   useLocalDb: () => null,
@@ -65,6 +66,25 @@ it('formats with the active catalog and orders titles numerically', async () => 
   expect(f.plural.select(1)).toBe('one');
   expect(['Tomo 10', 'Tomo 2'].sort(f.collator.compare)).toEqual(['Tomo 2', 'Tomo 10']);
   expect(f.collator.compare('ñ', 'nz')).toBeGreaterThan(0);
+});
+
+it('renders the typed content-selection no-match warning from the Spanish catalog', async () => {
+  await activateLocale('es');
+  render(
+    <ContentSelectionNoMatchAlert
+      testId="no-match"
+      context="search-filter"
+      temporaryFilter="haw"
+      sources={[{ label: 'MangaDex', available: ['en', 'ja'] }]}
+    />,
+  );
+  expect(screen.getByTestId('no-match')).toHaveTextContent(
+    'Ningún resultado coincide con el filtro de idioma',
+  );
+  expect(screen.getByTestId('no-match')).toHaveTextContent('MangaDex ofrece: en, ja.');
+  expect(screen.getByTestId('no-match')).toHaveTextContent(
+    'El filtro temporal haw solo se aplica a esta búsqueda',
+  );
 });
 
 it('switches pilot messages in place while retaining a pending code and its error', async () => {

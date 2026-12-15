@@ -14,6 +14,7 @@ import {
   Label,
   ListRow,
 } from '@app/design-system';
+import type { ReactNode } from 'react';
 import type { ExtensionInstallPreview, ExtensionInstallSession } from '../core/index.js';
 import { ContentFlagsGrid } from './ContentFlagsGrid.js';
 
@@ -25,6 +26,8 @@ export interface InstallProviderDialogProps {
   session: ExtensionInstallSession | null;
   isLoading: boolean;
   errorMessage: string | null;
+  /** Typed content-selection no-match warning rendered inside the review. */
+  contentNoMatchNotice?: ReactNode;
   onFetchManifest: () => void;
   onConfirmInstall: () => void;
   onCancel: () => void;
@@ -169,6 +172,7 @@ export function InstallProviderDialog({
   session,
   isLoading,
   errorMessage,
+  contentNoMatchNotice,
   onFetchManifest,
   onConfirmInstall,
   onCancel,
@@ -209,7 +213,12 @@ export function InstallProviderDialog({
               </Alert>
             ) : null}
 
-            {awaitingConfirmation ? <InstallPreviewPanel preview={session.preview!} /> : null}
+            {awaitingConfirmation ? (
+              <>
+                <InstallPreviewPanel preview={session.preview!} />
+                {contentNoMatchNotice}
+              </>
+            ) : null}
           </div>
         </DialogBody>
 

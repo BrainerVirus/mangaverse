@@ -67,6 +67,18 @@ function renderDialog(overrides: Partial<Parameters<typeof RecipeInstallDialog>[
 }
 
 describe('RecipeInstallDialog', () => {
+  it('Given a reviewed recipe with a no-match selection, Then the notice shows and confirm stays available', () => {
+    const onConfirm = vi.fn<() => void>();
+    renderDialog({
+      review: REVIEW,
+      contentNoMatchNotice: <div data-testid="recipe-no-match">en</div>,
+      onConfirm,
+    });
+    expect(screen.getByTestId('recipe-no-match')).toHaveTextContent('en');
+    screen.getByRole('button', { name: 'Confirm install' }).click();
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
   it('Given pasted JSON, When reviewed, Then the exact text reaches the prepare handler', async () => {
     const user = userEvent.setup();
     const onReviewText = vi.fn<() => void>();

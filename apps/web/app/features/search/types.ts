@@ -32,3 +32,22 @@ export interface SearchPageData {
   readonly recentSearches: readonly SearchHistoryEntry[];
   readonly viewState: SearchViewState;
 }
+
+/** One active provider's local content-selection scope for the Search surface. */
+export interface SearchLanguageScope {
+  readonly providerId: string;
+  readonly label: string;
+  readonly available: readonly string[];
+  readonly noMatch: boolean;
+  readonly source: 'app' | 'provider' | 'search';
+}
+
+export interface SearchContentNoMatchState {
+  readonly kind: 'selection' | 'temporary-filter';
+  readonly sources: readonly {
+    readonly providerId?: string | undefined;
+    readonly label?: string | undefined;
+    readonly available: readonly string[];
+  }[];
+  readonly temporaryFilter?: string | undefined;
+}

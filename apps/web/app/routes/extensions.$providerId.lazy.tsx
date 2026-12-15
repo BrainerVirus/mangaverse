@@ -10,14 +10,16 @@ import {
   type ProviderDetailData,
 } from '@app/extensions';
 import type { ProviderSettingsValues } from '@app/shared';
-import { hasProviderCapability } from '@app/shared';
+import { getDefaultAppSettings, hasProviderCapability } from '@app/shared';
 import { useState } from 'react';
+import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { flushLocalDb } from '../lib/local-db.js';
+import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
 import {
   revokeProviderNetworkAccess,
   syncProviderNetworkAllowlist,
@@ -126,9 +128,11 @@ function ProviderDetailRoute() {
     },
     onSuccess: () => {
       setSettingsError(null);
-      // Settings feed provider calls through query caches; an explicit save is
-      // the one moment invalidating everything is both rare and correct.
-      void queryClient.invalidateQueries();
+      // Provider settings feed provider call scopes, search, discover, detail
+      // related/hydration and migration target search; invalidate those while
+      // leaving unrelated local queries and stored downloads untouched.
+      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
+      invalidateProviderContentQueries(queryClient);
     },
     onError: (error) => {
       setSettingsError(actionFailureMessage(error, 'Could not save provider settings.'));
@@ -169,6 +173,17 @@ function ProviderDetailRoute() {
       isSavingSettings={saveSettingsMutation.isPending}
       settingsSaved={saveSettingsMutation.isSuccess && settingsError === null}
       settingsError={settingsError}
+      appContentSelection={
+        appSettings.data?.settings.contentLanguages ?? getDefaultAppSettings().contentLanguages
+      }
+      renderContentNoMatch={({ label, available, onUseAvailable }) => (
+        <ContentSelectionNoMatchAlert
+          testId="provider-content-no-match"
+          context="provider"
+          sources={[{ label, available }]}
+          onUseAvailable={onUseAvailable}
+        />
+      )}
       activity={activity.state}
       health={health.state}
       update={update.state}

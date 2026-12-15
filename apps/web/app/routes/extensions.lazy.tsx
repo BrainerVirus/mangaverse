@@ -1,6 +1,6 @@
 import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
   ExtensionImportPreview,
   ExtensionInstallSession,
@@ -20,6 +20,7 @@ import {
   fetchExtensionsPage,
   importExtensionRegistry,
   InstallProviderDialog,
+  loadProviderSettings,
   parseExtensionImportDocument,
   prepareExtensionImport,
   prepareManualProviderInstall,
@@ -29,7 +30,10 @@ import {
   verifyExtensionImportPreview,
 } from '@app/extensions';
 import type { LocalDataHandle } from '@/data/local-data-handle';
+import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
+import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
+import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
 import { flushLocalDb } from '../lib/local-db.js';
@@ -371,6 +375,8 @@ function ExtensionsDialogs({
   recipe,
   registry,
   recipeOpen,
+  installContentNoMatchNotice,
+  recipeContentNoMatchNotice,
   onRecipeOpenChange,
   onCancelRecipe,
   onRegistryOpenChange,
@@ -379,13 +385,15 @@ function ExtensionsDialogs({
   recipe: ReturnType<typeof useRecipeInstall>;
   registry: ReturnType<typeof useRegistryImport>;
   recipeOpen: boolean;
+  installContentNoMatchNotice: ReactNode;
+  recipeContentNoMatchNotice: ReactNode;
   onRecipeOpenChange: (open: boolean) => void;
   onCancelRecipe: () => void;
   onRegistryOpenChange: (open: boolean) => void;
 }) {
   return (
     <>
-      <InstallProviderDialog {...install} />
+      <InstallProviderDialog {...install} contentNoMatchNotice={installContentNoMatchNotice} />
 
       <RecipeInstallDialog
         open={recipeOpen}
@@ -394,6 +402,7 @@ function ExtensionsDialogs({
         ready={recipe.ready}
         isLoading={recipe.isLoading}
         errorMessage={recipe.error}
+        contentNoMatchNotice={recipeContentNoMatchNotice}
         onReviewText={recipe.prepareText}
         onReviewUrl={recipe.prepareUrl}
         onReviewFile={recipe.prepareFile}
@@ -427,6 +436,64 @@ function ExtensionsDialogs({
       />
     </>
   );
+}
+
+function useInstallContentNoMatchNotices(input: {
+  readonly db: LocalDataHandle | null;
+  readonly dbStatus: string;
+  readonly installSession: ExtensionInstallSession | null;
+  readonly recipe: ReturnType<typeof useRecipeInstall>;
+}) {
+  const previewProviderId =
+    input.installSession?.step === 'awaitingConfirmation'
+      ? input.installSession.preview?.providerId
+      : input.recipe.review?.providerId;
+  const previewOpen =
+    input.dbStatus === 'ready' && input.db !== null && previewProviderId !== undefined;
+  const appSettingsQuery = useQuery({
+    ...appSettingsQueryOptions(input.db!),
+    enabled: previewOpen,
+  });
+  const appContentSelection =
+    appSettingsQuery.data?.settings.contentLanguages ?? getDefaultAppSettings().contentLanguages;
+  const previewSettingsQuery = useQuery({
+    queryKey: extensionsQueryKeys.providerSettings(previewProviderId ?? 'none'),
+    queryFn: () => loadProviderSettings(input.db!, previewProviderId!),
+    enabled: previewOpen,
+  });
+  const contentNoMatchNoticeFor = (
+    testId: string,
+    declaredLanguages: readonly string[] | undefined,
+  ): ReactNode => {
+    if (declaredLanguages === undefined) return null;
+    const resolution = resolveContentSelection({
+      app: appContentSelection,
+      override: previewSettingsQuery.data?.contentSelection,
+      declaredLanguages,
+    });
+    if (!resolution.noMatch) return null;
+    return (
+      <ContentSelectionNoMatchAlert
+        testId={testId}
+        context="install"
+        sources={[{ available: resolution.available }]}
+      />
+    );
+  };
+  const installPreviewLanguages =
+    input.installSession?.step === 'awaitingConfirmation'
+      ? input.installSession.preview?.languages
+      : undefined;
+  return {
+    installContentNoMatchNotice: contentNoMatchNoticeFor(
+      'install-content-no-match',
+      installPreviewLanguages,
+    ),
+    recipeContentNoMatchNotice: contentNoMatchNoticeFor(
+      'recipe-content-no-match',
+      input.recipe.review?.languages,
+    ),
+  };
 }
 
 function ExtensionsRoute() {
@@ -558,6 +625,8 @@ function ExtensionsRoute() {
 
   const recipe = useRecipeInstall(db, queryClient, () => void navigate({ search: {} }));
   const recipeOpen = search.recipe === true;
+  const { installContentNoMatchNotice, recipeContentNoMatchNotice } =
+    useInstallContentNoMatchNotices({ db, dbStatus, installSession, recipe });
 
   function resetInstallState() {
     abortManifestFetch();
@@ -672,6 +741,8 @@ function ExtensionsRoute() {
         recipe={recipe}
         registry={registry}
         recipeOpen={recipeOpen}
+        installContentNoMatchNotice={installContentNoMatchNotice}
+        recipeContentNoMatchNotice={recipeContentNoMatchNotice}
         onRecipeOpenChange={(open) => {
           if (!open) {
             recipe.reset();

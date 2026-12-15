@@ -35,6 +35,7 @@ export {
   draftFromSettings,
   emptyProviderSettingsDraft,
   hasEditableProviderSettings,
+  providerSettingsSelectionPreview,
   providerSettingsSupport,
   settingsFromDraft,
 } from './settings-draft.js';

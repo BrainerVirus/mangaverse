@@ -134,6 +134,82 @@ describe('ProviderSettingsForm', () => {
     expect(screen.queryByLabelText('Selected languages')).not.toBeInTheDocument();
   });
 
+  it('Given a no-match draft, Then the inline notice lists available choices, keeps focus and never blocks saving other fields', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn<(value: ProviderSettingsValues) => void>();
+    const { rerender } = render(
+      <ProviderSettingsForm
+        manifest={{ ...manifest, languages: ['en', 'ja'] }}
+        settings={{}}
+        isSaving={false}
+        isSaved={false}
+        errorMessage={null}
+        onSave={onSave}
+        appContentSelection={{ kind: 'all' }}
+        renderContentNoMatch={({ available, onUseAvailable }) => (
+          <div data-testid="provider-no-match">
+            <span>{available.join(',')}</span>
+            <button type="button" onClick={onUseAvailable}>
+              Use available
+            </button>
+          </div>
+        )}
+      />,
+    );
+    await user.click(screen.getByLabelText('Content languages'));
+    await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
+    const input = screen.getByRole('textbox', { name: 'Selected languages' });
+    await user.type(input, 'ko');
+
+    expect(screen.getByTestId('provider-no-match')).toHaveTextContent('en,ja');
+    expect(input).toHaveFocus();
+    // Other fields stay editable and save still submits the explicit no-match.
+    await user.type(screen.getByLabelText('Included tags'), 'tag-a');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentSelection: { kind: 'only', tags: ['ko'] },
+        includedTags: ['tag-a'],
+      }),
+    );
+
+    rerender(
+      <ProviderSettingsForm
+        manifest={{ ...manifest, languages: ['en', 'ja'] }}
+        settings={{}}
+        isSaving={false}
+        isSaved={false}
+        errorMessage={null}
+        onSave={onSave}
+        appContentSelection={{ kind: 'all' }}
+        renderContentNoMatch={({ available, onUseAvailable }) => (
+          <div data-testid="provider-no-match">
+            <span>{available.join(',')}</span>
+            <button type="button" onClick={onUseAvailable}>
+              Use available
+            </button>
+          </div>
+        )}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Use available' }));
+    expect(screen.getByRole('textbox', { name: 'Selected languages' })).toHaveValue('en, ja');
+  });
+
+  it('Given an inherited app selection with no overlap, Then the preview warns before save', () => {
+    renderForm(
+      {},
+      {
+        manifest: { ...manifest, languages: ['en', 'ja'] },
+        appContentSelection: { kind: 'only', tags: ['ko'] },
+        renderContentNoMatch: ({ available }) => (
+          <div data-testid="provider-no-match">{available.join(',')}</div>
+        ),
+      },
+    );
+    expect(screen.getByTestId('provider-no-match')).toHaveTextContent('en,ja');
+  });
+
   it('Given a save error, Then it is shown', () => {
     renderForm({}, { errorMessage: 'Provider settings.contentSelection: invalid' });
     expect(screen.getByText('Settings not saved')).toBeInTheDocument();

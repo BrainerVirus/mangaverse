@@ -14,13 +14,20 @@ import {
   SettingsSection,
   Switch,
 } from '@app/design-system';
-import type { ContentRating, ProviderManifest, ProviderSettingsValues } from '@app/shared';
-import { useState } from 'react';
+import {
+  ALL_CONTENT_LANGUAGES,
+  type ContentRating,
+  type ContentSelection,
+  type ProviderManifest,
+  type ProviderSettingsValues,
+} from '@app/shared';
+import { useState, type ReactNode } from 'react';
 
 import {
   draftFromSettings,
   emptyProviderSettingsDraft,
   hasEditableProviderSettings,
+  providerSettingsSelectionPreview,
   providerSettingsSupport,
   settingsFromDraft,
   type ProviderSettingsDraft,
@@ -289,20 +296,25 @@ function OptionalFields({
   draft,
   update,
   onToggleRating,
+  contentNoMatchNotice,
 }: {
   support: ProviderSettingsSupportView;
   draft: ProviderSettingsDraft;
   update: DraftUpdate;
   onToggleRating: (rating: ContentRating, checked: boolean) => void;
+  contentNoMatchNotice?: ReactNode;
 }) {
   return (
     <>
       {support.languages ? (
-        <LanguagesField
-          mode={draft.contentSelection}
-          languages={draft.contentLanguages}
-          onChange={update}
-        />
+        <>
+          <LanguagesField
+            mode={draft.contentSelection}
+            languages={draft.contentLanguages}
+            onChange={update}
+          />
+          {contentNoMatchNotice}
+        </>
       ) : null}
       {support.nsfw ? (
         <SettingToggleRow
@@ -433,6 +445,15 @@ export interface ProviderSettingsFormProps {
   isSaved: boolean;
   errorMessage: string | null;
   onSave: (settings: ProviderSettingsValues) => void;
+  /** The app-wide content choice this provider's `inherit` follows. */
+  appContentSelection?: ContentSelection;
+  /** Renders the localized typed no-match notice beside the draft field. */
+  renderContentNoMatch?: (input: {
+    readonly label: string;
+    readonly available: readonly string[];
+    readonly source: 'app' | 'provider';
+    readonly onUseAvailable: () => void;
+  }) => ReactNode;
 }
 
 export function ProviderSettingsForm({
@@ -442,6 +463,8 @@ export function ProviderSettingsForm({
   isSaved,
   errorMessage,
   onSave,
+  appContentSelection = ALL_CONTENT_LANGUAGES,
+  renderContentNoMatch,
 }: ProviderSettingsFormProps) {
   const support = providerSettingsSupport(manifest);
   const [draft, setDraft] = useState<ProviderSettingsDraft>(() => draftFromSettings(settings));
@@ -454,6 +477,25 @@ export function ProviderSettingsForm({
   const update: DraftUpdate = (patch) => {
     setDraft((current) => ({ ...current, ...patch }));
   };
+
+  const selectionPreview = providerSettingsSelectionPreview(
+    draft,
+    appContentSelection,
+    manifest.languages ?? [],
+  );
+  const contentNoMatchNotice =
+    support.languages && selectionPreview.noMatch && renderContentNoMatch !== undefined
+      ? renderContentNoMatch({
+          label: manifest.name,
+          available: selectionPreview.available,
+          source: selectionPreview.source === 'search' ? 'app' : selectionPreview.source,
+          onUseAvailable: () =>
+            update({
+              contentSelection: 'only',
+              contentLanguages: selectionPreview.available.join(', '),
+            }),
+        })
+      : null;
 
   const toggleRating = (rating: ContentRating, checked: boolean) => {
     update({
@@ -484,6 +526,7 @@ export function ProviderSettingsForm({
           draft={draft}
           update={update}
           onToggleRating={toggleRating}
+          {...(contentNoMatchNotice === null ? {} : { contentNoMatchNotice })}
         />
         <AdvancedFields manifest={manifest} support={support} draft={draft} update={update} />
         <SettingsFeedback localError={localError} errorMessage={errorMessage} isSaved={isSaved} />
