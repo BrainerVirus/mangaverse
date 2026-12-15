@@ -11,7 +11,7 @@ import {
   logMangaRefreshFailure,
   resetMangaRefreshJob,
 } from '../lib/manga-refresh-queue.js';
-import { getBindingForMangaId } from '../lib/provider-registry.js';
+import { getBindingForMangaId, getRefusalForMangaId } from '../lib/provider-registry.js';
 import { ROUTE_DATA_HANDOFF_GC_MS, warmRouteQuery } from '../lib/route-data.js';
 
 /**
@@ -27,9 +27,13 @@ function isCancelled(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-/** A registered provider binding is the only case where a refresh can do work. */
+/**
+ * A registered provider binding is the only case where a refresh can do work.
+ * A held or revoked owner also runs, so the refresh reports its typed refusal
+ * (with zero provider calls) instead of silently skipping.
+ */
 export function canRefreshMangaDetail(mangaId: MangaId): boolean {
-  return getBindingForMangaId(mangaId) !== null;
+  return getBindingForMangaId(mangaId) !== null || getRefusalForMangaId(mangaId) !== null;
 }
 
 /**

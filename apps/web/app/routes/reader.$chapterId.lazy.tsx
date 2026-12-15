@@ -34,7 +34,7 @@ import { failureMessage, feedback } from '../lib/app-feedback.js';
 import { useOnlineStatus } from '../lib/use-online-status.js';
 import { useScopedCoalescedSettingsWrite } from '../lib/use-coalesced-settings-write.js';
 import { useReaderPageShape } from '../lib/use-reader-page-shape.js';
-import { getBindingForChapterId } from '../lib/provider-registry.js';
+import { getBindingForChapterId, getRefusalForChapterId } from '../lib/provider-registry.js';
 import { useLayoutStore } from '../stores/useLayoutStore.js';
 import { ensureProviderChapterPages } from '../queries/provider-query-options.js';
 import { createReaderPageLocatorRefresh } from '../lib/page-locator-refresh.js';
@@ -69,11 +69,14 @@ function useChapterHydration({
   const queryClient = useQueryClient();
   const db = useLocalDb();
 
-  const binding = getBindingForChapterId(chapterId);
+  // A held or revoked owner (S15) still "owns" an empty chapter, so hydration
+  // runs and reports the typed refusal with zero provider calls.
+  const owned =
+    getBindingForChapterId(chapterId) !== null || getRefusalForChapterId(chapterId) !== null;
   const hasLocalPages = (data?.chapter.pageCount ?? 0) > 0;
   // Hydrate only a locally empty chapter that a provider binding owns; the
   // command re-checks the same contracts before it reaches the network.
-  const shouldHydrate = isDbReady && data != null && !hasLocalPages && binding !== null;
+  const shouldHydrate = isDbReady && data != null && !hasLocalPages && owned;
 
   const hydration = useQuery({
     queryKey: readerQueryKeys.chapterHydration(chapterId),

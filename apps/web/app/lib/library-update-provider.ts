@@ -12,7 +12,7 @@ import {
   type ExtensionInstallMetadata,
   type ProviderManifest,
 } from '@app/shared';
-import { getProviderBinding } from './provider-registry.js';
+import { currentProviderRefusal, getProviderBinding } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
 import { reportBackgroundProviderFailure } from './provider-failure-report.js';
 import { markProviderReachable } from './provider-reachability.js';
@@ -54,6 +54,11 @@ export function createLibraryUpdateProviderResolver(
       return { status: 'unavailable', reason: 'Provider does not expose chapter lists.' };
     }
 
+    // S15: a held or revoked provider makes no library-update call.
+    const refusal = await currentProviderRefusal(db, String(providerId));
+    if (refusal !== null) {
+      return { status: 'unavailable', reason: refusal.message };
+    }
     const binding = getProviderBinding(String(providerId));
     if (binding === null) {
       return { status: 'unavailable', reason: 'Provider runtime is not available.' };

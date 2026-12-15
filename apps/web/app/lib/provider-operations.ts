@@ -22,7 +22,7 @@ import { useRef, useState } from 'react';
 import { actionFailureMessage } from './app-feedback.js';
 import { syncProviderNetworkAllowlist } from './provider-allowlist-sync.js';
 import { createUserInitiatedFetch } from './provider-fetch.js';
-import { getProviderBinding } from './provider-registry.js';
+import { getProviderBinding, getProviderRefusal } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
 import { flushLocalDb } from './local-db.js';
 
@@ -89,7 +89,8 @@ async function probeHealth(
   includeNetwork: boolean,
   explicitContent: boolean,
 ): Promise<ProviderHealthCheckReport> {
-  const binding = getProviderBinding(providerId);
+  // S15: no network probe through a held or revoked provider.
+  const binding = getProviderRefusal(providerId) === null ? getProviderBinding(providerId) : null;
   const provider = binding?.createProvider();
   const search = provider?.search?.bind(provider);
   const networkProbe =

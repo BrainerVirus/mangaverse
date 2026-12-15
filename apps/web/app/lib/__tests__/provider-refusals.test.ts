@@ -8,12 +8,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '@app/db/testing';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
-import { holdUnverifiedProvider, recipeChecksum } from '@app/extensions';
+import { declineUnverifiedProvider, holdUnverifiedProvider, recipeChecksum } from '@app/extensions';
 import { emptyCatalogTrustState, saveCatalogTrustState } from '@app/extensions/core';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import {
   toChapterId,
   toExtensionInstallId,
+  toMangaId,
   toProviderId,
   type ExtensionInstallMetadata,
 } from '@app/shared';
@@ -22,17 +23,29 @@ const stored = vi.hoisted(() => ({ chapter: undefined as unknown }));
 vi.mock('@/data/reader-repository', () => ({
   getChapter: async () => stored.chapter,
 }));
+vi.mock('@app/db/browser', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getChapter: async () => stored.chapter,
+}));
 
 import {
   currentProviderRefusal,
   getBundledProviderManifest,
   getProviderBinding,
   getProviderRefusal,
+  getRefusalForChapterId,
+  getRefusalForMangaId,
   registerInstalledRecipeProviders,
+  resolveInstalledProvider,
   resolveInstalledProviderFrom,
 } from '../provider-registry.js';
 import { loadDownloadChapter, readDownloadChapter } from '../../features/downloads/load-chapter.js';
-
+import {
+  ensureProviderChapterPages,
+  fetchProviderSearchIdentities,
+  refreshProviderChapterPageLocator,
+} from '../../queries/provider-query-options.js';
+import { canRefreshMangaDetail } from '../../queries/manga-detail-refresh.js';
 const RECIPE = {
   schemaVersion: 1,
   id: 'comick-recipe',
@@ -121,38 +134,115 @@ beforeEach(() => {
 afterEach(() => {
   delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
   stored.chapter = undefined;
+  vi.restoreAllMocks();
 });
 
-describe('provider seam refusals (S15 cutover)', () => {
-  it('an undecided unverified recipe keeps running: nothing changes without an explicit choice', async () => {
+const CHAPTER_ID = toChapterId('rcp-comick-recipe-ch-1');
+const MANGA_ID = toMangaId('rcp-comick-recipe-m1');
+
+/** Every way a provider call could leave the renderer: page fetch and the desktop bridge. */
+function networkSpies() {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
+  const bridgeRequest = vi.fn<(...args: unknown[]) => unknown>();
+  (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform = {
+    getCapabilities: () => ({}),
+    providerNetwork: { request: bridgeRequest },
+    request: bridgeRequest,
+  };
+  return () => fetchSpy.mock.calls.length + bridgeRequest.mock.calls.length;
+}
+
+describe('held-by-default unsigned rows at every provider seam (S15 cutover)', () => {
+  it('refuses typed at search, detail/chapters/discover/migration, pages, locator, refresh and download start with zero network', async () => {
+    const networkCalls = networkSpies();
     const { db } = await setup();
+    const installed = await listInstalledExtensions(db);
+    await registerInstalledRecipeProviders(db, installed);
+
+    // Default state: no decision yet, so the unsigned row is held.
+    expect(getProviderRefusal('comick-recipe')).toMatchObject({
+      code: 'extensions.install.held',
+      details: { heldBy: 'default' },
+    });
+    expect(getProviderBinding('comick-recipe')).toBeNull();
+    expect(resolveInstalledProviderFrom(installed, 'comick-recipe')).toBeNull();
+
+    const held = { code: 'extensions.install.held' };
+    // search
+    await expect(fetchProviderSearchIdentities(db, 'comick-recipe', 'solo')).rejects.toMatchObject(
+      held,
+    );
+    // detail, chapters, Discover and migration all start from this resolve
+    await expect(resolveInstalledProvider(db, 'comick-recipe')).rejects.toMatchObject(held);
+    // pages: a chapter with no stored page list
+    stored.chapter = { id: CHAPTER_ID, mangaId: MANGA_ID, providerId: 'comick-recipe', pages: [] };
+    await expect(ensureProviderChapterPages(db, CHAPTER_ID)).rejects.toMatchObject(held);
+    // expired page locator re-resolution
+    const locator = await refreshProviderChapterPageLocator(db, {
+      providerId: 'comick-recipe',
+      mangaId: String(MANGA_ID),
+      chapterId: String(CHAPTER_ID),
+      pageIndex: 0,
+      staleUrl: 'https://img.comick.dev/a.jpg',
+    });
+    expect(locator.ok ? null : locator.error.code).toBe('extensions.install.held');
+    // detail refresh: runs (instead of silently skipping) and maps to the refusal
+    expect(canRefreshMangaDetail(MANGA_ID)).toBe(true);
+    expect(getRefusalForMangaId(MANGA_ID)?.code).toBe('extensions.install.held');
+    expect(getRefusalForChapterId(CHAPTER_ID)?.code).toBe('extensions.install.held');
+    // download start
+    await expect(loadDownloadChapter(db, CHAPTER_ID)).rejects.toMatchObject(held);
+
+    expect(networkCalls()).toBe(0);
+  });
+
+  it('stored chapters stay readable: stored pages need no provider and reach no refusal', async () => {
+    const networkCalls = networkSpies();
+    const { db } = await setup();
+    await registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
+    stored.chapter = {
+      id: CHAPTER_ID,
+      mangaId: MANGA_ID,
+      providerId: 'comick-recipe',
+      pages: [{ index: 0, url: 'local://page-0' }],
+    };
+    await expect(ensureProviderChapterPages(db, CHAPTER_ID)).resolves.toBeUndefined();
+    const readable = await readDownloadChapter(db, CHAPTER_ID);
+    expect(readable?.chapter).toBe(stored.chapter);
+    expect(networkCalls()).toBe(0);
+  });
+
+  it('keep restores calls: the binding returns and no refusal remains', async () => {
+    const { db } = await setup();
+    expect((await declineUnverifiedProvider(db, 'comick-recipe')).ok).toBe(true);
     const installed = await listInstalledExtensions(db);
     await registerInstalledRecipeProviders(db, installed);
     expect(getProviderRefusal('comick-recipe')).toBeNull();
     expect(await currentProviderRefusal(db, 'comick-recipe')).toBeNull();
     expect(getProviderBinding('comick-recipe')).not.toBeNull();
     expect(resolveInstalledProviderFrom(installed, 'comick-recipe')).not.toBeNull();
+    await expect(resolveInstalledProvider(db, 'comick-recipe')).resolves.not.toBeNull();
+    expect(getRefusalForChapterId(CHAPTER_ID)).toBeNull();
   });
 
-  it('a held recipe refuses new calls typed and loses its binding; the bundled provider is untouched', async () => {
+  it('hold again after keep refuses again; the bundled provider is untouched throughout', async () => {
     const { db } = await setup();
+    await declineUnverifiedProvider(db, 'comick-recipe');
     expect((await holdUnverifiedProvider(db, 'comick-recipe')).ok).toBe(true);
     const installed = await listInstalledExtensions(db);
     await registerInstalledRecipeProviders(db, installed);
-
-    expect(getProviderRefusal('comick-recipe')?.code).toBe('extensions.install.held');
-    expect((await currentProviderRefusal(db, 'comick-recipe'))?.code).toBe(
-      'extensions.install.held',
-    );
+    expect(getProviderRefusal('comick-recipe')).toMatchObject({
+      code: 'extensions.install.held',
+      details: { heldBy: 'explicit' },
+    });
     expect(getProviderBinding('comick-recipe')).toBeNull();
-    expect(resolveInstalledProviderFrom(installed, 'comick-recipe')).toBeNull();
-
     expect(getProviderRefusal('mangadex')).toBeNull();
     expect(resolveInstalledProviderFrom(installed, 'mangadex')).not.toBeNull();
   });
 
-  it('a revocation recorded after the last sync still refuses at job start', async () => {
+  it('a revocation recorded after the last sync still refuses at job start, even for a kept row', async () => {
     const { db, recipeRow } = await setup();
+    await declineUnverifiedProvider(db, 'comick-recipe');
     await registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
     expect(getProviderRefusal('comick-recipe')).toBeNull();
 
@@ -164,27 +254,12 @@ describe('provider seam refusals (S15 cutover)', () => {
     const refusal = await currentProviderRefusal(db, 'comick-recipe');
     expect(refusal?.code).toBe('extensions.install.revoked');
     expect(refusal?.details).toMatchObject({ revokedBy: 'digest' });
+    await expect(resolveInstalledProvider(db, 'comick-recipe')).rejects.toMatchObject({
+      code: 'extensions.install.revoked',
+    });
 
     await registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
     expect(getProviderRefusal('comick-recipe')?.code).toBe('extensions.install.revoked');
     expect(getProviderBinding('comick-recipe')).toBeNull();
-  });
-
-  it('a held provider starts no download, while its stored chapter stays readable', async () => {
-    const { db } = await setup();
-    await holdUnverifiedProvider(db, 'comick-recipe');
-    stored.chapter = {
-      id: toChapterId('recipe:comick-recipe:ch-1'),
-      providerId: 'comick-recipe',
-      pages: [{ index: 0, url: 'local://page-0' }],
-    };
-
-    // Reading what is already on the device never touches the provider seam.
-    const readable = await readDownloadChapter(db, toChapterId('recipe:comick-recipe:ch-1'));
-    expect(readable?.chapter).toBe(stored.chapter);
-
-    await expect(
-      loadDownloadChapter(db, toChapterId('recipe:comick-recipe:ch-1')),
-    ).rejects.toMatchObject({ code: 'extensions.install.held' });
   });
 });

@@ -49,8 +49,8 @@ import { providerCallError } from '../lib/provider-failure.js';
 import { markProviderReachable } from '../lib/provider-reachability.js';
 import {
   canRunRecipeOnThisRuntime,
-  currentProviderRefusal,
   getBindingForChapterId,
+  getRefusalForChapterId,
   getProviderBinding,
   listProviderBindings,
   readInstalledExtensions,
@@ -69,10 +69,8 @@ async function providerContext(
   explicitContent = false,
   searchLanguage?: string,
 ): Promise<{ ctx: ProviderContext; provider: ProviderContract } | null> {
-  // Job-start check (S15): a held or revoked provider refuses new calls typed
-  // instead of failing silently; stored chapters never reach this seam.
-  const refusal = await currentProviderRefusal(db, providerId);
-  if (refusal !== null) throw refusal;
+  // Job-start check (S15): a held or revoked provider rejects typed here
+  // (resolveInstalledProvider); stored chapters never reach this seam.
   const provider = await resolveInstalledProvider(db, providerId);
   if (provider === null) {
     return null;
@@ -380,7 +378,17 @@ export async function ensureProviderChapterPages(
   // another provider can still fill.
   const binding = getBindingForChapterId(chapterId);
   const providerChapterId = binding === null ? null : binding.parseAppChapterId(chapterId);
-  if (binding === null || providerChapterId === null) return;
+  if (binding === null || providerChapterId === null) {
+    // A held or revoked recipe owns no binding. Its stored pages read without
+    // any provider; only a chapter still missing its page list gets the typed
+    // refusal instead of a generic missing source (S15).
+    const refusal = binding === null ? getRefusalForChapterId(chapterId) : null;
+    if (refusal !== null) {
+      const stored = await getChapter(db, chapterId);
+      if (stored !== undefined && stored.pages.length === 0) throw refusal;
+    }
+    return;
+  }
 
   const chapter = await getChapter(db, chapterId);
   if (chapter === undefined || chapter.pages.length > 0) return;
@@ -572,6 +580,8 @@ export async function refreshProviderChapterPageLocator(
     );
   }
   const binding = getBindingForChapterId(chapter.id);
+  const refusal = binding === null ? getRefusalForChapterId(chapter.id) : null;
+  if (refusal !== null) return err(refusal);
   if (
     binding === null ||
     binding.providerId !== input.providerId ||
