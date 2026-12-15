@@ -203,6 +203,7 @@ function refusalFor(
   providerId: string,
   revokedBy: InstallRevocationReason | null,
   held: 'explicit' | 'default' | null,
+  isRecipe: boolean,
 ): AppError | null {
   if (revokedBy !== null) {
     return lifecycleError(
@@ -216,9 +217,9 @@ function refusalFor(
   if (held !== null) {
     return lifecycleError(
       'extensions.install.held',
-      held === 'default'
-        ? 'This unsigned provider is on hold until you keep it or reinstall it from a verified source. Stored chapters stay readable.'
-        : 'This unverified provider is on hold until you keep it or reinstall it from a verified source. Stored chapters stay readable.',
+      `This ${held === 'default' ? 'unsigned ' : ''}provider is on hold until you keep it${
+        isRecipe ? ' or reinstall it from a verified source' : ''
+      }. Stored chapters stay readable.`,
       { providerId, heldBy: held },
     );
   }
@@ -258,11 +259,18 @@ export function classifyInstall(
     decision,
     needsDecision: unverified && decision === null,
     heldByDefault,
-    refusal: refusalFor(providerId, revokedBy, held),
+    refusal: refusalFor(providerId, revokedBy, held, isRecipe),
     // Reinstall replaces a recipe row through full current verification; a
-    // non-bundled code manifest has no recipe to re-verify.
-    canReinstall: isRecipe && trustClass !== 'official-bundled' && trustClass !== 'signed-trusted',
-    canDecline: unverified && decision !== 'declined',
+    // non-bundled code manifest has no recipe to re-verify. A recorded hold
+    // keeps both exits whatever the row's trust is now: trusting its key later
+    // never lifts the hold silently, so Keep and Reinstall must stay reachable.
+    canReinstall:
+      isRecipe &&
+      trustClass !== 'official-bundled' &&
+      (trustClass !== 'signed-trusted' || decision === 'held'),
+    // Keep is digest-scoped and never lifts a revocation.
+    canDecline:
+      trustClass !== 'revoked' && (decision === 'held' || (unverified && decision !== 'declined')),
     canHold: unverified && decision !== 'held' && !heldByDefault,
   };
 }

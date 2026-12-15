@@ -324,6 +324,41 @@ describe('install trust classification matrix', () => {
     expect(lifecycle.refusal?.code).toBe('extensions.install.held');
   });
 
+  it('a recorded hold keeps Keep and Reinstall available whatever the trust class; Keep stays digest-scoped', async () => {
+    const signed = await row(recipe({ id: 'signed-recipe' }), {
+      publisher: 'edge-publisher',
+      signature: 'sig',
+    });
+    const held = {
+      kind: 'held' as const,
+      checksum: 'older',
+      decidedAt: '2026-02-01T00:00:00.000Z',
+    };
+    const lifecycle = classifyInstall(signed, {
+      trustState: emptyCatalogTrustState(),
+      trustRoot: trustedRoot(),
+      lifecycle: lifecycleWith({
+        decisions: { 'signed-recipe': held },
+        provenance: { 'signed-recipe': PROVENANCE(signed.checksum!) },
+      }),
+    });
+    expect(lifecycle).toMatchObject({
+      trustClass: 'signed-trusted',
+      decision: 'held',
+      refusal: { code: 'extensions.install.held' },
+      canDecline: true,
+      canReinstall: true,
+      canHold: false,
+    });
+    // Without a hold a trusted row offers nothing (unchanged).
+    const free = classifyInstall(signed, {
+      trustState: emptyCatalogTrustState(),
+      trustRoot: trustedRoot(),
+      lifecycle: lifecycleWith({ provenance: { 'signed-recipe': PROVENANCE(signed.checksum!) } }),
+    });
+    expect(free).toMatchObject({ refusal: null, canDecline: false, canReinstall: false });
+  });
+
   it('ignores a stored decision on the bundled provider', () => {
     const lifecycle = classifyInstall(bundledRow(), {
       trustState: emptyCatalogTrustState(),
@@ -606,5 +641,59 @@ describe('explicit cutover flows on a real database', () => {
       { db, policy, trustRoot: root, now: () => NOW },
     );
     expect(retry.ok ? null : retry.error.code).toBe('extensions.catalog.key_revoked');
+  });
+
+  it('dead-end guard: a hold recorded while the key was untrusted stays after trusting the key, and Keep still lifts it', async () => {
+    const { db } = await createSqlJsHarness();
+    const key = await createSignedTestKey('late-key', 'late-publisher');
+    const review = await signedReview(db, key, recipe(), EMPTY_ROOT, true);
+    expect(
+      (await confirmRecipeInstall(review, { db, policy, trustRoot: EMPTY_ROOT, now: () => NOW }))
+        .ok,
+    ).toBe(true);
+    expect((await lifecycleOf(db, 'edge-recipe'))?.trustClass).toBe('signed-unverified');
+    expect((await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT })).ok).toBe(
+      true,
+    );
+
+    if (review.authenticity.status !== 'verified') throw new Error('expected verified');
+    expect((await trustCustomPublisherKey(db, { key: review.authenticity.keyTrust })).ok).toBe(
+      true,
+    );
+    // Trust elevation is not consent to run: the recorded hold stays...
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      trustClass: 'signed-trusted',
+      decision: 'held',
+      refusal: { code: 'extensions.install.held', details: { heldBy: 'explicit' } },
+      // ...and both exits stay reachable.
+      canDecline: true,
+      canReinstall: true,
+      canHold: false,
+    });
+
+    const kept = await declineUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
+    expect(kept.ok).toBe(true);
+    // Calls resume: no refusal left at the seam.
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      trustClass: 'signed-trusted',
+      decision: 'declined',
+      refusal: null,
+    });
+  });
+
+  it('a held and revoked row still refuses Keep: revocation wins', async () => {
+    const { db } = await createSqlJsHarness();
+    await installUnsigned(db, recipe());
+    await holdUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
+    const [stored] = await listInstalledExtensions(db);
+    const root: CatalogTrustRoot = { ...EMPTY_ROOT, revokedDigests: [stored!.checksum!] };
+    expect(await lifecycleOf(db, 'edge-recipe', root)).toMatchObject({
+      trustClass: 'revoked',
+      decision: 'held',
+      canDecline: false,
+      refusal: { code: 'extensions.install.revoked' },
+    });
+    const keep = await declineUnverifiedInstall('edge-recipe', { db, trustRoot: root });
+    expect(keep.ok ? null : keep.error.code).toBe('extensions.install.revoked');
   });
 });

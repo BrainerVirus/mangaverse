@@ -174,6 +174,33 @@ describe('ProviderTrustNotice', () => {
     ]);
   });
 
+  it('a hold recorded before the key became trusted still offers Keep and Reinstall, and Keep is wired', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { onDecline, onReinstall } = renderNotice({
+      ...HELD,
+      trustClass: 'signed-trusted',
+      canReinstall: true,
+      canDecline: true,
+    });
+    expect(screen.getByText('Provider on hold')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Trusting its publisher key later does not lift the hold/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Keep as is' }));
+    expect(onDecline).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Reinstall from a signed source' }));
+    expect(onReinstall).toHaveBeenCalledTimes(1);
+  });
+
+  it('a held code manifest names only the Keep exit it actually has', () => {
+    renderNotice({ ...UNSIGNED, canReinstall: false });
+    expect(screen.getByText(/Keep it as it is to use it\./)).toBeInTheDocument();
+    expect(screen.queryByText(/reinstall/i)).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Keep as is',
+    ]);
+  });
+
   it('a revoked provider is a destructive notice with reinstall only, never keep', () => {
     renderNotice(REVOKED);
     const notice = screen.getByTestId('provider-trust-notice');

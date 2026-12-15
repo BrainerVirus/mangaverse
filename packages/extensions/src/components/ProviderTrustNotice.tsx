@@ -77,14 +77,18 @@ function noticeCopy(trust: ProviderTrustSummary): {
   if (trust.refused === 'held' && trust.heldByDefault) {
     return {
       title: 'Unsigned provider on hold',
-      body: 'It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it again, or reinstall it from a signed source. Chapters already stored on this device stay readable.',
+      body: `It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it${
+        trust.canReinstall ? ', or reinstall it from a signed source' : ''
+      }. Chapters already stored on this device stay readable.`,
       destructive: false,
     };
   }
   if (trust.refused === 'held') {
     return {
       title: 'Provider on hold',
-      body: 'You put it on hold, so new provider calls are refused until you keep it or reinstall it from a signed source. Chapters already stored on this device stay readable.',
+      body: `You put it on hold, so new provider calls are refused until you keep it${
+        trust.canReinstall ? ' or reinstall it from a signed source' : ''
+      }. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.`,
       destructive: false,
     };
   }
@@ -96,7 +100,9 @@ function noticeCopy(trust: ProviderTrustSummary): {
   if (trust.decision === 'declined') {
     return {
       title: 'Kept as unverified',
-      body: `${why} You chose to keep it as it is. You can still reinstall it from a signed source or put it on hold.`,
+      body: `${why} You chose to keep it as it is. You can still ${
+        trust.canReinstall ? 'reinstall it from a signed source or ' : ''
+      }put it on hold.`,
       destructive: false,
     };
   }
@@ -110,10 +116,12 @@ function noticeCopy(trust: ProviderTrustSummary): {
 /** Hold needs a confirmation: only Keep, a verified reinstall or uninstall lifts it. */
 function HoldConfirmDialog({
   providerName,
+  canReinstall,
   isBusy,
   onConfirm,
 }: {
   readonly providerName: string;
+  readonly canReinstall: boolean;
   readonly isBusy: boolean;
   readonly onConfirm: () => void;
 }) {
@@ -129,8 +137,8 @@ function HoldConfirmDialog({
           <DialogTitle>Put {providerName} on hold?</DialogTitle>
           <DialogDescription>
             It stays installed and its stored chapters stay readable, but it makes no new provider
-            calls until you keep it or reinstall it from a verified source. Turning it on again does
-            not lift the hold.
+            calls until you keep it{canReinstall ? ' or reinstall it from a verified source' : ''}.
+            Turning it on again does not lift the hold.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -197,6 +205,7 @@ export function ProviderTrustNotice({
               {holdAction !== undefined ? (
                 <HoldConfirmDialog
                   providerName={providerName}
+                  canReinstall={trust.canReinstall}
                   isBusy={isBusy}
                   onConfirm={holdAction}
                 />
