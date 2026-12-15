@@ -78,6 +78,8 @@ export interface PlatformIpcDeps {
 
 /** Retrying these hits the same wall: a rejected URL, an oversized body or a redirect loop. */
 const NON_RETRYABLE_NETWORK: ReadonlySet<string> = new Set([
+  'network.redirect-refused',
+  'network.request-denied',
   'network.invalid-url',
   'network.blocked-url',
   'network.blocked-address',
