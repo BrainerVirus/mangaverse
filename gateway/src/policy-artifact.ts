@@ -206,17 +206,35 @@ async function parseTrustOverrideInput(
   );
 }
 
-function normalizeOverrideRoot(raw: unknown): unknown {
-  if (!isRecord(raw)) return raw;
-  if (raw['publisherKeys'] !== undefined) {
+const POLICY_ARTIFACT_FIELDS = new Set([
+  'policyVersion',
+  'minimumClientVersion',
+  'publisherKeys',
+  'revokedKeys',
+  'revokedDigests',
+  'entries',
+]);
+const OVERRIDE_WRAPPER_FIELDS = new Set(['publisherKeys', 'revokedKeys', 'revokedDigests']);
+
+function normalizeOverrideRoot(
+  raw: unknown,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+  if (!isRecord(raw)) return { ok: true, value: raw };
+  if (raw['publisherKeys'] !== undefined || 'publisherKeys' in raw) {
+    if (Object.keys(raw).some((key) => !OVERRIDE_WRAPPER_FIELDS.has(key))) {
+      return { ok: false };
+    }
     return {
-      formatVersion: CATALOG_TRUST_FORMAT_VERSION,
-      keys: raw['publisherKeys'],
-      ...(raw['revokedKeys'] !== undefined ? { revokedKeys: raw['revokedKeys'] } : {}),
-      ...(raw['revokedDigests'] !== undefined ? { revokedDigests: raw['revokedDigests'] } : {}),
+      ok: true,
+      value: {
+        formatVersion: CATALOG_TRUST_FORMAT_VERSION,
+        keys: raw['publisherKeys'],
+        ...(raw['revokedKeys'] !== undefined ? { revokedKeys: raw['revokedKeys'] } : {}),
+        ...(raw['revokedDigests'] !== undefined ? { revokedDigests: raw['revokedDigests'] } : {}),
+      },
     };
   }
-  return raw;
+  return { ok: true, value: raw };
 }
 
 async function compileState(
@@ -232,6 +250,9 @@ async function compileState(
     fatal: undefined as string | undefined,
   };
   if (!isRecord(artifact)) return { ...empty, fatal: 'policy_not_object' };
+  if (Object.keys(artifact).some((key) => !POLICY_ARTIFACT_FIELDS.has(key))) {
+    return { ...empty, fatal: 'policy_unknown_fields' };
+  }
   if (artifact['policyVersion'] !== 1) return { ...empty, fatal: 'policy_version' };
   const minClient = artifact['minimumClientVersion'];
   if (typeof minClient !== 'number' || !Number.isSafeInteger(minClient) || minClient < 1) {
@@ -257,7 +278,9 @@ async function compileState(
   if (!baseRootParsed.ok) return { ...empty, fatal: 'trust_root_invalid' };
   let trustRoot = baseRootParsed.value;
   if (overrideParsed.value !== undefined) {
-    const overrideRootParsed = parseTrustRoot(normalizeOverrideRoot(overrideParsed.value));
+    const normalizedOverride = normalizeOverrideRoot(overrideParsed.value);
+    if (!normalizedOverride.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
+    const overrideRootParsed = parseTrustRoot(normalizedOverride.value);
     if (!overrideRootParsed.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
     trustRoot = mergeTrustRoots(baseRootParsed.value, overrideRootParsed.value);
   }

@@ -195,7 +195,11 @@ the committed file: set `GATEWAY_TRUST_ROOT` (a JSON object with
 shape) via `wrangler secret put GATEWAY_TRUST_ROOT` or a var. Same-`keyId`
 records override committed ones and revocations union; malformed JSON or an
 invalid trust root fails closed as `policy_unavailable`. The value contains
-public keys only.
+public keys only. Trust-root parsing is strict at every level (top-level trust
+root, env wrapper, key records and `rotatedFrom`): unknown fields, typos such
+as singular `revokedDigest`, and stray `privateKey`/`secret`/`seed` material
+are rejected fail-closed with zero bundled fallback, matching the client
+strict schema.
 
 Ed25519 WebCrypto raw import/verify was verified in Node 25.9, workerd
 2026-12-03 (`wrangler` 4.171.1; the gateway pins `wrangler@4.172.1`) and the

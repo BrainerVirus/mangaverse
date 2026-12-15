@@ -447,6 +447,211 @@ test("gateway env trust-root injection adds an owner key and malformed env fails
   assert.equal(upstreamCalls(badHarness.calls, "api.mangadex.org").length, 0);
 });
 
+test("trust-root parsing is strict at every level: unknown fields, typos and private material fail closed as policy_unavailable with zero bundled fallback", async () => {
+  const key = await createTestSigningKey();
+  const document = policyArtifact.entries[0].document;
+  const digest = await descriptorDigest(document);
+  const artifactWithoutKeys = await createPolicyArtifact(
+    [
+      {
+        providerId: "mangadex",
+        version: "0.1.3",
+        revision: 1,
+        digest,
+        enabled: true,
+        document,
+      },
+    ],
+    { signingKey: key, publisherKeys: [] },
+  );
+  const evaluateRefusal = async (artifact, options) => {
+    const registry = createPolicyRegistry(artifact, options);
+    const summary = await registry.summary();
+    const evaluation = await registry.evaluate({
+      providerId: "mangadex",
+      version: "0.1.3",
+      digest,
+      operation: "search",
+      intent: { url: SEARCH, method: "GET" },
+      nowMs: NOW,
+    });
+    return { summary, evaluation };
+  };
+  const privateB64 = Buffer.from(new Uint8Array(32).fill(7)).toString("base64url");
+  const privatePem =
+    "-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\n-----END PRIVATE KEY-----";
+  const validKey = key.keyRecord;
+  const validOverride = {
+    publisherKeys: [validKey],
+    revokedKeys: [],
+    revokedDigests: [],
+  };
+  const malformedOverrideCases = [
+    ["invalid json", "{not json"],
+    ["not an object", JSON.stringify("trust")],
+    ["null", JSON.stringify(null)],
+    ["wrong formatVersion", JSON.stringify({ formatVersion: 2, keys: [validKey] })],
+    ["missing keys", JSON.stringify({ formatVersion: 1 })],
+    ["keys not array", JSON.stringify({ formatVersion: 1, keys: validKey })],
+    [
+      "too many keys",
+      JSON.stringify({ formatVersion: 1, keys: Array.from({ length: 65 }, () => validKey) }),
+    ],
+    ["key not object", JSON.stringify({ formatVersion: 1, keys: ["key"] })],
+    [
+      "key missing publisher",
+      JSON.stringify({ formatVersion: 1, keys: [{ ...validKey, publisherId: undefined }] }),
+    ],
+    [
+      "key bad algorithm",
+      JSON.stringify({ formatVersion: 1, keys: [{ ...validKey, algorithm: "ES256" }] }),
+    ],
+    [
+      "key bad publicKey",
+      JSON.stringify({ formatVersion: 1, keys: [{ ...validKey, publicKey: "short" }] }),
+    ],
+    [
+      "key bad status",
+      JSON.stringify({ formatVersion: 1, keys: [{ ...validKey, status: "retired" }] }),
+    ],
+    [
+      "key bad validFrom",
+      JSON.stringify({ formatVersion: 1, keys: [{ ...validKey, validFrom: "not-a-date" }] }),
+    ],
+    [
+      "key bad validUntil",
+      JSON.stringify({ formatVersion: 1, keys: [{ ...validKey, validUntil: "not-a-date" }] }),
+    ],
+    [
+      "key bad rotatedFrom",
+      JSON.stringify({
+        formatVersion: 1,
+        keys: [{ ...validKey, rotatedFrom: { keyId: "old", signature: "bad" } }],
+      }),
+    ],
+    ["revokedKeys not array", JSON.stringify({ formatVersion: 1, keys: [], revokedKeys: "key" })],
+    [
+      "revokedDigests, bad digest",
+      JSON.stringify({ formatVersion: 1, keys: [], revokedDigests: ["bad"] }),
+    ],
+    [
+      "key record privateKey b64url",
+      JSON.stringify({ publisherKeys: [{ ...validKey, privateKey: privateB64 }] }),
+    ],
+    [
+      "key record privateKey PEM",
+      JSON.stringify({ publisherKeys: [{ ...validKey, privateKey: privatePem }] }),
+    ],
+    ["key record extra secret", JSON.stringify({ publisherKeys: [{ ...validKey, secret: "x" }] })],
+    ["key record extra seed", JSON.stringify({ publisherKeys: [{ ...validKey, seed: "x" }] })],
+    [
+      "key record rotatedFrom extra",
+      JSON.stringify({
+        publisherKeys: [
+          {
+            ...validKey,
+            rotatedFrom: {
+              keyId: "old",
+              signature: Buffer.from(new Uint8Array(64)).toString("base64url"),
+              privateKey: privateB64,
+            },
+          },
+        ],
+      }),
+    ],
+    ["top-level privateKey b64url", JSON.stringify({ ...validOverride, privateKey: privateB64 })],
+    ["top-level privateKey PEM", JSON.stringify({ ...validOverride, privateKey: privatePem })],
+    ["top-level unknown secret", JSON.stringify({ ...validOverride, secret: "x" })],
+    [
+      "singular revokedDigest typo wrapper",
+      JSON.stringify({ ...validOverride, revokedDigest: "a".repeat(64) }),
+    ],
+    [
+      "singular revokedDigest typo trust root",
+      JSON.stringify({ formatVersion: 1, keys: [validKey], revokedDigest: "a".repeat(64) }),
+    ],
+    ["wrapper formatVersion extra", JSON.stringify({ ...validOverride, formatVersion: 1 })],
+  ];
+  for (const [label, override] of malformedOverrideCases) {
+    const { summary, evaluation } = await evaluateRefusal(artifactWithoutKeys, {
+      trustRootOverride: override,
+      nowMs: NOW,
+    });
+    assert.equal(summary.entries.length, 0, label);
+    assert.ok(summary.failures > 0, label);
+    assert.equal(evaluation.ok, false, label);
+    assert.equal(evaluation.status, 503, label);
+    assert.equal(evaluation.error, "policy_unavailable", label);
+  }
+
+  // Direct object overrides apply the same strict key-record and top-level rules.
+  for (const override of [
+    { publisherKeys: [{ ...validKey, privateKey: privateB64 }] },
+    { ...validOverride, privateKey: privateB64 },
+    { ...validOverride, revokedDigest: "a".repeat(64) },
+  ]) {
+    const { summary, evaluation } = await evaluateRefusal(artifactWithoutKeys, {
+      trustRootOverride: override,
+      nowMs: NOW,
+    });
+    assert.equal(summary.entries.length, 0);
+    assert.equal(evaluation.error, "policy_unavailable");
+  }
+
+  // Legitimate env keys + revocations only still load and evaluate.
+  const legitimate = await evaluateRefusal(artifactWithoutKeys, {
+    trustRootOverride: JSON.stringify(validOverride),
+    nowMs: NOW,
+  });
+  assert.equal(legitimate.summary.entries.length, 1);
+  assert.equal(legitimate.summary.failures, 0);
+  assert.equal(legitimate.evaluation.ok, true);
+  const revokedOnly = await evaluateRefusal(artifactWithoutKeys, {
+    trustRootOverride: JSON.stringify({
+      publisherKeys: [validKey],
+      revokedKeys: [],
+      revokedDigests: ["b".repeat(64)],
+    }),
+    nowMs: NOW,
+  });
+  assert.equal(revokedOnly.summary.entries.length, 1);
+  assert.equal(revokedOnly.summary.failures, 0);
+
+  // Committed policy.json key records use the same strict parser.
+  const policyWithKeyPrivate = {
+    ...policyArtifact,
+    publisherKeys: [{ ...policyArtifact.publisherKeys[0], privateKey: privateB64 }],
+  };
+  const committedKeyRefusal = await evaluateRefusal(policyWithKeyPrivate, { nowMs: NOW });
+  assert.equal(committedKeyRefusal.summary.entries.length, 0);
+  assert.equal(committedKeyRefusal.evaluation.error, "policy_unavailable");
+
+  const policyWithTopPrivate = { ...policyArtifact, privateKey: privateB64 };
+  const committedTopRefusal = await evaluateRefusal(policyWithTopPrivate, { nowMs: NOW });
+  assert.equal(committedTopRefusal.summary.entries.length, 0);
+  assert.equal(committedTopRefusal.evaluation.error, "policy_unavailable");
+
+  const badEnvHarness = await createHarness({
+    env: {
+      GATEWAY_TRUST_ROOT: JSON.stringify({
+        publisherKeys: [{ ...key.keyRecord, privateKey: privateB64 }],
+      }),
+    },
+    handler: () => jsonResponse({ ok: true }),
+  });
+  const badEnvResponse = await badEnvHarness.gateway.handle(
+    targetRequest(
+      "https://api.mangadex.org/manga?limit=1",
+      badEnvHarness.token,
+      {},
+      { providerId: "mangadex", version: "0.1.3", operation: "search" },
+    ),
+  );
+  assert.equal(badEnvResponse.status, 503);
+  assert.equal((await badEnvResponse.json()).error, "policy_unavailable");
+  assert.equal(upstreamCalls(badEnvHarness.calls, "api.mangadex.org").length, 0);
+});
+
 test("the fixed /registry route serves a signed gateway descriptor whose signature verifies end to end", async () => {
   const harness = await createHarness({ handler: () => jsonResponse({ ok: true }) });
   const response = await harness.gateway.handle(

@@ -29,8 +29,25 @@ const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
+const TRUST_ROOT_FIELDS = new Set(['formatVersion', 'keys', 'revokedKeys', 'revokedDigests']);
+const KEY_RECORD_FIELDS = new Set([
+  'keyId',
+  'publisherId',
+  'algorithm',
+  'publicKey',
+  'status',
+  'validFrom',
+  'validUntil',
+  'rotatedFrom',
+]);
+const ROTATED_FROM_FIELDS = new Set(['keyId', 'signature']);
+
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasUnknownFields(record, allowed) {
+  return Object.keys(record).some((key) => !allowed.has(key));
 }
 
 function field(record, key) {
@@ -122,6 +139,9 @@ function checkWindow(validFrom, validUntil, nowMs) {
 
 function parseKeyRecordRaw(raw) {
   if (!isRecord(raw)) return { ok: false, reason: 'trust_root_invalid' };
+  if (hasUnknownFields(raw, KEY_RECORD_FIELDS)) {
+    return { ok: false, reason: 'trust_root_invalid' };
+  }
   const keyId = field(raw, 'keyId');
   const publisherId = field(raw, 'publisherId');
   const algorithm = field(raw, 'algorithm');
@@ -150,6 +170,9 @@ function parseKeyRecordRaw(raw) {
   let rotatedFrom;
   if (rotatedFromRaw !== undefined) {
     if (!isRecord(rotatedFromRaw)) return { ok: false, reason: 'trust_root_invalid' };
+    if (hasUnknownFields(rotatedFromRaw, ROTATED_FROM_FIELDS)) {
+      return { ok: false, reason: 'trust_root_invalid' };
+    }
     const previousKeyId = field(rotatedFromRaw, 'keyId');
     const signature = field(rotatedFromRaw, 'signature');
     if (
@@ -178,6 +201,9 @@ function parseKeyRecordRaw(raw) {
 
 export function parseTrustRoot(input) {
   if (!isRecord(input)) return { ok: false, reason: 'trust_root_invalid' };
+  if (hasUnknownFields(input, TRUST_ROOT_FIELDS)) {
+    return { ok: false, reason: 'trust_root_invalid' };
+  }
   if (field(input, 'formatVersion') !== CATALOG_TRUST_FORMAT_VERSION) {
     return { ok: false, reason: 'trust_root_invalid' };
   }
