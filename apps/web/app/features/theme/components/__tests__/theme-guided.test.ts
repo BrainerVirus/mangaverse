@@ -300,3 +300,28 @@ describe('guided contrast fixes', () => {
     expect(fix?.definition.light.seeds.primary).toBe(failing.light.seeds.primary);
   });
 });
+
+describe('guided contrast edge branches', () => {
+  it('handles unparseable surface and text contrast inputs', () => {
+    const brokenSurface = definition({ light: { surface: 'not-a-color' } });
+    expect(readSurfaceWarmth(brokenSurface.light.seeds)).toBe(50);
+    const warmed = withSurfaceWarmth(brokenSurface, 'light', 100);
+    expect(warmed.light.seeds.surface).toMatch(/^oklch\(/);
+    expect(readTextContrast({ ...definition().light.seeds, foreground: 'not-a-color' })).toBe(0);
+  });
+
+  it('lowers and raises text contrast on dark backgrounds', () => {
+    const darkSoft = definition({
+      light: { background: '#000000', foreground: '#555555' },
+    });
+    const raised = withTextContrast(darkSoft, 'light', 4.5);
+    expect(readTextContrast(raised.light.seeds)).toBeGreaterThanOrEqual(4.4);
+
+    const darkBright = definition({
+      light: { background: '#000000', foreground: '#ffffff' },
+    });
+    const lowered = withTextContrast(darkBright, 'light', 7);
+    expect(readTextContrast(lowered.light.seeds)).toBeGreaterThanOrEqual(6.9);
+    expect(readTextContrast(lowered.light.seeds)).toBeLessThan(10);
+  });
+});

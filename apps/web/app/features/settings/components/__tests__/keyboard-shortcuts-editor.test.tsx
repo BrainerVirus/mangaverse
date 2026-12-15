@@ -86,3 +86,82 @@ describe('KeyboardShortcutsEditor', () => {
     expect(onChange).toHaveBeenCalledWith({ keyboardShortcuts: [] });
   });
 });
+
+describe('KeyboardShortcutsEditor modifiers and capture branches', () => {
+  it('records ctrl, alt, shift and meta modifiers on a captured key and calls onCommit', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    const onCommit = vi.fn<() => void>();
+    render(
+      <KeyboardShortcutsEditor settings={settings()} onChange={onChange} onCommit={onCommit} />,
+    );
+    const next = screen.getByRole('button', { name: 'Change shortcut for Next page' });
+    fireEvent.click(next);
+    fireEvent.keyDown(next, {
+      key: 'n',
+      ctrlKey: true,
+      altKey: true,
+      shiftKey: true,
+      metaKey: true,
+    });
+    const bindings = onChange.mock.calls[0]?.[0].keyboardShortcuts ?? [];
+    expect(bindings.find((binding) => binding.action === 'nextPage')?.modifiers).toEqual(
+      expect.arrayContaining(['Control', 'Alt', 'Shift', 'Meta']),
+    );
+    expect(onCommit).toHaveBeenCalled();
+  });
+
+  it('cancels capture with Escape and updates an existing binding in place', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    render(
+      <KeyboardShortcutsEditor
+        settings={settings({
+          keyboardShortcuts: [
+            { action: 'nextPage', key: 'n' },
+            { action: 'prevPage', key: 'p' },
+          ],
+        })}
+        onChange={onChange}
+      />,
+    );
+    const next = screen.getByRole('button', { name: 'Change shortcut for Next page' });
+    fireEvent.click(next);
+    fireEvent.keyDown(next, { key: 'Escape' });
+    expect(next).toHaveTextContent('N');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(next);
+    fireEvent.keyDown(next, { key: 'j' });
+    const bindings = onChange.mock.calls[0]?.[0].keyboardShortcuts ?? [];
+    expect(bindings).toHaveLength(2);
+    expect(bindings.find((binding) => binding.action === 'nextPage')?.key).toBe('j');
+  });
+
+  it('adds a binding for an action not present in saved bindings', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    render(
+      <KeyboardShortcutsEditor
+        settings={settings({ keyboardShortcuts: [{ action: 'nextPage', key: 'n' }] })}
+        onChange={onChange}
+      />,
+    );
+    const prev = screen.getByRole('button', { name: 'Change shortcut for Previous page' });
+    fireEvent.click(prev);
+    fireEvent.keyDown(prev, { key: 'b' });
+    const bindings = onChange.mock.calls[0]?.[0].keyboardShortcuts ?? [];
+    expect(bindings).toHaveLength(2);
+    expect(bindings.find((binding) => binding.action === 'prevPage')?.key).toBe('b');
+  });
+});
+
+describe('KeyboardShortcutsEditor toggle branches', () => {
+  it('clicking a capturing action again cancels capture and non-capturing keys do nothing', () => {
+    render(<KeyboardShortcutsEditor settings={settings()} onChange={() => {}} />);
+    const next = screen.getByRole('button', { name: 'Change shortcut for Next page' });
+    fireEvent.keyDown(next, { key: 'x' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(next);
+    expect(next).toHaveTextContent('Press keys…');
+    fireEvent.click(next);
+    expect(next).toHaveTextContent('→');
+  });
+});

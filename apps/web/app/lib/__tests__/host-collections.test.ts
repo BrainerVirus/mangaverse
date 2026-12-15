@@ -807,3 +807,272 @@ describe('windowed host collection', () => {
     expect(collection.size).toBe(0);
   });
 });
+
+describe('host list teardown and patch errors', () => {
+  const entryChange = (key: string): RowChange => ({
+    table: 'library_entries',
+    key,
+    op: 'update',
+  });
+
+  it('ignores a load that resolves or rejects after cleanup', async () => {
+    const changes = feed();
+    let resolveLoad!: (value: Row[]) => void;
+    const load = vi.fn<() => Promise<Row[]>>(
+      () => new Promise((resolve) => (resolveLoad = resolve)),
+    );
+    ids += 1;
+    const list = createHostListCollection<Row>({
+      id: `host-list-${ids}`,
+      load,
+      keyOf: (row) => row.id,
+      tables: ['library_entries'],
+      subscribe: changes.subscribe,
+    });
+    const preload = list.preload().catch(() => undefined);
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    await list.cleanup();
+    resolveLoad(rows);
+    await preload;
+    expect(list.size).toBe(0);
+
+    let rejectLoad!: (error: unknown) => void;
+    const load2 = vi.fn<() => Promise<Row[]>>(
+      () => new Promise((_resolve, reject) => (rejectLoad = reject)),
+    );
+    ids += 1;
+    const list2 = createHostListCollection<Row>({
+      id: `host-list-${ids}`,
+      load: load2,
+      keyOf: (row) => row.id,
+      tables: ['library_entries'],
+      subscribe: changes.subscribe,
+    });
+    const preload2 = list2.preload().catch(() => undefined);
+    await vi.waitFor(() => expect(load2).toHaveBeenCalledTimes(1));
+    await list2.cleanup();
+    rejectLoad(new Error('late failure'));
+    await preload2;
+    expect(list2.size).toBe(0);
+  });
+
+  it('reports a failed row patch on the ready collection and keeps the rows', async () => {
+    const { list, host, load, refreshRow, emit } = await listOf(rows);
+    refreshRow.mockRejectedValueOnce(new Error('row refresh failed'));
+    host.set('b', { id: 'b', label: 'Beta 2' });
+    emit(entryChange('b'));
+    await vi.waitFor(() => expect(refreshRow).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(list.get('b')?.value.label).toBe('Beta');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('handles subscriber counts with overlapping readers and reloads without rowTable', async () => {
+    const changes = feed();
+    const host = new Map(rows.map((row) => [row.id, row]));
+    const load = vi.fn<() => Promise<Row[]>>(async () => [...host.values()]);
+    ids += 1;
+    const list = createHostListCollection<Row>({
+      id: `host-list-${ids}`,
+      load,
+      keyOf: (row) => row.id,
+      tables: ['library_entries', 'manga_identities'],
+      subscribe: changes.subscribe,
+    });
+    await list.preload();
+    load.mockClear();
+    const first = list.subscribeChanges(() => {});
+    const second = list.subscribeChanges(() => {});
+    first.unsubscribe();
+    expect(list.subscriberCount).toBe(1);
+    host.set('a', { id: 'a', label: 'Alpha 2' });
+    changes.emit({ table: 'manga_identities', key: 'manga-a', op: 'update' });
+    await vi.waitFor(() => expect(list.get('a')?.value.label).toBe('Alpha 2'));
+    expect(load).toHaveBeenCalledTimes(1);
+    second.unsubscribe();
+  });
+});
+
+describe('windowed host collection compound cursor and teardown', () => {
+  const rowsWithIds = Array.from({ length: 4 }, (_, index) => ({
+    id: `c${index}`,
+    mangaId: 'm1',
+    index,
+    label: `Row ${index}`,
+  }));
+
+  function compound(
+    loadWindow: (request: {
+      parent: string;
+      limit: number;
+      after?: number;
+      afterKey?: string;
+      exact?: number;
+    }) => Promise<readonly ChapterRow[]>,
+    options: { pageSize?: number; maxWindow?: number } = {},
+  ) {
+    const changes = windowFeed();
+    const loadKeys = vi.fn<(keys: readonly string[]) => Promise<readonly ChapterRow[]>>(
+      async () => [],
+    );
+    ids += 1;
+    const collection = createWindowedCollection<ChapterRow>({
+      id: `host-window-${ids}`,
+      orderField: 'index',
+      parentField: 'mangaId',
+      keyField: 'id',
+      maxWindow: options.maxWindow ?? 4,
+      keyOf: (row) => row.id,
+      loadWindow,
+      loadKeys,
+      table: 'chapters',
+      subscribe: changes.subscribe,
+      ...(options.pageSize === undefined ? {} : { pageSize: options.pageSize }),
+    });
+    return { collection, loadKeys, emit: changes.emit };
+  }
+
+  it('walks compound-cursor pages while collecting a prefix window', async () => {
+    const loadWindow = vi.fn<(...args: any[]) => any>(
+      async (request: {
+        parent: string;
+        limit: number;
+        after?: number;
+        afterKey?: string;
+      }): Promise<readonly ChapterRow[]> => {
+        const after = request.after ?? -1;
+        return rowsWithIds
+          .filter((row) => row.mangaId === request.parent && row.index > after)
+          .slice(0, request.limit);
+      },
+    );
+    const { collection } = compound(loadWindow, { pageSize: 2 });
+    const page = createLiveQueryCollection((q) =>
+      q
+        .from({ c: collection })
+        .where(({ c }) => eq(c.mangaId, 'm1'))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(3),
+    );
+    await page.preload();
+    expect(page.toArray.map((row) => row.id)).toEqual(['c0', 'c1', 'c2']);
+    expect(loadWindow.mock.calls[0]![0]).toEqual({ parent: 'm1', limit: 2 });
+    expect(loadWindow.mock.calls[1]![0]).toEqual({
+      parent: 'm1',
+      limit: 1,
+      after: 1,
+      afterKey: 'c1',
+    });
+  });
+
+  it('stops prefix pagination for rows without an index or with a repeating signature', async () => {
+    const badRow = { id: 'bad', mangaId: 'm1', label: 'No index' } as unknown as ChapterRow;
+    const badLoad = vi.fn<(...args: any[]) => any>(async () => [badRow]);
+    const bad = compound(badLoad, { pageSize: 1 });
+    const badPage = createLiveQueryCollection((q) =>
+      q
+        .from({ c: bad.collection })
+        .where(({ c }) => eq(c.mangaId, 'm1'))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(2),
+    );
+    await badPage.preload().catch(() => undefined);
+    expect(badLoad.mock.calls.length).toBeGreaterThanOrEqual(1);
+
+    const same = vi.fn<(...args: any[]) => any>(async () => [rowsWithIds[0]!]);
+    const repeating = compound(same, { pageSize: 1 });
+    const repeatPage = createLiveQueryCollection((q) =>
+      q
+        .from({ c: repeating.collection })
+        .where(({ c }) => eq(c.mangaId, 'm1'))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(2),
+    );
+    await repeatPage.preload().catch(() => undefined);
+    expect(same.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('ignores key patches that finish or fail after cleanup', async () => {
+    let resolveKeys!: (value: readonly ChapterRow[]) => void;
+    const loadKeys = vi.fn<(keys: readonly string[]) => Promise<readonly ChapterRow[]>>(
+      () => new Promise((resolve) => (resolveKeys = resolve)),
+    );
+    const changes = windowFeed();
+    ids += 1;
+    const collection = createWindowedCollection<ChapterRow>({
+      id: `host-window-${ids}`,
+      orderField: 'index',
+      parentField: 'mangaId',
+      maxWindow: 4,
+      keyOf: (row) => row.id,
+      loadWindow: vi.fn<(...args: any[]) => any>(async () => rowsWithIds.slice(0, 2)),
+      loadKeys,
+      table: 'chapters',
+      subscribe: changes.subscribe,
+    });
+    const page = createLiveQueryCollection((q) =>
+      q
+        .from({ c: collection })
+        .where(({ c }) => eq(c.mangaId, 'm1'))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(2),
+    );
+    await page.preload();
+    changes.emit({ table: 'chapters', key: 'c0', op: 'update' });
+    await vi.waitFor(() => expect(loadKeys).toHaveBeenCalledTimes(1));
+    await collection.cleanup();
+    resolveKeys(rowsWithIds.slice(0, 1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(collection.size).toBe(0);
+
+    let rejectKeys!: (error: unknown) => void;
+    const failingKeys = vi.fn<(keys: readonly string[]) => Promise<readonly ChapterRow[]>>(
+      () => new Promise((_resolve, reject) => (rejectKeys = reject)),
+    );
+    const changes2 = windowFeed();
+    ids += 1;
+    const collection2 = createWindowedCollection<ChapterRow>({
+      id: `host-window-${ids}`,
+      orderField: 'index',
+      parentField: 'mangaId',
+      maxWindow: 4,
+      keyOf: (row) => row.id,
+      loadWindow: vi.fn<(...args: any[]) => any>(async () => rowsWithIds.slice(0, 2)),
+      loadKeys: failingKeys,
+      table: 'chapters',
+      subscribe: changes2.subscribe,
+    });
+    const page2 = createLiveQueryCollection((q) =>
+      q
+        .from({ c: collection2 })
+        .where(({ c }) => eq(c.mangaId, 'm1'))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(2),
+    );
+    await page2.preload();
+    changes2.emit({ table: 'chapters', key: 'c1', op: 'update' });
+    await vi.waitFor(() => expect(failingKeys).toHaveBeenCalledTimes(1));
+    await collection2.cleanup();
+    rejectKeys(new Error('late keys failure'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(collection2.size).toBe(0);
+  });
+
+  it('refuses a where without parent or with non-string parent', async () => {
+    const loadWindow = vi.fn<(...args: any[]) => any>(async () => rowsWithIds.slice(0, 1));
+    const { collection } = compound(loadWindow);
+    const page = createLiveQueryCollection((q) =>
+      q
+        .from({ c: collection })
+        .where(({ c }) => eq(c.mangaId, 42 as never))
+        .orderBy(({ c }) => c.index, 'asc')
+        .limit(1),
+    );
+    const failure = await page.preload().then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(failure).toMatchObject({ code: 'data-host.unbounded_load' });
+    expect(loadWindow).not.toHaveBeenCalled();
+  });
+});

@@ -407,3 +407,54 @@ describe('JSON import and export', () => {
     expect(() => exportThemeCss(invalid)).toThrow('Cannot export an invalid theme');
   });
 });
+
+describe('advanced theme fallback branches', () => {
+  it('clears the last override without leaving an empty overrides object', async () => {
+    const { setThemeOverride } = await import('../theme-advanced.js');
+    const preset = (await import('../../built-in-themes.js')).presetToThemeDefinition(
+      (await import('../../presets.js')).getThemePreset('default'),
+    );
+    const base = {
+      ...preset,
+      id: 'custom-clear',
+      name: 'Clear',
+      dark: { seeds: preset.dark.seeds },
+    };
+    const withOverride = setThemeOverride(base, 'dark', '--background', '#123456');
+    const cleared = setThemeOverride(withOverride, 'dark', '--background', '  ');
+    expect(cleared.dark.overrides).toBeUndefined();
+    expect(cleared.dark.seeds).toEqual(base.dark.seeds);
+  });
+
+  it('reports out-of-gamut dark overrides and non-object geometry/material/overrides hints', async () => {
+    const { findOutOfGamutThemeColors, validateThemeJsonText, themeExportErrorMessage } =
+      await import('../theme-advanced.js');
+    const { presetToThemeDefinition } = await import('../../built-in-themes.js');
+    const { getThemePreset } = await import('../../presets.js');
+    const base = {
+      ...presetToThemeDefinition(getThemePreset('default')),
+      id: 'custom-gamut-dark',
+      name: 'Dark gamut',
+      dark: {
+        ...presetToThemeDefinition(getThemePreset('default')).dark,
+        overrides: { '--primary': 'oklch(0.7 0.4 150)' },
+      },
+    };
+    expect(findOutOfGamutThemeColors(base).some((entry) => entry.path.startsWith('dark.'))).toBe(
+      true,
+    );
+
+    const exported = JSON.parse(
+      (await import('../theme-advanced.js')).exportThemeJson(base),
+    ) as Record<string, unknown>;
+    exported['geometry'] = 'bad';
+    exported['material'] = null;
+    exported['light'] = { ...(exported['light'] as object), material: 'bad', overrides: null };
+    const result = validateThemeJsonText(JSON.stringify(exported));
+    expect(result.ok).toBe(false);
+
+    expect(themeExportErrorMessage({ code: 42, message: 'nope' })).toBe(
+      'Cannot export an invalid theme',
+    );
+  });
+});

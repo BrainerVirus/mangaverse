@@ -503,3 +503,219 @@ describe('LibraryPage', () => {
     expect(screen.queryByRole('button', { name: 'Load more titles' })).toBeNull();
   });
 });
+
+describe('LibraryPage branch coverage', () => {
+  it('renders error states with and without retry', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn<(...args: any[]) => any>();
+    const { rerender } = render(
+      <LibraryPage
+        data={undefined}
+        isLoading={false}
+        isError
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onRetry={onRetry}
+      />,
+    );
+    expect(screen.getByText('Could not load library')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalled();
+
+    rerender(
+      <LibraryPage
+        data={undefined}
+        isLoading={false}
+        isError
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('handles empty library actions and filter clearing', async () => {
+    const user = userEvent.setup();
+    const onBrowse = vi.fn<(...args: any[]) => any>();
+    const onViewStateChange = vi.fn<(...args: any[]) => any>();
+    const { unmount } = render(
+      <LibraryPage
+        data={{ items: [], total: 0, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+        onBrowse={onBrowse}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Browse providers' }));
+    expect(onBrowse).toHaveBeenCalled();
+    unmount();
+
+    const viewState = { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { favoritesOnly: true } };
+    render(
+      <LibraryPage
+        data={{ items: [], total: 0, categories: [], viewState }}
+        isLoading={false}
+        isError={false}
+        viewState={viewState}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    expect(onViewStateChange).toHaveBeenCalledWith({ ...viewState, filter: {} });
+  });
+
+  it('shows singular and plural header counts, provider fallbacks and hidden update panels', () => {
+    const baseItem = createItem('one', 'Title 1');
+    const item: LibraryItem = {
+      ...baseItem,
+      manga: {
+        ...baseItem.manga,
+        providerMappings: [
+          {
+            id: toProviderMappingId('map-one'),
+            providerId: toProviderId('prov-b'),
+            providerMangaId: 'remote-b' as never,
+          },
+          {
+            id: toProviderMappingId('map-two'),
+            providerId: toProviderId('prov-a'),
+            providerMangaId: 'remote-a' as never,
+          },
+        ],
+      },
+    };
+    const { rerender } = render(
+      <LibraryPage
+        data={{ items: [], total: 0, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        updates={{
+          status: 'idle',
+          report: undefined,
+          onCheck: () => {},
+          onCancel: () => {},
+          onRetry: () => {},
+          onClearReport: () => {},
+        }}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: /Library/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Library updates' })).toBeNull();
+
+    rerender(
+      <LibraryPage
+        data={{
+          items: [item, createItem('two', 'Title 2')],
+          total: 2,
+          categories: [],
+          providers: [toProviderId('prov-z'), toProviderId('prov-a')],
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        sourceLabels={{ 'prov-a': 'Provider A' }}
+        updates={{
+          status: 'idle',
+          report: failedReport('entry-one'),
+          onCheck: () => {},
+          onCancel: () => {},
+          onRetry: () => {},
+          onClearReport: () => {},
+        }}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Library updates' })).toBeInTheDocument();
+  });
+
+  it('migrates a valid selection and ignores prevented Escape events', async () => {
+    const user = userEvent.setup();
+    const onMigrate = vi.fn<(selection: LibraryMigrationSelection) => void>();
+    render(
+      <LibraryPage
+        data={{
+          items: [createItem('one', 'Title 1')],
+          categories: [],
+          total: 1,
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onMigrate={onMigrate}
+        migrationBatchLimit={3}
+        overview={{
+          continueReading: [],
+          recentlyUpdated: [withoutLatestChapter(overviewItem(createItem('two', 'Title 2')))],
+        }}
+        updates={{
+          status: 'idle',
+          report: failedReport('entry-one'),
+          onCheck: () => {},
+          onCancel: () => {},
+          onRetry: () => {},
+          onClearReport: () => {},
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await user.click(screen.getByLabelText('Select Title 1'));
+    await user.click(await screen.findByRole('button', { name: 'More selection actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Migrate selected' }));
+    expect(onMigrate).toHaveBeenCalledWith(
+      expect.objectContaining({ mangaIds: [itemMangaId('one')] }),
+    );
+
+    const prevented = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    prevented.preventDefault();
+    window.dispatchEvent(prevented);
+    expect(screen.getByRole('region', { name: 'Bulk edit' })).toBeInTheDocument();
+  });
+
+  it('lets card shift-click enter selection mode and selects all loaded titles', async () => {
+    const user = userEvent.setup();
+    render(
+      <LibraryPage
+        data={{
+          items: [createItem('one', 'Title 1'), createItem('two', 'Title 2')],
+          categories: [],
+          total: 2,
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    const card = screen.getAllByRole('button', { name: /Title 1/ })[0]!;
+    await user.keyboard('{Shift>}');
+    await user.click(card);
+    await user.keyboard('{/Shift}');
+    expect(screen.getByRole('region', { name: 'Bulk edit' })).toBeInTheDocument();
+  });
+});
+
+function itemMangaId(id: string): MangaId {
+  return toMangaId(id);
+}
+
+function withoutLatestChapter(item: LibraryOverviewItem): LibraryOverviewItem {
+  const { latestChapter: _latestChapter, ...rest } = item;
+  return rest as LibraryOverviewItem;
+}

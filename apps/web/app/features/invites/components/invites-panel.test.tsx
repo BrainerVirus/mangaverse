@@ -347,3 +347,89 @@ describe('InvitesPanel', () => {
     expect(transport.enable).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('InvitesPanel branch coverage', () => {
+  it('refuses inviting an existing disabled account and shows resend error outcomes', async () => {
+    const disabled: Invitee = { ...READER, status: 'disabled', disabledAt: '2026-12-09T00:00:00Z' };
+    const resend = vi
+      .fn<InviteAdminTransport['resend']>()
+      .mockResolvedValueOnce({ ok: true, value: { codeRequest: 'rate_limited' } })
+      .mockResolvedValueOnce({ ok: false, code: 'network' });
+    renderPanel(
+      fakeTransport({
+        list: vi.fn<InviteAdminTransport['list']>(async () => listOf(OWNER, disabled)),
+        resend,
+      }),
+    );
+    await screen.findByRole('listitem', { name: READER.email });
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: READER.email },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'is disabled. Enable it before sending a code.',
+    );
+  });
+
+  it('handles resend rate limit and network failures and enable failures', async () => {
+    const resend = vi
+      .fn<InviteAdminTransport['resend']>()
+      .mockResolvedValueOnce({ ok: true, value: { codeRequest: 'rate_limited' } })
+      .mockResolvedValueOnce({ ok: false, code: 'network' });
+    renderPanel(fakeTransport({ resend }));
+    const reader = await screen.findByRole('listitem', { name: READER.email });
+    fireEvent.click(within(reader).getByRole('button', { name: 'Resend code' }));
+    expect(await screen.findByText(/limiting sign-in codes/)).toBeVisible();
+    fireEvent.click(within(reader).getByRole('button', { name: 'Resend code' }));
+    expect(await screen.findByText(/Could not reach the server/)).toBeVisible();
+
+    cleanup();
+    const disabled: Invitee = { ...READER, status: 'disabled', disabledAt: '2026-12-09T00:00:00Z' };
+    const enable = vi
+      .fn<InviteAdminTransport['enable']>()
+      .mockResolvedValueOnce({ ok: false, code: 'upstream' });
+    renderPanel(
+      fakeTransport({
+        list: vi.fn<InviteAdminTransport['list']>(async () => listOf(OWNER, disabled)),
+        enable,
+      }),
+    );
+    const rows = await screen.findAllByRole('listitem', { name: READER.email });
+    const disabledRow = rows.at(-1)!;
+    fireEvent.click(within(disabledRow).getByRole('button', { name: 'Enable' }));
+    expect(await screen.findByText(/could not finish that/)).toBeVisible();
+  });
+
+  it('keeps the remove dialog open with an error when removal fails', async () => {
+    const remove = vi
+      .fn<InviteAdminTransport['remove']>()
+      .mockResolvedValueOnce({ ok: false, code: 'upstream' });
+    renderPanel(fakeTransport({ remove }));
+    const reader = await screen.findByRole('listitem', { name: READER.email });
+    fireEvent.click(within(reader).getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.change(within(dialog).getByLabelText(/to confirm/), {
+      target: { value: READER.email },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove account' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The server could not finish that',
+    );
+    expect(within(reader).getByRole('button', { name: 'Remove' })).toBeEnabled();
+  });
+
+  it('shows the enabling progress label while an enable is in flight', async () => {
+    const disabled: Invitee = { ...READER, status: 'disabled', disabledAt: '2026-12-09T00:00:00Z' };
+    const pending = deferred<Awaited<ReturnType<InviteAdminTransport['enable']>>>();
+    renderPanel(
+      fakeTransport({
+        list: vi.fn<InviteAdminTransport['list']>(async () => listOf(OWNER, disabled)),
+        enable: vi.fn<InviteAdminTransport['enable']>(() => pending.promise),
+      }),
+    );
+    const reader = await screen.findByRole('listitem', { name: READER.email });
+    fireEvent.click(within(reader).getByRole('button', { name: 'Enable' }));
+    expect(within(reader).getByRole('button', { name: 'Enabling…' })).toBeDisabled();
+    await act(async () => pending.resolve({ ok: true, value: { gatewayListed: false } }));
+  });
+});

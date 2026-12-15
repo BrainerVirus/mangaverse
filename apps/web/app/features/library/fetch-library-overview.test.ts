@@ -351,3 +351,89 @@ function seedOverviewLibrary(raw: Database, titles: number, chaptersPerTitle: nu
     FROM n WHERE x % 10 = 0;
   `);
 }
+
+describe('fetchLibraryOverview ordering and stat fallbacks', () => {
+  it('orders equal timestamps by latest chapter index and then title', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha');
+    const beta = await addTitle(db, 'Beta');
+    const gamma = await addTitle(db, 'Gamma');
+    await addChapter(db, alpha, 1);
+    await addChapter(db, beta, 2);
+    await addChapter(db, gamma, 2);
+    raw.run('UPDATE chapters SET created_at = NULL WHERE manga_id IN (?, ?, ?)', [
+      alpha.mangaId,
+      beta.mangaId,
+      gamma.mangaId,
+    ]);
+
+    const overview = await fetchLibraryOverview(db);
+    expect(overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle)).toEqual([
+      'Beta',
+      'Gamma',
+      'Alpha',
+    ]);
+  });
+
+  it('orders titles without timestamps last and breaks equal read times by title', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha');
+    const beta = await addTitle(db, 'Beta');
+    const gamma = await addTitle(db, 'Gamma');
+    await addChapter(db, alpha, 1);
+    await addChapter(db, beta, 1);
+    await addChapter(db, gamma, 1);
+    await markRead(db, alpha, 1, '2026-01-01T00:00:00.000Z');
+    await markRead(db, beta, 1, '2026-01-01T00:00:00.000Z');
+    await markRead(db, gamma, 1, '2026-01-01T00:00:00.000Z');
+    raw.run(
+      "UPDATE chapter_read_state SET updated_at = '2026-01-01T00:00:00.000Z' WHERE manga_id IN (?, ?, ?)",
+      [alpha.mangaId, beta.mangaId, gamma.mangaId],
+    );
+    raw.run('UPDATE library_entries SET updated_at = NULL WHERE manga_id IN (?, ?)', [
+      alpha.mangaId,
+      beta.mangaId,
+    ]);
+
+    const overview = await fetchLibraryOverview(db);
+    expect(overview.continueReading.map((item) => item.item.manga.canonicalTitle)).toEqual([
+      'Gamma',
+      'Alpha',
+      'Beta',
+    ]);
+  });
+
+  it('orders updated titles with a missing timestamp last when compared against a dated one', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const dated = await addTitle(db, 'Dated');
+    const undated = await addTitle(db, 'Undated');
+    await addChapter(db, dated, 1);
+    await addChapter(db, undated, 1);
+    raw.run("UPDATE chapters SET published_at = '2026-02-01T00:00:00.000Z' WHERE manga_id = ?", [
+      dated.mangaId,
+    ]);
+    raw.run('UPDATE chapters SET created_at = NULL WHERE manga_id = ?', [undated.mangaId]);
+
+    const overview = await fetchLibraryOverview(db);
+    expect(overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle)).toEqual([
+      'Dated',
+      'Undated',
+    ]);
+  });
+
+  it('falls back to entry unread count when a read title has no chapter stats', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Detached');
+    await addChapter(db, title, 1);
+    await markRead(db, title, 1, '2026-01-01T00:00:00.000Z');
+    raw.run('DELETE FROM chapters WHERE manga_id = ?', [title.mangaId]);
+
+    const overview = await fetchLibraryOverview(db);
+    expect(overview.continueReading).toHaveLength(1);
+    expect(overview.continueReading[0]).toMatchObject({
+      chapterCount: 0,
+      unreadCount: 0,
+    });
+    expect(overview.continueReading[0]?.latestChapter).toBeUndefined();
+  });
+});

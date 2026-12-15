@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import {
   toMangaId,
@@ -414,5 +415,291 @@ describe('DiscoverPage session surfaces', () => {
     expect(screen.queryByRole('tablist', { name: 'Discover providers' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
     expect(document.querySelector('[data-discover-loading]')).not.toBeNull();
+  });
+});
+
+describe('DiscoverPage branch coverage', () => {
+  it('hides section failure actions when no callbacks exist and reports copy failure', async () => {
+    const { unmount } = renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+        {
+          id: 'popular',
+          title: 'Popular',
+          status: 'error',
+          error: { kind: 'provider-unavailable', message: 'Popular unavailable.' },
+        },
+      ]),
+    });
+    const alert = screen.getByTestId('discover-section-popular-error');
+    expect(within(alert).queryByRole('button')).toBeNull();
+    unmount();
+
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(false);
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+        {
+          id: 'popular',
+          title: 'Popular',
+          status: 'error',
+          error: {
+            kind: 'provider-unavailable',
+            message: 'Popular unavailable.',
+            details: 'Cause: server error · Code: unavailable',
+          },
+        },
+      ]),
+      onCopyDetails,
+    });
+    const copyAlert = screen.getByTestId('discover-section-popular-error');
+    fireEvent.click(within(copyAlert).getByRole('button', { name: 'Copy details' }));
+    expect(await screen.findByText('Couldn’t copy')).toBeInTheDocument();
+  });
+
+  it('renders section status fallbacks and spotlight metadata variants', () => {
+    const fullManga: MangaIdentity = {
+      ...MANGA,
+      id: toMangaId('m-full'),
+      canonicalTitle: 'Full',
+      description: 'A synopsis',
+      coverImageUrl: 'https://example.test/cover.jpg',
+      tags: [{ label: 'One' }, { label: 'Two' }, { label: 'Three' }, { label: 'Four' }],
+      providerMappings: [
+        {
+          id: toProviderMappingId('map-other'),
+          providerId: 'prov-a' as never,
+          providerMangaId: 'remote-a' as never,
+        },
+      ],
+      defaultProviderMappingId: toProviderMappingId('map-missing'),
+    };
+    const bareManga: MangaIdentity = {
+      ...MANGA,
+      id: toMangaId('m-bare'),
+      canonicalTitle: 'Bare',
+      description: '   ',
+      tags: [],
+      providerMappings: [],
+    };
+    const { unmount } = renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', results: [fullManga] },
+        { id: 'latest', title: 'Latest', results: [] },
+      ]),
+      selectedProviderId: 'p',
+      libraryMangaIds: new Set([fullManga.id]),
+      onResultAction: () => {},
+    });
+    const spotlight = screen.getByTestId('discover-spotlight');
+    expect(spotlight).toHaveTextContent('Spotlight · Trending');
+    expect(within(spotlight).getByRole('button', { name: 'In library' })).toBeDisabled();
+    expect(within(spotlight).getByText('One')).toBeInTheDocument();
+    expect(within(spotlight).getByText('A synopsis')).toBeInTheDocument();
+    expect(screen.getByTestId('discover-section-latest-empty')).toBeInTheDocument();
+    unmount();
+
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', results: [bareManga] },
+        { id: 'latest', title: 'Latest', results: [MANGA] },
+      ]),
+    });
+    const bareSpotlight = screen.getByTestId('discover-spotlight');
+    expect(bareSpotlight).toHaveTextContent('Bare');
+    expect(within(bareSpotlight).queryByText('A synopsis')).toBeNull();
+  });
+
+  it('renders all-fail fallbacks, network causes, copy details, checks and no retry', async () => {
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(true);
+    const renderCheckConnection = vi.fn<(id: string, name: string) => ReactNode>((id, name) => (
+      <span>{`check ${id} ${name}`}</span>
+    ));
+    const { unmount } = renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: { kind: 'offline', message: 'Offline.' },
+        },
+        {
+          id: 'trending',
+          title: 'Trending',
+          status: 'error',
+          error: { kind: 'offline', message: 'Different.' },
+        },
+      ]),
+      onCopyDetails,
+      renderCheckConnection,
+    });
+    const error = screen.getByTestId('discover-all-sections-error');
+    expect(error).toHaveTextContent('Every section from this provider failed to load. Try again.');
+    expect(within(error).getByText('check p Provider')).toBeInTheDocument();
+    expect(within(error).queryByRole('button', { name: 'Retry' })).toBeNull();
+    unmount();
+
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: {
+            kind: 'provider-unavailable',
+            message: 'Same failure.',
+            networkCause: 'server',
+            details: 'Cause: server error',
+          },
+        },
+        {
+          id: 'trending',
+          title: 'Trending',
+          status: 'error',
+          error: {
+            kind: 'provider-unavailable',
+            message: 'Same failure.',
+            networkCause: 'server',
+            details: 'Cause: server error',
+          },
+        },
+      ]),
+      onCopyDetails,
+    });
+    const netError = screen.getByTestId('discover-all-sections-error');
+    expect(netError).toHaveTextContent('Same failure. · Network: server');
+    fireEvent.click(within(netError).getByRole('button', { name: 'Copy details' }));
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
+
+  it('renders expanded copy/check details, loading and empty states and load-more checks', async () => {
+    const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(true);
+    const renderCheckConnection = vi.fn<(id: string, name: string) => ReactNode>((id) => (
+      <span key={id}>check {id}</span>
+    ));
+    const { unmount } = renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [],
+        isLoading: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+        error: {
+          kind: 'provider-unavailable',
+          message: undefined as never,
+          details: 'expanded details',
+        },
+      },
+      onRetryExpandedSection: () => {},
+      onCopyDetails,
+      renderCheckConnection,
+    });
+    expect(
+      screen.getByText('This section could not load. Try again in a moment.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy details' }));
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    expect(screen.getByText('check p')).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmount2, rerender } = renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [],
+        isLoading: true,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      },
+    });
+    expect(document.querySelector('[data-testid="discover-spotlight"]')).toBeNull();
+    rerender(
+      <DiscoverPage
+        data={pageData([{ id: 'latest', title: 'Latest', status: 'ok' }])}
+        selectedProviderId="p"
+        expandedSection={{ providerId: 'p', sectionId: 'latest' }}
+        expandedSectionState={{
+          title: 'Latest',
+          results: [],
+          isLoading: false,
+          isFetchingNextPage: false,
+          hasNextPage: false,
+        }}
+        isLoading={false}
+        onSelectProvider={() => {}}
+        onOpenManga={() => {}}
+        onSeeAllSection={() => {}}
+        onBackFromSection={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId('discover-section-load-more-error')).toBeNull();
+    unmount2();
+
+    renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [MANGA],
+        isLoading: false,
+        isFetchingNextPage: true,
+        hasNextPage: true,
+        nextPageError: { kind: 'provider-unavailable', message: 'Next failed' },
+      },
+      onRetryExpandedSection: () => {},
+      renderCheckConnection,
+    });
+    const loadMore = screen.getByTestId('discover-section-load-more-error');
+    expect(within(loadMore).getByText('check p')).toBeInTheDocument();
+  });
+
+  it('renders settings failure without retry, hint without action, and handles tab selection', () => {
+    const onSelectProvider = vi.fn<(id: string) => void>();
+    const { unmount } = renderPage({
+      settingsFailure: {
+        kind: 'settings',
+        title: 'Settings could not be read',
+        message: 'Safe content only.',
+      },
+    });
+    const settings = screen.getByTestId('discover-settings-error');
+    expect(settings).toHaveTextContent('Safe content only.');
+    expect(within(settings).queryByRole('button', { name: 'Retry' })).toBeNull();
+    unmount();
+
+    const { unmount: unmount2 } = renderPage({
+      data: { providers: [] },
+      selectedProviderId: null,
+      showProviderHint: true,
+    });
+    expect(screen.queryByRole('button', { name: 'Browse providers' })).toBeNull();
+    unmount2();
+
+    renderPage({
+      data: {
+        providers: [
+          ...pageData([{ id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] }])
+            .providers,
+          {
+            providerId: 'p2',
+            providerName: 'Provider Two',
+            sections: [
+              {
+                id: 'latest',
+                title: 'Latest',
+                capability: 'discovery.latest',
+                results: [],
+                status: 'ok',
+              },
+            ],
+          },
+        ],
+      },
+      onSelectProvider,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Provider Two' }));
+    expect(onSelectProvider).toHaveBeenCalledWith('p2');
   });
 });
