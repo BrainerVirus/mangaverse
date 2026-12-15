@@ -30,4 +30,8 @@
   // SUPABASE_URL and SUPABASE_ANON_KEY are public values but project-specific:
   // set them with `wrangler secret put SUPABASE_URL` / `SUPABASE_ANON_KEY`, or
   // as `vars` for a private deployment. Do not commit a service-role key.
+  //
+  // GATEWAY_TRUST_ROOT optionally injects/overrides the owner PUBLIC key trust
+  // root as JSON (publisherKeys/revokedKeys/revokedDigests). Public keys only;
+  // never put a private signing key in env, git or wrangler config.
 }

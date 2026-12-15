@@ -62,7 +62,8 @@ describe('InstallProviderDialog consent metadata', () => {
     expect(screen.getAllByText('Manifest URL')).toHaveLength(2);
     expect(screen.getByText('https://example.com/manifest.json')).toBeInTheDocument();
     expect(screen.getByText('Checksum')).toBeInTheDocument();
-    expect(screen.getAllByText('Not provided')).toHaveLength(2);
+    expect(screen.getAllByText('Not provided')).toHaveLength(1);
+    expect(screen.getByTestId('install-signature')).toHaveTextContent('Unverified (not provided)');
     expect(screen.getByText('Permissions')).toBeInTheDocument();
     expect(screen.getByText('Capabilities')).toBeInTheDocument();
     expect(screen.getByText('Languages')).toBeInTheDocument();
@@ -106,5 +107,19 @@ describe('InstallProviderDialog consent metadata', () => {
     renderDialog(preview({ nsfw: false, suggestive: false, violence: false }, []));
 
     expect(screen.getByText('No network access')).toBeInTheDocument();
+  });
+
+  it('shows verified Ed25519 publisher proof when a signed descriptor was verified', () => {
+    const value = {
+      ...preview({ nsfw: false, suggestive: false, violence: false }),
+      signatureStatus: 'verified' as const,
+      signaturePublisher: 'mangaverse',
+      signatureKeyId: 'mangaverse-slice13-reference',
+      signatureRevision: 1,
+    };
+    renderDialog(value);
+    expect(screen.getByTestId('install-signature')).toHaveTextContent(
+      'Verified (Ed25519, mangaverse-slice13-reference)',
+    );
   });
 });

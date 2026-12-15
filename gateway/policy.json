@@ -1,12 +1,26 @@
 {
   "policyVersion": 1,
   "minimumClientVersion": 2,
+  "publisherKeys": [
+    {
+      "keyId": "mangaverse-slice13-reference",
+      "publisherId": "mangaverse",
+      "algorithm": "Ed25519",
+      "publicKey": "wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k",
+      "status": "active"
+    }
+  ],
+  "revokedKeys": [],
+  "revokedDigests": [],
   "entries": [
     {
       "providerId": "mangadex",
       "version": "0.1.3",
       "revision": 1,
       "digest": "fb7e79533a8645d616383733ccda205214e12fb4f6f18fb8cadf1c9b1253412b",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-slice13-reference",
+      "signature": "ms8T5ZHvUiYN9dx0a_aUSF-TS6fxAlv_Zaz3ljkQDWoqohu1_9Yg3EvAo2vCZO44RFpan1A20hrUXlwsrLOgAg",
       "enabled": true,
       "document": {
         "schemaVersion": 2,

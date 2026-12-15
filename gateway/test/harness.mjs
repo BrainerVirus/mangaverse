@@ -9,6 +9,7 @@
 import { documentDigest } from "../src/canonical.ts";
 import { createGateway } from "../src/gateway.ts";
 import { QuotaDurableObject } from "../src/quota-do.ts";
+import { descriptorSigningBytes } from "../src/signatures.ts";
 
 export const SUPABASE = "https://project.test";
 export const KID = "test-key";
@@ -109,18 +110,67 @@ export function createFakeFetch(options) {
   return { fetchImpl, calls };
 }
 
-/** Builds a reviewable policy artifact for custom plan cases; fills each digest. */
+/** Throwaway Ed25519 key generated at test runtime; never committed or shipped. */
+export async function createTestSigningKey(options = {}) {
+  const keyId = options.keyId ?? "test-key-1";
+  const publisherId = options.publisherId ?? "test-publisher";
+  const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+  return {
+    keyId,
+    publisherId,
+    privateKey: pair.privateKey,
+    publicKey: Buffer.from(raw).toString("base64url"),
+    keyRecord: {
+      keyId,
+      publisherId,
+      algorithm: "Ed25519",
+      publicKey: Buffer.from(raw).toString("base64url"),
+      status: "active",
+    },
+  };
+}
+
+/** Signs one gateway signed-descriptor payload with a runtime test key. */
+export async function signGatewayDescriptor(descriptor, signingKey) {
+  const bytes = descriptorSigningBytes(descriptor);
+  const signature = await crypto.subtle.sign({ name: "Ed25519" }, signingKey.privateKey, bytes);
+  return Buffer.from(new Uint8Array(signature)).toString("base64url");
+}
+
+/** Builds a reviewable signed policy artifact for custom plan cases. */
 export async function createPolicyArtifact(entries, options = {}) {
+  const signingKey = options.signingKey ?? (await createTestSigningKey());
   const normalized = [];
   for (const entry of entries) {
-    normalized.push({
-      ...entry,
-      digest: entry.digest ?? (await documentDigest(entry.document)),
-    });
+    const digest = entry.digest ?? (await documentDigest(entry.document));
+    const publisherId = entry.publisherId ?? signingKey.publisherId;
+    const keyId = entry.keyId ?? signingKey.keyId;
+    let normalizedEntry = { ...entry, digest };
+    if (options.signatures !== false && entry.signature === undefined) {
+      const signature = await signGatewayDescriptor(
+        {
+          formatVersion: 2,
+          descriptorType: "gateway",
+          publisherId,
+          providerId: entry.providerId,
+          version: entry.version,
+          revision: entry.revision,
+          keyId,
+          digest,
+        },
+        signingKey,
+      );
+      normalizedEntry = { ...normalizedEntry, publisherId, keyId, signature };
+    }
+    normalized.push(normalizedEntry);
   }
   return {
     policyVersion: 1,
     minimumClientVersion: options.minimumClientVersion ?? 2,
+    publisherKeys: options.publisherKeys ?? [signingKey.keyRecord],
+    ...(options.revokedKeys !== undefined ? { revokedKeys: options.revokedKeys } : {}),
+    ...(options.revokedDigests !== undefined ? { revokedDigests: options.revokedDigests } : {}),
     entries: normalized,
   };
 }

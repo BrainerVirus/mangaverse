@@ -1,10 +1,12 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
 import type { AppResult, ExtensionInstallMetadata, ProviderContentFlags } from '@app/shared';
-import { createAppError, err, ok, toExtensionInstallId } from '@app/shared';
+import { createAppError, err, isPlainObject, ok, toExtensionInstallId } from '@app/shared';
 import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
-import { parseRecipeDocument, validateRecipeDocument } from '@app/extensions-sdk';
+import { parseBoundedJson, parseRecipeDocument, validateRecipeDocument } from '@app/extensions-sdk';
 
+import { loadCatalogTrustState, saveCatalogTrustState } from './catalog-trust-store.js';
+import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
@@ -21,6 +23,25 @@ import {
   recipeToManifest,
   type RecipeUpdateDiff,
 } from './recipe-manifest.js';
+import {
+  looksLikeSignedDescriptorDocument,
+  parseSignedRecipeDescriptor,
+  verifyDescriptorAgainstRecipe,
+  verifySignedRecipeDescriptor,
+  type CatalogTrustRoot,
+  type CatalogTrustState,
+  type SignedRecipeDescriptor,
+} from './registry-signatures.js';
+
+export type RecipeInstallAuthenticity =
+  | {
+      readonly status: 'verified';
+      readonly registryId: string;
+      readonly publisherId: string;
+      readonly keyId: string;
+      readonly revision: number;
+    }
+  | { readonly status: 'unverified'; readonly reason: 'unsigned-manual' };
 
 export interface RecipeInstallReview {
   /** `update` when a recipe with this id is already installed. */
@@ -43,6 +64,8 @@ export interface RecipeInstallReview {
   readonly capabilities: readonly RecipeOperationName[];
   /** Present for an update; null for a first install. */
   readonly update: RecipeUpdateDiff | null;
+  /** Publisher proof shown before confirmation; unsigned manual recipes stay unverified. */
+  readonly authenticity: RecipeInstallAuthenticity;
 }
 
 export type RecipeInstallInput =
@@ -52,6 +75,10 @@ export type RecipeInstallInput =
 export interface RecipeInstallDependencies {
   readonly db: AppDrizzleDb;
   readonly policy?: ExtensionInstallPolicy;
+  readonly trustRoot?: CatalogTrustRoot;
+  readonly now?: () => number;
+  /** Injection seam for tests; defaults to globalThis.crypto.subtle. */
+  readonly subtle?: SubtleCrypto | null;
 }
 
 const reviews = new WeakMap<
@@ -60,8 +87,11 @@ const reviews = new WeakMap<
     readonly checksum: string;
     readonly manifestUrl: string | null;
     readonly previous: string;
+    readonly descriptor: SignedRecipeDescriptor | null;
   }
 >();
+
+const MAX_SIGNED_INSTALL_INPUT_BYTES = 256 * 1024;
 
 function installSnapshot(entry: ExtensionInstallMetadata | undefined): string {
   if (entry === undefined) return '';
@@ -73,15 +103,116 @@ function installSnapshot(entry: ExtensionInstallMetadata | undefined): string {
   });
 }
 
-function identify(input: RecipeInstallInput): AppResult<Recipe> {
-  if (input.kind === 'text') return parseRecipeDocument(input.text);
-  return validateRecipeDocument(input.document);
+function unsignedAuthenticity(): RecipeInstallAuthenticity {
+  return { status: 'unverified', reason: 'unsigned-manual' };
+}
+
+function verifiedAuthenticity(descriptor: SignedRecipeDescriptor): RecipeInstallAuthenticity {
+  return {
+    status: 'verified',
+    registryId: descriptor.registryId,
+    publisherId: descriptor.publisherId,
+    keyId: descriptor.keyId,
+    revision: descriptor.revision,
+  };
+}
+
+function verificationOptions(deps: RecipeInstallDependencies, trustState?: CatalogTrustState) {
+  return {
+    trustRoot: deps.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT,
+    ...(trustState !== undefined ? { trustState } : {}),
+    nowMs: (deps.now ?? Date.now)(),
+    ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
+  };
+}
+
+function parseVersionParts(value: string): readonly number[] | undefined {
+  if (!/^\d+(?:\.\d+)*$/.test(value)) return undefined;
+  const parts = value.split('.').map(Number);
+  return parts.every(Number.isSafeInteger) ? parts : undefined;
+}
+
+function hostVersionAtLeast(host: string, minimum: string): boolean | undefined {
+  const hostParts = parseVersionParts(host);
+  const minParts = parseVersionParts(minimum);
+  if (hostParts === undefined || minParts === undefined) return undefined;
+  const length = Math.max(hostParts.length, minParts.length);
+  for (let index = 0; index < length; index += 1) {
+    const a = hostParts[index] ?? 0;
+    const b = minParts[index] ?? 0;
+    if (a < b) return false;
+    if (a > b) return true;
+  }
+  return true;
+}
+
+function checkMinimumHostVersion(
+  descriptor: SignedRecipeDescriptor,
+  deps: RecipeInstallDependencies,
+): AppResult<void> {
+  if (descriptor.minHostVersion === undefined) return ok(undefined);
+  const policy = deps.policy ?? currentExtensionInstallPolicy();
+  if (policy.appVersion === undefined) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.host_version_invalid',
+        message: 'Host version is required to verify this signed descriptor minimum version.',
+      }),
+    );
+  }
+  const supported = hostVersionAtLeast(policy.appVersion, descriptor.minHostVersion);
+  if (supported === undefined) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.host_version_invalid',
+        message: 'Host or descriptor minimum version is not numeric dot-separated.',
+      }),
+    );
+  }
+  if (!supported) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.host_too_old',
+        message: 'This signed descriptor requires a newer app version.',
+        details: { hostVersion: policy.appVersion, minimumHostVersion: descriptor.minHostVersion },
+      }),
+    );
+  }
+  return ok(undefined);
+}
+
+async function verifySignedRecipe(
+  descriptorRaw: unknown,
+  recipe: Recipe,
+  deps: RecipeInstallDependencies,
+): Promise<
+  AppResult<{
+    readonly descriptor: SignedRecipeDescriptor;
+    readonly nextTrustState: CatalogTrustState;
+  }>
+> {
+  const stateResult = await loadCatalogTrustState(deps.db);
+  if (!stateResult.ok) return stateResult;
+  const verified = await verifySignedRecipeDescriptor(
+    descriptorRaw,
+    verificationOptions(deps, stateResult.value),
+  );
+  if (!verified.ok) return verified;
+  const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe);
+  if (!agreement.ok) return agreement;
+  const minHost = checkMinimumHostVersion(verified.value.descriptor, deps);
+  if (!minHost.ok) return minHost;
+  return ok({
+    descriptor: verified.value.descriptor,
+    nextTrustState: verified.value.trustState,
+  });
 }
 
 async function buildReview(
   recipe: Recipe,
   deps: RecipeInstallDependencies,
   manifestUrl: string | null,
+  descriptor: SignedRecipeDescriptor | null,
 ): Promise<AppResult<RecipeInstallReview>> {
   const [checksum, installed] = await Promise.all([
     recipeChecksum(recipe),
@@ -113,7 +244,12 @@ async function buildReview(
     previous = previousResult.value;
   }
 
-  const manifest = recipeToManifest(recipe, { checksum });
+  const manifest = recipeToManifest(recipe, {
+    checksum,
+    ...(descriptor !== null
+      ? { publisher: descriptor.publisherId, signature: descriptor.signature }
+      : {}),
+  });
   const policy = validateManifestInstallPolicy(manifest, deps.policy, manifestUrl ?? undefined);
   if (!policy.ok) return policy;
 
@@ -133,29 +269,146 @@ async function buildReview(
     contentFlags: recipe.contentFlags,
     capabilities: recipe.capabilities,
     update: previous === null ? null : buildRecipeUpdateDiff(previous, recipe),
+    authenticity: descriptor === null ? unsignedAuthenticity() : verifiedAuthenticity(descriptor),
   };
-  reviews.set(review, { checksum, manifestUrl, previous: installSnapshot(existing) });
+  reviews.set(review, { checksum, manifestUrl, previous: installSnapshot(existing), descriptor });
   return ok(review);
+}
+
+async function finishSignedReview(
+  recipe: Recipe,
+  descriptor: SignedRecipeDescriptor,
+  nextTrustState: CatalogTrustState,
+  manifestUrl: string | null,
+  deps: RecipeInstallDependencies,
+): Promise<AppResult<RecipeInstallReview>> {
+  const review = await buildReview(recipe, deps, manifestUrl, descriptor);
+  if (!review.ok) return review;
+  const saved = await saveCatalogTrustState(deps.db, nextTrustState);
+  if (!saved.ok) return saved;
+  return review;
+}
+
+function isSignedEnvelope(
+  value: unknown,
+): value is { readonly descriptor: unknown; readonly recipe: unknown } {
+  return (
+    isPlainObject(value) &&
+    ('descriptor' in value || ('formatVersion' in value && 'recipe' in value))
+  );
+}
+
+async function prepareSignedEnvelope(
+  envelope: Record<string, unknown>,
+  deps: RecipeInstallDependencies,
+  manifestUrl: string | null,
+): Promise<AppResult<RecipeInstallReview>> {
+  if (!('descriptor' in envelope) || !('recipe' in envelope)) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.descriptor_invalid',
+        message: 'A signed install bundle needs both a descriptor and its recipe artifact.',
+      }),
+    );
+  }
+  const parsedDescriptor = parseSignedRecipeDescriptor(envelope['descriptor']);
+  if (!parsedDescriptor.ok) return parsedDescriptor;
+  const recipe = validateRecipeDocument(envelope['recipe']);
+  if (!recipe.ok) return recipe;
+  const verified = await verifySignedRecipe(parsedDescriptor.value, recipe.value, deps);
+  if (!verified.ok) return verified;
+  return finishSignedReview(
+    recipe.value,
+    verified.value.descriptor,
+    verified.value.nextTrustState,
+    manifestUrl,
+    deps,
+  );
+}
+
+async function prepareSignedDescriptorFromUrl(
+  descriptorRaw: unknown,
+  descriptorUrl: string,
+  environment: ExtensionFetchEnvironment,
+  deps: RecipeInstallDependencies,
+): Promise<AppResult<RecipeInstallReview>> {
+  const parsedDescriptor = parseSignedRecipeDescriptor(descriptorRaw);
+  if (!parsedDescriptor.ok) return parsedDescriptor;
+  const stateResult = await loadCatalogTrustState(deps.db);
+  if (!stateResult.ok) return stateResult;
+  const verified = await verifySignedRecipeDescriptor(
+    parsedDescriptor.value,
+    verificationOptions(deps, stateResult.value),
+  );
+  if (!verified.ok) return verified;
+  const locator = validateManifestOrigin(verified.value.descriptor.artifactLocator);
+  if (!locator.ok) return locator;
+  const artifact = await fetchManifestFromUrl(locator.value, environment, 'recipe artifact');
+  if (!artifact.ok) return artifact;
+  const recipe = validateRecipeDocument(artifact.value.json);
+  if (!recipe.ok) return recipe;
+  const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe.value);
+  if (!agreement.ok) return agreement;
+  const minHost = checkMinimumHostVersion(verified.value.descriptor, deps);
+  if (!minHost.ok) return minHost;
+  return finishSignedReview(
+    recipe.value,
+    verified.value.descriptor,
+    verified.value.trustState,
+    descriptorUrl,
+    deps,
+  );
 }
 
 /**
  * Validates an untrusted recipe and builds the review screen data. Nothing is
  * written: the user must confirm, and an update must be read as a diff first.
  */
-export function prepareRecipeInstall(
+export async function prepareRecipeInstall(
   input: RecipeInstallInput,
   deps: RecipeInstallDependencies,
 ): Promise<AppResult<RecipeInstallReview>> {
   const runtime = validateRecipeRuntime(deps.policy ?? currentExtensionInstallPolicy());
-  if (!runtime.ok) return Promise.resolve(runtime);
-  const parsed = identify(input);
-  if (!parsed.ok) return Promise.resolve(err(parsed.error));
-  return buildReview(parsed.value, deps, null);
+  if (!runtime.ok) return runtime;
+  if (input.kind === 'document') {
+    if (isPlainObject(input.document) && isSignedEnvelope(input.document)) {
+      return prepareSignedEnvelope(input.document, deps, null);
+    }
+    if (looksLikeSignedDescriptorDocument(input.document)) {
+      return err(
+        createAppError({
+          code: 'extensions.catalog.artifact_required',
+          message: 'A signed descriptor needs its recipe artifact or its artifact URL.',
+        }),
+      );
+    }
+    const parsed = validateRecipeDocument(input.document);
+    if (!parsed.ok) return parsed;
+    return buildReview(parsed.value, deps, null, null);
+  }
+  const parsedJson = parseBoundedJson(input.text, MAX_SIGNED_INSTALL_INPUT_BYTES);
+  if (parsedJson.ok && isPlainObject(parsedJson.value)) {
+    if (isSignedEnvelope(parsedJson.value)) {
+      return prepareSignedEnvelope(parsedJson.value, deps, null);
+    }
+    if (looksLikeSignedDescriptorDocument(parsedJson.value)) {
+      return err(
+        createAppError({
+          code: 'extensions.catalog.artifact_required',
+          message: 'A signed descriptor needs its recipe artifact or its artifact URL.',
+        }),
+      );
+    }
+  }
+  const parsed = parseRecipeDocument(input.text);
+  if (!parsed.ok) return parsed;
+  return buildReview(parsed.value, deps, null, null);
 }
 
 /**
- * Fetches a recipe document through the same validated, size-bounded transport
- * the app uses for manifests. The renderer never fetches it directly.
+ * Fetches a recipe document (or a signed descriptor that locates its artifact)
+ * through the same validated, size-bounded transport the app uses for
+ * manifests. The renderer never fetches it directly.
  */
 export async function prepareRecipeInstallFromUrl(
   url: string,
@@ -168,9 +421,16 @@ export async function prepareRecipeInstallFromUrl(
   if (!origin.ok) return origin;
   const fetched = await fetchManifestFromUrl(origin.value, environment, 'recipe');
   if (!fetched.ok) return fetched;
-  const parsed = validateRecipeDocument(fetched.value.json);
+  const json = fetched.value.json;
+  if (isPlainObject(json) && isSignedEnvelope(json)) {
+    return prepareSignedEnvelope(json, deps, origin.value);
+  }
+  if (looksLikeSignedDescriptorDocument(json)) {
+    return prepareSignedDescriptorFromUrl(json, origin.value, environment, deps);
+  }
+  const parsed = validateRecipeDocument(json);
   if (!parsed.ok) return parsed;
-  return buildReview(parsed.value, deps, origin.value);
+  return buildReview(parsed.value, deps, origin.value, null);
 }
 
 /**
@@ -207,9 +467,17 @@ export async function confirmRecipeInstall(
     );
   }
 
+  if (expected.descriptor !== null) {
+    const reverified = await verifySignedRecipe(expected.descriptor, recipe, deps);
+    if (!reverified.ok) return reverified;
+  }
+
   const manifest = recipeToManifest(recipe, {
     checksum,
     ...(expected.manifestUrl === null ? {} : { manifestUrl: expected.manifestUrl }),
+    ...(expected.descriptor !== null
+      ? { publisher: expected.descriptor.publisherId, signature: expected.descriptor.signature }
+      : {}),
   });
   const policy = validateManifestInstallPolicy(
     manifest,

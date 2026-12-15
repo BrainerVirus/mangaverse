@@ -57,6 +57,8 @@ export { validateRecipeRequestIntent } from './plan.js';
 export type { RecipeRequestIntent } from './plan.js';
 export { matchesRecipePathTemplate, parseRecipeIntentUrl } from './request-url.js';
 export { canonicalDocumentText, canonicalTextHash, recipeDocumentDigest } from './canonical.js';
+export { parseBoundedJson } from './json.js';
+export type { JsonParseResult } from './json.js';
 export {
   createRecipeRpcJobMessage,
   fromRecipeRpcSafeError,

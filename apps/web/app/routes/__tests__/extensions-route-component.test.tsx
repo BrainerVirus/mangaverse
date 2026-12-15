@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   prepareExtensionImport: vi.fn<(...args: never[]) => Promise<unknown>>(),
   fetchExtensionImportDocumentFromUrl: vi.fn<(...args: never[]) => Promise<unknown>>(),
   parseExtensionImportDocument: vi.fn<(...args: never[]) => unknown>(),
+  verifyExtensionImportPreview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   importExtensionRegistry: vi.fn<(...args: never[]) => Promise<unknown>>(),
   confirmExtensionImport: vi.fn<(...args: never[]) => Promise<unknown>>(),
   exportExtensionRegistryData: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -76,6 +77,7 @@ vi.mock('@app/extensions', () => ({
   prepareExtensionImport: mocks.prepareExtensionImport,
   fetchExtensionImportDocumentFromUrl: mocks.fetchExtensionImportDocumentFromUrl,
   parseExtensionImportDocument: mocks.parseExtensionImportDocument,
+  verifyExtensionImportPreview: mocks.verifyExtensionImportPreview,
   importExtensionRegistry: mocks.importExtensionRegistry,
   confirmExtensionImport: mocks.confirmExtensionImport,
   exportExtensionRegistryData: mocks.exportExtensionRegistryData,
@@ -200,6 +202,9 @@ beforeEach(() => {
   mocks.prepareExtensionImport.mockReset();
   mocks.fetchExtensionImportDocumentFromUrl.mockReset();
   mocks.parseExtensionImportDocument.mockReset().mockReturnValue(ok({ kind: 'registry' }));
+  mocks.verifyExtensionImportPreview
+    .mockReset()
+    .mockImplementation(async (preview: unknown) => ok(preview));
   mocks.importExtensionRegistry.mockReset();
   mocks.confirmExtensionImport.mockReset();
   mocks.exportExtensionRegistryData.mockReset();
@@ -559,7 +564,11 @@ describe('ExtensionsRoute registry import', () => {
       (registryProps().onJsonTextChange as (v: string) => void)('{"registry":true}'),
     );
     await invoke(() => (registryProps().onPreviewText as () => void)());
-    expect(registryProps().preview).toEqual({ kind: 'registry' });
+    await waitFor(() => expect(registryProps().preview).toEqual({ kind: 'registry' }));
+    expect(mocks.verifyExtensionImportPreview).toHaveBeenCalledWith(
+      { kind: 'registry' },
+      { db: DB },
+    );
     expect(mocks.prepareExtensionImport).not.toHaveBeenCalled();
 
     await invoke(() => (registryProps().onConfirm as () => void)());
@@ -584,6 +593,7 @@ describe('ExtensionsRoute registry import', () => {
       (registryProps().onJsonTextChange as (v: string) => void)('{"registry":true}'),
     );
     await invoke(() => (registryProps().onPreviewText as () => void)());
+    await waitFor(() => expect(registryProps().preview).toEqual({ kind: 'registry' }));
 
     await invoke(() => (registryProps().onConfirm as () => void)());
 
@@ -684,12 +694,92 @@ describe('ExtensionsRoute registry import', () => {
       (registryProps().onJsonTextChange as (v: string) => void)('{"registry":true}'),
     );
     await invoke(() => (registryProps().onPreviewText as () => void)());
+    await waitFor(() => expect(registryProps().preview).toEqual({ kind: 'registry' }));
 
     await invoke(() => (registryProps().onConfirm as () => void)());
 
     await waitFor(() =>
       expect(registryProps().errorMessage).toBe('Could not import the registry.'),
     );
+    expect(mocks.importExtensionRegistry).not.toHaveBeenCalled();
+  });
+
+  it('a pasted signed registry entry is verified async before preview shows publisher, key and revision', async () => {
+    const parsedPreview = {
+      kind: 'registry',
+      registries: [{ name: 'Main', registryUrl: 'https://reg.example/index.json' }],
+      entries: [
+        {
+          name: 'Signed',
+          manifestUrl: 'https://catalog.example/recipe.json',
+          descriptor: { descriptorType: 'recipe' },
+        },
+      ],
+      providers: [],
+      warnings: [],
+    };
+    const verifiedPreview = {
+      ...parsedPreview,
+      entries: [
+        {
+          ...parsedPreview.entries[0],
+          verification: {
+            registryId: 'official',
+            publisherId: 'mangaverse',
+            keyId: 'mangaverse-slice13-reference',
+            revision: 2,
+          },
+        },
+      ],
+    };
+    mocks.parseExtensionImportDocument.mockReturnValue(ok(parsedPreview));
+    mocks.verifyExtensionImportPreview.mockResolvedValue(ok(verifiedPreview));
+    await openRegistry();
+
+    await invoke(() =>
+      (registryProps().onJsonTextChange as (v: string) => void)('{"signed":true}'),
+    );
+    await invoke(() => (registryProps().onPreviewText as () => void)());
+    await waitFor(() => expect(registryProps().preview).toEqual(verifiedPreview));
+    expect(mocks.verifyExtensionImportPreview).toHaveBeenCalledWith(parsedPreview, { db: DB });
+    expect(registryProps().errorMessage).toBeNull();
+    expect(mocks.prepareExtensionImport).not.toHaveBeenCalled();
+
+    // Repeating Preview for the same document reuses the verified preview, not a second verification.
+    await invoke(() => (registryProps().onPreviewText as () => void)());
+    await waitFor(() => expect(registryProps().preview).toEqual(verifiedPreview));
+    expect(mocks.verifyExtensionImportPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tampered signed registry entry shows its typed verification failure and blocks import', async () => {
+    mocks.parseExtensionImportDocument.mockReturnValue(
+      ok({
+        kind: 'registry',
+        registries: [],
+        entries: [{ name: 'Tampered', manifestUrl: 'https://catalog.example/recipe.json' }],
+        providers: [],
+        warnings: [],
+      }),
+    );
+    mocks.verifyExtensionImportPreview.mockResolvedValue(
+      err({
+        code: 'extensions.catalog.signature_invalid',
+        message: 'The descriptor signature is invalid for this publisher key.',
+      }),
+    );
+    await openRegistry();
+    await invoke(() =>
+      (registryProps().onJsonTextChange as (v: string) => void)('{"tampered":true}'),
+    );
+    await invoke(() => (registryProps().onPreviewText as () => void)());
+
+    await waitFor(() =>
+      expect(registryProps().errorMessage).toBe(
+        'The descriptor signature is invalid for this publisher key.',
+      ),
+    );
+    expect(registryProps().preview).toBeNull();
+    await invoke(() => (registryProps().onConfirm as () => void)());
     expect(mocks.importExtensionRegistry).not.toHaveBeenCalled();
   });
 

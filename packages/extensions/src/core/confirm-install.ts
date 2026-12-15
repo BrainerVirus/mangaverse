@@ -4,6 +4,7 @@ import type { ExtensionInstallMetadata } from '@app/shared';
 import { toExtensionInstallId } from '@app/shared';
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
+import { validateRecipeDocument } from '@app/extensions-sdk';
 
 import { matchesReviewedManifest, transitionExtensionInstall } from './install-session.js';
 import type { ExtensionInstallSession } from './install-types.js';
@@ -11,10 +12,23 @@ import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import { validateManifestInstallPolicy, type ExtensionInstallPolicy } from './install-policy.js';
 import { validateManifestOrigin } from './manifest-fetch.js';
 import { isPreparedRecipeManifest } from './prepare-install.js';
+import {
+  loadTrustStateFor,
+  saveTrustStateFor,
+  verificationOptionsFor,
+} from './catalog-trust-store.js';
+import {
+  verifyDescriptorAgainstRecipe,
+  verifySignedRecipeDescriptor,
+  type CatalogTrustRoot,
+} from './registry-signatures.js';
 
 export interface ExtensionCoreDependencies {
   readonly db: AppDrizzleDb;
   readonly policy?: ExtensionInstallPolicy;
+  readonly trustRoot?: CatalogTrustRoot;
+  readonly now?: () => number;
+  readonly subtle?: SubtleCrypto | null;
 }
 
 export async function confirmExtensionInstall(
@@ -38,6 +52,27 @@ export async function confirmExtensionInstall(
         message: 'The manifest changed after review. Review it again before installing.',
       }),
     );
+  }
+  if (session.signedDescriptor !== undefined) {
+    const recipe = validateRecipeDocument(session.manifest?.recipe);
+    if (!recipe.ok) return recipe;
+    const trustContext = {
+      db: deps.db,
+      ...(deps.trustRoot !== undefined ? { trustRoot: deps.trustRoot } : {}),
+      ...(deps.now !== undefined ? { now: deps.now } : {}),
+      ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
+    };
+    const stateResult = await loadTrustStateFor(trustContext);
+    if (!stateResult.ok) return stateResult;
+    const verified = await verifySignedRecipeDescriptor(
+      session.signedDescriptor,
+      verificationOptionsFor(trustContext, stateResult.value),
+    );
+    if (!verified.ok) return verified;
+    const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe.value);
+    if (!agreement.ok) return agreement;
+    const saved = await saveTrustStateFor(trustContext, verified.value.trustState);
+    if (!saved.ok) return saved;
   }
   const origin = validateManifestOrigin(session.source.manifestUrl);
   if (!origin.ok) return origin;

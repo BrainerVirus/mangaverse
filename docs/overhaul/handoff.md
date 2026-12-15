@@ -494,6 +494,55 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   remain unbacked-up. No pre-existing total backup byte cap exists in the codebase (audit DATA-038 keeps
   JSON parse bounds), so bounds are per typed field.
 
+## S13 signed descriptor/catalog core (slice)
+
+- **Scheme.** Detached Ed25519 over versioned canonical bytes: the
+  `mangaverse.descriptor.v2` domain prefix, a newline and the S9 canonical
+  document text (sorted keys, arrays in place) of the descriptor with
+  `signature` removed. Recipe descriptor fields: `formatVersion`,
+  `descriptorType`, `registryId`, `publisherId`, `providerId`, `version`,
+  `revision`, `keyId`, `digest`, `artifactLocator`, `minHostVersion`,
+  `validFrom`, `validUntil`, `declaredDomains`, `permissions`, `operations`,
+  `languages`, `contentFlags`, `signature`. Ed25519 WebCrypto raw import and
+  verify was exercised on Node 25.9 and workerd 2026-12-03; unsupported
+  runtimes refuse typed (`extensions.catalog.crypto_unsupported`) instead of
+  skipping.
+- **Verification boundaries.** Gateway `policy.json` entries require
+  `publisherId`/`keyId`/`signature` and the bundled MangaDex entry is signed;
+  unsigned legacy entries fail closed (`plan_verification_failed`, zero
+  upstream). `/registry/<id>/<revision>` returns the public metadata plus
+  `signedDescriptor` and verifies end to end in tests. Client install/review
+  verifies signed bundles/descriptor URLs before review, shows verified
+  publisher/key/revision (or explicitly unverified for unsigned manual desktop
+  recipes), refuses tampered/unknown/revoked/unsupported typed before any
+  artifact fetch, and registry import verifies entries at URL preview (pasted
+  preview verifies signed entries asynchronously before showing publisher/key/
+  revision, with legacy entries explicitly unverified) and at import/install.
+  Descriptor/artifact agreement is exact on digest, identity,
+  domains, permissions, operations, languages and content flags.
+- **Trust lifecycle.** Trust roots ship public keys only (no private key
+  material in the repo or shipping fixtures); signing tests use throwaway
+  runtime keys and independent Ed25519 RFC 8032/golden vectors. Key rotation is
+  a signed `mangaverse.key-rotation.v1` statement chained from a trusted key; a
+  revoked key/digest fails closed typed. Device-local trust records store the
+  highest accepted descriptor revision per `(publisherId, providerId)` in
+  `app_settings` under the unmarked `extensions.catalog.trust-state` key
+  (sync policy keeps it device-only), so replayed older signed descriptors are
+  refused `extensions.catalog.revision_rollback`. Signed installs refuse an
+  unsigned recipe update.
+- **Bundled reference key.** `gateway/policy.json` and the client
+  `OFFICIAL_CATALOG_TRUST_ROOT` ship the public key
+  `mangaverse-slice13-reference` (`wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k`);
+  its private half was generated transiently, never committed. This is the
+  slice reference key, not the owner's production key ceremony. Gateway env
+  `GATEWAY_TRUST_ROOT` accepts owner-injected public trust root JSON.
+- **Stage boundary/residuals.** External catalog distribution/bucket, custom
+  desktop registry first-import fingerprint approval UI and out-of-band key
+  trust flow, persistent revocation feed/owner rotation ceremony, runtime
+  job-start revocation checks beyond install/update verification, and full
+  publisher diff fields in the update UI remain follow-ups; no catalog recipe
+  document is bundled and S1 explicit confirmation is unchanged.
+
 ## Waiting on the owner
 
 | Needed                                              | Blocks                    |

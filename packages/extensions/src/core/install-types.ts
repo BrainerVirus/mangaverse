@@ -1,4 +1,5 @@
 import type { AppError, ExtensionInstallWarning, ProviderManifest } from '@app/shared';
+import type { SignedRecipeDescriptor } from './registry-signatures.js';
 
 export type ExtensionInstallSource =
   | { readonly kind: 'manual'; readonly manifestUrl: string }
@@ -37,7 +38,10 @@ export interface ExtensionInstallPreview {
   readonly languages: readonly string[];
   readonly contentFlags: ProviderManifest['contentFlags'];
   readonly checksumStatus: 'absent' | 'present_unverified';
-  readonly signatureStatus: 'absent' | 'present_unverified';
+  readonly signatureStatus: 'absent' | 'present_unverified' | 'verified';
+  readonly signaturePublisher?: string;
+  readonly signatureKeyId?: string;
+  readonly signatureRevision?: number;
   readonly warnings: readonly ExtensionInstallWarning[];
 }
 
@@ -47,6 +51,7 @@ export interface ExtensionInstallSession {
   readonly manifest?: ProviderManifest;
   readonly preview?: ExtensionInstallPreview;
   readonly manifestFetchUrl?: string;
+  readonly signedDescriptor?: SignedRecipeDescriptor;
   readonly lastError?: AppError;
   readonly warnings: readonly ExtensionInstallWarning[];
 }
@@ -69,6 +74,7 @@ export type ExtensionInstallAction =
       readonly manifest: ProviderManifest;
       readonly preview: ExtensionInstallPreview;
       readonly source: ExtensionInstallSource;
+      readonly signedDescriptor?: SignedRecipeDescriptor;
     }
   | { readonly type: 'manifestRejected'; readonly error: AppError }
   | { readonly type: 'confirm' }
