@@ -492,7 +492,7 @@ describe('MangaChapterList branch coverage', () => {
     expect(screen.getByText('Download failed')).toBeInTheDocument();
     expect(screen.getByText('Partial 2/4')).toBeInTheDocument();
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'cancel');

@@ -1069,8 +1069,7 @@ describe('SearchPage searching and session surfaces', () => {
 });
 
 describe('SearchPage branch coverage', () => {
-  it('updates sort and rating through the select controls', async () => {
-    const user = userEvent.setup();
+  it('updates sort and rating through the select controls', () => {
     const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
     const { rerender } = render(
       <SearchPage
@@ -1084,23 +1083,25 @@ describe('SearchPage branch coverage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('combobox', { name: 'Sort results' }));
-    await user.click(await screen.findByRole('option', { name: 'Title' }));
+    // Drive the behavior select by its keyboard-open path and a plain click on the
+    // item, so the test does not depend on userEvent pointer delays under CI load.
+    const choose = (selectName: string, optionName: string) => {
+      fireEvent.keyDown(screen.getByRole('combobox', { name: selectName }), { key: 'ArrowDown' });
+      fireEvent.click(screen.getByRole('option', { name: optionName }));
+    };
+
+    choose('Sort results', 'Title');
     expect(onViewStateChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ filters: expect.objectContaining({ sort: 'title' }) }),
     );
 
-    const setRating = async (label: string) => {
-      await user.click(screen.getByRole('combobox', { name: 'Content rating' }));
-      await user.click(await screen.findByRole('option', { name: label }));
-    };
-    await setRating('Safe');
+    choose('Content rating', 'Safe');
     expect(onViewStateChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ filters: expect.objectContaining({ contentRating: 'safe' }) }),
     );
-    await setRating('Suggestive');
-    await setRating('Mature');
-    await setRating('Explicit');
+    choose('Content rating', 'Suggestive');
+    choose('Content rating', 'Mature');
+    choose('Content rating', 'Explicit');
 
     rerender(
       <SearchPage
@@ -1113,7 +1114,7 @@ describe('SearchPage branch coverage', () => {
         onOpenManga={() => {}}
       />,
     );
-    await setRating('Any');
+    choose('Content rating', 'Any');
     expect(onViewStateChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ filters: expect.objectContaining({ contentRating: undefined }) }),
     );
@@ -1128,8 +1129,7 @@ describe('SearchPage branch coverage', () => {
         onOpenManga={() => {}}
       />,
     );
-    await user.click(screen.getByRole('combobox', { name: 'Sort results' }));
-    await user.click(await screen.findByRole('option', { name: 'Relevance' }));
+    choose('Sort results', 'Relevance');
     expect(onViewStateChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ filters: expect.objectContaining({ sort: 'relevance' }) }),
     );
@@ -1196,7 +1196,7 @@ describe('SearchPage branch coverage', () => {
   });
 
   it('opens the save dialog, guards composing Enter and trims the saved name', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onSaveSearch = vi.fn<(name: string) => void>();
     render(
       <SearchPage
@@ -1225,7 +1225,7 @@ describe('SearchPage branch coverage', () => {
   });
 
   it('shows multi-failure retry rows, check connection slots and copy failure', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onRetryProvider = vi.fn<(id: string) => void>();
     const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>(async () => false);
     const renderCheckConnection = vi.fn<(id: string, name: string) => ReactNode>((id) => (
@@ -1270,7 +1270,7 @@ describe('SearchPage branch coverage', () => {
   });
 
   it('renders multi-failure notice above results with check connections and copy success', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onRetryProvider = vi.fn<(id: string) => void>();
     const onCopyDetails = vi.fn<(text: string) => Promise<boolean>>(async () => true);
     const renderCheckConnection = vi.fn<(id: string, name: string) => ReactNode>((id) => (
@@ -1325,7 +1325,7 @@ describe('SearchPage branch coverage', () => {
   });
 
   it('renders sole failure without retry/copy options, a retryable local error and browse providers empty', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onRetry = vi.fn<() => void>();
     const onBrowseProviders = vi.fn<() => void>();
     const { unmount } = render(

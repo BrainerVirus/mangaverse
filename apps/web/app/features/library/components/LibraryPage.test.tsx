@@ -506,7 +506,7 @@ describe('LibraryPage', () => {
 
 describe('LibraryPage branch coverage', () => {
   it('renders error states with and without retry', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onRetry = vi.fn<(...args: any[]) => any>();
     const { rerender } = render(
       <LibraryPage
@@ -537,7 +537,7 @@ describe('LibraryPage branch coverage', () => {
   });
 
   it('handles empty library actions and filter clearing', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onBrowse = vi.fn<(...args: any[]) => any>();
     const onViewStateChange = vi.fn<(...args: any[]) => any>();
     const { unmount } = render(
@@ -640,7 +640,7 @@ describe('LibraryPage branch coverage', () => {
   });
 
   it('migrates a valid selection and ignores prevented Escape events', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onMigrate = vi.fn<(selection: LibraryMigrationSelection) => void>();
     render(
       <LibraryPage
@@ -687,7 +687,7 @@ describe('LibraryPage branch coverage', () => {
   });
 
   it('lets card shift-click enter selection mode and selects all loaded titles', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(
       <LibraryPage
         data={{
