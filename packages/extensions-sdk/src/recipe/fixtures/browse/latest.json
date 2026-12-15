@@ -1,0 +1,8 @@
+{
+  "total": 30,
+  "data": [
+    { "id": "latest-1", "title": "Latest One" },
+    { "id": "latest-1", "title": "Latest One Duplicate" },
+    { "id": "latest-2", "title": "Latest Two" }
+  ]
+}

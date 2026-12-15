@@ -1,0 +1,7 @@
+{
+  "total": 2,
+  "data": [
+    { "id": "popular-1", "title": "Popular One" },
+    { "id": "popular-2", "title": "Popular Two" }
+  ]
+}

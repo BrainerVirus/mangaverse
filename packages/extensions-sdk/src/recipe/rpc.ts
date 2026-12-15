@@ -2,6 +2,7 @@ import type { AppError, AppResult, ContentSelection } from '@app/shared';
 import { createAppError, err, normalizeLanguageTag, ok, parseContentSelection } from '@app/shared';
 
 import {
+  isRecipeSearchShapedOperation,
   RECIPE_ALLOWED_HEADERS,
   RECIPE_CHAPTER_FEED_REASONS,
   RECIPE_LIMITS,
@@ -585,12 +586,14 @@ function validateChapterItems(value: readonly unknown[]): AppResult<void> {
 }
 
 function validateResultShape(operation: RecipeOperationName, value: unknown): AppResult<void> {
-  if (operation === 'search') {
+  if (isRecipeSearchShapedOperation(operation)) {
     if (!isRecord(value) || !Array.isArray(value['items'])) {
-      return err(payloadInvalid('A search result needs an items array.', 'value.items'));
+      return err(payloadInvalid(`A ${operation} result needs an items array.`, 'value.items'));
     }
     if (value['items'].length > RECIPE_LIMITS.items) {
-      return err(recipeError(RECIPE_ERROR_CODES.itemLimit, 'A search result has too many items.'));
+      return err(
+        recipeError(RECIPE_ERROR_CODES.itemLimit, `A ${operation} result has too many items.`),
+      );
     }
     if (value['hasMore'] !== undefined && typeof value['hasMore'] !== 'boolean') {
       return err(payloadInvalid('hasMore must be a boolean.', 'value.hasMore'));
