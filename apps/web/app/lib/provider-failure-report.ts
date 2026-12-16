@@ -1,4 +1,6 @@
+import { msg } from '@lingui/core/macro';
 import { notify } from '@app/design-system';
+import { i18n } from '@/i18n/runtime';
 
 import {
   describeProviderFailure,
@@ -40,11 +42,20 @@ export function reportBackgroundProviderFailure(input: {
   if (!isProviderNetworkFailure(failure)) return;
   if (!shouldToastProviderFailure(input.providerId, input.now)) return;
 
+  // `failure.message` is already the active catalog's classified copy.
+  const name = input.providerName;
+  const cause = failure.message;
   notify.failure({
     key: `provider-unreachable:${input.providerId}`,
-    message: `${input.providerName} is unreachable. ${failure.message}`,
+    message: i18n._(
+      msg({
+        id: 'providerFailure.toast',
+        comment: 'Background provider failure toast; the classified cause sentence follows.',
+        message: `${name} is unreachable. ${cause}`,
+      }),
+    ),
     action: {
-      label: 'Details',
+      label: i18n._(msg({ id: 'providerFailure.details', message: 'Details' })),
       onClick: () =>
         openProviderFailureDetails({
           providerName: input.providerName,
