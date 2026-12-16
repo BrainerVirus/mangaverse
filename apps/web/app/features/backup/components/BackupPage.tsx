@@ -1,4 +1,8 @@
 import { useRef, useState } from 'react';
+import type { I18n } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 import type { BackupDocumentV1 } from '@app/shared';
 import {
@@ -17,7 +21,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ErrorState,
   DividedList,
   DividedRow,
   Fact,
@@ -29,9 +32,11 @@ import {
   PageHeader,
   useStateReducer,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 
 import { summarizeRestorePreview } from '../summarize-restore-preview.js';
 import { formatBackupTimestamp } from '../format-timestamp.js';
+import { restoreIssueText, restoreSeverityLabel } from '../restore-issue-copy.js';
 
 export interface BackupPageProps {
   readonly isLoading: boolean;
@@ -58,33 +63,42 @@ export interface BackupPageProps {
 }
 
 function PreviewIssueList({ preview }: { preview: RestorePreviewReport }) {
+  const { t, i18n } = useLingui();
   const issues = [
-    ...preview.backupIssues.map((issue) => ({ ...issue, severity: 'error' as const })),
-    ...preview.previewIssues,
+    // A validation issue's text names the backup's own field paths; it is shown as written.
+    ...preview.backupIssues.map((issue) => ({
+      ...issue,
+      severity: 'error' as const,
+      text: issue.message,
+    })),
+    ...preview.previewIssues.map((issue) => ({ ...issue, text: restoreIssueText(issue, i18n) })),
   ];
 
   if (issues.length === 0) {
     return (
       <Alert>
-        <AlertTitle>Ready to restore</AlertTitle>
+        <AlertTitle>{t({ id: 'backup.ready', message: 'Ready to restore' })}</AlertTitle>
         <AlertDescription>
-          No conflicts detected. You can restore this backup after confirming.
+          {t({
+            id: 'backup.noConflicts',
+            message: 'No conflicts detected. You can restore this backup after confirming.',
+          })}
         </AlertDescription>
       </Alert>
     );
   }
 
   return (
-    <DividedList aria-label="Restore preview issues">
+    <DividedList aria-label={t({ id: 'backup.issuesAria', message: 'Restore preview issues' })}>
       {issues.map((issue) => (
         <DividedRow key={`${issue.code}-${issue.message}`} layout="stacked">
           <div className="flex items-center gap-2">
             <Badge variant={issue.severity === 'error' ? 'destructive' : 'secondary'}>
-              {issue.severity}
+              {restoreSeverityLabel(issue.severity, i18n)}
             </Badge>
             <span className="font-medium text-foreground">{issue.code}</span>
           </div>
-          <p className="text-muted-foreground">{issue.message}</p>
+          <p className="text-muted-foreground">{issue.text}</p>
         </DividedRow>
       ))}
     </DividedList>
@@ -100,18 +114,24 @@ function RestoreStatus({
   restoreError: string | null;
   onDismissRestoreStatus: () => void;
 }) {
+  const { t } = useLingui();
   return (
     <>
       {restoreSuccess ? (
         <Alert>
-          <AlertTitle>Restore complete</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'backup.restoreComplete', message: 'Restore complete' })}
+          </AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>
-              Your local library, categories, chapter progress, migration history and the settings
-              this backup carries were replaced. Sections missing from older backups are kept.
+              {t({
+                id: 'backup.restoreCompleteBody',
+                message:
+                  'Your local library, categories, chapter progress, migration history and the settings this backup carries were replaced. Sections missing from older backups are kept.',
+              })}
             </span>
             <Button variant="outline" size="sm" onClick={onDismissRestoreStatus}>
-              Dismiss
+              {t({ id: 'backup.dismiss', message: 'Dismiss' })}
             </Button>
           </AlertDescription>
         </Alert>
@@ -119,7 +139,7 @@ function RestoreStatus({
 
       {restoreError !== null && restoreError !== '' ? (
         <Alert variant="destructive">
-          <AlertTitle>Restore failed</AlertTitle>
+          <AlertTitle>{t({ id: 'backup.restoreFailed', message: 'Restore failed' })}</AlertTitle>
           <AlertDescription>{restoreError}</AlertDescription>
         </Alert>
       ) : null}
@@ -128,45 +148,106 @@ function RestoreStatus({
 }
 
 /** The destructive verb plus its object (proposal §3.4): "Restore 214 titles". */
-function restoreLabel(count: number): string {
-  return `Restore ${count} ${count === 1 ? 'title' : 'titles'}`;
+function restoreLabel(count: number, i18n: I18n): string {
+  return i18n._(
+    msg({
+      id: 'backup.restoreTitles',
+      message: plural(count, { one: 'Restore # title', other: 'Restore # titles' }),
+    }),
+  );
 }
 
 function RestorePreviewPanel({ preview }: { preview: RestorePreviewReport }) {
+  const { t, i18n } = useLingui();
   const summary = summarizeRestorePreview(preview);
   const { counts } = preview;
   const countRows = [
-    { label: 'Library entries', value: counts.libraryEntries },
-    { label: 'Categories', value: counts.categories },
-    { label: 'Category links', value: counts.categoryMemberships },
-    { label: 'Chapters', value: counts.chapters },
-    { label: 'Chapter progress', value: counts.chapterReadStates },
-    { label: 'Reading history', value: counts.readingHistory },
-    { label: 'Migration history', value: counts.migrationHistory },
+    {
+      key: 'libraryEntries',
+      label: t({ id: 'backup.count.libraryEntries', message: 'Library entries' }),
+      value: counts.libraryEntries,
+    },
+    {
+      key: 'categories',
+      label: t({ id: 'backup.count.categories', message: 'Categories' }),
+      value: counts.categories,
+    },
+    {
+      key: 'categoryMemberships',
+      label: t({ id: 'backup.count.categoryLinks', message: 'Category links' }),
+      value: counts.categoryMemberships,
+    },
+    {
+      key: 'chapters',
+      label: t({ id: 'backup.count.chapters', message: 'Chapters' }),
+      value: counts.chapters,
+    },
+    {
+      key: 'chapterReadStates',
+      label: t({ id: 'backup.count.chapterProgress', message: 'Chapter progress' }),
+      value: counts.chapterReadStates,
+    },
+    {
+      key: 'readingHistory',
+      label: t({ id: 'backup.count.readingHistory', message: 'Reading history' }),
+      value: counts.readingHistory,
+    },
+    {
+      key: 'migrationHistory',
+      label: t({ id: 'backup.count.migrationHistory', message: 'Migration history' }),
+      value: counts.migrationHistory,
+    },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         <Badge variant={summary.canRestore ? 'default' : 'destructive'}>
-          {summary.canRestore ? 'Valid backup' : 'Cannot restore'}
+          {summary.canRestore
+            ? t({ id: 'backup.valid', message: 'Valid backup' })
+            : t({ id: 'backup.cannotRestore', message: 'Cannot restore' })}
         </Badge>
         {summary.warningCount > 0 ? (
-          <Badge variant="secondary">{summary.warningCount} warnings</Badge>
+          <Badge variant="secondary">
+            {i18n._(
+              msg({
+                id: 'backup.warningCount',
+                message: plural(summary.warningCount, {
+                  one: '# warnings',
+                  other: '# warnings',
+                }),
+              }),
+            )}
+          </Badge>
         ) : null}
-        {summary.infoCount > 0 ? <Badge variant="outline">{summary.infoCount} notes</Badge> : null}
+        {summary.infoCount > 0 ? (
+          <Badge variant="outline">
+            {i18n._(
+              msg({
+                id: 'backup.noteCount',
+                message: plural(summary.infoCount, { one: '# notes', other: '# notes' }),
+              }),
+            )}
+          </Badge>
+        ) : null}
       </div>
-      <FactList aria-label="Backup contents" layout="grid">
+      <FactList
+        aria-label={t({ id: 'backup.contentsAria', message: 'Backup contents' })}
+        layout="grid"
+      >
         {countRows.map((row) => (
-          <Fact key={row.label} term={row.label}>
+          <Fact key={row.key} term={row.label}>
             {row.value}
           </Fact>
         ))}
       </FactList>
       {preview.schemaVersion !== null && preview.schemaVersion < 4 ? (
         <p className="text-sm text-muted-foreground">
-          This backup predates categories, chapter progress, reading history and migration history.
-          Existing local records for those sections are kept.
+          {t({
+            id: 'backup.legacyNote',
+            message:
+              'This backup predates categories, chapter progress, reading history and migration history. Existing local records for those sections are kept.',
+          })}
         </p>
       ) : null}
       <PreviewIssueList preview={preview} />
@@ -175,19 +256,25 @@ function RestorePreviewPanel({ preview }: { preview: RestorePreviewReport }) {
 }
 
 const INCLUDED_SECTIONS = [
-  'Library entries',
-  'Categories and links',
-  'Chapter progress',
-  'Reading history',
-  'Migration history',
-  'Providers and settings',
+  msg({ id: 'backup.count.libraryEntries', message: 'Library entries' }),
+  msg({ id: 'backup.included.categories', message: 'Categories and links' }),
+  msg({ id: 'backup.count.chapterProgress', message: 'Chapter progress' }),
+  msg({ id: 'backup.count.readingHistory', message: 'Reading history' }),
+  msg({ id: 'backup.count.migrationHistory', message: 'Migration history' }),
+  msg({ id: 'backup.included.providers', message: 'Providers and settings' }),
 ] as const;
 
-const BACKUP_HEADER = {
-  title: 'Backup & Restore',
-  description:
-    'Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data.',
-} as const;
+function useBackupHeader() {
+  const { t } = useLingui();
+  return {
+    title: t({ id: 'backup.title', message: 'Backup & Restore' }),
+    description: t({
+      id: 'backup.description',
+      message:
+        'Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data.',
+    }),
+  };
+}
 
 function ExportFailureAlert({
   exportError,
@@ -198,14 +285,15 @@ function ExportFailureAlert({
   isExporting: boolean;
   onExport: () => void;
 }) {
+  const { t } = useLingui();
   if (exportError === null || exportError === '') return null;
   return (
     <Alert variant="destructive">
-      <AlertTitle>Couldn’t create backup</AlertTitle>
+      <AlertTitle>{t({ id: 'backup.exportFailed', message: 'Couldn’t create backup' })}</AlertTitle>
       <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
         <span>{exportError}</span>
         <Button variant="outline" size="sm" onClick={onExport} disabled={isExporting}>
-          Retry
+          {t({ id: 'backup.retry', message: 'Retry' })}
         </Button>
       </AlertDescription>
     </Alert>
@@ -221,51 +309,68 @@ function RestoreActionBar({
   isRestoring: boolean;
   onRequestConfirm: () => void;
 }) {
+  const { t, i18n } = useLingui();
   const summary = preview === null ? null : summarizeRestorePreview(preview);
   return (
-    <ActionBar label="Restore actions" placement="bottom-docked" open={preview !== null}>
+    <ActionBar
+      label={t({ id: 'backup.actionsAria', message: 'Restore actions' })}
+      placement="bottom-docked"
+      open={preview !== null}
+    >
       <ActionBarCount>
         {summary === null
           ? ''
           : summary.canRestore
-            ? 'Ready to restore'
-            : 'Cannot restore this backup'}
+            ? t({ id: 'backup.ready', message: 'Ready to restore' })
+            : t({ id: 'backup.cannotRestoreThis', message: 'Cannot restore this backup' })}
       </ActionBarCount>
-      <ActionBarGroup label="Restore">
+      <ActionBarGroup label={t({ id: 'backup.restoreGroup', message: 'Restore' })}>
         <ActionBarButton
           variant="destructive"
           disabled={summary === null || !summary.canRestore || isRestoring}
           onClick={onRequestConfirm}
         >
-          {preview === null ? 'Restore backup' : restoreLabel(preview.counts.libraryEntries)}
+          {preview === null
+            ? t({ id: 'backup.restoreBackup', message: 'Restore backup' })
+            : restoreLabel(preview.counts.libraryEntries, i18n)}
         </ActionBarButton>
       </ActionBarGroup>
     </ActionBar>
   );
 }
 
-function restoreConfirmLabel({
-  isRestoring,
-  restoreError,
-  preview,
-}: {
-  isRestoring: boolean;
-  restoreError: string | null;
-  preview: RestorePreviewReport | null;
-}): string {
-  if (isRestoring) return 'Restoring…';
-  if (restoreError !== null && restoreError !== '') return 'Retry restore';
-  if (preview === null) return 'Confirm restore';
-  return restoreLabel(preview.counts.libraryEntries);
+function restoreConfirmLabel(
+  {
+    isRestoring,
+    restoreError,
+    preview,
+  }: {
+    isRestoring: boolean;
+    restoreError: string | null;
+    preview: RestorePreviewReport | null;
+  },
+  i18n: I18n,
+): string {
+  if (isRestoring) return i18n._(msg({ id: 'backup.restoring', message: 'Restoring…' }));
+  if (restoreError !== null && restoreError !== '') {
+    return i18n._(msg({ id: 'backup.retryRestore', message: 'Retry restore' }));
+  }
+  if (preview === null)
+    return i18n._(msg({ id: 'backup.confirmRestore', message: 'Confirm restore' }));
+  return restoreLabel(preview.counts.libraryEntries, i18n);
 }
 
 function BackupLoadError({ onRetry }: { onRetry: (() => void) | undefined }) {
+  const { t } = useLingui();
   return (
     <PageContainer variant="read">
-      <section aria-label="Backup and restore">
+      <section aria-label={t({ id: 'backup.aria', message: 'Backup and restore' })}>
         <ErrorState
-          title="Could not load backup tools"
-          message="Local database is unavailable. Try reloading the page."
+          title={t({ id: 'backup.loadFailedTitle', message: 'Could not load backup tools' })}
+          message={t({
+            id: 'backup.loadFailed',
+            message: 'Local database is unavailable. Try reloading the page.',
+          })}
           {...(onRetry !== undefined ? { onRetry } : {})}
         />
       </section>
@@ -273,7 +378,15 @@ function BackupLoadError({ onRetry }: { onRetry: (() => void) | undefined }) {
   );
 }
 
-export function BackupPage({
+export function BackupPage(props: BackupPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedBackupPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedBackupPage({
   isLoading,
   isError,
   onRetryLoad,
@@ -290,6 +403,9 @@ export function BackupPage({
   onClearPreview,
   onDismissRestoreStatus,
 }: BackupPageProps) {
+  const { t, i18n } = useLingui();
+  const header = useBackupHeader();
+  const pageLabel = t({ id: 'backup.aria', message: 'Backup and restore' });
   const [confirmOpen, setConfirmOpen] = useState(false);
   // The chosen backup file, shown by the dropzone with its size and a Remove
   // control. Removing it (or Clear preview) also drops the route's preview.
@@ -310,8 +426,8 @@ export function BackupPage({
   if (isLoading) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Backup and restore" className="flex flex-col gap-6">
-          <PageHeader {...BACKUP_HEADER} />
+        <section aria-label={pageLabel} className="flex flex-col gap-6">
+          <PageHeader {...header} />
           <LoadingState type="sections" count={2} />
         </section>
       </PageContainer>
@@ -325,10 +441,10 @@ export function BackupPage({
   return (
     <PageContainer variant="read">
       <section
-        aria-label="Backup and restore"
+        aria-label={pageLabel}
         className={preview !== null ? 'flex flex-col gap-6 pb-24' : 'flex flex-col gap-6'}
       >
-        <PageHeader {...BACKUP_HEADER} />
+        <PageHeader {...header} />
 
         <RestoreStatus
           restoreSuccess={restoreSuccess}
@@ -337,13 +453,19 @@ export function BackupPage({
         />
 
         <SettingsSection
-          title="Export backup"
-          description="Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings."
+          title={t({ id: 'backup.export.title', message: 'Export backup' })}
+          description={t({
+            id: 'backup.export.description',
+            message:
+              'Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings.',
+          })}
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <Button onClick={onExport} disabled={isExporting}>
-                {isExporting ? 'Creating backup…' : 'Create backup'}
+                {isExporting
+                  ? t({ id: 'backup.export.creating', message: 'Creating backup…' })
+                  : t({ id: 'backup.export.create', message: 'Create backup' })}
               </Button>
             </div>
             <ExportFailureAlert
@@ -351,37 +473,55 @@ export function BackupPage({
               isExporting={isExporting}
               onExport={onExport}
             />
-            <FactList aria-label="What's included" layout="grid">
+            <FactList
+              aria-label={t({ id: 'backup.included.aria', message: "What's included" })}
+              layout="grid"
+            >
               {INCLUDED_SECTIONS.map((section) => (
-                <Fact key={section} term={section}>
-                  Included
+                <Fact key={section.id} term={i18n._(section)}>
+                  {t({ id: 'backup.included.value', message: 'Included' })}
                 </Fact>
               ))}
             </FactList>
             {lastExport !== null ? (
-              <FactList aria-label="Last export">
-                <Fact term="Last export">
+              <FactList aria-label={t({ id: 'backup.lastExport', message: 'Last export' })}>
+                <Fact term={t({ id: 'backup.lastExport', message: 'Last export' })}>
                   {formatBackupTimestamp(lastExport.metadata.createdAt)}
                 </Fact>
-                <Fact term="Library entries">{lastExport.library.length}</Fact>
-                <Fact term="Categories">{lastExport.categories?.length ?? 0}</Fact>
-                <Fact term="Chapter progress">{lastExport.chapterReadStates?.length ?? 0}</Fact>
-                <Fact term="Providers">{lastExport.sourceReferences.length}</Fact>
+                <Fact term={t({ id: 'backup.count.libraryEntries', message: 'Library entries' })}>
+                  {lastExport.library.length}
+                </Fact>
+                <Fact term={t({ id: 'backup.count.categories', message: 'Categories' })}>
+                  {lastExport.categories?.length ?? 0}
+                </Fact>
+                <Fact term={t({ id: 'backup.count.chapterProgress', message: 'Chapter progress' })}>
+                  {lastExport.chapterReadStates?.length ?? 0}
+                </Fact>
+                <Fact term={t({ id: 'backup.providers', message: 'Providers' })}>
+                  {lastExport.sourceReferences.length}
+                </Fact>
               </FactList>
             ) : null}
           </div>
         </SettingsSection>
 
         <SettingsSection
-          title="Import backup"
-          description="Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data."
+          title={t({ id: 'backup.import.title', message: 'Import backup' })}
+          description={t({
+            id: 'backup.import.description',
+            message:
+              'Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data.',
+          })}
         >
           <div className="flex flex-col gap-4">
             <FileInput
               accept="application/json,.json"
-              triggerLabel="Choose backup file"
-              hint="Drop a MangaVerse backup file here, or choose one"
-              listLabel="Chosen backup file"
+              triggerLabel={t({ id: 'backup.import.choose', message: 'Choose backup file' })}
+              hint={t({
+                id: 'backup.import.hint',
+                message: 'Drop a MangaVerse backup file here, or choose one',
+              })}
+              listLabel={t({ id: 'backup.import.chosen', message: 'Chosen backup file' })}
               value={chosenFiles}
               disabled={isRestoring}
               onValueChange={(files) => {
@@ -404,7 +544,7 @@ export function BackupPage({
                 onClick={clearPreview}
                 disabled={isRestoring}
               >
-                Clear preview
+                {t({ id: 'backup.clearPreview', message: 'Clear preview' })}
               </Button>
             ) : null}
 
@@ -427,17 +567,22 @@ export function BackupPage({
         >
           <DialogContent role="alertdialog" size="sm">
             <DialogHeader>
-              <DialogTitle>Replace local data?</DialogTitle>
+              <DialogTitle>
+                {t({ id: 'backup.confirm.title', message: 'Replace local data?' })}
+              </DialogTitle>
               <DialogDescription>
-                This will replace your current library, categories and category links, chapter
-                progress, reading history, migration history, installed provider records, and
-                backup-covered settings. Older backups that do not carry the newer sections keep
-                their local records. This action cannot be undone automatically.
+                {t({
+                  id: 'backup.confirm.description',
+                  message:
+                    'This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed provider records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically.',
+                })}
               </DialogDescription>
             </DialogHeader>
             {restoreError !== null && restoreError !== '' && !isRestoring ? (
               <Alert variant="destructive">
-                <AlertTitle>Restore failed</AlertTitle>
+                <AlertTitle>
+                  {t({ id: 'backup.restoreFailed', message: 'Restore failed' })}
+                </AlertTitle>
                 <AlertDescription>{restoreError}</AlertDescription>
               </Alert>
             ) : null}
@@ -447,14 +592,14 @@ export function BackupPage({
                 onClick={() => setConfirmOpen(false)}
                 disabled={isRestoring}
               >
-                Cancel
+                {t({ id: 'backup.cancel', message: 'Cancel' })}
               </Button>
               <Button
                 variant="destructive"
                 disabled={isRestoring}
                 onClick={() => onRestore({ onSuccess: () => setConfirmOpen(false) })}
               >
-                {restoreConfirmLabel({ isRestoring, restoreError, preview })}
+                {restoreConfirmLabel({ isRestoring, restoreError, preview }, i18n)}
               </Button>
             </DialogFooter>
           </DialogContent>

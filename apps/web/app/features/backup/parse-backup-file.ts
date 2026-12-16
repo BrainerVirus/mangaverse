@@ -1,4 +1,6 @@
+import { msg } from '@lingui/core/macro';
 import type { BackupValidationResult } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 import { createAppError, validateBackupDocument } from '@app/shared';
 
 export type ParsedBackupFileResult = BackupValidationResult & {
@@ -11,7 +13,9 @@ export function parseBackupFileContent(content: string): ParsedBackupFileResult 
   try {
     parsed = JSON.parse(content);
   } catch {
-    const message = 'Backup file is not valid JSON.';
+    const message = i18n._(
+      msg({ id: 'backup.error.invalidJson', message: 'Backup file is not valid JSON.' }),
+    );
     return {
       ok: false,
       error: createAppError({ code: 'backup.invalid', message }),
