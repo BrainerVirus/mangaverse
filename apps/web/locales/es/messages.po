@@ -8010,3 +8010,1458 @@ msgstr "Relaciones WCAG 2.1 de los pares de texto y cristal que pinta este tema.
 #: app/routes/advanced.theme.lazy.tsx:58
 msgid "theme.editor.openFailed.description"
 msgstr "Puede que tu base de datos local no esté disponible. Prueba a recargar la página."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:409
+msgid "search.language.unknown"
+msgstr "“{rejected}” no es un idioma que conozcamos. Elige uno de la lista."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: failedStatuses.length
+#: app/features/search/components/SearchPage.tsx:1859
+msgid "search.providerUnavailableSummary"
+msgstr "{0, plural, one {Los resultados locales no coinciden y # proveedor falló.} other {Los resultados locales no coinciden y # proveedores fallaron.}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:90
+msgid "updates.state.ready.title"
+msgstr "{0} está listo para instalarse"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.percent
+#: app/features/updates/describe-update.ts:81
+msgid "updates.state.downloading.detail"
+msgstr "{0}% — solo se instala cuando eliges reiniciar."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1522
+msgid "search.providerSummary"
+msgstr "{answeredCount} de {statusCount} fuentes respondieron"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:270
+msgid "invites.error.alreadyInvited"
+msgstr "{email} ya tiene invitación. Usa Reenviar en su fila para enviar un código nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:266
+msgid "invites.error.disabledExisting"
+msgstr "{email} está deshabilitada. Habilítala antes de enviar un código."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1529
+msgid "search.providerSummaryFailed"
+msgstr "{failedNames} fallaron"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:209
+msgid "updates.titleBar.restarting"
+msgstr "{label}: instalando MangaVerse {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:203
+msgid "updates.titleBar.queued"
+msgstr "{label}: MangaVerse {0} se instalará al terminar de leer"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:206
+msgid "ds.glass.tierLabel"
+msgstr "Cristal {level}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1269
+msgid "search.resultCount"
+msgstr "{resultCount, plural, one {resultado} other {resultados}}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:791
+msgid "search.showResults"
+msgstr "{resultCount, plural, one {Mostrar # resultado} other {Mostrar # resultados}}"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:530
+msgid "ds.components.badges.chapters"
+msgstr "12 capítulos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:499
+msgid "ds.components.tabs.detailsPanel"
+msgstr "12 capítulos · Actualizado hoy"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:616
+msgid "ds.components.sheet.description"
+msgstr "Un panel lateral contextual creado con la superficie de cristal compartida."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:581
+msgid "ds.components.dialog.titleText"
+msgstr "Una decisión concreta"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:652
+msgid "ds.description"
+msgstr "Una referencia viva del cristal, la tipografía y los estados de componentes de MangaVerse."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:73
+msgid "ds.type.displayLg.sample"
+msgstr "Una sala para leer"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:575
+msgid "search.includedTags.placeholder"
+msgstr "acción, comedia"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:724
+msgid "search.activeFilters"
+msgstr "Filtros activos"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:604
+#: app/features/search/components/SearchPage.tsx:688
+msgid "search.rating.any"
+msgstr "Cualquiera"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:400
+msgid "search.language.placeholder"
+msgstr "Cualquier idioma"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx:13
+msgid "status.backToLibrary"
+msgstr "Volver a la biblioteca"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:60
+#: app/components/shell/nav-items.ts:77
+msgid "nav.backup"
+msgstr "Copia de seguridad"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:512
+msgid "ds.components.badges.title"
+msgstr "Insignias y avisos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:90
+msgid "ds.type.body"
+msgstr "Cuerpo"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:96
+msgid "ds.type.bodyLg"
+msgstr "Cuerpo LG"
+
+#. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts:59
+msgid "nav.group.browse"
+msgstr "Explorar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:493
+msgid "theme.gallery.builtInThemes"
+msgstr "Temas integrados"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:379
+msgid "ds.components.buttons.title"
+msgstr "Botones"
+
+#. js-lingui-explicit-id
+#: app/features/updates/components/UpdatesPage.tsx:118
+msgid "updates.channel"
+msgstr "Canal"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:493
+msgid "ds.components.tabs.readingPanel"
+msgstr "El capítulo 14 está listo para continuar."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:121
+msgid "ds.type.code.sample"
+msgstr "chapter_014/page_032"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:70
+msgid "updates.state.checking.title"
+msgstr "Buscando actualizaciones…"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:473
+msgid "ds.components.tabs.description"
+msgstr "Elige una pestaña para previsualizar su estado seleccionado."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:383
+msgid "theme.gallery.description"
+msgstr "Elige un ajuste visual o uno de tus temas personalizados. Los cambios se aplican en toda la aplicación y se guardan localmente."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:749
+msgid "search.clearAll"
+msgstr "Borrar todos"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:332
+msgid "palette.closeAria"
+msgstr "Cerrar paleta de comandos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:596
+msgid "ds.components.dialog.close"
+msgstr "Cerrar diálogo"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:120
+msgid "ds.type.code"
+msgstr "Código"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:153
+msgid "nav.collapse"
+msgstr "Contraer"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:146
+msgid "nav.collapseSidebar"
+msgstr "Contraer barra lateral"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:307
+msgid "palette.aria"
+msgstr "Paleta de comandos"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:175
+#: app/components/shell/TabletRail.tsx:83
+msgid "nav.commandPaletteHint"
+msgstr "Paleta de comandos (⌘K)"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:312
+#: app/components/shell/CommandPalette.tsx:339
+#: app/components/shell/DesktopSidebar.tsx:172
+msgid "nav.commands"
+msgstr "Comandos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:368
+msgid "ds.components.title"
+msgstr "Estados de componentes"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: tier.blur
+#. placeholder {1}: tier.saturation
+#: app/components/design-system/DesignSystemPage.tsx:212
+msgid "ds.glass.tierDetail"
+msgstr "Configurado: desenfoque de {0} · saturación de {1}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:591
+#: app/features/search/components/SearchPage.tsx:599
+msgid "search.contentRating"
+msgstr "Clasificación de contenido"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:533
+msgid "ds.components.badges.contentWarning"
+msgstr "Aviso de contenido"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:103
+msgid "ds.type.label.sample"
+msgstr "Seguir leyendo"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: latest.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts:34
+msgid "command.continueReading"
+msgstr "Seguir leyendo {0}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1391
+msgid "search.loadFailed.title"
+msgstr "No se pudo cargar la búsqueda"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:438
+msgid "theme.gallery.loadFailed.title"
+msgstr "No se pudo cargar la configuración del tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:258
+msgid "theme.gallery.loadCustomFailed"
+msgstr "No se pudieron cargar tus temas"
+
+#. js-lingui-explicit-id
+#: app/components/shell/use-sheet-navigation.ts:68
+msgid "nav.openFailed"
+msgstr "No se pudo abrir {label}."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:114
+msgid "invites.error.network"
+msgstr "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:477
+msgid "theme.gallery.updateFailed.title"
+msgstr "No se pudieron actualizar los temas"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:192
+msgid "invites.loadFailed"
+msgstr "No se pudo cargar la lista de invitaciones. {reason}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:59
+msgid "theme.gallery.current"
+msgstr "Actual"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:210
+msgid "theme.gallery.custom"
+msgstr "Tema personalizado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:211
+msgid "theme.gallery.customBasedOn"
+msgstr "Tema personalizado · basado en {basedOn}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:250
+msgid "theme.gallery.yourThemes.description"
+msgstr "Temas personalizados guardados en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:255
+msgid "ds.glass.themeDark"
+msgstr "Oscuro"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:340
+#: app/features/theme/components/ThemeCustomizationPage.tsx:347
+msgid "theme.gallery.darkMode"
+msgstr "Modo oscuro"
+
+#. js-lingui-explicit-id
+#: app/components/shell/TabletRail.tsx:175
+msgid "nav.theme.dark"
+msgstr "Modo oscuro"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:196
+msgid "nav.theme.darkTooltip"
+msgstr "Modo oscuro"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:390
+msgid "ds.components.buttons.default"
+msgstr "Predeterminado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:199
+msgid "theme.gallery.delete"
+msgstr "Eliminar"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:922
+msgid "search.delete"
+msgstr "Eliminar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:193
+msgid "theme.gallery.deleteLabel"
+msgstr "Eliminar el tema {name}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: entry.name
+#: app/features/search/components/SearchPage.tsx:916
+msgid "search.deleteSavedSearch"
+msgstr "Eliminar búsqueda guardada {0}"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:651
+msgid "ds.title"
+msgstr "Sistema de diseño"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:399
+msgid "ds.components.buttons.destructive"
+msgstr "Destructivo"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:489
+msgid "ds.components.tabs.details"
+msgstr "Detalles"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:39
+msgid "updates.state.disabled.detail"
+msgstr "Las compilaciones de desarrollo y sin empaquetar no se actualizan solas."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:564
+msgid "ds.components.dialog.title"
+msgstr "Diálogo y panel"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:529
+msgid "invites.disable"
+msgstr "Deshabilitar"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:68
+msgid "invites.revoke.disable.label"
+msgstr "Deshabilitar cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:62
+msgid "invites.revoke.disable.title"
+msgstr "¿Deshabilitar esta cuenta?"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:48
+msgid "invites.status.disabled"
+msgstr "Deshabilitada"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:442
+msgid "ds.components.input.disabled"
+msgstr "Deshabilitado"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:122
+msgid "invites.notice.disabled"
+msgstr "Se deshabilitó {email}. Su biblioteca sincronizada se conserva."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:439
+msgid "ds.components.input.disabledAria"
+msgstr "Ejemplo de campo deshabilitado"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:69
+msgid "invites.revoke.disable.working"
+msgstr "Deshabilitando…"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:72
+msgid "ds.type.displayLg"
+msgstr "Display LG"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:66
+msgid "ds.type.displayXl"
+msgstr "Display XL"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:78
+msgid "updates.state.downloading.title"
+msgstr "Descargando {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:170
+msgid "updates.titleBar.downloading"
+msgstr "Descargando actualización {0}, {label}: abrir ajustes de actualización"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:250
+msgid "updates.action.downloading"
+msgstr "Descargando…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:584
+msgid "search.excludedTags.placeholder"
+msgstr "drama"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:126
+msgid "theme.gallery.duplicateLabel"
+msgstr "Duplicar el tema {name}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:494
+msgid "theme.gallery.builtInThemes.description"
+msgstr "Duplica un ajuste para empezar un tema personalizado."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:187
+msgid "theme.gallery.edit"
+msgstr "Editar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:181
+msgid "theme.gallery.editLabel"
+msgstr "Editar el tema {name}"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:391
+msgid "invites.email"
+msgstr "Dirección de correo"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:519
+msgid "invites.enable"
+msgstr "Habilitar"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: row.email
+#: app/features/invites/components/InvitesPanel.tsx:327
+msgid "invites.notice.enabled"
+msgstr "Se habilitó {0}. Ya puede iniciar sesión y sincronizar de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:518
+msgid "invites.enabling"
+msgstr "Habilitando…"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:74
+msgid "invites.error.invalidEmail"
+msgstr "Introduce una dirección de correo válida, como reader@example.com."
+
+#. js-lingui-explicit-id
+#: app/components/shell/TabletRail.tsx:148
+msgid "nav.sheet.description"
+msgstr "Todos los destinos de la aplicación."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:582
+#: app/features/search/components/SearchPage.tsx:583
+msgid "search.excludedTags"
+msgstr "Etiquetas excluidas"
+
+#. js-lingui-explicit-id
+#: app/components/shell/TabletRail.tsx:70
+#: app/components/shell/TabletRail.tsx:75
+msgid "nav.expandNavigation"
+msgstr "Expandir navegación"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:421
+msgid "ds.components.input.description"
+msgstr "Las etiquetas de campo permanecen junto a sus controles."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:286
+msgid "ds.glass.description"
+msgstr "Cuatro niveles fijos y el velo modal compartido. Los fondos semánticos de lienzo y tinta permiten inspeccionar ambos perfiles de contraste; el cristal fino no lleva texto."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:258
+msgid "ds.glass.profileFull"
+msgstr "transparencia total"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:396
+msgid "ds.components.buttons.ghost"
+msgstr "Fantasma"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:409
+msgid "ds.components.buttons.glass"
+msgstr "Composición de cristal"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:285
+msgid "ds.glass.title"
+msgstr "Materiales de cristal"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:447
+msgid "ds.components.input.tier"
+msgstr "Nivel de cristal"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:52
+msgid "command.goDiscover"
+msgstr "Ir a Descubrir"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:53
+msgid "command.goLibrary"
+msgstr "Ir a Biblioteca"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:54
+msgid "command.goSearch"
+msgstr "Ir a Buscar"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:84
+msgid "ds.type.heading"
+msgstr "Encabezado"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:573
+#: app/features/search/components/SearchPage.tsx:574
+msgid "search.includedTags"
+msgstr "Etiquetas incluidas"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:418
+msgid "ds.components.input.title"
+msgstr "Campo y selector"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:159
+msgid "invites.description"
+msgstr "Invita a personas por correo y gestiona su acceso."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:379
+msgid "invites.inviteSomeone"
+msgstr "Invitar a alguien"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:47
+msgid "invites.status.invited"
+msgstr "Invitada"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:142
+msgid "invites.sent.rateLimited"
+msgstr "Se invitó a {email}, pero el servicio de correo está limitando los códigos. Usa Reenviar más tarde."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:139
+msgid "invites.sent.sent"
+msgstr "Se invitó a {email}. Un código de acceso está en camino."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:156
+msgid "invites.sent.skipped"
+msgstr "Se invitó a {email}. No se envió ningún código."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:149
+msgid "invites.sent.notConfigured"
+msgstr "Se invitó a {email}. El envío de códigos no está configurado, así que no se envió ningún correo."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:428
+#: app/features/invites/components/InvitesPanel.tsx:437
+msgid "invites.invitedAccounts"
+msgstr "Cuentas invitadas"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:155
+msgid "invites.title"
+msgstr "Invitaciones"
+
+#. js-lingui-explicit-id
+#: app/features/updates/components/UpdatesPage.tsx:47
+msgid "updates.description"
+msgstr "Mantén MangaVerse al día. Las actualizaciones se descargan en segundo plano."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:102
+msgid "ds.type.label"
+msgstr "Etiqueta"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:399
+msgid "search.language.aria"
+msgstr "Filtro de idioma"
+
+#. js-lingui-explicit-id
+#: app/features/updates/components/UpdatesPage.tsx:122
+msgid "updates.lastChecked"
+msgstr "Última comprobación"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:524
+msgid "ds.components.badges.library"
+msgstr "Biblioteca"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:254
+msgid "ds.glass.themeLight"
+msgstr "Claro"
+
+#. js-lingui-explicit-id
+#: app/components/shell/TabletRail.tsx:176
+msgid "nav.theme.light"
+msgstr "Modo claro"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:197
+msgid "nav.theme.lightTooltip"
+msgstr "Modo claro"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:405
+msgid "ds.components.buttons.link"
+msgstr "Enlace"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:274
+msgid "theme.gallery.loadingCustom"
+msgstr "Cargando temas personalizados…"
+
+#. js-lingui-explicit-id
+#: app/components/OnboardingGate.tsx:66
+#: app/router.tsx:30
+msgid "status.loadingPage"
+msgstr "Cargando página"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:111
+#: app/components/shell/TabletRail.tsx:98
+msgid "nav.main"
+msgstr "Principal"
+
+#. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts:61
+msgid "nav.group.manage"
+msgstr "Gestionar"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:112
+msgid "updates.state.queued.detail"
+msgstr "MangaVerse se reiniciará cuando termines de leer."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:108
+msgid "ds.type.meta"
+msgstr "Meta"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:114
+msgid "ds.type.micro"
+msgstr "Micro"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:241
+msgid "ds.glass.scrimFull"
+msgstr "Velo modal · relleno del 55 % · desenfoque de 8 px"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:242
+msgid "ds.glass.scrimReduced"
+msgstr "Velo modal · relleno del 55 % · sin desenfoque"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:777
+msgid "search.filters.description"
+msgstr "Acota los resultados de tu biblioteca y tus proveedores habilitados."
+
+#. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx:58
+msgid "nav.more.description"
+msgstr "Navega a las herramientas secundarias de MangaVerse."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:115
+msgid "ds.type.micro.sample"
+msgstr "CAPÍTULO NUEVO"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:15
+msgid "updates.channel.nightly"
+msgstr "Nocturna"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:187
+msgid "invites.resend.skipped"
+msgstr "No se envió ningún código."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:338
+msgid "palette.empty"
+msgstr "No se encontraron comandos."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:278
+msgid "theme.gallery.emptyCustom"
+msgstr "Aún no hay temas personalizados. Duplica un tema integrado para crear uno."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:403
+msgid "search.language.noMatches"
+msgstr "Ningún idioma coincide"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:434
+msgid "invites.empty"
+msgstr "Todavía no se ha invitado a nadie."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:49
+msgid "invites.status.noSync"
+msgstr "Sin acceso a sincronización"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:51
+msgid "updates.state.idle.title"
+msgstr "Aún no se ha comprobado si hay actualizaciones"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:21
+#: app/features/updates/describe-update.ts:25
+msgid "updates.lastChecked.never"
+msgstr "Aún no comprobado"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#. placeholder {0}: provider.name
+#: app/components/shell/useLocalCommands.ts:49
+#: app/components/shell/useLocalCommands.ts:63
+msgid "command.open"
+msgstr "Abrir {0}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:165
+#: app/components/shell/TabletRail.tsx:88
+msgid "nav.openCommandPalette"
+msgstr "Abrir paleta de comandos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:576
+msgid "ds.components.dialog.open"
+msgstr "Abrir diálogo"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:567
+msgid "ds.components.dialog.description"
+msgstr "Abre cada primitiva real de superposición."
+
+#. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx:142
+msgid "nav.openMenu"
+msgstr "Abrir menú de navegación"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:604
+msgid "ds.components.sheet.open"
+msgstr "Abrir panel"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:393
+msgid "ds.components.buttons.outline"
+msgstr "Contorno"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx:62
+msgid "status.notFound.title"
+msgstr "Página no encontrada"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:97
+msgid "ds.type.bodyLg.sample"
+msgstr "Retoma la historia donde la dejaste."
+
+#. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx:91
+msgid "nav.primary"
+msgstr "Principal"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:538
+msgid "ds.components.badges.progressSaved"
+msgstr "Progreso guardado"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1661
+#: app/features/search/components/SearchPage.tsx:1842
+msgid "search.providerFailedFallback"
+msgstr "La búsqueda en el proveedor falló."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1665
+#: app/features/search/components/SearchPage.tsx:1853
+msgid "search.providerUnavailable"
+msgstr "Búsqueda en proveedores no disponible"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:549
+msgid "ds.components.badges.providerUnavailable"
+msgstr "Proveedor no disponible"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:613
+msgid "ds.components.sheet.titleText"
+msgstr "Ajustes rápidos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:486
+msgid "ds.components.tabs.reading"
+msgstr "Leyendo"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:369
+msgid "ds.components.description"
+msgstr "Primitivas reales del sistema de diseño con estado de demostración solo local; estos controles no cambian los ajustes de la aplicación ni el comportamiento del lector."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:39
+msgid "nav.section.recent"
+msgstr "Recientes"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1898
+#: app/features/search/components/SearchPage.tsx:1903
+msgid "search.recentSearches"
+msgstr "Búsquedas recientes"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:85
+msgid "ds.type.heading.sample"
+msgstr "Añadidos recientemente"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:259
+msgid "ds.glass.profileReduced"
+msgstr "perfil reducido"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:302
+msgid "ds.glass.fallbackTitle"
+msgstr "La transparencia reducida es una resolución, no un control de página"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:129
+#: app/features/search/components/SearchPage.tsx:700
+msgid "search.sort.relevance"
+msgstr "Relevancia"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:534
+msgid "invites.remove"
+msgstr "Eliminar"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:78
+msgid "invites.revoke.remove.label"
+msgstr "Eliminar cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:693
+msgid "search.chip.removeRating"
+msgstr "Quitar filtro de clasificación {label}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:677
+msgid "search.chip.removeExcludedTag"
+msgstr "Quitar etiqueta excluida {tag}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:665
+msgid "search.chip.removeIncludedTag"
+msgstr "Quitar etiqueta incluida {tag}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:657
+msgid "search.chip.removeLanguage"
+msgstr "Quitar filtro de idioma {label}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:648
+msgid "search.chip.removeProvider"
+msgstr "Quitar filtro de proveedor {label}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:705
+msgid "search.chip.removeSort"
+msgstr "Quitar filtro de orden {label}"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:72
+msgid "invites.revoke.remove.title"
+msgstr "¿Eliminar esta cuenta?"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:125
+msgid "invites.notice.removed"
+msgstr "Se eliminó {email} y se borraron sus datos sincronizados."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:79
+msgid "invites.revoke.remove.working"
+msgstr "Eliminando…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:787
+#: app/features/search/components/SearchPage.tsx:1092
+msgid "search.resetFilters"
+msgstr "Restablecer filtros"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:255
+msgid "updates.action.restartAndInstall"
+msgstr "Reiniciar e instalar"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:261
+msgid "updates.action.restartQueued"
+msgstr "Reinicio en cola"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:106
+msgid "updates.state.queued.title"
+msgstr "Reinicio en cola para {0}"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:96
+msgid "updates.state.ready.detail"
+msgstr "Reinicia para terminar. Tu progreso de lectura ya está guardado."
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:181
+msgid "updates.titleBar.restartToUpdate"
+msgstr "Reiniciar para actualizar"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:187
+msgid "updates.titleBar.ready"
+msgstr "Reiniciar para actualizar: instalar MangaVerse {0} ahora"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: phase.version
+#: app/features/updates/describe-update.ts:120
+msgid "updates.state.restarting.title"
+msgstr "Reiniciando para instalar {0}"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:262
+msgid "updates.action.restarting"
+msgstr "Reiniciando…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1690
+#: app/features/search/components/SearchPage.tsx:1806
+msgid "search.retryProvider"
+msgstr "Reintentar {label}"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:205
+msgid "invites.retrying"
+msgstr "Reintentando…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:165
+msgid "search.rating.safe"
+msgstr "Seguro"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:483
+msgid "ds.components.tabs.listAria"
+msgstr "Contenido de ejemplo"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:835
+msgid "search.saveSearch"
+msgstr "Guardar búsqueda"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:839
+msgid "search.saveDialog.title"
+msgstr "Guardar esta búsqueda"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:853
+msgid "search.saveDialog.nameAria"
+msgstr "Nombre de la búsqueda guardada"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1261
+#: app/features/search/components/SearchPage.tsx:1552
+msgid "search.title"
+msgstr "Buscar"
+
+#. js-lingui-explicit-id
+#: app/components/shell/nav-items.ts:41
+msgid "nav.search"
+msgstr "Buscar"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1087
+msgid "search.searchAllSources"
+msgstr "Buscar en todas las fuentes"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:323
+msgid "palette.searchAria"
+msgstr "Buscar comandos"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:322
+msgid "palette.searchPlaceholder"
+msgstr "Buscar comandos…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:531
+msgid "search.filters.aria"
+msgstr "Filtros de búsqueda"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1333
+msgid "search.input.aria"
+msgstr "Buscar manga"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1332
+msgid "search.input.placeholder"
+msgstr "Buscar manga…"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:430
+msgid "ds.components.input.label"
+msgstr "Buscar títulos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:436
+msgid "ds.components.input.placeholder"
+msgstr "Buscar en tu biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1262
+msgid "search.description"
+msgstr "Busca en tu biblioteca y en tus proveedores habilitados."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:1623
+msgid "search.searchingProviders"
+msgstr "Buscando en proveedores…"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:402
+msgid "ds.components.buttons.secondary"
+msgstr "Secundario"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:117
+#: app/features/theme/components/ThemeCustomizationPage.tsx:173
+msgid "theme.gallery.select"
+msgstr "Seleccionar el tema {name}"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:408
+msgid "invites.sendInvite"
+msgstr "Enviar invitación"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:407
+msgid "invites.sendingInvite"
+msgstr "Enviando invitación…"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:106
+#: app/features/invites/model.ts:181
+msgid "invites.error.notConfigured"
+msgstr "El envío de códigos de acceso no está configurado en este servidor."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:170
+msgid "invites.resend.sent"
+msgstr "Se envió un código de acceso nuevo a {email}."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:382
+msgid "ds.components.buttons.description"
+msgstr "Variantes incluidas y una composición de cristal."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx:30
+msgid "status.error.title"
+msgstr "Algo salió mal"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:552
+msgid "search.sort.aria"
+msgstr "Ordenar resultados"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:16
+msgid "updates.channel.stable"
+msgstr "Estable"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:515
+msgid "ds.components.badges.description"
+msgstr "El estado usa etiquetas además de color."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:67
+msgid "ds.type.displayXl.sample"
+msgstr "Historias en movimiento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:320
+msgid "theme.gallery.appearance.system"
+msgstr "El ajuste del sistema sigue automáticamente la preferencia de tu dispositivo."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:470
+msgid "ds.components.tabs.title"
+msgstr "Pestañas"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:82
+msgid "invites.error.notFound"
+msgstr "Esa cuenta ya no existe. Recarga la página para actualizar la lista."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:250
+msgid "invites.error.ownAccount"
+msgstr "Esa es tu propia cuenta. No necesita invitación."
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:53
+msgid "updates.state.idle.detail"
+msgstr "La aplicación comprueba las actualizaciones por su cuenta."
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:126
+msgid "updates.state.restarting.detail"
+msgstr "La aplicación se volverá a abrir."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:102
+#: app/features/invites/model.ts:174
+msgid "invites.error.rateLimited"
+msgstr "El servicio de correo está limitando los códigos de acceso. Inténtalo más tarde."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:435
+msgid "ds.components.input.defaultValue"
+msgstr "El archivo a la luz de la luna"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:841
+msgid "search.saveDialog.description"
+msgstr "La consulta y los filtros se guardan en este dispositivo y se pueden volver a aplicar más tarde."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:79
+msgid "ds.type.title.sample"
+msgstr "La calma entre capítulos"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:308
+msgid "ds.glass.fallbackDescription"
+msgstr "Las muestras del perfil reducido usan el mismo respaldo opaco que <0>data-glass=\"cheap\"</0>,<1> data-transparency=\"solid\"</1>, el desenfoque no admitido y<2> prefers-reduced-transparency</2>. El borde y la elevación del cristal se mantienen; el desenfoque se elimina."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:110
+msgid "invites.error.upstream"
+msgstr "El servidor no pudo completar la acción. No se cambió nada en esta página; inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:78
+msgid "invites.error.invalidRequest"
+msgstr "El servidor no aceptó esa solicitud. Recarga la página e inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:328
+msgid "ds.type.description"
+msgstr "Las diez utilidades type-*, mostradas a su escala y peso previstos."
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:131
+msgid "updates.state.error.title"
+msgstr "La actualización no finalizó"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:468
+msgid "theme.gallery.unavailableTitle"
+msgstr "Tema no disponible"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:58
+msgid "command.themes"
+msgstr "Temas"
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:63
+msgid "invites.revoke.disable.description"
+msgstr "Se cierra su sesión de sincronización y no podrá iniciar sesión ni usar la pasarela. Su biblioteca sincronizada se conserva y podrás habilitar la cuenta de nuevo más adelante."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:382
+msgid "invites.inviteSomeone.description"
+msgstr "Recibirán un correo con un código de acceso. Las cuentas solo existen mediante invitación."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:86
+msgid "invites.error.disabled"
+msgstr "Esta cuenta está deshabilitada. Habilítala antes de enviar un código."
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:90
+msgid "invites.error.notDisabled"
+msgstr "Esta cuenta no está deshabilitada. Recarga la página para actualizar la lista."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx:67
+msgid "status.notFound.description"
+msgstr "Esta dirección no lleva a ningún sitio de MangaVerse."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:587
+msgid "ds.components.dialog.descriptionText"
+msgstr "Este diálogo usa el panel de cristal grueso incluido y el velo modal."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx:37
+msgid "status.error.fallback"
+msgstr "No se pudo mostrar esta página. Inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:179
+msgid "invites.unavailable"
+msgstr "Esta página no está disponible."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:73
+msgid "invites.revoke.remove.description"
+msgstr "Esto elimina permanentemente la cuenta, su biblioteca sincronizada, sus ajustes y sus dispositivos, y la bloquea en la pasarela. No se puede deshacer; volver a invitar a la dirección crea una cuenta nueva y vacía."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:325
+msgid "theme.gallery.appearance.locked"
+msgstr "Este ajuste usa un modo de apariencia fijo."
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:72
+msgid "updates.state.checking.detail"
+msgstr "Normalmente tarda un momento."
+
+#. js-lingui-explicit-id
+#: app/features/updates/components/UpdatesPage.tsx:111
+msgid "updates.thisVersion"
+msgstr "Esta versión"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx:130
+msgid "search.sort.title"
+msgstr "Título"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:78
+msgid "ds.type.title"
+msgstr "Título"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:329
+msgid "theme.gallery.appearance.toggle"
+msgstr "Activa o desactiva las superficies oscuras para el ajuste seleccionado."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:66
+#: app/components/shell/DesktopSidebar.tsx:156
+msgid "nav.toggleSidebar"
+msgstr "Alternar barra lateral"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx:184
+msgid "nav.toggleTheme"
+msgstr "Cambiar tema"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx:67
+msgid "command.toggleTheme"
+msgstr "Cambiar tema"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:552
+msgid "ds.components.badges.providerUnavailableDescription"
+msgstr "Inténtalo de nuevo cuando la fuente sea accesible."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/RevokeDialog.tsx:103
+msgid "invites.revoke.confirmLabel"
+msgstr "Escribe <0>{email}</0> para confirmar"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:327
+msgid "ds.type.sectionTitle"
+msgstr "Roles tipográficos"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:98
+msgid "invites.error.confirmationRequired"
+msgstr "Escribe el correo de la cuenta exactamente para confirmar."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:527
+msgid "ds.components.badges.updated"
+msgstr "Actualizado"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:109
+msgid "ds.type.meta.sample"
+msgstr "Actualizado hace 12 minutos"
+
+#. js-lingui-explicit-id
+#: app/features/updates/components/UpdatesPage.tsx:58
+msgid "updates.webNote"
+msgstr "Las actualizaciones las gestiona la aplicación de escritorio. En un navegador siempre usas la versión actual."
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:37
+msgid "updates.state.disabled.title"
+msgstr "Las actualizaciones están desactivadas en esta compilación"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:658
+msgid "ds.badge"
+msgstr "Superficie de verificación"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: state.currentVersion
+#: app/features/updates/describe-update.ts:62
+msgid "updates.state.upToDate.detail"
+msgstr "Versión {0}."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:508
+msgid "invites.you"
+msgstr "Tú"
+
+#. js-lingui-explicit-id
+#: app/features/updates/describe-update.ts:60
+msgid "updates.state.upToDate.title"
+msgstr "Estás al día"
+
+#. js-lingui-explicit-id
+#: app/features/invites/model.ts:94
+msgid "invites.error.self"
+msgstr "No puedes deshabilitar ni eliminar tu propia cuenta."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:261
+msgid "theme.gallery.loadCustomFailed.description"
+msgstr "Es posible que tus temas personalizados no estén disponibles. Reintenta para volver a cargarlos."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:91
+msgid "ds.type.body.sample"
+msgstr "Tu próximo capítulo te espera cuando quieras."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx:541
+msgid "ds.components.badges.progressSavedDescription"
+msgstr "Tu punto en el capítulo está al día."
+
+#. js-lingui-explicit-id
+#: app/features/invites/components/InvitesPanel.tsx:111
+msgid "invites.sessionEnded"
+msgstr "Tu sesión terminó. Inicia sesión de nuevo y luego recarga esta página."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx:249
+msgid "theme.gallery.yourThemes"
+msgstr "Tus temas"
