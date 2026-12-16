@@ -402,7 +402,8 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
   deduplicated, order kept) and the atomic value always wins when both exist. Writes store the new field plus
   a legacy array projection only while it is lossless (an explicit list whose tags are legal old codes); `all`
   and tags such as `es-419` are omitted rather than flattened. Old clients can still read a lossless row;
-  a row with `all` is rejected by an old validator, which is a read failure, not silent data loss. No SQL
+  a row with `all` is rejected by an old validator. The stored row survives, but the old app shows defaults
+  for every app setting while it runs, and saving one there overwrites the row (S20 rollback floor). No SQL
   migration: the setting lives in the `app_settings` JSON blob, so the row is rewritten on the next save.
 - **Provider key.** `ProviderSettingsValues.contentSelection` (`inherit | all | only`) replaces the provider
   `preferredLanguages` key. Records written before this stage are read as the `only` list they meant and
@@ -696,6 +697,71 @@ One fixture pins all three runtimes: `packages/extensions-sdk/src/recipe/__tests
 - **Seam.** Held/revoked rows are left out of the allowlist snapshot (S14b: main clears their partition and token slots, as for disable) and of recipe bindings. `resolveInstalledProvider` (search, detail, chapters, Discover, migration) and download start read fresh device state and throw the typed error; refused recipes keep an id-only mapping so empty-chapter page hydration, locator refresh and detail refresh report the refusal instead of a missing source; library update and the health network probe skip them. Stored pages never reach the seam. An unreadable trust/decision store fails closed for recipes only.
 - **Storage.** One unmarked `app_settings` key `extensions.install.lifecycle` (device-only; not in backup). Restore preview adds `restore.legacy_unverified_reference` for unsigned recipe refs; restore creates no row, decision, provenance or trust record.
 - **Residual (blocked):** signed external catalog, live/packaged cutover proof and bundled MangaDex retirement. Signed rows installed before this slice have no key provenance, so they read `signed-unverified` until reinstalled (digest revocation still applies).
+
+## S20 internal release proofs (migration, rollback, backup, offline)
+
+These are the S20 drills that need no owner device or hosted account. "Previous binary" means a
+build from before S8 (journal at `0012`; every tag up to `v0.0.4-nightly.20261214.37`, including
+`v0.0.3`). It is simulated rather than checked out. The native migrator code is unchanged since
+#286, so it runs with a truncated migrations folder (`openNativeDatabase(path, { migrationsFolder })`,
+which exists only for these tests). The old repository query shapes and the old app-settings
+validator are replayed from frozen copies of `5908292f^`. Behaviour outside those shapes is not
+claimed.
+
+- **Upgrade (`packages/db/src/host/release-proof.test.ts`, drill 1).** A `0012` profile with
+  library, category, chapters (a resolved one, a `0013` collision, a raw-less row), pages, progress,
+  history, a legacy `preferredLanguages` blob and a legacy provider record is opened by this build's
+  data host. Row counts are identical before and after. Releases are backfilled by the `0013` rules,
+  every row is `und`, `locator_expires_at` is NULL, there are 15 journal rows, and
+  `integrity_check`/`foreign_key_check` are clean. Library, progress, `getChapter` and settings
+  answer through the host; the legacy list reads as `only [en, pt-BR]`. The chapter window shows the
+  migrated rows under "all", `[und]` and `[en, und]`. It hides them under `[en]`, and the UI then
+  shows S12's unknown-language notice, so they are not silently hidden.
+- **Artifact (`apps/desktop/e2e/packed-app.spec.ts`, S20 test; drills 1, 3 and 4).** The packaged
+  macOS app, offline, opens a `0012` `mangaverse.sqlite` that the spec wrote with the pre-S8 journal
+  and drizzle hashes. The library renders, the detail page shows "2 chapters have unknown
+  language", and the database ends at 15 migrations with backfilled releases, `und`, progress
+  intact and integrity clean. The frozen v4 fixture (`backup-v4-pre-s8.json`) is then restored
+  through the real Backup page (file input, preview, confirm, "Restore complete"). After a restart
+  the restored title is present, and with app "all" plus provider "inherit" its `und` chapter is
+  listed. Create backup gives `schemaVersion: 5`, the chapter as `und`/`releaseId: null`/raw id kept,
+  progress 35, and no DNS/cache fields. Two planted canaries (an app-blob key and a provider
+  `sessionCookie` that the restore leaves local) are absent. Only the OS save dialog is bypassed:
+  the spec captures the Blob the page hands to `URL.createObjectURL`. The content-language change
+  between launches is written to SQLite while the app is closed, not clicked.
+- **Rollback (drill 2).** The previous binary's migrator applies nothing to a `0014` profile.
+  drizzle compares only the newest `created_at`, and the web runner skips by hash
+  (`bundled-migrations.test.ts`, S20 case). There is no throw and no schema change, integrity is
+  clean, and the old column sets still read every row. The rollback floor, which is what the user
+  sees on the old app:
+  1. **Settings.** If S8 stored `contentLanguages: all`, or a tag such as `es-419`, the old validator
+     rejects the whole blob. The old app then shows defaults for every app setting (explicit content,
+     locale, motion, DNS and the rest), not just languages. The row is untouched until the old app
+     saves app settings, which writes its old shape: the atomic choice is lost and the other values
+     are whatever the old screen held. A lossless list (`only [ja, pt-BR]`) reads correctly.
+  2. **Chapters.** Two releases at one number (for example `en` and `es`) can be retargeted by the
+     old number-based refresh: the row the old lookup hits gets the other release's raw id and
+     title. Integrity holds and nothing is deleted. Back on this build, the next refresh of that
+     release by stable id restores it (the test proves this).
+  3. **Backups.** A v5 file is rejected by the old app at `schemaVersion`. This is S11's
+     frozen-v4-schema test, rerun here at unit level, not on a packaged old binary.
+- **Defect found and fixed (`cd5befe3`).** Chapters written after `0013` with a raw id but no
+  release were never adopted again: a restored v4 backup does this, and so does a previous binary
+  after a rollback. Rule 3 only adopted raw-less rows, so the first online refresh inserted a second
+  row for the same release and left the progress on the orphan. `upsertChapterMetadata` now adopts
+  exactly one unresolved row under the mapping whose raw id equals the incoming release or raw id.
+  That is `0013`'s backfill rule; several candidates are still not guessed. Regressions are in
+  `chapters.test.ts` (sql.js and host) and in drills 2 and 3. All three fail without the fix.
+- **Not proven here.** Web offline cold start on a migrated OPFS profile: only the desktop artifact
+  ran offline on the migrated profile. A real old binary on real data. Windows/Linux packaged
+  upgrade. Phone browsers, hosted accounts, the served profile and the unavailable-registry rehearsal
+  are owner-side S20 items.
+- **Open product question.** A pre-S8 profile that saved settings holds a `preferredLanguages` list
+  (`['en']` by default). After the upgrade it is that `only` list, so offline, before a refresh
+  re-tags chapters, its
+  migrated `und` chapters (downloads included) are behind the unknown-language notice until the user
+  widens the choice. Whether a local `und` row should match an explicit list is an owner decision.
+  It is not changed here.
 
 ## Waiting on the owner
 
