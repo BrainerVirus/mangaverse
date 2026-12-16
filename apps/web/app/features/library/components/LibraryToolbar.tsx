@@ -535,6 +535,7 @@ function LocalizedLibraryToolbar({
               type="button"
               variant="outline"
               disabled={!filtersActive}
+              aria-label={t({ id: 'library.savedViews.saveTitle', message: 'Save this view' })}
               onClick={() => setOverlay({ saveViewOpen: true })}
             >
               <BookmarkPlus aria-hidden className="size-4" />

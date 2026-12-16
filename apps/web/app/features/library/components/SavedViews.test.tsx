@@ -1,0 +1,328 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { toCategoryId, toLibraryViewId, toProviderId, type LibrarySavedView } from '@app/shared';
+import { LibraryPage } from './LibraryPage.js';
+import { LibraryToolbar } from './LibraryToolbar.js';
+import { DEFAULT_LIBRARY_VIEW_STATE, libraryFiltersEqual } from '../view-state.js';
+import type { LibraryOrganizationAction } from '../types.js';
+
+function savedView(
+  id: string,
+  name: string,
+  filter: LibrarySavedView['filter'],
+  position: number,
+): LibrarySavedView {
+  return {
+    id: toLibraryViewId(id),
+    name,
+    filter,
+    position,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+function renderToolbar(overrides: Partial<Parameters<typeof LibraryToolbar>[0]> = {}) {
+  const props = {
+    viewState: DEFAULT_LIBRARY_VIEW_STATE,
+    categories: [],
+    providers: [],
+    onViewStateChange: vi.fn<(next: typeof DEFAULT_LIBRARY_VIEW_STATE) => void>(),
+    onFilterChange: vi.fn<(filter: typeof DEFAULT_LIBRARY_VIEW_STATE.filter) => void>(),
+    onOrganize: vi.fn<(action: LibraryOrganizationAction) => Promise<void>>(async () => {}),
+    savedViews: [] as readonly LibrarySavedView[],
+    onCreateSavedView: vi.fn<
+      (input: { name: string; filter: typeof DEFAULT_LIBRARY_VIEW_STATE.filter }) => Promise<void>
+    >(async () => {}),
+    onRenameSavedView: vi.fn<(id: string, name: string) => Promise<void>>(async () => {}),
+    onDeleteSavedView: vi.fn<(id: string) => Promise<void>>(async () => {}),
+    ...overrides,
+  };
+  render(<LibraryToolbar {...props} />);
+  return props;
+}
+
+describe('library saved views', () => {
+  it('shows Save this view disabled without active filters and enabled with them', () => {
+    const { unmount } = render(
+      <LibraryToolbar
+        {...{
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+          categories: [],
+          providers: [],
+          onViewStateChange: vi.fn(),
+          onFilterChange: vi.fn(),
+          onCreateSavedView: vi.fn(async () => {}),
+        }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Save this view' })).toBeDisabled();
+    unmount();
+
+    renderToolbar({
+      viewState: { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { query: 'kur' } },
+    });
+    expect(screen.getByRole('button', { name: 'Save this view' })).toBeEnabled();
+  });
+
+  it('hides the save affordance when no create handler is wired', () => {
+    render(
+      <LibraryToolbar
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        categories={[]}
+        providers={[]}
+        onViewStateChange={vi.fn()}
+        onFilterChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Save this view' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Saved views' })).toBeNull();
+  });
+
+  it('opens the name dialog, validates an empty name and saves the current filter', async () => {
+    const user = userEvent.setup();
+    const props = renderToolbar({
+      viewState: {
+        ...DEFAULT_LIBRARY_VIEW_STATE,
+        filter: {
+          query: 'kur',
+          categoryIds: [toCategoryId('cat-1')],
+          statuses: ['reading'],
+          favoritesOnly: true,
+          providerIds: [toProviderId('prov-a')],
+        },
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save this view' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save this view' });
+    expect(within(dialog).getByLabelText('View name')).toHaveFocus();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save view' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('View name cannot be empty.');
+    expect(props.onCreateSavedView).not.toHaveBeenCalled();
+
+    await user.type(within(dialog).getByLabelText('View name'), '  Reading faves  ');
+    await user.click(within(dialog).getByRole('button', { name: 'Save view' }));
+
+    expect(props.onCreateSavedView).toHaveBeenCalledWith({
+      name: 'Reading faves',
+      filter: {
+        query: 'kur',
+        categoryIds: [toCategoryId('cat-1')],
+        statuses: ['reading'],
+        favoritesOnly: true,
+        providerIds: [toProviderId('prov-a')],
+      },
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('submits on Enter, keeps the dialog open on failure with a user-facing message, and cancels', async () => {
+    const user = userEvent.setup();
+    const onCreateSavedView = vi
+      .fn<
+        (input: { name: string; filter: typeof DEFAULT_LIBRARY_VIEW_STATE.filter }) => Promise<void>
+      >()
+      .mockRejectedValueOnce({
+        code: 'db.library.view_name_duplicate',
+        message: 'That name exists.',
+      });
+    renderToolbar({
+      viewState: { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { favoritesOnly: true } },
+      onCreateSavedView,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save this view' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save this view' });
+    await user.type(within(dialog).getByLabelText('View name'), 'Taken{Enter}');
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('That name exists.');
+    expect(screen.getByRole('dialog', { name: 'Save this view' })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Reopening starts with a clean field and no stale error.
+    await user.click(screen.getByRole('button', { name: 'Save this view' }));
+    const reopened = screen.getByRole('dialog', { name: 'Save this view' });
+    expect(within(reopened).getByLabelText('View name')).toHaveValue('');
+    expect(within(reopened).queryByRole('alert')).toBeNull();
+  });
+
+  it('renders saved-view chips in their own group, even with no categories, and applies a stored filter', async () => {
+    const user = userEvent.setup();
+    const views = [
+      savedView('view-reading', 'Reading', { statuses: ['reading'] }, 0),
+      savedView('view-missing', 'Missing category', { categoryIds: [toCategoryId('deleted')] }, 1),
+    ];
+    const props = renderToolbar({
+      viewState: { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { statuses: ['reading'] } },
+      categories: [],
+      savedViews: views,
+    });
+
+    const group = screen.getByRole('radiogroup', { name: 'Saved views' });
+    expect(within(group).getByRole('radio', { name: 'Reading' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    const missing = within(group).getByRole('radio', { name: 'Missing category' });
+    expect(missing).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('button', { name: 'Manage saved views' })).toBeInTheDocument();
+
+    await user.click(missing);
+    expect(props.onFilterChange).toHaveBeenCalledWith({
+      categoryIds: [toCategoryId('deleted')],
+    });
+    // The applied filter is a fresh array, not the stored reference.
+    const applied = vi.mocked(props.onFilterChange).mock.calls[0]?.[0];
+    expect(applied?.categoryIds).not.toBe(views[1]?.filter.categoryIds);
+  });
+
+  it('renames and deletes saved views from the manager with destructive confirmation', async () => {
+    const user = userEvent.setup();
+    const views = [
+      savedView('view-reading', 'Reading', { statuses: ['reading'] }, 0),
+      savedView('view-favs', 'Favorites', { favoritesOnly: true }, 1),
+    ];
+    const props = renderToolbar({ savedViews: views });
+
+    await user.click(screen.getByRole('button', { name: 'Manage saved views' }));
+    const manager = screen.getByRole('dialog', { name: 'Manage saved views' });
+    expect(within(manager).getByText('Reading')).toBeInTheDocument();
+
+    // Empty rename is blocked locally.
+    await user.click(within(manager).getByRole('button', { name: 'Rename Reading' }));
+    const input = within(manager).getByRole('textbox', { name: 'Rename Reading' });
+    await user.clear(input);
+    await user.click(within(manager).getByRole('button', { name: 'Save' }));
+    expect(within(manager).getByRole('alert')).toHaveTextContent('View name cannot be empty.');
+    expect(props.onRenameSavedView).not.toHaveBeenCalled();
+
+    await user.type(input, 'Drama{Enter}');
+    expect(props.onRenameSavedView).toHaveBeenCalledWith(toLibraryViewId('view-reading'), 'Drama');
+
+    // Delete asks in an alertdialog and only calls the handler on confirm.
+    await user.click(within(manager).getByRole('button', { name: 'Delete Favorites' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Delete “Favorites”?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(props.onDeleteSavedView).not.toHaveBeenCalled();
+
+    await user.click(within(manager).getByRole('button', { name: 'Delete Favorites' }));
+    const confirmed = screen.getByRole('alertdialog', { name: 'Delete “Favorites”?' });
+    await user.click(within(confirmed).getByRole('button', { name: 'Delete view' }));
+    expect(props.onDeleteSavedView).toHaveBeenCalledWith(toLibraryViewId('view-favs'));
+  });
+
+  it('surfaces delete and rename failures without closing the manager', async () => {
+    const user = userEvent.setup();
+    renderToolbar({
+      savedViews: [savedView('view-reading', 'Reading', { statuses: ['reading'] }, 0)],
+      onRenameSavedView: vi.fn(async () => {
+        throw new Error('internal rename text');
+      }),
+      onDeleteSavedView: vi.fn(async () => {
+        throw new Error('internal delete text');
+      }),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Manage saved views' }));
+    const manager = screen.getByRole('dialog', { name: 'Manage saved views' });
+
+    await user.click(within(manager).getByRole('button', { name: 'Rename Reading' }));
+    fireEvent.change(within(manager).getByRole('textbox', { name: 'Rename Reading' }), {
+      target: { value: 'Drama' },
+    });
+    await user.click(within(manager).getByRole('button', { name: 'Save' }));
+    expect(await within(manager).findByRole('alert')).toHaveTextContent(
+      'Could not rename the view.',
+    );
+    expect(manager).not.toHaveTextContent('internal rename text');
+
+    // Exit edit mode, then trigger a delete failure.
+    await user.click(within(manager).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(manager).getByRole('button', { name: 'Delete Reading' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete view' }),
+    );
+    expect(await within(manager).findByRole('alert')).toHaveTextContent(
+      'Could not delete the view.',
+    );
+    expect(manager).not.toHaveTextContent('internal delete text');
+  });
+
+  it('applies a saved view whose category no longer exists and shows the empty state gracefully', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: typeof DEFAULT_LIBRARY_VIEW_STATE) => void>();
+    const views = [
+      savedView('view-gone', 'Deleted shelf', { categoryIds: [toCategoryId('gone')] }, 0),
+    ];
+    const initialViewState = {
+      ...DEFAULT_LIBRARY_VIEW_STATE,
+      filter: { query: 'other' },
+    };
+    const appliedViewState = {
+      ...DEFAULT_LIBRARY_VIEW_STATE,
+      filter: { categoryIds: [toCategoryId('gone')] },
+    };
+    const { rerender } = render(
+      <LibraryPage
+        data={{ items: [], total: 0, categories: [], viewState: initialViewState }}
+        isLoading={false}
+        isError={false}
+        viewState={initialViewState}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+        savedViews={views}
+      />,
+    );
+
+    await user.click(
+      await within(await screen.findByRole('radiogroup', { name: 'Saved views' })).findByRole(
+        'radio',
+        { name: 'Deleted shelf' },
+      ),
+    );
+    expect(onViewStateChange).toHaveBeenCalledWith(appliedViewState);
+
+    // After the host applies that missing-category filter, the page shows the normal
+    // empty state with Clear filters and keeps the chip row available.
+    rerender(
+      <LibraryPage
+        data={{ items: [], total: 0, categories: [], viewState: appliedViewState }}
+        isLoading={false}
+        isError={false}
+        viewState={appliedViewState}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+        savedViews={views}
+      />,
+    );
+    expect(await screen.findByText('No results found')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  });
+
+  it('compares filters canonically for active chip state', () => {
+    expect(
+      libraryFiltersEqual(
+        {
+          query: '  kur ',
+          categoryIds: [toCategoryId('b'), toCategoryId('a')],
+          favoritesOnly: true,
+        },
+        {
+          query: 'kur',
+          categoryIds: [toCategoryId('a'), toCategoryId('b')],
+          favoritesOnly: true,
+        },
+      ),
+    ).toBe(true);
+    expect(libraryFiltersEqual({ statuses: ['reading'] }, { statuses: ['completed'] })).toBe(false);
+    expect(libraryFiltersEqual({}, { favoritesOnly: true })).toBe(false);
+  });
+});
