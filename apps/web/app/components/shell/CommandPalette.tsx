@@ -6,7 +6,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import {
   Button,
-  Command,
   CommandDialog,
   CommandInput,
   CommandList,
@@ -16,6 +15,7 @@ import {
   CommandItem,
   Kbd,
 } from '@app/design-system';
+import { Command } from '@/components/LocalizedChrome';
 import {
   commandPaletteEnter,
   commandPaletteExit,

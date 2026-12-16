@@ -1027,6 +1027,30 @@ msgstr "{fileNames} 삭제됨."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.loading"
+msgstr "불러오는 중"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.noResults"
+msgstr "결과 없음"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.removed"
+msgstr "{label} 삭제됨"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.results"
+msgstr "{count, plural, one {#개 결과} other {#개 결과}}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.next"
 msgstr "다음"
 
@@ -1034,6 +1058,26 @@ msgstr "다음"
 #: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.previous"
 msgstr "이전"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.error"
+msgstr "저장하지 못했습니다"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.retry"
+msgstr "다시 시도"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saved"
+msgstr "저장됨"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saving"
+msgstr "저장 중…"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx

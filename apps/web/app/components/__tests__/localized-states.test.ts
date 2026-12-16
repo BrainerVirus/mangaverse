@@ -18,9 +18,13 @@ const WRAPPED: Readonly<Record<string, string | null>> = {
   EmptyState: 'components/LocalizedStates.tsx',
   DialogContent: 'components/LocalizedChrome.tsx',
   SheetContent: 'components/LocalizedChrome.tsx',
+  Combobox: 'components/LocalizedChrome.tsx',
   ComboboxInput: 'components/LocalizedChrome.tsx',
   ComboboxContent: 'components/LocalizedChrome.tsx',
   ComboboxChips: null,
+  Command: 'components/LocalizedChrome.tsx',
+  Select: 'components/LocalizedChrome.tsx',
+  SaveStatus: 'components/LocalizedChrome.tsx',
   RailControls: 'components/LocalizedChrome.tsx',
   ExpandableText: 'components/LocalizedChrome.tsx',
   FileInput: 'components/LocalizedChrome.tsx',
@@ -73,12 +77,17 @@ it('Given a bare import of a wrapped component, Then the guard reports it', () =
   const text = [
     "import { Button, DialogContent, type DialogSize } from '@app/design-system';",
     "import {\n  SheetContent as Sheet,\n  TabsList,\n} from '@app/design-system';",
+    "import { Combobox, Command, SaveStatus, Select } from '@app/design-system';",
     "import { type ExpandableTextProps } from '@app/design-system';",
   ].join('\n');
   expect(bareImports('features/example/Example.tsx', text)).toEqual([
     'features/example/Example.tsx: DialogContent',
     'features/example/Example.tsx: SheetContent',
     'features/example/Example.tsx: TabsList',
+    'features/example/Example.tsx: Combobox',
+    'features/example/Example.tsx: Command',
+    'features/example/Example.tsx: SaveStatus',
+    'features/example/Example.tsx: Select',
   ]);
   expect(bareImports('components/LocalizedChrome.tsx', text)).toEqual([]);
 });

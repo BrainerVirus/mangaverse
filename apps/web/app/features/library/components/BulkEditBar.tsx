@@ -19,13 +19,12 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@app/design-system';
-import { DialogContent } from '@/components/LocalizedChrome';
+import { DialogContent, Select } from '@/components/LocalizedChrome';
 import {
   ArrowRightLeft,
   CheckSquare,

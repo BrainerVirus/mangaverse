@@ -1027,6 +1027,30 @@ msgstr "{fileNames} entfernt."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.loading"
+msgstr "Wird geladen"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.noResults"
+msgstr "Keine Ergebnisse"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.removed"
+msgstr "{label} entfernt"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.results"
+msgstr "{count, plural, one {# Ergebnis} other {# Ergebnisse}}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.next"
 msgstr "Als nächstes"
 
@@ -1034,6 +1058,26 @@ msgstr "Als nächstes"
 #: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.previous"
 msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.error"
+msgstr "Speichern fehlgeschlagen"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.retry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saved"
+msgstr "Gespeichert"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saving"
+msgstr "Speichern…"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx

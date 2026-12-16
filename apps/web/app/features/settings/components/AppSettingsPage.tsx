@@ -10,7 +10,6 @@ import {
   LoadingState,
   PageContainer,
   PageHeader,
-  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -18,12 +17,11 @@ import {
   SelectValue,
   SettingsSection,
   SettingRow,
-  SaveStatus,
   type SaveState,
   Switch,
   useStateReducer,
 } from '@app/design-system';
-import { TokenInput } from '@/components/LocalizedChrome';
+import { SaveStatus, TokenInput, Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import {
   MAX_IMAGE_CACHE_LIMIT_BYTES,

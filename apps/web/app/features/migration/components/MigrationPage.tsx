@@ -23,7 +23,6 @@ import {
   DividedList,
   DividedRow,
   LoadingState,
-  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -33,7 +32,7 @@ import {
   PageContainer,
   PageHeader,
 } from '@app/design-system';
-import { DialogContent } from '@/components/LocalizedChrome';
+import { DialogContent, Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 
 import { MIGRATION_BATCH_LIMIT, summarizeMigrationBatch } from '../batch-migration.js';

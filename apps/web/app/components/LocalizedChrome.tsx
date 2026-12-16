@@ -2,27 +2,107 @@ import type { ComponentProps } from 'react';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import {
+  Combobox as BaseCombobox,
   ComboboxContent as BaseComboboxContent,
   ComboboxInput as BaseComboboxInput,
+  Command as BaseCommand,
   DialogContent as BaseDialogContent,
   ExpandableText as BaseExpandableText,
   FileInput as BaseFileInput,
   RailControls as BaseRailControls,
+  SaveStatus as BaseSaveStatus,
+  Select as BaseSelect,
   SheetContent as BaseSheetContent,
   TabsList as BaseTabsList,
   TokenInput as BaseTokenInput,
   type FileInputLabels,
   type FileInputRejectionReason,
+  type ListAnnouncementLabels,
+  type SaveStatusLabels,
 } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 /**
- * The app's design-system chrome: close buttons, combobox, rail, expandable
- * text, file and token inputs, and scroll tabs. The design system keeps
- * English defaults for its stories and for packages without a catalog; every
- * web surface renders these instead, and a label the caller passes still wins.
- * `localized-states.test.ts` fails a web file that imports the bare ones.
+ * The app's design-system chrome: close buttons, combobox, command, select,
+ * rail, expandable text, file and token inputs, and scroll tabs. The design
+ * system keeps English defaults for its stories and for packages without a
+ * catalog; every web surface renders these instead, and a label the caller
+ * passes still wins. `localized-states.test.ts` fails a web file that imports
+ * the bare ones.
  */
+
+/** The catalog copy for screen-reader list announcements (combobox, command, select). */
+function useListAnnouncementLabels(): ListAnnouncementLabels {
+  const { t } = useLingui();
+  return {
+    loading: t({ id: 'chrome.listAnnouncements.loading', message: 'Loading' }),
+    noResults: t({ id: 'chrome.listAnnouncements.noResults', message: 'No results' }),
+    results: (count) =>
+      t({
+        id: 'chrome.listAnnouncements.results',
+        message: plural(count, { one: '# result', other: '# results' }),
+      }),
+    removed: (label) => t({ id: 'chrome.listAnnouncements.removed', message: `${label} removed` }),
+  };
+}
+
+export function SaveStatus(props: ComponentProps<typeof BaseSaveStatus>) {
+  return (
+    <LocaleScope>
+      <LocalizedSaveStatus {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSaveStatus({ labels, ...props }: ComponentProps<typeof BaseSaveStatus>) {
+  const { t } = useLingui();
+  const copy: SaveStatusLabels = {
+    saving: t({ id: 'chrome.saveStatus.saving', message: 'Saving…' }),
+    saved: t({ id: 'chrome.saveStatus.saved', message: 'Saved' }),
+    error: t({ id: 'chrome.saveStatus.error', message: "Couldn't save" }),
+    retry: t({ id: 'chrome.saveStatus.retry', message: 'Retry' }),
+  };
+  return <BaseSaveStatus {...props} labels={{ ...copy, ...labels }} />;
+}
+
+export function Combobox(props: ComponentProps<typeof BaseCombobox>) {
+  return (
+    <LocaleScope>
+      <LocalizedCombobox {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedCombobox({ labels, ...props }: ComponentProps<typeof BaseCombobox>) {
+  const copy = useListAnnouncementLabels();
+  return <BaseCombobox {...props} labels={{ ...copy, ...labels }} />;
+}
+
+export function Select(props: ComponentProps<typeof BaseSelect>) {
+  return (
+    <LocaleScope>
+      <LocalizedSelect {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSelect({ labels, ...props }: ComponentProps<typeof BaseSelect>) {
+  const copy = useListAnnouncementLabels();
+  return <BaseSelect {...props} labels={{ ...copy, ...labels }} />;
+}
+
+export function Command(props: ComponentProps<typeof BaseCommand>) {
+  return (
+    <LocaleScope>
+      <LocalizedCommand {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedCommand({ labels, ...props }: ComponentProps<typeof BaseCommand>) {
+  const copy = useListAnnouncementLabels();
+  return <BaseCommand {...props} labels={{ ...copy, ...labels }} />;
+}
 
 export function DialogContent(props: ComponentProps<typeof BaseDialogContent>) {
   return (

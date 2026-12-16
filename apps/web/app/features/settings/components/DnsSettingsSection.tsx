@@ -6,16 +6,15 @@ import {
   Button,
   Label,
   Input,
-  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
   SettingsSection,
-  SaveStatus,
   useStateReducer,
 } from '@app/design-system';
+import { SaveStatus, Select } from '@/components/LocalizedChrome';
 import type { PlatformDnsState } from '@app/platform';
 import { dnsSettingsSchema, type DnsResolver, type DnsSettings } from '@app/shared';
 import { DNS_FALLBACK_MESSAGE, DNS_PRIVACY_NOTICE } from '../desktop-dns.js';

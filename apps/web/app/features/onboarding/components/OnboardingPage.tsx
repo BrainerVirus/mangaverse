@@ -5,7 +5,6 @@ import {
   Button,
   Label,
   Progress,
-  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -18,7 +17,7 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
-import { TokenInput } from '@/components/LocalizedChrome';
+import { TokenInput, Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import {
   normalizeLanguageTag,
