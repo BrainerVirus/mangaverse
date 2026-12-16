@@ -1,4 +1,5 @@
-import { classifyAppError, type ThemeDefinition, type ThemeDefinitionIssue } from '@app/shared';
+import { msg } from '@lingui/core/macro';
+import { classifyAppError, type ThemeDefinition } from '@app/shared';
 import {
   isCustomThemeId,
   THEME_OVERRIDE_TOKENS,
@@ -6,11 +7,14 @@ import {
   type ThemeOverrideToken,
 } from '@app/shared';
 import { jsonLanguage } from '@codemirror/lang-json';
+import { i18n } from '@/i18n/runtime';
+import { classifiedFailureText } from '@/lib/failure-copy';
 
 import { isBuiltInThemeId } from '../built-in-themes.js';
 import { isCssColor, isInSrgbGamut, mapToSrgbGamut, parseCssColor } from '../color.js';
 import { buildThemeCssVariablesForDefinition } from '../derive.js';
-import { validateThemeDefinition } from '../theme-definition.js';
+import { validateThemeDefinition, type ThemeValidationIssue } from '../theme-definition.js';
+import { themeIssueStatement } from '../theme-issue-copy.js';
 import type { ThemeAppearance, ThemeCssVariables } from '../tokens.js';
 
 type ThemeTokenGroupLabel = 'Surfaces' | 'Text' | 'Borders' | 'Status' | 'Reader';
@@ -298,6 +302,15 @@ function nearestSpan(
       };
 }
 
+function syntaxMessage(line: number, column: number): string {
+  return i18n._(
+    msg({
+      id: 'theme.json.syntax',
+      message: `JSON syntax error at line ${line}, column ${column}: unexpected or missing token. Accepted: a JSON object with schemaVersion 1, a custom:<id> id, a name, and light/dark appearances.`,
+    }),
+  );
+}
+
 function jsonSyntaxDiagnostic(text: string): ThemeJsonDiagnostic | undefined {
   let error: { readonly from: number; readonly to: number } | undefined;
   jsonLanguage.parser.parse(text).iterate({
@@ -330,7 +343,7 @@ function jsonSyntaxDiagnostic(text: string): ThemeJsonDiagnostic | undefined {
     line,
     column,
     path: '',
-    message: `JSON syntax error at line ${line}, column ${column}: unexpected or missing token. Accepted: a JSON object with schemaVersion 1, a custom:<id> id, a name, and light/dark appearances.`,
+    message: syntaxMessage(line, column),
   };
 }
 
@@ -364,14 +377,14 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * Zod object schemas strip unknown keys, so the import guard rejects them explicitly:
  * silently dropping user data is worse than naming the exact path.
  */
-function collectUnknownKeyIssues(input: unknown): ThemeDefinitionIssue[] {
+function collectUnknownKeyIssues(input: unknown): ThemeValidationIssue[] {
   if (!isPlainRecord(input)) {
     return [];
   }
 
-  const issues: ThemeDefinitionIssue[] = [];
+  const issues: ThemeValidationIssue[] = [];
   const report = (path: string, key: string): void => {
-    issues.push({ path, message: `Unrecognized key: ${key}` });
+    issues.push({ path, message: `Unrecognized key: ${key}`, code: 'unknown-key', subject: key });
   };
 
   for (const key of Object.keys(input)) {
@@ -430,7 +443,7 @@ function collectUnknownKeyIssues(input: unknown): ThemeDefinitionIssue[] {
   return issues;
 }
 
-function collectIdIssues(input: unknown): ThemeDefinitionIssue[] {
+function collectIdIssues(input: unknown): ThemeValidationIssue[] {
   if (!isPlainRecord(input)) {
     return [];
   }
@@ -443,47 +456,98 @@ function collectIdIssues(input: unknown): ThemeDefinitionIssue[] {
       {
         path: 'id',
         message: `Built-in theme id "${id}" cannot be imported; use a custom:<id> id.`,
+        code: 'built-in-id',
+        subject: id,
       },
     ];
   }
   if (!isCustomThemeId(id)) {
-    return [{ path: 'id', message: 'Imported themes must use a custom:<id> id.' }];
+    return [
+      { path: 'id', message: 'Imported themes must use a custom:<id> id.', code: 'custom-id' },
+    ];
   }
   return [];
 }
 
-const COLOR_HINT =
-  'Accepted: any CSS Color 4 value such as #1a1a1a, rgb(0 0 0), hsl(0 0% 0%), oklch(0.5 0.1 200) or color(display-p3 1 0 0).';
+function colorHint(): string {
+  return i18n._(
+    msg({
+      id: 'theme.json.hint.color',
+      message:
+        'Accepted: any CSS Color 4 value such as #1a1a1a, rgb(0 0 0), hsl(0 0% 0%), oklch(0.5 0.1 200) or color(display-p3 1 0 0).',
+    }),
+  );
+}
 
-function acceptedHint(issue: ThemeDefinitionIssue): string {
-  if (issue.message.startsWith('Unrecognized key')) {
-    if (issue.path.includes('.overrides.')) {
-      return 'Accepted: an allow-listed color token such as --ring or --success-glass; glass tier, sheen, inner shadow and radius tokens are read-only.';
-    }
-    if (issue.path.includes('.seeds.')) {
-      return `Accepted: the ten seed names (${THEME_SEED_TOKEN_NAMES.join(', ')}).`;
-    }
-    if (issue.path.startsWith('geometry.')) {
-      return 'Accepted keys: radius, edgeWidth, texture.';
-    }
-    if (issue.path.includes('.material.')) {
-      return 'Accepted keys: surface, surfaceRaised, primarySoft, edge, glassMutedForeground, glass, elevation.';
-    }
-    if (
-      issue.path === 'light' ||
-      issue.path === 'dark' ||
-      issue.path.startsWith('light.') ||
-      issue.path.startsWith('dark.')
-    ) {
-      return 'Accepted keys: seeds, overrides, material.';
-    }
-    return 'Accepted keys: schemaVersion, id, name, basedOn, geometry, light, dark.';
+function unknownKeyHint(path: string): string {
+  if (path.includes('.overrides.')) {
+    return i18n._(
+      msg({
+        id: 'theme.json.hint.overrideKey',
+        message:
+          'Accepted: an allow-listed color token such as --ring or --success-glass; glass tier, sheen, inner shadow and radius tokens are read-only.',
+      }),
+    );
+  }
+  if (path.includes('.seeds.')) {
+    const names = THEME_SEED_TOKEN_NAMES.join(', ');
+    return i18n._(
+      msg({ id: 'theme.json.hint.seedKey', message: `Accepted: the ten seed names (${names}).` }),
+    );
+  }
+  if (path.startsWith('geometry.')) {
+    return i18n._(
+      msg({
+        id: 'theme.json.hint.geometryKey',
+        message: 'Accepted keys: radius, edgeWidth, texture.',
+      }),
+    );
+  }
+  if (path.includes('.material.')) {
+    return i18n._(
+      msg({
+        id: 'theme.json.hint.materialKey',
+        message:
+          'Accepted keys: surface, surfaceRaised, primarySoft, edge, glassMutedForeground, glass, elevation.',
+      }),
+    );
+  }
+  if (
+    path === 'light' ||
+    path === 'dark' ||
+    path.startsWith('light.') ||
+    path.startsWith('dark.')
+  ) {
+    return i18n._(
+      msg({
+        id: 'theme.json.hint.appearanceKey',
+        message: 'Accepted keys: seeds, overrides, material.',
+      }),
+    );
+  }
+  return i18n._(
+    msg({
+      id: 'theme.json.hint.rootKey',
+      message: 'Accepted keys: schemaVersion, id, name, basedOn, geometry, light, dark.',
+    }),
+  );
+}
+
+/** What the field accepts, chosen by the issue's code and path, never by its text. */
+function acceptedHint(issue: ThemeValidationIssue): string {
+  if (issue.code === 'unknown-key') {
+    return unknownKeyHint(issue.path);
   }
   if (issue.path === 'schemaVersion') {
-    return 'Accepted: 1.';
+    return i18n._(msg({ id: 'theme.json.hint.schemaVersion', message: 'Accepted: 1.' }));
   }
   if (issue.path === 'id') {
-    return 'Accepted: a custom:<id> string; built-in theme ids are rejected.';
+    return i18n._(
+      msg({
+        id: 'theme.json.hint.id',
+        message: 'Accepted: a custom:<id> string; built-in theme ids are rejected.',
+      }),
+    );
   }
   if (
     issue.path.endsWith('.seeds') ||
@@ -491,24 +555,29 @@ function acceptedHint(issue: ThemeDefinitionIssue): string {
     issue.path === 'light' ||
     issue.path === 'dark'
   ) {
-    return 'Accepted: an object of color values.';
+    return i18n._(
+      msg({ id: 'theme.json.hint.colorObject', message: 'Accepted: an object of color values.' }),
+    );
   }
   if (
-    issue.message.includes('CSS Color 4') ||
+    issue.code === 'css-color' ||
     issue.path.includes('.seeds.') ||
     issue.path.includes('.overrides.')
   ) {
-    return COLOR_HINT;
+    return colorHint();
   }
   if (issue.path === 'name') {
-    return 'Accepted: a non-empty theme name.';
+    return i18n._(
+      msg({ id: 'theme.json.hint.name', message: 'Accepted: a non-empty theme name.' }),
+    );
   }
   return '';
 }
 
-function formatIssue(issue: ThemeDefinitionIssue): string {
+function formatIssue(issue: ThemeValidationIssue): string {
   const location = issue.path === '' ? '' : `${issue.path}: `;
-  const statement = /[.!?]$/.test(issue.message) ? issue.message : `${issue.message}.`;
+  const message = themeIssueStatement(issue);
+  const statement = /[.!?]$/.test(message) ? message : `${message}.`;
   const hint = acceptedHint(issue);
   return `${location}${statement}${hint === '' ? '' : ` ${hint}`}`;
 }
@@ -542,13 +611,13 @@ export function validateThemeJsonText(text: string): ThemeJsonValidation {
           line,
           column,
           path: '',
-          message: `JSON syntax error at line ${line}, column ${column}: unexpected or missing token. Accepted: a JSON object with schemaVersion 1, a custom:<id> id, a name, and light/dark appearances.`,
+          message: syntaxMessage(line, column),
         },
       ],
     };
   }
   const schema = validateThemeDefinition(parsed);
-  const issues = new Map<string, ThemeDefinitionIssue>();
+  const issues = new Map<string, ThemeValidationIssue>();
   for (const issue of [
     ...collectUnknownKeyIssues(parsed),
     ...collectIdIssues(parsed),
@@ -564,7 +633,7 @@ export function validateThemeJsonText(text: string): ThemeJsonValidation {
   const spans = collectJsonSpans(text);
   const diagnostics = [...issues.values()].map((issue): ThemeJsonDiagnostic => {
     const span = nearestSpan(spans, issue.path);
-    const useKey = issue.message.startsWith('Unrecognized key');
+    const useKey = issue.code === 'unknown-key';
     const from = useKey ? span.key.from : span.value.from;
     const to = useKey ? span.key.to : span.value.to;
     const { line, column } = lineColumnAt(text, from);
@@ -586,7 +655,11 @@ export function themeExportErrorMessage(cause: unknown): string {
     const { code, message } = cause as { code?: unknown; message?: unknown };
     if (typeof code === 'string' && typeof message === 'string') return message;
   }
-  return classifyAppError(cause, { fallbackMessage: 'Cannot export an invalid theme' }).message;
+  const fallbackMessage = i18n._(
+    msg({ id: 'theme.export.failed', message: 'Cannot export an invalid theme' }),
+  );
+  // A classifier default (an offline or storage kind) reads from the catalog too.
+  return classifiedFailureText(classifyAppError(cause, { fallbackMessage }));
 }
 
 export function exportThemeJson(definition: ThemeDefinition): string {

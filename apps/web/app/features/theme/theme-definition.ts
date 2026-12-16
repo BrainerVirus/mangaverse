@@ -18,9 +18,42 @@ import { z } from 'zod';
 
 import { isCssColor, normalizeCssColor } from './color.js';
 
+/**
+ * Stable ids for the issues the editor words itself, so display copy and hints
+ * never branch on validator text. `schema` is any other structural issue; it
+ * keeps the validator's own message.
+ */
+export type ThemeIssueCode =
+  | 'unknown-key'
+  | 'css-color'
+  | 'shadow'
+  | 'radius'
+  | 'edge-width'
+  | 'built-in-id'
+  | 'custom-id'
+  | 'schema';
+
+/** A validation issue with its stable code; `message` stays the English source text. */
+export interface ThemeValidationIssue extends ThemeDefinitionIssue {
+  readonly code?: ThemeIssueCode | undefined;
+  /** The unknown key, or the rejected built-in id. */
+  readonly subject?: string | undefined;
+}
+
+const ISSUE_CODES: ReadonlySet<string> = new Set<ThemeIssueCode>([
+  'css-color',
+  'shadow',
+  'radius',
+  'edge-width',
+]);
+
+function refineIssue(code: ThemeIssueCode, message: string) {
+  return { message, params: { themeIssue: code } };
+}
+
 const cssColorSchema = z
   .string()
-  .refine((value) => isCssColor(value), 'Must be a CSS Color 4 value.');
+  .refine((value) => isCssColor(value), refineIssue('css-color', 'Must be a CSS Color 4 value.'));
 
 const seedSchema = z.object(
   Object.fromEntries(THEME_SEED_TOKEN_NAMES.map((name) => [name, cssColorSchema])) as Record<
@@ -34,7 +67,10 @@ const overrideKeySchema = z.enum(THEME_OVERRIDE_TOKENS);
 const alphaSchema = z.number().min(0).max(1);
 const shadowSchema = z
   .string()
-  .refine((value) => isThemeShadow(value), 'Must be a box-shadow of lengths and colors.');
+  .refine(
+    (value) => isThemeShadow(value),
+    refineIssue('shadow', 'Must be a box-shadow of lengths and colors.'),
+  );
 
 const materialSchema = z.object({
   surface: cssColorSchema,
@@ -51,7 +87,12 @@ const materialSchema = z.object({
   elevation: z.tuple([shadowSchema, shadowSchema, shadowSchema, shadowSchema]),
 });
 
-const radiusSchema = z.string().regex(THEME_RADIUS_PATTERN, 'Must be a px or rem length.');
+const radiusSchema = z
+  .string()
+  .refine(
+    (value) => THEME_RADIUS_PATTERN.test(value),
+    refineIssue('radius', 'Must be a px or rem length.'),
+  );
 
 const geometrySchema = z.object({
   radius: z.object(
@@ -60,7 +101,12 @@ const geometrySchema = z.object({
       typeof radiusSchema
     >,
   ),
-  edgeWidth: z.string().regex(THEME_EDGE_WIDTH_PATTERN, 'Must be 0.5px to 4px.'),
+  edgeWidth: z
+    .string()
+    .refine(
+      (value) => THEME_EDGE_WIDTH_PATTERN.test(value),
+      refineIssue('edge-width', 'Must be 0.5px to 4px.'),
+    ),
   texture: z.enum(THEME_TEXTURES),
 });
 
@@ -88,7 +134,7 @@ export type ThemeDefinitionValidation =
   | { readonly ok: true; readonly value: ThemeDefinition }
   | {
       readonly ok: false;
-      readonly issues: readonly ThemeDefinitionIssue[];
+      readonly issues: readonly ThemeValidationIssue[];
       readonly error: ReturnType<typeof createAppError>;
     };
 
@@ -102,14 +148,20 @@ export function validateThemeDefinition(input: unknown): ThemeDefinitionValidati
     return { ok: true, value: result.data as ThemeDefinition };
   }
 
-  const issues = result.error.issues.flatMap((issue) =>
-    issue.code === 'unrecognized_keys'
-      ? issue.keys.map((key) => ({
-          path: toIssuePath([...issue.path, key]),
-          message: `Unrecognized key: ${key}`,
-        }))
-      : [{ path: toIssuePath(issue.path), message: issue.message }],
-  );
+  const issues = result.error.issues.flatMap((issue): ThemeValidationIssue[] => {
+    if (issue.code === 'unrecognized_keys') {
+      return issue.keys.map((key) => ({
+        path: toIssuePath([...issue.path, key]),
+        message: `Unrecognized key: ${key}`,
+        code: 'unknown-key',
+        subject: key,
+      }));
+    }
+    const tagged: unknown = issue.code === 'custom' ? issue.params?.['themeIssue'] : undefined;
+    const code =
+      typeof tagged === 'string' && ISSUE_CODES.has(tagged) ? (tagged as ThemeIssueCode) : 'schema';
+    return [{ path: toIssuePath(issue.path), message: issue.message, code }];
+  });
   const first = issues[0];
   return {
     ok: false,
