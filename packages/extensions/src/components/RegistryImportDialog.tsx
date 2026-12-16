@@ -91,10 +91,7 @@ export interface RegistryImportDialogLabels {
   readonly registriesToSave: (names: readonly string[]) => string;
   readonly enabledAfterImport: string;
   readonly disabledAfterImport: string;
-  readonly updatesFromTo: (
-    from: string | undefined,
-    to: string | undefined,
-  ) => string;
+  readonly updatesFromTo: (from: string | undefined, to: string | undefined) => string;
   readonly cancel: string;
   readonly checking: string;
   readonly previewButton: string;
@@ -118,8 +115,7 @@ export const DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS: RegistryImportDialogLabels =
   load: 'Load',
   skippedTitle: 'Skipped or review',
   registryFallbackName: 'Registry',
-  providerEntryCount: (count) =>
-    count === 1 ? '1 provider entry' : `${count} provider entries`,
+  providerEntryCount: (count) => (count === 1 ? '1 provider entry' : `${count} provider entries`),
   signedEntry: (publisherId, keyId, revision, keyUnverified) =>
     `Signed · ${publisherId} · key ${keyId} · rev ${revision}${
       keyUnverified ? ' · key unverified' : ''
@@ -486,11 +482,7 @@ export function RegistryImportDialog({
               />
             ) : null}
             {preview?.kind === 'extension-list' ? (
-              <ExtensionListPreview
-                preview={preview}
-                preparation={preparation}
-                labels={copy}
-              />
+              <ExtensionListPreview preview={preview} preparation={preparation} labels={copy} />
             ) : null}
           </div>
         </DialogBody>

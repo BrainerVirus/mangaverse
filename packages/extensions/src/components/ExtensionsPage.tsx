@@ -73,9 +73,7 @@ export interface ExtensionsPageProps {
 
 export interface ExtensionsPageLabels {
   readonly trustBadge: ProviderTrustBadgeLabels;
-  readonly health: Readonly<
-    Record<ExtensionsPageData['providers'][number]['health'], string>
-  >;
+  readonly health: Readonly<Record<ExtensionsPageData['providers'][number]['health'], string>>;
   /** The full unreachable badge copy for a classified cause. */
   readonly unreachable: (cause: NetworkCause) => string;
   readonly enabled: string;
@@ -156,11 +154,9 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
   registriesDescription:
     'Registry documents saved on this device. Their entries are not installed; install a provider from its manifest URL to use it.',
   providerCountLoading: 'Installed providers',
-  providerCount: (count) =>
-    count === 1 ? '1 installed provider' : `${count} installed providers`,
+  providerCount: (count) => (count === 1 ? '1 installed provider' : `${count} installed providers`),
   addSource: 'Add source',
-  addSourceDescription:
-    'Choose how to add a trusted provider source or trust a publisher key.',
+  addSourceDescription: 'Choose how to add a trusted provider source or trust a publisher key.',
   fromUrl: 'From a URL',
   installRecipe: 'Install a recipe',
   importRegistry: 'Import a registry',
@@ -389,7 +385,11 @@ const NO_WARNINGS: readonly string[] = [];
 
 function ProviderGridSkeleton({ labels }: { labels: ExtensionsPageLabels }) {
   return (
-    <section aria-label={labels.installedProviders} aria-busy="true" className={MASTER_DETAIL_CLASSES}>
+    <section
+      aria-label={labels.installedProviders}
+      aria-busy="true"
+      className={MASTER_DETAIL_CLASSES}
+    >
       {[0, 1].map((index) => (
         <Card className="min-w-0" aria-hidden="true" key={index}>
           <CardHeader className="flex flex-col gap-3">

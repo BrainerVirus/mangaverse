@@ -4,6 +4,7 @@ import { cleanup, render } from '@testing-library/react';
 import { toExtensionInstallId, toProviderId, type ProviderManifest } from '@app/shared';
 import type { ProviderDetailData } from '../../types.js';
 import { ProviderDetailPage } from '../ProviderDetailPage.js';
+import type * as ProviderSettingsFormModule from '../ProviderSettingsForm.js';
 import {
   DEFAULT_PROVIDER_SETTINGS_FORM_LABELS,
   type ProviderSettingsFormLabels,
@@ -12,7 +13,7 @@ import {
 const captured = vi.hoisted(() => ({ labels: [] as unknown[] }));
 
 vi.mock('../ProviderSettingsForm.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../ProviderSettingsForm.js')>();
+  const actual = await importOriginal<typeof ProviderSettingsFormModule>();
   return {
     ...actual,
     ProviderSettingsForm: (props: { labels?: unknown }) => {

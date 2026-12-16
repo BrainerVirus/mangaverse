@@ -298,8 +298,7 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   healthCheckResults: 'Health check results',
   overall: 'Overall',
   updatesTitle: 'Updates',
-  updatesDescription:
-    'Checks the recorded manifest URL; nothing is installed until you confirm.',
+  updatesDescription: 'Checks the recorded manifest URL; nothing is installed until you confirm.',
   retryUpdateCheck: 'Retry update check',
   checkForUpdates: 'Check for updates',
   updateToVersion: (version) => `Update to v${version}`,
@@ -319,8 +318,7 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   filterErrors: 'Errors',
   activityEmpty: (level) => `No ${DEFAULT_ACTIVITY_LEVEL_NAME[level]} recorded for this provider.`,
   activityTitle: 'Recent activity',
-  activityDescription:
-    'Provider operations, failures and health checks stored on this device.',
+  activityDescription: 'Provider operations, failures and health checks stored on this device.',
   exportActivity: 'Export activity',
   clearing: 'Clearing…',
   clearActivity: 'Clear activity',
@@ -689,9 +687,7 @@ function ActivityEmptyMessage({
   labels: ProviderDetailPageLabels;
 }) {
   if (retained > 0) return null;
-  return (
-    <p className="text-sm text-muted-foreground">{labels.activityEmpty(level)}</p>
-  );
+  return <p className="text-sm text-muted-foreground">{labels.activityEmpty(level)}</p>;
 }
 
 function ActivitySection({
@@ -1180,10 +1176,7 @@ export function ProviderDetailPage({
         </ul>
       </SettingsSection>
 
-      <SettingsSection
-        title={copy.contentFlagsTitle}
-        description={copy.contentFlagsDescription}
-      >
+      <SettingsSection title={copy.contentFlagsTitle} description={copy.contentFlagsDescription}>
         <DividedList as="dl">
           <DividedRow as="div" data-testid="content-flag-tile">
             <dt>{copy.contentFlagNames.nsfw}</dt>

@@ -9,7 +9,11 @@ import type {
   PublisherKeyTrustInfo,
   RecipeInstallReview,
 } from '../../core/index.js';
-import type { InstalledProviderSummary, ProviderDetailData, ProviderTrustSummary } from '../../types.js';
+import type {
+  InstalledProviderSummary,
+  ProviderDetailData,
+  ProviderTrustSummary,
+} from '../../types.js';
 import { ContentFlagsGrid } from '../ContentFlagsGrid.js';
 import { KeyTrustPrompt } from '../KeyTrustPrompt.js';
 import { ProviderTrustBadge, ProviderTrustNotice } from '../ProviderTrustNotice.js';
@@ -92,9 +96,7 @@ describe('extensions package label seam', () => {
     expect(DEFAULT_PROVIDER_TRUST_NOTICE_LABELS.unsignedHeldBody(true)).toContain(
       ', or reinstall it from a signed source',
     );
-    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.defaultSortLabel('latest')).toBe(
-      'Latest updates',
-    );
+    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.defaultSortLabel('latest')).toBe('Latest updates');
     expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.defaultSortLabel('custom')).toBe('custom');
     expect(DEFAULT_EXTENSIONS_PAGE_LABELS.providerCount(1)).toBe('1 installed provider');
     expect(DEFAULT_EXTENSIONS_PAGE_LABELS.providerCount(3)).toBe('3 installed providers');
@@ -124,7 +126,13 @@ describe('extensions package label seam', () => {
     render(
       <ContentFlagsGrid
         flags={{ nsfw: true, suggestive: false, violence: true }}
-        labels={{ nsfw: 'ADULTOS', suggestive: 'Sugerente', violence: 'Violencia', yes: 'Sí', no: 'No' }}
+        labels={{
+          nsfw: 'ADULTOS',
+          suggestive: 'Sugerente',
+          violence: 'Violencia',
+          yes: 'Sí',
+          no: 'No',
+        }}
       />,
     );
     expect(screen.getByText('ADULTOS')).toBeInTheDocument();
@@ -168,7 +176,15 @@ describe('extensions package label seam', () => {
     };
     render(
       <>
-        <ProviderTrustBadge trust={held} labels={{ held: 'En espera', revoked: 'Revocada', builtIn: 'Integrada', unverified: 'Sin verificar' }} />
+        <ProviderTrustBadge
+          trust={held}
+          labels={{
+            held: 'En espera',
+            revoked: 'Revocada',
+            builtIn: 'Integrada',
+            unverified: 'Sin verificar',
+          }}
+        />
         <ProviderTrustNotice
           trust={held}
           providerName="Demo"
@@ -205,7 +221,12 @@ describe('extensions package label seam', () => {
           sectionDescription: 'Descripción',
           contentLanguages: 'Idiomas de contenido',
           allowMatureContent: 'Permitir contenido para adultos',
-          ratings: { safe: 'Seguro', suggestive: 'Sugerente', mature: 'Maduro', explicit: 'Explícito' },
+          ratings: {
+            safe: 'Seguro',
+            suggestive: 'Sugerente',
+            mature: 'Maduro',
+            explicit: 'Explícito',
+          },
           defaultSortLabel: (sort) => (sort === 'latest' ? 'Recientes' : 'Populares'),
           rateLimit: 'Límite de peticiones',
           rateLimitDescriptionWithDefault: (rpm) => `Vacío usa ${rpm} por defecto.`,
@@ -265,7 +286,12 @@ describe('extensions package label seam', () => {
           unreachable: (cause) => `Inalcanzable (${cause})`,
           toggleProvider: (name, enabled) => `${enabled ? 'Desactivar' : 'Activar'} ${name}`,
           providerCount: (count) => `${count} proveedores instalados`,
-          trustBadge: { revoked: 'Revocada', held: 'En espera', builtIn: 'Integrada', unverified: 'Sin verificar' },
+          trustBadge: {
+            revoked: 'Revocada',
+            held: 'En espera',
+            builtIn: 'Integrada',
+            unverified: 'Sin verificar',
+          },
           addSource: 'Añadir fuente',
           capabilityCount: (count) => `${count} declaradas`,
           sourceUrl: 'URL de origen',
@@ -375,7 +401,12 @@ describe('extensions package label seam', () => {
         onSaveSettings={() => {}}
         onRemove={() => {}}
         labels={{
-          providerHealth: { ok: 'Correcto', degraded: 'Degradado', broken: 'Roto', unknown: 'Desconocido' },
+          providerHealth: {
+            ok: 'Correcto',
+            degraded: 'Degradado',
+            broken: 'Roto',
+            unknown: 'Desconocido',
+          },
           reportStatus: (status) => `Informe:${status}`,
           checkStatus: (status) => `Comprobación:${status}`,
           logLevel: (level) => `Nivel:${level}`,
@@ -663,7 +694,9 @@ describe('extensions package label seam', () => {
       screen.getByRole('dialog', { name: 'Revisar actualización de receta' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Reinstalar Demo Recipe')).toBeInTheDocument();
-    expect(screen.getByTestId('recipe-signature')).toHaveTextContent('Receta verified key-1 2 official');
+    expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
+      'Receta verified key-1 2 official',
+    );
     expect(screen.getByText('nsfw: sí → no')).toBeInTheDocument();
     expect(screen.getByText(/antes v1\.0\.0/)).toBeInTheDocument();
     cleanup();
@@ -674,7 +707,11 @@ describe('extensions package label seam', () => {
       entries: [{ name: 'A', manifestUrl: 'https://a.example/manifest.json' }],
       providers: [],
       warnings: [
-        { code: 'extensions.core.registry.bad_entry', message: 'Entry 1 is invalid.', severity: 'warning' },
+        {
+          code: 'extensions.core.registry.bad_entry',
+          message: 'Entry 1 is invalid.',
+          severity: 'warning',
+        },
       ],
     };
     render(

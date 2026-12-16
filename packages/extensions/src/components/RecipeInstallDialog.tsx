@@ -86,11 +86,7 @@ export interface RecipeInstallDialogLabels {
   readonly languagesAdded: string;
   readonly languagesRemoved: string;
   readonly contentFlagsChanged: string;
-  readonly contentFlagChange: (
-    flag: RecipeContentFlag,
-    from: boolean,
-    to: boolean,
-  ) => string;
+  readonly contentFlagChange: (flag: RecipeContentFlag, from: boolean, to: boolean) => string;
   readonly noVisibleChanges: string;
 }
 
@@ -154,8 +150,7 @@ export const DEFAULT_RECIPE_INSTALL_DIALOG_LABELS: RecipeInstallDialogLabels = {
   languagesAdded: 'Languages added',
   languagesRemoved: 'Languages removed',
   contentFlagsChanged: 'Content flags changed',
-  contentFlagChange: (flag, from, to) =>
-    `${flag}: ${from ? 'yes' : 'no'} → ${to ? 'yes' : 'no'}`,
+  contentFlagChange: (flag, from, to) => `${flag}: ${from ? 'yes' : 'no'} → ${to ? 'yes' : 'no'}`,
   noVisibleChanges: 'No user-visible changes. Confirming still replaces the stored document.',
 };
 
@@ -338,9 +333,7 @@ function DiffPanel({
           <Field label={labels.capabilitiesAdded}>{diff.capabilitiesAdded.join(', ')}</Field>
         ) : null}
         {diff.capabilitiesRemoved.length > 0 ? (
-          <Field label={labels.capabilitiesRemoved}>
-            {diff.capabilitiesRemoved.join(', ')}
-          </Field>
+          <Field label={labels.capabilitiesRemoved}>{diff.capabilitiesRemoved.join(', ')}</Field>
         ) : null}
         {diff.languagesAdded.length > 0 ? (
           <Field label={labels.languagesAdded}>{diff.languagesAdded.join(', ')}</Field>
@@ -356,7 +349,9 @@ function DiffPanel({
           </Field>
         ) : null}
       </dl>
-      {!diff.changed ? <p className="text-sm text-muted-foreground">{labels.noVisibleChanges}</p> : null}
+      {!diff.changed ? (
+        <p className="text-sm text-muted-foreground">{labels.noVisibleChanges}</p>
+      ) : null}
     </div>
   );
 }
