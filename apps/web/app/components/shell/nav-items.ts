@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import {
   Archive,
   ArrowRightLeft,
@@ -14,7 +16,7 @@ import {
 } from 'lucide-react';
 
 export interface NavItem {
-  readonly label: string;
+  readonly label: MessageDescriptor;
   readonly to: string;
   readonly icon: LucideIcon;
   /** Extra path prefixes that keep this item current, for pages reached through its hub. */
@@ -22,16 +24,32 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  readonly label: string;
+  readonly label: MessageDescriptor;
   readonly items: readonly NavItem[];
 }
 
-const discover = { label: 'Discover', to: '/discover', icon: Compass } as const;
-const library = { label: 'Library', to: '/library', icon: BookOpen } as const;
-const search = { label: 'Search', to: '/search', icon: Search } as const;
-const extensions = { label: 'Extensions', to: '/extensions', icon: Puzzle } as const;
+const discover = {
+  label: msg({ id: 'discover.title', message: 'Discover' }),
+  to: '/discover',
+  icon: Compass,
+} as const;
+const library = {
+  label: msg({ id: 'library.title', message: 'Library' }),
+  to: '/library',
+  icon: BookOpen,
+} as const;
+const search = {
+  label: msg({ id: 'nav.search', message: 'Search' }),
+  to: '/search',
+  icon: Search,
+} as const;
+const extensions = {
+  label: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
+  to: '/extensions',
+  icon: Puzzle,
+} as const;
 const settings = {
-  label: 'Settings',
+  label: msg({ id: 'settings.hub', message: 'Settings' }),
   to: '/settings',
   icon: Settings,
   activeFor: ['/backup', '/storage', '/theme', '/onboarding', '/advanced'],
@@ -42,8 +60,11 @@ const settings = {
  * links to each of them, and the mobile "More" sheet below keeps them one tap away.
  */
 export const sidebarNavGroups: readonly NavGroup[] = [
-  { label: 'Browse', items: [discover, library, search] },
-  { label: 'Manage', items: [extensions, settings] },
+  { label: msg({ id: 'nav.group.browse', message: 'Browse' }), items: [discover, library, search] },
+  {
+    label: msg({ id: 'nav.group.manage', message: 'Manage' }),
+    items: [extensions, settings],
+  },
 ];
 
 /** Mobile bottom bar tabs. */
@@ -52,12 +73,32 @@ export const mobileTabs: readonly NavItem[] = [discover, library, search, settin
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
   extensions,
-  { label: 'Onboarding', to: '/onboarding', icon: Play },
-  { label: 'Backup', to: '/backup', icon: Archive },
-  { label: 'Advanced', to: '/advanced', icon: SlidersHorizontal },
-  { label: 'Theme editor', to: '/advanced/theme', icon: Palette },
-  { label: 'Diagnostics', to: '/advanced/diagnostics', icon: Zap },
-  { label: 'Migration', to: '/advanced/migration', icon: ArrowRightLeft },
+  {
+    label: msg({ id: 'settings.nav.onboarding', message: 'Onboarding' }),
+    to: '/onboarding',
+    icon: Play,
+  },
+  { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: Archive },
+  {
+    label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
+    to: '/advanced',
+    icon: SlidersHorizontal,
+  },
+  {
+    label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
+    to: '/advanced/theme',
+    icon: Palette,
+  },
+  {
+    label: msg({ id: 'settings.nav.diagnostics', message: 'Diagnostics' }),
+    to: '/advanced/diagnostics',
+    icon: Zap,
+  },
+  {
+    label: msg({ id: 'settings.nav.migration', message: 'Migration' }),
+    to: '/advanced/migration',
+    icon: ArrowRightLeft,
+  },
 ];
 
 function matchesPrefix(currentPath: string, prefix: string): boolean {

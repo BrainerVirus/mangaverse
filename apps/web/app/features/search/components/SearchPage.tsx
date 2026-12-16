@@ -1,3 +1,7 @@
+import type { I18n, MessageDescriptor } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Input,
   LoadingState,
@@ -121,10 +125,10 @@ export interface SearchPageProps {
   onRetry?: () => void;
 }
 
-const SORT_OPTIONS: readonly { value: SearchSort; label: string }[] = [
-  { value: 'relevance', label: 'Relevance' },
-  { value: 'title', label: 'Title' },
-  { value: 'latest', label: 'Latest' },
+const SORT_OPTIONS: readonly { value: SearchSort; label: MessageDescriptor }[] = [
+  { value: 'relevance', label: msg({ id: 'search.sort.relevance', message: 'Relevance' }) },
+  { value: 'title', label: msg({ id: 'search.sort.title', message: 'Title' }) },
+  { value: 'latest', label: msg({ id: 'chapters.sort.latest', message: 'Latest' }) },
 ];
 
 function toSort(value: string): SearchSort {
@@ -157,11 +161,14 @@ const NO_STATUSES: readonly SearchProviderStatus[] = [];
 const NO_SAVED_SEARCHES: readonly SavedSearchEntry[] = [];
 const NO_LANGUAGE_SCOPES: readonly SearchLanguageScope[] = [];
 
-const RATING_OPTIONS: readonly { value: ContentRating; label: string }[] = [
-  { value: 'safe', label: 'Safe' },
-  { value: 'suggestive', label: 'Suggestive' },
-  { value: 'mature', label: 'Mature' },
-  { value: 'explicit', label: 'Explicit' },
+const RATING_OPTIONS: readonly { value: ContentRating; label: MessageDescriptor }[] = [
+  { value: 'safe', label: msg({ id: 'search.rating.safe', message: 'Safe' }) },
+  {
+    value: 'suggestive',
+    label: msg({ id: 'mangaCard.rating.suggestive', message: 'Suggestive' }),
+  },
+  { value: 'mature', label: msg({ id: 'mangaCard.rating.mature', message: 'Mature' }) },
+  { value: 'explicit', label: msg({ id: 'mangaCard.rating.explicit', message: 'Explicit' }) },
 ];
 
 function hasActiveFilters(filters: SearchFilters | undefined): boolean {
@@ -256,25 +263,37 @@ const LANGUAGE_CODES = [
   'mn',
 ] as const;
 
-const LANGUAGE_NAMES =
-  typeof Intl.DisplayNames === 'function'
-    ? new Intl.DisplayNames(['en'], { type: 'language' })
-    : undefined;
+/** Locale used for display names; the pseudo-locale keeps English language names. */
+function displayLocale(locale: string): string {
+  return locale === 'en-XA' ? 'en' : locale;
+}
 
-function buildLanguageOptions(): readonly ComboboxOption[] {
-  return LANGUAGE_CODES.map((code) => ({
+const LANGUAGE_OPTIONS_CACHE = new Map<string, readonly ComboboxOption[]>();
+
+function createLanguageNames(display: string): Intl.DisplayNames | undefined {
+  return typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames([display], { type: 'language' })
+    : undefined;
+}
+
+function languageOptionsFor(locale: string): readonly ComboboxOption[] {
+  const display = displayLocale(locale);
+  const cached = LANGUAGE_OPTIONS_CACHE.get(display);
+  if (cached !== undefined) return cached;
+  const names = createLanguageNames(display);
+  const options = LANGUAGE_CODES.map((code) => ({
     value: code,
     // Every code above is a well-formed BCP 47 tag, the only input DisplayNames refuses.
-    label: LANGUAGE_NAMES?.of(code) ?? code,
+    label: names?.of(code) ?? code,
     keywords: [code],
     meta: code,
   }));
+  LANGUAGE_OPTIONS_CACHE.set(display, options);
+  return options;
 }
 
-const LANGUAGE_OPTIONS: readonly ComboboxOption[] = buildLanguageOptions();
-
-function languageLabel(code: string): string {
-  return LANGUAGE_OPTIONS.find((option) => option.value === code)?.label ?? code;
+function languageLabel(code: string, options: readonly ComboboxOption[]): string {
+  return options.find((option) => option.value === code)?.label ?? code;
 }
 
 /** How many individual filters are on — the count the Filters button and summary chips show. */
@@ -299,6 +318,7 @@ function ProviderFilter({
   selectedProviderId: string | undefined;
   onSelect: (providerId: string | undefined) => void;
 }) {
+  const { t } = useLingui();
   // One tab stop for the whole row. The group toggles, the page keeps a single choice:
   // pressing another provider replaces the pressed one, pressing it again (or All) clears.
   const selected =
@@ -307,12 +327,17 @@ function ProviderFilter({
       ? [selectedProviderId]
       : [];
   return (
-    <section aria-label="Providers" className="flex flex-col gap-1.5">
-      <span className="type-label text-muted-foreground">Providers</span>
+    <section
+      aria-label={t({ id: 'detail.providers.title', message: 'Providers' })}
+      className="flex flex-col gap-1.5"
+    >
+      <span className="type-label text-muted-foreground">
+        {t({ id: 'detail.providers.title', message: 'Providers' })}
+      </span>
       <ChipGroup
-        label="Providers"
+        label={t({ id: 'detail.providers.title', message: 'Providers' })}
         selection="multiple"
-        all={{ label: 'All providers' }}
+        all={{ label: t({ id: 'discover.allProviders', message: 'All providers' }) }}
         value={selected}
         onValueChange={(next) => {
           const picked = next.find((value) => value !== selectedProviderId);
@@ -340,27 +365,29 @@ interface LanguageFilterFieldProps {
  * nothing. Clearing happens through the active-filter chips or Reset, like every filter.
  */
 function LanguageFilterField({ value, onChange }: LanguageFilterFieldProps) {
+  const { t, i18n } = useLingui();
   const [rejected, setRejected] = useStateReducer<string | null, string | null>(
     (_previous, next) => next,
     null,
   );
   // A restored filter whose code the platform list somehow lacks still shows (as its code)
   // instead of vanishing from the field.
+  const baseOptions = languageOptionsFor(i18n.locale);
   const options = useMemo(() => {
-    if (value === undefined || LANGUAGE_OPTIONS.some((option) => option.value === value)) {
-      return LANGUAGE_OPTIONS;
+    if (value === undefined || baseOptions.some((option) => option.value === value)) {
+      return baseOptions;
     }
-    return [...LANGUAGE_OPTIONS, { value, label: value, keywords: [value], meta: value }];
-  }, [value]);
+    return [...baseOptions, { value, label: value, keywords: [value], meta: value }];
+  }, [baseOptions, value]);
 
   // Clearing the error on every query change would also clear it for the engine's
   // restore-to-selected-label event after a refusal (when a language was already
   // chosen), so that one event is ignored: only real typing (or a pick) clears it.
-  const selectedLabel = value !== undefined ? languageLabel(value) : '';
+  const selectedLabel = value !== undefined ? languageLabel(value, options) : '';
 
   return (
     <Field invalid={rejected !== null}>
-      <FieldLabel>Language</FieldLabel>
+      <FieldLabel>{t({ id: 'setup.language', message: 'Language' })}</FieldLabel>
       <Combobox
         items={options}
         value={value ?? null}
@@ -371,11 +398,21 @@ function LanguageFilterField({ value, onChange }: LanguageFilterFieldProps) {
         }}
         onUnknownValue={(text) => setRejected(text)}
       >
-        <ComboboxInput aria-label="Language filter" placeholder="Any language" />
-        <ComboboxContent emptyMessage="No language matches" />
+        <ComboboxInput
+          aria-label={t({ id: 'search.language.aria', message: 'Language filter' })}
+          placeholder={t({ id: 'search.language.placeholder', message: 'Any language' })}
+        />
+        <ComboboxContent
+          emptyMessage={t({ id: 'search.language.noMatches', message: 'No language matches' })}
+        />
       </Combobox>
       <FieldError>
-        {rejected === null ? '' : `“${rejected}” isn't a language we know. Pick one from the list.`}
+        {rejected === null
+          ? ''
+          : t({
+              id: 'search.language.unknown',
+              message: `“${rejected}” isn't a language we know. Pick one from the list.`,
+            })}
       </FieldError>
     </Field>
   );
@@ -489,10 +526,14 @@ function FilterFields({
   hasQuery,
   onChange,
 }: FilterFieldsProps) {
+  const { t, i18n } = useLingui();
   const patch = (next: Partial<SearchFilters>) => onChange({ ...filters, ...next });
 
   return (
-    <section aria-label="Search filters" className="flex flex-col gap-4">
+    <section
+      aria-label={t({ id: 'search.filters.aria', message: 'Search filters' })}
+      className="flex flex-col gap-4"
+    >
       {providers.length > 0 ? (
         <ProviderFilter
           providers={providers}
@@ -504,18 +545,21 @@ function FilterFields({
       {hasQuery ? (
         <>
           <div className="grid gap-1.5">
-            <Label htmlFor="search-sort">Sort</Label>
+            <Label htmlFor="search-sort">{t({ id: 'library.sort', message: 'Sort' })}</Label>
             <Select
               value={filters.sort ?? 'relevance'}
               onValueChange={(value) => patch({ sort: toSort(value) })}
             >
-              <SelectTrigger id="search-sort" aria-label="Sort results">
+              <SelectTrigger
+                id="search-sort"
+                aria-label={t({ id: 'search.sort.aria', message: 'Sort results' })}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {SORT_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+                    {i18n._(option.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -529,39 +573,46 @@ function FilterFields({
 
           <TagFilterField
             id="search-included-tags"
-            label="Included tags"
-            ariaLabel="Included tags"
-            placeholder="action, comedy"
+            label={t({ id: 'search.includedTags', message: 'Included tags' })}
+            ariaLabel={t({ id: 'search.includedTags', message: 'Included tags' })}
+            placeholder={t({ id: 'search.includedTags.placeholder', message: 'action, comedy' })}
             tags={filters.includedTags ?? []}
             onChange={(includedTags) => patch({ includedTags })}
           />
 
           <TagFilterField
             id="search-excluded-tags"
-            label="Excluded tags"
-            ariaLabel="Excluded tags"
-            placeholder="drama"
+            label={t({ id: 'search.excludedTags', message: 'Excluded tags' })}
+            ariaLabel={t({ id: 'search.excludedTags', message: 'Excluded tags' })}
+            placeholder={t({ id: 'search.excludedTags.placeholder', message: 'drama' })}
             tags={filters.excludedTags ?? []}
             onChange={(excludedTags) => patch({ excludedTags })}
           />
 
           <div className="grid gap-1.5">
-            <Label htmlFor="search-rating">Content rating</Label>
+            <Label htmlFor="search-rating">
+              {t({ id: 'search.contentRating', message: 'Content rating' })}
+            </Label>
             <Select
               value={filters.contentRating ?? 'any'}
               onValueChange={(value) => patch({ contentRating: toContentRating(value) })}
             >
-              <SelectTrigger id="search-rating" aria-label="Content rating">
+              <SelectTrigger
+                id="search-rating"
+                aria-label={t({ id: 'search.contentRating', message: 'Content rating' })}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="any">Any</SelectItem>
+                <SelectItem value="any">
+                  {t({ id: 'search.rating.any', message: 'Any' })}
+                </SelectItem>
                 {RATING_OPTIONS.filter(
                   (option) =>
                     explicitContent || (option.value !== 'mature' && option.value !== 'explicit'),
                 ).map((option) => (
                   <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+                    {i18n._(option.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -586,9 +637,11 @@ function buildActiveFilterChips(
   filters: SearchFilters,
   providers: readonly SearchProviderOption[],
   setFilters: (next: SearchFilters) => void,
+  i18n: I18n,
 ): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = [];
   const patch = (next: Partial<SearchFilters>) => setFilters({ ...filters, ...next });
+  const options = languageOptionsFor(i18n.locale);
 
   if (filters.providerId !== undefined) {
     const label =
@@ -597,16 +650,20 @@ function buildActiveFilterChips(
     chips.push({
       key: 'provider',
       label,
-      ariaLabel: `Remove provider filter ${label}`,
+      ariaLabel: i18n._(
+        msg({ id: 'search.chip.removeProvider', message: `Remove provider filter ${label}` }),
+      ),
       onRemove: () => patch({ providerId: undefined }),
     });
   }
   if (filters.language !== undefined) {
-    const label = languageLabel(filters.language);
+    const label = languageLabel(filters.language, options);
     chips.push({
       key: 'language',
       label,
-      ariaLabel: `Remove language filter ${label}`,
+      ariaLabel: i18n._(
+        msg({ id: 'search.chip.removeLanguage', message: `Remove language filter ${label}` }),
+      ),
       onRemove: () => patch({ language: undefined }),
     });
   }
@@ -614,7 +671,9 @@ function buildActiveFilterChips(
     chips.push({
       key: `include-${tag}`,
       label: tag,
-      ariaLabel: `Remove included tag ${tag}`,
+      ariaLabel: i18n._(
+        msg({ id: 'search.chip.removeIncludedTag', message: `Remove included tag ${tag}` }),
+      ),
       glyph: 'include',
       onRemove: () =>
         patch({
@@ -626,7 +685,9 @@ function buildActiveFilterChips(
     chips.push({
       key: `exclude-${tag}`,
       label: tag,
-      ariaLabel: `Remove excluded tag ${tag}`,
+      ariaLabel: i18n._(
+        msg({ id: 'search.chip.removeExcludedTag', message: `Remove excluded tag ${tag}` }),
+      ),
       glyph: 'exclude',
       onRemove: () =>
         patch({
@@ -635,23 +696,26 @@ function buildActiveFilterChips(
     });
   }
   if (filters.contentRating !== undefined) {
-    const label =
-      RATING_OPTIONS.find((option) => option.value === filters.contentRating)?.label ??
-      filters.contentRating;
+    const ratingOption = RATING_OPTIONS.find((option) => option.value === filters.contentRating);
+    const label = ratingOption === undefined ? filters.contentRating : i18n._(ratingOption.label);
     chips.push({
       key: 'rating',
       label,
-      ariaLabel: `Remove content rating filter ${label}`,
+      ariaLabel: i18n._(
+        msg({ id: 'search.chip.removeRating', message: `Remove content rating filter ${label}` }),
+      ),
       onRemove: () => patch({ contentRating: undefined }),
     });
   }
   if (filters.sort !== undefined && filters.sort !== 'relevance') {
-    const label =
-      SORT_OPTIONS.find((option) => option.value === filters.sort)?.label ?? filters.sort;
+    const sortOption = SORT_OPTIONS.find((option) => option.value === filters.sort);
+    const label = sortOption === undefined ? filters.sort : i18n._(sortOption.label);
     chips.push({
       key: 'sort',
       label,
-      ariaLabel: `Remove sort filter ${label}`,
+      ariaLabel: i18n._(
+        msg({ id: 'search.chip.removeSort', message: `Remove sort filter ${label}` }),
+      ),
       onRemove: () => patch({ sort: undefined }),
     });
   }
@@ -666,10 +730,16 @@ function ActiveFilterSummary({
   readonly chips: readonly ActiveFilterChip[];
   readonly onClearAll: () => void;
 }) {
+  const { t } = useLingui();
   if (chips.length === 0) return null;
   return (
-    <section aria-label="Active filters" className="flex flex-wrap items-center gap-2">
-      <span className="type-label text-muted-foreground">Filters</span>
+    <section
+      aria-label={t({ id: 'search.activeFilters', message: 'Active filters' })}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className="type-label text-muted-foreground">
+        {t({ id: 'library.filters', message: 'Filters' })}
+      </span>
       {chips.map((chip) => (
         <Button
           key={chip.key}
@@ -689,7 +759,7 @@ function ActiveFilterSummary({
         </Button>
       ))}
       <Button type="button" variant="ghost" size="sm" onClick={onClearAll}>
-        Clear all
+        {t({ id: 'search.clearAll', message: 'Clear all' })}
       </Button>
     </section>
   );
@@ -710,24 +780,34 @@ function FiltersSheet({
   onChange,
   ...fields
 }: FiltersSheetProps) {
+  const { t } = useLingui();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom">
         <SheetHeader>
-          <SheetTitle>Filters</SheetTitle>
+          <SheetTitle>{t({ id: 'library.filters', message: 'Filters' })}</SheetTitle>
           <SheetDescription>
-            Narrow results across your library and your enabled providers.
+            {t({
+              id: 'search.filters.description',
+              message: 'Narrow results across your library and your enabled providers.',
+            })}
           </SheetDescription>
         </SheetHeader>
         <FilterFields filters={filters} onChange={onChange} {...fields} />
         <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2">
           {hasActiveFilters(filters) ? (
             <Button type="button" variant="ghost" onClick={() => onChange({})}>
-              Reset filters
+              {t({ id: 'search.resetFilters', message: 'Reset filters' })}
             </Button>
           ) : null}
           <Button type="button" className="ml-auto" onClick={() => onOpenChange(false)}>
-            {`Show ${resultCount} ${resultCount === 1 ? 'result' : 'results'}`}
+            {t({
+              id: 'search.showResults',
+              message: plural(resultCount, {
+                one: 'Show # result',
+                other: 'Show # results',
+              }),
+            })}
           </Button>
         </div>
       </SheetContent>
@@ -742,6 +822,7 @@ function SaveSearchDialog({
   canSave: boolean;
   onSave: ((name: string) => void | Promise<void>) | undefined;
 }) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
 
@@ -764,20 +845,27 @@ function SaveSearchDialog({
         disabled={!canSave}
         onClick={() => setOpen(true)}
       >
-        Save search
+        {t({ id: 'search.saveSearch', message: 'Save search' })}
       </Button>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Save this search</DialogTitle>
+          <DialogTitle>
+            {t({ id: 'search.saveDialog.title', message: 'Save this search' })}
+          </DialogTitle>
           <DialogDescription>
-            The query and filters are stored on this device and can be replayed later.
+            {t({
+              id: 'search.saveDialog.description',
+              message: 'The query and filters are stored on this device and can be replayed later.',
+            })}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-1.5">
-          <Label htmlFor="saved-search-name">Name</Label>
+          <Label htmlFor="saved-search-name">
+            {t({ id: 'theme.editor.name.title', message: 'Name' })}
+          </Label>
           <Input
             id="saved-search-name"
-            aria-label="Saved search name"
+            aria-label={t({ id: 'search.saveDialog.nameAria', message: 'Saved search name' })}
             value={name}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
@@ -787,10 +875,10 @@ function SaveSearchDialog({
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
+            {t({ id: 'sync.cancel', message: 'Cancel' })}
           </Button>
           <Button type="button" disabled={trimmed.length === 0} onClick={commit}>
-            Save
+            {t({ id: 'library.categories.save', message: 'Save' })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -807,13 +895,19 @@ function SavedSearches({
   onApply: ((entry: SavedSearchEntry) => void) | undefined;
   onDelete: ((id: string) => void) | undefined;
 }) {
+  const { t } = useLingui();
   // Save search rides the query row; this list only appears when there is something to replay.
   if (savedSearches.length === 0) return null;
 
   return (
-    <section aria-label="Saved searches" className="flex flex-col gap-2">
+    <section
+      aria-label={t({ id: 'storage.search.saved', message: 'Saved searches' })}
+      className="flex flex-col gap-2"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="type-label text-muted-foreground">Saved searches</h2>
+        <h2 className="type-label text-muted-foreground">
+          {t({ id: 'storage.search.saved', message: 'Saved searches' })}
+        </h2>
         <Badge variant="outline">{savedSearches.length}</Badge>
       </div>
       <ul className="flex flex-wrap gap-2">
@@ -834,10 +928,13 @@ function SavedSearches({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label={`Delete saved search ${entry.name}`}
+                aria-label={t({
+                  id: 'search.deleteSavedSearch',
+                  message: `Delete saved search ${entry.name}`,
+                })}
                 onClick={() => onDelete(entry.id)}
               >
-                Delete
+                {t({ id: 'search.delete', message: 'Delete' })}
               </Button>
             ) : null}
           </li>
@@ -987,6 +1084,7 @@ function SettledSearch({
   data,
   contentNoMatch,
 }: SettledSearchProps) {
+  const { t, i18n } = useLingui();
   const setFilters = (next: SearchFilters) => onViewStateChange({ ...viewState, filters: next });
   const sourceLabels = useMemo(() => {
     const labels: Record<string, string> = {};
@@ -995,17 +1093,20 @@ function SettledSearch({
   }, [providers]);
 
   const hasResults = (data?.results.length ?? 0) > 0;
-  const filterChips = buildActiveFilterChips(filters, providers, setFilters);
+  const filterChips = buildActiveFilterChips(filters, providers, setFilters, i18n);
   // A provider-scoped empty search offers the wider net first ("Search all sources");
   // any other filtered empty search offers the reset.
   const emptyAction =
     filters.providerId !== undefined
       ? {
-          label: 'Search all sources',
+          label: t({ id: 'search.searchAllSources', message: 'Search all sources' }),
           onClick: () => setFilters({ ...filters, providerId: undefined }),
         }
       : hasActiveFilters(filters)
-        ? { label: 'Reset filters', onClick: () => setFilters({}) }
+        ? {
+            label: t({ id: 'search.resetFilters', message: 'Reset filters' }),
+            onClick: () => setFilters({}),
+          }
         : undefined;
   const showFilterColumn = wideFilters && (providers.length > 0 || hasQuery);
 
@@ -1073,23 +1174,30 @@ function statusesFor(
   providerStatuses: readonly SearchProviderStatus[] | undefined,
   isPending: boolean,
   isError: boolean,
+  i18n: I18n,
 ): readonly SearchProviderStatus[] {
   if (providerStatuses !== undefined) return providerStatuses;
+  const label = i18n._(msg({ id: 'library.provider', message: 'Provider' }));
   if (isError) {
     return [
       {
         providerId: 'provider',
-        label: 'Provider',
+        label,
         pending: false,
         failure: {
           kind: 'provider-unavailable',
-          message: "The source isn't responding. Try again in a moment.",
+          message: i18n._(
+            msg({
+              id: 'error.kind.providerUnavailable',
+              message: "The source isn't responding. Try again in a moment.",
+            }),
+          ),
           details: 'Cause: unknown · Code: provider-unavailable',
         },
       },
     ];
   }
-  return isPending ? [{ providerId: 'provider', label: 'Provider', pending: true }] : [];
+  return isPending ? [{ providerId: 'provider', label, pending: true }] : [];
 }
 
 interface SearchStatusInput {
@@ -1100,6 +1208,7 @@ interface SearchStatusInput {
   readonly hasQuery: boolean;
   readonly isError: boolean;
   readonly isLoading: boolean;
+  readonly i18n: I18n;
 }
 
 /**
@@ -1117,6 +1226,7 @@ function deriveSearchStatuses({
   hasQuery,
   isError,
   isLoading,
+  i18n,
 }: SearchStatusInput): {
   readonly pendingStatuses: readonly SearchProviderStatus[];
   readonly failedStatuses: readonly SearchProviderStatus[];
@@ -1124,7 +1234,7 @@ function deriveSearchStatuses({
   readonly statusCount: number;
   readonly showCount: boolean;
 } {
-  const knownStatuses = statusesFor(providerStatuses, isProviderPending, isProviderError);
+  const knownStatuses = statusesFor(providerStatuses, isProviderPending, isProviderError, i18n);
   const statuses = sessionPending
     ? knownStatuses.map((status) =>
         !status.pending && status.failure !== undefined
@@ -1160,12 +1270,22 @@ function SearchHeading({
   readonly showCount: boolean;
   readonly resultCount: number;
 }) {
+  const { t } = useLingui();
   return (
     <PageHeader
-      title="Search"
-      description="Search your library and your enabled providers."
+      title={t({ id: 'search.title', message: 'Search' })}
+      description={t({
+        id: 'search.description',
+        message: 'Search your library and your enabled providers.',
+      })}
       {...(showCount
-        ? { count: resultCount, countLabel: resultCount === 1 ? 'result' : 'results' }
+        ? {
+            count: resultCount,
+            countLabel: t({
+              id: 'search.resultCount',
+              message: plural(resultCount, { one: 'result', other: 'results' }),
+            }),
+          }
         : {})}
     />
   );
@@ -1197,6 +1317,7 @@ function SearchQueryRow({
   activeFilterCount,
   onFocusFirstResult,
 }: SearchQueryRowProps) {
+  const { t } = useLingui();
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
@@ -1223,8 +1344,8 @@ function SearchQueryRow({
               shape="pill"
               type="search"
               ref={focusOnMount}
-              placeholder="Search manga…"
-              aria-label="Search manga"
+              placeholder={t({ id: 'search.input.placeholder', message: 'Search manga…' })}
+              aria-label={t({ id: 'search.input.aria', message: 'Search manga' })}
               data-testid="search-input"
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
@@ -1235,11 +1356,18 @@ function SearchQueryRow({
           {onOpenFilters !== undefined ? (
             <Button type="button" variant="outline" onClick={onOpenFilters}>
               <SlidersHorizontal aria-hidden="true" className="size-4" />
-              Filters
+              {t({ id: 'library.filters', message: 'Filters' })}
               {activeFilterCount > 0 ? (
                 <>
                   {' '}
-                  <Badge as="span" size="meta" aria-label={`${activeFilterCount} active`}>
+                  <Badge
+                    as="span"
+                    size="meta"
+                    aria-label={t({
+                      id: 'library.activeFilters',
+                      message: `${activeFilterCount} active`,
+                    })}
+                  >
                     {activeFilterCount}
                   </Badge>
                 </>
@@ -1268,14 +1396,18 @@ function SearchSettledRegion({
   revealRef,
   ...settled
 }: SearchSettledRegionProps) {
+  const { t } = useLingui();
   return (
     <>
       {isLoading && settled.hasQuery ? <LoadingState type="grid" columns="browse" /> : null}
 
       {isError ? (
         <ErrorState
-          title="Could not load search"
-          message="Local data failed to load. Try again in a moment."
+          title={t({ id: 'search.loadFailed.title', message: 'Could not load search' })}
+          message={t({
+            id: 'library.localLoadError',
+            message: 'Local data failed to load. Try again in a moment.',
+          })}
           {...(onRetry !== undefined ? { onRetry } : {})}
         />
       ) : null}
@@ -1308,7 +1440,15 @@ function searchNoMatchState(input: {
   });
 }
 
-export function SearchPage({
+export function SearchPage(props: SearchPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSearchPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSearchPage({
   data,
   isLoading,
   isError,
@@ -1338,6 +1478,7 @@ export function SearchPage({
   renderCheckConnection,
   dnsSuggestion,
 }: SearchPageProps) {
+  const { t, i18n } = useLingui();
   const filters = viewState.filters ?? {};
   const hasQuery = viewState.query.trim().length > 0;
   const sessionGated = sessionPrompt !== undefined && onSignIn !== undefined;
@@ -1356,6 +1497,7 @@ export function SearchPage({
     hasQuery,
     isError,
     isLoading,
+    i18n,
   });
   // With a prompt no provider can answer, so a count would only contradict the
   // sign-in ask.
@@ -1387,12 +1529,19 @@ export function SearchPage({
   // One tally line for multi-source searches: who answered, who failed. A single source
   // needs no tally, and a gated session must not flash one before its prompt.
   const visibleFailed = showProviderErrors ? failedStatuses : NO_STATUSES;
+  const failedNames = visibleFailed.map((status) => status.label).join(', ');
   const providerSummary =
     !hasQuery || sessionGated || statusCount <= 1
       ? undefined
-      : `${answeredCount} of ${statusCount} sources answered` +
+      : i18n._(
+          msg({
+            id: 'search.providerSummary',
+            message: `${answeredCount} of ${statusCount} sources answered`,
+          }),
+        ) +
         (visibleFailed.length > 0
-          ? ` · ${visibleFailed.map((status) => status.label).join(', ')} failed`
+          ? ' · ' +
+            i18n._(msg({ id: 'search.providerSummaryFailed', message: `${failedNames} failed` }))
           : '');
 
   // ↓ / Enter in the query field lands on the grid's active card (its one tab stop), or
@@ -1413,7 +1562,11 @@ export function SearchPage({
 
   return (
     <PageContainer>
-      <section ref={pageRef} aria-label="Search" className="flex flex-col gap-4">
+      <section
+        ref={pageRef}
+        aria-label={t({ id: 'search.title', message: 'Search' })}
+        className="flex flex-col gap-4"
+      >
         <SearchHeading showCount={showCount} resultCount={data?.results.length ?? 0} />
 
         <SearchQueryRow
@@ -1478,19 +1631,18 @@ export function SearchPage({
   );
 }
 
-const PROVIDER_ERROR_TITLE = 'Provider search unavailable';
-
 function ProviderPending({ providerSummary }: { readonly providerSummary?: string | undefined }) {
+  const { t } = useLingui();
   return (
     <output className="text-sm text-muted-foreground">
-      <span>Searching providers…</span>
+      <span>{t({ id: 'search.searchingProviders', message: 'Searching providers…' })}</span>
       {providerSummary !== undefined ? <span>{` ${providerSummary}`}</span> : null}
     </output>
   );
 }
 
-function failureMessageOf(status: SearchProviderStatus): string {
-  return status.failure?.message ?? 'Provider search failed.';
+function failureMessageOf(status: SearchProviderStatus, fallback: string): string {
+  return status.failure?.message ?? fallback;
 }
 
 /** The redacted detail lines, de-duplicated, for one Copy details action. */
@@ -1514,34 +1666,48 @@ function ProviderErrorNotice({
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
-  const { status, copy } = useCopyDetails(onCopyDetails);
+  const { t } = useLingui();
+  const { status: copyStatus, copy } = useCopyDetails(onCopyDetails);
   const first = failedStatuses[0];
+  const fallbackMessage = t({
+    id: 'search.providerFailedFallback',
+    message: 'Provider search failed.',
+  });
+  const providerErrorTitle = t({
+    id: 'search.providerUnavailable',
+    message: 'Provider search unavailable',
+  });
 
   return (
     <output className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
       <span className="min-w-0 break-words">
         {providerSummary !== undefined ? <span>{`${providerSummary}. `}</span> : null}
-        {PROVIDER_ERROR_TITLE}.{' '}
-        {first === undefined ? 'Provider search failed.' : failureMessageOf(first)}
+        {providerErrorTitle}.{' '}
+        {first === undefined ? fallbackMessage : failureMessageOf(first, fallbackMessage)}
       </span>
-      {failedStatuses.map((status) => (
-        <div key={status.providerId} className="flex items-center gap-2">
-          {failedStatuses.length > 1 ? <span>{status.label}</span> : null}
-          {onRetryProvider !== undefined ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onRetryProvider(status.providerId)}
-            >
-              {failedStatuses.length > 1 ? `Retry ${status.label}` : 'Retry'}
-            </Button>
-          ) : null}
-          {renderCheckConnection !== undefined
-            ? renderCheckConnection(status.providerId, status.label)
-            : null}
-        </div>
-      ))}
+      {failedStatuses.map((failedStatus) => {
+        const label = failedStatus.label;
+        return (
+          <div key={failedStatus.providerId} className="flex items-center gap-2">
+            {failedStatuses.length > 1 ? <span>{label}</span> : null}
+            {onRetryProvider !== undefined ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onRetryProvider(failedStatus.providerId)}
+              >
+                {failedStatuses.length > 1
+                  ? t({ id: 'search.retryProvider', message: `Retry ${label}` })
+                  : t({ id: 'state.error.retry', message: 'Retry' })}
+              </Button>
+            ) : null}
+            {renderCheckConnection !== undefined
+              ? renderCheckConnection(failedStatus.providerId, label)
+              : null}
+          </div>
+        );
+      })}
       {onCopyDetails !== undefined ? (
         <Button
           type="button"
@@ -1549,19 +1715,27 @@ function ProviderErrorNotice({
           size="sm"
           onClick={() => copy(copyDetailsOf(failedStatuses))}
         >
-          Copy details
+          {t({ id: 'discover.copyDetails', message: 'Copy details' })}
         </Button>
       ) : null}
-      {status === 'copied' ? <span>Copied</span> : null}
-      {status === 'failed' ? <span>Couldn’t copy</span> : null}
+      {copyStatus === 'copied' ? (
+        <span>{t({ id: 'discover.copied', message: 'Copied' })}</span>
+      ) : null}
+      {copyStatus === 'failed' ? (
+        <span>{t({ id: 'discover.copyFailed', message: 'Couldn’t copy' })}</span>
+      ) : null}
     </output>
   );
 }
 
 /** The copy-outcome line of the provider-unavailable card. */
 function CopyOutcome({ status }: { readonly status: 'idle' | 'copied' | 'failed' }) {
-  if (status === 'copied') return <output>Copied</output>;
-  if (status === 'failed') return <output>Couldn’t copy</output>;
+  const { t } = useLingui();
+  if (status === 'copied')
+    return <output>{t({ id: 'discover.copied', message: 'Copied' })}</output>;
+  if (status === 'failed') {
+    return <output>{t({ id: 'discover.copyFailed', message: 'Couldn’t copy' })}</output>;
+  }
   return null;
 }
 
@@ -1585,6 +1759,7 @@ function SoleFailureActions({
     | ((providerId: string, providerName: string) => ReactNode)
     | undefined;
 }) {
+  const { t } = useLingui();
   return (
     <div className="flex flex-wrap items-center gap-2">
       {onRetryProvider !== undefined && soleFailure !== undefined ? (
@@ -1594,12 +1769,12 @@ function SoleFailureActions({
           size="sm"
           onClick={() => onRetryProvider(soleFailure.providerId)}
         >
-          Retry
+          {t({ id: 'state.error.retry', message: 'Retry' })}
         </Button>
       ) : null}
       {onCopyDetails !== undefined && details.length > 0 ? (
         <Button type="button" variant="outline" size="sm" onClick={() => onCopy(details)}>
-          Copy details
+          {t({ id: 'discover.copyDetails', message: 'Copy details' })}
         </Button>
       ) : null}
       {/* One failed provider keeps its check beside Retry, the way a Discover row does. */}
@@ -1625,21 +1800,25 @@ function MultiFailureActions({
     | ((providerId: string, providerName: string) => ReactNode)
     | undefined;
 }) {
+  const { t } = useLingui();
   return (
     <>
       {failedStatuses.length > 1 && onRetryProvider !== undefined ? (
         <div className="mt-2 flex flex-wrap justify-start gap-2">
-          {failedStatuses.map((status_) => (
-            <Button
-              key={status_.providerId}
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onRetryProvider(status_.providerId)}
-            >
-              Retry {status_.label}
-            </Button>
-          ))}
+          {failedStatuses.map((status_) => {
+            const label = status_.label;
+            return (
+              <Button
+                key={status_.providerId}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onRetryProvider(status_.providerId)}
+              >
+                {t({ id: 'search.retryProvider', message: `Retry ${label}` })}
+              </Button>
+            );
+          })}
         </div>
       ) : null}
       {renderCheckConnection !== undefined && soleFailure === undefined ? (
@@ -1668,21 +1847,34 @@ function ProviderUnavailable({
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
+  const { t } = useLingui();
   const soleFailure = failedStatuses.length === 1 ? failedStatuses[0] : undefined;
   const { status, copy } = useCopyDetails(onCopyDetails);
   const details = copyDetailsOf(failedStatuses);
+  const fallbackMessage = t({
+    id: 'search.providerFailedFallback',
+    message: 'Provider search failed.',
+  });
 
   return (
     <div role="alert">
       <ListRow tone="warning" padding="row" className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-          <p className="type-label text-foreground">{PROVIDER_ERROR_TITLE}</p>
+          <p className="type-label text-foreground">
+            {t({ id: 'search.providerUnavailable', message: 'Provider search unavailable' })}
+          </p>
           <p className="type-meta break-words text-muted-foreground">
             {providerSummary !== undefined ? <span>{`${providerSummary}. `}</span> : null}
             {soleFailure !== undefined
-              ? failureMessageOf(soleFailure)
-              : `Local results found no match and ${failedStatuses.length} providers failed.`}
+              ? failureMessageOf(soleFailure, fallbackMessage)
+              : t({
+                  id: 'search.providerUnavailableSummary',
+                  message: plural(failedStatuses.length, {
+                    one: 'Local results found no match and # provider failed.',
+                    other: 'Local results found no match and # providers failed.',
+                  }),
+                })}
           </p>
         </div>
         <SoleFailureActions
@@ -1712,10 +1904,16 @@ function RecentSearches({
   recentSearches: SearchPageData['recentSearches'];
   onViewStateChange: (next: SearchViewState) => void;
 }) {
+  const { t } = useLingui();
   return (
-    <section aria-label="Recent searches" className="flex flex-col gap-3">
+    <section
+      aria-label={t({ id: 'search.recentSearches', message: 'Recent searches' })}
+      className="flex flex-col gap-3"
+    >
       <div className="flex items-center gap-2">
-        <h2 className="type-label text-muted-foreground">Recent searches</h2>
+        <h2 className="type-label text-muted-foreground">
+          {t({ id: 'search.recentSearches', message: 'Recent searches' })}
+        </h2>
         <Badge variant="outline">{Math.min(recentSearches.length, MAX_RECENT_SEARCHES)}</Badge>
       </div>
       <ul className="flex flex-wrap gap-2">
@@ -1856,6 +2054,7 @@ function SearchResults({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const { t } = useLingui();
   if (!hasQuery) {
     return recentSearches.length > 0 ? (
       <RecentSearches recentSearches={recentSearches} onViewStateChange={onViewStateChange} />
@@ -1863,7 +2062,12 @@ function SearchResults({
       <EmptyState
         type="search-prompt"
         {...(onBrowseProviders !== undefined
-          ? { action: { label: 'Browse providers', onClick: onBrowseProviders } }
+          ? {
+              action: {
+                label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
+                onClick: onBrowseProviders,
+              },
+            }
           : {})}
       />
     );

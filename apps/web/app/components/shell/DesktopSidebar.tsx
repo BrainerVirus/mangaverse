@@ -1,24 +1,28 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Sun, Moon, ChevronLeft } from 'lucide-react';
 import { Button, Tooltip, cn, buttonVariants } from '@app/design-system';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
 
 const EXPAND_DELAY = 200;
 
 function SidebarNavLink({
-  label,
-  to,
-  icon: Icon,
+  item,
   active,
   expanded,
-}: NavItem & {
+}: {
+  item: NavItem;
   active: boolean;
   expanded: boolean;
 }) {
+  const { i18n } = useLingui();
+  const { to, icon: Icon } = item;
+  const label = i18n._(item.label);
   const content = (
     <Link
       to={to}
@@ -44,6 +48,15 @@ function SidebarNavLink({
 }
 
 export function DesktopSidebar() {
+  return (
+    <LocaleScope>
+      <LocalizedDesktopSidebar />
+    </LocaleScope>
+  );
+}
+
+function LocalizedDesktopSidebar() {
+  const { t, i18n } = useLingui();
   const sidebarOpen = useLayoutStore((s) => s.sidebarOpen);
   const sidebarExpanded = useLayoutStore((s) => s.sidebarExpanded);
   const toggleSidebarExpand = useLayoutStore((s) => s.toggleSidebarExpand);
@@ -94,22 +107,25 @@ export function DesktopSidebar() {
         visuallyExpanded ? 'w-55' : 'w-13',
       )}
     >
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-4 px-2 py-3">
+      <nav
+        aria-label={t({ id: 'nav.main', message: 'Main' })}
+        className="flex flex-1 flex-col gap-4 px-2 py-3"
+      >
         {sidebarNavGroups.map((group) => (
-          <div key={group.label} className="flex flex-col gap-1">
+          <div key={group.label.id ?? group.label.message} className="flex flex-col gap-1">
             {visuallyExpanded ? (
               <p
                 aria-hidden="true"
                 className="px-2.5 pb-1 type-micro uppercase text-muted-foreground"
               >
-                {group.label}
+                {i18n._(group.label)}
               </p>
             ) : null}
-            <ul aria-label={group.label} className="flex flex-col gap-1">
+            <ul aria-label={i18n._(group.label)} className="flex flex-col gap-1">
               {group.items.map((item) => (
                 <li key={item.to}>
                   <SidebarNavLink
-                    {...item}
+                    item={item}
                     active={isNavActive(currentPath, item)}
                     expanded={visuallyExpanded}
                   />
@@ -127,15 +143,17 @@ export function DesktopSidebar() {
             variant="ghost"
             size="sm"
             onClick={toggleSidebarExpand}
-            aria-label="Collapse sidebar"
+            aria-label={t({ id: 'nav.collapseSidebar', message: 'Collapse sidebar' })}
             className={actionClass}
           >
             <ChevronLeft
               className={cn('transition-transform duration-200', !visuallyExpanded && 'rotate-180')}
             />
-            {visuallyExpanded ? <span className="truncate">Collapse</span> : null}
+            {visuallyExpanded ? (
+              <span className="truncate">{t({ id: 'nav.collapse', message: 'Collapse' })}</span>
+            ) : null}
           </Button>,
-          'Toggle Sidebar',
+          t({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' }),
         )}
 
         {withTooltip(
@@ -144,15 +162,17 @@ export function DesktopSidebar() {
             variant="ghost"
             size="sm"
             onClick={openCommandPalette}
-            aria-label="Open command palette"
+            aria-label={t({ id: 'nav.openCommandPalette', message: 'Open command palette' })}
             className={actionClass}
           >
             <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-control border border-sidebar-border bg-sidebar-accent px-1 font-mono type-micro text-sidebar-accent-foreground">
               ⌘K
             </kbd>
-            {visuallyExpanded ? <span className="truncate">Commands</span> : null}
+            {visuallyExpanded ? (
+              <span className="truncate">{t({ id: 'nav.commands', message: 'Commands' })}</span>
+            ) : null}
           </Button>,
-          'Command palette (⌘K)',
+          t({ id: 'nav.commandPaletteHint', message: 'Command palette (⌘K)' }),
         )}
 
         {withTooltip(
@@ -161,16 +181,20 @@ export function DesktopSidebar() {
             variant="ghost"
             size="sm"
             onClick={toggleTheme}
-            aria-label="Toggle theme"
+            aria-label={t({ id: 'nav.toggleTheme', message: 'Toggle theme' })}
             suppressHydrationWarning
             className={actionClass}
           >
             <span suppressHydrationWarning className="inline-flex shrink-0">
               {theme === 'light' ? <Moon /> : <Sun />}
             </span>
-            {visuallyExpanded ? <span className="truncate">Theme</span> : null}
+            {visuallyExpanded ? (
+              <span className="truncate">{t({ id: 'settings.nav.theme', message: 'Theme' })}</span>
+            ) : null}
           </Button>,
-          theme === 'light' ? 'Dark Mode' : 'Light Mode',
+          theme === 'light'
+            ? t({ id: 'nav.theme.darkTooltip', message: 'Dark Mode' })
+            : t({ id: 'nav.theme.lightTooltip', message: 'Light Mode' }),
         )}
       </div>
     </aside>

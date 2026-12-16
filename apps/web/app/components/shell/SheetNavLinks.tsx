@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { cn } from '@app/design-system';
 import { isNavActive, type NavItem } from './nav-items.js';
@@ -25,12 +26,14 @@ export function SheetNavLinks({
   currentPath: string;
   onNavigate: (item: NavItem) => void;
 }) {
+  const { i18n } = useLingui();
   return (
     // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
     // sheet title while the hover and active fills still reach past the text.
     <div className="-mx-3 flex flex-col gap-0.5">
       {items.map((item) => {
-        const { label, to, icon: Icon } = item;
+        const { to, icon: Icon } = item;
+        const label = i18n._(item.label);
         const isActive = isNavActive(currentPath, item);
         return (
           <Link

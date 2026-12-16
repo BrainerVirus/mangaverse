@@ -1,4 +1,7 @@
+import type { I18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { formatters } from '@/i18n/formatters';
+import { i18n as runtimeI18n } from '@/i18n/runtime';
 import type { PlatformUpdateState } from '@app/platform';
 
 export interface UpdateDescription {
@@ -7,52 +10,137 @@ export interface UpdateDescription {
 }
 
 /** The nightly builds carry a `-nightly` prerelease tag; everything else is a stable release. */
-export function updateChannel(version: string): 'Nightly' | 'Stable' {
-  return version.includes('-nightly') ? 'Nightly' : 'Stable';
+export function updateChannel(version: string, i18n: I18n = runtimeI18n): string {
+  return version.includes('-nightly')
+    ? i18n._(msg({ id: 'updates.channel.nightly', message: 'Nightly' }))
+    : i18n._(msg({ id: 'updates.channel.stable', message: 'Stable' }));
 }
 
-export function formatLastChecked(iso: string | null): string {
-  if (iso === null) return 'Not checked yet';
+export function formatLastChecked(iso: string | null, i18n: I18n = runtimeI18n): string {
+  if (iso === null) {
+    return i18n._(msg({ id: 'updates.lastChecked.never', message: 'Not checked yet' }));
+  }
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Not checked yet';
+  if (Number.isNaN(date.getTime())) {
+    return i18n._(msg({ id: 'updates.lastChecked.never', message: 'Not checked yet' }));
+  }
   return formatters().timestamp.format(date);
 }
 
 /** One plain sentence for the state, plus the detail that changes often (kept out of the live region). */
-export function describeUpdate(state: PlatformUpdateState): UpdateDescription {
+export function describeUpdate(
+  state: PlatformUpdateState,
+  i18n: I18n = runtimeI18n,
+): UpdateDescription {
   if (!state.enabled) {
     return {
-      title: 'Updates are off in this build',
-      detail: 'Development and unpackaged builds do not update themselves.',
+      title: i18n._(
+        msg({ id: 'updates.state.disabled.title', message: 'Updates are off in this build' }),
+      ),
+      detail: i18n._(
+        msg({
+          id: 'updates.state.disabled.detail',
+          message: 'Development and unpackaged builds do not update themselves.',
+        }),
+      ),
     };
   }
   const phase = state.phase;
   switch (phase.kind) {
     case 'idle':
       return state.lastCheckedAt === null
-        ? { title: 'No update checked yet', detail: 'The app checks for updates on its own.' }
-        : { title: 'You are up to date', detail: `Version ${state.currentVersion}.` };
+        ? {
+            title: i18n._(
+              msg({ id: 'updates.state.idle.title', message: 'No update checked yet' }),
+            ),
+            detail: i18n._(
+              msg({
+                id: 'updates.state.idle.detail',
+                message: 'The app checks for updates on its own.',
+              }),
+            ),
+          }
+        : {
+            title: i18n._(
+              msg({ id: 'updates.state.upToDate.title', message: 'You are up to date' }),
+            ),
+            detail: i18n._(
+              msg({
+                id: 'updates.state.upToDate.detail',
+                message: `Version ${state.currentVersion}.`,
+              }),
+            ),
+          };
     case 'checking':
-      return { title: 'Checking for updates…', detail: 'This usually takes a moment.' };
+      return {
+        title: i18n._(
+          msg({ id: 'updates.state.checking.title', message: 'Checking for updates…' }),
+        ),
+        detail: i18n._(
+          msg({ id: 'updates.state.checking.detail', message: 'This usually takes a moment.' }),
+        ),
+      };
     case 'downloading':
       return {
-        title: `Downloading ${phase.version}`,
-        detail: `${phase.percent}% — it installs only when you choose to restart.`,
+        title: i18n._(
+          msg({ id: 'updates.state.downloading.title', message: `Downloading ${phase.version}` }),
+        ),
+        detail: i18n._(
+          msg({
+            id: 'updates.state.downloading.detail',
+            message: `${phase.percent}% — it installs only when you choose to restart.`,
+          }),
+        ),
       };
     case 'ready':
       return {
-        title: `${phase.version} is ready to install`,
-        detail: 'Restart to finish. Your reading progress is already saved.',
+        title: i18n._(
+          msg({
+            id: 'updates.state.ready.title',
+            message: `${phase.version} is ready to install`,
+          }),
+        ),
+        detail: i18n._(
+          msg({
+            id: 'updates.state.ready.detail',
+            message: 'Restart to finish. Your reading progress is already saved.',
+          }),
+        ),
       };
     case 'installing':
       return phase.queued
         ? {
-            title: `Restart queued for ${phase.version}`,
-            detail: 'MangaVerse will restart when you finish reading.',
+            title: i18n._(
+              msg({
+                id: 'updates.state.queued.title',
+                message: `Restart queued for ${phase.version}`,
+              }),
+            ),
+            detail: i18n._(
+              msg({
+                id: 'updates.state.queued.detail',
+                message: 'MangaVerse will restart when you finish reading.',
+              }),
+            ),
           }
-        : { title: `Restarting to install ${phase.version}`, detail: 'The app will reopen.' };
+        : {
+            title: i18n._(
+              msg({
+                id: 'updates.state.restarting.title',
+                message: `Restarting to install ${phase.version}`,
+              }),
+            ),
+            detail: i18n._(
+              msg({ id: 'updates.state.restarting.detail', message: 'The app will reopen.' }),
+            ),
+          };
     case 'error':
-      return { title: 'The update did not finish', detail: phase.message };
+      return {
+        title: i18n._(
+          msg({ id: 'updates.state.error.title', message: 'The update did not finish' }),
+        ),
+        detail: phase.message,
+      };
   }
 }
 
@@ -76,7 +164,10 @@ export interface TitleBarUpdate {
  * says what a click does: a download opens the settings page, a ready release installs at once
  * (main queues the restart while a chapter is open), and a restart under way takes no click.
  */
-export function titleBarUpdate(state: PlatformUpdateState | null): TitleBarUpdate | null {
+export function titleBarUpdate(
+  state: PlatformUpdateState | null,
+  i18n: I18n = runtimeI18n,
+): TitleBarUpdate | null {
   if (state === null) return null;
   const phase = state.phase;
   switch (phase.kind) {
@@ -85,27 +176,51 @@ export function titleBarUpdate(state: PlatformUpdateState | null): TitleBarUpdat
       return {
         kind: 'downloading',
         label,
-        name: `Downloading update ${phase.version}, ${label}: open update settings`,
+        name: i18n._(
+          msg({
+            id: 'updates.titleBar.downloading',
+            message: `Downloading update ${phase.version}, ${label}: open update settings`,
+          }),
+        ),
         click: 'settings',
         percent: phase.percent,
       };
     }
-    case 'ready':
+    case 'ready': {
+      const label = i18n._(
+        msg({ id: 'updates.titleBar.restartToUpdate', message: 'Restart to update' }),
+      );
       return {
         kind: 'ready',
-        label: 'Restart to update',
-        name: `Restart to update: install MangaVerse ${phase.version} now`,
+        label,
+        name: i18n._(
+          msg({
+            id: 'updates.titleBar.ready',
+            message: `Restart to update: install MangaVerse ${phase.version} now`,
+          }),
+        ),
         click: 'install',
         percent: null,
       };
+    }
     case 'installing': {
-      const label = updateAction(state).label;
+      const label = updateAction(state, i18n).label;
       return {
         kind: phase.queued ? 'queued' : 'restarting',
         label,
         name: phase.queued
-          ? `${label}: MangaVerse ${phase.version} installs when you finish reading`
-          : `${label}: installing MangaVerse ${phase.version}`,
+          ? i18n._(
+              msg({
+                id: 'updates.titleBar.queued',
+                message: `${label}: MangaVerse ${phase.version} installs when you finish reading`,
+              }),
+            )
+          : i18n._(
+              msg({
+                id: 'updates.titleBar.restarting',
+                message: `${label}: installing MangaVerse ${phase.version}`,
+              }),
+            ),
         click: 'none',
         percent: null,
       };
@@ -121,23 +236,43 @@ export type UpdateActionKind = 'check' | 'install' | 'busy' | 'off';
  * The page's one action button. `busy` is announced as disabled but stays focusable, so a keyboard
  * user who just pressed it keeps their place while the check or download runs.
  */
-export function updateAction(state: PlatformUpdateState): {
+export function updateAction(
+  state: PlatformUpdateState,
+  i18n: I18n = runtimeI18n,
+): {
   readonly label: string;
   readonly kind: UpdateActionKind;
 } {
-  if (!state.enabled) return { label: 'Check for updates', kind: 'off' };
+  const check = () => i18n._(msg({ id: 'library.updates.check', message: 'Check for updates' }));
+  if (!state.enabled) return { label: check(), kind: 'off' };
   const phase = state.phase;
   switch (phase.kind) {
     case 'idle':
     case 'error':
-      return { label: 'Check for updates', kind: 'check' };
+      return { label: check(), kind: 'check' };
     case 'checking':
-      return { label: 'Checking…', kind: 'busy' };
+      return {
+        label: i18n._(msg({ id: 'checkConnection.checking', message: 'Checking…' })),
+        kind: 'busy',
+      };
     case 'downloading':
-      return { label: 'Downloading…', kind: 'busy' };
+      return {
+        label: i18n._(msg({ id: 'updates.action.downloading', message: 'Downloading…' })),
+        kind: 'busy',
+      };
     case 'ready':
-      return { label: 'Restart and install', kind: 'install' };
+      return {
+        label: i18n._(
+          msg({ id: 'updates.action.restartAndInstall', message: 'Restart and install' }),
+        ),
+        kind: 'install',
+      };
     case 'installing':
-      return { label: phase.queued ? 'Restart queued' : 'Restarting…', kind: 'busy' };
+      return {
+        label: phase.queued
+          ? i18n._(msg({ id: 'updates.action.restartQueued', message: 'Restart queued' }))
+          : i18n._(msg({ id: 'updates.action.restarting', message: 'Restarting…' })),
+        kind: 'busy',
+      };
   }
 }

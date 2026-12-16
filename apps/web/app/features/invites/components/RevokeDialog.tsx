@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro';
 import {
   Button,
   Dialog,
@@ -9,6 +10,7 @@ import {
   Label,
 } from '@app/design-system';
 import { DialogContent } from '@/components/LocalizedChrome';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 export type RevokeAction = 'disable' | 'remove';
 
@@ -23,26 +25,6 @@ export interface RevokeDialogProps {
   onConfirm: () => void;
 }
 
-const COPY: Record<
-  RevokeAction,
-  { title: string; description: string; label: string; working: string }
-> = {
-  disable: {
-    title: 'Disable this account?',
-    description:
-      'They are signed out of sync and cannot sign in or use the gateway. Their synced library is kept, and you can enable the account again later.',
-    label: 'Disable account',
-    working: 'Disabling…',
-  },
-  remove: {
-    title: 'Remove this account?',
-    description:
-      'This permanently deletes the account and its synced library, settings and devices, and blocks it at the gateway. It cannot be undone; inviting the address again creates a new, empty account.',
-    label: 'Remove account',
-    working: 'Removing…',
-  },
-};
-
 /** Whether the typed confirmation matches the account's email (trimmed, any case). */
 function confirmationMatches(typed: string, email: string): boolean {
   return typed.trim().toLowerCase() === email.trim().toLowerCase();
@@ -53,7 +35,15 @@ function confirmationMatches(typed: string, email: string): boolean {
  * the server also requires. While the call runs every control is disabled and the
  * dialog stays open; a failure keeps it open with the reason and a Retry.
  */
-export function RevokeDialog({
+export function RevokeDialog(props: RevokeDialogProps) {
+  return (
+    <LocaleScope>
+      <LocalizedRevokeDialog {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedRevokeDialog({
   action,
   email,
   confirmText,
@@ -63,7 +53,29 @@ export function RevokeDialog({
   onCancel,
   onConfirm,
 }: RevokeDialogProps) {
-  const copy = COPY[action];
+  const { t } = useLingui();
+  const copy =
+    action === 'disable'
+      ? {
+          title: t({ id: 'invites.revoke.disable.title', message: 'Disable this account?' }),
+          description: t({
+            id: 'invites.revoke.disable.description',
+            message:
+              'They are signed out of sync and cannot sign in or use the gateway. Their synced library is kept, and you can enable the account again later.',
+          }),
+          label: t({ id: 'invites.revoke.disable.label', message: 'Disable account' }),
+          working: t({ id: 'invites.revoke.disable.working', message: 'Disabling…' }),
+        }
+      : {
+          title: t({ id: 'invites.revoke.remove.title', message: 'Remove this account?' }),
+          description: t({
+            id: 'invites.revoke.remove.description',
+            message:
+              'This permanently deletes the account and its synced library, settings and devices, and blocks it at the gateway. It cannot be undone; inviting the address again creates a new, empty account.',
+          }),
+          label: t({ id: 'invites.revoke.remove.label', message: 'Remove account' }),
+          working: t({ id: 'invites.revoke.remove.working', message: 'Removing…' }),
+        };
   const matches = confirmationMatches(confirmText, email);
   return (
     <Dialog
@@ -86,7 +98,9 @@ export function RevokeDialog({
           </DialogHeader>
           <div className="flex flex-col gap-2">
             <Label htmlFor="invite-revoke-confirm">
-              Type <span className="font-semibold break-all">{email}</span> to confirm
+              <Trans id="invites.revoke.confirmLabel">
+                Type <span className="font-semibold break-all">{email}</span> to confirm
+              </Trans>
             </Label>
             <Input
               id="invite-revoke-confirm"
@@ -105,10 +119,14 @@ export function RevokeDialog({
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={isWorking} onClick={onCancel}>
-              Cancel
+              {t({ id: 'sync.cancel', message: 'Cancel' })}
             </Button>
             <Button type="submit" variant="destructive" disabled={!matches || isWorking}>
-              {isWorking ? copy.working : error !== null ? 'Retry' : copy.label}
+              {isWorking
+                ? copy.working
+                : error !== null
+                  ? t({ id: 'state.error.retry', message: 'Retry' })
+                  : copy.label}
             </Button>
           </DialogFooter>
         </form>

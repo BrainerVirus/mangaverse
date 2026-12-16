@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import {
   Alert,
   AlertDescription,
@@ -39,6 +42,7 @@ import {
   TabsTrigger,
 } from '@app/design-system';
 import { DialogContent, SheetContent, TabsList } from '@/components/LocalizedChrome';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 type GlassLevel = 'thin' | 'regular' | 'thick' | 'stage';
 type ThemeName = 'light' | 'dark';
@@ -51,43 +55,73 @@ const glassTiers: { level: GlassLevel; blur: string; saturation: string }[] = [
   { level: 'stage', blur: '24px', saturation: '120%' },
 ];
 
-const typeRoles = [
+const typeRoles: readonly {
+  utility: string;
+  label: MessageDescriptor;
+  sample: MessageDescriptor;
+  spec: string;
+}[] = [
   {
     utility: 'type-display-xl',
-    label: 'Display XL',
-    sample: 'Stories in motion',
+    label: msg({ id: 'ds.type.displayXl', message: 'Display XL' }),
+    sample: msg({ id: 'ds.type.displayXl.sample', message: 'Stories in motion' }),
     spec: '34–48px · 600',
   },
   {
     utility: 'type-display-lg',
-    label: 'Display LG',
-    sample: 'A room for reading',
+    label: msg({ id: 'ds.type.displayLg', message: 'Display LG' }),
+    sample: msg({ id: 'ds.type.displayLg.sample', message: 'A room for reading' }),
     spec: '28–36px · 600',
   },
   {
     utility: 'type-title',
-    label: 'Title',
-    sample: 'The quiet between chapters',
+    label: msg({ id: 'ds.type.title', message: 'Title' }),
+    sample: msg({ id: 'ds.type.title.sample', message: 'The quiet between chapters' }),
     spec: '24px · 600',
   },
-  { utility: 'type-heading', label: 'Heading', sample: 'Recently added', spec: '18px · 600' },
+  {
+    utility: 'type-heading',
+    label: msg({ id: 'ds.type.heading', message: 'Heading' }),
+    sample: msg({ id: 'ds.type.heading.sample', message: 'Recently added' }),
+    spec: '18px · 600',
+  },
   {
     utility: 'type-body',
-    label: 'Body',
-    sample: 'Your next chapter is ready when you are.',
+    label: msg({ id: 'ds.type.body', message: 'Body' }),
+    sample: msg({ id: 'ds.type.body.sample', message: 'Your next chapter is ready when you are.' }),
     spec: '14px · 400',
   },
   {
     utility: 'type-body-lg',
-    label: 'Body LG',
-    sample: 'Pick up where the story left off.',
+    label: msg({ id: 'ds.type.bodyLg', message: 'Body LG' }),
+    sample: msg({ id: 'ds.type.bodyLg.sample', message: 'Pick up where the story left off.' }),
     spec: '16px · 400',
   },
-  { utility: 'type-label', label: 'Label', sample: 'Continue reading', spec: '14px · 500' },
-  { utility: 'type-meta', label: 'Meta', sample: 'Updated 12 minutes ago', spec: '12px · 400' },
-  { utility: 'type-micro', label: 'Micro', sample: 'NEW CHAPTER', spec: '11px · 500' },
-  { utility: 'type-code', label: 'Code', sample: 'chapter_014/page_032', spec: '13px · mono' },
-] as const;
+  {
+    utility: 'type-label',
+    label: msg({ id: 'ds.type.label', message: 'Label' }),
+    sample: msg({ id: 'ds.type.label.sample', message: 'Continue reading' }),
+    spec: '14px · 500',
+  },
+  {
+    utility: 'type-meta',
+    label: msg({ id: 'ds.type.meta', message: 'Meta' }),
+    sample: msg({ id: 'ds.type.meta.sample', message: 'Updated 12 minutes ago' }),
+    spec: '12px · 400',
+  },
+  {
+    utility: 'type-micro',
+    label: msg({ id: 'ds.type.micro', message: 'Micro' }),
+    sample: msg({ id: 'ds.type.micro.sample', message: 'NEW CHAPTER' }),
+    spec: '11px · 500',
+  },
+  {
+    utility: 'type-code',
+    label: msg({ id: 'ds.type.code', message: 'Code' }),
+    sample: msg({ id: 'ds.type.code.sample', message: 'chapter_014/page_032' }),
+    spec: '13px · mono',
+  },
+];
 
 function Section({
   id,
@@ -135,6 +169,7 @@ function GlassTierSample({
   theme: ThemeName;
   profile: GlassProfile;
 }) {
+  const { t } = useLingui();
   const tier = glassTiers.find((entry) => entry.level === level)!;
   const sampleId = `glass-${profile}-tier-${level}-${theme}`;
 
@@ -168,13 +203,16 @@ function GlassTierSample({
           // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes.
           className="type-label text-foreground"
         >
-          {level} glass
+          {t({ id: 'ds.glass.tierLabel', message: `${level} glass` })}
         </span>
         <span
           // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes.
           className="type-meta text-muted-foreground"
         >
-          Configured {tier.blur} blur · {tier.saturation} saturation
+          {t({
+            id: 'ds.glass.tierDetail',
+            message: `Configured ${tier.blur} blur · ${tier.saturation} saturation`,
+          })}
         </span>
       </div>
     </div>
@@ -182,6 +220,7 @@ function GlassTierSample({
 }
 
 function GlassScrimSample({ theme, profile }: { theme: ThemeName; profile: GlassProfile }) {
+  const { t } = useLingui();
   return (
     <div className={theme}>
       <ListRow
@@ -198,7 +237,12 @@ function GlassScrimSample({ theme, profile }: { theme: ThemeName; profile: Glass
             // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes.
             className={cn('type-label', theme === 'light' ? 'text-background' : 'text-foreground')}
           >
-            Modal scrim · 55% fill · {profile === 'full' ? '8px blur' : 'blur removed'}
+            {profile === 'full'
+              ? t({ id: 'ds.glass.scrimFull', message: 'Modal scrim · 55% fill · 8px blur' })
+              : t({
+                  id: 'ds.glass.scrimReduced',
+                  message: 'Modal scrim · 55% fill · blur removed',
+                })}
           </p>
         </div>
       </ListRow>
@@ -207,6 +251,15 @@ function GlassScrimSample({ theme, profile }: { theme: ThemeName; profile: Glass
 }
 
 function GlassThemeSamples({ theme, profile }: { theme: ThemeName; profile: GlassProfile }) {
+  const { t } = useLingui();
+  const themeLabel =
+    theme === 'light'
+      ? t({ id: 'ds.glass.themeLight', message: 'Light' })
+      : t({ id: 'ds.glass.themeDark', message: 'Dark' });
+  const profileLabel =
+    profile === 'full'
+      ? t({ id: 'ds.glass.profileFull', message: 'full transparency' })
+      : t({ id: 'ds.glass.profileReduced', message: 'reduced profile' });
   return (
     <div className={theme}>
       <ListRow tone="card" padding="md" className="flex flex-col gap-3">
@@ -214,8 +267,7 @@ function GlassThemeSamples({ theme, profile }: { theme: ThemeName; profile: Glas
           // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes.
           className="type-label text-foreground"
         >
-          {theme === 'light' ? 'Light' : 'Dark'} ·{' '}
-          {profile === 'full' ? 'full transparency' : 'reduced profile'}
+          {themeLabel} · {profileLabel}
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {glassTiers.map(({ level }) => (
@@ -229,11 +281,16 @@ function GlassThemeSamples({ theme, profile }: { theme: ThemeName; profile: Glas
 }
 
 function GlassSection() {
+  const { t } = useLingui();
   return (
     <Section
       id="glass"
-      title="Glass materials"
-      description="Four fixed tiers and the shared modal scrim. Semantic canvas and ink backdrops make both contrast profiles inspectable; thin glass stays text-free."
+      title={t({ id: 'ds.glass.title', message: 'Glass materials' })}
+      description={t({
+        id: 'ds.glass.description',
+        message:
+          'Four fixed tiers and the shared modal scrim. Semantic canvas and ink backdrops make both contrast profiles inspectable; thin glass stays text-free.',
+      })}
     >
       <div className="flex flex-col gap-6">
         {(['full', 'reduced'] as const).map((profile) => (
@@ -244,13 +301,20 @@ function GlassSection() {
           </div>
         ))}
         <Alert data-testid="glass-fallback-note" role="note">
-          <AlertTitle>Reduced transparency is a resolution, not a page control</AlertTitle>
+          <AlertTitle>
+            {t({
+              id: 'ds.glass.fallbackTitle',
+              message: 'Reduced transparency is a resolution, not a page control',
+            })}
+          </AlertTitle>
           <AlertDescription>
-            The reduced-profile samples use the same opaque fallback as{' '}
-            <code>data-glass="cheap"</code>,<code> data-transparency="solid"</code>, unsupported
-            blur, and
-            <code> prefers-reduced-transparency</code>. The glass edge and elevation remain; the
-            blur is removed.
+            <Trans id="ds.glass.fallbackDescription">
+              The reduced-profile samples use the same opaque fallback as{' '}
+              <code>data-glass="cheap"</code>,<code> data-transparency="solid"</code>, unsupported
+              blur, and
+              <code> prefers-reduced-transparency</code>. The glass edge and elevation remain; the
+              blur is removed.
+            </Trans>
           </AlertDescription>
         </Alert>
       </div>
@@ -259,18 +323,22 @@ function GlassSection() {
 }
 
 function TypographySection() {
+  const { t, i18n } = useLingui();
   return (
     <Section
       id="type"
-      title="Type roles"
-      description="The ten type-* utilities, shown at their intended scale and weight."
+      title={t({ id: 'ds.type.sectionTitle', message: 'Type roles' })}
+      description={t({
+        id: 'ds.type.description',
+        message: 'The ten type-* utilities, shown at their intended scale and weight.',
+      })}
     >
       <div className="grid gap-3 md:grid-cols-2">
         {typeRoles.map(({ utility, label, sample, spec }) => (
           <Card key={utility} className="h-full">
             <CardHeader className="gap-1 p-4">
               <CardTitle size="heading" className="flex items-center justify-between">
-                <span>{label}</span>
+                <span>{i18n._(label)}</span>
                 <code
                   // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes.
                   className="type-code text-muted-foreground"
@@ -282,7 +350,7 @@ function TypographySection() {
             </CardHeader>
             <CardContent className="px-4 pb-4">
               <p data-testid={utility} className={utility}>
-                {sample}
+                {i18n._(sample)}
               </p>
             </CardContent>
           </Card>
@@ -293,41 +361,55 @@ function TypographySection() {
 }
 
 function ComponentSection() {
+  const { t } = useLingui();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
     <Section
       id="components"
-      title="Component states"
-      description="Real design-system primitives with local-only demo state; these controls do not change app settings or reader behavior."
+      title={t({ id: 'ds.components.title', message: 'Component states' })}
+      description={t({
+        id: 'ds.components.description',
+        message:
+          'Real design-system primitives with local-only demo state; these controls do not change app settings or reader behavior.',
+      })}
     >
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader className="p-4 pb-3">
-            <CardTitle size="heading">Buttons</CardTitle>
-            <CardDescription>Shipped variants plus a glass composition.</CardDescription>
+            <CardTitle size="heading">
+              {t({ id: 'ds.components.buttons.title', message: 'Buttons' })}
+            </CardTitle>
+            <CardDescription>
+              {t({
+                id: 'ds.components.buttons.description',
+                message: 'Shipped variants plus a glass composition.',
+              })}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3 px-4 pb-4">
-            <Button data-testid="button-default">Default</Button>
+            <Button data-testid="button-default">
+              {t({ id: 'ds.components.buttons.default', message: 'Default' })}
+            </Button>
             <Button variant="outline" data-testid="button-outline">
-              Outline
+              {t({ id: 'ds.components.buttons.outline', message: 'Outline' })}
             </Button>
             <Button variant="ghost" data-testid="button-ghost">
-              Ghost
+              {t({ id: 'ds.components.buttons.ghost', message: 'Ghost' })}
             </Button>
             <Button variant="destructive" data-testid="button-destructive">
-              Destructive
+              {t({ id: 'ds.components.buttons.destructive', message: 'Destructive' })}
             </Button>
             <Button variant="secondary" data-testid="button-secondary">
-              Secondary
+              {t({ id: 'ds.components.buttons.secondary', message: 'Secondary' })}
             </Button>
             <Button variant="link" data-testid="button-link">
-              Link
+              {t({ id: 'ds.components.buttons.link', message: 'Link' })}
             </Button>
             <GlassSurface level="thin" data-testid="button-glass" className="w-fit">
               <Button variant="ghost" data-testid="button-glass-trigger">
-                Glass composition
+                {t({ id: 'ds.components.buttons.glass', message: 'Glass composition' })}
               </Button>
             </GlassSurface>
           </CardContent>
@@ -335,27 +417,47 @@ function ComponentSection() {
 
         <Card>
           <CardHeader className="p-4 pb-3">
-            <CardTitle size="heading">Input and select</CardTitle>
-            <CardDescription>Field labels stay attached to their controls.</CardDescription>
+            <CardTitle size="heading">
+              {t({ id: 'ds.components.input.title', message: 'Input and select' })}
+            </CardTitle>
+            <CardDescription>
+              {t({
+                id: 'ds.components.input.description',
+                message: 'Field labels stay attached to their controls.',
+              })}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="design-system-query">Search titles</Label>
+              <Label htmlFor="design-system-query">
+                {t({ id: 'ds.components.input.label', message: 'Search titles' })}
+              </Label>
               <Input
                 id="design-system-query"
                 data-testid="input"
-                defaultValue="The Moonlit Archive"
-                placeholder="Search your library"
+                defaultValue={t({
+                  id: 'ds.components.input.defaultValue',
+                  message: 'The Moonlit Archive',
+                })}
+                placeholder={t({
+                  id: 'ds.components.input.placeholder',
+                  message: 'Search your library',
+                })}
               />
               <Input
-                aria-label="Disabled input sample"
+                aria-label={t({
+                  id: 'ds.components.input.disabledAria',
+                  message: 'Disabled input sample',
+                })}
                 data-testid="input-disabled"
                 disabled
-                placeholder="Disabled"
+                placeholder={t({ id: 'ds.components.input.disabled', message: 'Disabled' })}
               />
             </div>
             <div className="flex flex-col gap-2" data-testid="select">
-              <Label htmlFor="design-system-tier">Glass tier</Label>
+              <Label htmlFor="design-system-tier">
+                {t({ id: 'ds.components.input.tier', message: 'Glass tier' })}
+              </Label>
               <Select defaultValue="regular">
                 <SelectTrigger id="design-system-tier" data-testid="select-trigger">
                   <SelectValue />
@@ -376,25 +478,40 @@ function ComponentSection() {
 
         <Card>
           <CardHeader className="p-4 pb-3">
-            <CardTitle size="heading">Tabs</CardTitle>
-            <CardDescription>Choose a tab to preview its selected state.</CardDescription>
+            <CardTitle size="heading">
+              {t({ id: 'ds.components.tabs.title', message: 'Tabs' })}
+            </CardTitle>
+            <CardDescription>
+              {t({
+                id: 'ds.components.tabs.description',
+                message: 'Choose a tab to preview its selected state.',
+              })}
+            </CardDescription>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             <div className="flex flex-col gap-3">
               <Tabs defaultValue="reading" data-testid="tabs" className="flex flex-col items-start">
-                <TabsList aria-label="Sample content">
+                <TabsList
+                  aria-label={t({ id: 'ds.components.tabs.listAria', message: 'Sample content' })}
+                >
                   <TabsTrigger value="reading" data-testid="tabs-trigger-reading">
-                    Reading
+                    {t({ id: 'ds.components.tabs.reading', message: 'Reading' })}
                   </TabsTrigger>
                   <TabsTrigger value="details" data-testid="tabs-trigger-details">
-                    Details
+                    {t({ id: 'ds.components.tabs.details', message: 'Details' })}
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="reading" data-testid="tabs-panel">
-                  Chapter 14 is ready to continue.
+                  {t({
+                    id: 'ds.components.tabs.readingPanel',
+                    message: 'Chapter 14 is ready to continue.',
+                  })}
                 </TabsContent>
                 <TabsContent value="details" data-testid="tabs-panel">
-                  12 chapters · Updated today
+                  {t({
+                    id: 'ds.components.tabs.detailsPanel',
+                    message: '12 chapters · Updated today',
+                  })}
                 </TabsContent>
               </Tabs>
             </div>
@@ -403,53 +520,94 @@ function ComponentSection() {
 
         <Card>
           <CardHeader className="p-4 pb-3">
-            <CardTitle size="heading">Badges and alerts</CardTitle>
-            <CardDescription>Status uses labels as well as color.</CardDescription>
+            <CardTitle size="heading">
+              {t({ id: 'ds.components.badges.title', message: 'Badges and alerts' })}
+            </CardTitle>
+            <CardDescription>
+              {t({
+                id: 'ds.components.badges.description',
+                message: 'Status uses labels as well as color.',
+              })}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 px-4 pb-4">
             <div data-testid="badge" className="flex flex-wrap gap-2">
-              <Badge data-testid="badge-default">Library</Badge>
+              <Badge data-testid="badge-default">
+                {t({ id: 'ds.components.badges.library', message: 'Library' })}
+              </Badge>
               <Badge variant="secondary" data-testid="badge-secondary">
-                Updated
+                {t({ id: 'ds.components.badges.updated', message: 'Updated' })}
               </Badge>
               <Badge variant="outline" data-testid="badge-outline">
-                12 chapters
+                {t({ id: 'ds.components.badges.chapters', message: '12 chapters' })}
               </Badge>
               <Badge variant="destructive" data-testid="badge-destructive">
-                Content warning
+                {t({ id: 'ds.components.badges.contentWarning', message: 'Content warning' })}
               </Badge>
             </div>
             <Alert data-testid="alert">
-              <AlertTitle>Progress saved</AlertTitle>
-              <AlertDescription>Your place in the chapter is up to date.</AlertDescription>
+              <AlertTitle>
+                {t({ id: 'ds.components.badges.progressSaved', message: 'Progress saved' })}
+              </AlertTitle>
+              <AlertDescription>
+                {t({
+                  id: 'ds.components.badges.progressSavedDescription',
+                  message: 'Your place in the chapter is up to date.',
+                })}
+              </AlertDescription>
             </Alert>
             <Alert variant="destructive" role="alert" data-testid="alert-destructive">
-              <AlertTitle>Provider unavailable</AlertTitle>
-              <AlertDescription>Try again when the source is reachable.</AlertDescription>
+              <AlertTitle>
+                {t({
+                  id: 'ds.components.badges.providerUnavailable',
+                  message: 'Provider unavailable',
+                })}
+              </AlertTitle>
+              <AlertDescription>
+                {t({
+                  id: 'ds.components.badges.providerUnavailableDescription',
+                  message: 'Try again when the source is reachable.',
+                })}
+              </AlertDescription>
             </Alert>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="p-4 pb-3">
-            <CardTitle size="heading">Dialog and sheet</CardTitle>
-            <CardDescription>Open each real overlay primitive.</CardDescription>
+            <CardTitle size="heading">
+              {t({ id: 'ds.components.dialog.title', message: 'Dialog and sheet' })}
+            </CardTitle>
+            <CardDescription>
+              {t({
+                id: 'ds.components.dialog.description',
+                message: 'Open each real overlay primitive.',
+              })}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3 px-4 pb-4">
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger render={<Button data-testid="dialog-trigger" />}>
-                Open dialog
+                {t({ id: 'ds.components.dialog.open', message: 'Open dialog' })}
               </DialogTrigger>
               <DialogContent data-testid="dialog-panel">
                 <DialogHeader>
-                  <DialogTitle>A focused decision</DialogTitle>
+                  <DialogTitle>
+                    {t({
+                      id: 'ds.components.dialog.titleText',
+                      message: 'A focused decision',
+                    })}
+                  </DialogTitle>
                   <DialogDescription>
-                    This dialog uses the shipped thick-glass panel and modal scrim.
+                    {t({
+                      id: 'ds.components.dialog.descriptionText',
+                      message: 'This dialog uses the shipped thick-glass panel and modal scrim.',
+                    })}
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                    Close dialog
+                    {t({ id: 'ds.components.dialog.close', message: 'Close dialog' })}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -457,7 +615,7 @@ function ComponentSection() {
 
             <Sheet open={sheetOpen} onOpenChange={(open) => setSheetOpen(open)}>
               <Button data-testid="sheet-trigger" onClick={() => setSheetOpen(true)}>
-                Open sheet
+                {t({ id: 'ds.components.sheet.open', message: 'Open sheet' })}
               </Button>
               <SheetContent
                 side="right"
@@ -465,9 +623,14 @@ function ComponentSection() {
                 aria-describedby="sample-sheet-description"
               >
                 <SheetHeader>
-                  <SheetTitle>Quick settings</SheetTitle>
+                  <SheetTitle>
+                    {t({ id: 'ds.components.sheet.titleText', message: 'Quick settings' })}
+                  </SheetTitle>
                   <SheetDescription id="sample-sheet-description">
-                    A contextual side panel built from the shared glass surface.
+                    {t({
+                      id: 'ds.components.sheet.description',
+                      message: 'A contextual side panel built from the shared glass surface.',
+                    })}
                   </SheetDescription>
                 </SheetHeader>
                 <Separator />
@@ -475,7 +638,7 @@ function ComponentSection() {
                   // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes.
                   className="type-body text-foreground"
                 >
-                  Appearance · Full transparency
+                  {`${t({ id: 'settings.appearance', message: 'Appearance' })} · ${t({ id: 'settings.fullTransparency', message: 'Full transparency' })}`}
                 </p>
               </SheetContent>
             </Sheet>
@@ -488,13 +651,25 @@ function ComponentSection() {
 
 export function DesignSystemPage() {
   return (
+    <LocaleScope>
+      <LocalizedDesignSystemPage />
+    </LocaleScope>
+  );
+}
+
+function LocalizedDesignSystemPage() {
+  const { t } = useLingui();
+  return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
-        title="Design system"
-        description="A living reference for MangaVerse glass, type, and component states."
+        title={t({ id: 'ds.title', message: 'Design system' })}
+        description={t({
+          id: 'ds.description',
+          message: 'A living reference for MangaVerse glass, type, and component states.',
+        })}
         actions={
           <Badge variant="secondary" data-testid="page-header-badge">
-            Verification surface
+            {t({ id: 'ds.badge', message: 'Verification surface' })}
           </Badge>
         }
       />

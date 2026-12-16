@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import type { PlatformUpdateState } from '@app/platform';
 import {
   Button,
@@ -7,6 +8,7 @@ import {
   SettingsSection,
 } from '@app/design-system';
 
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   describeUpdate,
   formatLastChecked,
@@ -31,16 +33,33 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const DESCRIPTION = 'Keep MangaVerse current. Updates download in the background.';
+export function UpdatesPage(props: UpdatesPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedUpdatesPage {...props} />
+    </LocaleScope>
+  );
+}
 
-export function UpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesPageProps) {
+function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesPageProps) {
+  const { t, i18n } = useLingui();
+  const title = t({ id: 'settings.nav.updates', message: 'Updates' });
+  const descriptionText = t({
+    id: 'updates.description',
+    message: 'Keep MangaVerse current. Updates download in the background.',
+  });
+
   if (!isDesktop) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Updates" className="flex flex-col gap-6">
-          <PageHeader title="Updates" description={DESCRIPTION} />
+        <section aria-label={title} className="flex flex-col gap-6">
+          <PageHeader title={title} description={descriptionText} />
           <p className="text-sm text-muted-foreground">
-            Updates are handled by the desktop app. In a browser you always run the current version.
+            {t({
+              id: 'updates.webNote',
+              message:
+                'Updates are handled by the desktop app. In a browser you always run the current version.',
+            })}
           </p>
         </section>
       </PageContainer>
@@ -50,23 +69,23 @@ export function UpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesPag
   if (state === null) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Updates" className="flex flex-col gap-6">
-          <PageHeader title="Updates" description={DESCRIPTION} />
+        <section aria-label={title} className="flex flex-col gap-6">
+          <PageHeader title={title} description={descriptionText} />
           <LoadingState type="sections" count={2} />
         </section>
       </PageContainer>
     );
   }
 
-  const description = describeUpdate(state);
-  const action = updateAction(state);
+  const description = describeUpdate(state, i18n);
+  const action = updateAction(state, i18n);
 
   return (
     <PageContainer variant="read">
-      <section aria-label="Updates" className="flex flex-col gap-6">
+      <section aria-label={title} className="flex flex-col gap-6">
         <PageHeader
-          title="Updates"
-          description={DESCRIPTION}
+          title={title}
+          description={descriptionText}
           actions={
             <Button
               disabled={action.kind === 'off'}
@@ -84,16 +103,25 @@ export function UpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesPag
           }
         />
 
-        <SettingsSection title="Status">
+        <SettingsSection title={t({ id: 'library.statusLabel', message: 'Status' })}>
           <output className="block text-sm font-medium text-foreground">{description.title}</output>
           <p className="mt-1 text-sm text-muted-foreground">{description.detail}</p>
         </SettingsSection>
 
-        <SettingsSection title="This version">
+        <SettingsSection title={t({ id: 'updates.thisVersion', message: 'This version' })}>
           <dl className="divide-y divide-border">
-            <InfoRow label="Version" value={state.currentVersion} />
-            <InfoRow label="Channel" value={updateChannel(state.currentVersion)} />
-            <InfoRow label="Last checked" value={formatLastChecked(state.lastCheckedAt)} />
+            <InfoRow
+              label={t({ id: 'diagnostics.about.version', message: 'Version' })}
+              value={state.currentVersion}
+            />
+            <InfoRow
+              label={t({ id: 'updates.channel', message: 'Channel' })}
+              value={updateChannel(state.currentVersion, i18n)}
+            />
+            <InfoRow
+              label={t({ id: 'updates.lastChecked', message: 'Last checked' })}
+              value={formatLastChecked(state.lastCheckedAt, i18n)}
+            />
           </dl>
         </SettingsSection>
       </section>

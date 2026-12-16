@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import {
@@ -29,123 +32,163 @@ import {
 import { useTheme } from '@/providers/theme-provider.js';
 import { usePlatform } from '@/providers/platform-provider.js';
 import { useLocalCommands } from './useLocalCommands.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
+
+const SECTION_LABELS: Readonly<Record<string, MessageDescriptor>> = {
+  Navigation: msg({ id: 'readerSettings.section.navigation', message: 'Navigation' }),
+  Recent: msg({ id: 'nav.section.recent', message: 'Recent' }),
+  Settings: msg({ id: 'settings.hub', message: 'Settings' }),
+  Advanced: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
+  Extensions: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
+  App: msg({ id: 'settings.nav.app', message: 'App' }),
+};
+
+function sectionLabel(
+  section: string,
+  i18n: { _: (descriptor: MessageDescriptor) => string },
+): string {
+  const descriptor = SECTION_LABELS[section];
+  return descriptor === undefined ? section : i18n._(descriptor);
+}
+
+const COMMAND_LABELS = {
+  goDiscover: msg({ id: 'command.goDiscover', message: 'Go to Discover' }),
+  goLibrary: msg({ id: 'command.goLibrary', message: 'Go to Library' }),
+  goSearch: msg({ id: 'command.goSearch', message: 'Go to Search' }),
+  settings: msg({ id: 'settings.hub', message: 'Settings' }),
+  appSettings: msg({ id: 'settings.title', message: 'App settings' }),
+  readerSettings: msg({ id: 'readerSettings.title', message: 'Reader settings' }),
+  themes: msg({ id: 'command.themes', message: 'Themes' }),
+  storage: msg({ id: 'settings.storage', message: 'Storage' }),
+  backup: msg({ id: 'nav.backup', message: 'Backup' }),
+  advanced: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
+  themeEditor: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
+  diagnostics: msg({ id: 'settings.nav.diagnostics', message: 'Diagnostics' }),
+  migration: msg({ id: 'settings.nav.migration', message: 'Migration' }),
+  extensions: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
+  toggleSidebar: msg({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' }),
+  toggleTheme: msg({ id: 'command.toggleTheme', message: 'Toggle Theme' }),
+} as const;
 
 function useBuiltInCommands() {
   const navigate = useNavigate();
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const { theme, setTheme } = useTheme();
+  const { i18n } = useLingui();
+  const locale = i18n.locale;
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-module-registry: `registry` is a module-level mutable registry; registering on mount and unregistering on unmount is subscription bookkeeping. The handlers close over navigate/theme, which have no module-scope home.
   useEffect(() => {
+    const label = (descriptor: MessageDescriptor) => i18n._(descriptor);
     const commands: PaletteCommand[] = [
       {
         id: 'nav-discover',
-        label: 'Go to Discover',
+        label: label(COMMAND_LABELS.goDiscover),
         section: 'Navigation',
         keywords: ['discover', 'browse', 'catalog', 'home'],
         handler: () => navigate({ to: '/discover' } as const),
       },
       {
         id: 'nav-library',
-        label: 'Go to Library',
+        label: label(COMMAND_LABELS.goLibrary),
         section: 'Navigation',
         keywords: ['library', 'saved'],
         handler: () => navigate({ to: '/library' } as const),
       },
       {
         id: 'nav-search',
-        label: 'Go to Search',
+        label: label(COMMAND_LABELS.goSearch),
         section: 'Navigation',
         keywords: ['search', 'find'],
         handler: () => navigate({ to: '/search' } as const),
       },
       {
         id: 'nav-settings',
-        label: 'Settings',
+        label: label(COMMAND_LABELS.settings),
         section: 'Settings',
         keywords: ['settings', 'preferences', 'all'],
         handler: () => navigate({ to: '/settings' } as const),
       },
       {
         id: 'settings-app',
-        label: 'App settings',
+        label: label(COMMAND_LABELS.appSettings),
         section: 'Settings',
         keywords: ['settings', 'preferences', 'general', 'content', 'performance'],
         handler: () => navigate({ to: '/settings/app' } as const),
       },
       {
         id: 'settings-reader',
-        label: 'Reader settings',
+        label: label(COMMAND_LABELS.readerSettings),
         section: 'Settings',
         keywords: ['settings', 'reader', 'reading', 'layout', 'gestures'],
         handler: () => navigate({ to: '/settings/reader' } as const),
       },
       {
         id: 'settings-themes',
-        label: 'Themes',
+        label: label(COMMAND_LABELS.themes),
         section: 'Settings',
         keywords: ['themes', 'theme', 'appearance', 'colors', 'dark', 'light'],
         handler: () => navigate({ to: '/theme' } as const),
       },
       {
         id: 'settings-storage',
-        label: 'Storage',
+        label: label(COMMAND_LABELS.storage),
         section: 'Settings',
         keywords: ['storage', 'cache', 'disk', 'space', 'usage'],
         handler: () => navigate({ to: '/storage' } as const),
       },
       {
         id: 'settings-backup',
-        label: 'Backup',
+        label: label(COMMAND_LABELS.backup),
         section: 'Settings',
         keywords: ['backup', 'restore', 'export', 'import'],
         handler: () => navigate({ to: '/backup' } as const),
       },
       {
         id: 'nav-advanced',
-        label: 'Advanced',
+        label: label(COMMAND_LABELS.advanced),
         section: 'Advanced',
         keywords: ['advanced', 'tools'],
         handler: () => navigate({ to: '/advanced' } as const),
       },
       {
         id: 'advanced-theme-editor',
-        label: 'Theme editor',
+        label: label(COMMAND_LABELS.themeEditor),
         section: 'Advanced',
         keywords: ['theme', 'editor', 'custom', 'colors'],
         handler: () => navigate({ to: '/advanced/theme' } as const),
       },
       {
         id: 'advanced-diagnostics',
-        label: 'Diagnostics',
+        label: label(COMMAND_LABELS.diagnostics),
         section: 'Advanced',
         keywords: ['diagnostics', 'debug', 'info', 'logs'],
         handler: () => navigate({ to: '/advanced/diagnostics' } as const),
       },
       {
         id: 'advanced-migration',
-        label: 'Migration',
+        label: label(COMMAND_LABELS.migration),
         section: 'Advanced',
         keywords: ['migration', 'migrate', 'provider', 'move'],
         handler: () => navigate({ to: '/advanced/migration', search: {} } as const),
       },
       {
         id: 'nav-extensions',
-        label: 'Extensions',
+        label: label(COMMAND_LABELS.extensions),
         section: 'Extensions',
         keywords: ['extensions', 'plugins', 'providers', 'open'],
         handler: () => navigate({ to: '/extensions' } as const),
       },
       {
         id: 'toggle-sidebar',
-        label: 'Toggle Sidebar',
+        label: label(COMMAND_LABELS.toggleSidebar),
         section: 'App',
         keywords: ['sidebar', 'toggle', 'show', 'hide'],
         handler: () => toggleSidebar(),
       },
       {
         id: 'toggle-theme',
-        label: 'Toggle Theme',
+        label: label(COMMAND_LABELS.toggleTheme),
         section: 'App',
         keywords: ['theme', 'dark', 'light', 'mode'],
         handler: () => setTheme(theme === 'light' ? 'dark' : 'light'),
@@ -156,10 +199,19 @@ function useBuiltInCommands() {
     return () => {
       for (const command of commands) registry.unregister(command.id);
     };
-  }, [navigate, toggleSidebar, theme, setTheme]);
+  }, [navigate, toggleSidebar, theme, setTheme, i18n, locale]);
 }
 
 export function CommandPalette() {
+  return (
+    <LocaleScope>
+      <LocalizedCommandPalette />
+    </LocaleScope>
+  );
+}
+
+function LocalizedCommandPalette() {
+  const { t, i18n } = useLingui();
   const deviceLayout = useLayoutStore((s) => s.deviceLayout);
   const { runtime } = usePlatform();
   const isOpen = useCommandPaletteStore((s) => s.isOpen);
@@ -255,12 +307,12 @@ export function CommandPalette() {
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      aria-label="Command palette"
+      aria-label={t({ id: 'palette.aria', message: 'Command palette' })}
       backdropRef={backdropRef}
     >
       <Command
         ref={attachPanel}
-        aria-label="Commands"
+        aria-label={t({ id: 'nav.commands', message: 'Commands' })}
         query={query}
         onQueryChange={changeQuery}
         // The registry already filtered by label and keywords; the list shows
@@ -269,7 +321,10 @@ export function CommandPalette() {
         onAction={runCommand}
       >
         <div className="flex items-center border-b border-border px-3">
-          <CommandInput placeholder="Search commands…" aria-label="Search commands" />
+          <CommandInput
+            placeholder={t({ id: 'palette.searchPlaceholder', message: 'Search commands…' })}
+            aria-label={t({ id: 'palette.searchAria', message: 'Search commands' })}
+          />
           {/* Proposal §3.4: a visible close affordance for a pointer. Keyboard users have
               Escape, which the chip names, so it stays out of the tab order. */}
           <Button
@@ -277,17 +332,17 @@ export function CommandPalette() {
             variant="ghost"
             size="sm"
             tabIndex={-1}
-            aria-label="Close command palette"
+            aria-label={t({ id: 'palette.closeAria', message: 'Close command palette' })}
             onClick={close}
           >
             <Kbd>Esc</Kbd>
           </Button>
         </div>
-        <CommandEmpty>No commands found.</CommandEmpty>
-        <CommandList aria-label="Commands">
+        <CommandEmpty>{t({ id: 'palette.empty', message: 'No commands found.' })}</CommandEmpty>
+        <CommandList aria-label={t({ id: 'nav.commands', message: 'Commands' })}>
           {grouped.map(([section, commands]) => (
             <CommandGroup key={section}>
-              <CommandGroupLabel>{section}</CommandGroupLabel>
+              <CommandGroupLabel>{sectionLabel(section, i18n)}</CommandGroupLabel>
               {commands.map((command) => (
                 <CommandItem key={command.id} value={command.id} label={command.label}>
                   {command.label}
