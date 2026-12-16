@@ -8255,6 +8255,11 @@ msgstr "Palet perintah"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+msgid "palette.checkUpdates"
+msgstr "Periksa pembaruan"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
 msgid "palette.closeAria"
 msgstr "Tutup palet perintah"
 
@@ -8262,6 +8267,18 @@ msgstr "Tutup palet perintah"
 #: app/components/shell/CommandPalette.tsx
 msgid "palette.empty"
 msgstr "Tidak ada perintah yang ditemukan."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts
+msgid "palette.openTitle"
+msgstr "Buka {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts
+msgid "palette.resumeTitle"
+msgstr "Lanjutkan membaca {0}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -8272,6 +8289,31 @@ msgstr "Cari perintah"
 #: app/components/shell/CommandPalette.tsx
 msgid "palette.searchPlaceholder"
 msgstr "Cari perintah…"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.section.resume"
+msgstr "Lanjutkan"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.section.titles"
+msgstr "Judul perpustakaan"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.shortcutsHelp"
+msgstr "Pintasan keyboard"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.updatesChecked"
+msgstr "Pemeriksaan pembaruan selesai."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.updatesRunning"
+msgstr "Memeriksa pembaruan…"
 
 #. js-lingui-explicit-id
 #: app/lib/provider-failure-report.ts
@@ -10515,6 +10557,61 @@ msgstr "Penyiapan awal"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.welcome"
 msgstr "Selamat datang"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.closeButton"
+msgstr "Tutup"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.closeRow"
+msgstr "Tutup dialog ini"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.commandPalette"
+msgstr "Buka palet perintah"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.description"
+msgstr "Tombol untuk berpindah di MangaVerse. Tekan ? atau Escape untuk menutup."
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goDiscover"
+msgstr "Buka Jelajahi"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goLibrary"
+msgstr "Buka Perpustakaan"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goSettings"
+msgstr "Buka Pengaturan"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.openHelp"
+msgstr "Buka pintasan keyboard"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.search"
+msgstr "Buka Pencarian"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.section.shell"
+msgstr "Umum"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.title"
+msgstr "Pintasan keyboard"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

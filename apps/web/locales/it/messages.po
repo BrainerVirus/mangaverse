@@ -8255,6 +8255,11 @@ msgstr "Tavolozza dei comandi"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+msgid "palette.checkUpdates"
+msgstr "Controlla gli aggiornamenti"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
 msgid "palette.closeAria"
 msgstr "Chiudi la tavolozza dei comandi"
 
@@ -8262,6 +8267,18 @@ msgstr "Chiudi la tavolozza dei comandi"
 #: app/components/shell/CommandPalette.tsx
 msgid "palette.empty"
 msgstr "Nessun comando trovato."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts
+msgid "palette.openTitle"
+msgstr "Apri {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts
+msgid "palette.resumeTitle"
+msgstr "Continua a leggere {0}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -8272,6 +8289,31 @@ msgstr "Comandi di ricerca"
 #: app/components/shell/CommandPalette.tsx
 msgid "palette.searchPlaceholder"
 msgstr "Comandi di ricerca..."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.section.resume"
+msgstr "Riprendi"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.section.titles"
+msgstr "Titoli della biblioteca"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.shortcutsHelp"
+msgstr "Scorciatoie da tastiera"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.updatesChecked"
+msgstr "Controllo aggiornamenti completato."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.updatesRunning"
+msgstr "Controllo aggiornamenti…"
 
 #. js-lingui-explicit-id
 #: app/lib/provider-failure-report.ts
@@ -10515,6 +10557,61 @@ msgstr "Onboarding"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.welcome"
 msgstr "Benvenuto"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.closeButton"
+msgstr "Chiudi"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.closeRow"
+msgstr "Chiudi questa finestra di dialogo"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.commandPalette"
+msgstr "Apri la tavolozza dei comandi"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.description"
+msgstr "Tasti per spostarsi in MangaVerse. Premi ? o Escape per chiudere."
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goDiscover"
+msgstr "Vai a Scopri"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goLibrary"
+msgstr "Vai alla Biblioteca"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goSettings"
+msgstr "Vai alle Impostazioni"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.openHelp"
+msgstr "Apri scorciatoie da tastiera"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.search"
+msgstr "Vai a Cerca"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.section.shell"
+msgstr "Generale"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.title"
+msgstr "Scorciatoie da tastiera"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

@@ -1,5 +1,5 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import type { LibraryEntry, LibraryEntryId, LibraryViewState } from '@app/shared';
+import type { LibraryEntry, LibraryEntryId, LibraryViewState, MangaId } from '@app/shared';
 import type { LibraryItem, LibraryPageData } from './types.js';
 
 /** The first page a view loads; more pages are asked for as the user scrolls. */
@@ -116,4 +116,44 @@ export async function fetchLibraryPage(
     providers,
     viewState,
   };
+}
+
+/** Library titles whose title or alternate title matches `query`, bounded for the palette. */
+export async function fetchLibraryTitleMatches(
+  db: LocalDataHandle,
+  query: string,
+  limit: number,
+): Promise<LibraryItem[]> {
+  const trimmed = query.trim();
+  if (trimmed.length === 0 || limit <= 0) return [];
+  const viewState: LibraryViewState = {
+    layout: 'grid',
+    sort: { key: 'title', direction: 'asc' },
+    filter: { query: trimmed },
+  };
+  const page = await fetchLibraryItems(db, viewState, { limit });
+  return page.items;
+}
+
+/** Library items for stored manga ids, in the stored order; removed titles are left out. */
+export async function fetchLibraryItemsByIds(
+  db: LocalDataHandle,
+  mangaIds: readonly MangaId[],
+): Promise<LibraryItem[]> {
+  const unique = [...new Set(mangaIds)];
+  if (unique.length === 0) return [];
+  const { getLibraryEntryForManga, getMangaIdentities } = await import('@/data/library-repository');
+  const entries = (
+    await Promise.all(unique.map((mangaId) => getLibraryEntryForManga(db, mangaId)))
+  ).flatMap((entry): LibraryEntry[] => (entry === undefined ? [] : [entry]));
+  if (entries.length === 0) return [];
+  const identities = await getMangaIdentities(
+    db,
+    entries.map((entry) => entry.mangaId),
+  );
+  const identityById = new Map(identities.map((identity) => [identity.id, identity]));
+  return entries.flatMap((entry): LibraryItem[] => {
+    const manga = identityById.get(entry.mangaId);
+    return manga === undefined ? [] : [{ entry, manga }];
+  });
 }

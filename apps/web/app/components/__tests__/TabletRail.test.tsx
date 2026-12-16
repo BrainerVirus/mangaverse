@@ -38,6 +38,9 @@ vi.mock('@app/design-system', () => ({
   Button: ({ children, ...props }: { children: ReactNode }) => (
     <button {...props}>{children}</button>
   ),
+  Kbd: ({ children, keys }: { children?: ReactNode; keys?: string }) => (
+    <kbd>{keys ?? children}</kbd>
+  ),
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   Sheet: ({
     children,

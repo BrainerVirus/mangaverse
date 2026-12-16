@@ -34,9 +34,11 @@ export {
   type ChapterSort,
 } from './chapter-list.js';
 export {
+  fetchLibraryItemsByIds,
   fetchLibraryItems,
   fetchLibraryMangaIds,
   fetchLibraryPage,
+  fetchLibraryTitleMatches,
   fetchLibraryTotal,
   LIBRARY_PAGE_SIZE,
   type LibraryItemPage,
@@ -67,7 +69,11 @@ export {
   type DuplicateConfidence,
   type RankDuplicateOptions,
 } from './duplicate-candidates.js';
-export { fetchRecentLibrary, RECENT_LIBRARY_LIMIT } from './fetch-recent-library.js';
+export {
+  fetchRecentLibrary,
+  RECENT_LIBRARY_LIMIT,
+  type RecentLibraryItem,
+} from './fetch-recent-library.js';
 export {
   clearLibraryUpdateReport,
   LIBRARY_UPDATE_REPORT_KEY,

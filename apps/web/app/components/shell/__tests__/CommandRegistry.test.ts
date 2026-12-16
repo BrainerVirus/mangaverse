@@ -76,8 +76,8 @@ describe('CommandRegistry', () => {
     ];
 
     expect(groupCommandsBySection(commands).map(([section]) => section)).toEqual([
-      'Navigation',
       'Recent',
+      'Navigation',
       'App',
       'Custom',
     ]);

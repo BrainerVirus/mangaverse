@@ -1,13 +1,15 @@
 import type { AppDrizzleDb } from '@app/db';
 import {
+  fetchLibraryItemsByIds,
   fetchLibraryMangaIds,
   fetchLibraryOverview,
+  fetchLibraryTitleMatches,
   fetchRecentLibrary,
   libraryQueryKeys,
   readLibraryUpdateReport,
   RECENT_LIBRARY_LIMIT,
 } from '@/features/library';
-import type { LibraryFilter } from '@app/shared';
+import type { LibraryFilter, MangaId } from '@app/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from './query-timing.js';
 
@@ -15,6 +17,30 @@ export function recentLibraryQueryOptions(db: AppDrizzleDb, limit = RECENT_LIBRA
   return queryOptions({
     queryKey: libraryQueryKeys.recent(limit),
     queryFn: () => fetchRecentLibrary(db, limit),
+    staleTime: QUERY_STALE_TIMES.library,
+    gcTime: QUERY_GC_TIMES.library,
+  });
+}
+
+/** Bounded local title search for the palette's Open title commands; blank never queries. */
+export function libraryTitleSearchQueryOptions(db: AppDrizzleDb, query: string, limit: number) {
+  const trimmed = query.trim();
+  return queryOptions({
+    queryKey: libraryQueryKeys.titleSearch(trimmed, limit),
+    queryFn: () => fetchLibraryTitleMatches(db, trimmed, limit),
+    enabled: trimmed.length > 0,
+    staleTime: 0,
+    gcTime: QUERY_GC_TIMES.library,
+  });
+}
+
+/** Library titles for stored recent target ids; missing titles are omitted, not errors. */
+export function libraryTitleTargetsQueryOptions(db: AppDrizzleDb, mangaIds: readonly MangaId[]) {
+  const unique = [...new Set(mangaIds)];
+  return queryOptions({
+    queryKey: libraryQueryKeys.titleTargets(unique),
+    queryFn: () => fetchLibraryItemsByIds(db, unique),
+    enabled: unique.length > 0,
     staleTime: QUERY_STALE_TIMES.library,
     gcTime: QUERY_GC_TIMES.library,
   });

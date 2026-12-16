@@ -13,7 +13,7 @@ test('Given the shell, When a navigation command runs from the palette, Then the
   const palette = await openCommandPalette(page);
 
   await page.getByLabel('Search commands').fill('discover');
-  await expect(palette.getByText('Go to Discover')).toBeVisible();
+  await expect(palette.getByRole('option', { name: 'Go to Discover', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(/\/discover/, { timeout: 20_000 });

@@ -79,6 +79,7 @@ describe('fetchRecentLibrary', () => {
       'Alpha Series',
     ]);
     expect(recent[0]?.entry.lastReadChapterId).toBe('chapter-beta-1');
+    expect(recent[0]?.lastReadChapter?.title).toBe('chapter-beta-1');
   });
 
   it('caps the list without dropping the newest read', async () => {

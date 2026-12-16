@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LibraryItem } from '@/features/library';
 import type { InstalledProviderSummary } from '@app/extensions';
 import { toChapterId, toLibraryEntryId, toMangaId, toProviderMappingId } from '@app/shared';
-import { buildProviderCommands, buildRecentCommands } from '../useLocalCommands';
+import {
+  buildLibraryTitleCommands,
+  buildProviderCommands,
+  buildRecentCommands,
+} from '../useLocalCommands';
 
 function recentItem(title: string, chapterId?: string): LibraryItem {
   const mangaId = toMangaId(`manga-${title.toLowerCase().replaceAll(' ', '-')}`);
@@ -29,6 +33,16 @@ function recentItem(title: string, chapterId?: string): LibraryItem {
       unreadCount: 0,
       ...(chapterId === undefined ? {} : { lastReadChapterId: toChapterId(chapterId) }),
     },
+    ...(chapterId === undefined
+      ? {}
+      : {
+          lastReadChapter: {
+            id: toChapterId(chapterId),
+            providerMappingId: toProviderMappingId('mapping-1'),
+            title: `Ch. ${chapterId}`,
+            index: 1,
+          },
+        }),
   };
 }
 
@@ -37,7 +51,7 @@ describe('buildRecentCommands', () => {
     expect(buildRecentCommands([], vi.fn<() => void>(), vi.fn<() => void>())).toEqual([]);
   });
 
-  it('continues the newest title and opens the rest as details', () => {
+  it('resumes every recently read title with its chapter context and opens details too', () => {
     const openManga = vi.fn<() => void>();
     const openChapter = vi.fn<() => void>();
     const commands = buildRecentCommands(
@@ -49,13 +63,19 @@ describe('buildRecentCommands', () => {
     expect(commands.map((command) => command.label)).toEqual([
       'Continue reading Dorohedoro',
       'Open Dorohedoro',
+      'Continue reading Blame',
       'Open Blame',
     ]);
-    expect(commands.every((command) => command.section === 'Recent')).toBe(true);
+    expect(commands.every((command) => command.section === 'Resume')).toBe(true);
+    expect(commands[0]?.description).toBe('Ch. chapter-7');
+    expect(commands[2]?.description).toBe('Ch. chapter-2');
+    expect(commands[2]?.id).toBe('recent-resume:manga-blame');
 
     commands[0]?.handler();
     expect(openChapter).toHaveBeenCalledWith('chapter-7');
     commands[2]?.handler();
+    expect(openChapter).toHaveBeenLastCalledWith('chapter-2');
+    commands[3]?.handler();
     expect(openManga).toHaveBeenCalledWith('manga-blame');
   });
 });
@@ -94,5 +114,24 @@ describe('buildProviderCommands', () => {
       vi.fn<() => void>(),
     );
     expect(commands).toHaveLength(5);
+  });
+});
+
+describe('buildLibraryTitleCommands', () => {
+  it('builds bounded Open title commands in the Titles section and opens detail', () => {
+    const openManga = vi.fn<(id: string) => void>();
+    const items = Array.from({ length: 12 }, (_, index) =>
+      recentItem(`Title ${String(index)}`, `ch-${index}`),
+    );
+    const commands = buildLibraryTitleCommands(items, openManga);
+
+    expect(commands).toHaveLength(8);
+    expect(commands[0]).toMatchObject({
+      id: 'library-title:manga-title-0',
+      label: 'Open Title 0',
+      section: 'Titles',
+    });
+    commands[0]?.handler();
+    expect(openManga).toHaveBeenCalledWith('manga-title-0');
   });
 });

@@ -5,6 +5,10 @@ export const libraryQueryKeys = {
   page: (viewState: LibraryViewState) => [...libraryQueryKeys.all, 'page', viewState] as const,
   detail: (mangaId: MangaId) => [...libraryQueryKeys.all, 'detail', mangaId] as const,
   recent: (limit: number) => [...libraryQueryKeys.all, 'recent', limit] as const,
+  titleSearch: (query: string, limit: number) =>
+    [...libraryQueryKeys.all, 'title-search', query, limit] as const,
+  titleTargets: (mangaIds: readonly MangaId[]) =>
+    [...libraryQueryKeys.all, 'title-targets', ...mangaIds] as const,
   overview: (filter: LibraryFilter) => [...libraryQueryKeys.all, 'overview', filter] as const,
   savedViews: () => [...libraryQueryKeys.all, 'saved-views'] as const,
   updateReport: () => [...libraryQueryKeys.all, 'update-report'] as const,

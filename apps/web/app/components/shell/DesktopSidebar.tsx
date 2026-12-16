@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Sun, Moon, ChevronLeft } from 'lucide-react';
-import { Button, Tooltip, cn, buttonVariants } from '@app/design-system';
+import { Button, Kbd, Tooltip, cn, buttonVariants } from '@app/design-system';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';
@@ -41,7 +41,30 @@ function SidebarNavLink({
   );
 
   if (!expanded) {
-    return <Tooltip content={label}>{content}</Tooltip>;
+    const shortcutHint =
+      item.shortcut === undefined ? null : (
+        <span className="flex items-center gap-1">
+          {item.shortcut.map((key) => (
+            <Kbd key={key} keys={key} />
+          ))}
+        </span>
+      );
+    return (
+      <Tooltip
+        content={
+          shortcutHint === null ? (
+            label
+          ) : (
+            <span className="inline-flex items-center gap-2">
+              {label}
+              {shortcutHint}
+            </span>
+          )
+        }
+      >
+        {content}
+      </Tooltip>
+    );
   }
 
   return content;
@@ -83,7 +106,7 @@ function LocalizedDesktopSidebar() {
   const visuallyExpanded = sidebarExpanded || hoverExpanded;
 
   // Rail labels are hidden, so only the collapsed state needs a tooltip.
-  const withTooltip = (node: ReactNode, content: string) =>
+  const withTooltip = (node: ReactNode, content: ReactNode) =>
     visuallyExpanded ? node : <Tooltip content={content}>{node}</Tooltip>;
 
   // One shape for every bottom action: full-width row when expanded, centred square on the rail.
@@ -153,7 +176,10 @@ function LocalizedDesktopSidebar() {
               <span className="truncate">{t({ id: 'nav.collapse', message: 'Collapse' })}</span>
             ) : null}
           </Button>,
-          t({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' }),
+          <span className="inline-flex items-center gap-2">
+            {t({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' })}
+            <Kbd keys="mod+b" />
+          </span>,
         )}
 
         {withTooltip(
@@ -165,9 +191,7 @@ function LocalizedDesktopSidebar() {
             aria-label={t({ id: 'nav.openCommandPalette', message: 'Open command palette' })}
             className={actionClass}
           >
-            <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-control border border-sidebar-border bg-sidebar-accent px-1 font-mono type-micro text-sidebar-accent-foreground">
-              ⌘K
-            </kbd>
+            <Kbd keys="mod+k" />
             {visuallyExpanded ? (
               <span className="truncate">{t({ id: 'nav.commands', message: 'Commands' })}</span>
             ) : null}

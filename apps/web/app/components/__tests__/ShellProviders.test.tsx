@@ -2,9 +2,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
+import { screen } from '@testing-library/react';
 import { ShellProviders } from '../ShellProviders.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
+import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
+
+const routerMock = vi.hoisted(() => ({
+  pathname: '/library',
+  navigate: vi.fn<(options: unknown) => void>(),
+}));
 
 Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -15,15 +22,15 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
-    useLocation: () => ({ pathname: '/library' }),
+    useLocation: () => ({ pathname: routerMock.pathname }),
     useMatches: (opts: { select: (matches: { routeId: string; pathname: string }[]) => unknown }) =>
-      opts.select([{ routeId: '/library', pathname: '/library' }]),
-    useRouter: () => ({ navigate: vi.fn<(options: unknown) => void>(), subscribe: () => () => {} }),
+      opts.select([{ routeId: '/library', pathname: routerMock.pathname }]),
+    useRouter: () => ({ navigate: routerMock.navigate, subscribe: () => () => {} }),
     useRouterState: (opts?: { select?: (state: { location: { pathname: string } }) => unknown }) =>
       opts?.select
-        ? opts.select({ location: { pathname: '/library' } })
-        : { location: { pathname: '/library' } },
-    useNavigate: () => vi.fn<() => void>(),
+        ? opts.select({ location: { pathname: routerMock.pathname } })
+        : { location: { pathname: routerMock.pathname } },
+    useNavigate: () => routerMock.navigate,
     Link: ({ children, to, ...props }: { to: string; children: React.ReactNode }) => (
       <a href={to} {...props}>
         {children}
@@ -51,6 +58,7 @@ vi.mock('@app/design-system/motion', () => ({
   fadeIn: vi.fn<(...args: unknown[]) => unknown>(),
   commandPaletteEnter: vi.fn<(...args: unknown[]) => unknown>(),
   commandPaletteExit: vi.fn<(...args: unknown[]) => unknown>(),
+  pillGlide: vi.fn<(...args: unknown[]) => unknown>(),
   withThemeSwitchGuard: (_root: HTMLElement, apply: () => void) => apply(),
 }));
 
@@ -83,6 +91,10 @@ describe('ShellProviders', () => {
 
   beforeEach(() => {
     useCommandPaletteStore.setState({ isOpen: false, query: '' });
+    useShortcutsHelpStore.setState({ isOpen: false, pending: false });
+    useLayoutStore.setState({ deviceLayout: 'desktop', navSheetOpen: false });
+    routerMock.pathname = '/library';
+    routerMock.navigate.mockReset();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -131,6 +143,30 @@ describe('ShellProviders', () => {
 
     expect(useCommandPaletteStore.getState().isOpen).toBe(true);
   });
+
+  const dispatchKey = async (key: string, init: KeyboardEventInit = {}): Promise<KeyboardEvent> => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    await act(async () => {
+      window.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  const renderShell = async () => {
+    await act(async () => {
+      root.render(
+        <ShellProviders>
+          <div>Hello</div>
+        </ShellProviders>,
+      );
+    });
+    routerMock.navigate.mockClear();
+  };
 
   const pressCmdK = async () => {
     const event = new KeyboardEvent('keydown', {
@@ -182,5 +218,90 @@ describe('ShellProviders', () => {
 
     expect(first.defaultPrevented).toBe(false);
     expect(useCommandPaletteStore.getState().isOpen).toBe(false);
+  });
+
+  it('Given ?, When it is pressed, Then the shell shortcuts help dialog opens and Escape closes it', async () => {
+    await renderShell();
+    const event = await dispatchKey('?');
+    expect(event.defaultPrevented).toBe(true);
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(true);
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+
+    const focused = document.activeElement ?? document.body;
+    await act(async () => {
+      focused.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+  });
+
+  it('Given the reader route, Then shell shortcuts leave ? and / to the reader', async () => {
+    routerMock.pathname = '/reader/ch-1';
+    await renderShell();
+    const question = await dispatchKey('?');
+    const slash = await dispatchKey('/');
+    await dispatchKey('g');
+    await dispatchKey('l');
+    expect(question.defaultPrevented).toBe(false);
+    expect(slash.defaultPrevented).toBe(false);
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('Given G then L, Then the router navigates to the library; / navigates to search or focuses its field', async () => {
+    routerMock.pathname = '/discover';
+    await renderShell();
+    await dispatchKey('g');
+    await dispatchKey('l');
+    expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/library' });
+
+    await dispatchKey('/');
+    expect(routerMock.navigate).toHaveBeenLastCalledWith({ to: '/search' });
+
+    const input = document.createElement('input');
+    input.setAttribute('data-testid', 'search-input');
+    document.body.appendChild(input);
+    routerMock.pathname = '/search';
+    await renderShell();
+    await dispatchKey('/');
+    expect(input).toHaveFocus();
+    input.remove();
+  });
+
+  it('Given the palette or a modal dialog is open, Then shell shortcuts do not fire', async () => {
+    await renderShell();
+    useCommandPaletteStore.setState({ isOpen: true });
+    const paletteQuestion = await dispatchKey('?');
+    await dispatchKey('g');
+    await dispatchKey('l');
+    expect(paletteQuestion.defaultPrevented).toBe(false);
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+
+    useCommandPaletteStore.setState({ isOpen: false });
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+    await dispatchKey('?');
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+    modal.remove();
+  });
+
+  it('Given a field target or modifiers, Then shell shortcuts are ignored', async () => {
+    await renderShell();
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+    const modified = await dispatchKey('/', { metaKey: true });
+    expect(modified.defaultPrevented).toBe(false);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+    input.remove();
   });
 });
