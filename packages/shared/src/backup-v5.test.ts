@@ -611,8 +611,10 @@ describe('saved views in v5 backups (W4.3)', () => {
     const dupId = validV5();
     dupId['savedViews'] = [savedView, { ...savedView, name: 'Other', position: 1 }];
     const idRes = validateBackupDocument(dupId);
-    expect(idRes.ok).toBe(false);
-    if (!idRes.ok) expect(idRes.issues.map((issue) => issue.path)).toContain('savedViews.1.id');
+    expect(idRes).toMatchObject({
+      ok: false,
+      issues: expect.arrayContaining([expect.objectContaining({ path: 'savedViews.1.id' })]),
+    });
 
     const dupName = validV5();
     dupName['savedViews'] = [
@@ -620,8 +622,9 @@ describe('saved views in v5 backups (W4.3)', () => {
       { ...savedView, id: 'view-2', name: 'reading favorites', position: 1 },
     ];
     const nameRes = validateBackupDocument(dupName);
-    expect(nameRes.ok).toBe(false);
-    if (!nameRes.ok)
-      expect(nameRes.issues.map((issue) => issue.path)).toContain('savedViews.1.name');
+    expect(nameRes).toMatchObject({
+      ok: false,
+      issues: expect.arrayContaining([expect.objectContaining({ path: 'savedViews.1.name' })]),
+    });
   });
 });

@@ -26,20 +26,22 @@ function savedView(
   };
 }
 
+type CreateHandler = (input: { name: string; filter: LibraryFilter }) => Promise<void>;
+type RenameHandler = (id: LibraryViewId, name: string) => Promise<void>;
+type DeleteHandler = (id: LibraryViewId) => Promise<void>;
+
 function renderToolbar(overrides: Partial<Parameters<typeof LibraryToolbar>[0]> = {}) {
   const props = {
     viewState: DEFAULT_LIBRARY_VIEW_STATE,
     categories: [],
     providers: [],
-    onViewStateChange: vi.fn<(next: typeof DEFAULT_LIBRARY_VIEW_STATE) => void>(),
-    onFilterChange: vi.fn<(filter: typeof DEFAULT_LIBRARY_VIEW_STATE.filter) => void>(),
+    onViewStateChange: vi.fn<(next: LibraryViewState) => void>(),
+    onFilterChange: vi.fn<(filter: LibraryFilter) => void>(),
     onOrganize: vi.fn<(action: LibraryOrganizationAction) => Promise<void>>(async () => {}),
     savedViews: [] as readonly LibrarySavedView[],
-    onCreateSavedView: vi.fn<
-      (input: { name: string; filter: typeof DEFAULT_LIBRARY_VIEW_STATE.filter }) => Promise<void>
-    >(async () => {}),
-    onRenameSavedView: vi.fn<(id: string, name: string) => Promise<void>>(async () => {}),
-    onDeleteSavedView: vi.fn<(id: string) => Promise<void>>(async () => {}),
+    onCreateSavedView: vi.fn<CreateHandler>(async () => {}),
+    onRenameSavedView: vi.fn<RenameHandler>(async () => {}),
+    onDeleteSavedView: vi.fn<DeleteHandler>(async () => {}),
     ...overrides,
   };
   render(<LibraryToolbar {...props} />);
@@ -54,9 +56,9 @@ describe('library saved views', () => {
           viewState: DEFAULT_LIBRARY_VIEW_STATE,
           categories: [],
           providers: [],
-          onViewStateChange: vi.fn(),
-          onFilterChange: vi.fn(),
-          onCreateSavedView: vi.fn(async () => {}),
+          onViewStateChange: vi.fn<(next: LibraryViewState) => void>(),
+          onFilterChange: vi.fn<(filter: LibraryFilter) => void>(),
+          onCreateSavedView: vi.fn<CreateHandler>(async () => {}),
         }}
       />,
     );
@@ -75,8 +77,8 @@ describe('library saved views', () => {
         viewState={DEFAULT_LIBRARY_VIEW_STATE}
         categories={[]}
         providers={[]}
-        onViewStateChange={vi.fn()}
-        onFilterChange={vi.fn()}
+        onViewStateChange={vi.fn<(next: LibraryViewState) => void>()}
+        onFilterChange={vi.fn<(filter: LibraryFilter) => void>()}
       />,
     );
     expect(screen.queryByRole('button', { name: 'Save this view' })).toBeNull();
@@ -223,10 +225,10 @@ describe('library saved views', () => {
     const user = userEvent.setup();
     renderToolbar({
       savedViews: [savedView('view-reading', 'Reading', { statuses: ['reading'] }, 0)],
-      onRenameSavedView: vi.fn(async () => {
+      onRenameSavedView: vi.fn<RenameHandler>(async () => {
         throw new Error('internal rename text');
       }),
-      onDeleteSavedView: vi.fn(async () => {
+      onDeleteSavedView: vi.fn<DeleteHandler>(async () => {
         throw new Error('internal delete text');
       }),
     });

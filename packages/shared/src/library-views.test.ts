@@ -65,12 +65,16 @@ describe('library view predicate wrapper', () => {
     });
 
     const wrongVersion = validateLibraryViewPredicate({ version: 2, filter: {} });
-    expect(wrongVersion.ok).toBe(false);
-    if (!wrongVersion.ok) expect(wrongVersion.error.code).toBe('library.view.predicate_invalid');
+    expect(wrongVersion).toMatchObject({
+      ok: false,
+      error: { code: 'library.view.predicate_invalid' },
+    });
 
     const extra = validateLibraryViewPredicate({ version: 1, filter: {}, extra: true });
-    expect(extra.ok).toBe(false);
-    if (!extra.ok) expect(extra.error.message).toContain('Unknown saved view predicate field');
+    expect(extra).toMatchObject({
+      ok: false,
+      error: { message: 'Unknown saved view predicate field "extra".' },
+    });
 
     expect(validateLibraryViewPredicate({ version: 1 })).toMatchObject({
       ok: false,
