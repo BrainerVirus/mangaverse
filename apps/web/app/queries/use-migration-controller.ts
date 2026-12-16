@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import type { AppDrizzleDb, MigrationApplyReport, MigrationPreviewReport } from '@app/db';
@@ -19,6 +20,7 @@ import {
 } from '@/features/migration/index.js';
 import { libraryQueryKeys } from '@/features/library';
 
+import { i18n } from '@/i18n/runtime';
 import { failureMessage } from '../lib/app-feedback.js';
 import type { MigrationSearch } from '../lib/migration-search.js';
 import {
@@ -295,7 +297,12 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     },
     onError: (error) => {
       setPreview(null);
-      setApplyError(failureMessage(error, 'Could not preview migration.'));
+      setApplyError(
+        failureMessage(
+          error,
+          i18n._(msg({ id: 'migration.error.preview', message: 'Could not preview migration.' })),
+        ),
+      );
     },
   });
 
@@ -343,7 +350,12 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
       void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
     },
     onError: (error) => {
-      setApplyError(failureMessage(error, 'Migration failed.'));
+      setApplyError(
+        failureMessage(
+          error,
+          i18n._(msg({ id: 'migration.error.apply', message: 'Migration failed.' })),
+        ),
+      );
     },
   });
 
@@ -371,7 +383,12 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
       void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
     },
     onError: (error) => {
-      setRollbackError(failureMessage(error, 'Could not undo migration.'));
+      setRollbackError(
+        failureMessage(
+          error,
+          i18n._(msg({ id: 'migration.error.rollback', message: 'Could not undo migration.' })),
+        ),
+      );
     },
   });
 

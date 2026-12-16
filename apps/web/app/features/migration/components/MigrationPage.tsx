@@ -1,4 +1,8 @@
 import { formatters } from '@/i18n/formatters';
+import type { I18n } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { MigrationHistoryEntry, MigrationPreviewReport } from '@/data/migration-repository';
 import {
@@ -15,7 +19,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ErrorState,
   Input,
   Label,
   DividedList,
@@ -31,10 +34,16 @@ import {
   PageContainer,
   PageHeader,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 
 import { MIGRATION_BATCH_LIMIT, summarizeMigrationBatch } from '../batch-migration.js';
 import { migrationConfidenceBand } from '../score-migration-match.js';
 import { summarizeMigrationPreview } from '../summarize-migration.js';
+import {
+  migrationBandLabel,
+  migrationIssueText,
+  migrationSeverityLabel,
+} from '../migration-copy.js';
 import type {
   MigrationApplyReportView,
   MigrationCandidate,
@@ -100,24 +109,36 @@ export interface MigrationPageProps {
 }
 
 const PRESERVED_ITEMS = [
-  'Reading progress and read state',
-  'Categories and collections',
-  'Favorite and library entry',
-  'Tracking links where the target supports them',
-  'Reader settings and per-title overrides',
+  msg({ id: 'migration.preserved.progress', message: 'Reading progress and read state' }),
+  msg({ id: 'migration.preserved.categories', message: 'Categories and collections' }),
+  msg({ id: 'migration.preserved.library', message: 'Favorite and library entry' }),
+  msg({
+    id: 'migration.preserved.tracking',
+    message: 'Tracking links where the target supports them',
+  }),
+  msg({ id: 'migration.preserved.reader', message: 'Reader settings and per-title overrides' }),
 ] as const;
 
 const NOT_MIGRATED_ITEMS = [
-  'Downloaded or cached chapter files',
-  'Source provider ids, auth and provider-only metadata',
-  'Provider-specific URLs and page caches',
+  msg({ id: 'migration.notMigrated.files', message: 'Downloaded or cached chapter files' }),
+  msg({
+    id: 'migration.notMigrated.providerData',
+    message: 'Source provider ids, auth and provider-only metadata',
+  }),
+  msg({ id: 'migration.notMigrated.urls', message: 'Provider-specific URLs and page caches' }),
 ] as const;
 
-const MIGRATION_HEADER = {
-  title: 'Migration',
-  description:
-    'Move library titles from one provider to another. Review matches before applying changes.',
-} as const;
+function useMigrationHeader() {
+  const { t } = useLingui();
+  return {
+    title: t({ id: 'migration.title', message: 'Migration' }),
+    description: t({
+      id: 'migration.description',
+      message:
+        'Move library titles from one provider to another. Review matches before applying changes.',
+    }),
+  };
+}
 
 const EMPTY_REQUESTED_IDS: readonly string[] = [];
 const EMPTY_REQUESTED_TITLES: Readonly<Record<string, string>> = {};
@@ -138,15 +159,17 @@ function confidenceVariant(band: MigrationConfidenceBand) {
 }
 
 function ConfidenceBadge({ confidence }: { confidence: number }) {
+  const { t, i18n } = useLingui();
   const band = migrationConfidenceBand(confidence);
+  const percent = Math.round(confidence * 100);
   return (
     // A span: its only use is inside a target-match `<button>`.
     <Badge
       as="span"
       variant={confidenceVariant(band)}
-      title={`${Math.round(confidence * 100)}% match`}
+      title={t({ id: 'migration.matchPercent', message: `${percent}% match` })}
     >
-      {band}
+      {migrationBandLabel(band, i18n)}
     </Badge>
   );
 }
@@ -160,8 +183,13 @@ function TargetSearchStatus({
   state: MigrationTargetSearchState;
   onRetry: () => void;
 }) {
+  const { t } = useLingui();
   if (state.isLoading) {
-    return <p className="text-xs text-muted-foreground">Searching {providerName}…</p>;
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t({ id: 'migration.search.searching', message: `Searching ${providerName}…` })}
+      </p>
+    );
   }
 
   if (state.error !== null) {
@@ -171,7 +199,7 @@ function TargetSearchStatus({
           {state.error}
         </p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {t({ id: 'migration.retry', message: 'Retry' })}
         </Button>
       </div>
     );
@@ -180,7 +208,10 @@ function TargetSearchStatus({
   if (state.results.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        No matches on {providerName}. Enter the target id manually.
+        {t({
+          id: 'migration.search.noMatches',
+          message: `No matches on ${providerName}. Enter the target id manually.`,
+        })}
       </p>
     );
   }
@@ -189,28 +220,42 @@ function TargetSearchStatus({
 }
 
 function PreviewIssueList({ preview }: { preview: MigrationPreviewReport }) {
+  const { t, i18n } = useLingui();
   const summary = summarizeMigrationPreview(preview);
+  const blockedLabel = t({ id: 'migration.badge.blocked', message: 'blocked' });
 
   return (
     <div className="flex flex-col gap-4">
       <Alert>
-        <AlertTitle>Migration preview</AlertTitle>
+        <AlertTitle>
+          {t({ id: 'migration.preview.title', message: 'Migration preview' })}
+        </AlertTitle>
         <AlertDescription>
           {summary.canApply
-            ? `${summary.appliedCount} title(s) ready to migrate. ${summary.skippedCount} blocked.`
-            : 'No titles can be migrated with the current selections.'}
+            ? t({
+                id: 'migration.preview.summary',
+                message: `${summary.appliedCount} title(s) ready to migrate. ${summary.skippedCount} blocked.`,
+              })
+            : t({
+                id: 'migration.preview.none',
+                message: 'No titles can be migrated with the current selections.',
+              })}
         </AlertDescription>
       </Alert>
 
-      <DividedList aria-label="Migration preview items">
+      <DividedList
+        aria-label={t({ id: 'migration.preview.itemsAria', message: 'Migration preview items' })}
+      >
         {preview.items.map((item) => (
           <DividedRow key={item.mangaId} layout="stacked">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-foreground">{item.canonicalTitle}</span>
               {item.blocked ? (
-                <Badge variant="destructive">blocked</Badge>
+                <Badge variant="destructive">{blockedLabel}</Badge>
               ) : (
-                <Badge variant="secondary">ready</Badge>
+                <Badge variant="secondary">
+                  {t({ id: 'migration.badge.ready', message: 'ready' })}
+                </Badge>
               )}
             </div>
             <p className="text-muted-foreground">
@@ -221,9 +266,9 @@ function PreviewIssueList({ preview }: { preview: MigrationPreviewReport }) {
                 {item.issues.map((issue) => (
                   <li key={`${issue.code}-${issue.message}`} className="text-muted-foreground">
                     <Badge variant={issue.severity === 'error' ? 'destructive' : 'secondary'}>
-                      {issue.severity}
+                      {migrationSeverityLabel(issue.severity, i18n)}
                     </Badge>{' '}
-                    {issue.message}
+                    {migrationIssueText(issue, i18n)}
                   </li>
                 ))}
               </ul>
@@ -248,20 +293,31 @@ function ProviderSection({
   onSourceProviderChange: (providerId: string) => void;
   onTargetProviderChange: (providerId: string) => void;
 }) {
+  const { t } = useLingui();
+  const sourceLabel = t({ id: 'migration.providers.source', message: 'Source provider' });
+  const targetLabel = t({ id: 'migration.providers.target', message: 'Target provider' });
   return (
     <SettingsSection
-      title="Providers"
-      description="Choose where titles come from and where they should move."
+      title={t({ id: 'migration.providers.title', message: 'Providers' })}
+      description={t({
+        id: 'migration.providers.description',
+        message: 'Choose where titles come from and where they should move.',
+      })}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="migration-source-provider">Source provider</Label>
+          <Label htmlFor="migration-source-provider">{sourceLabel}</Label>
           <Select
             onValueChange={(value) => onSourceProviderChange(value)}
             {...(sourceProviderId !== null ? { value: sourceProviderId } : {})}
           >
-            <SelectTrigger id="migration-source-provider" aria-label="Source provider">
-              <SelectValue placeholder="Select source provider" />
+            <SelectTrigger id="migration-source-provider" aria-label={sourceLabel}>
+              <SelectValue
+                placeholder={t({
+                  id: 'migration.providers.selectSource',
+                  message: 'Select source provider',
+                })}
+              />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -275,14 +331,19 @@ function ProviderSection({
           </Select>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="migration-target-provider">Target provider</Label>
+          <Label htmlFor="migration-target-provider">{targetLabel}</Label>
           <Select
             onValueChange={(value) => onTargetProviderChange(value)}
             disabled={sourceProviderId === null}
             {...(targetProviderId !== null ? { value: targetProviderId } : {})}
           >
-            <SelectTrigger id="migration-target-provider" aria-label="Target provider">
-              <SelectValue placeholder="Select target provider" />
+            <SelectTrigger id="migration-target-provider" aria-label={targetLabel}>
+              <SelectValue
+                placeholder={t({
+                  id: 'migration.providers.selectTarget',
+                  message: 'Select target provider',
+                })}
+              />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -331,6 +392,8 @@ function CandidateRow({
   const state: MigrationTargetSearchState = isStale
     ? { isLoading: true, error: null, results: [] }
     : searchState;
+  const { t } = useLingui();
+  const title = candidate.canonicalTitle;
   const hasSelection = selectedId.length > 0;
   const canInclude = hasSelection || state.results.length > 0;
   const includeId = useId();
@@ -339,9 +402,21 @@ function CandidateRow({
     <DividedRow key={candidate.mangaId} layout="form">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-foreground">{candidate.canonicalTitle}</span>
-        {candidate.isDefaultProvider ? <Badge variant="secondary">default</Badge> : null}
-        {candidate.isActiveProvider ? <Badge variant="secondary">active</Badge> : null}
-        {blocked ? <Badge variant="destructive">blocked</Badge> : null}
+        {candidate.isDefaultProvider ? (
+          <Badge variant="secondary">
+            {t({ id: 'migration.badge.default', message: 'default' })}
+          </Badge>
+        ) : null}
+        {candidate.isActiveProvider ? (
+          <Badge variant="secondary">
+            {t({ id: 'migration.badge.active', message: 'active' })}
+          </Badge>
+        ) : null}
+        {blocked ? (
+          <Badge variant="destructive">
+            {t({ id: 'migration.badge.blocked', message: 'blocked' })}
+          </Badge>
+        ) : null}
         <label
           htmlFor={includeId}
           className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground"
@@ -350,7 +425,10 @@ function CandidateRow({
             id={includeId}
             checked={hasSelection}
             disabled={blocked || !canInclude}
-            aria-label={`Include ${candidate.canonicalTitle} in migration`}
+            aria-label={t({
+              id: 'migration.candidate.includeAria',
+              message: `Include ${title} in migration`,
+            })}
             onCheckedChange={(checked) => {
               const best = state.results[0];
               if (checked === true && best !== undefined) {
@@ -360,18 +438,31 @@ function CandidateRow({
               onTargetMangaIdChange(candidate.mangaId, '');
             }}
           />
-          Include
+          {t({ id: 'migration.candidate.include', message: 'Include' })}
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">Source id: {candidate.sourceProviderMangaId}</p>
+      <p className="text-xs text-muted-foreground">
+        {t({
+          id: 'migration.candidate.sourceId',
+          message: `Source id: ${candidate.sourceProviderMangaId}`,
+        })}
+      </p>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`search-${candidate.mangaId}`}>Search on {targetProviderName}</Label>
+        <Label htmlFor={`search-${candidate.mangaId}`}>
+          {t({ id: 'migration.candidate.searchOn', message: `Search on ${targetProviderName}` })}
+        </Label>
         <Input
           id={`search-${candidate.mangaId}`}
           value={searchQuery}
-          placeholder={`Search ${targetProviderName} by title`}
-          aria-label={`Target search for ${candidate.canonicalTitle}`}
+          placeholder={t({
+            id: 'migration.candidate.searchPlaceholder',
+            message: `Search ${targetProviderName} by title`,
+          })}
+          aria-label={t({
+            id: 'migration.candidate.searchAria',
+            message: `Target search for ${title}`,
+          })}
           onChange={(event) => onSearchQueryChange(candidate.mangaId, event.target.value)}
         />
         <TargetSearchStatus
@@ -381,7 +472,10 @@ function CandidateRow({
         />
         <ul
           className="flex flex-col gap-2"
-          aria-label={`Target matches for ${candidate.canonicalTitle}`}
+          aria-label={t({
+            id: 'migration.candidate.matchesAria',
+            message: `Target matches for ${title}`,
+          })}
         >
           {state.results.map((result) => {
             const isSelected = selectedId === result.providerMangaId;
@@ -406,7 +500,7 @@ function CandidateRow({
                     <>
                       {' '}
                       <Badge as="span" variant="secondary">
-                        selected
+                        {t({ id: 'migration.badge.selected', message: 'selected' })}
                       </Badge>
                     </>
                   ) : null}
@@ -416,12 +510,17 @@ function CandidateRow({
           })}
         </ul>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`target-${candidate.mangaId}`}>Target provider manga id</Label>
+          <Label htmlFor={`target-${candidate.mangaId}`}>
+            {t({ id: 'migration.candidate.targetId', message: 'Target provider manga id' })}
+          </Label>
           <Input
             id={`target-${candidate.mangaId}`}
             value={selectedId}
             onChange={(event) => onTargetMangaIdChange(candidate.mangaId, event.target.value)}
-            placeholder="Select a match or enter an id"
+            placeholder={t({
+              id: 'migration.candidate.targetIdPlaceholder',
+              message: 'Select a match or enter an id',
+            })}
           />
         </div>
       </div>
@@ -468,6 +567,7 @@ function CandidateSection({
   onPreview: () => void;
   onClearPreview: () => void;
 }) {
+  const { t } = useLingui();
   const [hideBlocked, setHideBlocked] = useState(false);
   const hideBlockedId = useId();
 
@@ -498,30 +598,45 @@ function CandidateSection({
 
   return (
     <SettingsSection
-      title="Library titles"
-      description="Search the target provider for each title, review the match, then choose what to migrate."
+      title={t({ id: 'migration.candidates.title', message: 'Library titles' })}
+      description={t({
+        id: 'migration.candidates.description',
+        message:
+          'Search the target provider for each title, review the match, then choose what to migrate.',
+      })}
     >
       <Alert className="mb-4">
-        <AlertTitle>Downloaded chapters may not migrate</AlertTitle>
+        <AlertTitle>
+          {t({
+            id: 'migration.candidates.downloadsTitle',
+            message: 'Downloaded chapters may not migrate',
+          })}
+        </AlertTitle>
         <AlertDescription>
-          Cached or downloaded chapter files and provider-specific data stay with the source
-          provider. Export a backup before a large migration.
+          {t({
+            id: 'migration.candidates.downloadsBody',
+            message:
+              'Cached or downloaded chapter files and provider-specific data stay with the source provider. Export a backup before a large migration.',
+          })}
         </AlertDescription>
       </Alert>
 
       {candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No library titles are linked to the selected source provider.
+          {t({
+            id: 'migration.candidates.empty',
+            message: 'No library titles are linked to the selected source provider.',
+          })}
         </p>
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" onClick={onSelectAllMatched}>
-                Select all matched
+                {t({ id: 'migration.candidates.selectAll', message: 'Select all matched' })}
               </Button>
               <Button size="sm" variant="ghost" onClick={onDeselectAll}>
-                Deselect all
+                {t({ id: 'migration.candidates.deselectAll', message: 'Deselect all' })}
               </Button>
               {preview !== null ? (
                 <label
@@ -533,17 +648,21 @@ function CandidateSection({
                     checked={hideBlocked}
                     onCheckedChange={(checked) => setHideBlocked(checked === true)}
                   />
-                  Hide blocked
+                  {t({ id: 'migration.candidates.hideBlocked', message: 'Hide blocked' })}
                 </label>
               ) : null}
             </div>
             <p className="text-xs text-muted-foreground" aria-live="polite">
-              {summary.selectedCount} of {summary.totalCount} selected · {summary.matchedCount} with
-              matches · {summary.blockedCount} blocked
+              {t({
+                id: 'migration.candidates.summary',
+                message: `${summary.selectedCount} of ${summary.totalCount} selected · ${summary.matchedCount} with matches · ${summary.blockedCount} blocked`,
+              })}
             </p>
           </div>
 
-          <DividedList aria-label="Migration candidates">
+          <DividedList
+            aria-label={t({ id: 'migration.candidates.aria', message: 'Migration candidates' })}
+          >
             {visibleCandidates.map((candidate) => (
               <CandidateRow
                 key={candidate.mangaId}
@@ -573,11 +692,13 @@ function CandidateSection({
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={onPreview} disabled={!canPreview || isPreviewing || isApplying}>
-          {isPreviewing ? 'Previewing…' : 'Preview migration'}
+          {isPreviewing
+            ? t({ id: 'migration.previewing', message: 'Previewing…' })
+            : t({ id: 'migration.preview', message: 'Preview migration' })}
         </Button>
         {hasPreview ? (
           <Button variant="outline" onClick={onClearPreview} disabled={isPreviewing || isApplying}>
-            Clear preview
+            {t({ id: 'migration.clearPreview', message: 'Clear preview' })}
           </Button>
         ) : null}
       </div>
@@ -596,15 +717,22 @@ function ReviewSection({
   isApplying: boolean;
   onRequestApply: () => void;
 }) {
+  const { t } = useLingui();
   return (
-    <SettingsSection title="Review" description="Confirm warnings before applying migration.">
+    <SettingsSection
+      title={t({ id: 'migration.review.title', message: 'Review' })}
+      description={t({
+        id: 'migration.review.description',
+        message: 'Confirm warnings before applying migration.',
+      })}
+    >
       <PreviewIssueList preview={preview} />
       <div className="mt-4">
         <Button
           onClick={onRequestApply}
           disabled={!summarizeMigrationPreview(preview).canApply || isPreviewing || isApplying}
         >
-          Review and apply
+          {t({ id: 'migration.review.apply', message: 'Review and apply' })}
         </Button>
       </div>
     </SettingsSection>
@@ -626,6 +754,7 @@ function SummaryDialog({
   onOpenBackup: () => void;
   onConfirm: () => void;
 }) {
+  const { t, i18n } = useLingui();
   const readyItems = preview?.items.filter((item) => !item.blocked) ?? [];
   const blockedItems = preview?.items.filter((item) => item.blocked) ?? [];
 
@@ -633,27 +762,42 @@ function SummaryDialog({
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
       <DialogContent size="xl">
         <DialogHeader>
-          <DialogTitle>Review migration</DialogTitle>
+          <DialogTitle>
+            {t({ id: 'migration.summary.title', message: 'Review migration' })}
+          </DialogTitle>
           <DialogDescription>
-            {readyItems.length} title(s) will be mapped. {blockedItems.length} will be skipped.
+            {t({
+              id: 'migration.summary.description',
+              message: `${readyItems.length} title(s) will be mapped. ${blockedItems.length} will be skipped.`,
+            })}
           </DialogDescription>
         </DialogHeader>
 
         <DialogBody>
           <Alert>
-            <AlertTitle>Back up first</AlertTitle>
+            <AlertTitle>
+              {t({ id: 'migration.summary.backupTitle', message: 'Back up first' })}
+            </AlertTitle>
             <AlertDescription>
-              Migration cannot be undone once the target mappings change again. Export a backup
-              before applying.
+              {t({
+                id: 'migration.summary.backupBody',
+                message:
+                  'Migration cannot be undone once the target mappings change again. Export a backup before applying.',
+              })}
               <Button className="mt-3" variant="outline" size="sm" onClick={onOpenBackup}>
-                Open backup
+                {t({ id: 'migration.summary.openBackup', message: 'Open backup' })}
               </Button>
             </AlertDescription>
           </Alert>
 
-          <section aria-label="Selected mappings">
+          <section
+            aria-label={t({ id: 'migration.summary.selectedAria', message: 'Selected mappings' })}
+          >
             <h3 className="type-label mb-2 text-foreground">
-              Selected mappings ({readyItems.length})
+              {t({
+                id: 'migration.summary.selected',
+                message: `Selected mappings (${readyItems.length})`,
+              })}
             </h3>
             <DividedList>
               {readyItems.map((item) => (
@@ -668,17 +812,21 @@ function SummaryDialog({
           </section>
 
           {blockedItems.length > 0 ? (
-            <section aria-label="Blocked mappings">
+            <section
+              aria-label={t({ id: 'migration.summary.blockedAria', message: 'Blocked mappings' })}
+            >
               <h3 className="type-label mb-2 text-foreground">
-                Blocked or skipped ({blockedItems.length})
+                {t({
+                  id: 'migration.summary.blocked',
+                  message: `Blocked or skipped (${blockedItems.length})`,
+                })}
               </h3>
               <DividedList>
                 {blockedItems.map((item) => (
                   <DividedRow key={item.mangaId} layout="stacked">
                     <span className="font-medium">{item.canonicalTitle}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {item.issues.find((issue) => issue.severity === 'error')?.message ??
-                        'Not eligible for migration.'}
+                      <BlockedReason issues={item.issues} i18n={i18n} />
                     </span>
                   </DividedRow>
                 ))}
@@ -687,19 +835,30 @@ function SummaryDialog({
           ) : null}
 
           <div className="grid gap-4 @2xl:grid-cols-2">
-            <section aria-label="Preserved data">
-              <h3 className="type-label mb-2 text-foreground">Preserved</h3>
+            <section
+              aria-label={t({ id: 'migration.summary.preservedAria', message: 'Preserved data' })}
+            >
+              <h3 className="type-label mb-2 text-foreground">
+                {t({ id: 'migration.summary.preserved', message: 'Preserved' })}
+              </h3>
               <ul className="list-disc flex flex-col gap-1 pl-5 text-sm text-muted-foreground">
                 {PRESERVED_ITEMS.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item.id}>{i18n._(item)}</li>
                 ))}
               </ul>
             </section>
-            <section aria-label="Not migrated data">
-              <h3 className="type-label mb-2 text-foreground">Not migrated</h3>
+            <section
+              aria-label={t({
+                id: 'migration.summary.notMigratedAria',
+                message: 'Not migrated data',
+              })}
+            >
+              <h3 className="type-label mb-2 text-foreground">
+                {t({ id: 'migration.summary.notMigrated', message: 'Not migrated' })}
+              </h3>
               <ul className="list-disc flex flex-col gap-1 pl-5 text-sm text-muted-foreground">
                 {NOT_MIGRATED_ITEMS.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item.id}>{i18n._(item)}</li>
                 ))}
               </ul>
             </section>
@@ -708,15 +867,30 @@ function SummaryDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t({ id: 'migration.cancel', message: 'Cancel' })}
           </Button>
           <Button onClick={onConfirm} disabled={isApplying || readyItems.length === 0}>
-            {isApplying ? 'Applying…' : 'Confirm migration'}
+            {isApplying
+              ? t({ id: 'migration.applying', message: 'Applying…' })
+              : t({ id: 'migration.confirm', message: 'Confirm migration' })}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function BlockedReason({
+  issues,
+  i18n,
+}: {
+  issues: MigrationPreviewReport['items'][number]['issues'];
+  i18n: I18n;
+}) {
+  const issue = issues.find((candidate) => candidate.severity === 'error');
+  return issue === undefined
+    ? i18n._(msg({ id: 'migration.summary.notEligible', message: 'Not eligible for migration.' }))
+    : migrationIssueText(issue, i18n);
 }
 
 function RollbackStatus({
@@ -726,19 +900,39 @@ function RollbackStatus({
   summary: MigrationRollbackSummary | null;
   error: string | null;
 }) {
+  const { t, i18n } = useLingui();
   if (summary === null && error === null) return null;
 
   return (
     <>
       {summary !== null ? (
         <Alert>
-          <AlertTitle>Migration undone</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'migration.undone.title', message: 'Migration undone' })}
+          </AlertTitle>
           <AlertDescription>
-            {summary.restoredCount} title(s) restored.
+            {i18n._(
+              msg({
+                id: 'migration.undone.restored',
+                message: `${summary.restoredCount} title(s) restored.`,
+              }),
+            )}
             {summary.alreadyRestoredCount > 0
-              ? ` ${summary.alreadyRestoredCount} already matched the previous state.`
+              ? i18n._(
+                  msg({
+                    id: 'migration.undone.alreadyRestored',
+                    message: ` ${summary.alreadyRestoredCount} already matched the previous state.`,
+                  }),
+                )
               : ''}
-            {summary.skippedCount > 0 ? ` ${summary.skippedCount} could not be restored.` : ''}
+            {summary.skippedCount > 0
+              ? i18n._(
+                  msg({
+                    id: 'migration.undone.skipped',
+                    message: ` ${summary.skippedCount} could not be restored.`,
+                  }),
+                )
+              : ''}
           </AlertDescription>
           {summary.skipped.length > 0 ? (
             <ul className="mt-2 flex flex-col gap-1 text-sm">
@@ -754,7 +948,9 @@ function RollbackStatus({
 
       {error !== null ? (
         <Alert variant="destructive">
-          <AlertTitle>Undo unavailable</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'migration.undo.unavailable', message: 'Undo unavailable' })}
+          </AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -781,33 +977,48 @@ function ApplyReportPanel({
   onRollback: () => void;
   onDismissApplyStatus: () => void;
 }) {
+  const { t } = useLingui();
   if (applyReport === null && applyError === null) return null;
 
   return (
-    <section aria-label="Migration report" className="flex flex-col gap-3">
+    <section
+      aria-label={t({ id: 'migration.report.aria', message: 'Migration report' })}
+      className="flex flex-col gap-3"
+    >
       {applyReport !== null ? (
         <Alert>
-          <AlertTitle>Migration applied</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'migration.report.title', message: 'Migration applied' })}
+          </AlertTitle>
           <AlertDescription>
-            {applyReport.appliedCount} title(s) migrated. {applyReport.skippedCount} skipped.
+            {t({
+              id: 'migration.report.summary',
+              message: `${applyReport.appliedCount} title(s) migrated. ${applyReport.skippedCount} skipped.`,
+            })}
           </AlertDescription>
         </Alert>
       ) : null}
 
       {applyError !== null ? (
         <Alert variant="destructive">
-          <AlertTitle>Migration failed</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'migration.report.failed', message: 'Migration failed' })}
+          </AlertTitle>
           <AlertDescription>{applyError}</AlertDescription>
         </Alert>
       ) : null}
 
       {applyReport !== null ? (
-        <DividedList aria-label="Migration report items">
+        <DividedList
+          aria-label={t({ id: 'migration.report.itemsAria', message: 'Migration report items' })}
+        >
           {applyReport.items.map((item) => (
             <DividedRow key={`${item.mangaId}-${item.status}`} layout="stacked">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={item.status === 'applied' ? 'secondary' : 'destructive'}>
-                  {item.status}
+                  {item.status === 'applied'
+                    ? t({ id: 'migration.status.applied', message: 'applied' })
+                    : t({ id: 'migration.status.skipped', message: 'skipped' })}
                 </Badge>
                 <span className="font-medium">{item.title}</span>
               </div>
@@ -823,15 +1034,20 @@ function ApplyReportPanel({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" onClick={onRollback} disabled={!canRollback || isRollingBack}>
-          {isRollingBack ? 'Undoing…' : 'Undo this migration'}
+          {isRollingBack
+            ? t({ id: 'migration.undo.undoing', message: 'Undoing…' })
+            : t({ id: 'migration.undo.action', message: 'Undo this migration' })}
         </Button>
         {!canRollback && rollbackSummary === null ? (
           <p className="text-xs text-muted-foreground">
-            Undo is only available until these mappings change again.
+            {t({
+              id: 'migration.undo.window',
+              message: 'Undo is only available until these mappings change again.',
+            })}
           </p>
         ) : null}
         <Button variant="ghost" onClick={onDismissApplyStatus}>
-          Dismiss
+          {t({ id: 'migration.dismiss', message: 'Dismiss' })}
         </Button>
       </div>
     </section>
@@ -845,15 +1061,21 @@ function HistorySection({
   history: readonly MigrationHistoryEntry[];
   titleFor: (mangaId: string) => string;
 }) {
+  const { t } = useLingui();
   return (
     <SettingsSection
-      title="Recent migrations"
-      description="Applied migrations recorded in the local database."
+      title={t({ id: 'migration.history.title', message: 'Recent migrations' })}
+      description={t({
+        id: 'migration.history.description',
+        message: 'Applied migrations recorded in the local database.',
+      })}
     >
       {history.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No migrations recorded yet.</p>
+        <p className="text-sm text-muted-foreground">
+          {t({ id: 'migration.history.empty', message: 'No migrations recorded yet.' })}
+        </p>
       ) : (
-        <DividedList aria-label="Migration history">
+        <DividedList aria-label={t({ id: 'migration.history.aria', message: 'Migration history' })}>
           {history.map((entry) => (
             <DividedRow key={entry.id} layout="stacked">
               <span className="font-medium">{entry.canonicalTitle ?? titleFor(entry.mangaId)}</span>
@@ -876,10 +1098,11 @@ function RequestedTitleList({
   mangaIds: readonly string[];
   titles: Readonly<Record<string, string>>;
 }) {
+  const { t } = useLingui();
   return (
     <ul
       className="mt-2 list-disc flex flex-col gap-1 pl-5 text-sm"
-      aria-label="Skipped selected titles"
+      aria-label={t({ id: 'migration.handoff.skippedAria', message: 'Skipped selected titles' })}
     >
       {mangaIds.map((mangaId) => (
         <li key={mangaId}>{titles[mangaId] ?? mangaId}</li>
@@ -899,23 +1122,34 @@ function SelectionHandoffNotice({
   sourceProviderId: string | null;
   providers: readonly MigrationProviderOption[];
 }) {
+  const { t, i18n } = useLingui();
   if (requestedMangaIds.length === 0) return null;
 
   const nameFor = (providerId: string) =>
     providers.find((provider) => provider.id === providerId)?.name ?? providerId;
   const sourceNames = requestedSourceProviderIds.map(nameFor);
   const selectedName = sourceProviderId === null ? undefined : nameFor(sourceProviderId);
+  const sourceName = sourceNames[0];
 
   if (sourceNames.length > 1) {
     return (
       <Alert>
-        <AlertTitle>Multiple source providers in this selection</AlertTitle>
+        <AlertTitle>
+          {t({
+            id: 'migration.handoff.multipleTitle',
+            message: 'Multiple source providers in this selection',
+          })}
+        </AlertTitle>
         <AlertDescription>
-          This batch groups titles by their preferred provider mapping across{' '}
-          {sourceNames.join(', ')}. Migration works one source mapping at a time: choose the
-          provider whose mappings you want to migrate. Titles without a mapping on that provider are
-          skipped and listed below.
-          {selectedName !== undefined ? ` Showing ${selectedName}.` : ''}
+          {i18n._(
+            msg({
+              id: 'migration.handoff.multipleBody',
+              message: `This batch groups titles by their preferred provider mapping across ${sourceNames.join(', ')}. Migration works one source mapping at a time: choose the provider whose mappings you want to migrate. Titles without a mapping on that provider are skipped and listed below.`,
+            }),
+          )}
+          {selectedName !== undefined
+            ? t({ id: 'migration.handoff.showing', message: ` Showing ${selectedName}.` })
+            : ''}
         </AlertDescription>
       </Alert>
     );
@@ -923,11 +1157,29 @@ function SelectionHandoffNotice({
 
   return (
     <Alert>
-      <AlertTitle>Library selection</AlertTitle>
+      <AlertTitle>
+        {t({ id: 'migration.handoff.selectionTitle', message: 'Library selection' })}
+      </AlertTitle>
       <AlertDescription>
-        {requestedMangaIds.length} selected {requestedMangaIds.length === 1 ? 'title' : 'titles'}
-        {sourceNames.length === 1 ? ` with a mapping on ${sourceNames[0]}` : ''}. Only mappings for
-        this batch are offered.
+        {sourceName !== undefined && sourceNames.length === 1
+          ? i18n._(
+              msg({
+                id: 'migration.handoff.selectionOnSource',
+                message: plural(requestedMangaIds.length, {
+                  one: `# selected title with a mapping on ${sourceName}. Only mappings for this batch are offered.`,
+                  other: `# selected titles with a mapping on ${sourceName}. Only mappings for this batch are offered.`,
+                }),
+              }),
+            )
+          : i18n._(
+              msg({
+                id: 'migration.handoff.selection',
+                message: plural(requestedMangaIds.length, {
+                  one: '# selected title. Only mappings for this batch are offered.',
+                  other: '# selected titles. Only mappings for this batch are offered.',
+                }),
+              }),
+            )}
       </AlertDescription>
     </Alert>
   );
@@ -942,13 +1194,25 @@ function UnavailableSourceNotice({
   requestedMangaIds: readonly string[];
   requestedTitles: Readonly<Record<string, string>>;
 }) {
+  const { t, i18n } = useLingui();
   return (
     <Alert variant="destructive">
-      <AlertTitle>Selected source provider is unavailable</AlertTitle>
+      <AlertTitle>
+        {t({
+          id: 'migration.handoff.unavailableTitle',
+          message: 'Selected source provider is unavailable',
+        })}
+      </AlertTitle>
       <AlertDescription>
-        {providerId} is not installed or enabled, so the {requestedMangaIds.length} selected{' '}
-        {requestedMangaIds.length === 1 ? 'title' : 'titles'} cannot be migrated from it. Install or
-        enable the provider, choose another source, or start again from the library.
+        {i18n._(
+          msg({
+            id: 'migration.handoff.unavailableBody',
+            message: plural(requestedMangaIds.length, {
+              one: `${providerId} is not installed or enabled, so the # selected title cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.`,
+              other: `${providerId} is not installed or enabled, so the # selected titles cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.`,
+            }),
+          }),
+        )}
       </AlertDescription>
       <RequestedTitleList mangaIds={requestedMangaIds} titles={requestedTitles} />
     </Alert>
@@ -964,14 +1228,24 @@ function SkippedSelectionNotice({
   requestedTitles: Readonly<Record<string, string>>;
   sourceProviderName: string;
 }) {
+  const { t, i18n } = useLingui();
   if (skippedRequestedIds.length === 0) return null;
 
   return (
     <Alert variant="destructive">
-      <AlertTitle>Some selected titles were skipped</AlertTitle>
+      <AlertTitle>
+        {t({ id: 'migration.handoff.skippedTitle', message: 'Some selected titles were skipped' })}
+      </AlertTitle>
       <AlertDescription>
-        {skippedRequestedIds.length} {skippedRequestedIds.length === 1 ? 'title is' : 'titles are'}{' '}
-        no longer in the library or have no mapping on {sourceProviderName}.
+        {i18n._(
+          msg({
+            id: 'migration.handoff.skippedBody',
+            message: plural(skippedRequestedIds.length, {
+              one: `# title is no longer in the library or have no mapping on ${sourceProviderName}.`,
+              other: `# titles are no longer in the library or have no mapping on ${sourceProviderName}.`,
+            }),
+          }),
+        )}
       </AlertDescription>
       <RequestedTitleList mangaIds={skippedRequestedIds} titles={requestedTitles} />
     </Alert>
@@ -987,21 +1261,40 @@ function HandoffErrorNotice({
   idCount?: number;
   onClearHandoff?: () => void;
 }) {
+  const { t } = useLingui();
   const tooMany = error === 'too-many';
+  const limit = MIGRATION_BATCH_LIMIT;
 
   return (
     <Alert variant="destructive">
       <AlertTitle>
-        {tooMany ? 'Too many titles for one migration batch' : 'Invalid migration link'}
+        {tooMany
+          ? t({
+              id: 'migration.handoff.tooManyTitle',
+              message: 'Too many titles for one migration batch',
+            })
+          : t({ id: 'migration.handoff.invalidTitle', message: 'Invalid migration link' })}
       </AlertTitle>
       <AlertDescription>
         {tooMany
-          ? `This link carries ${idCount ?? 'too many'} titles; one batch accepts at most ${MIGRATION_BATCH_LIMIT}. Reduce the selection in the library and try again.`
-          : 'The title list in this link could not be read, so no batch was loaded. Return to the library and choose Migrate selected again.'}
+          ? idCount === undefined
+            ? t({
+                id: 'migration.handoff.tooManyUnknown',
+                message: `This link carries too many titles; one batch accepts at most ${limit}. Reduce the selection in the library and try again.`,
+              })
+            : t({
+                id: 'migration.handoff.tooManyBody',
+                message: `This link carries ${idCount} titles; one batch accepts at most ${limit}. Reduce the selection in the library and try again.`,
+              })
+          : t({
+              id: 'migration.handoff.invalidBody',
+              message:
+                'The title list in this link could not be read, so no batch was loaded. Return to the library and choose Migrate selected again.',
+            })}
       </AlertDescription>
       {onClearHandoff !== undefined ? (
         <Button className="mt-3" variant="outline" size="sm" onClick={onClearHandoff}>
-          Clear this link
+          {t({ id: 'migration.handoff.clear', message: 'Clear this link' })}
         </Button>
       ) : null}
     </Alert>
@@ -1039,6 +1332,7 @@ function HandoffSection({
   onTargetProviderChange: (providerId: string) => void;
   children: ReactNode;
 }) {
+  const { t } = useLingui();
   if (handoffError !== undefined) {
     return (
       <HandoffErrorNotice
@@ -1078,7 +1372,7 @@ function HandoffSection({
           requestedTitles={requestedTitles}
           sourceProviderName={
             providers.find((provider) => provider.id === sourceProviderId)?.name ??
-            'the selected source provider'
+            t({ id: 'migration.handoff.selectedSource', message: 'the selected source provider' })
           }
         />
       )}
@@ -1088,7 +1382,15 @@ function HandoffSection({
   );
 }
 
-export function MigrationPage({
+export function MigrationPage(props: MigrationPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedMigrationPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMigrationPage({
   isLoading,
   isError,
   onRetryLoad,
@@ -1132,6 +1434,9 @@ export function MigrationPage({
   onOpenBackup,
   onClearHandoff,
 }: MigrationPageProps) {
+  const { t } = useLingui();
+  const header = useMigrationHeader();
+  const pageLabel = t({ id: 'migration.title', message: 'Migration' });
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const titlesById = useMemo(() => {
@@ -1156,13 +1461,14 @@ export function MigrationPage({
   const showCandidates =
     sourceProviderId !== null && targetProviderId !== null && sourceProviderId !== targetProviderId;
   const targetProviderName =
-    providers.find((provider) => provider.id === targetProviderId)?.name ?? 'the target provider';
+    providers.find((provider) => provider.id === targetProviderId)?.name ??
+    t({ id: 'migration.targetFallback', message: 'the target provider' });
 
   if (isLoading) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Migration" className="flex flex-col gap-6">
-          <PageHeader {...MIGRATION_HEADER} />
+        <section aria-label={pageLabel} className="flex flex-col gap-6">
+          <PageHeader {...header} />
           <LoadingState type="sections" count={2} />
         </section>
       </PageContainer>
@@ -1172,10 +1478,14 @@ export function MigrationPage({
   if (isError) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Migration">
+        <section aria-label={pageLabel}>
           <ErrorState
-            title="Migration unavailable"
-            message="Local database is not ready. Try again after the app finishes initializing."
+            title={t({ id: 'migration.unavailableTitle', message: 'Migration unavailable' })}
+            message={t({
+              id: 'migration.unavailable',
+              message:
+                'Local database is not ready. Try again after the app finishes initializing.',
+            })}
             {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
           />
         </section>
@@ -1185,8 +1495,8 @@ export function MigrationPage({
 
   return (
     <PageContainer variant="read">
-      <section aria-label="Migration" className="flex flex-col gap-6">
-        <PageHeader {...MIGRATION_HEADER} />
+      <section aria-label={pageLabel} className="flex flex-col gap-6">
+        <PageHeader {...header} />
 
         <ApplyReportPanel
           applyReport={applyReport}

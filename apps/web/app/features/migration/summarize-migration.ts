@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro';
+import { i18n } from '@/i18n/runtime';
 import type { MigrationApplyReport, MigrationPreviewReport } from '@/data/migration-repository';
 
 import type {
@@ -51,7 +53,8 @@ export function summarizeMigrationRollback(
     skipped: report.skipped.map((item) => ({
       mangaId: item.mangaId,
       title: titles[item.mangaId] ?? item.mangaId,
-      reason: item.error ?? 'Not restored.',
+      reason:
+        item.error ?? i18n._(msg({ id: 'migration.undone.notRestored', message: 'Not restored.' })),
     })),
   };
 }

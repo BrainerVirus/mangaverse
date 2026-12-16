@@ -1,9 +1,27 @@
+import { msg } from '@lingui/core/macro';
+import { classifyAppError } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
+import { classifiedFailureText } from '@/lib/failure-copy';
 import { rankMigrationSearchResults } from './score-migration-match.js';
 import type {
   MigrationSearchCandidate,
   MigrationSearchResult,
   MigrationTargetSearchState,
 } from './types.js';
+
+/** The user-safe row text for a failed target search; provider text never reaches the page. */
+function searchFailureText(error: unknown): string {
+  return classifiedFailureText(
+    classifyAppError(error, {
+      ...(typeof globalThis.navigator === 'undefined'
+        ? {}
+        : { online: globalThis.navigator.onLine }),
+      fallbackMessage: i18n._(
+        msg({ id: 'migration.search.failed', message: 'Target provider search failed.' }),
+      ),
+    }),
+  );
+}
 
 export type MigrationTargetSearchOutcome =
   | { readonly status: 'ok'; readonly results: readonly MigrationSearchResult[] }
@@ -22,11 +40,7 @@ export function toMigrationTargetSearchState(input: {
     return {
       isLoading: input.isFetching,
       error:
-        input.error === null || input.error === undefined
-          ? null
-          : input.error instanceof Error
-            ? input.error.message
-            : 'Target search failed.',
+        input.error === null || input.error === undefined ? null : searchFailureText(input.error),
       results: [],
     };
   }
@@ -57,7 +71,7 @@ export async function searchMigrationTargets(
   } catch (error) {
     return {
       status: 'error',
-      message: error instanceof Error ? error.message : 'Target provider search failed.',
+      message: searchFailureText(error),
     };
   }
 }
