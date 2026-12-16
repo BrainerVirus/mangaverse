@@ -466,6 +466,30 @@ describe('0013 chapter release identity', () => {
   });
 });
 
+describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', () => {
+  it('Given a 0014 database, When the pre-S8 bundled runner opens it, Then it applies nothing and the schema is unchanged', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+    const schema = raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values;
+
+    // A deploy rollback serves the bundle that shipped 0000..0012; its runner skips by hash.
+    expect(() =>
+      migrateDatabaseFromBundled(
+        raw,
+        { ...journal, entries: journal.entries.slice(0, 13) },
+        migrationFiles.slice(0, 13),
+      ),
+    ).not.toThrow();
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(15);
+    expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
+      schema,
+    );
+    expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
+    raw.close();
+  });
+});
+
 describe('0014 chapter page locator expiry', () => {
   it('Given a pre-S14b profile, When migrated, Then locators gain typed expiry, duplicates collapse and metadata survives', async () => {
     const SQL = await initSqlJs();
