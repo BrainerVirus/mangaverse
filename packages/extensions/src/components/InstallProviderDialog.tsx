@@ -19,9 +19,124 @@ import type {
   ExtensionInstallPreview,
   ExtensionInstallSession,
   PublisherKeyTrustInfo,
+  PublisherKeyTrustStatus,
 } from '../core/index.js';
-import { ContentFlagsGrid } from './ContentFlagsGrid.js';
-import { KeyTrustPrompt } from './KeyTrustPrompt.js';
+import {
+  ContentFlagsGrid,
+  DEFAULT_CONTENT_FLAGS_GRID_LABELS,
+  type ContentFlagsGridLabels,
+} from './ContentFlagsGrid.js';
+import {
+  DEFAULT_KEY_TRUST_PROMPT_LABELS,
+  KeyTrustPrompt,
+  type KeyTrustPromptLabels,
+} from './KeyTrustPrompt.js';
+import { withLabelDefaults } from './label-defaults.js';
+
+export interface InstallPreviewLabels {
+  readonly flags: ContentFlagsGridLabels;
+  readonly keyTrust: KeyTrustPromptLabels;
+  readonly version: string;
+  readonly publisher: string;
+  readonly unknown: string;
+  readonly source: string;
+  readonly manifestUrl: string;
+  readonly platforms: string;
+  readonly languages: string;
+  readonly capabilities: string;
+  readonly noneDeclared: string;
+  readonly capabilityLimitations: string;
+  readonly permissions: string;
+  readonly networkDomains: string;
+  readonly noNetworkAccess: string;
+  readonly checksum: string;
+  /** Checksum row copy keyed by the install preview's checksum status code. */
+  readonly checksumStatus: (status: ExtensionInstallPreview['checksumStatus']) => string;
+  readonly signature: string;
+  /** Signature row copy keyed by verification status, key id and key-trust status. */
+  readonly signatureText: (
+    status: ExtensionInstallPreview['signatureStatus'],
+    keyId: string,
+    keyTrust: PublisherKeyTrustStatus | undefined,
+  ) => string;
+  readonly unknownKey: string;
+  readonly contentFlagsTitle: string;
+  readonly matureContentTitle: string;
+  /** The localized mature-flag names joined for the warning sentence. */
+  readonly matureContentBody: (flags: readonly string[]) => string;
+  readonly reviewWarningsTitle: string;
+}
+
+function defaultChecksumStatus(status: ExtensionInstallPreview['checksumStatus']): string {
+  return status === 'present_unverified' ? 'Present (unverified)' : 'Not provided';
+}
+
+function defaultSignatureText(
+  status: ExtensionInstallPreview['signatureStatus'],
+  keyId: string,
+  keyTrust: PublisherKeyTrustStatus | undefined,
+): string {
+  if (status === 'present_unverified') return 'Unverified (present)';
+  if (status !== 'verified') return 'Unverified (not provided)';
+  const untrustedCustom =
+    keyTrust !== undefined && keyTrust !== 'official' && keyTrust !== 'trusted-custom';
+  return untrustedCustom
+    ? `Signature valid (Ed25519, ${keyId}) · publisher key unverified`
+    : `Verified (Ed25519, ${keyId})`;
+}
+
+export const DEFAULT_INSTALL_PREVIEW_LABELS: InstallPreviewLabels = {
+  flags: DEFAULT_CONTENT_FLAGS_GRID_LABELS,
+  keyTrust: DEFAULT_KEY_TRUST_PROMPT_LABELS,
+  version: 'Version',
+  publisher: 'Publisher',
+  unknown: 'Unknown',
+  source: 'Source',
+  manifestUrl: 'Manifest URL',
+  platforms: 'Platforms',
+  languages: 'Languages',
+  capabilities: 'Capabilities',
+  noneDeclared: 'None declared',
+  capabilityLimitations: 'Capability limitations',
+  permissions: 'Permissions',
+  networkDomains: 'Network domains',
+  noNetworkAccess: 'No network access',
+  checksum: 'Checksum',
+  checksumStatus: defaultChecksumStatus,
+  signature: 'Signature',
+  signatureText: defaultSignatureText,
+  unknownKey: 'unknown key',
+  contentFlagsTitle: 'Content flags',
+  matureContentTitle: 'Mature content',
+  matureContentBody: (flags) =>
+    `This provider declares ${flags.join(', ')} content. Content from this provider may not be suitable for all readers.`,
+  reviewWarningsTitle: 'Review warnings',
+};
+
+export interface InstallProviderDialogLabels {
+  readonly preview: InstallPreviewLabels;
+  readonly title: string;
+  readonly description: string;
+  readonly manifestUrl: string;
+  readonly installFailedTitle: string;
+  readonly cancel: string;
+  readonly confirmInstall: string;
+  readonly fetching: string;
+  readonly reviewManifest: string;
+}
+
+export const DEFAULT_INSTALL_PROVIDER_DIALOG_LABELS: InstallProviderDialogLabels = {
+  preview: DEFAULT_INSTALL_PREVIEW_LABELS,
+  title: 'Install provider',
+  description:
+    'Enter a manifest URL to review capabilities, permissions, and content flags before installing.',
+  manifestUrl: 'Manifest URL',
+  installFailedTitle: 'Install failed',
+  cancel: 'Cancel',
+  confirmInstall: 'Confirm install',
+  fetching: 'Fetching…',
+  reviewManifest: 'Review manifest',
+};
 
 export interface InstallProviderDialogProps {
   open: boolean;
@@ -38,27 +153,15 @@ export interface InstallProviderDialogProps {
   onFetchManifest: () => void;
   onConfirmInstall: () => void;
   onCancel: () => void;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<InstallProviderDialogLabels> | undefined;
 }
 
 const CONTENT_FLAGS = [
-  { key: 'nsfw', label: 'NSFW' },
-  { key: 'suggestive', label: 'Suggestive' },
-  { key: 'violence', label: 'Violence' },
+  { key: 'nsfw', label: 'nsfw' },
+  { key: 'suggestive', label: 'suggestive' },
+  { key: 'violence', label: 'violence' },
 ] as const;
-
-function signatureLabel(preview: ExtensionInstallPreview): string {
-  if (preview.signatureStatus === 'present_unverified') return 'Unverified (present)';
-  if (preview.signatureStatus !== 'verified') return 'Unverified (not provided)';
-  const keyId = preview.signatureKeyId ?? 'unknown key';
-  const keyTrust = preview.signatureKeyTrust;
-  const untrustedCustom =
-    keyTrust !== undefined &&
-    keyTrust.status !== 'official' &&
-    keyTrust.status !== 'trusted-custom';
-  return untrustedCustom
-    ? `Signature valid (Ed25519, ${keyId}) · publisher key unverified`
-    : `Verified (Ed25519, ${keyId})`;
-}
 
 function customKeyTrust(
   keyTrust: PublisherKeyTrustInfo | undefined,
@@ -69,28 +172,40 @@ function customKeyTrust(
 function PreviewKeyTrust({
   keyTrust,
   onTrustKey,
+  labels,
 }: {
   readonly keyTrust: PublisherKeyTrustInfo | undefined;
   readonly onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+  readonly labels: KeyTrustPromptLabels;
 }) {
   const custom = customKeyTrust(keyTrust);
   if (custom === undefined) return null;
-  return <KeyTrustPrompt trust={custom} {...(onTrustKey !== undefined ? { onTrustKey } : {})} />;
+  return (
+    <KeyTrustPrompt
+      trust={custom}
+      {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+      labels={labels}
+    />
+  );
 }
 
 export function InstallPreviewPanel({
   preview,
   onTrustKey,
+  labels,
 }: {
   preview: ExtensionInstallPreview;
   onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
+  labels?: Partial<InstallPreviewLabels> | undefined;
 }) {
+  const copy = withLabelDefaults(DEFAULT_INSTALL_PREVIEW_LABELS, labels);
   const enabledCapabilities = Object.entries(preview.capabilities)
     .filter(([, enabled]) => enabled)
     .map(([key]) => key);
   const matureFlags = CONTENT_FLAGS.filter((flag) => preview.contentFlags[flag.key]).map(
-    (flag) => flag.label,
+    (flag) => copy.flags[flag.label],
   );
+  const signatureKeyId = preview.signatureKeyId ?? copy.unknownKey;
 
   return (
     <ListRow tone="outline" padding="md" className="flex flex-col gap-4">
@@ -102,38 +217,38 @@ export function InstallPreviewPanel({
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">Version</dt>
+          <dt className="text-muted-foreground">{copy.version}</dt>
           <dd>{preview.version}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Publisher</dt>
-          <dd>{preview.publisher ?? 'Unknown'}</dd>
+          <dt className="text-muted-foreground">{copy.publisher}</dt>
+          <dd>{preview.publisher ?? copy.unknown}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Source</dt>
+          <dt className="text-muted-foreground">{copy.source}</dt>
           <dd className="break-all">{preview.sourceUrl}</dd>
         </div>
         {preview.manifestUrl !== undefined ? (
           <div>
-            <dt className="text-muted-foreground">Manifest URL</dt>
+            <dt className="text-muted-foreground">{copy.manifestUrl}</dt>
             <dd className="break-all">{preview.manifestUrl}</dd>
           </div>
         ) : null}
         <div>
-          <dt className="text-muted-foreground">Platforms</dt>
+          <dt className="text-muted-foreground">{copy.platforms}</dt>
           <dd>{preview.platforms.join(', ')}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Languages</dt>
+          <dt className="text-muted-foreground">{copy.languages}</dt>
           <dd>{preview.languages.join(', ') || '—'}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Capabilities</dt>
-          <dd>{enabledCapabilities.join(', ') || 'None declared'}</dd>
+          <dt className="text-muted-foreground">{copy.capabilities}</dt>
+          <dd>{enabledCapabilities.join(', ') || copy.noneDeclared}</dd>
         </div>
         {preview.capabilityLimitations.length > 0 ? (
           <div>
-            <dt className="text-muted-foreground">Capability limitations</dt>
+            <dt className="text-muted-foreground">{copy.capabilityLimitations}</dt>
             <dd>
               <ul className="list-disc pl-5">
                 {preview.capabilityLimitations.map((limitation) => (
@@ -144,14 +259,14 @@ export function InstallPreviewPanel({
           </div>
         ) : null}
         <div>
-          <dt className="text-muted-foreground">Permissions</dt>
-          <dd>{preview.permissions.join(', ') || 'None declared'}</dd>
+          <dt className="text-muted-foreground">{copy.permissions}</dt>
+          <dd>{preview.permissions.join(', ') || copy.noneDeclared}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Network domains</dt>
+          <dt className="text-muted-foreground">{copy.networkDomains}</dt>
           <dd>
             {preview.domains.length === 0 ? (
-              'No network access'
+              copy.noNetworkAccess
             ) : (
               <ul className="list-disc pl-5">
                 {preview.domains.map((domain) => (
@@ -162,38 +277,38 @@ export function InstallPreviewPanel({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Checksum</dt>
-          <dd>
-            {preview.checksumStatus === 'present_unverified'
-              ? 'Present (unverified)'
-              : 'Not provided'}
-          </dd>
+          <dt className="text-muted-foreground">{copy.checksum}</dt>
+          <dd>{copy.checksumStatus(preview.checksumStatus)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Signature</dt>
-          <dd data-testid="install-signature">{signatureLabel(preview)}</dd>
+          <dt className="text-muted-foreground">{copy.signature}</dt>
+          <dd data-testid="install-signature">
+            {copy.signatureText(
+              preview.signatureStatus,
+              signatureKeyId,
+              preview.signatureKeyTrust?.status,
+            )}
+          </dd>
         </div>
       </dl>
       <PreviewKeyTrust
         keyTrust={preview.signatureKeyTrust}
         {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+        labels={copy.keyTrust}
       />
       <div>
-        <p className="mb-2 text-sm text-muted-foreground">Content flags</p>
-        <ContentFlagsGrid flags={preview.contentFlags} />
+        <p className="mb-2 text-sm text-muted-foreground">{copy.contentFlagsTitle}</p>
+        <ContentFlagsGrid flags={preview.contentFlags} labels={copy.flags} />
       </div>
       {matureFlags.length > 0 ? (
         <Alert variant="destructive">
-          <AlertTitle>Mature content</AlertTitle>
-          <AlertDescription>
-            This provider declares {matureFlags.join(', ')} content. Content from this provider may
-            not be suitable for all readers.
-          </AlertDescription>
+          <AlertTitle>{copy.matureContentTitle}</AlertTitle>
+          <AlertDescription>{copy.matureContentBody(matureFlags)}</AlertDescription>
         </Alert>
       ) : null}
       {preview.warnings.length > 0 ? (
         <Alert>
-          <AlertTitle>Review warnings</AlertTitle>
+          <AlertTitle>{copy.reviewWarningsTitle}</AlertTitle>
           <AlertDescription>
             <ul className="list-disc pl-5">
               {preview.warnings.map((warning) => (
@@ -220,7 +335,9 @@ export function InstallProviderDialog({
   onFetchManifest,
   onConfirmInstall,
   onCancel,
+  labels,
 }: InstallProviderDialogProps) {
+  const copy = withLabelDefaults(DEFAULT_INSTALL_PROVIDER_DIALOG_LABELS, labels);
   const awaitingConfirmation =
     session?.step === 'awaitingConfirmation' && session.preview !== undefined;
   const installing = session?.step === 'installing';
@@ -229,17 +346,14 @@ export function InstallProviderDialog({
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
       <DialogContent size="lg" data-testid="install-provider-dialog">
         <DialogHeader>
-          <DialogTitle>Install provider</DialogTitle>
-          <DialogDescription>
-            Enter a manifest URL to review capabilities, permissions, and content flags before
-            installing.
-          </DialogDescription>
+          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
 
         <DialogBody data-testid="install-provider-body">
           <div className="flex flex-col gap-4 py-1.5">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="manifest-url">Manifest URL</Label>
+              <Label htmlFor="manifest-url">{copy.manifestUrl}</Label>
               <Input
                 id="manifest-url"
                 type="url"
@@ -252,7 +366,7 @@ export function InstallProviderDialog({
 
             {errorMessage !== null ? (
               <Alert variant="destructive">
-                <AlertTitle>Install failed</AlertTitle>
+                <AlertTitle>{copy.installFailedTitle}</AlertTitle>
                 <AlertDescription>{errorMessage}</AlertDescription>
               </Alert>
             ) : null}
@@ -262,6 +376,7 @@ export function InstallProviderDialog({
                 <InstallPreviewPanel
                   preview={session.preview!}
                   {...(onTrustKey !== undefined ? { onTrustKey } : {})}
+                  labels={copy.preview}
                 />
                 {contentNoMatchNotice}
               </>
@@ -276,11 +391,11 @@ export function InstallProviderDialog({
             onClick={onCancel}
             disabled={isLoading || installing}
           >
-            Cancel
+            {copy.cancel}
           </Button>
           {awaitingConfirmation ? (
             <Button type="button" onClick={onConfirmInstall} disabled={isLoading || installing}>
-              Confirm install
+              {copy.confirmInstall}
             </Button>
           ) : (
             <Button
@@ -288,7 +403,7 @@ export function InstallProviderDialog({
               onClick={onFetchManifest}
               disabled={isLoading || manifestUrl.trim().length === 0}
             >
-              {isLoading ? 'Fetching…' : 'Review manifest'}
+              {isLoading ? copy.fetching : copy.reviewManifest}
             </Button>
           )}
         </DialogFooter>

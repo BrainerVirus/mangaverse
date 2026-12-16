@@ -15,19 +15,14 @@ import {
   createExtensionInstallSession,
   downloadJson,
   exportExtensionRegistryData,
-  ExtensionsPage,
   extensionsQueryKeys,
   fetchExtensionImportDocumentFromUrl,
   fetchExtensionsPage,
   importExtensionRegistry,
-  InstallProviderDialog,
   loadProviderSettings,
-  ManualPublisherKeyDialog,
   parseExtensionImportDocument,
   prepareExtensionImport,
   prepareManualProviderInstall,
-  RecipeInstallDialog,
-  RegistryImportDialog,
   setProviderEnabled,
   trustCustomPublisherKey,
   verifyExtensionImportPreview,
@@ -53,6 +48,13 @@ import {
 } from '../lib/provider-allowlist-sync.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import {
+  LocalizedExtensionsPage,
+  LocalizedInstallProviderDialog,
+  LocalizedManualPublisherKeyDialog,
+  LocalizedRecipeInstallDialog,
+  LocalizedRegistryImportDialog,
+} from '@/features/extensions';
 
 function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient) {
   const { t } = useLingui();
@@ -509,7 +511,7 @@ function ExtensionsDialogs({
   onRegistryOpenChange,
   onKeyOpenChange,
 }: {
-  install: Parameters<typeof InstallProviderDialog>[0];
+  install: Parameters<typeof LocalizedInstallProviderDialog>[0];
   recipe: ReturnType<typeof useRecipeInstall>;
   registry: ReturnType<typeof useRegistryImport>;
   publisherKey: ReturnType<typeof useManualPublisherKey>;
@@ -525,9 +527,12 @@ function ExtensionsDialogs({
 }) {
   return (
     <>
-      <InstallProviderDialog {...install} contentNoMatchNotice={installContentNoMatchNotice} />
+      <LocalizedInstallProviderDialog
+        {...install}
+        contentNoMatchNotice={installContentNoMatchNotice}
+      />
 
-      <RecipeInstallDialog
+      <LocalizedRecipeInstallDialog
         open={recipeOpen}
         onOpenChange={onRecipeOpenChange}
         review={recipe.review}
@@ -547,7 +552,7 @@ function ExtensionsDialogs({
         reinstall={reinstallName === undefined ? null : { providerName: reinstallName }}
       />
 
-      <RegistryImportDialog
+      <LocalizedRegistryImportDialog
         open={registry.open}
         onOpenChange={onRegistryOpenChange}
         jsonText={registry.jsonText}
@@ -575,7 +580,7 @@ function ExtensionsDialogs({
         }}
       />
 
-      <ManualPublisherKeyDialog
+      <LocalizedManualPublisherKeyDialog
         open={keyOpen}
         onOpenChange={onKeyOpenChange}
         preview={publisherKey.preview}
@@ -876,7 +881,7 @@ function LocalizedExtensionsRoute() {
 
   return (
     <>
-      <ExtensionsPage
+      <LocalizedExtensionsPage
         data={data}
         isLoading={dbStatus === 'loading' || isLoading}
         isError={dbStatus === 'error' || isError}

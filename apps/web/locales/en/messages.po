@@ -9871,3 +9871,1703 @@ msgstr "Ready for the next chapter?"
 #: app/features/reader/reader-labels.ts:129
 msgid "reader.transition.title"
 msgstr "Chapter complete"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:677
+msgid "extensions.detail.activityDescription"
+msgstr "Provider operations, failures and health checks stored on this device."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:657
+msgid "extensions.detail.activityEmpty.all"
+msgstr "No activity recorded for this provider."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:669
+msgid "extensions.detail.activityEmpty.error"
+msgstr "No errors recorded for this provider."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:661
+msgid "extensions.detail.activityEmpty.info"
+msgstr "No info recorded for this provider."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:665
+msgid "extensions.detail.activityEmpty.warn"
+msgstr "No warnings recorded for this provider."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:694
+msgid "extensions.detail.activityEntries"
+msgstr "Provider activity entries"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:690
+msgid "extensions.detail.activityLoadFailedTitle"
+msgstr "Could not load activity"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:673
+msgid "extensions.detail.activityTitle"
+msgstr "Recent activity"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:506
+msgid "extensions.detail.backToExtensions"
+msgstr "Back to extensions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:725
+msgid "extensions.detail.capabilitiesDescription"
+msgstr "Features exposed by this provider."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:577
+msgid "extensions.detail.checkForUpdates"
+msgstr "Check for updates"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:497
+msgid "extensions.detail.checkStatus.degraded"
+msgstr "degraded"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:496
+msgid "extensions.detail.checkStatus.fail"
+msgstr "fail"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:495
+msgid "extensions.detail.checkStatus.pass"
+msgstr "pass"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:498
+msgid "extensions.detail.checkStatus.skipped"
+msgstr "skipped"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:539
+msgid "extensions.detail.checking"
+msgstr "Checking…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:703
+msgid "extensions.detail.checksumIntegrityOnly"
+msgstr "Checksum (integrity only)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:686
+msgid "extensions.detail.clearActivity"
+msgstr "Clear activity"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:685
+msgid "extensions.detail.clearing"
+msgstr "Clearing…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:745
+msgid "extensions.detail.contentFlagAria"
+msgstr "{name} content flag"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:741
+msgid "extensions.detail.contentFlagsDescription"
+msgstr "Mature content support declared in the manifest."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:699
+msgid "extensions.detail.desktopAppOnly"
+msgstr "Desktop app only"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:733
+msgid "extensions.detail.disabledCapabilities"
+msgstr "Disabled: {list}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:681
+msgid "extensions.detail.exportActivity"
+msgstr "Export activity"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:647
+msgid "extensions.detail.filterAllLevels"
+msgstr "All levels"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:643
+msgid "extensions.detail.filterByLevel"
+msgstr "Filter activity by level"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:656
+msgid "extensions.detail.filterErrors"
+msgstr "Errors"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:651
+msgid "extensions.detail.filterInfo"
+msgstr "Info"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:652
+msgid "extensions.detail.filterWarnings"
+msgstr "Warnings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:534
+msgid "extensions.detail.healthCheckDescription"
+msgstr "Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the provider's search once and is off by default."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:560
+msgid "extensions.detail.healthCheckFailedTitle"
+msgstr "Health check failed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:564
+msgid "extensions.detail.healthCheckResults"
+msgstr "Health check results"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:530
+msgid "extensions.detail.healthCheckTitle"
+msgstr "Health check"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:548
+msgid "extensions.detail.includeNetworkCheck"
+msgstr "Include network check (runs provider search)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:716
+msgid "extensions.detail.installed"
+msgstr "Installed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:556
+msgid "extensions.detail.lastCheck"
+msgstr "Last check: {formattedDate}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:721
+msgid "extensions.detail.loadErrorMessage"
+msgstr "Provider details failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:717
+msgid "extensions.detail.loadErrorTitle"
+msgstr "Could not load provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:501
+msgid "extensions.detail.logLevel.error"
+msgstr "error"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:499
+msgid "extensions.detail.logLevel.info"
+msgstr "info"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:500
+msgid "extensions.detail.logLevel.warn"
+msgstr "warn"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:729
+msgid "extensions.detail.noEnabledCapabilities"
+msgstr "No enabled capabilities."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:552
+msgid "extensions.detail.noHealthCheckYet"
+msgstr "No health check has run yet."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:585
+msgid "extensions.detail.noManifestUrl"
+msgstr "No manifest URL is recorded for this provider, so updates cannot be checked."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:625
+msgid "extensions.detail.noUpdateCheckYet"
+msgstr "No update check has run yet."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:568
+msgid "extensions.detail.overall"
+msgstr "Overall"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:712
+msgid "extensions.detail.overviewDescription"
+msgstr "Install metadata and supported platforms."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:711
+msgid "extensions.detail.overviewTitle"
+msgstr "Overview"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:737
+msgid "extensions.detail.permissionsDescription"
+msgstr "Network and storage access requested by the provider."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:502
+msgid "extensions.detail.providerDetails"
+msgstr "Provider details"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:707
+msgid "extensions.detail.providerWarningsTitle"
+msgstr "Provider warnings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:494
+msgid "extensions.detail.reportStatus.broken"
+msgstr "broken"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:493
+msgid "extensions.detail.reportStatus.degraded"
+msgstr "degraded"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:492
+msgid "extensions.detail.reportStatus.ok"
+msgstr "ok"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:540
+msgid "extensions.detail.retryHealthCheck"
+msgstr "Retry health check"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:573
+msgid "extensions.detail.retryUpdateCheck"
+msgstr "Retry update check"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:544
+msgid "extensions.detail.runHealthCheck"
+msgstr "Run health check"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:529
+msgid "extensions.detail.uninstall"
+msgstr "Uninstall"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:519
+msgid "extensions.detail.uninstallBody"
+msgstr "This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the provider again from its manifest URL."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:525
+msgid "extensions.detail.uninstallProvider"
+msgstr "Uninstall provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:515
+msgid "extensions.detail.uninstallTitle"
+msgstr "Uninstall {providerName}?"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:524
+msgid "extensions.detail.uninstalling"
+msgstr "Uninstalling…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:511
+msgid "extensions.detail.unreachableAria"
+msgstr "{providerName} unreachable: {causePhrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:510
+msgid "extensions.detail.unreachableBadge"
+msgstr "Unreachable"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:593
+msgid "extensions.detail.updateCheck.available"
+msgstr "Update available: v{remoteVersion}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:617
+msgid "extensions.detail.updateCheck.cancelled"
+msgstr "Update check cancelled."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:621
+msgid "extensions.detail.updateCheck.generic"
+msgstr "Update check: {status}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:609
+msgid "extensions.detail.updateCheck.invalid"
+msgstr "The update check result is not valid."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:613
+msgid "extensions.detail.updateCheck.networkError"
+msgstr "Network error while checking for updates."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:605
+msgid "extensions.detail.updateCheck.noManifestUrl"
+msgstr "No manifest URL is recorded for this provider, so updates cannot be checked."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:601
+msgid "extensions.detail.updateCheck.older"
+msgstr "Remote version v{remoteVersion} is older than the installed version."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:597
+msgid "extensions.detail.updateCheck.upToDate"
+msgstr "Provider is up to date at v{remoteVersion}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:589
+msgid "extensions.detail.updateCheckFailedTitle"
+msgstr "Update check failed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:633
+msgid "extensions.detail.updateConfirmBody"
+msgstr "The provider manifest is replaced with the validated remote manifest. Enabled state and saved settings stay as they are."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:629
+msgid "extensions.detail.updateConfirmTitle"
+msgstr "Update {providerName} to v{version}?"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:639
+msgid "extensions.detail.updateProvider"
+msgstr "Update provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:581
+msgid "extensions.detail.updateToVersion"
+msgstr "Update to v{version}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:569
+msgid "extensions.detail.updatesDescription"
+msgstr "Checks the recorded manifest URL; nothing is installed until you confirm."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:638
+msgid "extensions.detail.updating"
+msgstr "Updating…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:698
+msgid "extensions.detail.webAccess"
+msgstr "Web access"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:75
+msgid "extensions.flags.no"
+msgstr "No"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:71
+msgid "extensions.flags.nsfw"
+msgstr "NSFW"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:72
+msgid "extensions.flags.suggestive"
+msgstr "Suggestive"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:73
+msgid "extensions.flags.violence"
+msgstr "Violence"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:74
+msgid "extensions.flags.yes"
+msgstr "Yes"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:799
+msgid "extensions.installDialog.description"
+msgstr "Enter a manifest URL to review capabilities, permissions, and content flags before installing."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:808
+msgid "extensions.installDialog.fetching"
+msgstr "Fetching…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:804
+msgid "extensions.installDialog.installFailedTitle"
+msgstr "Install failed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:809
+msgid "extensions.installDialog.reviewManifest"
+msgstr "Review manifest"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:798
+msgid "extensions.installDialog.title"
+msgstr "Install provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:751
+msgid "extensions.installPreview.capabilityLimitations"
+msgstr "Capability limitations"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:759
+msgid "extensions.installPreview.checksum"
+msgstr "Checksum"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:764
+msgid "extensions.installPreview.checksum.notProvided"
+msgstr "Not provided"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:760
+msgid "extensions.installPreview.checksum.presentUnverified"
+msgstr "Present (unverified)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:789
+msgid "extensions.installPreview.matureContentBody"
+msgstr "This provider declares {list} content. Content from this provider may not be suitable for all readers."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:785
+msgid "extensions.installPreview.matureContentTitle"
+msgstr "Mature content"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:755
+msgid "extensions.installPreview.noNetworkAccess"
+msgstr "No network access"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:794
+msgid "extensions.installPreview.reviewWarningsTitle"
+msgstr "Review warnings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:780
+msgid "extensions.installPreview.signature.unverifiedKey"
+msgstr "Signature valid (Ed25519, {keyId}) · publisher key unverified"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:772
+msgid "extensions.installPreview.signature.unverifiedNotProvided"
+msgstr "Unverified (not provided)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:768
+msgid "extensions.installPreview.signature.unverifiedPresent"
+msgstr "Unverified (present)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:776
+msgid "extensions.installPreview.signature.verified"
+msgstr "Verified (Ed25519, {keyId})"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:784
+msgid "extensions.installPreview.unknownKey"
+msgstr "unknown key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:133
+msgid "extensions.keyTrust.compareBody"
+msgstr "Verify this fingerprint with the publisher through a separate trusted channel. Trusting the key is a separate decision from installing or importing, and it installs nothing."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:129
+msgid "extensions.keyTrust.compareTitle"
+msgstr "Compare the fingerprint out of band"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:100
+msgid "extensions.keyTrust.description.firstUseRecorded"
+msgstr "First use: this fingerprint was recorded as an unverified continuity pin. A first-use pin ensures continuity, not authorship."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:105
+msgid "extensions.keyTrust.description.firstUseUnrecorded"
+msgstr "This fingerprint is computed from the key you entered. Nothing is recorded or trusted until you confirm out of band."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:115
+msgid "extensions.keyTrust.description.official"
+msgstr "This key matches the shipped official trust root."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:110
+msgid "extensions.keyTrust.description.pinned"
+msgstr "This fingerprint matches the saved pin, but the key has not been verified out of band."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:96
+msgid "extensions.keyTrust.description.trusted"
+msgstr "This publisher key is trusted after explicit out-of-band fingerprint verification."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:120
+msgid "extensions.keyTrust.fingerprint"
+msgstr "Key fingerprint (SHA-256, grouped)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:78
+msgid "extensions.keyTrust.heading"
+msgstr "Publisher key verification"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:119
+msgid "extensions.keyTrust.keyId"
+msgstr "Key ID"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:124
+msgid "extensions.keyTrust.rotation"
+msgstr "Rotation"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:125
+msgid "extensions.keyTrust.rotationFrom"
+msgstr "Signed rotation from key {keyId}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:83
+msgid "extensions.keyTrust.status.firstUseRecorded"
+msgstr "First use (unverified)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:87
+msgid "extensions.keyTrust.status.firstUseUnrecorded"
+msgstr "Not yet trusted"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:95
+msgid "extensions.keyTrust.status.official"
+msgstr "Official"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:91
+msgid "extensions.keyTrust.status.pinned"
+msgstr "Pinned (unverified)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:82
+msgid "extensions.keyTrust.status.trusted"
+msgstr "Trusted"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:138
+msgid "extensions.keyTrust.trustKey"
+msgstr "Trust this key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:139
+msgid "extensions.keyTrust.trustKeyHelp"
+msgstr "You can leave the key unverified; the fingerprint stays pinned for continuity."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1057
+msgid "extensions.manualKeyDialog.computing"
+msgstr "Computing…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1051
+msgid "extensions.manualKeyDialog.description"
+msgstr "Enter a custom publisher's public key to compute its fingerprint. Compare the fingerprint out of band before trusting it. Public keys only; trusting a key installs no provider and is stored only on this device."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1056
+msgid "extensions.manualKeyDialog.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1128
+msgid "extensions.manualKeyDialog.enteredFingerprint"
+msgstr "Entered key fingerprint"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1112
+msgid "extensions.manualKeyDialog.errorTitle.fallback"
+msgstr "Could not trust publisher key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1100
+msgid "extensions.manualKeyDialog.errorTitle.fingerprintMismatch"
+msgstr "Fingerprint mismatch"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1108
+msgid "extensions.manualKeyDialog.errorTitle.keyConflict"
+msgstr "Publisher key conflict"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1096
+msgid "extensions.manualKeyDialog.errorTitle.keyRevoked"
+msgstr "Publisher key revoked"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1092
+msgid "extensions.manualKeyDialog.errorTitle.keySubstitution"
+msgstr "Possible key substitution (man-in-the-middle)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1104
+msgid "extensions.manualKeyDialog.errorTitle.publisherKeyInvalid"
+msgstr "Invalid publisher key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1071
+msgid "extensions.manualKeyDialog.keyIdPlaceholder"
+msgstr "publisher-key-2026"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1087
+msgid "extensions.manualKeyDialog.officialKeyBody"
+msgstr "This key matches the shipped official trust root. No trust record is written and no action is needed."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1083
+msgid "extensions.manualKeyDialog.officialKeyTitle"
+msgstr "Official publisher key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1075
+msgid "extensions.manualKeyDialog.publicKey"
+msgstr "Public key (base64url, 32-byte Ed25519)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1079
+msgid "extensions.manualKeyDialog.publicKeyPlaceholder"
+msgstr "43-character base64url public key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1063
+msgid "extensions.manualKeyDialog.publisherId"
+msgstr "Publisher ID"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1067
+msgid "extensions.manualKeyDialog.publisherPlaceholder"
+msgstr "custom-publisher"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1124
+msgid "extensions.manualKeyDialog.savedFingerprint.confirmed"
+msgstr "Confirmed key fingerprint"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1116
+msgid "extensions.manualKeyDialog.savedFingerprint.official"
+msgstr "Official key fingerprint"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1120
+msgid "extensions.manualKeyDialog.savedFingerprint.pinned"
+msgstr "Pinned key fingerprint"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1058
+msgid "extensions.manualKeyDialog.showFingerprint"
+msgstr "Show fingerprint"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1062
+msgid "extensions.manualKeyDialog.startOver"
+msgstr "Start over"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1047
+msgid "extensions.manualKeyDialog.title"
+msgstr "Trust a publisher key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:456
+msgid "extensions.page.addSource"
+msgstr "Add source"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:457
+msgid "extensions.page.addSourceDescription"
+msgstr "Choose how to add a trusted provider source or trust a publisher key."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:418
+msgid "extensions.page.capabilityCount"
+msgstr "{count} declared"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:464
+msgid "extensions.page.chooseProviderPrompt"
+msgstr "Choose a provider to review its source, version, capabilities, languages and status."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:435
+msgid "extensions.page.exportExtensions"
+msgstr "Export extensions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:404
+msgid "extensions.page.exportFailed"
+msgstr "Export failed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:405
+msgid "extensions.page.exportedWithWarnings"
+msgstr "Exported with warnings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:434
+msgid "extensions.page.exporting"
+msgstr "Exporting…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:476
+msgid "extensions.page.extensionsTitle"
+msgstr "Extensions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:461
+msgid "extensions.page.fromUrl"
+msgstr "From a URL"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:409
+msgid "extensions.page.importFinishedWithWarnings"
+msgstr "Import finished with warnings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:463
+msgid "extensions.page.importRegistry"
+msgstr "Import a registry"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:439
+msgid "extensions.page.importedRegistries"
+msgstr "Imported registries"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:481
+msgid "extensions.page.installProvider"
+msgstr "Install provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:462
+msgid "extensions.page.installRecipe"
+msgstr "Install a recipe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:472
+msgid "extensions.page.loadErrorMessage"
+msgstr "Installed providers failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:468
+msgid "extensions.page.loadErrorTitle"
+msgstr "Could not load extensions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:422
+msgid "extensions.page.noLanguagesDeclared"
+msgstr "No languages declared"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:448
+msgid "extensions.page.providerCount.one"
+msgstr "1 installed provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:452
+msgid "extensions.page.providerCount.other"
+msgstr "{count} installed providers"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:430
+msgid "extensions.page.providerDetailsHint"
+msgstr "Provider settings, update checks and uninstall are available in provider details."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:426
+msgid "extensions.page.providerSettingsAndOperations"
+msgstr "Provider settings and operations"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:485
+msgid "extensions.page.recipeSuffix"
+msgstr "Recipe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:413
+msgid "extensions.page.recipeUnavailableOnWeb"
+msgstr "Recipe unavailable on web"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:443
+msgid "extensions.page.registriesDescription"
+msgstr "Registry documents saved on this device. Their entries are not installed; install a provider from its manifest URL to use it."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:417
+msgid "extensions.page.sourceUrl"
+msgstr "Source URL"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:477
+msgid "extensions.page.thirdPartyWarning"
+msgstr "Sources run third-party code. Only add sources you trust."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:396
+msgid "extensions.page.toggleProvider.disable"
+msgstr "Disable {name}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:400
+msgid "extensions.page.toggleProvider.enable"
+msgstr "Enable {name}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:486
+msgid "extensions.page.unavailableOnWebSuffix"
+msgstr "Unavailable on web"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:392
+msgid "extensions.page.unreachable"
+msgstr "Unreachable: {phrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:834
+msgid "extensions.recipeDialog.applyUpdate"
+msgstr "Apply update"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:833
+msgid "extensions.recipeDialog.applying"
+msgstr "Applying…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:893
+msgid "extensions.recipeDialog.capabilitiesAdded"
+msgstr "Capabilities added"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:897
+msgid "extensions.recipeDialog.capabilitiesRemoved"
+msgstr "Capabilities removed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:852
+msgid "extensions.recipeDialog.checksum"
+msgstr "Checksum (SHA-256, integrity only)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:913
+msgid "extensions.recipeDialog.contentFlagChange"
+msgstr "{flagLabel}: {fromLabel} → {toLabel}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:909
+msgid "extensions.recipeDialog.contentFlagsChanged"
+msgstr "Content flags changed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:823
+msgid "extensions.recipeDialog.description"
+msgstr "A recipe is validated data, never code. Review its name, source, version, domains, languages, content flags, capabilities and checksum before anything is installed."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:885
+msgid "extensions.recipeDialog.domainsAdded"
+msgstr "Domains added"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:881
+msgid "extensions.recipeDialog.domainsChangedBody"
+msgstr "Review the hosts this update can reach before applying it."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:877
+msgid "extensions.recipeDialog.domainsChangedTitle"
+msgstr "Network domains changed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:889
+msgid "extensions.recipeDialog.domainsRemoved"
+msgstr "Domains removed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:917
+msgid "extensions.recipeDialog.flag.nsfw"
+msgstr "nsfw"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:918
+msgid "extensions.recipeDialog.flag.suggestive"
+msgstr "suggestive"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:922
+msgid "extensions.recipeDialog.flag.violence"
+msgstr "violence"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:815
+msgid "extensions.recipeDialog.installRecipeTitle"
+msgstr "Install recipe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:901
+msgid "extensions.recipeDialog.languagesAdded"
+msgstr "Languages added"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:905
+msgid "extensions.recipeDialog.languagesRemoved"
+msgstr "Languages removed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:848
+msgid "extensions.recipeDialog.manualUpdates"
+msgstr "Manual (paste or file)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:925
+msgid "extensions.recipeDialog.noVisibleChanges"
+msgstr "No user-visible changes. Confirming still replaces the stored document."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:829
+msgid "extensions.recipeDialog.recipeFile"
+msgstr "Recipe file"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:828
+msgid "extensions.recipeDialog.recipeJson"
+msgstr "Recipe JSON"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:835
+msgid "extensions.recipeDialog.recipeRejectedTitle"
+msgstr "Recipe rejected"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:830
+msgid "extensions.recipeDialog.recipeUrl"
+msgstr "Recipe URL"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:843
+msgid "extensions.recipeDialog.reinstallBody"
+msgstr "Choose a signed recipe for this same provider. It must pass publisher verification, including a fingerprint check for a key this device has not seen. Nothing changes until you confirm."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:839
+msgid "extensions.recipeDialog.reinstallTitle"
+msgstr "Reinstall {providerName}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:832
+msgid "extensions.recipeDialog.reviewRecipe"
+msgstr "Review recipe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:819
+msgid "extensions.recipeDialog.reviewUpdateTitle"
+msgstr "Review recipe update"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:831
+msgid "extensions.recipeDialog.reviewing"
+msgstr "Reviewing…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:868
+msgid "extensions.recipeDialog.signature.trustedCustom"
+msgstr "Verified Ed25519 (key {keyId}, revision {revision}) · custom key trusted out of band"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:860
+msgid "extensions.recipeDialog.signature.unverified"
+msgstr "Unverified — unsigned manual recipe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:872
+msgid "extensions.recipeDialog.signature.unverifiedKey"
+msgstr "Signature valid Ed25519 (key {keyId}, revision {revision}) · publisher key unverified"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:864
+msgid "extensions.recipeDialog.signature.verified"
+msgstr "Verified Ed25519 (key {keyId}, revision {revision})"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:924
+msgid "extensions.recipeDialog.value.no"
+msgstr "no"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:923
+msgid "extensions.recipeDialog.value.yes"
+msgstr "yes"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:856
+msgid "extensions.recipeDialog.wasVersion"
+msgstr " (was v{version})"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1032
+msgid "extensions.registryDialog.checking"
+msgstr "Checking…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:996
+msgid "extensions.registryDialog.checkingManifests"
+msgstr "Checking provider manifests…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1000
+msgid "extensions.registryDialog.checkingManifestsBody"
+msgstr "Fetching and validating each manifest before anything is saved."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:935
+msgid "extensions.registryDialog.description"
+msgstr "Paste a registry document, an exported extension list, a JSON file, or a URL. Everything is previewed before anything is saved, and no provider code runs on import."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1024
+msgid "extensions.registryDialog.disabledAfterImport"
+msgstr "Disabled after import"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1020
+msgid "extensions.registryDialog.enabledAfterImport"
+msgstr "Enabled after import"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:956
+msgid "extensions.registryDialog.fileLabel"
+msgstr "JSON file"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:948
+msgid "extensions.registryDialog.fileReadError"
+msgstr "The selected file could not be read as text."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:944
+msgid "extensions.registryDialog.fileReadFailedTitle"
+msgstr "Could not read file"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1041
+msgid "extensions.registryDialog.importExtensions"
+msgstr "Import extensions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:940
+msgid "extensions.registryDialog.importFailedTitle"
+msgstr "Import failed"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1037
+msgid "extensions.registryDialog.importRegistry"
+msgstr "Import registry"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:952
+msgid "extensions.registryDialog.jsonLabel"
+msgstr "Registry or extension JSON"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1012
+msgid "extensions.registryDialog.manifestsReadyBody"
+msgstr "Manifests were fetched and validated. Nothing is installed until you confirm."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1033
+msgid "extensions.registryDialog.previewButton"
+msgstr "Preview"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:966
+msgid "extensions.registryDialog.providerEntryCount.one"
+msgstr "1 provider entry"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:970
+msgid "extensions.registryDialog.providerEntryCount.other"
+msgstr "{count} provider entries"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1004
+msgid "extensions.registryDialog.providerInstallCount.one"
+msgstr "1 provider to install"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1008
+msgid "extensions.registryDialog.providerInstallCount.other"
+msgstr "{count} providers to install"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1016
+msgid "extensions.registryDialog.registriesToSave"
+msgstr "Registries to save: {list}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:962
+msgid "extensions.registryDialog.registryFallbackName"
+msgstr "Registry"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:990
+msgid "extensions.registryDialog.registryOnly"
+msgstr "Registry only"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:991
+msgid "extensions.registryDialog.registryOnlyBody"
+msgstr "Saving stores this registry's name and URL. It adds no provider entries and installs no provider code."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:974
+msgid "extensions.registryDialog.signedEntry"
+msgstr "Signed · {publisherId} · key {keyId} · rev {revision}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:978
+msgid "extensions.registryDialog.signedEntryUnverified"
+msgstr "Signed · {publisherId} · key {keyId} · rev {revision} · key unverified"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:958
+msgid "extensions.registryDialog.skippedTitle"
+msgstr "Skipped or review"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:931
+msgid "extensions.registryDialog.title"
+msgstr "Import registry or extensions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:982
+msgid "extensions.registryDialog.unverifiedSignature"
+msgstr "Unverified (signature not verified)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:986
+msgid "extensions.registryDialog.unverifiedUnsigned"
+msgstr "Unverified (unsigned)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1028
+msgid "extensions.registryDialog.updatesFromTo"
+msgstr "Updates {from} → {to}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:957
+msgid "extensions.registryDialog.urlLabel"
+msgstr "Document URL"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:260
+msgid "extensions.settingsForm.allLanguages"
+msgstr "All languages"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:291
+msgid "extensions.settingsForm.allowMatureContent"
+msgstr "Allow mature content"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:295
+msgid "extensions.settingsForm.allowMatureContentDescription"
+msgstr "Request the provider's mature ratings when the app also allows explicit content."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:358
+msgid "extensions.settingsForm.authentication"
+msgstr "Authentication"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:366
+msgid "extensions.settingsForm.authenticationPlaceholder"
+msgstr "Provider sign-in is not available in this build. This placeholder is saved for when it is."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:362
+msgid "extensions.settingsForm.authenticationSession"
+msgstr "The provider reports an active session on this device."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:243
+msgid "extensions.settingsForm.contentLanguages"
+msgstr "Content languages"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:247
+msgid "extensions.settingsForm.contentLanguagesDescription"
+msgstr "Inherit follows the app setting. A list requests only those translations; all accepts every translation the provider publishes."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:272
+msgid "extensions.settingsForm.contentRatings"
+msgstr "Content ratings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:331
+msgid "extensions.settingsForm.defaultSort"
+msgstr "Default sort"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:332
+msgid "extensions.settingsForm.defaultSortDescription"
+msgstr "How search results are ordered before any filters. Browse sections keep their own order."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:311
+msgid "extensions.settingsForm.excludedTags"
+msgstr "Excluded tags"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:315
+msgid "extensions.settingsForm.excludedTagsDescription"
+msgstr "Comma-separated tag identifiers to hide from this provider's results."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:319
+msgid "extensions.settingsForm.excludedTagsPlaceholder"
+msgstr "tag-id-a, tag-id-b"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:299
+msgid "extensions.settingsForm.includedTags"
+msgstr "Included tags"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:303
+msgid "extensions.settingsForm.includedTagsDescription"
+msgstr "Comma-separated tag identifiers the provider understands. Empty includes every tag."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:307
+msgid "extensions.settingsForm.includedTagsPlaceholder"
+msgstr "tag-id-a, tag-id-b"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:371
+msgid "extensions.settingsForm.notSavedTitle"
+msgstr "Settings not saved"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:239
+msgid "extensions.settingsForm.providerDefault"
+msgstr "Provider default"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:342
+msgid "extensions.settingsForm.providerOptions"
+msgstr "Provider options"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:346
+msgid "extensions.settingsForm.rateLimit"
+msgstr "Rate limit override (requests per minute)"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:350
+msgid "extensions.settingsForm.rateLimitDescription"
+msgstr "Requests allowed per minute. Empty uses the provider default."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:354
+msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
+msgstr "Requests allowed per minute. Empty uses the provider default of {requestsPerMinute}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:287
+msgid "extensions.settingsForm.rating.explicit"
+msgstr "Explicit"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:286
+msgid "extensions.settingsForm.rating.mature"
+msgstr "Mature"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:281
+msgid "extensions.settingsForm.rating.safe"
+msgstr "Safe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:282
+msgid "extensions.settingsForm.rating.suggestive"
+msgstr "Suggestive"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:276
+msgid "extensions.settingsForm.ratingsDescription"
+msgstr "Leave every rating off to use the provider default. Turning NSFW off in app settings still limits results to safe and suggestive."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:323
+msgid "extensions.settingsForm.regionLocale"
+msgstr "Region / locale"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:327
+msgid "extensions.settingsForm.regionLocaleDescription"
+msgstr "Preferred region for this provider's catalog."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:376
+msgid "extensions.settingsForm.resetToDefaults"
+msgstr "Reset to defaults"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:380
+msgid "extensions.settingsForm.saveSettings"
+msgstr "Save settings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:375
+msgid "extensions.settingsForm.saved"
+msgstr "Settings saved."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:385
+msgid "extensions.settingsForm.sectionDescription"
+msgstr "Only settings this provider declares are shown; saved values apply to the next provider request."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:381
+msgid "extensions.settingsForm.sectionTitle"
+msgstr "Provider settings"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:256
+msgid "extensions.settingsForm.selectedLanguages"
+msgstr "Selected languages"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:264
+msgid "extensions.settingsForm.selectedLanguagesDescription"
+msgstr "Comma-separated language codes for this provider's chapters and translations."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:268
+msgid "extensions.settingsForm.selectedLanguagesPlaceholder"
+msgstr "en, ja"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:337
+msgid "extensions.settingsForm.sort.latest"
+msgstr "Latest updates"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:341
+msgid "extensions.settingsForm.sort.popular"
+msgstr "Popular"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:252
+msgid "extensions.settingsForm.useAppSetting"
+msgstr "Use app setting"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:29
+msgid "extensions.shared.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:33
+msgid "extensions.shared.capabilities"
+msgstr "Capabilities"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:57
+msgid "extensions.shared.confirmInstall"
+msgstr "Confirm install"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:34
+msgid "extensions.shared.contentFlags"
+msgstr "Content flags"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:49
+msgid "extensions.shared.disableProvider"
+msgstr "Disable provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:48
+msgid "extensions.shared.disabled"
+msgstr "Disabled"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:50
+msgid "extensions.shared.enableProvider"
+msgstr "Enable provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:47
+msgid "extensions.shared.enabled"
+msgstr "Enabled"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:67
+msgid "extensions.shared.health.broken"
+msgstr "Broken"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:66
+msgid "extensions.shared.health.degraded"
+msgstr "Degraded"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:65
+msgid "extensions.shared.health.ok"
+msgstr "Healthy"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:68
+msgid "extensions.shared.health.unknown"
+msgstr "Unknown"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:41
+msgid "extensions.shared.installedProviders"
+msgstr "Installed providers"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:32
+msgid "extensions.shared.languages"
+msgstr "Languages"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:56
+msgid "extensions.shared.load"
+msgstr "Load"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:55
+msgid "extensions.shared.loading"
+msgstr "Loading…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:54
+msgid "extensions.shared.manifestUrl"
+msgstr "Manifest URL"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:39
+msgid "extensions.shared.networkDomains"
+msgstr "Network domains"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:35
+msgid "extensions.shared.noneDeclared"
+msgstr "None declared"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:62
+msgid "extensions.shared.official"
+msgstr "Official"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:38
+msgid "extensions.shared.permissions"
+msgstr "Permissions"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:45
+msgid "extensions.shared.platforms"
+msgstr "Platforms"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:31
+msgid "extensions.shared.publisher"
+msgstr "Publisher"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:46
+msgid "extensions.shared.recipe"
+msgstr "Recipe"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:37
+msgid "extensions.shared.signature"
+msgstr "Signature"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:36
+msgid "extensions.shared.source"
+msgstr "Source"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:58
+msgid "extensions.shared.trustPublisherKey"
+msgstr "Trust a publisher key"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:40
+msgid "extensions.shared.unknown"
+msgstr "Unknown"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:52
+msgid "extensions.shared.unverified"
+msgstr "Unverified"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:53
+msgid "extensions.shared.updates"
+msgstr "Updates"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:30
+msgid "extensions.shared.version"
+msgstr "Version"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:51
+msgid "extensions.shared.viewSource"
+msgstr "View source"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:147
+msgid "extensions.trustBadge.builtIn"
+msgstr "Built-in"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:146
+msgid "extensions.trustBadge.held"
+msgstr "On hold"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:145
+msgid "extensions.trustBadge.revoked"
+msgstr "Revoked"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:182
+msgid "extensions.trustNotice.heldBody.keep"
+msgstr "You put it on hold, so new provider calls are refused until you keep it. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:177
+msgid "extensions.trustNotice.heldBody.reinstall"
+msgstr "You put it on hold, so new provider calls are refused until you keep it or reinstall it from a signed source. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:173
+msgid "extensions.trustNotice.heldTitle"
+msgstr "Provider on hold"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:232
+msgid "extensions.trustNotice.holdDialogBody.keep"
+msgstr "It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it. Turning it on again does not lift the hold."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:227
+msgid "extensions.trustNotice.holdDialogBody.reinstall"
+msgstr "It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it or reinstall it from a verified source. Turning it on again does not lift the hold."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:223
+msgid "extensions.trustNotice.holdDialogTitle"
+msgstr "Put {providerName} on hold?"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:221
+msgid "extensions.trustNotice.keepAsIs"
+msgstr "Keep as is"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:204
+msgid "extensions.trustNotice.keptUnverifiedBody.keep"
+msgstr "{reason} You chose to keep it as it is. You can still put it on hold."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:199
+msgid "extensions.trustNotice.keptUnverifiedBody.reinstall"
+msgstr "{reason} You chose to keep it as it is. You can still reinstall it from a signed source or put it on hold."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:195
+msgid "extensions.trustNotice.keptUnverifiedTitle"
+msgstr "Kept as unverified"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:222
+msgid "extensions.trustNotice.putOnHold"
+msgstr "Put on hold"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:217
+msgid "extensions.trustNotice.reinstall"
+msgstr "Reinstall from a signed source"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:154
+msgid "extensions.trustNotice.revokedBody"
+msgstr "Its version or publisher key is on a revocation list, so new searches, updates and downloads are refused. Chapters already stored on this device stay readable. Reinstall a verified version or uninstall it."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:150
+msgid "extensions.trustNotice.revokedTitle"
+msgstr "Provider revoked"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:168
+msgid "extensions.trustNotice.unsignedHeldBody.keep"
+msgstr "It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it. Chapters already stored on this device stay readable."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:163
+msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
+msgstr "It was installed without a publisher signature, so it makes no new provider calls until you choose. Keep it as it is to use it, or reinstall it from a signed source. Chapters already stored on this device stay readable."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:159
+msgid "extensions.trustNotice.unsignedHeldTitle"
+msgstr "Unsigned provider on hold"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:187
+msgid "extensions.trustNotice.unsignedReason"
+msgstr "It was installed without a publisher signature."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:212
+msgid "extensions.trustNotice.unverifiedBody"
+msgstr "{reason} Nothing changes until you choose: reinstall it from a signed source, keep it as it is, or put it on hold so it makes no new provider calls."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:191
+msgid "extensions.trustNotice.unverifiedKeyReason"
+msgstr "Its publisher key has not been verified out of band on this device."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:208
+msgid "extensions.trustNotice.unverifiedTitle"
+msgstr "Unverified provider"

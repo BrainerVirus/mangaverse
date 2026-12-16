@@ -105,6 +105,16 @@ export async function closeReader(page: Page): Promise<void> {
  * CI runners report few cores, which resolves the shell's cheap glass profile.
  * Tests that assert full glass must pin capable hardware before the app loads.
  */
+/** Switches the app language through App Settings so catalogs reload in Spanish. */
+export async function switchToSpanish(page: Page): Promise<void> {
+  await page.goto('/settings/app');
+  const locale = page.getByRole('combobox', { name: 'Locale' });
+  await expect(locale).toBeVisible({ timeout: 30_000 });
+  await locale.click();
+  await page.getByRole('option', { name: 'Spanish' }).click();
+  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
+}
+
 export async function stubCapableHardware(page: Page): Promise<void> {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 });

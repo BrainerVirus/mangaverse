@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { switchToSpanish, test } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -48,4 +48,38 @@ test('Given manual publisher key entry, Then fingerprint previews before trust a
   await again.getByRole('button', { name: 'Show fingerprint' }).click();
   await expect(again.getByTestId('key-trust-status')).toHaveText('Trusted', { timeout: 20_000 });
   await expect(again.getByRole('button', { name: 'Trust this key' })).toHaveCount(0);
+});
+
+test('Given Spanish, When a publisher key is entered and trusted, Then manual key copy renders from the Spanish catalog', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await switchToSpanish(page);
+  await page.goto('/extensions');
+  await expect(page.getByRole('region', { name: 'Extensiones' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole('button', { name: 'Añadir fuente' }).click();
+  await page.getByRole('menuitem', { name: 'Confiar en una clave del editor' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Confiar en una clave del editor' });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await expect(dialog).toContainText('Solo claves públicas');
+  await dialog.getByLabel('ID del editor').fill('e2e-publisher');
+  await dialog.getByLabel('ID de la clave').fill('e2e-key');
+  await dialog.getByLabel('Clave pública (base64url, Ed25519 de 32 bytes)').fill(PUBLIC_KEY);
+  await dialog.getByRole('button', { name: 'Mostrar huella' }).click();
+  await expect(dialog.getByTestId('key-trust-fingerprint')).toHaveText(DISPLAY_FINGERPRINT);
+  await expect(dialog.getByTestId('key-trust-status')).toHaveText('Aún sin confiar');
+  await expect(dialog.getByText('Verificación de la clave del editor')).toBeVisible();
+  await expect(dialog.getByLabel('ID del editor')).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Confiar en esta clave' }).click();
+  await expect(dialog.getByTestId('key-trust-status')).toHaveText('De confianza', {
+    timeout: 20_000,
+  });
+  await expect(dialog.getByRole('button', { name: 'Confiar en esta clave' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Listo' }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
 });
