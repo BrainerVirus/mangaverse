@@ -72,10 +72,21 @@ const provenanceSchema = z.strictObject({
   verifiedAt: timestampSchema,
 });
 
+/**
+ * Explicit removal of a bundled first-party provider. Keyed only by provider id:
+ * the intent survives app and manifest upgrades for the same provider identity,
+ * while a new provider id seeds normally. Schema-defaulted so lifecycle states
+ * written before intents existed still load.
+ */
+const uninstallIntentSchema = z.strictObject({
+  uninstalledAt: timestampSchema,
+});
+
 const lifecycleStateSchema = z.strictObject({
   formatVersion: z.literal(1),
   decisions: z.record(identifierSchema, decisionSchema),
   provenance: z.record(identifierSchema, provenanceSchema),
+  uninstallIntents: z.record(identifierSchema, uninstallIntentSchema).default({}),
 });
 
 type InstallDecision = z.output<typeof decisionSchema>;
@@ -110,7 +121,7 @@ export interface InstallLifecycleContext {
 }
 
 export function emptyInstallLifecycleState(): InstallLifecycleState {
-  return { formatVersion: 1, decisions: {}, provenance: {} };
+  return { formatVersion: 1, decisions: {}, provenance: {}, uninstallIntents: {} };
 }
 
 function lifecycleError(
@@ -121,7 +132,7 @@ function lifecycleError(
   return createAppError({ code, message, ...(details !== undefined ? { details } : {}) });
 }
 
-function isBundledCodeInstall(entry: ExtensionInstallMetadata): boolean {
+export function isBundledCodeInstall(entry: ExtensionInstallMetadata): boolean {
   return entry.manifest.recipe === undefined && BUNDLED_CODE_PROVIDER_IDS.has(String(entry.id));
 }
 
@@ -327,6 +338,31 @@ function saveInstallLifecycleState(
   );
 }
 
+/**
+ * Provider ids with a recorded uninstall intent. Startup first-party seeding
+ * skips these; an unreadable lifecycle store is surfaced to the caller so the
+ * seed can keep its existing fail-open posture for the bundled provider.
+ */
+export async function loadUninstallIntentProviderIds(
+  db: AppDrizzleDb,
+): Promise<AppResult<ReadonlySet<string>>> {
+  const state = await loadInstallLifecycleState(db);
+  if (!state.ok) return state;
+  return ok(new Set(Object.keys(state.value.uninstallIntents)));
+}
+
+/** Clears uninstall intent after a provider is installed again through a real install flow. */
+export async function clearUninstallIntent(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<AppResult<void>> {
+  const state = await loadInstallLifecycleState(db);
+  if (!state.ok) return state;
+  if (state.value.uninstallIntents[providerId] === undefined) return ok(undefined);
+  const { [providerId]: _intent, ...uninstallIntents } = state.value.uninstallIntents;
+  return saveInstallLifecycleState(db, { ...state.value, uninstallIntents });
+}
+
 export interface InstallLifecycleDependencies {
   readonly db: AppDrizzleDb;
   readonly trustRoot?: CatalogTrustRoot;
@@ -492,6 +528,9 @@ export async function recordConfirmedInstall(
   if (!state.ok) return state;
   const { [input.providerId]: _previousProvenance, ...provenance } = state.value.provenance;
   const { [input.providerId]: previousDecision, ...decisions } = state.value.decisions;
+  // Any confirmed install clears the provider's uninstall intent: a legitimate
+  // reinstall of the same provider id makes it eligible to be seeded/used again.
+  const { [input.providerId]: _intent, ...uninstallIntents } = state.value.uninstallIntents;
   if (input.keyTrust === null) {
     const kept: InstallDecision =
       previousDecision?.kind === 'held'
@@ -505,6 +544,7 @@ export async function recordConfirmedInstall(
       formatVersion: 1,
       provenance,
       decisions: { ...decisions, [input.providerId]: kept },
+      uninstallIntents,
     });
   }
   return saveInstallLifecycleState(db, {
@@ -520,17 +560,24 @@ export async function recordConfirmedInstall(
         verifiedAt: new Date((input.now ?? Date.now)()).toISOString(),
       },
     },
+    uninstallIntents,
   });
 }
 
-/** Uninstall forgets the row's decision and provenance with the row itself. */
+/**
+ * Uninstall forgets the row's decision and provenance with the row itself. A
+ * bundled first-party provider also records durable uninstall intent so the
+ * startup seed cannot resurrect it; non-bundled providers keep no intent.
+ */
 export async function forgetInstallLifecycle(
   db: AppDrizzleDb,
   providerId: string,
+  options: { readonly bundled?: boolean; readonly now?: () => number } = {},
 ): Promise<AppResult<void>> {
   const state = await loadInstallLifecycleState(db);
   if (!state.ok) return state;
   if (
+    options.bundled !== true &&
     state.value.decisions[providerId] === undefined &&
     state.value.provenance[providerId] === undefined
   ) {
@@ -538,7 +585,21 @@ export async function forgetInstallLifecycle(
   }
   const { [providerId]: _decision, ...decisions } = state.value.decisions;
   const { [providerId]: _provenance, ...provenance } = state.value.provenance;
-  return saveInstallLifecycleState(db, { formatVersion: 1, decisions, provenance });
+  const uninstallIntents =
+    options.bundled === true
+      ? {
+          ...state.value.uninstallIntents,
+          [providerId]: {
+            uninstalledAt: new Date((options.now ?? Date.now)()).toISOString(),
+          },
+        }
+      : state.value.uninstallIntents;
+  return saveInstallLifecycleState(db, {
+    formatVersion: 1,
+    decisions,
+    provenance,
+    uninstallIntents,
+  });
 }
 
 /** The serializable UI projection of a lifecycle (see `ProviderTrustSummary`). */

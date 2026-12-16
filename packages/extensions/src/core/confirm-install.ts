@@ -17,6 +17,7 @@ import {
   saveTrustStateFor,
   verificationOptionsFor,
 } from './catalog-trust-store.js';
+import { clearUninstallIntent } from './install-lifecycle.js';
 import {
   verifyDescriptorAgainstRecipe,
   verifySignedRecipeDescriptor,
@@ -130,6 +131,10 @@ export async function confirmExtensionInstall(
   }
 
   next = transitionExtensionInstall(next, { type: 'installSucceeded' });
+  // A successful install of a previously removed provider clears its bundled
+  // uninstall intent, so startup seeding may own it again.
+  const cleared = await clearUninstallIntent(deps.db, String(manifest.id));
+  if (!cleared.ok) return cleared;
   await recordExtensionLog(deps.db, {
     providerId: metadata.id,
     level: 'info',

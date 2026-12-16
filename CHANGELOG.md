@@ -120,6 +120,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- uninstalling the built-in source now sticks — restarting the app no longer brings it back
 - the background provider-unreachable toast and its Details sheet are fully translated instead of mixing an English prefix and Details button with translated cause text
 - a failed Migration target search no longer shows the provider's raw error text; the row shows the classified failure copy, keeping app-written reasons such as a missing or search-less provider
 - settings section headings are now valid, screen-reader-friendly markup with identical appearance

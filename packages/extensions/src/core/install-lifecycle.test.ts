@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createSqlJsHarness } from '@app/db/testing';
-import { getAppSetting, listInstalledExtensions, upsertInstalledExtension } from '@app/db';
+import {
+  getAppSetting,
+  listInstalledExtensions,
+  upsertAppSetting,
+  upsertInstalledExtension,
+} from '@app/db';
 import {
   appSettingSyncPolicy,
   toExtensionInstallId,
@@ -25,10 +30,12 @@ import {
   INSTALL_LIFECYCLE_SETTING_KEY,
   checkReinstallReview,
   classifyInstall,
+  clearUninstallIntent,
   declineUnverifiedInstall,
   emptyInstallLifecycleState,
   holdUnverifiedInstall,
   loadInstallLifecycles,
+  loadUninstallIntentProviderIds,
   type InstallLifecycleState,
 } from './install-lifecycle.js';
 import {
@@ -695,5 +702,90 @@ describe('explicit cutover flows on a real database', () => {
     });
     const keep = await declineUnverifiedInstall('edge-recipe', { db, trustRoot: root });
     expect(keep.ok ? null : keep.error.code).toBe('extensions.install.revoked');
+  });
+
+  it('loads a lifecycle state stored before uninstall intents existed and defaults the map on the next write', async () => {
+    const { db } = await createSqlJsHarness();
+    await seedLegacyUnsigned(db, recipe());
+    await upsertAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY, {
+      formatVersion: 1,
+      decisions: {
+        'edge-recipe': {
+          kind: 'held',
+          checksum: null,
+          decidedAt: '2026-02-01T00:00:00.000Z',
+        },
+      },
+      provenance: {},
+    });
+
+    expect(await lifecycleOf(db, 'edge-recipe')).toMatchObject({
+      trustClass: 'unsigned',
+      decision: 'held',
+      refusal: { code: 'extensions.install.held', details: { heldBy: 'explicit' } },
+    });
+    const intents = await loadUninstallIntentProviderIds(db);
+    expect(intents.ok && [...intents.value]).toEqual([]);
+
+    const declined = await declineUnverifiedInstall('edge-recipe', { db, trustRoot: EMPTY_ROOT });
+    expect(declined.ok).toBe(true);
+    expect(await getAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY)).toMatchObject({
+      formatVersion: 1,
+      decisions: { 'edge-recipe': { kind: 'declined' } },
+      uninstallIntents: {},
+    });
+  });
+
+  it('uninstalling a bundled provider records durable provider-id-keyed intent; recipes keep none and leave it intact', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertInstalledExtension(db, bundledRow());
+    expect((await uninstallInstalledProvider('mangadex', { db })).ok).toBe(true);
+    expect(await listInstalledExtensions(db)).toEqual([]);
+
+    const intents = await loadUninstallIntentProviderIds(db);
+    expect(intents.ok && [...intents.value]).toEqual(['mangadex']);
+    expect(await getAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY)).toMatchObject({
+      formatVersion: 1,
+      uninstallIntents: { mangadex: { uninstalledAt: expect.any(String) } },
+    });
+    // Unmarked device-only key: intent never syncs.
+    expect(appSettingSyncPolicy(INSTALL_LIFECYCLE_SETTING_KEY)).toBe('device');
+
+    // Uninstalling a non-bundled provider records no intent and leaves MangaDex's.
+    await upsertInstalledExtension(db, await row(recipe()));
+    expect((await uninstallInstalledProvider('edge-recipe', { db })).ok).toBe(true);
+    const afterRecipeUninstall = await loadUninstallIntentProviderIds(db);
+    expect(afterRecipeUninstall.ok && [...afterRecipeUninstall.value]).toEqual(['mangadex']);
+    const stored = await getAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY);
+    expect(
+      (stored as { uninstallIntents: Record<string, unknown> }).uninstallIntents['edge-recipe'],
+    ).toBeUndefined();
+
+    // Installing another provider clears only its own intent, never MangaDex's.
+    await upsertInstalledExtension(db, bundledRow());
+    await installUnsigned(db, recipe());
+    const afterOtherInstall = await loadUninstallIntentProviderIds(db);
+    expect(afterOtherInstall.ok && [...afterOtherInstall.value]).toEqual(['mangadex']);
+  });
+
+  it('a confirmed reinstall clears that provider intent; clearUninstallIntent is idempotent', async () => {
+    const { db } = await createSqlJsHarness();
+    await upsertAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY, {
+      formatVersion: 1,
+      decisions: {},
+      provenance: {},
+      uninstallIntents: {
+        'edge-recipe': { uninstalledAt: '2026-02-01T00:00:00.000Z' },
+        mangadex: { uninstalledAt: '2026-02-01T00:00:00.000Z' },
+      },
+    });
+
+    await installUnsigned(db, recipe());
+    const afterRecipe = await loadUninstallIntentProviderIds(db);
+    expect(afterRecipe.ok && [...afterRecipe.value]).toEqual(['mangadex']);
+
+    expect(await clearUninstallIntent(db, 'mangadex')).toEqual({ ok: true, value: undefined });
+    expect(await clearUninstallIntent(db, 'mangadex')).toEqual({ ok: true, value: undefined });
+    expect(await loadUninstallIntentProviderIds(db)).toEqual({ ok: true, value: new Set() });
   });
 });

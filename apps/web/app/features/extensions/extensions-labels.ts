@@ -559,6 +559,11 @@ const D = {
     message:
       'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the provider again from its manifest URL.',
   }),
+  detailUninstallBuiltInBody: msg({
+    id: 'extensions.detail.uninstallBuiltInBody',
+    message:
+      'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this provider is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it.',
+  }),
   detailUninstalling: msg({ id: 'extensions.detail.uninstalling', message: 'Uninstalling…' }),
   detailUninstallProvider: msg({
     id: 'extensions.detail.uninstallProvider',
@@ -1476,6 +1481,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
       tv(D.detailUnreachableAria, { providerName, causePhrase: causePhrase(cause) }),
     uninstallTitle: (providerName) => tv(D.detailUninstallTitle, { providerName }),
     uninstallBody: t(D.detailUninstallBody),
+    uninstallBuiltInBody: t(D.detailUninstallBuiltInBody),
     cancel: t(D.cancel),
     uninstalling: t(D.detailUninstalling),
     uninstallProvider: t(D.detailUninstallProvider),

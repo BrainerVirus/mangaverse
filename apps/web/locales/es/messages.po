@@ -4042,6 +4042,11 @@ msgstr "Esto elimina el registro del proveedor y sus ajustes guardados de este d
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.uninstallBuiltInBody"
+msgstr "Esto elimina el registro del proveedor y sus ajustes guardados de este dispositivo. Tu biblioteca, las entradas de manga y el progreso de lectura se conservan. Como este proveedor está integrado, no se volverá a instalar tras reiniciar o actualizar la aplicación, y restaurar una copia de seguridad no lo recupera. Solo borrar los datos locales de la aplicación lo restaura."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstalling"
 msgstr "Desinstalando…"
 

@@ -117,6 +117,12 @@ describe('extensions package label seam', () => {
     expect(DEFAULT_MANUAL_PUBLISHER_KEY_DIALOG_LABELS.close).toBe('Close');
     expect(DEFAULT_PROVIDER_TRUST_NOTICE_LABELS.close).toBe('Close');
     expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.close).toBe('Close');
+    expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.uninstallBuiltInBody).toContain(
+      'will not be installed again after a restart or app update',
+    );
+    expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.uninstallBuiltInBody).toContain(
+      'Only clearing the app’s local data restores it',
+    );
     expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.retry).toBe('Retry');
     expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.providerNotFoundTitle).toBe('Provider not found');
     expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.providerNotFoundDescription).toBe(
