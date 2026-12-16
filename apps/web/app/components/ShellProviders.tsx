@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { useMatches } from '@tanstack/react-router';
+import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import { Toaster, useStateReducer } from '@app/design-system';
 import { registerGsapPlugins } from '@app/design-system/motion';
@@ -21,6 +21,8 @@ import type { OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
+import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
+import { createShellShortcutHandler } from '../lib/shell-shortcuts.js';
 import { useLayoutStore } from '../stores/useLayoutStore.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
@@ -38,12 +40,22 @@ const LazyProviderFailureDetailsSheet = lazy(() =>
     default: module.ProviderFailureDetailsSheet,
   })),
 );
+const LazyShellShortcutsDialog = lazy(() =>
+  import('./shell/ShellShortcutsDialog.js').then((module) => ({
+    default: module.ShellShortcutsDialog,
+  })),
+);
 
 function DeferredOverlays() {
   const paletteOpen = useCommandPaletteStore((state) => state.isOpen);
+  const shortcutsHelpOpen = useShortcutsHelpStore((state) => state.isOpen);
   const failureDetails = useProviderFailureDetails();
   // Once shown, stay mounted so the exit animation can finish.
   const [paletteMounted, markPaletteMounted] = useStateReducer(
+    (_mounted: boolean, next: true) => next,
+    false,
+  );
+  const [shortcutsMounted, markShortcutsMounted] = useStateReducer(
     (_mounted: boolean, next: true) => next,
     false,
   );
@@ -52,6 +64,7 @@ function DeferredOverlays() {
     false,
   );
   if (paletteOpen && !paletteMounted) markPaletteMounted(true);
+  if (shortcutsHelpOpen && !shortcutsMounted) markShortcutsMounted(true);
   if (failureDetails !== null && !failureMounted) markFailureMounted(true);
 
   return (
@@ -59,6 +72,11 @@ function DeferredOverlays() {
       {paletteMounted ? (
         <Suspense fallback={null}>
           <LazyCommandPalette />
+        </Suspense>
+      ) : null}
+      {shortcutsMounted ? (
+        <Suspense fallback={null}>
+          <LazyShellShortcutsDialog />
         </Suspense>
       ) : null}
       {failureMounted ? (
@@ -79,36 +97,67 @@ interface ShellProvidersProps {
 }
 
 /**
- * The global Cmd/Ctrl+K shortcut. It subscribes to nothing, so a palette toggle never re-renders
- * it or re-binds the listener; the handler reads the stores at the moment of the press.
+ * The global shell shortcuts: Cmd/Ctrl+K for the palette, then `/` search, `G` then
+ * L/D/S navigation, and `?` shortcut help through the pure shell handler. The
+ * listener reads the stores at the moment of the press, so opening the palette
+ * never re-binds it; it only re-binds on a route or runtime change.
  */
 function KeyboardShortcuts() {
   const { runtime } = usePlatform();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
 
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: a global Cmd/Ctrl+K shortcut is a window-level external-system subscription that must outlive any single input.
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: a global Cmd/Ctrl+K and shell sequence shortcuts are a window-level external-system subscription that must outlive any single input.
   useEffect(() => {
+    const shortcuts = createShellShortcutHandler({
+      navigate: (to) => {
+        if (to === '/library') void navigate({ to: '/library' });
+        else if (to === '/discover') void navigate({ to: '/discover' });
+        else if (to === '/settings') void navigate({ to: '/settings' });
+        else void navigate({ to: '/search' });
+      },
+      focusSearch: () => {
+        const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
+        if (input === null) return false;
+        input.focus();
+        return true;
+      },
+      openShortcutsHelp: () => useShortcutsHelpStore.getState().open(),
+    });
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') {
+      if (e.isComposing || e.repeat) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        // The palette only exists where `CommandPalette` draws it (the tablet and desktop layouts or the
+        // Electron app). Elsewhere the press must not arm a hidden `isOpen` that pops the
+        // palette later, when the window widens, nor swallow the key from a focused field.
+        const paletteShown =
+          runtime === 'electron' || useLayoutStore.getState().deviceLayout !== 'mobile';
+        const palette = useCommandPaletteStore.getState();
+        if (!paletteShown && !palette.isOpen) return;
+
+        e.preventDefault();
+        if (palette.isOpen) {
+          palette.close();
+        } else {
+          palette.open();
+        }
         return;
       }
-      // The palette only exists where `CommandPalette` draws it (the tablet and desktop layouts or the
-      // Electron app). Elsewhere the press must not arm a hidden `isOpen` that pops the
-      // palette later, when the window widens, nor swallow the key from a focused field.
-      const paletteShown =
-        runtime === 'electron' || useLayoutStore.getState().deviceLayout !== 'mobile';
-      const palette = useCommandPaletteStore.getState();
-      if (!paletteShown && !palette.isOpen) return;
-
-      e.preventDefault();
-      if (palette.isOpen) {
-        palette.close();
-      } else {
-        palette.open();
-      }
+      const modalOpen =
+        useLayoutStore.getState().navSheetOpen ||
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
+        ) !== null;
+      shortcuts.handleKeyDown(e, {
+        pathname,
+        paletteOpen: useCommandPaletteStore.getState().isOpen,
+        modalOpen,
+        target: e.target,
+      });
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [runtime]);
+  }, [runtime, pathname, navigate]);
 
   return null;
 }
