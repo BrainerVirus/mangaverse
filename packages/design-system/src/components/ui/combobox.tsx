@@ -18,6 +18,7 @@ import {
 } from '@ui-sdk/react/combobox';
 import { INPUT_FIELD, POPUP_PRESENCE } from './control-classes.js';
 import { definedProps } from './sdk-parts.js';
+import { listAnnouncement, type ListAnnouncementLabels } from './list-announcement.js';
 
 /*
  * The Combobox family (proposal N12): shadcn's `combobox` shape on UI SDK's `combobox` engine
@@ -81,6 +82,8 @@ interface ComboboxBaseProps {
   readonly required?: boolean | undefined;
   readonly name?: string | undefined;
   readonly form?: string | undefined;
+  /** Screen-reader announcements for result counts and removed values; each defaults to English. */
+  readonly labels?: ListAnnouncementLabels | undefined;
   readonly children?: React.ReactNode;
 }
 
@@ -145,6 +148,7 @@ function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOp
     required,
     name,
     form,
+    labels: announcementLabels,
   } = props;
   const { onQueryChange, onOpenChange, onUnknownValue, autoHighlight = true } = props;
   const labels = React.useMemo(
@@ -164,6 +168,10 @@ function useEngineOptions(props: ComboboxBaseProps, options: readonly ComboboxOp
     ...definedProps({ disabled, readOnly, required, name, form }),
     autoHighlight,
     allowCustomValue: onUnknownValue !== undefined,
+    announcement: listAnnouncement(announcementLabels),
+    ...(announcementLabels?.loading !== undefined
+      ? { pendingAnnouncement: announcementLabels.loading }
+      : {}),
     itemToLabel: (value: string) => labels.get(value) ?? value,
     onQueryChange: (next: string, details: CancelableDetails) => {
       const keep = refused.current !== null && next === '';
