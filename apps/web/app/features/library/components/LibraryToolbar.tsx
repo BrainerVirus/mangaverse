@@ -1,11 +1,14 @@
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { compareCategories } from '@/i18n/formatters';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type {
   LibraryCategory,
   LibraryFilter,
   LibrarySort,
   LibrarySortDirection,
   LibrarySortKey,
-  LibraryStatus,
   LibraryViewState,
   ProviderId,
 } from '@app/shared';
@@ -52,6 +55,7 @@ import {
 import type { LibraryLayoutMode } from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE, hasLibraryFilters } from '../view-state.js';
 import type { LibraryOrganizationAction } from '../types.js';
+import { LIBRARY_STATUS_ENTRIES } from '../status-labels.js';
 import { CategoryManagerDialog } from './CategoryManagerDialog.js';
 
 export interface LibraryToolbarProps {
@@ -65,46 +69,83 @@ export interface LibraryToolbarProps {
   providerLabels?: Readonly<Record<string, string>>;
 }
 
-const layoutOptions: { mode: LibraryLayoutMode; label: string; icon: typeof Grid3x3 }[] = [
-  { mode: 'grid', label: 'Grid', icon: Grid3x3 },
-  { mode: 'list', label: 'List', icon: List },
-  { mode: 'compact', label: 'Compact', icon: Rows3 },
-];
-
-const STATUS_OPTIONS: { value: LibraryStatus; label: string }[] = [
-  { value: 'reading', label: 'Reading' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'on_hold', label: 'On hold' },
-  { value: 'dropped', label: 'Dropped' },
-  { value: 'planned', label: 'Planned' },
-];
+const layoutOptions: { mode: LibraryLayoutMode; label: MessageDescriptor; icon: typeof Grid3x3 }[] =
+  [
+    { mode: 'grid', label: msg({ id: 'library.layout.grid', message: 'Grid' }), icon: Grid3x3 },
+    { mode: 'list', label: msg({ id: 'library.layout.list', message: 'List' }), icon: List },
+    {
+      mode: 'compact',
+      label: msg({ id: 'library.layout.compact', message: 'Compact' }),
+      icon: Rows3,
+    },
+  ];
 
 const SORT_OPTIONS: {
   value: string;
-  label: string;
+  label: MessageDescriptor;
   key: LibrarySortKey;
   direction: LibrarySortDirection;
 }[] = [
-  { value: 'date_added:desc', label: 'Date added · newest', key: 'date_added', direction: 'desc' },
-  { value: 'date_added:asc', label: 'Date added · oldest', key: 'date_added', direction: 'asc' },
-  { value: 'title:asc', label: 'Title · A–Z', key: 'title', direction: 'asc' },
-  { value: 'title:desc', label: 'Title · Z–A', key: 'title', direction: 'desc' },
+  {
+    value: 'date_added:desc',
+    label: msg({ id: 'library.sort.dateAddedNewest', message: 'Date added · newest' }),
+    key: 'date_added',
+    direction: 'desc',
+  },
+  {
+    value: 'date_added:asc',
+    label: msg({ id: 'library.sort.dateAddedOldest', message: 'Date added · oldest' }),
+    key: 'date_added',
+    direction: 'asc',
+  },
+  {
+    value: 'title:asc',
+    label: msg({ id: 'library.sort.titleAsc', message: 'Title · A–Z' }),
+    key: 'title',
+    direction: 'asc',
+  },
+  {
+    value: 'title:desc',
+    label: msg({ id: 'library.sort.titleDesc', message: 'Title · Z–A' }),
+    key: 'title',
+    direction: 'desc',
+  },
   {
     value: 'last_updated:desc',
-    label: 'Last updated · newest',
+    label: msg({ id: 'library.sort.updatedNewest', message: 'Last updated · newest' }),
     key: 'last_updated',
     direction: 'desc',
   },
   {
     value: 'last_updated:asc',
-    label: 'Last updated · oldest',
+    label: msg({ id: 'library.sort.updatedOldest', message: 'Last updated · oldest' }),
     key: 'last_updated',
     direction: 'asc',
   },
-  { value: 'last_read:desc', label: 'Last read · recent', key: 'last_read', direction: 'desc' },
-  { value: 'unread:desc', label: 'Unread · most', key: 'unread', direction: 'desc' },
-  { value: 'progress:desc', label: 'Progress · furthest', key: 'progress', direction: 'desc' },
-  { value: 'provider:asc', label: 'Provider · A–Z', key: 'provider', direction: 'asc' },
+  {
+    value: 'last_read:desc',
+    label: msg({ id: 'library.sort.lastRead', message: 'Last read · recent' }),
+    key: 'last_read',
+    direction: 'desc',
+  },
+  {
+    value: 'unread:desc',
+    label: msg({ id: 'library.sort.unread', message: 'Unread · most' }),
+    key: 'unread',
+    direction: 'desc',
+  },
+  {
+    value: 'progress:desc',
+    label: msg({ id: 'library.sort.progress', message: 'Progress · furthest' }),
+    key: 'progress',
+    direction: 'desc',
+  },
+  {
+    value: 'provider:asc',
+    label: msg({ id: 'library.sort.provider', message: 'Provider · A–Z' }),
+    key: 'provider',
+    direction: 'asc',
+  },
 ];
 
 /** Select sentinel for "no filter"; provider ids and statuses never use it. */
@@ -170,16 +211,17 @@ interface CategoryTabsProps {
 }
 
 function CategoryTabs({ categories, activeCategoryId, onSelect, onManage }: CategoryTabsProps) {
+  const { t } = useLingui();
   const ordered = [...categories].sort(compareCategories);
   return (
     <div className="flex min-w-0 items-center gap-2">
       <ChipGroup
-        label="Categories"
+        label={t({ id: 'library.categories', message: 'Categories' })}
         layout="scroll"
         selection="single"
         className="min-w-0 flex-1"
         value={activeCategoryId ?? null}
-        all={{ label: 'All titles' }}
+        all={{ label: t({ id: 'library.allTitles', message: 'All titles' }) }}
         onValueChange={(value) =>
           onSelect(value === null ? undefined : (value as LibraryCategory['id']))
         }
@@ -196,11 +238,11 @@ function CategoryTabs({ categories, activeCategoryId, onSelect, onManage }: Cate
           type="button"
           size="sm"
           variant="ghost"
-          aria-label="Manage categories"
+          aria-label={t({ id: 'library.manageCategories', message: 'Manage categories' })}
           onClick={onManage}
         >
           <Tags aria-hidden className="size-4" />
-          Categories
+          {t({ id: 'library.categories', message: 'Categories' })}
         </Button>
       ) : null}
     </div>
@@ -229,6 +271,7 @@ function FiltersSheet({
   changeFilter,
   onManageCategories,
 }: FiltersSheetProps) {
+  const { t, i18n } = useLingui();
   const activeStatus = viewState.filter.statuses?.[0];
   const activeProvider = viewState.filter.providerIds?.[0];
   const canClearAll = countActiveFilters(viewState) > 0 || hasLibraryFilters(viewState.filter);
@@ -242,26 +285,33 @@ function FiltersSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right">
         <SheetHeader>
-          <SheetTitle>Filters</SheetTitle>
-          <SheetDescription>Narrow and order the titles in your library.</SheetDescription>
+          <SheetTitle>{t({ id: 'library.filters', message: 'Filters' })}</SheetTitle>
+          <SheetDescription>
+            {t({
+              id: 'library.filtersDescription',
+              message: 'Narrow and order the titles in your library.',
+            })}
+          </SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <span className="type-label">Status</span>
+            <span className="type-label">
+              {t({ id: 'library.statusLabel', message: 'Status' })}
+            </span>
             <ChipGroup
-              label="Filter by status"
+              label={t({ id: 'library.filterByStatus', message: 'Filter by status' })}
               selection="single"
               value={activeStatus ?? null}
-              all={{ label: 'All statuses' }}
+              all={{ label: t({ id: 'library.allStatuses', message: 'All statuses' }) }}
               onValueChange={(value) => {
-                const status = STATUS_OPTIONS.find((option) => option.value === value);
+                const status = LIBRARY_STATUS_ENTRIES.find((option) => option.value === value);
                 changeFilter({ statuses: status === undefined ? undefined : [status.value] });
               }}
             >
-              {STATUS_OPTIONS.map((option) => (
+              {LIBRARY_STATUS_ENTRIES.map((option) => (
                 <Chip key={option.value} value={option.value}>
-                  {option.label}
+                  {i18n._(option.label)}
                 </Chip>
               ))}
             </ChipGroup>
@@ -269,7 +319,9 @@ function FiltersSheet({
 
           {providers.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="library-filter-provider">Provider</Label>
+              <Label htmlFor="library-filter-provider">
+                {t({ id: 'library.provider', message: 'Provider' })}
+              </Label>
               <Select
                 value={activeProvider ?? ALL_OPTION}
                 onValueChange={(value) =>
@@ -281,12 +333,16 @@ function FiltersSheet({
                 <SelectTrigger
                   id="library-filter-provider"
                   className="w-full"
-                  aria-label="Filter by provider"
+                  aria-label={t({ id: 'library.filterByProvider', message: 'Filter by provider' })}
                 >
-                  <SelectValue placeholder="All providers" />
+                  <SelectValue
+                    placeholder={t({ id: 'discover.allProviders', message: 'All providers' })}
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL_OPTION}>All providers</SelectItem>
+                  <SelectItem value={ALL_OPTION}>
+                    {t({ id: 'discover.allProviders', message: 'All providers' })}
+                  </SelectItem>
                   {providers.map((providerId) => (
                     <SelectItem key={providerId} value={providerId}>
                       {providerDisplayName(providerId, providerLabels) ??
@@ -310,7 +366,7 @@ function FiltersSheet({
               })
             }
           >
-            Favorites
+            {t({ id: 'library.favorites', message: 'Favorites' })}
           </Button>
         </div>
 
@@ -320,11 +376,11 @@ function FiltersSheet({
             size="sm"
             variant="ghost"
             className="self-start"
-            aria-label="Manage categories"
+            aria-label={t({ id: 'library.manageCategories', message: 'Manage categories' })}
             onClick={onManageCategories}
           >
             <Tags aria-hidden className="size-4" />
-            Categories
+            {t({ id: 'library.categories', message: 'Categories' })}
           </Button>
         ) : null}
 
@@ -337,7 +393,7 @@ function FiltersSheet({
             onClick={clearAll}
           >
             <X aria-hidden className="size-4" />
-            Clear filters
+            {t({ id: 'library.clearFilters', message: 'Clear filters' })}
           </Button>
         ) : null}
       </SheetContent>
@@ -345,7 +401,15 @@ function FiltersSheet({
   );
 }
 
-export function LibraryToolbar({
+export function LibraryToolbar(props: LibraryToolbarProps) {
+  return (
+    <LocaleScope>
+      <LocalizedLibraryToolbar {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLibraryToolbar({
   viewState,
   categories,
   providers,
@@ -354,6 +418,7 @@ export function LibraryToolbar({
   onOrganize,
   providerLabels,
 }: LibraryToolbarProps) {
+  const { t, i18n } = useLingui();
   const [{ filtersOpen, categoryManagerOpen }, setOverlay] = useStateReducer(overlayReducer, {
     filtersOpen: false,
     categoryManagerOpen: false,
@@ -391,8 +456,8 @@ export function LibraryToolbar({
             <Input
               shape="pill"
               type="search"
-              placeholder="Search library…"
-              aria-label="Search library"
+              placeholder={t({ id: 'library.searchPlaceholder', message: 'Search library…' })}
+              aria-label={t({ id: 'library.searchLabel', message: 'Search library' })}
               value={viewState.filter.query ?? ''}
               onChange={(event) => changeFilter({ query: event.target.value })}
               className="pl-9"
@@ -400,36 +465,48 @@ export function LibraryToolbar({
           </div>
           <Button type="button" variant="outline" onClick={() => setOverlay({ filtersOpen: true })}>
             <SlidersHorizontal aria-hidden className="size-4" />
-            Filters
+            {t({ id: 'library.filters', message: 'Filters' })}
             {activeFilterCount > 0 ? (
               <>
                 {' '}
-                <Badge as="span" size="meta" aria-label={`${activeFilterCount} active`}>
+                <Badge
+                  as="span"
+                  size="meta"
+                  aria-label={t({
+                    id: 'library.activeFilters',
+                    comment: 'Accessible name of the active filter count badge.',
+                    message: `${activeFilterCount} active`,
+                  })}
+                >
                   {activeFilterCount}
                 </Badge>
               </>
             ) : null}
           </Button>
           <SegmentedControl
-            label="Library layout"
+            label={t({ id: 'library.layoutLabel', message: 'Library layout' })}
             value={viewState.layout}
             options={layoutOptions.map(({ mode, label, icon: Icon }) => ({
               value: mode,
-              label,
+              label: i18n._(label),
               icon: <Icon aria-hidden />,
             }))}
             onChange={(layout) => onViewStateChange({ ...viewState, layout })}
           />
           <Menu>
             <MenuTrigger asChild>
-              <Button type="button" variant="outline" aria-label="Sort library">
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={t({ id: 'library.sortLabel', message: 'Sort library' })}
+              >
                 <ArrowUpDown aria-hidden className="size-4" />
-                Sort
+                {t({ id: 'library.sort', message: 'Sort' })}
               </Button>
             </MenuTrigger>
             <MenuContent>
               <MenuRadioGroup
-                name="Sort library"
+                name={t({ id: 'library.sortLabel', message: 'Sort library' })}
                 value={sortValue(viewState.sort)}
                 onValueChange={(value) => {
                   const option = SORT_OPTIONS.find((candidate) => candidate.value === value);
@@ -440,10 +517,10 @@ export function LibraryToolbar({
                   });
                 }}
               >
-                <MenuLabel>Sort library</MenuLabel>
+                <MenuLabel>{t({ id: 'library.sortLabel', message: 'Sort library' })}</MenuLabel>
                 {SORT_OPTIONS.map((option) => (
                   <MenuRadioItem key={option.value} value={option.value} closeOnSelect>
-                    {option.label}
+                    {i18n._(option.label)}
                   </MenuRadioItem>
                 ))}
               </MenuRadioGroup>

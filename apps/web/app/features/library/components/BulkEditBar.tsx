@@ -1,5 +1,8 @@
 import { compareCategories } from '@/i18n/formatters';
+import { plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useId, useState } from 'react';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   ActionBar,
   ActionBarButton,
@@ -32,17 +35,10 @@ import {
   MoreHorizontal,
   Tags,
 } from 'lucide-react';
-import type { CategoryId, LibraryCategory, LibraryEntryId, LibraryStatus } from '@app/shared';
+import type { CategoryId, LibraryCategory, LibraryEntryId } from '@app/shared';
 
 import type { LibraryOrganizationAction } from '../types.js';
-
-const STATUS_OPTIONS: { value: LibraryStatus; label: string }[] = [
-  { value: 'reading', label: 'Reading' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'on_hold', label: 'On hold' },
-  { value: 'dropped', label: 'Dropped' },
-  { value: 'planned', label: 'Planned' },
-];
+import { LIBRARY_STATUS_ENTRIES } from '../status-labels.js';
 
 export interface BulkEditBarProps {
   readonly selectionMode: boolean;
@@ -68,9 +64,27 @@ export function SelectTitlesButton({
   readonly disabled: boolean;
 }) {
   return (
+    <LocaleScope>
+      <LocalizedSelectTitlesButton
+        disabled={disabled}
+        {...(onClick === undefined ? {} : { onClick })}
+      />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSelectTitlesButton({
+  onClick,
+  disabled,
+}: {
+  readonly onClick?: () => void;
+  readonly disabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
     <Button type="button" variant="outline" size="sm" onClick={onClick} disabled={disabled}>
       <CheckSquare aria-hidden className="size-4" />
-      Select titles
+      {t({ id: 'library.selectTitles', message: 'Select titles' })}
     </Button>
   );
 }
@@ -80,7 +94,15 @@ export function SelectTitlesButton({
  * plus "Done") and the floating ActionBar above the bottom navigation. Migration lives in
  * the bar's More menu, out of the old Advanced disclosure.
  */
-export function BulkEditBar({
+export function BulkEditBar(props: BulkEditBarProps) {
+  return (
+    <LocaleScope>
+      <LocalizedBulkEditBar {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedBulkEditBar({
   selectionMode,
   selectedEntryIds,
   visibleCount,
@@ -93,15 +115,11 @@ export function BulkEditBar({
   onOrganize,
   onMigrateSelected,
 }: BulkEditBarProps) {
+  const { t, i18n } = useLingui();
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [categoryIds, setCategoryIds] = useState<readonly CategoryId[]>([]);
   const selectAllId = useId();
-  const categoryIdPrefix = useId();
 
   const selectedCount = selectedEntryIds.length;
-  const orderedCategories = [...categories].sort(compareCategories);
-  const selectedCategoryIds = new Set(categoryIds);
   // A partial selection reads as mixed; pressing it still runs the page's select-all toggle.
   const selectAllState: CheckedState = allVisibleSelected
     ? true
@@ -120,39 +138,30 @@ export function BulkEditBar({
     );
   }
 
-  function toggleCategory(categoryId: CategoryId): void {
-    setCategoryIds((current) =>
-      current.includes(categoryId)
-        ? current.filter((id) => id !== categoryId)
-        : [...current, categoryId],
-    );
-  }
-
-  function closeCategoryDialog(open: boolean): void {
-    setCategoryDialogOpen(open);
-    if (!open) {
-      setCategoryIds([]);
-      setCategoryFilter('');
-    }
-  }
-
   const nothingSelected = selectedCount === 0;
 
   return (
     <>
       {selectionMode ? (
-        <section aria-label="Bulk edit" className="flex flex-wrap items-center gap-3">
+        <section
+          aria-label={t({ id: 'library.bulkEdit', message: 'Bulk edit' })}
+          className="flex flex-wrap items-center gap-3"
+        >
           <label
             htmlFor={selectAllId}
             className="flex min-h-11 items-center gap-2 text-sm font-medium"
           >
             <Checkbox
               id={selectAllId}
-              aria-label={`Select all loaded titles (${loadedCount} of ${visibleCount} matching)`}
+              aria-label={t({
+                id: 'library.selectAllAria',
+                comment: 'Select-all checkbox accessible name with loaded and matching counts.',
+                message: `Select all loaded titles (${loadedCount} of ${visibleCount} matching)`,
+              })}
               checked={selectAllState}
               onCheckedChange={onSelectAllLoaded}
             />
-            Select all loaded
+            {t({ id: 'library.selectAllLoaded', message: 'Select all loaded' })}
           </label>
           <Button
             type="button"
@@ -161,20 +170,29 @@ export function BulkEditBar({
             disabled={nothingSelected}
             onClick={onClearSelection}
           >
-            Clear selection
+            {t({ id: 'library.clearSelection', message: 'Clear selection' })}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={onToggleSelectionMode}>
             <ListChecks aria-hidden className="size-4" />
-            Done selecting
+            {t({ id: 'library.doneSelecting', message: 'Done selecting' })}
           </Button>
         </section>
       ) : null}
 
-      <ActionBar label="Selection actions" open={selectionMode}>
-        <ActionBarCount>{`${selectedCount} selected`}</ActionBarCount>
-        <ActionBarGroup label="Bulk actions">
+      <ActionBar
+        label={t({ id: 'library.selectionActions', message: 'Selection actions' })}
+        open={selectionMode}
+      >
+        <ActionBarCount>
+          {t({
+            id: 'library.selectedCount',
+            comment: 'Count of selected library titles.',
+            message: `${selectedCount} selected`,
+          })}
+        </ActionBarCount>
+        <ActionBarGroup label={t({ id: 'library.bulkActions', message: 'Bulk actions' })}>
           <ActionBarButton
-            aria-label="Favorite selected"
+            aria-label={t({ id: 'library.favoriteSelected', message: 'Favorite selected' })}
             disabled={nothingSelected}
             onClick={() =>
               void run({
@@ -185,7 +203,9 @@ export function BulkEditBar({
             }
           >
             <Heart aria-hidden className="size-4" />
-            <span className="max-sm:sr-only">Favorite</span>
+            <span className="max-sm:sr-only">
+              {t({ id: 'library.favorite', message: 'Favorite' })}
+            </span>
           </ActionBarButton>
 
           <Select
@@ -193,7 +213,7 @@ export function BulkEditBar({
             disabled={nothingSelected}
             onValueChange={(value) => {
               if (nothingSelected) return;
-              const status = STATUS_OPTIONS.find((option) => option.value === value);
+              const status = LIBRARY_STATUS_ENTRIES.find((option) => option.value === value);
               if (status === undefined) return;
               void run({
                 type: 'set_entries_status',
@@ -202,25 +222,33 @@ export function BulkEditBar({
               });
             }}
           >
-            <SelectTrigger className="w-28 sm:w-36" aria-label="Set status for selected">
-              <SelectValue placeholder="Set status…" />
+            <SelectTrigger
+              className="w-28 sm:w-36"
+              aria-label={t({
+                id: 'library.setStatusSelected',
+                message: 'Set status for selected',
+              })}
+            >
+              <SelectValue placeholder={t({ id: 'library.setStatus', message: 'Set status…' })} />
             </SelectTrigger>
             <SelectContent>
-              {STATUS_OPTIONS.map((option) => (
+              {LIBRARY_STATUS_ENTRIES.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+                  {i18n._(option.label)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
           <ActionBarButton
-            aria-label="Bulk categories"
+            aria-label={t({ id: 'library.bulkCategories', message: 'Bulk categories' })}
             disabled={nothingSelected || categories.length === 0}
             onClick={() => setCategoryDialogOpen(true)}
           >
             <Tags aria-hidden className="size-4" />
-            <span className="max-sm:sr-only">Categories</span>
+            <span className="max-sm:sr-only">
+              {t({ id: 'library.categories', message: 'Categories' })}
+            </span>
           </ActionBarButton>
 
           {/*
@@ -231,12 +259,22 @@ export function BulkEditBar({
           */}
           <ActionMenu
             presentation="menu"
-            label={`Actions for ${selectedCount} selected ${selectedCount === 1 ? 'title' : 'titles'}`}
-            description="More bulk actions for the selected titles."
+            label={t({
+              id: 'library.actionsForSelected',
+              comment: 'Accessible name of the selected-titles actions menu.',
+              message: plural(selectedCount, {
+                one: 'Actions for # selected title',
+                other: 'Actions for # selected titles',
+              }),
+            })}
+            description={t({
+              id: 'library.moreBulkActions',
+              message: 'More bulk actions for the selected titles.',
+            })}
             items={[
               {
                 value: 'unfavorite',
-                label: 'Unfavorite selected',
+                label: t({ id: 'library.unfavoriteSelected', message: 'Unfavorite selected' }),
                 icon: <HeartOff aria-hidden className="size-4" />,
               },
               ...(onMigrateSelected === undefined
@@ -244,7 +282,7 @@ export function BulkEditBar({
                 : [
                     {
                       value: 'migrate',
-                      label: 'Migrate selected',
+                      label: t({ id: 'library.migrateSelected', message: 'Migrate selected' }),
                       icon: <ArrowRightLeft aria-hidden className="size-4" />,
                     },
                   ]),
@@ -261,97 +299,168 @@ export function BulkEditBar({
               }
             }}
             trigger={
-              <Button type="button" variant="ghost" aria-label="More selection actions">
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={t({
+                  id: 'library.moreSelectionActions',
+                  message: 'More selection actions',
+                })}
+              >
                 <MoreHorizontal aria-hidden className="size-4" />
-                <span className="max-sm:sr-only">More</span>
+                <span className="max-sm:sr-only">{t({ id: 'library.more', message: 'More' })}</span>
               </Button>
             }
           />
         </ActionBarGroup>
       </ActionBar>
 
-      <Dialog open={categoryDialogOpen} onOpenChange={closeCategoryDialog} presentation="auto">
-        <DialogContent size="md">
-          <DialogHeader>
-            <DialogTitle>Bulk categories</DialogTitle>
-            <DialogDescription>
-              Add or remove categories for {selectedCount}{' '}
-              {selectedCount === 1 ? 'title' : 'titles'}.
-            </DialogDescription>
-          </DialogHeader>
-
-          {orderedCategories.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Create a category first.</p>
-          ) : (
-            <DialogBody>
-              <Input
-                type="search"
-                aria-label="Find category"
-                placeholder="Find category…"
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-              />
-              <div className="flex flex-col gap-1">
-                {orderedCategories
-                  .filter((category) =>
-                    category.name.toLowerCase().includes(categoryFilter.trim().toLowerCase()),
-                  )
-                  .map((category) => (
-                    <label
-                      key={category.id}
-                      htmlFor={`${categoryIdPrefix}-${category.id}`}
-                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-sm hover:bg-muted/50"
-                    >
-                      <Checkbox
-                        id={`${categoryIdPrefix}-${category.id}`}
-                        checked={selectedCategoryIds.has(category.id)}
-                        onCheckedChange={() => toggleCategory(category.id)}
-                      />
-                      {category.name}
-                    </label>
-                  ))}
-              </div>
-            </DialogBody>
-          )}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => closeCategoryDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={categoryIds.length === 0}
-              onClick={() => {
-                void run({
-                  type: 'remove_entry_categories',
-                  entryIds: selectedEntryIds,
-                  categoryIds,
-                }).then((saved) => {
-                  if (saved) closeCategoryDialog(false);
-                });
-              }}
-            >
-              Remove from selected
-            </Button>
-            <Button
-              type="button"
-              disabled={categoryIds.length === 0}
-              onClick={() => {
-                void run({
-                  type: 'add_entry_categories',
-                  entryIds: selectedEntryIds,
-                  categoryIds,
-                }).then((saved) => {
-                  if (saved) closeCategoryDialog(false);
-                });
-              }}
-            >
-              Add to selected
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <BulkCategoriesDialog
+        open={categoryDialogOpen}
+        categories={categories}
+        selectedEntryIds={selectedEntryIds}
+        selectedCount={selectedCount}
+        run={run}
+        onClose={() => setCategoryDialogOpen(false)}
+      />
     </>
+  );
+}
+
+function BulkCategoriesDialog({
+  open,
+  categories,
+  selectedEntryIds,
+  selectedCount,
+  run,
+  onClose,
+}: {
+  readonly open: boolean;
+  readonly categories: readonly LibraryCategory[];
+  readonly selectedEntryIds: readonly LibraryEntryId[];
+  readonly selectedCount: number;
+  readonly run: (action: LibraryOrganizationAction) => Promise<boolean>;
+  readonly onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryIds, setCategoryIds] = useState<readonly CategoryId[]>([]);
+  const categoryIdPrefix = useId();
+  const orderedCategories = [...categories].sort(compareCategories);
+  const selectedCategoryIds = new Set(categoryIds);
+
+  function toggleCategory(categoryId: CategoryId): void {
+    setCategoryIds((current) =>
+      current.includes(categoryId)
+        ? current.filter((id) => id !== categoryId)
+        : [...current, categoryId],
+    );
+  }
+
+  function close(): void {
+    setCategoryIds([]);
+    setCategoryFilter('');
+    onClose();
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      presentation="auto"
+    >
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>
+            {t({ id: 'library.bulkCategories', message: 'Bulk categories' })}
+          </DialogTitle>
+          <DialogDescription>
+            {t({
+              id: 'library.bulkCategoriesHelp',
+              comment: 'Bulk category dialog description with the selected title count.',
+              message: plural(selectedCount, {
+                one: 'Add or remove categories for # title.',
+                other: 'Add or remove categories for # titles.',
+              }),
+            })}
+          </DialogDescription>
+        </DialogHeader>
+
+        {orderedCategories.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t({ id: 'library.createCategoryFirst', message: 'Create a category first.' })}
+          </p>
+        ) : (
+          <DialogBody>
+            <Input
+              type="search"
+              aria-label={t({ id: 'library.findCategory', message: 'Find category' })}
+              placeholder={t({ id: 'library.findCategoryPlaceholder', message: 'Find category…' })}
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+            />
+            <div className="flex flex-col gap-1">
+              {orderedCategories
+                .filter((category) =>
+                  category.name.toLowerCase().includes(categoryFilter.trim().toLowerCase()),
+                )
+                .map((category) => (
+                  <label
+                    key={category.id}
+                    htmlFor={`${categoryIdPrefix}-${category.id}`}
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-sm hover:bg-muted/50"
+                  >
+                    <Checkbox
+                      id={`${categoryIdPrefix}-${category.id}`}
+                      checked={selectedCategoryIds.has(category.id)}
+                      onCheckedChange={() => toggleCategory(category.id)}
+                    />
+                    {category.name}
+                  </label>
+                ))}
+            </div>
+          </DialogBody>
+        )}
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={close}>
+            {t({ id: 'sync.cancel', message: 'Cancel' })}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={categoryIds.length === 0}
+            onClick={() => {
+              void run({
+                type: 'remove_entry_categories',
+                entryIds: selectedEntryIds,
+                categoryIds,
+              }).then((saved) => {
+                if (saved) close();
+              });
+            }}
+          >
+            {t({ id: 'library.removeFromSelected', message: 'Remove from selected' })}
+          </Button>
+          <Button
+            type="button"
+            disabled={categoryIds.length === 0}
+            onClick={() => {
+              void run({
+                type: 'add_entry_categories',
+                entryIds: selectedEntryIds,
+                categoryIds,
+              }).then((saved) => {
+                if (saved) close();
+              });
+            }}
+          >
+            {t({ id: 'library.addToSelected', message: 'Add to selected' })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

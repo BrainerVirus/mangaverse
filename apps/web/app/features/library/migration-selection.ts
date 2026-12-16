@@ -41,15 +41,20 @@ export function collectLibraryMigrationSelection(
   };
 }
 
+export interface LibraryMigrationOverflow {
+  readonly limit: number;
+  readonly selected: number;
+}
+
 /**
  * Rejects a hand-off that would overflow the migration URL. The batch travels in
  * the query string, so an oversized selection must be narrowed instead of
- * silently truncated.
+ * silently truncated. Returns counts so the caller formats the localized copy.
  */
 export function libraryMigrationSelectionError(
   selection: LibraryMigrationSelection,
   limit: number | undefined,
-): string | null {
+): LibraryMigrationOverflow | null {
   if (limit === undefined || selection.mangaIds.length <= limit) return null;
-  return `Select at most ${limit} ${limit === 1 ? 'title' : 'titles'} per migration batch; ${selection.mangaIds.length} are selected. Narrow the selection and try again.`;
+  return { limit, selected: selection.mangaIds.length };
 }

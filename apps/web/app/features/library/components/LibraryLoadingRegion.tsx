@@ -1,5 +1,7 @@
+import { useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import { Card, CardContent, LoadingState, Skeleton } from '@app/design-system';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { LibraryLayoutMode } from '@app/shared';
 import { LibraryUpdatePanel, ShelfHeading, type LibraryUpdatesControl } from './LibrarySections.js';
 
@@ -44,9 +46,11 @@ function ContinueReadingCardSkeleton({ className }: { readonly className?: strin
 
 /** The shelves' headings are static; only the rows under them wait for the database. */
 function OverviewSkeleton() {
+  const { t } = useLingui();
+  const label = t({ id: 'library.upNext', message: 'Up next' });
   return (
-    <section aria-label="Up next" className="flex flex-col gap-3">
-      <ShelfHeading>Up next</ShelfHeading>
+    <section aria-label={label} className="flex flex-col gap-3">
+      <ShelfHeading>{label}</ShelfHeading>
       <ul className="flex gap-3 overflow-hidden">
         <ContinueReadingCardSkeleton />
         <ContinueReadingCardSkeleton className="hidden sm:block" />
@@ -57,9 +61,11 @@ function OverviewSkeleton() {
 }
 
 function RecentlyUpdatedSkeleton() {
+  const { t } = useLingui();
+  const label = t({ id: 'library.recentlyUpdated', message: 'Recently updated' });
   return (
-    <section aria-label="Recently updated" className="flex flex-col gap-3">
-      <ShelfHeading>Recently updated</ShelfHeading>
+    <section aria-label={label} className="flex flex-col gap-3">
+      <ShelfHeading>{label}</ShelfHeading>
       <ul className="flex gap-3 overflow-hidden">
         {[0, 1, 2].map((index) => (
           <li key={index} className="w-37 shrink-0">
@@ -132,7 +138,15 @@ export interface LibraryLoadingRegionProps {
  * thing, disabled where it needs the database; only the rows are
  * placeholders. The grid placeholder follows the loaded grid's columns and card ratio.
  */
-export function LibraryLoadingRegion({ layout, updates }: LibraryLoadingRegionProps) {
+export function LibraryLoadingRegion(props: LibraryLoadingRegionProps) {
+  return (
+    <LocaleScope>
+      <LibraryLoadingRegionContent {...props} />
+    </LocaleScope>
+  );
+}
+
+function LibraryLoadingRegionContent({ layout, updates }: LibraryLoadingRegionProps) {
   return (
     <div aria-busy="true" data-library-loading className="flex flex-col gap-6">
       <OverviewSkeleton />

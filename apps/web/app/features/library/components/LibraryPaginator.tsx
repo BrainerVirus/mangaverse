@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { Button, useStateReducer } from '@app/design-system';
 import { LIBRARY_PAGE_MAX } from '@app/shared';
 
@@ -21,12 +23,21 @@ const formatCount = (value: number) => formatters().number.format(value);
  * At the cap the control stays visible with the loaded and matching counts, so a large
  * library says "5,000 of 8,000" instead of silently hiding the paginator.
  */
-export function LibraryPaginator({
+export function LibraryPaginator(props: LibraryPaginatorProps) {
+  return (
+    <LocaleScope>
+      <LocalizedLibraryPaginator {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLibraryPaginator({
   loaded,
   total,
   onLoadMore,
   cap = LIBRARY_PAGE_MAX,
 }: LibraryPaginatorProps) {
+  const { t } = useLingui();
   const [isLoading, dispatchLoading] = useStateReducer(
     (_state: boolean, event: 'start' | 'stop') => event === 'start',
     false,
@@ -42,11 +53,18 @@ export function LibraryPaginator({
   return (
     <div data-library-paginator className="flex flex-col items-center gap-2 py-4">
       <output className="block text-sm text-muted-foreground">
-        Showing {formatCount(loaded)} of {formatCount(total)} titles
+        {t({
+          id: 'library.paginator.showing',
+          comment: 'Loaded and total matching library title counts.',
+          message: `Showing ${formatCount(loaded)} of ${formatCount(total)} titles`,
+        })}
       </output>
       {capped ? (
         <p className="text-sm text-muted-foreground">
-          This view is limited to the first {formatCount(cap)} titles.
+          {t({
+            id: 'library.paginator.capped',
+            message: `This view is limited to the first ${formatCount(cap)} titles.`,
+          })}
         </p>
       ) : (
         <Button
@@ -55,9 +73,11 @@ export function LibraryPaginator({
           size="sm"
           onClick={load}
           disabled={isLoading}
-          aria-label="Load more titles"
+          aria-label={t({ id: 'library.paginator.loadMoreLabel', message: 'Load more titles' })}
         >
-          {isLoading ? 'Loading…' : 'Load more'}
+          {isLoading
+            ? t({ id: 'library.paginator.loading', message: 'Loading…' })
+            : t({ id: 'library.paginator.loadMore', message: 'Load more' })}
         </Button>
       )}
     </div>
