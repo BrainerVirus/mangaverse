@@ -24,8 +24,17 @@ import type {
 import type { ExtensionInstallWarning } from '@app/shared';
 import { useState } from 'react';
 
-import { InstallPreviewPanel } from './InstallProviderDialog.js';
-import { KeyTrustPrompt } from './KeyTrustPrompt.js';
+import {
+  DEFAULT_INSTALL_PREVIEW_LABELS,
+  InstallPreviewPanel,
+  type InstallPreviewLabels,
+} from './InstallProviderDialog.js';
+import {
+  DEFAULT_KEY_TRUST_PROMPT_LABELS,
+  KeyTrustPrompt,
+  type KeyTrustPromptLabels,
+} from './KeyTrustPrompt.js';
+import { withLabelDefaults } from './label-defaults.js';
 
 export interface RegistryImportDialogProps {
   open: boolean;
@@ -44,13 +53,110 @@ export interface RegistryImportDialogProps {
   onPreviewUrl: () => void;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<RegistryImportDialogLabels> | undefined;
 }
 
-function WarningList({ warnings }: { warnings: readonly ExtensionInstallWarning[] }) {
+export interface RegistryImportDialogLabels {
+  readonly preview: InstallPreviewLabels;
+  readonly keyTrust: KeyTrustPromptLabels;
+  readonly title: string;
+  readonly description: string;
+  readonly importFailedTitle: string;
+  readonly fileReadFailedTitle: string;
+  readonly fileReadError: string;
+  readonly jsonLabel: string;
+  readonly fileLabel: string;
+  readonly urlLabel: string;
+  readonly loading: string;
+  readonly load: string;
+  readonly skippedTitle: string;
+  readonly registryFallbackName: string;
+  readonly providerEntryCount: (count: number) => string;
+  /** Signed registry entry badge keyed by publisher, key id, revision and key trust. */
+  readonly signedEntry: (
+    publisherId: string,
+    keyId: string,
+    revision: string,
+    keyUnverified: boolean,
+  ) => string;
+  readonly unverifiedSignature: string;
+  readonly unverifiedUnsigned: string;
+  readonly registryOnly: string;
+  readonly registryOnlyBody: string;
+  readonly checkingManifests: string;
+  readonly checkingManifestsBody: string;
+  readonly providerInstallCount: (count: number) => string;
+  readonly manifestsReadyBody: string;
+  readonly registriesToSave: (names: readonly string[]) => string;
+  readonly enabledAfterImport: string;
+  readonly disabledAfterImport: string;
+  readonly updatesFromTo: (
+    from: string | undefined,
+    to: string | undefined,
+  ) => string;
+  readonly cancel: string;
+  readonly checking: string;
+  readonly previewButton: string;
+  readonly importRegistry: string;
+  readonly importExtensions: string;
+}
+
+export const DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS: RegistryImportDialogLabels = {
+  preview: DEFAULT_INSTALL_PREVIEW_LABELS,
+  keyTrust: DEFAULT_KEY_TRUST_PROMPT_LABELS,
+  title: 'Import registry or extensions',
+  description:
+    'Paste a registry document, an exported extension list, a JSON file, or a URL. Everything is previewed before anything is saved, and no provider code runs on import.',
+  importFailedTitle: 'Import failed',
+  fileReadFailedTitle: 'Could not read file',
+  fileReadError: 'The selected file could not be read as text.',
+  jsonLabel: 'Registry or extension JSON',
+  fileLabel: 'JSON file',
+  urlLabel: 'Document URL',
+  loading: 'Loading…',
+  load: 'Load',
+  skippedTitle: 'Skipped or review',
+  registryFallbackName: 'Registry',
+  providerEntryCount: (count) =>
+    count === 1 ? '1 provider entry' : `${count} provider entries`,
+  signedEntry: (publisherId, keyId, revision, keyUnverified) =>
+    `Signed · ${publisherId} · key ${keyId} · rev ${revision}${
+      keyUnverified ? ' · key unverified' : ''
+    }`,
+  unverifiedSignature: 'Unverified (signature not verified)',
+  unverifiedUnsigned: 'Unverified (unsigned)',
+  registryOnly: 'Registry only',
+  registryOnlyBody:
+    "Saving stores this registry's name and URL. It adds no provider entries and installs no provider code.",
+  checkingManifests: 'Checking provider manifests…',
+  checkingManifestsBody: 'Fetching and validating each manifest before anything is saved.',
+  providerInstallCount: (count) =>
+    count === 1 ? '1 provider to install' : `${count} providers to install`,
+  manifestsReadyBody:
+    'Manifests were fetched and validated. Nothing is installed until you confirm.',
+  registriesToSave: (names) => `Registries to save: ${names.join(', ')}`,
+  enabledAfterImport: 'Enabled after import',
+  disabledAfterImport: 'Disabled after import',
+  updatesFromTo: (from, to) => `Updates ${from} → ${to}`,
+  cancel: 'Cancel',
+  checking: 'Checking…',
+  previewButton: 'Preview',
+  importRegistry: 'Import registry',
+  importExtensions: 'Import extensions',
+};
+
+function WarningList({
+  warnings,
+  title,
+}: {
+  warnings: readonly ExtensionInstallWarning[];
+  title: string;
+}) {
   if (warnings.length === 0) return null;
   return (
     <Alert>
-      <AlertTitle>Skipped or review</AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <ul className="list-disc pl-5">
           {warnings.map((warning) => (
@@ -78,10 +184,12 @@ function RegistryPreview({
   preview,
   onTrustKey,
   isLoading,
+  labels,
 }: {
   preview: ExtensionImportPreview;
   onTrustKey?: (trust: PublisherKeyTrustInfo) => void;
   isLoading: boolean;
+  labels: RegistryImportDialogLabels;
 }) {
   const registry = preview.registries[0];
   const keyTrusts = uniqueKeyTrusts(preview.entries);
@@ -93,13 +201,11 @@ function RegistryPreview({
       data-testid="registry-import-preview"
     >
       <div>
-        <p className="font-medium">{registry?.name ?? 'Registry'}</p>
+        <p className="font-medium">{registry?.name ?? labels.registryFallbackName}</p>
         <p className="break-all text-sm text-muted-foreground">{registry?.registryUrl}</p>
       </div>
       <p className="text-sm text-muted-foreground">
-        {preview.entries.length === 1
-          ? '1 provider entry'
-          : `${preview.entries.length} provider entries`}
+        {labels.providerEntryCount(preview.entries.length)}
       </p>
       {preview.entries.length > 0 ? (
         <ul className="flex flex-col gap-2 text-sm">
@@ -118,21 +224,22 @@ function RegistryPreview({
                   }
                   data-testid="registry-entry-verified"
                 >
-                  Signed · {entry.verification.publisherId} · key {entry.verification.keyId} · rev{' '}
-                  {entry.verification.revision}
-                  {entry.verification.keyTrust !== undefined &&
-                  entry.verification.keyTrust.status !== 'official' &&
-                  entry.verification.keyTrust.status !== 'trusted-custom'
-                    ? ' · key unverified'
-                    : ''}
+                  {labels.signedEntry(
+                    entry.verification.publisherId,
+                    entry.verification.keyId,
+                    String(entry.verification.revision),
+                    entry.verification.keyTrust !== undefined &&
+                      entry.verification.keyTrust.status !== 'official' &&
+                      entry.verification.keyTrust.status !== 'trusted-custom',
+                  )}
                 </Badge>
               ) : entry.descriptor !== undefined ? (
                 <Badge variant="outline" data-testid="registry-entry-unverified">
-                  Unverified (signature not verified)
+                  {labels.unverifiedSignature}
                 </Badge>
               ) : (
                 <Badge variant="outline" data-testid="registry-entry-unverified">
-                  Unverified (unsigned)
+                  {labels.unverifiedUnsigned}
                 </Badge>
               )}
             </li>
@@ -145,15 +252,13 @@ function RegistryPreview({
           trust={trust}
           {...(onTrustKey !== undefined ? { onTrustKey } : {})}
           isBusy={isLoading}
+          labels={labels.keyTrust}
         />
       ))}
-      <WarningList warnings={preview.warnings} />
+      <WarningList title={labels.skippedTitle} warnings={preview.warnings} />
       <div className="flex flex-wrap gap-2">
-        <Badge variant="secondary">Registry only</Badge>
-        <span className="text-sm text-muted-foreground">
-          Saving stores this registry&apos;s name and URL. It adds no provider entries and installs
-          no provider code.
-        </span>
+        <Badge variant="secondary">{labels.registryOnly}</Badge>
+        <span className="text-sm text-muted-foreground">{labels.registryOnlyBody}</span>
       </div>
     </ListRow>
   );
@@ -162,9 +267,11 @@ function RegistryPreview({
 function ExtensionListPreview({
   preview,
   preparation,
+  labels,
 }: {
   preview: ExtensionImportPreview;
   preparation: ExtensionListImportPreparation | null;
+  labels: RegistryImportDialogLabels;
 }) {
   const sessions = preparation?.sessions ?? [];
   const warnings = [
@@ -184,20 +291,16 @@ function ExtensionListPreview({
       <div>
         <p className="font-medium">
           {preparation === null
-            ? 'Checking provider manifests…'
-            : sessions.length === 1
-              ? '1 provider to install'
-              : `${sessions.length} providers to install`}
+            ? labels.checkingManifests
+            : labels.providerInstallCount(sessions.length)}
         </p>
         <p className="text-sm text-muted-foreground">
-          {preparation === null
-            ? 'Fetching and validating each manifest before anything is saved.'
-            : 'Manifests were fetched and validated. Nothing is installed until you confirm.'}
+          {preparation === null ? labels.checkingManifestsBody : labels.manifestsReadyBody}
         </p>
       </div>
       {preview.registries.length > 0 ? (
         <p className="text-sm text-muted-foreground">
-          Registries to save: {preview.registries.map((registry) => registry.name).join(', ')}
+          {labels.registriesToSave(preview.registries.map((registry) => registry.name))}
         </p>
       ) : null}
       {sessions.length > 0 ? (
@@ -206,17 +309,17 @@ function ExtensionListPreview({
             <li key={entry.manifestUrl ?? entry.name} className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={entry.enabled ? 'default' : 'outline'}>
-                  {entry.enabled ? 'Enabled after import' : 'Disabled after import'}
+                  {entry.enabled ? labels.enabledAfterImport : labels.disabledAfterImport}
                 </Badge>
                 {entry.installedVersion !== undefined &&
                 entry.installedVersion !== session.manifest?.version ? (
                   <span className="text-sm text-muted-foreground">
-                    Updates {entry.installedVersion} → {session.manifest?.version}
+                    {labels.updatesFromTo(entry.installedVersion, session.manifest?.version)}
                   </span>
                 ) : null}
               </div>
               {session.preview !== undefined ? (
-                <InstallPreviewPanel preview={session.preview} />
+                <InstallPreviewPanel preview={session.preview} labels={labels.preview} />
               ) : (
                 <span className="font-medium">{entry.name}</span>
               )}
@@ -224,7 +327,7 @@ function ExtensionListPreview({
           ))}
         </ul>
       ) : null}
-      <WarningList warnings={warnings} />
+      <WarningList title={labels.skippedTitle} warnings={warnings} />
     </ListRow>
   );
 }
@@ -237,6 +340,7 @@ function ImportFooter({
   onPreviewText,
   onConfirm,
   onCancel,
+  labels,
 }: {
   preview: ExtensionImportPreview | null;
   preparation: ExtensionListImportPreparation | null;
@@ -245,20 +349,22 @@ function ImportFooter({
   onPreviewText: () => void;
   onConfirm: () => void;
   onCancel: () => void;
+  labels: RegistryImportDialogLabels;
 }) {
   const isExtensionList = preview?.kind === 'extension-list';
   const confirmDisabled =
     isLoading || (isExtensionList && (preparation === null || preparation.sessions.length === 0));
-  const confirmLabel = preview?.kind === 'registry' ? 'Import registry' : 'Import extensions';
+  const confirmLabel =
+    preview?.kind === 'registry' ? labels.importRegistry : labels.importExtensions;
 
   return (
     <DialogFooter>
       <Button type="button" variant="ghost" onClick={onCancel}>
-        Cancel
+        {labels.cancel}
       </Button>
       {preview !== null ? (
         <Button type="button" onClick={onConfirm} disabled={confirmDisabled}>
-          {isLoading && isExtensionList ? 'Checking…' : confirmLabel}
+          {isLoading && isExtensionList ? labels.checking : confirmLabel}
         </Button>
       ) : (
         <Button
@@ -266,7 +372,7 @@ function ImportFooter({
           onClick={onPreviewText}
           disabled={isLoading || jsonText.trim().length === 0}
         >
-          {isLoading ? 'Checking…' : 'Preview'}
+          {isLoading ? labels.checking : labels.previewButton}
         </Button>
       )}
     </DialogFooter>
@@ -289,37 +395,36 @@ export function RegistryImportDialog({
   onPreviewUrl,
   onConfirm,
   onCancel,
+  labels,
 }: RegistryImportDialogProps) {
+  const copy = withLabelDefaults(DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS, labels);
   const [fileError, setFileError] = useState<string | null>(null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
       <DialogContent size="lg" data-testid="registry-import-dialog">
         <DialogHeader>
-          <DialogTitle>Import registry or extensions</DialogTitle>
-          <DialogDescription>
-            Paste a registry document, an exported extension list, a JSON file, or a URL. Everything
-            is previewed before anything is saved, and no provider code runs on import.
-          </DialogDescription>
+          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
 
         <DialogBody data-testid="registry-import-body">
           <div className="flex flex-col gap-4 py-1.5">
             {errorMessage !== null ? (
               <Alert variant="destructive">
-                <AlertTitle>Import failed</AlertTitle>
+                <AlertTitle>{copy.importFailedTitle}</AlertTitle>
                 <AlertDescription>{errorMessage}</AlertDescription>
               </Alert>
             ) : null}
             {fileError !== null ? (
               <Alert variant="destructive">
-                <AlertTitle>Could not read file</AlertTitle>
+                <AlertTitle>{copy.fileReadFailedTitle}</AlertTitle>
                 <AlertDescription>{fileError}</AlertDescription>
               </Alert>
             ) : null}
 
             <div className="grid gap-2">
-              <Label htmlFor="registry-json">Registry or extension JSON</Label>
+              <Label htmlFor="registry-json">{copy.jsonLabel}</Label>
               <Textarea
                 id="registry-json"
                 value={jsonText}
@@ -332,7 +437,7 @@ export function RegistryImportDialog({
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="registry-file">JSON file</Label>
+              <Label htmlFor="registry-file">{copy.fileLabel}</Label>
               <Input
                 id="registry-file"
                 type="file"
@@ -344,13 +449,13 @@ export function RegistryImportDialog({
                   void file
                     .text()
                     .then(onJsonTextChange)
-                    .catch(() => setFileError('The selected file could not be read as text.'));
+                    .catch(() => setFileError(copy.fileReadError));
                 }}
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="registry-url">Document URL</Label>
+              <Label htmlFor="registry-url">{copy.urlLabel}</Label>
               <div className="flex flex-wrap gap-2">
                 <Input
                   id="registry-url"
@@ -367,7 +472,7 @@ export function RegistryImportDialog({
                   onClick={onPreviewUrl}
                   disabled={isLoading || url.trim().length === 0}
                 >
-                  {isLoading ? 'Loading…' : 'Load'}
+                  {isLoading ? copy.loading : copy.load}
                 </Button>
               </div>
             </div>
@@ -377,10 +482,15 @@ export function RegistryImportDialog({
                 preview={preview}
                 {...(onTrustKey !== undefined ? { onTrustKey } : {})}
                 isLoading={isLoading}
+                labels={copy}
               />
             ) : null}
             {preview?.kind === 'extension-list' ? (
-              <ExtensionListPreview preview={preview} preparation={preparation} />
+              <ExtensionListPreview
+                preview={preview}
+                preparation={preparation}
+                labels={copy}
+              />
             ) : null}
           </div>
         </DialogBody>
@@ -393,6 +503,7 @@ export function RegistryImportDialog({
           onPreviewText={onPreviewText}
           onConfirm={onConfirm}
           onCancel={onCancel}
+          labels={copy}
         />
       </DialogContent>
     </Dialog>
