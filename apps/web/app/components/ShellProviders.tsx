@@ -22,7 +22,11 @@ import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
-import { createShellShortcutHandler } from '../lib/shell-shortcuts.js';
+import {
+  createShellShortcutHandler,
+  isModalDialogOpen,
+  isShellShortcutEventBlocked,
+} from '../lib/shell-shortcuts.js';
 import { useLayoutStore } from '../stores/useLayoutStore.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
@@ -125,7 +129,7 @@ function KeyboardShortcuts() {
       openShortcutsHelp: () => useShortcutsHelpStore.getState().open(),
     });
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.repeat) return;
+      if (isShellShortcutEventBlocked(e)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         // The palette only exists where `CommandPalette` draws it (the tablet and desktop layouts or the
         // Electron app). Elsewhere the press must not arm a hidden `isOpen` that pops the
@@ -143,11 +147,7 @@ function KeyboardShortcuts() {
         }
         return;
       }
-      const modalOpen =
-        useLayoutStore.getState().navSheetOpen ||
-        document.querySelector(
-          '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
-        ) !== null;
+      const modalOpen = useLayoutStore.getState().navSheetOpen || isModalDialogOpen();
       shortcuts.handleKeyDown(e, {
         pathname,
         paletteOpen: useCommandPaletteStore.getState().isOpen,
