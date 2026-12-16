@@ -6998,6 +6998,11 @@ msgstr "Título anterior de Próximo"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
+msgid "locale.de"
+msgstr "Alemán"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
 msgid "locale.en"
 msgstr "Inglés"
 
@@ -7010,6 +7015,21 @@ msgstr "Español"
 #: app/i18n/options.ts
 msgid "locale.fallback"
 msgstr "{value} (se usa {language})"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.fr"
+msgstr "Francés"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.it"
+msgstr "Italiano"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.pt-BR"
+msgstr "Portugués (Brasil)"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
