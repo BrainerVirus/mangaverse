@@ -4,7 +4,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toCategoryId, toLibraryViewId, toProviderId, type LibrarySavedView } from '@app/shared';
+import {
+  toCategoryId,
+  toLibraryViewId,
+  toProviderId,
+  type LibraryFilter,
+  type LibrarySavedView,
+  type LibraryViewId,
+  type LibraryViewState,
+} from '@app/shared';
 import { LibraryPage } from './LibraryPage.js';
 import { LibraryToolbar } from './LibraryToolbar.js';
 import { DEFAULT_LIBRARY_VIEW_STATE, libraryFiltersEqual } from '../view-state.js';
