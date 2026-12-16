@@ -38,6 +38,7 @@ export const createLibraryCategory = route(
   'createLibraryCategory',
   procedures.createLibraryCategory,
 );
+export const createLibraryView = route('createLibraryView', procedures.createLibraryView);
 export const createMangaIdentityWithInitialMapping = route(
   'createMangaIdentityWithInitialMapping',
   procedures.createMangaIdentityWithInitialMapping,
@@ -53,6 +54,7 @@ export const deleteLibraryCategory = route(
   'deleteLibraryCategory',
   procedures.deleteLibraryCategory,
 );
+export const deleteLibraryView = route('deleteLibraryView', procedures.deleteLibraryView);
 export const deleteSyncData = route('deleteSyncData', procedures.deleteSyncData);
 export const deleteThemeDefinition = route(
   'deleteThemeDefinition',
@@ -184,6 +186,7 @@ export const listLibraryRecentlyUpdated = route(
   'listLibraryRecentlyUpdated',
   procedures.listLibraryRecentlyUpdated,
 );
+export const listLibraryViews = route('listLibraryViews', procedures.listLibraryViews);
 export const listMangaIdentities = route('listMangaIdentities', procedures.listMangaIdentities);
 export const listMangaTagLabels = route('listMangaTagLabels', procedures.listMangaTagLabels);
 export const listMigratableLibraryEntries = route(
@@ -255,6 +258,7 @@ export const removeLibraryEntriesFromCategories = route(
 export const removeLibraryEntry = route('removeLibraryEntry', procedures.removeLibraryEntry);
 export const removeLocalSyncData = route('removeLocalSyncData', procedures.removeLocalSyncData);
 export const removeSavedSearch = route('removeSavedSearch', procedures.removeSavedSearch);
+export const renameLibraryView = route('renameLibraryView', procedures.renameLibraryView);
 export const renameSyncSession = route('renameSyncSession', procedures.renameSyncSession);
 export const reorderLibraryCategories = route(
   'reorderLibraryCategories',
@@ -416,12 +420,14 @@ export const ROUTED_PROCEDURE_NAMES = [
   'countSavedSearches',
   'countSearchHistory',
   'createLibraryCategory',
+  'createLibraryView',
   'createMangaIdentityWithInitialMapping',
   'deleteAppSetting',
   'deleteCacheEntries',
   'deleteCacheEntry',
   'deleteInstalledExtension',
   'deleteLibraryCategory',
+  'deleteLibraryView',
   'deleteSyncData',
   'deleteThemeDefinition',
   'exportBackupDocumentV1',
@@ -475,6 +481,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listLibraryEntryPage',
   'listLibraryProviderIds',
   'listLibraryRecentlyUpdated',
+  'listLibraryViews',
   'listMangaIdentities',
   'listMangaTagLabels',
   'listMigratableLibraryEntries',
@@ -504,6 +511,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'removeLibraryEntry',
   'removeLocalSyncData',
   'removeSavedSearch',
+  'renameLibraryView',
   'renameSyncSession',
   'reorderLibraryCategories',
   'replaceChapterPageLocators',

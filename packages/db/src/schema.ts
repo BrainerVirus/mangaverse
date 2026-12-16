@@ -150,6 +150,22 @@ export const categories = sqliteTable('categories', {
   updatedAt: text('updated_at'),
 });
 
+/**
+ * Saved library views (W4.3/Q7, owner decision O8d): named local-only filter
+ * predicates, separate from categories. Never synced; included in backups.
+ * `filterJson` stores the versioned predicate wrapper; corrupt rows are skipped.
+ */
+export const libraryViews = sqliteTable('library_views', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  // Plain text on purpose: the repository parses with the bounded, non-throwing
+  // parser so one corrupt row is skipped instead of breaking the whole list.
+  filterJson: text('filter_json').notNull().$type<string>(),
+  sortIndex: integer('sort_index').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const libraryEntries = sqliteTable(
   'library_entries',
   {
@@ -552,6 +568,7 @@ export const schema = {
   mangaTags,
   mangaTagMemberships,
   categories,
+  libraryViews,
   libraryEntries,
   libraryCategoryMemberships,
   chapters,
