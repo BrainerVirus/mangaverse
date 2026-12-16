@@ -2078,3 +2078,109 @@ msgstr "titles"
 #: app/features/search/components/DiscoverPage.tsx:1164
 msgid "discover.trending"
 msgstr "Trending"
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:70
+#: app/lib/use-recipe-install.ts:59
+#: app/lib/use-recipe-install.ts:83
+#: app/lib/use-recipe-install.ts:101
+#: app/routes/extensions.$providerId.lazy.tsx:107
+#: app/routes/extensions.$providerId.lazy.tsx:149
+#: app/routes/extensions.$providerId.lazy.tsx:176
+#: app/routes/extensions.$providerId.lazy.tsx:203
+#: app/routes/extensions.$providerId.lazy.tsx:247
+#: app/routes/extensions.lazy.tsx:205
+#: app/routes/extensions.lazy.tsx:234
+#: app/routes/extensions.lazy.tsx:293
+#: app/routes/extensions.lazy.tsx:418
+#: app/routes/extensions.lazy.tsx:719
+#: app/routes/extensions.lazy.tsx:760
+msgid "extensions.error.dbNotReady"
+msgstr "Database is not ready."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:439
+msgid "extensions.error.export"
+msgstr "Could not export installed extensions."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:314
+msgid "extensions.error.importExtensions"
+msgstr "Could not import the extensions."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:224
+msgid "extensions.error.importRegistry"
+msgstr "Could not import the registry."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:710
+#: app/routes/extensions.lazy.tsx:742
+msgid "extensions.error.installProvider"
+msgstr "Could not install this provider."
+
+#. js-lingui-explicit-id
+#: app/lib/use-recipe-install.ts:135
+msgid "extensions.error.installRecipe"
+msgstr "Could not install the recipe."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:153
+msgid "extensions.error.loadDocument"
+msgstr "Could not load the document."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:239
+msgid "extensions.error.removeProvider"
+msgstr "Could not remove the provider."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:111
+msgid "extensions.error.reviewExport"
+msgstr "Could not review the exported providers."
+
+#. js-lingui-explicit-id
+#: app/lib/use-recipe-install.ts:128
+msgid "extensions.error.reviewRecipe"
+msgstr "Could not review the recipe."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:195
+#: app/routes/extensions.$providerId.lazy.tsx:226
+msgid "extensions.error.saveSettings"
+msgstr "Could not save provider settings."
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:104
+msgid "extensions.error.trustPublisherKey"
+msgstr "Could not trust the publisher key."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:99
+#: app/routes/extensions.lazy.tsx:752
+msgid "extensions.error.updateProvider"
+msgstr "Could not update the provider."
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:92
+#: app/lib/use-recipe-install.ts:142
+#: app/routes/extensions.lazy.tsx:281
+msgid "extensions.error.verifyPublisherKey"
+msgstr "Could not verify the publisher key."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:193
+#: app/routes/extensions.lazy.tsx:252
+#: app/routes/extensions.lazy.tsx:268
+msgid "extensions.error.verifySignatures"
+msgstr "Could not verify the registry signatures."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:342
+msgid "extensions.import.invalidJson"
+msgstr "Import JSON is not valid JSON."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:199
+msgid "extensions.settings.saved"
+msgstr "Settings saved"

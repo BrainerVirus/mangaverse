@@ -93,10 +93,20 @@ function ProviderDetailRouteContent() {
   const unreachable = useProviderUnreachable(providerId);
 
   const toggleEnabledMutation = useMutation({
-    meta: { feedback: { surface: 'toast', message: 'Could not update the provider.' } },
+    meta: {
+      feedback: {
+        surface: 'toast',
+        message: t({
+          id: 'extensions.error.updateProvider',
+          message: 'Could not update the provider.',
+        }),
+      },
+    },
     mutationFn: async (enabled: boolean) => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const commit = async () => {
         const result = await setProviderEnabled(db, providerId, enabled);
@@ -138,7 +148,9 @@ function ProviderDetailRouteContent() {
     },
     mutationFn: async () => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const result = await declineUnverifiedProvider(db, providerId);
       if (!result.ok) {
@@ -165,7 +177,9 @@ function ProviderDetailRouteContent() {
     },
     mutationFn: async () => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       await revokeProviderNetworkAccess(providerId, async () => {
         const result = await holdUnverifiedProvider(db, providerId);
@@ -183,10 +197,18 @@ function ProviderDetailRouteContent() {
   });
 
   const saveSettingsMutation = useMutation({
-    meta: saveFeedback('Could not save provider settings.', 'Settings saved'),
+    meta: saveFeedback(
+      t({
+        id: 'extensions.error.saveSettings',
+        message: 'Could not save provider settings.',
+      }),
+      t({ id: 'extensions.settings.saved', message: 'Settings saved' }),
+    ),
     mutationFn: async (settings: ProviderSettingsValues) => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const result = await updateProviderSettings(db, providerId, settings);
       if (!result.ok) {
@@ -206,15 +228,33 @@ function ProviderDetailRouteContent() {
       invalidateProviderContentQueries(queryClient);
     },
     onError: (error) => {
-      setSettingsError(actionFailureMessage(error, 'Could not save provider settings.'));
+      setSettingsError(
+        actionFailureMessage(
+          error,
+          t({
+            id: 'extensions.error.saveSettings',
+            message: 'Could not save provider settings.',
+          }),
+        ),
+      );
     },
   });
 
   const removeMutation = useMutation({
-    meta: { feedback: { surface: 'toast', message: 'Could not remove the provider.' } },
+    meta: {
+      feedback: {
+        surface: 'toast',
+        message: t({
+          id: 'extensions.error.removeProvider',
+          message: 'Could not remove the provider.',
+        }),
+      },
+    },
     mutationFn: async () => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       await revokeProviderNetworkAccess(providerId, async () => {
         const result = await removeProvider(db, providerId);

@@ -2078,3 +2078,109 @@ msgstr "títulos"
 #: app/features/search/components/DiscoverPage.tsx:1164
 msgid "discover.trending"
 msgstr "Tendencias"
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:70
+#: app/lib/use-recipe-install.ts:59
+#: app/lib/use-recipe-install.ts:83
+#: app/lib/use-recipe-install.ts:101
+#: app/routes/extensions.$providerId.lazy.tsx:107
+#: app/routes/extensions.$providerId.lazy.tsx:149
+#: app/routes/extensions.$providerId.lazy.tsx:176
+#: app/routes/extensions.$providerId.lazy.tsx:203
+#: app/routes/extensions.$providerId.lazy.tsx:247
+#: app/routes/extensions.lazy.tsx:205
+#: app/routes/extensions.lazy.tsx:234
+#: app/routes/extensions.lazy.tsx:293
+#: app/routes/extensions.lazy.tsx:418
+#: app/routes/extensions.lazy.tsx:719
+#: app/routes/extensions.lazy.tsx:760
+msgid "extensions.error.dbNotReady"
+msgstr "La base de datos aún no está lista."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:439
+msgid "extensions.error.export"
+msgstr "No se pudieron exportar las extensiones instaladas."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:314
+msgid "extensions.error.importExtensions"
+msgstr "No se pudieron importar las extensiones."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:224
+msgid "extensions.error.importRegistry"
+msgstr "No se pudo importar el registro."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:710
+#: app/routes/extensions.lazy.tsx:742
+msgid "extensions.error.installProvider"
+msgstr "No se pudo instalar este proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/use-recipe-install.ts:135
+msgid "extensions.error.installRecipe"
+msgstr "No se pudo instalar la receta."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:153
+msgid "extensions.error.loadDocument"
+msgstr "No se pudo cargar el documento."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:239
+msgid "extensions.error.removeProvider"
+msgstr "No se pudo eliminar el proveedor."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:111
+msgid "extensions.error.reviewExport"
+msgstr "No se pudieron revisar los proveedores exportados."
+
+#. js-lingui-explicit-id
+#: app/lib/use-recipe-install.ts:128
+msgid "extensions.error.reviewRecipe"
+msgstr "No se pudo revisar la receta."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:195
+#: app/routes/extensions.$providerId.lazy.tsx:226
+msgid "extensions.error.saveSettings"
+msgstr "No se pudo guardar la configuración del proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:104
+msgid "extensions.error.trustPublisherKey"
+msgstr "No se pudo confiar en la clave del publicador."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:99
+#: app/routes/extensions.lazy.tsx:752
+msgid "extensions.error.updateProvider"
+msgstr "No se pudo actualizar el proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:92
+#: app/lib/use-recipe-install.ts:142
+#: app/routes/extensions.lazy.tsx:281
+msgid "extensions.error.verifyPublisherKey"
+msgstr "No se pudo verificar la clave del publicador."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:193
+#: app/routes/extensions.lazy.tsx:252
+#: app/routes/extensions.lazy.tsx:268
+msgid "extensions.error.verifySignatures"
+msgstr "No se pudieron verificar las firmas del registro."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:342
+msgid "extensions.import.invalidJson"
+msgstr "El JSON importado no es un JSON válido."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:199
+msgid "extensions.settings.saved"
+msgstr "Ajustes guardados"
