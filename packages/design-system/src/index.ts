@@ -62,7 +62,11 @@ export type { RadioCardProps, RadioGroupProps, RadioProps } from './components/u
 export { Textarea } from './components/ui/textarea.js';
 export type { TextareaProps } from './components/ui/textarea.js';
 export { FileInput } from './components/ui/file-input.js';
-export type { FileInputProps } from './components/ui/file-input.js';
+export type {
+  FileInputLabels,
+  FileInputProps,
+  FileInputRejectionReason,
+} from './components/ui/file-input.js';
 export { Progress } from './components/ui/progress.js';
 export type { ProgressProps } from './components/ui/progress.js';
 export { Meter } from './components/ui/meter.js';

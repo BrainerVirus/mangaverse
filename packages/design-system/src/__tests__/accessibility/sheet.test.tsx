@@ -7,9 +7,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../../components/u
 function Harness({
   onOpenChange,
   surface,
+  closeLabel,
 }: {
   onOpenChange?: (open: boolean) => void;
   surface?: 'glass';
+  closeLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -23,7 +25,11 @@ function Harness({
       <button type="button" onClick={() => setOpen(true)}>
         Settings
       </button>
-      <SheetContent side="right" {...(surface !== undefined ? { surface } : {})}>
+      <SheetContent
+        side="right"
+        {...(surface !== undefined ? { surface } : {})}
+        {...(closeLabel !== undefined ? { closeLabel } : {})}
+      >
         <SheetHeader>
           <SheetTitle>Reader settings</SheetTitle>
         </SheetHeader>
@@ -73,6 +79,16 @@ describe('Sheet', () => {
     expect(close).toHaveClass('text-foreground', 'size-10', 'focus-visible:ring-2');
     // The 16px, dimmed target failed 2.5.8; the icon button is 40px and never dimmed.
     expect(close).not.toHaveClass('opacity-70');
+  });
+
+  it('names the close control with the caller’s label, "Close" by default', async () => {
+    const user = userEvent.setup();
+    render(<Harness closeLabel="Cerrar" />);
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
   it('moves focus into the sheet and returns it to the trigger on Escape', async () => {

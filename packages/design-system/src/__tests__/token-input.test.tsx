@@ -203,6 +203,21 @@ describe('TokenInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(['drama']);
   });
 
+  it('titles each remove control "Remove <label>", or with the caller’s removeLabel', () => {
+    const { unmount } = render(<Controlled initial={['action']} />);
+    expect(document.querySelector('[data-slot="token-input-token-remove"]')).toHaveAttribute(
+      'title',
+      'Remove action',
+    );
+    unmount();
+
+    render(<Controlled initial={['action']} removeLabel={(label) => `Quitar ${label}`} />);
+    expect(document.querySelector('[data-slot="token-input-token-remove"]')).toHaveAttribute(
+      'title',
+      'Quitar action',
+    );
+  });
+
   it('does not commit on Enter while an input method is composing', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn<(next: readonly string[]) => void>();

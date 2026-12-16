@@ -25,6 +25,8 @@ interface TokenInputProps {
   separator?: RegExp;
   /** What the announcement says about rejected fragments. */
   describeRejected?: (fragments: readonly string[]) => string;
+  /** A token's remove button tooltip; `Remove <label>` by default. */
+  removeLabel?: (label: string) => string;
   /** Runs after a commit on blur or Enter, whether or not the list changed. */
   onCommit?: () => void;
   placeholder?: string;
@@ -47,6 +49,10 @@ function trimmed(fragment: string): string | null {
 
 function defaultDescribeRejected(fragments: readonly string[]): string {
   return `Not added: ${fragments.join(', ')}`;
+}
+
+function defaultRemoveLabel(label: string): string {
+  return `Remove ${label}`;
 }
 
 function toToken(value: string): Token {
@@ -148,6 +154,7 @@ function TokenInput({
   normalize = trimmed,
   separator = DEFAULT_SEPARATOR,
   describeRejected = defaultDescribeRejected,
+  removeLabel = defaultRemoveLabel,
   onCommit,
   placeholder,
   disabled,
@@ -204,7 +211,7 @@ function TokenInput({
           <TokenInputToken className="mx-0.5 inline-flex items-center gap-1 rounded-badge bg-muted py-0.5 pl-2 pr-1 align-middle text-sm text-foreground data-selected:ring-2 data-selected:ring-ring">
             {token.label}
             <TokenInputTokenRemove
-              title={`Remove ${token.label}`}
+              title={removeLabel(token.label)}
               className="inline-flex size-5 cursor-pointer items-center justify-center rounded-badge text-muted-foreground transition-colors hover:bg-background hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 data-disabled:pointer-events-none data-readonly:pointer-events-none motion-reduce:transition-none"
             >
               <X aria-hidden="true" className="size-3.5" />
