@@ -8,10 +8,7 @@ import {
   Chip,
   ChipGroup,
   Combobox,
-  ComboboxContent,
-  ComboboxInput,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -28,14 +25,19 @@ import {
   SelectTrigger,
   SelectValue,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  TokenInput,
   useStateReducer,
   type ComboboxOption,
 } from '@app/design-system';
+import {
+  ComboboxContent,
+  ComboboxInput,
+  DialogContent,
+  SheetContent,
+  TokenInput,
+} from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';

@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import {
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 
 export interface ConfirmDestructiveDialogProps {
   readonly open: boolean;

@@ -8,7 +8,6 @@ import {
   Badge,
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -20,6 +19,7 @@ import {
   PageContainer,
   PageHeader,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import { formatCacheBytes } from '@app/cache';
 import { DownloadSelectionNotice } from '@/components/DownloadSelectionNotice.js';

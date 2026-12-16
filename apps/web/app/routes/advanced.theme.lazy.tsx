@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createCustomThemeId,
@@ -10,11 +12,12 @@ import {
   ThemeEditorPage,
   validateThemeDefinition,
   type ThemeEditorError,
+  type ThemeValidationIssue,
 } from '@/features/theme';
 import { PageContainer } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import type { ThemeDefinition, ThemeDefinitionIssue, ThemeSettings } from '@app/shared';
+import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
 import { createThemeEditorDraft } from '../components/theme/theme-editor-draft.js';
 import { themeSettingsAfterDelete } from '../components/theme/theme-selection.js';
@@ -28,6 +31,15 @@ export const Route = createLazyFileRoute('/advanced/theme')({
 });
 
 function ThemeEditorRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedThemeEditorRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedThemeEditorRoute() {
+  const { t } = useLingui();
   const navigate = useNavigate();
   const dbStatus = useLocalDbStatus();
   const db = useLocalDb();
@@ -40,10 +52,13 @@ function ThemeEditorRoute() {
   if (dbStatus === 'error' || db === null) {
     return (
       <PageContainer variant="read" className="max-w-5xl">
-        <section aria-label="Theme editor">
+        <section aria-label={t({ id: 'theme.editor.title', message: 'Theme editor' })}>
           <ErrorState
-            title="Could not open the theme editor"
-            message="Your local database may be unavailable. Try reloading the page."
+            title={t({ id: 'theme.editor.openFailed', message: 'Could not open the theme editor' })}
+            message={t({
+              id: 'theme.editor.openFailed.description',
+              message: 'Your local database may be unavailable. Try reloading the page.',
+            })}
           />
         </section>
       </PageContainer>
@@ -62,18 +77,22 @@ function ThemeEditorForm({
   settings: ThemeSettings;
   customThemes: readonly ThemeDefinition[];
 }) {
+  const { t } = useLingui();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { setThemeSettings, hydrateThemeDefinitions } = useTheme();
   const [draft, setDraft] = useState<ThemeDefinition>(
     () => createThemeEditorDraft(settings, customThemes).definition,
   );
-  const [issues, setIssues] = useState<readonly ThemeDefinitionIssue[]>([]);
+  const [issues, setIssues] = useState<readonly ThemeValidationIssue[]>([]);
   const [error, setError] = useState<ThemeEditorError | null>(null);
   const isSaved = customThemes.some((definition) => definition.id === draft.id);
 
   const saveMutation = useMutation({
-    meta: saveFeedback('Could not save this theme.', 'Theme saved'),
+    meta: saveFeedback(
+      t({ id: 'theme.editor.saveError', message: 'Could not save this theme.' }),
+      t({ id: 'theme.editor.saved', message: 'Theme saved' }),
+    ),
     mutationFn: async (definition: ThemeDefinition): Promise<ThemeDefinition> => {
       const result = await saveThemeDefinition(db, definition);
       if (!result.ok) {
@@ -94,7 +113,13 @@ function ThemeEditorForm({
       await queryClient.invalidateQueries({ queryKey: themeQueryKeys.definitions() });
     },
     onError: (error) => {
-      setError({ action: 'save', message: failureMessage(error, 'Could not save this theme.') });
+      setError({
+        action: 'save',
+        message: failureMessage(
+          error,
+          t({ id: 'theme.editor.saveError', message: 'Could not save this theme.' }),
+        ),
+      });
     },
   });
 
@@ -115,7 +140,10 @@ function ThemeEditorForm({
     onError: (error) => {
       setError({
         action: 'delete',
-        message: failureMessage(error, 'Could not delete this theme.'),
+        message: failureMessage(
+          error,
+          t({ id: 'theme.editor.deleteError', message: 'Could not delete this theme.' }),
+        ),
       });
     },
   });
@@ -131,12 +159,14 @@ function ThemeEditorForm({
   };
 
   const handleDuplicate = () => {
+    const name = draft.name;
     setIssues([]);
     setError(null);
     setDraft({
       ...draft,
       id: createCustomThemeId(globalThis.crypto.randomUUID()),
-      name: `${draft.name} copy`,
+      // The suggested name is editable copy, not an identifier.
+      name: t({ id: 'theme.editor.copyName', message: `${name} copy` }),
     });
   };
 

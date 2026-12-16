@@ -14,7 +14,6 @@ import {
   type CheckedState,
   Dialog,
   DialogBody,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -26,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 import {
   ArrowRightLeft,
   CheckSquare,

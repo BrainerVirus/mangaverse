@@ -213,6 +213,61 @@ describe('FileInput', () => {
     });
   });
 
+  it('takes every built-in string from labels, keeping English for any left out', async () => {
+    const user = userEvent.setup({ applyAccept: false, pointerEventsCheck: 0 });
+    const { container, unmount } = render(
+      <FileInput
+        multiple
+        accept={['image/*']}
+        maxFiles={1}
+        maxSize={1000}
+        labels={{
+          chooseFiles: 'Elegir archivos',
+          dropFiles: 'Suelta archivos aquí',
+          releaseToAdd: 'Suelta para añadir',
+          remove: (name) => `Quitar ${name}`,
+          added: (names) => `Añadido: ${names}.`,
+          notAdded: (files) => `No añadido: ${files}.`,
+          reason: (reason) =>
+            reason.kind === 'file-too-large' ? `mayor que ${reason.limit ?? '?'}` : reason.kind,
+        }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Elegir archivos' })).toBeInTheDocument();
+    expect(dropzone(container)).toHaveTextContent('Suelta archivos aquí');
+
+    await user.upload(hiddenInput(container), [
+      file('a.png', 100, 'image/png'),
+      file('huge.png', 5000, 'image/png'),
+      file('b.png', 100, 'image/png'),
+    ]);
+    expect(screen.getByRole('button', { name: 'Quitar a.png' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove a.png' })).toBeNull();
+    expect(status(container)).toHaveTextContent(
+      'No añadido: huge.png (mayor que 1 kB); b.png (too-many-files).',
+    );
+    const announcer = document.querySelector('[data-ui-sdk-announcer]');
+    await waitFor(() => expect(announcer).toHaveTextContent('Añadido: a.png.'));
+    unmount();
+
+    const fresh = render(
+      <FileInput multiple accept="image/*" labels={{ releaseToAdd: 'Suelta para añadir' }} />,
+    );
+    const zone = dropzone(fresh.container);
+    const accepted = dataTransfer([file('page.png', 10, 'image/png')]);
+    fireEvent.dragEnter(zone, { dataTransfer: accepted });
+    fireEvent.dragOver(zone, { dataTransfer: accepted });
+    await waitFor(() => expect(zone).toHaveTextContent('Suelta para añadir'));
+    // A label left out keeps its English default.
+    const rejected = dataTransfer([file('script.js', 10, 'text/javascript')]);
+    fireEvent.dragEnter(zone, { dataTransfer: rejected });
+    fireEvent.dragOver(zone, { dataTransfer: rejected });
+    await waitFor(() => expect(zone).toHaveTextContent('These files can’t be added'));
+    act(() => {
+      fireEvent.dragLeave(zone, { dataTransfer: rejected });
+    });
+  });
+
   it('when disabled, disables the trigger and the remove buttons and takes no drops', async () => {
     const { container } = render(
       <FileInput disabled multiple defaultValue={[file('kept.png', 10, 'image/png')]} />,

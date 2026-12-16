@@ -21,9 +21,9 @@ import {
   SaveStatus,
   type SaveState,
   Switch,
-  TokenInput,
   useStateReducer,
 } from '@app/design-system';
+import { TokenInput } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import {
   MAX_IMAGE_CACHE_LIMIT_BYTES,

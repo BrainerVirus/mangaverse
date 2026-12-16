@@ -1,6 +1,8 @@
+import { msg, plural } from '@lingui/core/macro';
 import { Alert, AlertDescription, AlertTitle, Button, ListRow, Slider } from '@app/design-system';
 import type { ReactElement, ReactNode } from 'react';
 import type { ThemeDefinition, ThemeSeedTokenName } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 
 import type { ThemeAppearance } from '../tokens.js';
 import type { ThemeEditorPanelProps } from './theme-editor-panel.js';
@@ -42,6 +44,8 @@ function GuidedSection({ title, description, children }: GuidedSectionProps) {
 
 // The view fragments below are plain render helpers, not components: they hold no
 // state, so calling them keeps the panel hook-free and every control inspectable.
+// Copy reads the active catalog through `i18n`; the editor page keys this panel by
+// locale, so a language change renders it again.
 
 /** A decorative colour swatch; `fill` carries the runtime color without inline CSS. */
 function swatch(value: string, className: string): ReactElement {
@@ -111,6 +115,7 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
     return null;
   }
   const base = `guided-${appearance}-seed-${seed}`;
+  const name = field.label;
 
   return (
     <ListRow
@@ -130,8 +135,8 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
       <p className="text-sm text-muted-foreground">{field.description}</p>
       {sliderRow({
         id: `${base}-l`,
-        label: 'Lightness',
-        ariaLabel: `${field.label} lightness`,
+        label: i18n._(msg({ id: 'theme.guided.lightness', message: 'Lightness' })),
+        ariaLabel: i18n._(msg({ id: 'theme.guided.lightnessLabel', message: `${name} lightness` })),
         value: oklch.l,
         min: 0,
         max: 1,
@@ -142,8 +147,8 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
       })}
       {sliderRow({
         id: `${base}-c`,
-        label: 'Chroma',
-        ariaLabel: `${field.label} chroma`,
+        label: i18n._(msg({ id: 'theme.guided.chroma', message: 'Chroma' })),
+        ariaLabel: i18n._(msg({ id: 'theme.guided.chromaLabel', message: `${name} chroma` })),
         value: oklch.c,
         min: 0,
         max: 0.37,
@@ -154,8 +159,8 @@ function seedControl({ seed, field, value, appearance, disabled, onChange }: See
       })}
       {sliderRow({
         id: `${base}-h`,
-        label: 'Hue',
-        ariaLabel: `${field.label} hue`,
+        label: i18n._(msg({ id: 'theme.guided.hue', message: 'Hue' })),
+        ariaLabel: i18n._(msg({ id: 'theme.guided.hueLabel', message: `${name} hue` })),
         value: Math.round(oklch.h),
         min: 0,
         max: 360,
@@ -173,9 +178,12 @@ const formatHue = (value: number) => `${Math.round(value)}°`;
 
 function formatWarmth(warmth: number): string {
   if (warmth === 50) {
-    return 'Neutral';
+    return i18n._(msg({ id: 'theme.guided.warmth.neutral', message: 'Neutral' }));
   }
-  return warmth > 50 ? `${warmth - 50}% warm` : `${50 - warmth}% cool`;
+  const percent = Math.abs(warmth - 50);
+  return warmth > 50
+    ? i18n._(msg({ id: 'theme.guided.warmth.warm', message: `${percent}% warm` }))
+    : i18n._(msg({ id: 'theme.guided.warmth.cool', message: `${percent}% cool` }));
 }
 
 interface PinnedOverridesProps {
@@ -201,10 +209,18 @@ function pinnedOverrides({ draft, appearance }: PinnedOverridesProps): ReactElem
       className="flex flex-col gap-2"
     >
       <h3 id={headingId} className="type-label text-foreground">
-        Pinned by this preset
+        {i18n._(msg({ id: 'theme.guided.pinned.title', message: 'Pinned by this preset' }))}
       </h3>
       <p className="text-sm text-muted-foreground">
-        {`These ${pinned.length} tokens are fixed by the preset, not derived from the seeds, so editing the seeds leaves them as they are. Release them in the Advanced editor.`}
+        {i18n._(
+          msg({
+            id: 'theme.guided.pinned.description',
+            message: plural(pinned.length, {
+              other:
+                'These # tokens are fixed by the preset, not derived from the seeds, so editing the seeds leaves them as they are. Release them in the Advanced editor.',
+            }),
+          }),
+        )}
       </p>
       <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
         {pinned.map(([token, value]) => (
@@ -229,6 +245,10 @@ interface ContrastMeterProps {
 
 function contrastMeter({ pair, draft, appearance, disabled, onChange }: ContrastMeterProps) {
   const base = `contrast-${appearance}-${pair.id}`;
+  const ratio = pair.ratio.toFixed(2);
+  const status = pair.statusLabel;
+  const target = BODY_TEXT_TARGET;
+  const label = pair.label;
 
   return (
     <ListRow
@@ -242,7 +262,7 @@ function contrastMeter({ pair, draft, appearance, disabled, onChange }: Contrast
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="type-label text-foreground">{pair.label}</p>
         <p className="text-sm tabular-nums text-muted-foreground">
-          {`${pair.ratio.toFixed(2)}:1 · ${pair.statusLabel}`}
+          {i18n._(msg({ id: 'theme.guided.pairRatio', message: `${ratio}:1 · ${status}` }))}
         </p>
       </div>
       <div className="flex items-center gap-2" aria-hidden="true">
@@ -251,7 +271,12 @@ function contrastMeter({ pair, draft, appearance, disabled, onChange }: Contrast
       </div>
       {pair.passes ? (
         <p className="text-sm text-muted-foreground">
-          {`Meets the ${BODY_TEXT_TARGET}:1 body-text target.`}
+          {i18n._(
+            msg({
+              id: 'theme.guided.pairMeets',
+              message: `Meets the ${target}:1 body-text target.`,
+            }),
+          )}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -263,7 +288,7 @@ function contrastMeter({ pair, draft, appearance, disabled, onChange }: Contrast
             size="sm"
             className="self-start"
             disabled={disabled}
-            aria-label={`Fix ${pair.label}`}
+            aria-label={i18n._(msg({ id: 'theme.guided.fixLabel', message: `Fix ${label}` }))}
             aria-describedby={`${base}-hint`}
             onClick={() => {
               const fix = fixContrastPair(draft, appearance, pair.id);
@@ -272,7 +297,7 @@ function contrastMeter({ pair, draft, appearance, disabled, onChange }: Contrast
               }
             }}
           >
-            Fix contrast
+            {i18n._(msg({ id: 'theme.guided.fix', message: 'Fix contrast' }))}
           </Button>
         </div>
       )}
@@ -303,12 +328,23 @@ export function GuidedAppearancePanel({
   const attention = pairs.filter((pair) => !pair.passes);
   const setSeed = (seed: ThemeSeedTokenName, patch: { l?: number; c?: number; h?: number }) =>
     onChange(setSeedChannel(draft, appearance, seed, patch));
+  const contrast = textContrast.toFixed(1);
+  const textStatusLabel = textStatus.label;
+  const target = BODY_TEXT_TARGET;
+  const count = attention.length;
+  const pairNames = attention.map((pair) => pair.label).join(', ');
 
   return (
     <div className="flex flex-col gap-6">
       <GuidedSection
-        title="Seeds"
-        description="Every other token is derived from these ten colors. The preview above updates as you drag."
+        title={i18n._(msg({ id: 'theme.guided.seeds.title', message: 'Seeds' }))}
+        description={i18n._(
+          msg({
+            id: 'theme.guided.seeds.description',
+            message:
+              'Every other token is derived from these ten colors. The preview above updates as you drag.',
+          }),
+        )}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           {GUIDED_SEED_FIELDS.map((field) =>
@@ -325,13 +361,18 @@ export function GuidedAppearancePanel({
       </GuidedSection>
 
       <GuidedSection
-        title="Accent and surfaces"
-        description="Plain-language feel controls that move the accent and surface seeds."
+        title={i18n._(msg({ id: 'theme.guided.feel.title', message: 'Accent and surfaces' }))}
+        description={i18n._(
+          msg({
+            id: 'theme.guided.feel.description',
+            message: 'Plain-language feel controls that move the accent and surface seeds.',
+          }),
+        )}
       >
         <div className="flex flex-col gap-4">
           {sliderRow({
             id: `guided-${appearance}-accent-h`,
-            label: 'Accent hue',
+            label: i18n._(msg({ id: 'theme.guided.accentHue', message: 'Accent hue' })),
             value: Math.round(accent.h),
             min: 0,
             max: 360,
@@ -342,7 +383,7 @@ export function GuidedAppearancePanel({
           })}
           {sliderRow({
             id: `guided-${appearance}-accent-c`,
-            label: 'Accent chroma',
+            label: i18n._(msg({ id: 'theme.guided.accentChroma', message: 'Accent chroma' })),
             value: accent.c,
             min: 0,
             max: 0.37,
@@ -353,7 +394,7 @@ export function GuidedAppearancePanel({
           })}
           {sliderRow({
             id: `guided-${appearance}-warmth`,
-            label: 'Surface warmth',
+            label: i18n._(msg({ id: 'theme.guided.warmth', message: 'Surface warmth' })),
             value: warmth,
             min: 0,
             max: 100,
@@ -368,42 +409,84 @@ export function GuidedAppearancePanel({
       {pinnedOverrides({ draft, appearance })}
 
       <GuidedSection
-        title="Contrast"
-        description="WCAG 2.1 ratios for the text and glass pairs this theme paints."
+        title={i18n._(msg({ id: 'theme.guided.contrast.title', message: 'Contrast' }))}
+        description={i18n._(
+          msg({
+            id: 'theme.guided.contrast.description',
+            message: 'WCAG 2.1 ratios for the text and glass pairs this theme paints.',
+          }),
+        )}
       >
         <div className="flex flex-col gap-4">
           {sliderRow({
             id: `guided-${appearance}-text-contrast`,
-            label: 'Text contrast',
-            ariaLabel: 'Text contrast level',
+            label: i18n._(msg({ id: 'theme.guided.textContrast', message: 'Text contrast' })),
+            ariaLabel: i18n._(
+              msg({ id: 'theme.guided.textContrastLabel', message: 'Text contrast level' }),
+            ),
             value: Math.min(textContrast, 7),
             min: 3,
             max: 7,
             step: 0.1,
             format: (value) => `${value.toFixed(1)}:1`,
-            valueText: `${textContrast.toFixed(1)}:1 · ${textStatus.label}`,
+            valueText: i18n._(
+              msg({
+                id: 'theme.guided.textContrastValue',
+                message: `${contrast}:1 · ${textStatusLabel}`,
+              }),
+            ),
             disabled,
-            onChange: (target) => onChange(withTextContrast(draft, appearance, target)),
+            onChange: (ratio) => onChange(withTextContrast(draft, appearance, ratio)),
           })}
           {attention.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {`Every pair meets the ${BODY_TEXT_TARGET}:1 body-text target.`}
+              {i18n._(
+                msg({
+                  id: 'theme.guided.allPass',
+                  message: `Every pair meets the ${target}:1 body-text target.`,
+                }),
+              )}
             </p>
           ) : (
             <Alert>
               <AlertTitle>
-                {attention.length === 1
-                  ? '1 pair needs attention'
-                  : `${attention.length} pairs need attention`}
+                {i18n._(
+                  msg({
+                    id: 'theme.guided.attention.title',
+                    message: plural(count, {
+                      one: '# pair needs attention',
+                      other: '# pairs need attention',
+                    }),
+                  }),
+                )}
               </AlertTitle>
               <AlertDescription>
-                {`${attention.map((pair) => pair.label).join(', ')}. You can still save; the preview shows these colors as they are and nothing is blocked.`}
+                {i18n._(
+                  msg({
+                    id: 'theme.guided.attention.description',
+                    message: `${pairNames}. You can still save; the preview shows these colors as they are and nothing is blocked.`,
+                  }),
+                )}
               </AlertDescription>
             </Alert>
           )}
           <ul
             className="flex flex-col gap-3"
-            aria-label={`Contrast checks for the ${appearance} appearance`}
+            aria-label={
+              appearance === 'light'
+                ? i18n._(
+                    msg({
+                      id: 'theme.guided.checks.light',
+                      message: 'Contrast checks for the light appearance',
+                    }),
+                  )
+                : i18n._(
+                    msg({
+                      id: 'theme.guided.checks.dark',
+                      message: 'Contrast checks for the dark appearance',
+                    }),
+                  )
+            }
           >
             {pairs.map((pair) => contrastMeter({ pair, draft, appearance, disabled, onChange }))}
           </ul>
@@ -421,8 +504,13 @@ export function ThemeGuidedEditor({ draft, onChange, disabled = false }: ThemeEd
   return (
     <div data-testid="theme-guided-editor" className="flex flex-col gap-4">
       <p className="type-body text-muted-foreground">
-        Pick the seeds and tune the accent, surface and contrast feel. The light and dark previews
-        above update immediately, and you can save at any time.
+        {i18n._(
+          msg({
+            id: 'theme.guided.description',
+            message:
+              'Pick the seeds and tune the accent, surface and contrast feel. The light and dark previews above update immediately, and you can save at any time.',
+          }),
+        )}
       </p>
       {GUIDED_APPEARANCES.map((appearance) => (
         <section
@@ -431,7 +519,9 @@ export function ThemeGuidedEditor({ draft, onChange, disabled = false }: ThemeEd
           className="flex flex-col gap-3"
         >
           <h2 id={`guided-${appearance}-heading`} className="type-heading text-foreground">
-            {appearance === 'light' ? 'Light appearance' : 'Dark appearance'}
+            {appearance === 'light'
+              ? i18n._(msg({ id: 'theme.guided.light', message: 'Light appearance' }))
+              : i18n._(msg({ id: 'theme.guided.dark', message: 'Dark appearance' }))}
           </h2>
           <GuidedAppearancePanel
             draft={draft}

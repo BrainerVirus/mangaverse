@@ -14,11 +14,11 @@ import {
   Switch,
   ThemeOption,
   ThemePreview,
-  TokenInput,
   PageContainer,
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { TokenInput } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import {
   normalizeLanguageTag,

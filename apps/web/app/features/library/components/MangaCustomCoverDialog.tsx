@@ -6,7 +6,6 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -14,6 +13,7 @@ import {
   Input,
   Label,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 
 export interface MangaCustomCoverDialogProps {
   readonly open: boolean;

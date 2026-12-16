@@ -1,15 +1,8 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import {
-  Badge,
-  Button,
-  SettingsSection,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@app/design-system';
+import { Badge, Button, SettingsSection, Tabs, TabsContent, TabsTrigger } from '@app/design-system';
+import { TabsList } from '@/components/LocalizedChrome';
 
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { DiagnosticEvent, DiagnosticEventKind } from '../event-log.js';

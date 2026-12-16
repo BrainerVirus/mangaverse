@@ -35,12 +35,12 @@ import {
   SelectValue,
   SegmentedControl,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
+import { SheetContent } from '@/components/LocalizedChrome';
 import {
   ArrowUpDown,
   Grid3x3,

@@ -49,13 +49,47 @@ interface FileInputProps extends FileInputRules {
   showList?: boolean;
   /** What the status line says about files that failed the checks. */
   describeRejected?: (rejected: readonly FileRejection[]) => string;
+  /** The built-in copy, for a consumer with its own catalog; each one defaults to English. */
+  labels?: FileInputLabels;
   /** Given to the trigger, so a `Label htmlFor` names it. */
   id?: string;
   className?: string;
   'aria-describedby'?: string;
 }
 
+/** Why a file was not added, with the limit it broke already formatted. */
+type FileInputRejectionReason =
+  | { readonly kind: 'file-type' }
+  | { readonly kind: 'file-too-large'; readonly limit?: string | undefined }
+  | { readonly kind: 'file-too-small'; readonly limit?: string | undefined }
+  /** `limit` is undefined when only one file is accepted at a time. */
+  | { readonly kind: 'too-many-files'; readonly limit?: number | undefined }
+  | { readonly kind: 'other'; readonly code: string };
+
+interface FileInputLabels {
+  /** The trigger's text when `triggerLabel` is not set. */
+  readonly chooseFile?: string | undefined;
+  readonly chooseFiles?: string | undefined;
+  /** The drop zone's resting text when `hint` is not set. */
+  readonly dropFile?: string | undefined;
+  readonly dropFiles?: string | undefined;
+  /** The drop zone while a drag it accepts is over it. */
+  readonly releaseToAdd?: string | undefined;
+  /** The drop zone while a drag it rejects is over it. */
+  readonly cannotAdd?: string | undefined;
+  /** A remove button's name. */
+  readonly remove?: ((fileName: string) => string) | undefined;
+  /** What screen readers hear after files are added or removed; `fileNames` is comma-joined. */
+  readonly added?: ((fileNames: string) => string) | undefined;
+  readonly removed?: ((fileNames: string) => string) | undefined;
+  /** The default status line around the rejected files, e.g. `Not added: a.txt (too large).` */
+  readonly notAdded?: ((files: string) => string) | undefined;
+  /** One rejection reason inside the default status line. */
+  readonly reason?: ((reason: FileInputRejectionReason) => string) | undefined;
+}
+
 const NO_REJECTIONS: readonly FileRejection[] = [];
+const NO_LABELS: FileInputLabels = {};
 
 function names(files: readonly File[]): string {
   return files.map((file) => file.name).join(', ');
@@ -65,43 +99,73 @@ function names(files: readonly File[]): string {
  * What screen readers hear after a change through the SDK's polite region. Rejections are left
  * to the component's own status line, so they are announced once, with their reasons.
  */
-function announce(change: FileInputChange): string | null {
+function announce(change: FileInputChange, labels: FileInputLabels): string | null {
   const parts: string[] = [];
-  if (change.added.length > 0) parts.push(`Added ${names(change.added)}.`);
-  if (change.removed.length > 0) parts.push(`Removed ${names(change.removed)}.`);
+  if (change.added.length > 0) {
+    const added = names(change.added);
+    parts.push(labels.added?.(added) ?? `Added ${added}.`);
+  }
+  if (change.removed.length > 0) {
+    const removed = names(change.removed);
+    parts.push(labels.removed?.(removed) ?? `Removed ${removed}.`);
+  }
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
-function reasonText(reason: string, rules: FileInputRules): string {
+function rejectionReason(reason: string, rules: FileInputRules): FileInputRejectionReason {
   switch (reason) {
+    case 'file-type':
+      return { kind: 'file-type' };
+    case 'file-too-large':
+      return {
+        kind: 'file-too-large',
+        limit: rules.maxSize === undefined ? undefined : formatFileSize(rules.maxSize),
+      };
+    case 'file-too-small':
+      return {
+        kind: 'file-too-small',
+        limit: rules.minSize === undefined ? undefined : formatFileSize(rules.minSize),
+      };
+    case 'too-many-files':
+      return {
+        kind: 'too-many-files',
+        limit: rules.maxFiles === undefined || rules.multiple !== true ? undefined : rules.maxFiles,
+      };
+    default:
+      return { kind: 'other', code: reason };
+  }
+}
+
+function reasonText(reason: FileInputRejectionReason): string {
+  switch (reason.kind) {
     case 'file-type':
       return 'not an accepted type';
     case 'file-too-large':
-      return rules.maxSize === undefined
-        ? 'too large'
-        : `larger than ${formatFileSize(rules.maxSize)}`;
+      return reason.limit === undefined ? 'too large' : `larger than ${reason.limit}`;
     case 'file-too-small':
-      return rules.minSize === undefined
-        ? 'too small'
-        : `smaller than ${formatFileSize(rules.minSize)}`;
+      return reason.limit === undefined ? 'too small' : `smaller than ${reason.limit}`;
     case 'too-many-files':
-      return rules.maxFiles === undefined || rules.multiple !== true
+      return reason.limit === undefined
         ? 'only one file at a time'
-        : `more than ${rules.maxFiles} files`;
+        : `more than ${reason.limit} files`;
     default:
-      return reason;
+      return reason.code;
   }
 }
 
 function defaultDescribeRejected(
   rejected: readonly FileRejection[],
   rules: FileInputRules,
+  labels: FileInputLabels,
 ): string {
-  const lines = rejected.map(
-    ({ file, reasons }) =>
-      `${file.name} (${reasons.map((reason) => reasonText(reason, rules)).join(', ')})`,
-  );
-  return `Not added: ${lines.join('; ')}.`;
+  const describeReason = labels.reason ?? reasonText;
+  const lines = rejected
+    .map(
+      ({ file, reasons }) =>
+        `${file.name} (${reasons.map((reason) => describeReason(rejectionReason(reason, rules))).join(', ')})`,
+    )
+    .join('; ');
+  return labels.notAdded?.(lines) ?? `Not added: ${lines}.`;
 }
 
 const triggerClass = cn(buttonVariants.outline, 'h-11 px-4 data-disabled:opacity-50');
@@ -122,6 +186,7 @@ function FileInput({
   listLabel = 'Chosen files',
   showList = true,
   describeRejected,
+  labels = NO_LABELS,
   id,
   className,
   'aria-describedby': describedBy,
@@ -135,8 +200,10 @@ function FileInput({
   );
   const statusId = React.useId();
   const several = rules.multiple === true || rules.directory === true;
-  const label = triggerLabel ?? (several ? 'Choose files' : 'Choose a file');
-  const describe = describeRejected ?? ((list) => defaultDescribeRejected(list, rules));
+  const label =
+    triggerLabel ??
+    (several ? (labels.chooseFiles ?? 'Choose files') : (labels.chooseFile ?? 'Choose a file'));
+  const describe = describeRejected ?? ((list) => defaultDescribeRejected(list, rules, labels));
 
   const trigger = (
     <FileInputTrigger
@@ -151,7 +218,7 @@ function FileInput({
   return (
     <UiSdkFileInput
       {...rules}
-      announcement={announce}
+      announcement={(change) => announce(change, labels)}
       onValueChange={(value, details) => {
         onValueChange?.(value, details);
         setRejected(details.rejected);
@@ -176,10 +243,13 @@ function FileInput({
                 )}
               >
                 {state.dragReject
-                  ? 'These files can’t be added'
+                  ? (labels.cannotAdd ?? 'These files can’t be added')
                   : state.dragAccept
-                    ? 'Release to add'
-                    : (hint ?? (several ? 'Drop files here' : 'Drop a file here'))}
+                    ? (labels.releaseToAdd ?? 'Release to add')
+                    : (hint ??
+                      (several
+                        ? (labels.dropFiles ?? 'Drop files here')
+                        : (labels.dropFile ?? 'Drop a file here')))}
               </p>
               {trigger}
             </>
@@ -203,7 +273,12 @@ function FileInput({
                 <span className="shrink-0 tabular-nums text-muted-foreground">
                   {formatFileSize(file.size)}
                 </span>
-                <FileInputItemRemove className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center text-muted-foreground press-soft hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50 motion-reduce:transition-none">
+                <FileInputItemRemove
+                  {...(labels.remove !== undefined
+                    ? { 'aria-label': labels.remove(file.name) }
+                    : {})}
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center text-muted-foreground press-soft hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50 motion-reduce:transition-none"
+                >
                   <X aria-hidden="true" className="size-4" />
                 </FileInputItemRemove>
               </>
@@ -224,4 +299,4 @@ function FileInput({
 }
 
 export { FileInput };
-export type { FileInputProps };
+export type { FileInputProps, FileInputLabels, FileInputRejectionReason };

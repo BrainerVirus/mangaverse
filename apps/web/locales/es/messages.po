@@ -6964,3 +6964,1049 @@ msgstr "{providerId} no está instalado ni activado."
 #: app/queries/migration-query-options.ts:134
 msgid "migration.search.noTarget"
 msgstr "Selecciona primero un proveedor de destino."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: pinned.length
+#: app/features/theme/components/ThemeGuidedEditor.tsx:216
+msgid "theme.guided.pinned.description"
+msgstr "{0, plural, one {Este # token lo fija el preajuste, no se deriva de las semillas, así que editar las semillas no lo cambia. Libéralo en el editor avanzado.} other {Estos # tokens los fija el preajuste, no se derivan de las semillas, así que editar las semillas no los cambia. Libéralos en el editor avanzado.}}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:430
+msgid "theme.guided.textContrastValue"
+msgstr "{contrast}:1 · {textStatusLabel}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:451
+msgid "theme.guided.attention.title"
+msgstr "{count, plural, one {# par necesita atención} other {# pares necesitan atención}}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:171
+msgid "chrome.tabs.more"
+msgstr "{hiddenCount} más"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:239
+msgid "chrome.fileInput.reason.moreThan"
+msgstr "{limit, plural, one {más de # archivo} other {más de # archivos}}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:151
+msgid "theme.guided.chromaLabel"
+msgstr "Croma de {name}"
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:169
+msgid "theme.editor.copyName"
+msgstr "{name} (copia)"
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:45
+msgid "providerFailure.sheet.description"
+msgstr "No se pudo conectar con {name}."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:163
+msgid "theme.guided.hueLabel"
+msgstr "Tono de {name}"
+
+#. Background provider failure toast; the classified cause sentence follows.
+#. js-lingui-explicit-id
+#: app/lib/provider-failure-report.ts:51
+msgid "providerFailure.toast"
+msgstr "No se puede conectar con {name}. {cause}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:139
+msgid "theme.guided.lightnessLabel"
+msgstr "Luminosidad de {name}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:462
+msgid "theme.guided.attention.description"
+msgstr "{pairNames}. Aún puedes guardar; la vista previa muestra estos colores tal como son y no se bloquea nada."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:81
+msgid "theme.advanced.gamut.notice"
+msgstr "{path} está fuera de sRGB. El borrador conserva el valor Display P3 escrito y se guarda igualmente."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:186
+msgid "theme.guided.warmth.cool"
+msgstr "{percent} % frío"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:185
+msgid "theme.guided.warmth.warm"
+msgstr "{percent} % cálido"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:265
+msgid "theme.guided.pairRatio"
+msgstr "{ratio}:1 · {status}"
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:44
+msgid "providerFailure.sheet.generic"
+msgstr "Falló una llamada a un proveedor."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:361
+msgid "theme.guided.feel.title"
+msgstr "Acento y superficies"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:383
+msgid "theme.guided.accentChroma"
+msgstr "Croma del acento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:77
+msgid "theme.seed.accent"
+msgstr "Relleno de acento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:406
+msgid "theme.pair.accent"
+msgstr "Texto sobre el relleno de acento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:372
+msgid "theme.guided.accentHue"
+msgstr "Tono del acento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:500
+msgid "theme.json.hint.geometryKey"
+msgstr "Claves aceptadas: radius, edgeWidth, texture."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:521
+msgid "theme.json.hint.rootKey"
+msgstr "Claves aceptadas: schemaVersion, id, name, basedOn, geometry, light, dark."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:514
+msgid "theme.json.hint.appearanceKey"
+msgstr "Claves aceptadas: seeds, overrides, material."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:505
+msgid "theme.json.hint.materialKey"
+msgstr "Claves aceptadas: surface, surfaceRaised, primarySoft, edge, glassMutedForeground, glass, elevation."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:534
+msgid "theme.json.hint.schemaVersion"
+msgstr "Se acepta: 1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:538
+msgid "theme.json.hint.id"
+msgstr "Se acepta: una cadena custom:<id>; los id de temas integrados se rechazan."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:562
+msgid "theme.json.hint.name"
+msgstr "Se acepta: un nombre de tema no vacío."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:485
+msgid "theme.json.hint.overrideKey"
+msgstr "Se acepta: un token de color permitido, como --ring o --success-glass; los tokens de nivel de cristal, brillo, sombra interior y radio son de solo lectura."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:551
+msgid "theme.json.hint.colorObject"
+msgstr "Se acepta: un objeto de valores de color."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:474
+msgid "theme.json.hint.color"
+msgstr "Se acepta: cualquier valor de CSS Color 4, como #1a1a1a, rgb(0 0 0), hsl(0 0% 0%), oklch(0.5 0.1 200) o color(display-p3 1 0 0)."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:495
+msgid "theme.json.hint.seedKey"
+msgstr "Se aceptan: los diez nombres de semilla ({names})."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:257
+msgid "chrome.fileInput.added"
+msgstr "Añadido: {fileNames}."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:347
+msgid "theme.editor.mode.advanced"
+msgstr "Avanzado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:475
+msgid "theme.advanced.mode"
+msgstr "Modo de edición avanzada"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:364
+msgid "theme.json.apply"
+msgstr "Aplicar JSON"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:379
+msgid "theme.editor.basedOn"
+msgstr "Basado en {basedOn}."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:106
+msgid "theme.seed.readerBackground.description"
+msgstr "Detrás de las páginas de cómics y manga."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:71
+msgid "theme.seed.foreground.description"
+msgstr "Tinta del cuerpo y los títulos sobre el lienzo."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:98
+msgid "theme.seed.border"
+msgstr "Borde"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:198
+msgid "theme.advanced.group.borders"
+msgstr "Bordes"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:99
+msgid "theme.seed.border.description"
+msgstr "Bordes, separadores y campos."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:30
+msgid "theme.issue.builtInId"
+msgstr "El id de tema integrado \"{id}\" no se puede importar; usa un id custom:<id>."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:201
+#: app/features/theme/components/ThemeEditorPage.tsx:252
+msgid "theme.editor.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:649
+msgid "theme.export.failed"
+msgstr "No se puede exportar un tema no válido"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:63
+msgid "theme.seed.background"
+msgstr "Lienzo"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:143
+msgid "theme.editor.sample.card"
+msgstr "Superficie de tarjeta"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:92
+msgid "theme.seed.surface.description"
+msgstr "Tarjetas, menús emergentes y la barra lateral."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:127
+msgid "theme.seed.warning.description"
+msgstr "Estados de precaución."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:281
+msgid "theme.editor.issues"
+msgstr "Revisa el tema antes de guardar"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:250
+msgid "chrome.fileInput.chooseFile"
+msgstr "Elegir un archivo"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:251
+msgid "chrome.fileInput.chooseFiles"
+msgstr "Elegir archivos"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:265
+msgid "chrome.fileInput.list"
+msgstr "Archivos elegidos"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:150
+msgid "theme.guided.chroma"
+msgstr "Croma"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:43
+#: app/components/LocalizedChrome.tsx:61
+msgid "chrome.close"
+msgstr "Cerrar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:120
+msgid "theme.seed.success.description"
+msgstr "Confirmaciones y estados correctos."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:409
+msgid "theme.guided.contrast.title"
+msgstr "Contraste"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:481
+msgid "theme.guided.checks.dark"
+msgstr "Comprobaciones de contraste del aspecto oscuro"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:475
+msgid "theme.guided.checks.light"
+msgstr "Comprobaciones de contraste del aspecto claro"
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:90
+msgid "providerFailure.sheet.copied"
+msgstr "Copiado"
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:87
+msgid "providerFailure.sheet.copy"
+msgstr "Copiar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:298
+msgid "theme.editor.deleteFailed"
+msgstr "No se pudo eliminar el tema"
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:145
+msgid "theme.editor.deleteError"
+msgstr "No se pudo eliminar este tema."
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:57
+msgid "theme.editor.openFailed"
+msgstr "No se pudo abrir el editor de temas"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:297
+msgid "theme.editor.saveFailed"
+msgstr "No se pudo guardar el tema"
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:93
+#: app/routes/advanced.theme.lazy.tsx:120
+msgid "theme.editor.saveError"
+msgstr "No se pudo guardar este tema."
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:94
+msgid "providerFailure.sheet.copyFailed"
+msgstr "No se pudo copiar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:223
+msgid "theme.advanced.dark"
+msgstr "Oscuro"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:521
+msgid "theme.guided.dark"
+msgstr "Aspecto oscuro"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:83
+msgid "theme.editor.preview.dark"
+msgstr "Vista previa oscura"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:33
+msgid "theme.delete.title"
+msgstr "¿Eliminar «{themeName}»?"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:267
+msgid "theme.editor.deleteLabel"
+msgstr "Eliminar {name}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:40
+#: app/features/theme/components/ThemeEditorPage.tsx:269
+msgid "theme.editor.delete"
+msgstr "Eliminar tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:41
+msgid "theme.delete.pending"
+msgstr "Eliminando…"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:143
+msgid "theme.advanced.token.derived"
+msgstr "Derivado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:159
+msgid "theme.advanced.token.derivedValue"
+msgstr "Derivado: {derived}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:112
+msgid "theme.seed.destructive"
+msgstr "Destructivo"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:420
+msgid "theme.pair.destructiveGlass"
+msgstr "Estado destructivo sobre cristal"
+
+#. js-lingui-explicit-id
+#: app/lib/provider-failure-report.ts:58
+msgid "providerFailure.details"
+msgstr "Detalles"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:109
+msgid "theme.advanced.gamut.p3"
+msgstr "Display P3 {value}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:104
+msgid "theme.advanced.gamut.p3Preview"
+msgstr "Vista previa Display P3 de {path}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:252
+msgid "chrome.fileInput.dropFile"
+msgstr "Suelta un archivo aquí"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:253
+msgid "chrome.fileInput.dropFiles"
+msgstr "Suelta archivos aquí"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:204
+#: app/features/theme/components/ThemeEditorPage.tsx:260
+msgid "theme.editor.duplicate"
+msgstr "Duplicar"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:258
+msgid "theme.editor.duplicateLabel"
+msgstr "Duplicar {name}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:351
+msgid "theme.contrast.good"
+msgstr "Fácil de leer"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:336
+msgid "theme.json.description"
+msgstr "Edita directamente la definición guardada. Los errores de sintaxis y de esquema se marcan en el token exacto; la importación solo acepta JSON y el CSS solo se exporta."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:340
+msgid "theme.editor.mode"
+msgstr "Modo de edición"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:113
+msgid "theme.seed.destructive.description"
+msgstr "Errores y acciones destructivas."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:339
+msgid "theme.guided.seeds.description"
+msgstr "Todos los demás tokens se derivan de estos diez colores. La vista previa de arriba se actualiza mientras arrastras."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:441
+msgid "theme.guided.allPass"
+msgstr "Todos los pares alcanzan el objetivo de {target}:1 para texto de cuerpo."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:438
+msgid "theme.advanced.description"
+msgstr "Cada valor acepta cualquier sintaxis de CSS Color 4. Nada de este borrador se aplica hasta que guardes."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:383
+msgid "theme.json.exportCss"
+msgstr "Exportar CSS"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:371
+msgid "theme.json.export"
+msgstr "Exportar JSON"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:288
+msgid "theme.guided.fixLabel"
+msgstr "Corregir {label}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:297
+msgid "theme.guided.fix"
+msgstr "Corregir contraste"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:291
+msgid "theme.json.fix"
+msgstr "Corrige el JSON del tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:254
+msgid "theme.advanced.fixed.title"
+msgstr "Fijado por el sistema de diseño"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:255
+msgid "theme.advanced.fixed.description"
+msgstr "Los niveles de cristal, el brillo, la sombra interior y el radio no se pueden personalizar; las sustituciones no pueden cambiarlos."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:344
+msgid "theme.editor.mode.guided"
+msgstr "Guiado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:85
+msgid "theme.seed.primary.description"
+msgstr "Botones destacados y superficies de marca."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:78
+msgid "theme.seed.accent.description"
+msgstr "Rellenos al pasar el puntero y seleccionados, chips de la barra lateral."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:162
+msgid "theme.guided.hue"
+msgstr "Tono"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:387
+msgid "theme.json.import"
+msgstr "Importar JSON"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:38
+msgid "theme.issue.customId"
+msgstr "Los temas importados deben usar un id custom:<id>."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:481
+msgid "theme.advanced.json"
+msgstr "JSON"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:307
+msgid "theme.json.syntax"
+msgstr "Error de sintaxis JSON en la línea {line}, columna {column}: falta un token o sobra uno inesperado. Se acepta: un objeto JSON con schemaVersion 1, un id custom:<id>, un nombre y los aspectos light/dark."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:39
+msgid "theme.delete.keep"
+msgstr "Conservar tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:357
+msgid "theme.contrast.large"
+msgstr "Solo texto grande"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:227
+msgid "chrome.fileInput.reason.largerThan"
+msgstr "mayor que {limit}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:221
+msgid "theme.advanced.light"
+msgstr "Claro"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:326
+msgid "theme.editor.preview.description"
+msgstr "El claro y el oscuro comparten las mismas semillas; cada vista previa pinta sus propias variables acotadas."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:520
+msgid "theme.guided.light"
+msgstr "Aspecto claro"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:84
+msgid "theme.editor.preview.light"
+msgstr "Vista previa clara"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:138
+msgid "theme.guided.lightness"
+msgstr "Luminosidad"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:300
+msgid "theme.json.diagnostic"
+msgstr "Línea {line}, columna {column}: {message}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:364
+msgid "theme.editor.advancedLoading"
+msgstr "Cargando el editor avanzado…"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:275
+msgid "theme.guided.pairMeets"
+msgstr "Alcanza el objetivo de {target}:1 para texto de cuerpo."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:407
+msgid "theme.pair.accent.fix"
+msgstr "Mueve la semilla de acento hasta que su texto supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:421
+msgid "theme.pair.destructiveGlass.fix"
+msgstr "Mueve la semilla destructiva hasta que el estado sobre cristal supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:400
+msgid "theme.pair.primary.fix"
+msgstr "Mueve la semilla primaria hasta que el texto de su botón supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:428
+msgid "theme.pair.successGlass.fix"
+msgstr "Mueve la semilla de éxito hasta que el estado sobre cristal supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:414
+msgid "theme.pair.sidebar.fix"
+msgstr "Mueve la semilla de superficie hasta que el texto de la barra lateral supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:393
+msgid "theme.pair.muted.fix"
+msgstr "Mueve la semilla de texto o de acento hasta que el texto atenuado supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:386
+msgid "theme.pair.text.fix"
+msgstr "Aclara u oscurece la semilla de texto hasta que este par supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:435
+msgid "theme.pair.warningGlass.fix"
+msgstr "Mueve la semilla de aviso hasta que el estado sobre cristal supere 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:26
+msgid "theme.issue.edgeWidth"
+msgstr "Debe estar entre 0.5px y 4px."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:21
+msgid "theme.issue.shadow"
+msgstr "Debe ser un box-shadow de longitudes y colores."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:163
+msgid "theme.advanced.token.colorHint"
+msgstr "Debe ser un valor de CSS Color 4: hex, rgb(), hsl(), hwb(), lab(), lch(), oklab(), oklch() o color(display-p3 …)."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:18
+msgid "theme.issue.cssColor"
+msgstr "Debe ser un valor de CSS Color 4."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:24
+msgid "theme.issue.radius"
+msgstr "Debe ser una longitud en px o rem."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:139
+msgid "theme.editor.sample.body"
+msgstr "Texto de cuerpo atenuado sobre el lienzo."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:392
+msgid "theme.pair.muted"
+msgstr "Texto atenuado sobre el relleno de acento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:305
+msgid "theme.editor.name.title"
+msgstr "Nombre"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:170
+msgid "theme.editor.description"
+msgstr "Ponle nombre al tema y previsualiza ambos aspectos. Nada llega a la app hasta que guardes."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:360
+msgid "theme.contrast.fail"
+msgstr "Necesita mejoras"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:181
+msgid "theme.guided.warmth.neutral"
+msgstr "Neutro"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:128
+msgid "chrome.rail.next"
+msgstr "Siguiente"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:105
+msgid "chrome.combobox.noMatches"
+msgstr "Sin coincidencias"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:259
+msgid "chrome.fileInput.notAdded"
+msgstr "No añadido: {files}."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:202
+msgid "chrome.tokenInput.notAdded"
+msgstr "No añadido: {list}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:222
+msgid "chrome.fileInput.reason.type"
+msgstr "no es un tipo aceptado"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:238
+msgid "chrome.fileInput.reason.oneAtATime"
+msgstr "solo un archivo a la vez"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:448
+msgid "theme.advanced.gamut.title"
+msgstr "Fuera de sRGB"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:144
+msgid "theme.advanced.token.override"
+msgstr "Sustitución"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:231
+msgid "theme.advanced.group.description"
+msgstr "Sustituye un token de color permitido; si lo dejas vacío, vuelve el color derivado."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:505
+msgid "theme.guided.description"
+msgstr "Elige las semillas y ajusta la sensación del acento, las superficies y el contraste. Las vistas previas clara y oscura de arriba se actualizan al momento, y puedes guardar cuando quieras."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:212
+msgid "theme.guided.pinned.title"
+msgstr "Fijados por este preajuste"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:363
+msgid "theme.guided.feel.description"
+msgstr "Controles de sensación en lenguaje sencillo que mueven las semillas de acento y de superficie."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:325
+msgid "theme.editor.preview.title"
+msgstr "Vista previa"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:127
+msgid "chrome.rail.previous"
+msgstr "Anterior"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:135
+msgid "theme.editor.sample.primary"
+msgstr "Primario"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:84
+msgid "theme.seed.primary"
+msgstr "Primario"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:399
+msgid "theme.pair.primary"
+msgstr "Texto del botón primario"
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:63
+msgid "providerFailure.sheet.title"
+msgstr "Proveedor inaccesible"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:266
+msgid "theme.advanced.fixed.readOnly"
+msgstr "Solo lectura"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:202
+msgid "theme.advanced.group.reader"
+msgstr "Lector"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:105
+msgid "theme.seed.readerBackground"
+msgstr "Lienzo del lector"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:254
+msgid "chrome.fileInput.releaseToAdd"
+msgstr "Suelta para añadir"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:256
+msgid "chrome.fileInput.remove"
+msgstr "Quitar {fileName}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:196
+msgid "chrome.tokenInput.remove"
+msgstr "Quitar {label}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:258
+msgid "chrome.fileInput.removed"
+msgstr "Quitado: {fileNames}."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:176
+msgid "theme.advanced.token.resetLabel"
+msgstr "Restablecer {token} al color derivado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:182
+msgid "theme.advanced.token.reset"
+msgstr "Restablecer al derivado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:132
+msgid "theme.editor.sample.heading"
+msgstr "Título de ejemplo"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:206
+#: app/features/theme/components/ThemeEditorPage.tsx:273
+msgid "theme.editor.save"
+msgstr "Guardar tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:146
+msgid "theme.editor.sample.cardLine"
+msgstr "Línea secundaria en una tarjeta."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:337
+msgid "theme.guided.seeds.title"
+msgstr "Semillas"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:151
+msgid "chrome.expandable.less"
+msgstr "Mostrar menos"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:150
+msgid "chrome.expandable.more"
+msgstr "Mostrar más"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:83
+msgid "chrome.combobox.showOptions"
+msgstr "Mostrar opciones"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:306
+msgid "theme.editor.name.description"
+msgstr "Se muestra en la galería de temas y en las tarjetas de tema."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:413
+msgid "theme.pair.sidebar"
+msgstr "Texto de la barra lateral"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:233
+msgid "chrome.fileInput.reason.smallerThan"
+msgstr "menor que {limit}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:97
+msgid "theme.advanced.gamut.srgb"
+msgstr "Alternativa sRGB {srgbFallback}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:92
+msgid "theme.advanced.gamut.srgbPreview"
+msgstr "Vista previa de la alternativa sRGB de {path}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:200
+msgid "theme.advanced.group.status"
+msgstr "Estado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:345
+msgid "theme.contrast.strong"
+msgstr "Contraste alto"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:119
+msgid "theme.seed.success"
+msgstr "Éxito"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:427
+msgid "theme.pair.successGlass"
+msgstr "Estado de éxito sobre cristal"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:91
+msgid "theme.seed.surface"
+msgstr "Superficie"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:394
+msgid "theme.guided.warmth"
+msgstr "Calidez de las superficies"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:194
+msgid "theme.advanced.group.surfaces"
+msgstr "Superficies"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:196
+msgid "theme.advanced.group.text"
+msgstr "Texto"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:70
+msgid "theme.seed.foreground"
+msgstr "Texto"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:420
+msgid "theme.guided.textContrast"
+msgstr "Contraste del texto"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:422
+msgid "theme.guided.textContrastLabel"
+msgstr "Nivel de contraste del texto"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:385
+msgid "theme.pair.text"
+msgstr "Texto sobre el lienzo"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:34
+msgid "theme.delete.description"
+msgstr "El tema personalizado se elimina de este dispositivo. La selección vuelve al tema predeterminado."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:64
+msgid "theme.seed.background.description"
+msgstr "La página detrás de todo lo demás."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:217
+msgid "theme.advanced.appearance"
+msgstr "Aspecto del tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:314
+msgid "theme.json.editorLabel"
+msgstr "JSON de la definición del tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:169
+#: app/features/theme/components/ThemeEditorPage.tsx:194
+#: app/features/theme/components/ThemeEditorPage.tsx:245
+#: app/routes/advanced.theme.lazy.tsx:55
+msgid "theme.editor.title"
+msgstr "Editor de temas"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:313
+msgid "theme.editor.name.label"
+msgstr "Nombre del tema"
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:94
+msgid "theme.editor.saved"
+msgstr "Tema guardado"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:452
+msgid "theme.advanced.gamut.description"
+msgstr "Estos colores escritos quedan fuera de sRGB. La alternativa sRGB se previsualiza junto al color Display P3; al guardar se conserva el valor escrito."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:255
+msgid "chrome.fileInput.cannotAdd"
+msgstr "Estos archivos no se pueden añadir"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:479
+msgid "theme.advanced.tokens"
+msgstr "Tokens"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:226
+msgid "chrome.fileInput.reason.tooLarge"
+msgstr "demasiado grande"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:232
+msgid "chrome.fileInput.reason.tooSmall"
+msgstr "demasiado pequeño"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:15
+msgid "theme.issue.unknownKey"
+msgstr "Clave no reconocida: {key}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:281
+msgid "theme.json.valid"
+msgstr "JSON del tema válido. Nada cambia hasta que lo apliques."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:126
+msgid "theme.seed.warning"
+msgstr "Aviso"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:434
+msgid "theme.pair.warningGlass"
+msgstr "Estado de aviso sobre cristal"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:411
+msgid "theme.guided.contrast.description"
+msgstr "Relaciones WCAG 2.1 de los pares de texto y cristal que pinta este tema."
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:58
+msgid "theme.editor.openFailed.description"
+msgstr "Puede que tu base de datos local no esté disponible. Prueba a recargar la página."

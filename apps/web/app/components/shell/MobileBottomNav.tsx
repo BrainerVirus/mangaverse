@@ -3,13 +3,13 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { Menu } from 'lucide-react';
 import {
   Sheet,
-  SheetContent,
   SheetHeader,
   SheetTitle,
   SheetDescription,
   GlassSurface,
   cn,
 } from '@app/design-system';
+import { SheetContent } from '@/components/LocalizedChrome';
 import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
 import { usePillGlide } from './use-pill-glide.js';

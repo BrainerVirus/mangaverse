@@ -14,7 +14,6 @@ import {
   cn,
   Dialog,
   DialogTrigger,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -32,15 +31,14 @@ import {
   SelectValue,
   Separator,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
 } from '@app/design-system';
+import { DialogContent, SheetContent, TabsList } from '@/components/LocalizedChrome';
 
 type GlassLevel = 'thin' | 'regular' | 'thick' | 'stage';
 type ThemeName = 'light' | 'dark';

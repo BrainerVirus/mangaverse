@@ -19,17 +19,16 @@ import {
   PageContainer,
   PageHeader,
   Rail,
-  RailControls,
   RailItem,
   SectionHeader,
   SectionHeaderSkeleton,
   Skeleton,
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
   useRailController,
 } from '@app/design-system';
+import { RailControls, TabsList } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';

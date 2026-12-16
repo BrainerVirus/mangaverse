@@ -6964,3 +6964,1049 @@ msgstr ""
 #: app/queries/migration-query-options.ts:134
 msgid "migration.search.noTarget"
 msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: pinned.length
+#: app/features/theme/components/ThemeGuidedEditor.tsx:216
+msgid "theme.guided.pinned.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:430
+msgid "theme.guided.textContrastValue"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:451
+msgid "theme.guided.attention.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:171
+msgid "chrome.tabs.more"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:239
+msgid "chrome.fileInput.reason.moreThan"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:151
+msgid "theme.guided.chromaLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:169
+msgid "theme.editor.copyName"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:45
+msgid "providerFailure.sheet.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:163
+msgid "theme.guided.hueLabel"
+msgstr ""
+
+#. Background provider failure toast; the classified cause sentence follows.
+#. js-lingui-explicit-id
+#: app/lib/provider-failure-report.ts:51
+msgid "providerFailure.toast"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:139
+msgid "theme.guided.lightnessLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:462
+msgid "theme.guided.attention.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:81
+msgid "theme.advanced.gamut.notice"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:186
+msgid "theme.guided.warmth.cool"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:185
+msgid "theme.guided.warmth.warm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:265
+msgid "theme.guided.pairRatio"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:44
+msgid "providerFailure.sheet.generic"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:361
+msgid "theme.guided.feel.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:383
+msgid "theme.guided.accentChroma"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:77
+msgid "theme.seed.accent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:406
+msgid "theme.pair.accent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:372
+msgid "theme.guided.accentHue"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:500
+msgid "theme.json.hint.geometryKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:521
+msgid "theme.json.hint.rootKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:514
+msgid "theme.json.hint.appearanceKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:505
+msgid "theme.json.hint.materialKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:534
+msgid "theme.json.hint.schemaVersion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:538
+msgid "theme.json.hint.id"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:562
+msgid "theme.json.hint.name"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:485
+msgid "theme.json.hint.overrideKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:551
+msgid "theme.json.hint.colorObject"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:474
+msgid "theme.json.hint.color"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:495
+msgid "theme.json.hint.seedKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:257
+msgid "chrome.fileInput.added"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:347
+msgid "theme.editor.mode.advanced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:475
+msgid "theme.advanced.mode"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:364
+msgid "theme.json.apply"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:379
+msgid "theme.editor.basedOn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:106
+msgid "theme.seed.readerBackground.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:71
+msgid "theme.seed.foreground.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:98
+msgid "theme.seed.border"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:198
+msgid "theme.advanced.group.borders"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:99
+msgid "theme.seed.border.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:30
+msgid "theme.issue.builtInId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:201
+#: app/features/theme/components/ThemeEditorPage.tsx:252
+msgid "theme.editor.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:649
+msgid "theme.export.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:63
+msgid "theme.seed.background"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:143
+msgid "theme.editor.sample.card"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:92
+msgid "theme.seed.surface.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:127
+msgid "theme.seed.warning.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:281
+msgid "theme.editor.issues"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:250
+msgid "chrome.fileInput.chooseFile"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:251
+msgid "chrome.fileInput.chooseFiles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:265
+msgid "chrome.fileInput.list"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:150
+msgid "theme.guided.chroma"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:43
+#: app/components/LocalizedChrome.tsx:61
+msgid "chrome.close"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:120
+msgid "theme.seed.success.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:409
+msgid "theme.guided.contrast.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:481
+msgid "theme.guided.checks.dark"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:475
+msgid "theme.guided.checks.light"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:90
+msgid "providerFailure.sheet.copied"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:87
+msgid "providerFailure.sheet.copy"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:298
+msgid "theme.editor.deleteFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:145
+msgid "theme.editor.deleteError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:57
+msgid "theme.editor.openFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:297
+msgid "theme.editor.saveFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:93
+#: app/routes/advanced.theme.lazy.tsx:120
+msgid "theme.editor.saveError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:94
+msgid "providerFailure.sheet.copyFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:223
+msgid "theme.advanced.dark"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:521
+msgid "theme.guided.dark"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:83
+msgid "theme.editor.preview.dark"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:33
+msgid "theme.delete.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:267
+msgid "theme.editor.deleteLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:40
+#: app/features/theme/components/ThemeEditorPage.tsx:269
+msgid "theme.editor.delete"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:41
+msgid "theme.delete.pending"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:143
+msgid "theme.advanced.token.derived"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:159
+msgid "theme.advanced.token.derivedValue"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:112
+msgid "theme.seed.destructive"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:420
+msgid "theme.pair.destructiveGlass"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/provider-failure-report.ts:58
+msgid "providerFailure.details"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:109
+msgid "theme.advanced.gamut.p3"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:104
+msgid "theme.advanced.gamut.p3Preview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:252
+msgid "chrome.fileInput.dropFile"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:253
+msgid "chrome.fileInput.dropFiles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:204
+#: app/features/theme/components/ThemeEditorPage.tsx:260
+msgid "theme.editor.duplicate"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:258
+msgid "theme.editor.duplicateLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:351
+msgid "theme.contrast.good"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:336
+msgid "theme.json.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:340
+msgid "theme.editor.mode"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:113
+msgid "theme.seed.destructive.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:339
+msgid "theme.guided.seeds.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:441
+msgid "theme.guided.allPass"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:438
+msgid "theme.advanced.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:383
+msgid "theme.json.exportCss"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:371
+msgid "theme.json.export"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:288
+msgid "theme.guided.fixLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:297
+msgid "theme.guided.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:291
+msgid "theme.json.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:254
+msgid "theme.advanced.fixed.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:255
+msgid "theme.advanced.fixed.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:344
+msgid "theme.editor.mode.guided"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:85
+msgid "theme.seed.primary.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:78
+msgid "theme.seed.accent.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:162
+msgid "theme.guided.hue"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:387
+msgid "theme.json.import"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:38
+msgid "theme.issue.customId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:481
+msgid "theme.advanced.json"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-advanced.ts:307
+msgid "theme.json.syntax"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:39
+msgid "theme.delete.keep"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:357
+msgid "theme.contrast.large"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:227
+msgid "chrome.fileInput.reason.largerThan"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:221
+msgid "theme.advanced.light"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:326
+msgid "theme.editor.preview.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:520
+msgid "theme.guided.light"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:84
+msgid "theme.editor.preview.light"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:138
+msgid "theme.guided.lightness"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:300
+msgid "theme.json.diagnostic"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:364
+msgid "theme.editor.advancedLoading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:275
+msgid "theme.guided.pairMeets"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:407
+msgid "theme.pair.accent.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:421
+msgid "theme.pair.destructiveGlass.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:400
+msgid "theme.pair.primary.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:428
+msgid "theme.pair.successGlass.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:414
+msgid "theme.pair.sidebar.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:393
+msgid "theme.pair.muted.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:386
+msgid "theme.pair.text.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:435
+msgid "theme.pair.warningGlass.fix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:26
+msgid "theme.issue.edgeWidth"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:21
+msgid "theme.issue.shadow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:163
+msgid "theme.advanced.token.colorHint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:18
+msgid "theme.issue.cssColor"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:24
+msgid "theme.issue.radius"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:139
+msgid "theme.editor.sample.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:392
+msgid "theme.pair.muted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:305
+msgid "theme.editor.name.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:170
+msgid "theme.editor.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:360
+msgid "theme.contrast.fail"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:181
+msgid "theme.guided.warmth.neutral"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:128
+msgid "chrome.rail.next"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:105
+msgid "chrome.combobox.noMatches"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:259
+msgid "chrome.fileInput.notAdded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:202
+msgid "chrome.tokenInput.notAdded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:222
+msgid "chrome.fileInput.reason.type"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:238
+msgid "chrome.fileInput.reason.oneAtATime"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:448
+msgid "theme.advanced.gamut.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:144
+msgid "theme.advanced.token.override"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:231
+msgid "theme.advanced.group.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:505
+msgid "theme.guided.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:212
+msgid "theme.guided.pinned.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:363
+msgid "theme.guided.feel.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:325
+msgid "theme.editor.preview.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:127
+msgid "chrome.rail.previous"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:135
+msgid "theme.editor.sample.primary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:84
+msgid "theme.seed.primary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:399
+msgid "theme.pair.primary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ProviderFailureDetailsSheet.tsx:63
+msgid "providerFailure.sheet.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:266
+msgid "theme.advanced.fixed.readOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:202
+msgid "theme.advanced.group.reader"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:105
+msgid "theme.seed.readerBackground"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:254
+msgid "chrome.fileInput.releaseToAdd"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:256
+msgid "chrome.fileInput.remove"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:196
+msgid "chrome.tokenInput.remove"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:258
+msgid "chrome.fileInput.removed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:176
+msgid "theme.advanced.token.resetLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:182
+msgid "theme.advanced.token.reset"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:132
+msgid "theme.editor.sample.heading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:206
+#: app/features/theme/components/ThemeEditorPage.tsx:273
+msgid "theme.editor.save"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:146
+msgid "theme.editor.sample.cardLine"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:337
+msgid "theme.guided.seeds.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:151
+msgid "chrome.expandable.less"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:150
+msgid "chrome.expandable.more"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:83
+msgid "chrome.combobox.showOptions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:306
+msgid "theme.editor.name.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:413
+msgid "theme.pair.sidebar"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:233
+msgid "chrome.fileInput.reason.smallerThan"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:97
+msgid "theme.advanced.gamut.srgb"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:92
+msgid "theme.advanced.gamut.srgbPreview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:200
+msgid "theme.advanced.group.status"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:345
+msgid "theme.contrast.strong"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:119
+msgid "theme.seed.success"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:427
+msgid "theme.pair.successGlass"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:91
+msgid "theme.seed.surface"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:394
+msgid "theme.guided.warmth"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:194
+msgid "theme.advanced.group.surfaces"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:196
+msgid "theme.advanced.group.text"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:70
+msgid "theme.seed.foreground"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:420
+msgid "theme.guided.textContrast"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:422
+msgid "theme.guided.textContrastLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:385
+msgid "theme.pair.text"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ConfirmDeleteThemeDialog.tsx:34
+msgid "theme.delete.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:64
+msgid "theme.seed.background.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:217
+msgid "theme.advanced.appearance"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:314
+msgid "theme.json.editorLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:169
+#: app/features/theme/components/ThemeEditorPage.tsx:194
+#: app/features/theme/components/ThemeEditorPage.tsx:245
+#: app/routes/advanced.theme.lazy.tsx:55
+msgid "theme.editor.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeEditorPage.tsx:313
+msgid "theme.editor.name.label"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:94
+msgid "theme.editor.saved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:452
+msgid "theme.advanced.gamut.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:255
+msgid "chrome.fileInput.cannotAdd"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:479
+msgid "theme.advanced.tokens"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:226
+msgid "chrome.fileInput.reason.tooLarge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx:232
+msgid "chrome.fileInput.reason.tooSmall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-issue-copy.ts:15
+msgid "theme.issue.unknownKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeAdvancedEditor.tsx:281
+msgid "theme.json.valid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:126
+msgid "theme.seed.warning"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/theme-guided.ts:434
+msgid "theme.pair.warningGlass"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeGuidedEditor.tsx:411
+msgid "theme.guided.contrast.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/advanced.theme.lazy.tsx:58
+msgid "theme.editor.openFailed.description"
+msgstr ""

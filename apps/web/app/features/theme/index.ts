@@ -68,6 +68,7 @@ export {
   themeDefinitionSchema,
   validateThemeDefinition,
   type ThemeDefinitionValidation,
+  type ThemeValidationIssue,
 } from './theme-definition.js';
 export {
   deleteThemeDefinition,

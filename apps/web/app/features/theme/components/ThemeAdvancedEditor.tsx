@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
   AlertTitle,
@@ -12,13 +13,14 @@ import {
   SettingsSection,
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
 } from '@app/design-system';
+import { TabsList } from '@/components/LocalizedChrome';
 import type { ThemeOverrideToken } from '@app/shared';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import { json } from '@codemirror/lang-json';
 import CodeMirror, { EditorView } from '@uiw/react-codemirror';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { isCssColor } from '../color.js';
 import { buildThemeCssVariablesForDefinition } from '../derive.js';
@@ -35,27 +37,27 @@ import {
   themeExportErrorMessage,
   validateThemeJsonText,
   type ThemeJsonDiagnostic,
+  type ThemeTokenGroup,
 } from './theme-advanced.js';
 import type { ThemeEditorPanelProps } from './theme-editor-panel.js';
 
-const COLOR_HINT =
-  'Must be a CSS Color 4 value: hex, rgb(), hsl(), hwb(), lab(), lch(), oklab(), oklch() or color(display-p3 …).';
-
-const JSON_EXTENSIONS = [
-  json(),
-  linter(
-    (view: EditorView): Diagnostic[] =>
-      validateThemeJsonText(view.state.doc.toString()).diagnostics.map((diagnostic) => ({
-        from: diagnostic.from,
-        to: diagnostic.to,
-        severity: 'error' as const,
-        source: 'theme-json',
-        message: diagnostic.message,
-      })),
-    { delay: 250 },
-  ),
-  EditorView.contentAttributes.of({ 'aria-label': 'Theme definition JSON' }),
-];
+function jsonExtensions(label: string) {
+  return [
+    json(),
+    linter(
+      (view: EditorView): Diagnostic[] =>
+        validateThemeJsonText(view.state.doc.toString()).diagnostics.map((diagnostic) => ({
+          from: diagnostic.from,
+          to: diagnostic.to,
+          severity: 'error' as const,
+          source: 'theme-json',
+          message: diagnostic.message,
+        })),
+      { delay: 250 },
+    ),
+    EditorView.contentAttributes.of({ 'aria-label': label }),
+  ];
+}
 
 function downloadHref(mime: string, content: string): string {
   return `data:${mime};charset=utf-8,${encodeURIComponent(content)}`;
@@ -70,12 +72,16 @@ function GamutNotice({
   readonly value: string;
   readonly srgbFallback: string;
 }) {
+  const { t } = useLingui();
   const srgbHex = toHexColor(srgbFallback);
   const p3Hex = toHexColor(value);
   return (
     <ListRow tone="warning" padding="sm" className="flex flex-col gap-1">
       <p className="type-micro text-foreground">
-        {path} is outside sRGB. The draft keeps the authored Display P3 value and still saves.
+        {t({
+          id: 'theme.advanced.gamut.notice',
+          message: `${path} is outside sRGB. The draft keeps the authored Display P3 value and still saves.`,
+        })}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex items-center gap-1 type-micro text-muted-foreground">
@@ -83,18 +89,24 @@ function GamutNotice({
             type="color"
             readOnly
             value={srgbHex ?? '#000000'}
-            aria-label={`sRGB fallback preview for ${path}`}
+            aria-label={t({
+              id: 'theme.advanced.gamut.srgbPreview',
+              message: `sRGB fallback preview for ${path}`,
+            })}
           />
-          sRGB fallback {srgbFallback}
+          {t({ id: 'theme.advanced.gamut.srgb', message: `sRGB fallback ${srgbFallback}` })}
         </span>
         <span className="flex items-center gap-1 type-micro text-muted-foreground">
           <input
             type="color"
             readOnly
             value={p3Hex ?? '#000000'}
-            aria-label={`Display P3 preview for ${path}`}
+            aria-label={t({
+              id: 'theme.advanced.gamut.p3Preview',
+              message: `Display P3 preview for ${path}`,
+            })}
           />
-          Display P3 {value}
+          {t({ id: 'theme.advanced.gamut.p3', message: `Display P3 ${value}` })}
         </span>
       </div>
     </ListRow>
@@ -116,6 +128,7 @@ function TokenRow({
   readonly disabled: boolean;
   readonly onChange: ThemeEditorPanelProps['onChange'];
 }) {
+  const { t } = useLingui();
   const id = `theme-override-${appearance}-${token}`;
   const override = definition[appearance].overrides?.[token];
   const value = override ?? '';
@@ -126,7 +139,9 @@ function TokenRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={id}>{token}</Label>
         <span className="type-micro text-muted-foreground">
-          {override === undefined ? 'Derived' : 'Override'}
+          {override === undefined
+            ? t({ id: 'theme.advanced.token.derived', message: 'Derived' })
+            : t({ id: 'theme.advanced.token.override', message: 'Override' })}
         </span>
       </div>
       <Input
@@ -141,11 +156,15 @@ function TokenRow({
         }
       />
       <p id={`${id}-help`} className="type-micro text-muted-foreground">
-        Derived: {derived}
+        {t({ id: 'theme.advanced.token.derivedValue', message: `Derived: ${derived}` })}
       </p>
       {invalid ? (
         <p role="alert" className="type-micro text-destructive">
-          {COLOR_HINT}
+          {t({
+            id: 'theme.advanced.token.colorHint',
+            message:
+              'Must be a CSS Color 4 value: hex, rgb(), hsl(), hwb(), lab(), lch(), oklab(), oklch() or color(display-p3 …).',
+          })}
         </p>
       ) : null}
       {override === undefined ? null : (
@@ -154,10 +173,13 @@ function TokenRow({
           size="sm"
           className="self-start"
           disabled={disabled}
-          aria-label={`Reset ${token} to the derived color`}
+          aria-label={t({
+            id: 'theme.advanced.token.resetLabel',
+            message: `Reset ${token} to the derived color`,
+          })}
           onClick={() => onChange(setThemeOverride(definition, appearance, token, undefined))}
         >
-          Reset to derived
+          {t({ id: 'theme.advanced.token.reset', message: 'Reset to derived' })}
         </Button>
       )}
     </DividedRow>
@@ -165,6 +187,21 @@ function TokenRow({
 }
 
 function TokenEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProps) {
+  const { t } = useLingui();
+  const groupTitle = (label: ThemeTokenGroup['label']): string => {
+    switch (label) {
+      case 'Surfaces':
+        return t({ id: 'theme.advanced.group.surfaces', message: 'Surfaces' });
+      case 'Text':
+        return t({ id: 'theme.advanced.group.text', message: 'Text' });
+      case 'Borders':
+        return t({ id: 'theme.advanced.group.borders', message: 'Borders' });
+      case 'Status':
+        return t({ id: 'theme.advanced.group.status', message: 'Status' });
+      default:
+        return t({ id: 'theme.advanced.group.reader', message: 'Reader' });
+    }
+  };
   // One derivation per appearance, not one per token row: every row reads this map.
   const variables = useMemo<Record<ThemeAppearance, ThemeCssVariables>>(
     () => ({
@@ -176,17 +213,25 @@ function TokenEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProp
 
   return (
     <Tabs defaultValue="light" className="flex flex-col gap-4">
-      <TabsList aria-label="Theme appearance" className="self-start">
-        <TabsTrigger value="light">Light</TabsTrigger>
-        <TabsTrigger value="dark">Dark</TabsTrigger>
+      <TabsList
+        aria-label={t({ id: 'theme.advanced.appearance', message: 'Theme appearance' })}
+        className="self-start"
+      >
+        <TabsTrigger value="light">
+          {t({ id: 'theme.advanced.light', message: 'Light' })}
+        </TabsTrigger>
+        <TabsTrigger value="dark">{t({ id: 'theme.advanced.dark', message: 'Dark' })}</TabsTrigger>
       </TabsList>
       {(['light', 'dark'] as const).map((appearance) => (
         <TabsContent key={appearance} value={appearance} className="flex flex-col gap-4">
           {THEME_TOKEN_GROUPS.map((group) => (
             <SettingsSection
               key={group.label}
-              title={group.label}
-              description="Override an allow-listed color token; blank restores the derived color."
+              title={groupTitle(group.label)}
+              description={t({
+                id: 'theme.advanced.group.description',
+                message: 'Override an allow-listed color token; blank restores the derived color.',
+              })}
             >
               <DividedList>
                 {group.tokens.map((token) => (
@@ -206,14 +251,20 @@ function TokenEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProp
         </TabsContent>
       ))}
       <SettingsSection
-        title="Fixed by the design system"
-        description="Glass tiers, sheen, inner shadow and radius are not themeable; overrides cannot set them."
+        title={t({ id: 'theme.advanced.fixed.title', message: 'Fixed by the design system' })}
+        description={t({
+          id: 'theme.advanced.fixed.description',
+          message:
+            'Glass tiers, sheen, inner shadow and radius are not themeable; overrides cannot set them.',
+        })}
       >
         <DividedList data-testid="theme-fixed-tokens">
           {FIXED_THEME_TOKENS.map((token) => (
             <DividedRow key={token}>
               <span className="type-label text-foreground">{token}</span>
-              <span className="type-micro text-muted-foreground">Read-only</span>
+              <span className="type-micro text-muted-foreground">
+                {t({ id: 'theme.advanced.fixed.readOnly', message: 'Read-only' })}
+              </span>
             </DividedRow>
           ))}
         </DividedList>
@@ -223,32 +274,45 @@ function TokenEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProp
 }
 
 function DiagnosticList({ diagnostics }: { readonly diagnostics: readonly ThemeJsonDiagnostic[] }) {
+  const { t } = useLingui();
   if (diagnostics.length === 0) {
     return (
       <output className="block type-micro text-muted-foreground">
-        Valid theme JSON. Nothing changes until you apply it.
+        {t({
+          id: 'theme.json.valid',
+          message: 'Valid theme JSON. Nothing changes until you apply it.',
+        })}
       </output>
     );
   }
 
   return (
     <Alert variant="destructive" aria-live="polite">
-      <AlertTitle>Fix the theme JSON</AlertTitle>
+      <AlertTitle>{t({ id: 'theme.json.fix', message: 'Fix the theme JSON' })}</AlertTitle>
       <ul
         data-testid="theme-json-diagnostics"
         className="type-body list-disc flex flex-col gap-1 pl-4"
       >
-        {diagnostics.map((diagnostic) => (
-          <li key={`${diagnostic.path}:${diagnostic.message}`}>
-            Line {diagnostic.line}, column {diagnostic.column}: {diagnostic.message}
-          </li>
-        ))}
+        {diagnostics.map((diagnostic) => {
+          const { line, column, message } = diagnostic;
+          return (
+            <li key={`${diagnostic.path}:${message}`}>
+              {t({
+                id: 'theme.json.diagnostic',
+                message: `Line ${line}, column ${column}: ${message}`,
+              })}
+            </li>
+          );
+        })}
       </ul>
     </Alert>
   );
 }
 
 function JsonEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProps) {
+  const { t } = useLingui();
+  const editorLabel = t({ id: 'theme.json.editorLabel', message: 'Theme definition JSON' });
+  const extensions = useMemo(() => jsonExtensions(editorLabel), [editorLabel]);
   const [text, setText] = useState(() => exportThemeJson(draft));
   const validation = useMemo(() => validateThemeJsonText(text), [text]);
   const diagnostics = validation.ok ? [] : validation.diagnostics;
@@ -269,14 +333,17 @@ function JsonEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProps
   return (
     <div className="flex flex-col gap-3">
       <p className="type-body text-muted-foreground">
-        Edit the stored definition directly. Syntax errors and schema issues are marked at the exact
-        token; import accepts JSON only, and CSS is export-only.
+        {t({
+          id: 'theme.json.description',
+          message:
+            'Edit the stored definition directly. Syntax errors and schema issues are marked at the exact token; import accepts JSON only, and CSS is export-only.',
+        })}
       </p>
       <div className="overflow-hidden rounded-control border border-border">
         <CodeMirror
           value={text}
           height="320px"
-          extensions={JSON_EXTENSIONS}
+          extensions={extensions}
           editable={!disabled}
           readOnly={disabled}
           basicSetup={{ foldGutter: false, highlightActiveLine: false }}
@@ -294,14 +361,14 @@ function JsonEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProps
             }
           }}
         >
-          Apply JSON
+          {t({ id: 'theme.json.apply', message: 'Apply JSON' })}
         </Button>
         <a
           href={downloadHref('application/json', jsonExport)}
           download={`${fileBase}.json`}
           className={buttonVariants.outline}
         >
-          Export JSON
+          {t({ id: 'theme.json.export', message: 'Export JSON' })}
         </a>
         {cssExport.css === null ? (
           <p role="note" className="type-micro text-destructive">
@@ -313,11 +380,11 @@ function JsonEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProps
             download={`${fileBase}.css`}
             className={buttonVariants.outline}
           >
-            Export CSS
+            {t({ id: 'theme.json.exportCss', message: 'Export CSS' })}
           </a>
         )}
         <Label htmlFor="theme-json-import" className="type-micro text-muted-foreground">
-          Import JSON
+          {t({ id: 'theme.json.import', message: 'Import JSON' })}
         </Label>
         <Input
           id="theme-json-import"
@@ -349,22 +416,44 @@ function JsonEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProps
  * read-only glass/radius tokens, and a CodeMirror JSON view with schema diagnostics,
  * JSON import/export and resolved CSS export.
  */
-export function ThemeAdvancedEditor({ draft, onChange, disabled = false }: ThemeEditorPanelProps) {
+export function ThemeAdvancedEditor(props: ThemeEditorPanelProps) {
+  return (
+    <LocaleScope>
+      <LocalizedThemeAdvancedEditor {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedThemeAdvancedEditor({
+  draft,
+  onChange,
+  disabled = false,
+}: ThemeEditorPanelProps) {
+  const { t } = useLingui();
   const gamutEntries = findOutOfGamutThemeColors(draft);
 
   return (
     <div data-testid="theme-advanced-editor" className="flex flex-col gap-4">
       <p className="type-body text-muted-foreground">
-        Every value accepts any CSS Color 4 syntax. Nothing in this draft is applied until you save.
+        {t({
+          id: 'theme.advanced.description',
+          message:
+            'Every value accepts any CSS Color 4 syntax. Nothing in this draft is applied until you save.',
+        })}
       </p>
 
       {gamutEntries.length === 0 ? null : (
         <Alert data-testid="theme-gamut-alert">
-          <AlertTitle>Outside sRGB</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'theme.advanced.gamut.title', message: 'Outside sRGB' })}
+          </AlertTitle>
           <div className="flex flex-col gap-2">
             <p className="type-body text-muted-foreground">
-              These authored colors fall outside sRGB. The sRGB fallback is previewed beside the
-              Display P3 color; saving keeps the authored value.
+              {t({
+                id: 'theme.advanced.gamut.description',
+                message:
+                  'These authored colors fall outside sRGB. The sRGB fallback is previewed beside the Display P3 color; saving keeps the authored value.',
+              })}
             </p>
             <ul className="flex flex-col gap-2">
               {gamutEntries.map((entry) => (
@@ -382,9 +471,16 @@ export function ThemeAdvancedEditor({ draft, onChange, disabled = false }: Theme
       )}
 
       <Tabs defaultValue="tokens" className="flex flex-col gap-4">
-        <TabsList aria-label="Advanced editing mode" className="self-start">
-          <TabsTrigger value="tokens">Tokens</TabsTrigger>
-          <TabsTrigger value="json">JSON</TabsTrigger>
+        <TabsList
+          aria-label={t({ id: 'theme.advanced.mode', message: 'Advanced editing mode' })}
+          className="self-start"
+        >
+          <TabsTrigger value="tokens">
+            {t({ id: 'theme.advanced.tokens', message: 'Tokens' })}
+          </TabsTrigger>
+          <TabsTrigger value="json">
+            {t({ id: 'theme.advanced.json', message: 'JSON' })}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="tokens">
           <TokenEditor draft={draft} disabled={disabled} onChange={onChange} />

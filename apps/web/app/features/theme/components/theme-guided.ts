@@ -1,6 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { converter } from 'culori';
 import type { ThemeDefinition, ThemeSeedTokenName, ThemeSeeds } from '@app/shared';
 import { THEME_SEED_TOKEN_NAMES } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 
 import {
   contrastRatio,
@@ -53,24 +56,91 @@ export interface GuidedSeedField {
   readonly description: string;
 }
 
-const SEED_COPY: Readonly<Record<ThemeSeedTokenName, { label: string; description: string }>> = {
-  background: { label: 'Canvas', description: 'The page behind everything else.' },
-  foreground: { label: 'Text', description: 'Body and heading ink on the canvas.' },
-  accent: { label: 'Accent fill', description: 'Hover and selected fills, sidebar chips.' },
-  primary: { label: 'Primary', description: 'High-emphasis buttons and brand surfaces.' },
-  surface: { label: 'Surface', description: 'Cards, popovers and the sidebar.' },
-  border: { label: 'Border', description: 'Borders, separators and inputs.' },
-  readerBackground: { label: 'Reader canvas', description: 'Behind comic and manga pages.' },
-  destructive: { label: 'Destructive', description: 'Errors and destructive actions.' },
-  success: { label: 'Success', description: 'Confirmations and healthy states.' },
-  warning: { label: 'Warning', description: 'Caution states.' },
+const SEED_COPY: Readonly<
+  Record<ThemeSeedTokenName, { label: MessageDescriptor; description: MessageDescriptor }>
+> = {
+  background: {
+    label: msg({ id: 'theme.seed.background', message: 'Canvas' }),
+    description: msg({
+      id: 'theme.seed.background.description',
+      message: 'The page behind everything else.',
+    }),
+  },
+  foreground: {
+    label: msg({ id: 'theme.seed.foreground', message: 'Text' }),
+    description: msg({
+      id: 'theme.seed.foreground.description',
+      message: 'Body and heading ink on the canvas.',
+    }),
+  },
+  accent: {
+    label: msg({ id: 'theme.seed.accent', message: 'Accent fill' }),
+    description: msg({
+      id: 'theme.seed.accent.description',
+      message: 'Hover and selected fills, sidebar chips.',
+    }),
+  },
+  primary: {
+    label: msg({ id: 'theme.seed.primary', message: 'Primary' }),
+    description: msg({
+      id: 'theme.seed.primary.description',
+      message: 'High-emphasis buttons and brand surfaces.',
+    }),
+  },
+  surface: {
+    label: msg({ id: 'theme.seed.surface', message: 'Surface' }),
+    description: msg({
+      id: 'theme.seed.surface.description',
+      message: 'Cards, popovers and the sidebar.',
+    }),
+  },
+  border: {
+    label: msg({ id: 'theme.seed.border', message: 'Border' }),
+    description: msg({
+      id: 'theme.seed.border.description',
+      message: 'Borders, separators and inputs.',
+    }),
+  },
+  readerBackground: {
+    label: msg({ id: 'theme.seed.readerBackground', message: 'Reader canvas' }),
+    description: msg({
+      id: 'theme.seed.readerBackground.description',
+      message: 'Behind comic and manga pages.',
+    }),
+  },
+  destructive: {
+    label: msg({ id: 'theme.seed.destructive', message: 'Destructive' }),
+    description: msg({
+      id: 'theme.seed.destructive.description',
+      message: 'Errors and destructive actions.',
+    }),
+  },
+  success: {
+    label: msg({ id: 'theme.seed.success', message: 'Success' }),
+    description: msg({
+      id: 'theme.seed.success.description',
+      message: 'Confirmations and healthy states.',
+    }),
+  },
+  warning: {
+    label: msg({ id: 'theme.seed.warning', message: 'Warning' }),
+    description: msg({ id: 'theme.seed.warning.description', message: 'Caution states.' }),
+  },
 };
 
-/** Every editable seed, in storage order, with the copy the panel shows. */
+/**
+ * Every editable seed, in storage order, with the copy the panel shows. The copy
+ * reads the active catalog each time it is read, so a language change applies.
+ */
 export const GUIDED_SEED_FIELDS: readonly GuidedSeedField[] = THEME_SEED_TOKEN_NAMES.map(
   (name) => ({
     name,
-    ...SEED_COPY[name],
+    get label() {
+      return i18n._(SEED_COPY[name].label);
+    },
+    get description() {
+      return i18n._(SEED_COPY[name].description);
+    },
   }),
 );
 
@@ -270,15 +340,27 @@ export interface GuidedContrastFix {
 /** Plain-language reading of a WCAG ratio. */
 export function describeContrast(ratio: number): { status: ContrastStatus; label: string } {
   if (ratio >= 7) {
-    return { status: 'strong', label: 'Strong contrast' };
+    return {
+      status: 'strong',
+      label: i18n._(msg({ id: 'theme.contrast.strong', message: 'Strong contrast' })),
+    };
   }
   if (ratio >= BODY_TEXT_TARGET) {
-    return { status: 'good', label: 'Easy to read' };
+    return {
+      status: 'good',
+      label: i18n._(msg({ id: 'theme.contrast.good', message: 'Easy to read' })),
+    };
   }
   if (ratio >= 3) {
-    return { status: 'large', label: 'Large text only' };
+    return {
+      status: 'large',
+      label: i18n._(msg({ id: 'theme.contrast.large', message: 'Large text only' })),
+    };
   }
-  return { status: 'fail', label: 'Needs work' };
+  return {
+    status: 'fail',
+    label: i18n._(msg({ id: 'theme.contrast.fail', message: 'Needs work' })),
+  };
 }
 
 function regularGlassFill(background: string, dark: boolean): string {
@@ -299,28 +381,73 @@ const PAIR_FIX_SEEDS: Readonly<Record<ContrastPairId, readonly ThemeSeedTokenNam
   'warning-glass': ['warning'],
 };
 
-const PAIR_FIX_HINTS: Readonly<Record<ContrastPairId, string>> = {
-  text: 'Moves the text seed lighter or darker until this pair clears 4.5:1.',
-  muted: 'Moves the text or accent seed until muted text clears 4.5:1.',
-  primary: 'Moves the primary seed until its button text clears 4.5:1.',
-  accent: 'Moves the accent seed until its text clears 4.5:1.',
-  sidebar: 'Moves the surface seed until sidebar text clears 4.5:1.',
-  'destructive-glass': 'Moves the destructive seed until the glass status clears 4.5:1.',
-  'success-glass': 'Moves the success seed until the glass status clears 4.5:1.',
-  'warning-glass': 'Moves the warning seed until the glass status clears 4.5:1.',
+const PAIR_COPY: Readonly<
+  Record<ContrastPairId, { label: MessageDescriptor; fixHint: MessageDescriptor }>
+> = {
+  text: {
+    label: msg({ id: 'theme.pair.text', message: 'Text on the canvas' }),
+    fixHint: msg({
+      id: 'theme.pair.text.fix',
+      message: 'Moves the text seed lighter or darker until this pair clears 4.5:1.',
+    }),
+  },
+  muted: {
+    label: msg({ id: 'theme.pair.muted', message: 'Muted text on the accent fill' }),
+    fixHint: msg({
+      id: 'theme.pair.muted.fix',
+      message: 'Moves the text or accent seed until muted text clears 4.5:1.',
+    }),
+  },
+  primary: {
+    label: msg({ id: 'theme.pair.primary', message: 'Primary button text' }),
+    fixHint: msg({
+      id: 'theme.pair.primary.fix',
+      message: 'Moves the primary seed until its button text clears 4.5:1.',
+    }),
+  },
+  accent: {
+    label: msg({ id: 'theme.pair.accent', message: 'Accent fill text' }),
+    fixHint: msg({
+      id: 'theme.pair.accent.fix',
+      message: 'Moves the accent seed until its text clears 4.5:1.',
+    }),
+  },
+  sidebar: {
+    label: msg({ id: 'theme.pair.sidebar', message: 'Sidebar text' }),
+    fixHint: msg({
+      id: 'theme.pair.sidebar.fix',
+      message: 'Moves the surface seed until sidebar text clears 4.5:1.',
+    }),
+  },
+  'destructive-glass': {
+    label: msg({ id: 'theme.pair.destructiveGlass', message: 'Destructive glass status' }),
+    fixHint: msg({
+      id: 'theme.pair.destructiveGlass.fix',
+      message: 'Moves the destructive seed until the glass status clears 4.5:1.',
+    }),
+  },
+  'success-glass': {
+    label: msg({ id: 'theme.pair.successGlass', message: 'Success glass status' }),
+    fixHint: msg({
+      id: 'theme.pair.successGlass.fix',
+      message: 'Moves the success seed until the glass status clears 4.5:1.',
+    }),
+  },
+  'warning-glass': {
+    label: msg({ id: 'theme.pair.warningGlass', message: 'Warning glass status' }),
+    fixHint: msg({
+      id: 'theme.pair.warningGlass.fix',
+      message: 'Moves the warning seed until the glass status clears 4.5:1.',
+    }),
+  },
 };
 
-function makePair(
-  id: ContrastPairId,
-  label: string,
-  foreground: string,
-  background: string,
-): GuidedContrastPair {
+function makePair(id: ContrastPairId, foreground: string, background: string): GuidedContrastPair {
   const ratio = round(contrastRatio(foreground, background) ?? 0, 2);
   const { status, label: statusLabel } = describeContrast(ratio);
   return {
     id,
-    label,
+    label: i18n._(PAIR_COPY[id].label),
     foreground,
     background,
     ratio,
@@ -328,7 +455,7 @@ function makePair(
     passes: ratio >= BODY_TEXT_TARGET,
     status,
     statusLabel,
-    fixHint: PAIR_FIX_HINTS[id],
+    fixHint: i18n._(PAIR_COPY[id].fixHint),
   };
 }
 
@@ -344,29 +471,14 @@ export function buildContrastPairs(
   const glass = regularGlassFill(variables['--background'], appearance === 'dark');
 
   return [
-    makePair('text', 'Text on the canvas', variables['--foreground'], variables['--background']),
-    makePair(
-      'muted',
-      'Muted text on the accent fill',
-      variables['--muted-foreground'],
-      variables['--muted'],
-    ),
-    makePair(
-      'primary',
-      'Primary button text',
-      variables['--primary-foreground'],
-      variables['--primary'],
-    ),
-    makePair('accent', 'Accent fill text', variables['--accent-foreground'], variables['--accent']),
-    makePair('sidebar', 'Sidebar text', variables['--sidebar-foreground'], variables['--sidebar']),
-    makePair(
-      'destructive-glass',
-      'Destructive glass status',
-      variables['--destructive-glass'],
-      glass,
-    ),
-    makePair('success-glass', 'Success glass status', variables['--success-glass'], glass),
-    makePair('warning-glass', 'Warning glass status', variables['--warning-glass'], glass),
+    makePair('text', variables['--foreground'], variables['--background']),
+    makePair('muted', variables['--muted-foreground'], variables['--muted']),
+    makePair('primary', variables['--primary-foreground'], variables['--primary']),
+    makePair('accent', variables['--accent-foreground'], variables['--accent']),
+    makePair('sidebar', variables['--sidebar-foreground'], variables['--sidebar']),
+    makePair('destructive-glass', variables['--destructive-glass'], glass),
+    makePair('success-glass', variables['--success-glass'], glass),
+    makePair('warning-glass', variables['--warning-glass'], glass),
   ];
 }
 

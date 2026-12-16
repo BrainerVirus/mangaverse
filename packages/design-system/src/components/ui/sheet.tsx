@@ -316,6 +316,8 @@ interface SheetContentProps extends Omit<
    * select or popover consumes); `preventDefault` keeps the sheet open.
    */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** The close button's accessible name; "Close" by default. */
+  closeLabel?: string;
 }
 
 /** Whether the sheet panel paints the reader stage tier (§7.6). */
@@ -330,6 +332,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       surface = 'default',
       onCloseAutoFocus,
       onEscapeKeyDown,
+      closeLabel = 'Close',
       ...props
     },
     ref,
@@ -402,7 +405,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                 surface === 'reader' &&
                   'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground',
               )}
-              aria-label="Close"
+              aria-label={closeLabel}
             >
               <X />
             </BehaviorSheetClose>

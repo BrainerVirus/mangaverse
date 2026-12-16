@@ -7,12 +7,12 @@ import {
   AlertTitle,
   Button,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
+import { SheetContent } from '@/components/LocalizedChrome';
 import { House, Share, SquarePlus } from 'lucide-react';
 import {
   dismissInstallGuidance,
