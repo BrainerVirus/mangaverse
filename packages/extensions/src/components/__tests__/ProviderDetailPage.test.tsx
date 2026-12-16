@@ -102,6 +102,39 @@ describe('ProviderDetailPage uninstall confirmation', () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('explains that uninstalling a bundled provider is permanent until local data is cleared', async () => {
+    const user = userEvent.setup({ delay: null });
+    const bundledData: ProviderDetailData = {
+      ...data,
+      trust: {
+        trustClass: 'official-bundled',
+        decision: null,
+        needsDecision: false,
+        heldByDefault: false,
+        refused: null,
+        canReinstall: false,
+        canDecline: false,
+        canHold: false,
+      },
+    };
+    render(
+      <ProviderDetailPage
+        providerId="audit-provider"
+        data={bundledData}
+        isLoading={false}
+        isError={false}
+        onToggleEnabled={vi.fn<(enabled: boolean) => void>()}
+        onSaveSettings={() => {}}
+        onRemove={() => {}}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Uninstall Audit Provider?' });
+    expect(dialog).toHaveTextContent('will not be installed again after a restart or app update');
+    expect(dialog).toHaveTextContent('Only clearing the app’s local data restores it');
+  });
 });
 
 describe('ProviderDetailPage recipe policy', () => {

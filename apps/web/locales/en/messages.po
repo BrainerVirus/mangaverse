@@ -4042,6 +4042,11 @@ msgstr "This removes the provider record and its saved settings from this device
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.uninstallBuiltInBody"
+msgstr "This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this provider is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstalling"
 msgstr "Uninstalling…"
 

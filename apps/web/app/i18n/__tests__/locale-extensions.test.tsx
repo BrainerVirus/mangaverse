@@ -36,6 +36,9 @@ describe('extensions package label seam catalogs', () => {
     expect(en.detail.providerNotFoundDescription).toBe(
       'This provider is not installed on this device. It may have been removed, or the link is wrong.',
     );
+    expect(en.detail.uninstallBuiltInBody).toContain(
+      'will not be installed again after a restart or app update',
+    );
     expect(en.trustNotice.close).toBe('Close');
     expect(en.install.close).toBe('Close');
     expect(en.recipe.close).toBe('Close');
@@ -111,6 +114,9 @@ describe('extensions package label seam catalogs', () => {
     expect(es.detail.providerNotFoundTitle).toBe('Proveedor no encontrado');
     expect(es.detail.providerNotFoundDescription).toBe(
       'Este proveedor no está instalado en este dispositivo. Puede que se haya eliminado o que el enlace sea incorrecto.',
+    );
+    expect(es.detail.uninstallBuiltInBody).toContain(
+      'no se volverá a instalar tras reiniciar o actualizar la aplicación',
     );
     expect(es.trustNotice.close).toBe('Cerrar');
     expect(es.install.close).toBe('Cerrar');

@@ -276,6 +276,8 @@ export interface ProviderDetailPageLabels {
   readonly unreachableAria: (providerName: string, cause: NetworkCause) => string;
   readonly uninstallTitle: (providerName: string) => string;
   readonly uninstallBody: string;
+  /** Honest removal copy for a bundled first-party provider that startup re-seeds. */
+  readonly uninstallBuiltInBody: string;
   readonly cancel: string;
   readonly uninstalling: string;
   readonly uninstallProvider: string;
@@ -384,6 +386,8 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   uninstallTitle: (providerName) => `Uninstall ${providerName}?`,
   uninstallBody:
     'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the provider again from its manifest URL.',
+  uninstallBuiltInBody:
+    'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. Because this provider is built in, it will not be installed again after a restart or app update, and a backup restore does not bring it back. Only clearing the app’s local data restores it.',
   cancel: 'Cancel',
   uninstalling: 'Uninstalling…',
   uninstallProvider: 'Uninstall provider',
@@ -471,6 +475,7 @@ function UninstallProviderDialog({
   open,
   onOpenChange,
   providerName,
+  body,
   isUpdating,
   onConfirm,
   labels,
@@ -478,6 +483,7 @@ function UninstallProviderDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   providerName: string;
+  body: string;
   isUpdating: boolean;
   onConfirm: () => void;
   labels: ProviderDetailPageLabels;
@@ -493,7 +499,7 @@ function UninstallProviderDialog({
       <DialogContent role="alertdialog" size="sm" closeLabel={labels.close}>
         <DialogHeader>
           <DialogTitle>{labels.uninstallTitle(providerName)}</DialogTitle>
-          <DialogDescription>{labels.uninstallBody}</DialogDescription>
+          <DialogDescription>{body}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button
@@ -1339,6 +1345,11 @@ export function ProviderDetailPage({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         providerName={provider.manifest.name}
+        body={
+          data.trust?.trustClass === 'official-bundled'
+            ? copy.uninstallBuiltInBody
+            : copy.uninstallBody
+        }
         isUpdating={isUpdating}
         onConfirm={onRemove}
         labels={copy}

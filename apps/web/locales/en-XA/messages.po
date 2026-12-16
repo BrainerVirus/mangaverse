@@ -4042,6 +4042,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.uninstallBuiltInBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.uninstalling"
 msgstr ""
 

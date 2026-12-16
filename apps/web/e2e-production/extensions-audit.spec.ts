@@ -275,6 +275,8 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('removes the provider record and its saved settings');
   await expect(dialog).toContainText('library, manga entries, and reading progress stay');
+  await expect(dialog).toContainText('will not be installed again after a restart or app update');
+  await expect(dialog).toContainText('Only clearing the app’s local data restores it');
   await expect(page).toHaveURL(/\/extensions\/mangadex/);
   // DESIGN.md §7.4: no close button, and an outside press never dismisses the decision.
   await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
@@ -291,4 +293,10 @@ test('Given a provider detail, When Uninstall is pressed and cancelled, Then the
   await page.waitForURL((url) => url.pathname === '/extensions', { timeout: 20_000 });
   await expect(page.getByRole('navigation', { name: 'Installed providers' })).toHaveCount(0);
   await expect(page.getByTestId('provider-detail-summary')).toHaveCount(0);
+
+  // A restart re-runs the bundled seed; recorded uninstall intent keeps MangaDex gone.
+  await page.reload();
+  await page.goto('/extensions');
+  await expect(page.getByRole('navigation', { name: 'Installed providers' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /MangaDex/ })).toHaveCount(0);
 });
