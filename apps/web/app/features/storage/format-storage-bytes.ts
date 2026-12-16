@@ -1,6 +1,9 @@
+import { msg } from '@lingui/core/macro';
+import { i18n } from '@/i18n/runtime';
+
 export function formatStorageBytes(bytes: number | undefined): string {
   if (bytes === undefined || Number.isNaN(bytes)) {
-    return 'unknown';
+    return i18n._(msg({ id: 'storage.unknownSize', message: 'unknown' }));
   }
 
   if (bytes < 1024) {

@@ -1,3 +1,6 @@
+import type { I18n, MessageDescriptor } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
   AlertDescription,
@@ -20,6 +23,7 @@ import {
 } from '@app/design-system';
 import { formatCacheBytes } from '@app/cache';
 import { DownloadSelectionNotice } from '@/components/DownloadSelectionNotice.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { DownloadStatus } from '@/data/downloads-repository';
 import type { PlatformCapabilities } from '@app/platform';
 import { useState } from 'react';
@@ -46,22 +50,34 @@ export interface StoragePageProps {
   onDismissActionStatus: () => void;
 }
 
-const DOWNLOAD_STATUS_LABEL: Record<DownloadStatus, string> = {
-  queued: 'Queued',
-  downloading: 'Downloading',
-  complete: 'Downloaded',
-  failed: 'Failed',
-  partial: 'Partial',
-  cancelled: 'Paused',
+const DOWNLOAD_STATUS_LABEL_DESCRIPTORS: Record<DownloadStatus, MessageDescriptor> = {
+  queued: msg({ id: 'storage.downloadStatus.queued', message: 'Queued' }),
+  downloading: msg({ id: 'storage.downloadStatus.downloading', message: 'Downloading' }),
+  complete: msg({ id: 'storage.downloadStatus.complete', message: 'Downloaded' }),
+  failed: msg({ id: 'storage.downloadStatus.failed', message: 'Failed' }),
+  partial: msg({ id: 'storage.downloadStatus.partial', message: 'Partial' }),
+  cancelled: msg({ id: 'storage.downloadStatus.cancelled', message: 'Paused' }),
 };
 
-function downloadStatusText(item: StorageSummary['downloads']['items'][number]): string {
-  const label = DOWNLOAD_STATUS_LABEL[item.status];
+function downloadStatusText(
+  item: StorageSummary['downloads']['items'][number],
+  i18n: I18n,
+): string {
+  const label = i18n._(DOWNLOAD_STATUS_LABEL_DESCRIPTORS[item.status]);
   if (item.status === 'downloading' || item.status === 'partial') {
     return `${label} ${item.completedPages}/${item.pageCount}`;
   }
   if (item.status === 'failed' && item.failedPages > 0) {
-    return `${label} · ${item.failedPages} page${item.failedPages === 1 ? '' : 's'} missing`;
+    const missing = i18n._(
+      msg({
+        id: 'storage.downloadStatus.failedPages',
+        message: plural(item.failedPages, {
+          one: '# page missing',
+          other: '# pages missing',
+        }),
+      }),
+    );
+    return `${label} · ${missing}`;
   }
   return label;
 }
@@ -84,15 +100,16 @@ function ActionStatus({
   lastActionError: string | null;
   onDismissActionStatus: () => void;
 }) {
+  const { t } = useLingui();
   return (
     <>
       {lastActionMessage ? (
         <Alert>
-          <AlertTitle>Storage updated</AlertTitle>
+          <AlertTitle>{t({ id: 'storage.updatedTitle', message: `Storage updated` })}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>{lastActionMessage}</span>
             <Button variant="ghost" size="sm" onClick={onDismissActionStatus}>
-              Dismiss
+              {t({ id: 'storage.dismiss', message: `Dismiss` })}
             </Button>
           </AlertDescription>
         </Alert>
@@ -100,11 +117,13 @@ function ActionStatus({
 
       {lastActionError ? (
         <Alert variant="destructive">
-          <AlertTitle>Action failed</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'storage.actionFailedTitle', message: `Action failed` })}
+          </AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>{lastActionError}</span>
             <Button variant="ghost" size="sm" onClick={onDismissActionStatus}>
-              Dismiss
+              {t({ id: 'storage.dismiss', message: `Dismiss` })}
             </Button>
           </AlertDescription>
         </Alert>
@@ -113,15 +132,23 @@ function ActionStatus({
   );
 }
 
-const CLEAR_COPY: Record<StorageClearTarget, { label: string; description: string }> = {
+const CLEAR_COPY: Record<
+  StorageClearTarget,
+  { label: MessageDescriptor; description: MessageDescriptor }
+> = {
   provider_cache: {
-    label: 'Clear provider cache',
-    description:
-      'Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed providers.',
+    label: msg({ id: 'storage.clear.providerCache.label', message: `Clear provider cache` }),
+    description: msg({
+      id: 'storage.clear.providerCache.description',
+      message: `Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed providers.`,
+    }),
   },
   search_history: {
-    label: 'Clear search history',
-    description: 'Removes recent search queries from local history. Saved searches are kept.',
+    label: msg({ id: 'storage.clear.searchHistory.label', message: `Clear search history` }),
+    description: msg({
+      id: 'storage.clear.searchHistory.description',
+      message: `Removes recent search queries from local history. Saved searches are kept.`,
+    }),
   },
 };
 
@@ -136,6 +163,7 @@ function ClearDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { t, i18n } = useLingui();
   return (
     <Dialog
       open={target !== null}
@@ -148,15 +176,17 @@ function ClearDialog({
         {target !== null ? (
           <>
             <DialogHeader>
-              <DialogTitle>{CLEAR_COPY[target].label}</DialogTitle>
-              <DialogDescription>{CLEAR_COPY[target].description}</DialogDescription>
+              <DialogTitle>{i18n._(CLEAR_COPY[target].label)}</DialogTitle>
+              <DialogDescription>{i18n._(CLEAR_COPY[target].description)}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" disabled={isClearing} onClick={onCancel}>
-                Cancel
+                {t({ id: 'sync.cancel', message: `Cancel` })}
               </Button>
               <Button variant="destructive" disabled={isClearing} onClick={onConfirm}>
-                {isClearing ? 'Clearing…' : CLEAR_COPY[target].label}
+                {isClearing
+                  ? t({ id: 'storage.clear.clearing', message: `Clearing…` })
+                  : i18n._(CLEAR_COPY[target].label)}
               </Button>
             </DialogFooter>
           </>
@@ -177,16 +207,26 @@ function DownloadsSection({
   onRetryDownload: (chapterId: string) => void;
   onRemoveDownload: (chapterId: string) => void;
 }) {
+  const { t, i18n } = useLingui();
   const { downloads } = summary;
 
   return (
     <SettingsSection
-      title="Downloads"
-      description="Chapters saved for offline reading. Downloads are never removed automatically, even when the cache limit is reached."
+      title={t({ id: 'storage.downloads.title', message: `Downloads` })}
+      description={t({
+        id: 'storage.downloads.description',
+        message: `Chapters saved for offline reading. Downloads are never removed automatically, even when the cache limit is reached.`,
+      })}
     >
       <dl className="divide-y divide-border">
-        <InfoRow label="Downloaded chapters" value={String(downloads.count)} />
-        <InfoRow label="Download size" value={formatCacheBytes(downloads.bytes)} />
+        <InfoRow
+          label={t({ id: 'storage.downloads.chapters', message: `Downloaded chapters` })}
+          value={String(downloads.count)}
+        />
+        <InfoRow
+          label={t({ id: 'storage.downloads.size', message: `Download size` })}
+          value={formatCacheBytes(downloads.bytes)}
+        />
       </dl>
 
       {downloads.excludedBySelectionCount > 0 ? (
@@ -196,14 +236,17 @@ function DownloadsSection({
       ) : null}
 
       {downloads.items.length > 0 ? (
-        <DividedList className="mt-4" aria-label="Downloaded chapters">
+        <DividedList
+          className="mt-4"
+          aria-label={t({ id: 'storage.downloads.chapters', message: `Downloaded chapters` })}
+        >
           {downloads.items.map((item) => (
             <DividedRow key={item.chapterId}>
               <div className="min-w-0">
                 <p className="truncate font-medium text-foreground">{item.title}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {item.mangaTitle === undefined ? null : `${item.mangaTitle} · `}
-                  {downloadStatusText(item)} · {formatCacheBytes(item.bytes)}
+                  {downloadStatusText(item, i18n)} · {formatCacheBytes(item.bytes)}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -215,10 +258,13 @@ function DownloadsSection({
                     size="sm"
                     variant="outline"
                     disabled={isPending}
-                    aria-label={`Retry download: ${item.title}`}
+                    aria-label={t({
+                      id: 'storage.downloads.retryAria',
+                      message: `Retry download: ${item.title}`,
+                    })}
                     onClick={() => onRetryDownload(item.chapterId)}
                   >
-                    Retry
+                    {t({ id: 'sync.retry', message: `Retry` })}
                   </Button>
                 ) : null}
                 <Button
@@ -226,10 +272,13 @@ function DownloadsSection({
                   size="sm"
                   variant="ghost"
                   disabled={isPending}
-                  aria-label={`Remove download: ${item.title}`}
+                  aria-label={t({
+                    id: 'storage.downloads.removeAria',
+                    message: `Remove download: ${item.title}`,
+                  })}
                   onClick={() => onRemoveDownload(item.chapterId)}
                 >
-                  Remove
+                  {t({ id: 'chapters.download.remove', message: `Remove` })}
                 </Button>
               </div>
             </DividedRow>
@@ -237,17 +286,25 @@ function DownloadsSection({
         </DividedList>
       ) : (
         <p className="mt-4 text-sm text-muted-foreground">
-          No downloads yet. Download a chapter from its title to read it offline.
+          {t({
+            id: 'storage.downloads.empty',
+            message: `No downloads yet. Download a chapter from its title to read it offline.`,
+          })}
         </p>
       )}
     </SettingsSection>
   );
 }
 
-const STORAGE_DESCRIPTION =
-  'Review local storage usage and clear safe cache data without touching your library or reading progress.';
+export function StoragePage(props: StoragePageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedStoragePage {...props} />
+    </LocaleScope>
+  );
+}
 
-export function StoragePage({
+function LocalizedStoragePage({
   isLoading,
   isError,
   isRefreshing = false,
@@ -265,16 +322,24 @@ export function StoragePage({
   onRemoveDownload,
   onDismissActionStatus,
 }: StoragePageProps) {
+  const { t, i18n } = useLingui();
   const [pendingClear, setPendingClear] = useState<StorageClearTarget | null>(null);
+  const pageLabel = t({ id: 'storage.title', message: `Storage` });
+  const description = t({
+    id: 'storage.description',
+    message: `Review local storage usage and clear safe cache data without touching your library or reading progress.`,
+  });
 
   if (isLoading) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Storage" className="flex flex-col gap-6">
+        <section aria-label={pageLabel} className="flex flex-col gap-6">
           <PageHeader
-            title="Storage"
-            description={STORAGE_DESCRIPTION}
-            actions={<Button disabled>Refresh storage</Button>}
+            title={pageLabel}
+            description={description}
+            actions={
+              <Button disabled>{t({ id: 'storage.refresh', message: `Refresh storage` })}</Button>
+            }
           />
           <LoadingState type="sections" count={3} />
         </section>
@@ -285,10 +350,13 @@ export function StoragePage({
   if (isError) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Storage">
+        <section aria-label={pageLabel}>
           <ErrorState
-            title="Could not load storage details"
-            message="Local database or platform storage information is unavailable. Try reloading the page."
+            title={t({ id: 'storage.loadErrorTitle', message: `Could not load storage details` })}
+            message={t({
+              id: 'storage.loadErrorHelp',
+              message: `Local database or platform storage information is unavailable. Try reloading the page.`,
+            })}
           />
         </section>
       </PageContainer>
@@ -298,8 +366,14 @@ export function StoragePage({
   if (summary === null) {
     return (
       <PageContainer variant="read">
-        <section aria-label="Storage">
-          <ErrorState title="Storage unavailable" message="No storage summary was generated." />
+        <section aria-label={pageLabel}>
+          <ErrorState
+            title={t({ id: 'storage.unavailableTitle', message: `Storage unavailable` })}
+            message={t({
+              id: 'storage.unavailableHelp',
+              message: `No storage summary was generated.`,
+            })}
+          />
         </section>
       </PageContainer>
     );
@@ -307,13 +381,15 @@ export function StoragePage({
 
   return (
     <PageContainer variant="read">
-      <section aria-label="Storage" className="flex flex-col gap-6">
+      <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader
-          title="Storage"
-          description={STORAGE_DESCRIPTION}
+          title={pageLabel}
+          description={description}
           actions={
             <Button onClick={onRefresh} disabled={isRefreshing}>
-              {isRefreshing ? 'Refreshing…' : 'Refresh storage'}
+              {isRefreshing
+                ? t({ id: 'storage.refreshing', message: `Refreshing…` })
+                : t({ id: 'storage.refresh', message: `Refresh storage` })}
             </Button>
           }
         />
@@ -325,20 +401,36 @@ export function StoragePage({
         />
 
         <SettingsSection
-          title="Browser storage"
-          description="Quota and usage reported by the active platform adapter."
+          title={t({ id: 'storage.browser.title', message: `Browser storage` })}
+          description={t({
+            id: 'storage.browser.description',
+            message: `Quota and usage reported by the active platform adapter.`,
+          })}
         >
           {summary.platformEstimate === null ? (
             <p className="text-sm text-muted-foreground">
-              Storage estimates are not available on this runtime.
+              {t({
+                id: 'storage.estimatesUnavailable',
+                message: `Storage estimates are not available on this runtime.`,
+              })}
             </p>
           ) : (
             <dl className="divide-y divide-border">
-              <InfoRow label="Quota" value={formatStorageBytes(summary.platformEstimate.quota)} />
-              <InfoRow label="Usage" value={formatStorageBytes(summary.platformEstimate.usage)} />
               <InfoRow
-                label="Persisted"
-                value={summary.platformEstimate.persisted === true ? 'yes' : 'no'}
+                label={t({ id: 'storage.quota', message: `Quota` })}
+                value={formatStorageBytes(summary.platformEstimate.quota)}
+              />
+              <InfoRow
+                label={t({ id: 'storage.usage', message: `Usage` })}
+                value={formatStorageBytes(summary.platformEstimate.usage)}
+              />
+              <InfoRow
+                label={t({ id: 'storage.persisted', message: `Persisted` })}
+                value={
+                  summary.platformEstimate.persisted === true
+                    ? t({ id: 'storage.yes', message: `yes` })
+                    : t({ id: 'storage.no', message: `no` })
+                }
               />
             </dl>
           )}
@@ -350,31 +442,51 @@ export function StoragePage({
                 onClick={onRequestPersistentStorage}
                 disabled={isRequestingPersist}
               >
-                {isRequestingPersist ? 'Requesting…' : 'Request persistent storage'}
+                {isRequestingPersist
+                  ? t({ id: 'storage.requestingPersist', message: `Requesting…` })
+                  : t({
+                      id: 'storage.requestPersist',
+                      message: `Request persistent storage`,
+                    })}
               </Button>
             </div>
           ) : null}
         </SettingsSection>
 
         <SettingsSection
-          title="Provider cache"
-          description="Local records of cached chapters and images. Clearing this does not remove library entries or downloads."
+          title={t({ id: 'storage.cache.title', message: `Provider cache` })}
+          description={t({
+            id: 'storage.cache.description',
+            message: `Local records of cached chapters and images. Clearing this does not remove library entries or downloads.`,
+          })}
         >
           <dl className="divide-y divide-border">
-            <InfoRow label="Cache entries" value={String(summary.cacheEntryCount)} />
-            <InfoRow label="Cached image data" value={formatCacheBytes(summary.cacheTotalBytes)} />
             <InfoRow
-              label="Reclaimable cache"
+              label={t({ id: 'storage.cache.entries', message: `Cache entries` })}
+              value={String(summary.cacheEntryCount)}
+            />
+            <InfoRow
+              label={t({ id: 'storage.cache.imageData', message: `Cached image data` })}
+              value={formatCacheBytes(summary.cacheTotalBytes)}
+            />
+            <InfoRow
+              label={t({ id: 'storage.cache.reclaimable', message: `Reclaimable cache` })}
               value={formatCacheBytes(summary.cacheEvictableBytes)}
             />
             <InfoRow
-              label="Protected downloads"
+              label={t({ id: 'storage.cache.protectedDownloads', message: `Protected downloads` })}
               value={formatCacheBytes(summary.downloads.bytes)}
             />
           </dl>
 
           {summary.cacheByProvider.length > 0 ? (
-            <DividedList className="mt-4" aria-label="Cache entries by provider">
+            <DividedList
+              className="mt-4"
+              aria-label={t({
+                id: 'storage.cache.byProvider',
+                message: `Cache entries by provider`,
+              })}
+            >
               {summary.cacheByProvider.map((entry) => (
                 <DividedRow key={entry.providerId}>
                   <span className="font-mono text-foreground">{entry.providerId}</span>
@@ -384,7 +496,10 @@ export function StoragePage({
             </DividedList>
           ) : (
             <p className="mt-4 text-sm text-muted-foreground">
-              No provider cache metadata stored yet.
+              {t({
+                id: 'storage.cache.empty',
+                message: `No provider cache metadata stored yet.`,
+              })}
             </p>
           )}
 
@@ -394,7 +509,7 @@ export function StoragePage({
               onClick={() => setPendingClear('provider_cache')}
               disabled={summary.cacheEntryCount === 0 || isClearing}
             >
-              Clear provider cache
+              {i18n._(CLEAR_COPY.provider_cache.label)}
             </Button>
           </div>
         </SettingsSection>
@@ -407,12 +522,21 @@ export function StoragePage({
         />
 
         <SettingsSection
-          title="Search data"
-          description="Recent queries and saved searches stored locally."
+          title={t({ id: 'storage.search.title', message: `Search data` })}
+          description={t({
+            id: 'storage.search.description',
+            message: `Recent queries and saved searches stored locally.`,
+          })}
         >
           <dl className="divide-y divide-border">
-            <InfoRow label="Search history" value={String(summary.searchHistoryCount)} />
-            <InfoRow label="Saved searches" value={String(summary.savedSearchCount)} />
+            <InfoRow
+              label={t({ id: 'storage.search.history', message: `Search history` })}
+              value={String(summary.searchHistoryCount)}
+            />
+            <InfoRow
+              label={t({ id: 'storage.search.saved', message: `Saved searches` })}
+              value={String(summary.savedSearchCount)}
+            />
           </dl>
 
           <div className="mt-4">
@@ -421,7 +545,7 @@ export function StoragePage({
               onClick={() => setPendingClear('search_history')}
               disabled={summary.searchHistoryCount === 0 || isClearing}
             >
-              Clear search history
+              {i18n._(CLEAR_COPY.search_history.label)}
             </Button>
           </div>
         </SettingsSection>

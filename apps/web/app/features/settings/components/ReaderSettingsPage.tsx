@@ -29,7 +29,6 @@ import {
   type ReaderResolutionContext,
 } from '@app/reader/core';
 import {
-  KEYBOARD_SHORTCUT_ACTION_LABELS,
   KEYBOARD_SHORTCUT_ACTIONS,
   READER_SETTING_PRESENTATION,
   defaultKeyboardShortcuts,
@@ -43,6 +42,11 @@ import {
   type ReaderSettingsOverride,
 } from '@app/shared';
 import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import {
+  KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS,
+  READER_SETTING_DESCRIPTION_DESCRIPTORS,
+  READER_SETTING_LABEL_DESCRIPTORS,
+} from '../reader-vocabulary.js';
 import {
   READER_CONTROLS,
   choiceLabel,
@@ -162,7 +166,7 @@ function LocalizedKeyboardShortcutsEditor({
   onChange,
   onCommit,
 }: KeyboardShortcutsEditorProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const [capturing, setCapturing] = useState<KeyboardShortcutAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   // An empty saved list means "use the defaults", including direction-aware
@@ -207,7 +211,7 @@ function LocalizedKeyboardShortcutsEditor({
     const conflict = findKeyboardShortcutConflict(bindings, candidate);
     if (conflict !== undefined) {
       const shortcut = formatKeyboardShortcut(candidate);
-      const action = KEYBOARD_SHORTCUT_ACTION_LABELS[conflict.action];
+      const action = i18n._(KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS[conflict.action]);
       setError(
         t({
           id: 'readerSettings.shortcuts.conflict',
@@ -230,10 +234,10 @@ function LocalizedKeyboardShortcutsEditor({
         {KEYBOARD_SHORTCUT_ACTIONS.map((action) => {
           const binding = bindingFor(action);
           const isCapturing = capturing === action;
-          const actionLabel = KEYBOARD_SHORTCUT_ACTION_LABELS[action];
+          const actionLabel = i18n._(KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS[action]);
           return (
             <div key={action} className="flex items-center justify-between gap-4">
-              <span className="text-sm">{KEYBOARD_SHORTCUT_ACTION_LABELS[action]}</span>
+              <span className="text-sm">{actionLabel}</span>
               <Button
                 variant={isCapturing ? 'default' : 'outline'}
                 size="sm"
@@ -437,7 +441,8 @@ function SettingControl({
   readonly onChange: (patch: Partial<ReaderSettings>) => void;
   readonly onCommit?: (() => void) | undefined;
 }) {
-  const { label } = READER_SETTING_PRESENTATION[setting];
+  const { i18n } = useLingui();
+  const label = i18n._(READER_SETTING_LABEL_DESCRIPTORS[setting]);
   const value = settings[setting];
   const id = `reader-setting-${setting}`;
   const descriptionId = `${id}-description`;
@@ -555,8 +560,8 @@ function SettingValues({
   readonly override: ReaderSettings[SettingKey] | undefined;
   readonly effective: string;
 }) {
-  const { t } = useLingui();
-  const { label } = READER_SETTING_PRESENTATION[setting];
+  const { t, i18n } = useLingui();
+  const label = i18n._(READER_SETTING_LABEL_DESCRIPTORS[setting]);
   return (
     <fieldset>
       <legend className="sr-only">
@@ -703,7 +708,7 @@ function LocalizedReaderSettingsPage({
                     id={`reader-setting-${key}-description`}
                     className="text-sm text-muted-foreground"
                   >
-                    {READER_SETTING_PRESENTATION[key].description}
+                    {active._(READER_SETTING_DESCRIPTION_DESCRIPTORS[key])}
                   </p>
                 </DividedRow>
               ))}

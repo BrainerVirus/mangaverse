@@ -113,7 +113,11 @@ function SettingsReaderSession({
   const { data, isLoading, isError } = useQuery({
     queryKey,
     queryFn: async (): Promise<ReaderSettingsPageState> => {
-      if (db === null) throw new Error('Local database is not ready.');
+      if (db === null) {
+        throw new Error(
+          t({ id: 'readerSettings.dbNotReady', message: `Local database is not ready.` }),
+        );
+      }
       if (title === undefined) return fetchReaderSettings(db);
       return getTitleReaderSettingsLayers(db, title);
     },
@@ -145,7 +149,11 @@ function SettingsReaderSession({
     meta: saveFeedback(t({ id: 'settings.saveFailed', message: `Could not save settings.` })),
     scope: { id: READER_SETTINGS_MUTATION_SCOPE },
     mutationFn: async ({ input }: ReaderSettingsWrite) => {
-      if (db === null) throw new Error('Local database is not ready.');
+      if (db === null) {
+        throw new Error(
+          t({ id: 'readerSettings.dbNotReady', message: `Local database is not ready.` }),
+        );
+      }
       await writeReaderSettings(db, input);
     },
     onSettled: (_data, _error, { revision, input }) => {

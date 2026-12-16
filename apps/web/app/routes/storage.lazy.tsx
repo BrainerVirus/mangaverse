@@ -1,7 +1,11 @@
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { I18n } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { toChapterId } from '@app/shared';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { createAppPlatformAdapter } from '@/features/diagnostics/index.js';
 import { useDownloadEngine } from '@/features/downloads/index.js';
 import {
@@ -11,6 +15,7 @@ import {
   requestPersistentStorage,
   storageQueryKeys,
   type StorageClearTarget,
+  type ClearStorageResult,
 } from '@/features/storage/index.js';
 
 import { failureMessage } from '../lib/app-feedback.js';
@@ -22,7 +27,86 @@ export const Route = createLazyFileRoute('/storage')({
   component: StorageRoute,
 });
 
+function clearSuccessMessage(result: ClearStorageResult, translate: I18n): string {
+  const lead =
+    result.target === 'provider_cache'
+      ? translate._(
+          msg({
+            id: 'storage.clear.providerCacheSuccess',
+            message: plural(result.clearedCount, {
+              one: 'Cleared # cache entries.',
+              other: 'Cleared # cache entries.',
+            }),
+          }),
+        )
+      : translate._(
+          msg({
+            id: 'storage.clear.searchHistorySuccess',
+            message: plural(result.clearedCount, {
+              one: 'Cleared # search history entries.',
+              other: 'Cleared # search history entries.',
+            }),
+          }),
+        );
+  if (result.reclaimedBlobs === 0) return lead;
+  return (
+    lead +
+    translate._(
+      msg({
+        id: 'storage.clear.reclaimed',
+        message: plural(result.reclaimedBlobs, {
+          one: ' Reclaimed # orphaned cached images.',
+          other: ' Reclaimed # orphaned cached images.',
+        }),
+      }),
+    )
+  );
+}
+
+function clearFailureMessage(result: ClearStorageResult, translate: I18n): string {
+  const lead =
+    result.target === 'provider_cache'
+      ? translate._(
+          msg({
+            id: 'storage.clear.providerCacheFailureLead',
+            message: plural(result.clearedCount, {
+              one: 'Cleared # cache entries',
+              other: 'Cleared # cache entries',
+            }),
+          }),
+        )
+      : translate._(
+          msg({
+            id: 'storage.clear.searchHistoryFailureLead',
+            message: plural(result.clearedCount, {
+              one: 'Cleared # search history entries',
+              other: 'Cleared # search history entries',
+            }),
+          }),
+        );
+  const clause = translate._(
+    msg({
+      id: 'storage.clear.failureClause',
+      message: plural(result.failedCount, {
+        one: ', but # could not be cleared because their cached images could not be deleted. They were kept so you can retry.',
+        other:
+          ', but # could not be cleared because their cached images could not be deleted. They were kept so you can retry.',
+      }),
+    }),
+  );
+  return lead + clause;
+}
+
 function StorageRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedStorageRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedStorageRoute() {
+  const { t, i18n } = useLingui();
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
@@ -47,30 +131,33 @@ function StorageRoute() {
     mutationFn: async (target: StorageClearTarget) =>
       clearStorageData({ db: db!, adapter, target }),
     onSuccess: (result) => {
-      const label = result.target === 'provider_cache' ? 'cache entries' : 'search history entries';
       if (result.failedCount > 0) {
         setLastActionMessage(null);
-        setLastActionError(
-          `Cleared ${result.clearedCount} ${label}, but ${result.failedCount} could not be cleared because their cached images could not be deleted. They were kept so you can retry.`,
-        );
+        setLastActionError(clearFailureMessage(result, i18n));
       } else {
         setLastActionError(null);
-        const reclaimed =
-          result.reclaimedBlobs > 0
-            ? ` Reclaimed ${result.reclaimedBlobs} orphaned cached images.`
-            : '';
-        setLastActionMessage(`Cleared ${result.clearedCount} ${label}.${reclaimed}`);
+        setLastActionMessage(clearSuccessMessage(result, i18n));
       }
       void queryClient.invalidateQueries({ queryKey: storageQueryKeys.summary() });
     },
     onError: (error) => {
       setLastActionMessage(null);
-      setLastActionError(failureMessage(error, 'Could not clear storage data.'));
+      setLastActionError(
+        failureMessage(
+          error,
+          t({ id: 'storage.clearFailed', message: 'Could not clear storage data.' }),
+        ),
+      );
     },
   });
 
   const persistMutation = useMutation({
-    meta: saveFeedback('Could not request persistent storage.'),
+    meta: saveFeedback(
+      t({
+        id: 'storage.persistRequestFailed',
+        message: 'Could not request persistent storage.',
+      }),
+    ),
     mutationFn: async () => {
       const result = await requestPersistentStorage(adapter, capabilities);
       if (!result.ok) {
@@ -81,7 +168,9 @@ function StorageRoute() {
     onSuccess: (granted) => {
       setLastActionError(null);
       setLastActionMessage(
-        granted ? 'Persistent storage granted.' : 'Persistent storage was not granted.',
+        granted
+          ? t({ id: 'storage.persistGranted', message: 'Persistent storage granted.' })
+          : t({ id: 'storage.persistNotGranted', message: 'Persistent storage was not granted.' }),
       );
       void queryClient.invalidateQueries({ queryKey: storageQueryKeys.summary() });
     },
@@ -92,18 +181,35 @@ function StorageRoute() {
 
   const removeDownloadMutation = useMutation({
     mutationFn: async (chapterId: string) => {
-      if (downloadEngine === null) throw new Error('Downloads are not ready.');
+      if (downloadEngine === null) {
+        throw new Error(
+          t({ id: 'storage.downloadsNotReady', message: 'Downloads are not ready.' }),
+        );
+      }
       return downloadEngine.remove(toChapterId(chapterId));
     },
     onSuccess: (result) => {
       setLastActionError(null);
       setLastActionMessage(
-        `Removed the download: ${result.removedPages} page${result.removedPages === 1 ? '' : 's'} freed.`,
+        i18n._(
+          msg({
+            id: 'storage.downloadRemoved',
+            message: plural(result.removedPages, {
+              one: 'Removed the download: # page freed.',
+              other: 'Removed the download: # pages freed.',
+            }),
+          }),
+        ),
       );
     },
     onError: (error) => {
       setLastActionMessage(null);
-      setLastActionError(failureMessage(error, 'Could not remove the download.'));
+      setLastActionError(
+        failureMessage(
+          error,
+          t({ id: 'storage.removeDownloadFailed', message: 'Could not remove the download.' }),
+        ),
+      );
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: storageQueryKeys.summary() });
@@ -117,11 +223,21 @@ function StorageRoute() {
       .then(
         () => {
           setLastActionError(null);
-          setLastActionMessage('Resuming the download.');
+          setLastActionMessage(
+            t({ id: 'storage.downloadResumed', message: 'Resuming the download.' }),
+          );
         },
         (error: unknown) => {
           setLastActionMessage(null);
-          setLastActionError(failureMessage(error, 'Could not resume the download.'));
+          setLastActionError(
+            failureMessage(
+              error,
+              t({
+                id: 'storage.resumeDownloadFailed',
+                message: 'Could not resume the download.',
+              }),
+            ),
+          );
         },
       )
       .finally(() => {

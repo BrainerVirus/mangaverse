@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { err, ok } from '@app/shared';
+import { activateLocale } from '@/i18n/runtime';
 import type * as StorageModule from '@/features/storage/index.js';
 import type * as DownloadsModule from '@/features/downloads/index.js';
 
@@ -308,6 +309,56 @@ describe('/storage route', () => {
       (mocks.captured!.onRetryDownload as (id: string) => void)('chapter-3');
     });
     expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('localizes clear, persist and download action statuses in Spanish', async () => {
+    await activateLocale('es');
+    try {
+      mocks.removeEngine = {
+        remove: vi.fn<(...args: any[]) => any>(async () => ({ removedPages: 1 })),
+      };
+      mocks.downloadEngine = mocks.removeEngine;
+      renderRoute();
+      await waitFor(() => expect(mocks.captured?.summary).toEqual(mocks.summary));
+
+      await act(async () => {
+        (mocks.captured!.onClear as (target: string) => void)('provider_cache');
+      });
+      await waitFor(() =>
+        expect(mocks.captured?.lastActionMessage).toBe('Se borraron 3 entradas de caché.'),
+      );
+
+      mocks.clearStorageData.mockResolvedValueOnce({
+        target: 'provider_cache',
+        clearedCount: 1,
+        failedCount: 2,
+        reclaimedBlobs: 0,
+      });
+      await act(async () => {
+        (mocks.captured!.onClear as (target: string) => void)('provider_cache');
+      });
+      await waitFor(() =>
+        expect(mocks.captured?.lastActionError).toBe(
+          'Se borró 1 entrada de caché, pero 2 no se pudieron borrar porque no se pudieron eliminar sus imágenes en caché. Se conservaron para que puedas reintentar.',
+        ),
+      );
+
+      await act(async () => {
+        (mocks.captured!.onRequestPersistentStorage as () => void)();
+      });
+      await waitFor(() =>
+        expect(mocks.captured?.lastActionMessage).toBe('Almacenamiento persistente concedido.'),
+      );
+
+      await act(async () => {
+        (mocks.captured!.onRemoveDownload as (id: string) => void)('chapter-1');
+      });
+      await waitFor(() =>
+        expect(mocks.captured?.lastActionMessage).toBe('Se quitó la descarga: se liberó 1 página.'),
+      );
+    } finally {
+      await activateLocale('en');
+    }
   });
 
   it('dismisses action status and refreshes the summary', async () => {

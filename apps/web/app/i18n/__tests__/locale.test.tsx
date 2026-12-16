@@ -26,6 +26,12 @@ import {
   MangaRelatedTitles,
 } from '@/features/library';
 import {
+  KeyboardShortcutsEditor,
+  ReaderSettingsPage,
+} from '@/features/settings/components/ReaderSettingsPage';
+import { StoragePage } from '@/features/storage/components/StoragePage';
+import type { StorageSummary } from '@/features/storage/types';
+import {
   toChapterId,
   toLibraryEntryId,
   toMangaId,
@@ -427,4 +433,153 @@ it('keeps the resume play glyph on a paused download under Spanish copy', async 
   await user.click(screen.getByRole('button', { name: 'Más acciones para el capítulo 1' }));
   const resume = await screen.findByRole('menuitem', { name: 'Reanudar' });
   expect(resume.querySelector('.lucide-play')).not.toBeNull();
+});
+
+it('renders the reader settings controls and shortcut actions from the Spanish catalog', async () => {
+  await activateLocale('es');
+  render(
+    <ReaderSettingsPage
+      settings={{
+        ...getDefaultReaderSettings(),
+        readingMode: 'rtl',
+        pageLayout: 'double',
+        fitMode: 'width',
+      }}
+      isLoading={false}
+      isError={false}
+      onChange={() => {}}
+    />,
+  );
+  expect(screen.getByText('Ajustes del lector')).toBeVisible();
+  expect(screen.getByText('Lectura', { exact: true })).toBeVisible();
+  expect(screen.getByText('Modo de lectura')).toBeVisible();
+  expect(
+    screen.getByText(
+      'Automático usa la elección del título, la forma de las páginas, las etiquetas del proveedor y luego el valor global predeterminado.',
+    ),
+  ).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Modo de lectura' })).toHaveTextContent(
+    'De derecha a izquierda',
+  );
+  expect(screen.getByRole('combobox', { name: 'Disposición de página' })).toHaveTextContent(
+    'Página doble',
+  );
+  expect(screen.getByRole('combobox', { name: 'Ajuste de página' })).toHaveTextContent(
+    'Ajustar al ancho',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Cambiar el atajo de Página siguiente' }),
+  ).toBeVisible();
+  expect(screen.getByText('Página siguiente')).toBeVisible();
+});
+
+it('resolves shortcut conflict action names from the Spanish catalog', async () => {
+  await activateLocale('es');
+  render(
+    <KeyboardShortcutsEditor
+      settings={{
+        ...getDefaultReaderSettings(),
+        keyboardShortcuts: [
+          { action: 'nextPage', key: 'n' },
+          { action: 'prevPage', key: 'p' },
+        ],
+      }}
+      onChange={() => {}}
+    />,
+  );
+  const prev = screen.getByRole('button', { name: 'Cambiar el atajo de Página anterior' });
+  fireEvent.click(prev);
+  fireEvent.keyDown(prev, { key: 'n' });
+  expect(screen.getByRole('alert')).toHaveTextContent('N ya se usa para Página siguiente.');
+});
+
+it('renders the storage downloads surface from the Spanish catalog', async () => {
+  await activateLocale('es');
+  const summary: StorageSummary = {
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    platformEstimate: { quota: 1024, usage: 512, persisted: true },
+    cacheEntryCount: 4,
+    cacheTotalBytes: 40,
+    cacheEvictableBytes: 10,
+    cacheByProvider: [{ providerId: 'mangadex', count: 4, bytes: 40 }],
+    downloads: {
+      count: 2,
+      pageCount: 30,
+      bytes: 30,
+      excludedBySelectionCount: 1,
+      items: [
+        {
+          chapterId: 'chapter-1',
+          mangaId: 'manga-1',
+          providerId: 'mangadex',
+          status: 'complete',
+          pageCount: 20,
+          completedPages: 20,
+          failedPages: 0,
+          bytes: 20,
+          title: 'Capítulo 1',
+          chapterIndex: 1,
+          mangaTitle: 'Una obra',
+          outsideSelection: true,
+        },
+        {
+          chapterId: 'chapter-2',
+          mangaId: 'manga-1',
+          providerId: 'mangadex',
+          status: 'partial',
+          pageCount: 10,
+          completedPages: 8,
+          failedPages: 2,
+          bytes: 10,
+          title: 'Capítulo 2',
+          chapterIndex: 2,
+          outsideSelection: false,
+        },
+      ],
+    },
+    searchHistoryCount: 0,
+    savedSearchCount: 0,
+  };
+  render(
+    <StoragePage
+      isLoading={false}
+      isError={false}
+      summary={summary}
+      capabilities={{
+        runtime: 'web',
+        storageEstimate: true,
+        clipboardRead: false,
+        clipboardWrite: false,
+        nativeFileOpen: false,
+        nativeFileSave: false,
+        nativeFullscreen: false,
+        protocolInstallHandoff: false,
+        installPrompt: false,
+        externalLinks: true,
+        secureStorage: false,
+        persistentStorage: false,
+        diagnostics: false,
+        localService: false,
+        sqliteRuntime: false,
+      }}
+      onRefresh={() => {}}
+      onClear={() => {}}
+      onRequestPersistentStorage={() => {}}
+      onRetryDownload={() => {}}
+      onRemoveDownload={() => {}}
+      onDismissActionStatus={() => {}}
+    />,
+  );
+  expect(screen.getByRole('region', { name: 'Almacenamiento' })).toBeInTheDocument();
+  expect(screen.getByText('Descargas', { exact: true })).toBeVisible();
+  expect(screen.getByText('Tamaño de las descargas')).toBeVisible();
+  expect(screen.getByText('Una obra · Descargado · 20 B')).toBeVisible();
+  expect(screen.getByText('Parcial 8/10 · 10 B')).toBeVisible();
+  expect(screen.getByText('sí')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Reintentar descarga: Capítulo 2' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Quitar descarga: Capítulo 1' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Borrar caché de proveedores' })).toBeVisible();
+  expect(screen.getByTestId('download-selection-notice')).toHaveTextContent(
+    'Descargas fuera de tus idiomas de contenido',
+  );
 });

@@ -1,4 +1,6 @@
+import { msg } from '@lingui/core/macro';
 import type { LocalDataHandle } from '@/data/local-data-handle';
+import { i18n } from '@/i18n/runtime';
 import type { DownloadRecord, DownloadStatus } from '@/data/downloads-repository';
 import {
   getDownload,
@@ -406,11 +408,20 @@ export function createDownloadEngine(deps: DownloadEngineDeps): DownloadEngine {
 
     const source = await deps.readChapter(chapterId);
     if (source === undefined) {
-      throw new Error('Chapter not found.');
+      throw new Error(
+        i18n._(msg({ id: 'downloads.chapterNotFound', message: 'Chapter not found.' })),
+      );
     }
     const providerId = providerIdFor(source.chapter, existing?.providerId ?? source.providerId);
     if (providerId.length === 0) {
-      throw new Error('This chapter has no provider to download from.');
+      throw new Error(
+        i18n._(
+          msg({
+            id: 'downloads.noProvider',
+            message: 'This chapter has no provider to download from.',
+          }),
+        ),
+      );
     }
 
     await upsertDownload(db, {

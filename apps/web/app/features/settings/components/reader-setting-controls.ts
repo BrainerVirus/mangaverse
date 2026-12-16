@@ -4,9 +4,6 @@ import { i18n } from '@/i18n/runtime';
 import {
   PREFETCH_BUDGET_DEFAULT_BYTES,
   READER_DISPLAY_DOWNSCALE_AUTO_EDGE_PX,
-  READER_FIT_LABELS,
-  READER_LAYOUT_LABELS,
-  READER_MODE_LABELS,
   READER_PRELOAD_MAX,
   READER_STRIP_GAP_MAX,
   READER_STRIP_WIDTH_AUTO_PERCENT,
@@ -14,13 +11,15 @@ import {
   READER_TILING_THRESHOLDS,
   type ReaderSettings,
 } from '@app/shared';
+import {
+  READER_FIT_DESCRIPTORS,
+  READER_LAYOUT_DESCRIPTORS,
+  READER_MODE_DESCRIPTORS,
+} from '../reader-vocabulary.js';
 
 type SettingKey = keyof ReaderSettings;
 type SimpleKey = Exclude<SettingKey, 'keyboardShortcuts'>;
-/**
- * A choice label: app-owned labels are catalog descriptors; the reader vocabulary from
- * `@app/shared` (mode, layout and fit names) stays a source string until S18 batch 4.
- */
+/** A choice label: catalog descriptors, or a locale-neutral unit label. */
 type ChoiceLabel = string | MessageDescriptor;
 type Choice = readonly [string | number, ChoiceLabel];
 type SliderControl = {
@@ -90,9 +89,9 @@ const pages = (value: number) =>
 const toggle = { kind: 'toggle' } as const;
 
 export const READER_CONTROLS = {
-  readingMode: selectLabels(READER_MODE_LABELS),
-  pageLayout: selectLabels(READER_LAYOUT_LABELS),
-  fitMode: selectLabels(READER_FIT_LABELS),
+  readingMode: selectLabels(READER_MODE_DESCRIPTORS),
+  pageLayout: selectLabels(READER_LAYOUT_DESCRIPTORS),
+  fitMode: selectLabels(READER_FIT_DESCRIPTORS),
   backgroundColor: { kind: 'color' },
   verticalGapPx: slider(0, READER_STRIP_GAP_MAX, 1, pixels),
   tapZoneLayout: selectLabels({

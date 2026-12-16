@@ -1,9 +1,11 @@
+import { msg } from '@lingui/core/macro';
 import {
   deleteBlobKeys,
   reclaimOrphanBlobs,
   CACHE_RETENTION_DOWNLOAD,
   PAGE_CACHE_KIND,
 } from '@app/cache';
+import { i18n } from '@/i18n/runtime';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 import type { AppResult } from '@app/shared';
@@ -71,7 +73,12 @@ export async function requestPersistentStorage(
     return err(
       createAppError({
         code: 'storage.unsupported',
-        message: 'Persistent storage is not available on this runtime.',
+        message: i18n._(
+          msg({
+            id: 'storage.persistUnsupported',
+            message: 'Persistent storage is not available on this runtime.',
+          }),
+        ),
       }),
     );
   }

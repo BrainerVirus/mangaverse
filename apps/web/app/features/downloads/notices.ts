@@ -1,4 +1,6 @@
+import { msg } from '@lingui/core/macro';
 import { notify } from '@app/design-system';
+import { i18n } from '@/i18n/runtime';
 
 /**
  * A download stopped because the device is full. This is the app's normal background
@@ -12,7 +14,15 @@ export function notifyDownloadStorageFull(
 ): void {
   notify.failure({
     key: 'download-storage-full',
-    message: `The device is out of storage, so “${chapterTitle ?? download.chapterId}” stopped downloading. Pages already saved were kept.`,
-    action: { label: 'Manage storage', onClick: openStorage },
+    message: i18n._(
+      msg({
+        id: 'downloads.storageFull',
+        message: `The device is out of storage, so “${chapterTitle ?? download.chapterId}” stopped downloading. Pages already saved were kept.`,
+      }),
+    ),
+    action: {
+      label: i18n._(msg({ id: 'downloads.manageStorage', message: 'Manage storage' })),
+      onClick: openStorage,
+    },
   });
 }
