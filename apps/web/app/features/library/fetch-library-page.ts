@@ -135,14 +135,25 @@ export async function fetchLibraryTitleMatches(
   return page.items;
 }
 
-/** Which of the given manga ids still have a library entry; stale palette targets are skipped. */
-export async function fetchExistingLibraryMangaIds(
+/** Library items for stored manga ids, in the stored order; removed titles are left out. */
+export async function fetchLibraryItemsByIds(
   db: LocalDataHandle,
   mangaIds: readonly MangaId[],
-): Promise<readonly MangaId[]> {
+): Promise<LibraryItem[]> {
   const unique = [...new Set(mangaIds)];
   if (unique.length === 0) return [];
-  const { getLibraryEntryForManga } = await import('@/data/library-repository');
-  const entries = await Promise.all(unique.map((mangaId) => getLibraryEntryForManga(db, mangaId)));
-  return unique.filter((_mangaId, index) => entries[index] !== undefined);
+  const { getLibraryEntryForManga, getMangaIdentities } = await import('@/data/library-repository');
+  const entries = (
+    await Promise.all(unique.map((mangaId) => getLibraryEntryForManga(db, mangaId)))
+  ).flatMap((entry): LibraryEntry[] => (entry === undefined ? [] : [entry]));
+  if (entries.length === 0) return [];
+  const identities = await getMangaIdentities(
+    db,
+    entries.map((entry) => entry.mangaId),
+  );
+  const identityById = new Map(identities.map((identity) => [identity.id, identity]));
+  return entries.flatMap((entry): LibraryItem[] => {
+    const manga = identityById.get(entry.mangaId);
+    return manga === undefined ? [] : [{ entry, manga }];
+  });
 }

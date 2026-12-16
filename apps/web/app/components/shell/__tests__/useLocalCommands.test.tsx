@@ -4,7 +4,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   db: { id: 'fake-db' } as unknown,
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchExtensionsPage: vi.fn<(...args: never[]) => Promise<unknown>>(),
   recentFetch: vi.fn<() => Promise<unknown>>(),
   titleSearchFetch: vi.fn<() => Promise<unknown>>(),
+  titleTargetsFetch: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -35,13 +36,20 @@ vi.mock('../../../queries/library-query-options.js', () => ({
     queryKey: ['title-search', query, limit],
     queryFn: mocks.titleSearchFetch,
   }),
+  libraryTitleTargetsQueryOptions: (_db: unknown, mangaIds: readonly string[]) => ({
+    queryKey: ['title-targets', ...mangaIds],
+    queryFn: mocks.titleTargetsFetch,
+  }),
 }));
 
 import {
+  buildLibraryTargetCommands,
   buildProviderCommands,
   buildRecentCommands,
+  useLibraryTargetCommands,
   useLocalCommands,
 } from '../useLocalCommands.js';
+import { activateLocale } from '@/i18n/runtime';
 import { readerSessionState } from '../../../lib/navigation-history.js';
 import { toChapterId, toMangaId } from '@app/shared';
 
@@ -73,6 +81,11 @@ beforeEach(() => {
   mocks.fetchExtensionsPage.mockReset().mockResolvedValue({ providers: [] });
   mocks.recentFetch.mockReset().mockResolvedValue([]);
   mocks.titleSearchFetch.mockReset().mockResolvedValue([]);
+  mocks.titleTargetsFetch.mockReset().mockResolvedValue([]);
+});
+
+afterEach(async () => {
+  await activateLocale('en');
 });
 
 describe('buildRecentCommands', () => {
@@ -116,6 +129,7 @@ describe('useLocalCommands', () => {
     await waitFor(() => expect(result.current).toEqual([]));
 
     expect(mocks.recentFetch).not.toHaveBeenCalled();
+    expect(mocks.titleTargetsFetch).not.toHaveBeenCalled();
     expect(mocks.fetchExtensionsPage).not.toHaveBeenCalled();
   });
 
@@ -129,6 +143,7 @@ describe('useLocalCommands', () => {
     const noDb = setup(true);
     expect(noDb.result.current).toEqual([]);
     expect(mocks.recentFetch).not.toHaveBeenCalled();
+    expect(mocks.titleTargetsFetch).not.toHaveBeenCalled();
     expect(mocks.fetchExtensionsPage).not.toHaveBeenCalled();
   });
 
@@ -211,6 +226,87 @@ describe('useLocalCommands', () => {
     });
     expect(mocks.titleSearchFetch).toHaveBeenCalledTimes(1);
     titleCommand?.handler();
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/manga/$id',
+      params: { id: toMangaId('m1') },
+    });
+  });
+});
+
+describe('buildLibraryTargetCommands and live locale labels', () => {
+  function libraryItem(title: string, chapterId?: string) {
+    return {
+      manga: {
+        id: toMangaId(`m-${title}`),
+        canonicalTitle: title,
+        alternativeTitles: [],
+        authors: [],
+      },
+      entry: chapterId === undefined ? {} : { lastReadChapterId: toChapterId(chapterId) },
+    } as never;
+  }
+
+  it('builds open-title, recent-open and recent-resume commands with active-locale labels', async () => {
+    const openManga = vi.fn<(id: string) => void>();
+    const openChapter = vi.fn<(id: string) => void>();
+    const item = libraryItem('Solo Leveling', 'ch-7');
+
+    await activateLocale('en');
+    const english = buildLibraryTargetCommands([item], openManga, openChapter);
+    expect(english.map((c) => [c.id, c.label, c.section])).toEqual([
+      ['library-title:m-Solo Leveling', 'Open Solo Leveling', 'Titles'],
+      ['recent-resume:m-Solo Leveling', 'Continue reading Solo Leveling', 'Resume'],
+      ['recent-manga:m-Solo Leveling', 'Open Solo Leveling', 'Resume'],
+    ]);
+    english[0]?.handler();
+    expect(openManga).toHaveBeenCalledWith(toMangaId('m-Solo Leveling'));
+    english[1]?.handler();
+    expect(openChapter).toHaveBeenCalledWith(toChapterId('ch-7'));
+
+    await activateLocale('es');
+    const spanish = buildLibraryTargetCommands([item], openManga, openChapter);
+    expect(spanish.map((c) => [c.id, c.label])).toEqual([
+      ['library-title:m-Solo Leveling', 'Abrir Solo Leveling'],
+      ['recent-resume:m-Solo Leveling', 'Seguir leyendo Solo Leveling'],
+      ['recent-manga:m-Solo Leveling', 'Abrir Solo Leveling'],
+    ]);
+
+    const withoutChapter = buildLibraryTargetCommands(
+      [libraryItem('No Resume')],
+      openManga,
+      openChapter,
+    );
+    expect(withoutChapter.map((c) => c.id)).not.toContain('recent-resume:m-No Resume');
+  });
+
+  it('Given stored title ids, Then useLibraryTargetCommands resolves them from current library items', async () => {
+    mocks.titleTargetsFetch.mockResolvedValue([item('m1', 'Kuro no Shoukanshi', 'ch-9')]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => useLibraryTargetCommands(true, [toMangaId('m1'), toMangaId('removed')]),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.some((c) => c.id === 'library-title:m1')).toBe(true));
+    expect(mocks.titleTargetsFetch).toHaveBeenCalledTimes(1);
+    expect(result.current.map((c) => c.id)).not.toContain('library-title:removed');
+    expect(result.current.map((c) => c.label)).toEqual([
+      'Open Kuro no Shoukanshi',
+      'Continue reading Kuro no Shoukanshi',
+      'Open Kuro no Shoukanshi',
+    ]);
+
+    result.current.find((c) => c.id === 'recent-resume:m1')?.handler();
+    expect(mocks.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: '/reader/$chapterId',
+        params: { chapterId: toChapterId('ch-9') },
+      }),
+    );
+    result.current.find((c) => c.id === 'recent-manga:m1')?.handler();
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: '/manga/$id',
       params: { id: toMangaId('m1') },

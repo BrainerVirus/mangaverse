@@ -10,6 +10,7 @@ import { RECENT_LIBRARY_LIMIT, type LibraryItem, type RecentLibraryItem } from '
 import type { ChapterId, MangaId } from '@app/shared';
 import {
   libraryTitleSearchQueryOptions,
+  libraryTitleTargetsQueryOptions,
   recentLibraryQueryOptions,
 } from '../../queries/library-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../../providers/local-db-provider.js';
@@ -112,6 +113,52 @@ export function buildLibraryTitleCommands(
   }));
 }
 
+/**
+ * Live commands for stored library title target ids: library-title and
+ * recent-manga open the detail page, recent-resume opens the title's current
+ * last-read chapter. Labels use the active catalog and are rebuilt each render;
+ * items missing from the library are simply absent from `items`.
+ */
+export function buildLibraryTargetCommands(
+  items: readonly LibraryItem[],
+  openManga: (mangaId: MangaId) => void,
+  openChapter: (chapterId: ChapterId) => void,
+): Command[] {
+  return [
+    ...buildLibraryTitleCommands(items, openManga),
+    ...items.flatMap((item): Command[] => {
+      const chapterId = item.entry.lastReadChapterId;
+      const resume: Command[] =
+        chapterId === undefined
+          ? []
+          : [
+              {
+                id: `recent-resume:${item.manga.id}`,
+                label: i18n._(
+                  msg({
+                    id: 'palette.resumeTitle',
+                    message: `Continue reading ${item.manga.canonicalTitle}`,
+                  }),
+                ),
+                section: 'Resume',
+                keywords: ['continue', 'reading', 'resume', 'last', 'recent'],
+                handler: () => openChapter(chapterId),
+              },
+            ];
+      return [
+        ...resume,
+        {
+          id: `recent-manga:${item.manga.id}`,
+          label: i18n._(msg({ id: 'command.open', message: `Open ${item.manga.canonicalTitle}` })),
+          section: 'Resume',
+          keywords: ['recent', 'read', 'library', 'manga', 'open'],
+          handler: () => openManga(item.manga.id),
+        },
+      ];
+    }),
+  ];
+}
+
 export function buildProviderCommands(
   providers: readonly InstalledProviderSummary[],
   openProvider: (providerId: string) => void,
@@ -170,4 +217,29 @@ export function useLocalCommands(enabled: boolean, query = ''): Command[] {
       void navigate({ to: '/extensions/$providerId', params: { providerId } });
     }),
   ];
+}
+
+/** Resolves stored recent title targets from current library data in the active locale. */
+export function useLibraryTargetCommands(
+  enabled: boolean,
+  mangaIds: readonly MangaId[],
+): Command[] {
+  const navigate = useNavigate();
+  const db = useLocalDb();
+  const dbStatus = useLocalDbStatus();
+  const canQuery = enabled && dbStatus === 'ready' && db !== null && mangaIds.length > 0;
+  const targetsQuery = useQuery({
+    ...libraryTitleTargetsQueryOptions(db!, mangaIds),
+    enabled: canQuery,
+  });
+  return buildLibraryTargetCommands(
+    targetsQuery.data ?? [],
+    (mangaId) => void navigate({ to: '/manga/$id', params: { id: mangaId } }),
+    (chapterId) =>
+      void navigate({
+        to: '/reader/$chapterId',
+        params: { chapterId },
+        state: (previous) => ({ ...previous, ...readerSessionState }),
+      }),
+  );
 }

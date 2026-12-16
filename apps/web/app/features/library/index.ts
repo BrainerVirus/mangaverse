@@ -34,7 +34,7 @@ export {
   type ChapterSort,
 } from './chapter-list.js';
 export {
-  fetchExistingLibraryMangaIds,
+  fetchLibraryItemsByIds,
   fetchLibraryItems,
   fetchLibraryMangaIds,
   fetchLibraryPage,

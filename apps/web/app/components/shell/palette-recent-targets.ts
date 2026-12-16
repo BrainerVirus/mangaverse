@@ -15,12 +15,17 @@ export const PALETTE_RECENT_TARGET_LIMIT = 5;
 
 export const LIBRARY_TITLE_TARGET_PREFIX = 'library-title:';
 const RECENT_MANGA_TARGET_PREFIX = 'recent-manga:';
+const RECENT_RESUME_TARGET_PREFIX = 'recent-resume:';
 
-const TITLE_TARGET_PREFIXES = [LIBRARY_TITLE_TARGET_PREFIX, RECENT_MANGA_TARGET_PREFIX] as const;
+const TITLE_TARGET_PREFIXES = [
+  LIBRARY_TITLE_TARGET_PREFIX,
+  RECENT_MANGA_TARGET_PREFIX,
+  RECENT_RESUME_TARGET_PREFIX,
+] as const;
 
+/** Only the target id is persisted; every label is resolved live in the active locale. */
 export interface RecentPaletteTarget {
   readonly id: string;
-  readonly label: string;
 }
 
 interface RecentPaletteTargetDocument {
@@ -33,16 +38,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isTarget(value: unknown): value is RecentPaletteTarget {
-  return (
-    isRecord(value) &&
-    typeof value['id'] === 'string' &&
-    value['id'].length > 0 &&
-    typeof value['label'] === 'string' &&
-    value['label'].length > 0
-  );
+  return isRecord(value) && typeof value['id'] === 'string' && value['id'].length > 0;
 }
 
-/** Tolerant read: a malformed document reads as empty, unknown entries are dropped, and the cap holds. */
+/**
+ * Tolerant read: a malformed document reads as empty, unknown entries are
+ * dropped, and the cap holds. Only ids are kept; an unreleased label field
+ * from an earlier build is ignored rather than read as display copy.
+ */
 export function parsePaletteRecentTargets(value: unknown): RecentPaletteTarget[] {
   if (!isRecord(value) || value['version'] !== 1 || !Array.isArray(value['targets'])) return [];
   const seen = new Set<string>();
@@ -50,7 +53,7 @@ export function parsePaletteRecentTargets(value: unknown): RecentPaletteTarget[]
   for (const candidate of value['targets']) {
     if (!isTarget(candidate) || seen.has(candidate.id)) continue;
     seen.add(candidate.id);
-    targets.push({ id: candidate.id, label: candidate.label });
+    targets.push({ id: candidate.id });
     if (targets.length >= PALETTE_RECENT_TARGET_LIMIT) break;
   }
   return targets;
@@ -64,7 +67,7 @@ export function addRecentPaletteTarget(
 ): RecentPaletteTarget[] {
   if (limit <= 0) return [];
   const withoutDuplicate = current.filter((candidate) => candidate.id !== target.id);
-  return [{ id: target.id, label: target.label }, ...withoutDuplicate].slice(0, limit);
+  return [{ id: target.id }, ...withoutDuplicate].slice(0, limit);
 }
 
 export function titleTargetMangaId(id: string): MangaId | undefined {
@@ -76,7 +79,7 @@ export function titleTargetMangaId(id: string): MangaId | undefined {
   return undefined;
 }
 
-/** Library title ids named by stored title targets, for the stale-title membership check. */
+/** Library title ids named by stored title targets, for the live library target lookup. */
 export function titleTargetMangaIds(targets: readonly RecentPaletteTarget[]): MangaId[] {
   const ids = new Set<MangaId>();
   for (const target of targets) {
@@ -87,36 +90,21 @@ export function titleTargetMangaIds(targets: readonly RecentPaletteTarget[]): Ma
 }
 
 /**
- * Resolves stored recent targets against what still exists:
- * - a title target is kept only while its library entry exists (removed titles skip);
- * - any other target is kept only while its command is currently offered (for example a
- *   static navigation/action command still exists, a removed provider does not);
- * - the stored label is shown so the history reads as the user invoked it.
+ * Resolves stored recent target ids against the live command list, using each
+ * command's current label (already localized for the active locale). A target
+ * whose command or underlying library item is gone is skipped; no label is
+ * read from the persisted history.
  */
 export function buildRecentTargetCommands(
   targets: readonly RecentPaletteTarget[],
   commands: readonly Command[],
-  existingTitleIds: ReadonlySet<MangaId> | undefined,
-  openManga: (mangaId: MangaId) => void,
 ): Command[] {
   const byId = new Map(commands.map((command) => [command.id, command]));
   const resolved: Command[] = [];
   for (const target of targets) {
-    const mangaId = titleTargetMangaId(target.id);
-    if (mangaId !== undefined) {
-      if (existingTitleIds?.has(mangaId) !== true) continue;
-      resolved.push({
-        id: target.id,
-        label: target.label,
-        section: 'Recent',
-        keywords: ['recent', 'open', 'title', 'library'],
-        handler: () => openManga(mangaId),
-      });
-      continue;
-    }
     const command = byId.get(target.id);
     if (command === undefined) continue;
-    resolved.push({ ...command, label: target.label, section: 'Recent' });
+    resolved.push({ ...command, section: 'Recent' });
   }
   return resolved;
 }

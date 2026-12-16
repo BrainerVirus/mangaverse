@@ -1,5 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import {
+  fetchLibraryItemsByIds,
   fetchLibraryMangaIds,
   fetchLibraryOverview,
   fetchLibraryTitleMatches,
@@ -8,7 +9,7 @@ import {
   readLibraryUpdateReport,
   RECENT_LIBRARY_LIMIT,
 } from '@/features/library';
-import type { LibraryFilter } from '@app/shared';
+import type { LibraryFilter, MangaId } from '@app/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from './query-timing.js';
 
@@ -29,6 +30,18 @@ export function libraryTitleSearchQueryOptions(db: AppDrizzleDb, query: string, 
     queryFn: () => fetchLibraryTitleMatches(db, trimmed, limit),
     enabled: trimmed.length > 0,
     staleTime: 0,
+    gcTime: QUERY_GC_TIMES.library,
+  });
+}
+
+/** Library titles for stored recent target ids; missing titles are omitted, not errors. */
+export function libraryTitleTargetsQueryOptions(db: AppDrizzleDb, mangaIds: readonly MangaId[]) {
+  const unique = [...new Set(mangaIds)];
+  return queryOptions({
+    queryKey: libraryQueryKeys.titleTargets(unique),
+    queryFn: () => fetchLibraryItemsByIds(db, unique),
+    enabled: unique.length > 0,
+    staleTime: QUERY_STALE_TIMES.library,
     gcTime: QUERY_GC_TIMES.library,
   });
 }

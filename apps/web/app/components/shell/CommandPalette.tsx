@@ -37,10 +37,9 @@ import { useLocalDb, useLocalDbStatus } from '@/providers/local-db-provider.js';
 import { appSettingsQueryOptions } from '@/queries/settings-query-options.js';
 import { feedback } from '@/lib/app-feedback.js';
 import { useLibraryUpdateCheck } from '@/lib/library-update-check.js';
-import { useLocalCommands } from './useLocalCommands.js';
+import { useLibraryTargetCommands, useLocalCommands } from './useLocalCommands.js';
 import { usePaletteRecentTargets } from './usePaletteRecentTargets.js';
-import { buildRecentTargetCommands } from './palette-recent-targets.js';
-import type { MangaId } from '@app/shared';
+import { buildRecentTargetCommands, titleTargetMangaIds } from './palette-recent-targets.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 const SECTION_LABELS: Readonly<Record<string, MessageDescriptor>> = {
@@ -331,7 +330,6 @@ function LocalizedCommandPalette() {
   const { t, i18n } = useLingui();
   const deviceLayout = useLayoutStore((s) => s.deviceLayout);
   const { runtime } = usePlatform();
-  const navigate = useNavigate();
   const isOpen = useCommandPaletteStore((s) => s.isOpen);
   const query = useCommandPaletteStore((s) => s.query);
   const close = useCommandPaletteStore((s) => s.close);
@@ -351,11 +349,13 @@ function LocalizedCommandPalette() {
     onCheckUpdates: updateCommand.onCheckUpdates,
   });
   const localCommands = useLocalCommands(isDesktop && isOpen, query);
-  const {
-    targets: recentTargets,
-    existingTitleIds,
-    record: recordRecentTarget,
-  } = usePaletteRecentTargets(isDesktop && isOpen);
+  const { targets: recentTargets, record: recordRecentTarget } = usePaletteRecentTargets(
+    isDesktop && isOpen,
+  );
+  const targetLibraryCommands = useLibraryTargetCommands(
+    isDesktop && isOpen,
+    titleTargetMangaIds(recentTargets),
+  );
 
   // Opening must paint the panel in the same commit as `isOpen` flips true; an
   // effect would paint one frame without it (and would cascade a render).
@@ -406,12 +406,11 @@ function LocalizedCommandPalette() {
 
   const recentCommands =
     query.trim().length === 0 && recentTargets.length > 0
-      ? buildRecentTargetCommands(
-          recentTargets,
-          [...registry.list(), ...localCommands],
-          existingTitleIds,
-          (mangaId: MangaId) => void navigate({ to: '/manga/$id', params: { id: mangaId } }),
-        )
+      ? buildRecentTargetCommands(recentTargets, [
+          ...registry.list(),
+          ...targetLibraryCommands,
+          ...localCommands,
+        ])
       : [];
   const results = [
     ...recentCommands,
@@ -426,7 +425,7 @@ function LocalizedCommandPalette() {
   const runCommand = (id: string) => {
     const command = results.find((candidate) => candidate.id === id);
     if (command === undefined || command.disabled === true) return;
-    recordRecentTarget({ id: command.id, label: command.label });
+    recordRecentTarget({ id: command.id });
     command.handler();
     close();
   };

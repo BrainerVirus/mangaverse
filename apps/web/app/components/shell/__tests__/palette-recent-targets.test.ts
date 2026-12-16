@@ -16,7 +16,7 @@ import {
   type RecentPaletteTarget,
 } from '../palette-recent-targets.js';
 
-const target = (id: string, label = `Label ${id}`): RecentPaletteTarget => ({ id, label });
+const target = (id: string): RecentPaletteTarget => ({ id });
 
 describe('recent palette targets document', () => {
   it('keeps most-recent-first order, dedupes by id and caps the history', () => {
@@ -27,28 +27,29 @@ describe('recent palette targets document', () => {
     expect(history.map((entry) => entry.id)).toEqual(['f', 'e', 'd', 'c', 'b']);
     expect(history).toHaveLength(PALETTE_RECENT_TARGET_LIMIT);
 
-    const promoted = addRecentPaletteTarget(history, target('c', 'Updated c'));
+    const promoted = addRecentPaletteTarget(history, target('c'));
     expect(promoted.map((entry) => entry.id)).toEqual(['c', 'f', 'e', 'd', 'b']);
-    expect(promoted[0]?.label).toBe('Updated c');
+    expect(promoted.every((entry) => Object.keys(entry).join() === 'id')).toBe(true);
   });
 
-  it('tolerates malformed documents, drops invalid entries and dedupes stored records', () => {
+  it('tolerates malformed documents, drops invalid entries and stores ids only', () => {
     expect(parsePaletteRecentTargets(undefined)).toEqual([]);
     expect(parsePaletteRecentTargets({ version: 2, targets: [target('a')] })).toEqual([]);
     expect(parsePaletteRecentTargets({ version: 1, targets: 'nope' })).toEqual([]);
-    expect(
-      parsePaletteRecentTargets({
-        version: 1,
-        targets: [
-          target('a'),
-          { id: '', label: 'bad' },
-          { id: 'b', label: 5 },
-          target('a', 'duplicate'),
-          target('c'),
-          ...Array.from({ length: 8 }, (_, index) => target(`extra-${index}`)),
-        ],
-      }).map((entry) => entry.id),
-    ).toEqual(['a', 'c', 'extra-0', 'extra-1', 'extra-2']);
+    const parsed = parsePaletteRecentTargets({
+      version: 1,
+      targets: [
+        target('a'),
+        { id: '' },
+        { id: 5, label: 'bad' },
+        { id: 'legacy', label: 'stored label' },
+        target('a'),
+        target('c'),
+        ...Array.from({ length: 8 }, (_, index) => target(`extra-${index}`)),
+      ],
+    });
+    expect(parsed.map((entry) => entry.id)).toEqual(['a', 'legacy', 'c', 'extra-0', 'extra-1']);
+    expect(parsed.every((entry) => !('label' in entry))).toBe(true);
   });
 
   it('classifies the storage key as device-only so history never syncs or enters backup', () => {
@@ -56,16 +57,16 @@ describe('recent palette targets document', () => {
     expect(appSettingSyncPolicy(PALETTE_RECENT_TARGETS_KEY)).toBe('device');
   });
 
-  it('persists targets in the app settings row and reads them back', async () => {
+  it('persists only target ids in the app settings row and reads them back', async () => {
     const { db } = await createSqlJsHarness();
     expect(await readPaletteRecentTargets(db)).toEqual([]);
 
-    await recordPaletteRecentTarget(db, target('nav-library', 'Go to Library'));
-    await recordPaletteRecentTarget(db, target('library-title:m1', 'Open Test Title'));
-    await recordPaletteRecentTarget(db, target('nav-library', 'Go to Library'));
-    expect((await readPaletteRecentTargets(db)).map((entry) => entry.id)).toEqual([
-      'nav-library',
-      'library-title:m1',
+    await recordPaletteRecentTarget(db, target('nav-library'));
+    await recordPaletteRecentTarget(db, target('library-title:m1'));
+    await recordPaletteRecentTarget(db, target('nav-library'));
+    expect(await readPaletteRecentTargets(db)).toEqual([
+      { id: 'nav-library' },
+      { id: 'library-title:m1' },
     ]);
 
     for (let index = 0; index < 6; index += 1) {
@@ -81,71 +82,62 @@ describe('recent palette targets document', () => {
       'extra-1',
     ]);
 
-    // The row is a versioned document rather than a bare array.
     const { getAppSetting } = await import('@/data/settings-repository');
-    expect(await getAppSetting(db, PALETTE_RECENT_TARGETS_KEY)).toMatchObject({ version: 1 });
+    expect(await getAppSetting(db, PALETTE_RECENT_TARGETS_KEY)).toEqual({
+      version: 1,
+      targets: [
+        { id: 'extra-5' },
+        { id: 'extra-4' },
+        { id: 'extra-3' },
+        { id: 'extra-2' },
+        { id: 'extra-1' },
+      ],
+    });
   });
 });
 
 describe('buildRecentTargetCommands', () => {
-  const staticCommand: Command = {
-    id: 'nav-library',
-    label: 'Go to Library',
+  const command = (id: string, label: string): Command => ({
+    id,
+    label,
     section: 'Navigation',
     handler: vi.fn<() => void>(),
-  };
-
-  it('resolves stored targets to live commands with their stored labels, in order', () => {
-    const commands = buildRecentTargetCommands(
-      [target('nav-library', 'Library (recent)'), target('gone', 'Removed')],
-      [staticCommand],
-      undefined,
-      vi.fn<(id: string) => void>(),
-    );
-    expect(commands.map((command) => [command.id, command.label, command.section])).toEqual([
-      ['nav-library', 'Library (recent)', 'Recent'],
-    ]);
-    commands[0]?.handler();
-    expect(staticCommand.handler).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps title targets while the title exists and skips removed titles or unknown commands', () => {
+  it('resolves stored target ids to live commands and their current labels, in order', () => {
+    const live = command('nav-library', 'Ir a Biblioteca');
+    const commands = buildRecentTargetCommands([target('nav-library'), target('gone')], [live]);
+    expect(commands.map((entry) => [entry.id, entry.label, entry.section])).toEqual([
+      ['nav-library', 'Ir a Biblioteca', 'Recent'],
+    ]);
+    commands[0]?.handler();
+    expect(live.handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips title targets whose live library command is gone and uses the resolved command label', () => {
     const openManga = vi.fn<(id: string) => void>();
+    const correctTitle = command('library-title:m1', 'Abrir Still Here');
+    correctTitle.handler = () => openManga(toMangaId('m1'));
+    const liveCommands = [correctTitle, command('recent-manga:m3', 'Abrir Still Here Too')];
     const stored = [
-      target('library-title:m1', 'Open Still Here'),
-      target('library-title:m2', 'Open Removed'),
-      target('recent-manga:m3', 'Open Still Here Too'),
+      target('library-title:m1'),
+      target('library-title:m2'),
+      target('recent-manga:m3'),
     ];
     expect(titleTargetMangaId('library-title:m1')).toBe(toMangaId('m1'));
-    expect(titleTargetMangaIds(stored).sort()).toEqual([
+    expect(titleTargetMangaId('recent-resume:m4')).toBe(toMangaId('m4'));
+    expect(titleTargetMangaIds(stored)).toEqual([
       toMangaId('m1'),
       toMangaId('m2'),
       toMangaId('m3'),
     ]);
 
-    const commands = buildRecentTargetCommands(
-      stored,
-      [],
-      new Set([toMangaId('m1'), toMangaId('m3')]),
-      openManga,
-    );
-    expect(commands.map((command) => command.label)).toEqual([
-      'Open Still Here',
-      'Open Still Here Too',
+    const commands = buildRecentTargetCommands(stored, liveCommands);
+    expect(commands.map((entry) => [entry.id, entry.label])).toEqual([
+      ['library-title:m1', 'Abrir Still Here'],
+      ['recent-manga:m3', 'Abrir Still Here Too'],
     ]);
     commands[0]?.handler();
     expect(openManga).toHaveBeenCalledWith(toMangaId('m1'));
-    commands[1]?.handler();
-    expect(openManga).toHaveBeenCalledWith(toMangaId('m3'));
-  });
-
-  it('waits for title membership instead of flashing a possibly removed title', () => {
-    const commands = buildRecentTargetCommands(
-      [target('library-title:m1')],
-      [],
-      undefined,
-      vi.fn<(id: string) => void>(),
-    );
-    expect(commands).toEqual([]);
   });
 });

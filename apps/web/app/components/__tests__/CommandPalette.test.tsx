@@ -15,6 +15,7 @@ import { PlatformProvider } from '@/providers/platform-provider.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
+import { activateLocale } from '@/i18n/runtime';
 import type { Command as PaletteCommand } from '../shell/CommandRegistry.js';
 import { CommandPalette } from '../shell/CommandPalette.js';
 
@@ -25,18 +26,20 @@ import { CommandPalette } from '../shell/CommandPalette.js';
 const local = vi.hoisted(() => ({
   commands: [] as PaletteCommand[],
   build: null as ((query: string) => PaletteCommand[]) | null,
+  targetCommands: null as ((mangaIds: readonly string[]) => PaletteCommand[]) | null,
 }));
 vi.mock('../shell/useLocalCommands.js', () => ({
   useLocalCommands: (enabled: boolean, query: string) => {
     if (!enabled) return [];
     return local.build === null ? local.commands : local.build(query);
   },
+  useLibraryTargetCommands: (enabled: boolean, mangaIds: readonly string[]) =>
+    enabled && local.targetCommands !== null ? local.targetCommands(mangaIds) : [],
 }));
 
 const recentMock = vi.hoisted(() => ({
-  targets: [] as { id: string; label: string }[],
-  existingTitleIds: undefined as ReadonlySet<string> | undefined,
-  record: vi.fn<(target: { id: string; label: string }) => void>(),
+  targets: [] as { id: string }[],
+  record: vi.fn<(target: { id: string }) => void>(),
 }));
 vi.mock('../shell/usePaletteRecentTargets.js', () => ({
   usePaletteRecentTargets: () => recentMock,
@@ -139,8 +142,8 @@ describe('CommandPalette', () => {
     useShortcutsHelpStore.setState({ isOpen: false, pending: false });
     local.commands = [];
     local.build = null;
+    local.targetCommands = null;
     recentMock.targets = [];
-    recentMock.existingTitleIds = undefined;
     recentMock.record.mockReset();
     updatesMock.running = false;
     updatesMock.check.mockReset().mockResolvedValue(undefined);
@@ -150,8 +153,9 @@ describe('CommandPalette', () => {
     feedbackMock.onSuccess.mockReset();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     setInAppReducedMotionPreference(false);
+    await activateLocale('en');
   });
 
   it('Given the palette is closed, When the shell renders on the server, Then no palette markup is sent', () => {
@@ -219,10 +223,7 @@ describe('CommandPalette', () => {
     expect(handler).toHaveBeenCalledTimes(1);
     expect(router.state.location.pathname).toBe('/library');
     expect(useCommandPaletteStore.getState()).toMatchObject({ isOpen: false, query: '' });
-    expect(recentMock.record).toHaveBeenCalledWith({
-      id: 'recent-continue',
-      label: 'Continue reading Read Me',
-    });
+    expect(recentMock.record).toHaveBeenCalledWith({ id: 'recent-continue' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
@@ -305,13 +306,23 @@ describe('CommandPalette', () => {
     );
   });
 
-  it('Given recent targets, Then they show under Recent before Navigation, keep stored labels, open titles and record activation', async () => {
-    recentMock.targets = [
-      { id: 'nav-settings', label: 'Recent Settings' },
-      { id: 'library-title:m1', label: 'Open Library Title' },
-    ];
-    recentMock.existingTitleIds = new Set([toMangaId('m1')]);
-    const router = await renderShell();
+  it('Given recent target ids, Then they show under Recent before Navigation with live labels, open titles and record only ids', async () => {
+    let router: Awaited<ReturnType<typeof renderShell>> | undefined;
+    recentMock.targets = [{ id: 'nav-settings' }, { id: 'library-title:m1' }];
+    local.targetCommands = (mangaIds) =>
+      mangaIds.includes('m1')
+        ? [
+            {
+              id: 'library-title:m1',
+              label: 'Open Library Title',
+              section: 'Titles',
+              handler: () => {
+                void router?.navigate({ to: '/manga/$id', params: { id: toMangaId('m1') } });
+              },
+            },
+          ]
+        : [];
+    router = await renderShell();
     const { palette } = await openFromButton();
 
     const groups = within(palette).getAllByRole('group');
@@ -323,31 +334,58 @@ describe('CommandPalette', () => {
       'Extensions',
       'App',
     ]);
-    expect(within(palette).getByRole('option', { name: 'Recent Settings' })).toBeVisible();
-    expect(within(palette).getByRole('option', { name: 'Open Library Title' })).toBeVisible();
+    const recent = groups[0]!;
+    expect(within(recent).getByRole('option', { name: 'Settings' })).toBeVisible();
+    const titleOption = within(recent).getByRole('option', { name: 'Open Library Title' });
+    expect(titleOption).toBeVisible();
 
     await act(async () => {
-      fireEvent.click(within(palette).getByRole('option', { name: 'Open Library Title' }));
+      fireEvent.click(titleOption);
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/manga/m1'));
-    expect(recentMock.record).toHaveBeenCalledWith({
-      id: 'library-title:m1',
-      label: 'Open Library Title',
-    });
+    await waitFor(() => expect(router?.state.location.pathname).toBe('/manga/m1'));
+    expect(recentMock.record).toHaveBeenCalledWith({ id: 'library-title:m1' });
   });
 
-  it('Given a stale title recent target, Then it is skipped and no Recent section renders', async () => {
-    recentMock.targets = [{ id: 'library-title:removed', label: 'Open Removed Title' }];
-    recentMock.existingTitleIds = new Set();
+  it('Given a stale recent target, Then it is skipped and no Recent section renders', async () => {
+    recentMock.targets = [{ id: 'library-title:removed' }, { id: 'gone' }];
     await renderShell();
     const { palette } = await openFromButton();
 
-    expect(within(palette).queryByRole('option', { name: 'Open Removed Title' })).toBeNull();
+    expect(within(palette).queryByRole('option', { name: /Open Removed Title/ })).toBeNull();
     expect(
       within(palette)
         .getAllByRole('group')
         .map((group) => group.firstElementChild?.textContent),
     ).not.toContain('Recent');
+  });
+
+  it('Given a recent target recorded in English, When the locale switches to Spanish, Then its Recent label uses Spanish catalog copy', async () => {
+    await activateLocale('en');
+    await renderShell();
+    const first = await openFromButton();
+    await act(async () => {
+      fireEvent.click(within(first.palette).getByRole('option', { name: 'Go to Library' }));
+    });
+    await waitFor(() => expect(recentMock.record).toHaveBeenCalledWith({ id: 'nav-library' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Only the id is persisted; the next render resolves the live Spanish label.
+    recentMock.targets = [{ id: 'nav-library' }];
+    await act(async () => {
+      await activateLocale('es');
+    });
+    const opener = screen.getByRole('button', { name: 'Open palette' });
+    await act(async () => {
+      fireEvent.click(opener);
+    });
+    const palette = await screen.findByRole('dialog', { name: 'Paleta de comandos' });
+    const recent = within(palette).getAllByRole('group')[0]!;
+    expect(recent).toHaveTextContent('Recientes');
+    expect(within(recent).getByRole('option', { name: 'Ir a Biblioteca' })).toBeVisible();
+    expect(within(recent).queryByRole('option', { name: 'Go to Library' })).toBeNull();
+    await act(async () => {
+      useCommandPaletteStore.getState().close();
+    });
   });
 
   it('Given a typed query, Then matching local library titles render under Titles and open the detail route', async () => {
@@ -378,10 +416,7 @@ describe('CommandPalette', () => {
       fireEvent.click(within(palette).getByRole('option', { name: 'Open Dorohedoro' }));
     });
     await waitFor(() => expect(router?.state.location.pathname).toBe('/manga/m1'));
-    expect(recentMock.record).toHaveBeenCalledWith({
-      id: 'library-title:m1',
-      label: 'Open Dorohedoro',
-    });
+    expect(recentMock.record).toHaveBeenCalledWith({ id: 'library-title:m1' });
   });
 
   it('Given Check for updates runs, Then it invokes the explicit check flow and toasts completion; while running it is disabled and pending', async () => {
@@ -417,6 +452,7 @@ describe('CommandPalette', () => {
     await type(search, 'storage');
     await press(search, 'Enter');
     await waitFor(() => expect(router.state.location.pathname).toBe('/storage'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const before = document.documentElement.classList.value;
     const reopened = await openFromButton();

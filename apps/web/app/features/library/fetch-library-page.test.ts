@@ -10,7 +10,7 @@ import {
 import { toMangaId, toProviderId } from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE } from './view-state.js';
 import {
-  fetchExistingLibraryMangaIds,
+  fetchLibraryItemsByIds,
   fetchLibraryPage,
   fetchLibraryTitleMatches,
 } from './fetch-library-page.js';
@@ -137,7 +137,7 @@ describe('palette title search helpers', () => {
     ]);
   });
 
-  it('reports which stored title ids still belong to the library', async () => {
+  it('loads library items for stored title ids and omits removed titles', async () => {
     const { db } = await createSqlJsHarness();
     const created = await createMangaIdentityWithInitialMapping(db, {
       canonicalTitle: 'In Library',
@@ -151,10 +151,11 @@ describe('palette title search helpers', () => {
     await addLibraryEntry(db, { mangaId: created.value.mangaId, status: 'reading' });
 
     const missing = toMangaId('removed-title');
-    expect(await fetchExistingLibraryMangaIds(db, [created.value.mangaId, missing])).toEqual([
-      created.value.mangaId,
-    ]);
-    expect(await fetchExistingLibraryMangaIds(db, [])).toEqual([]);
+    const items = await fetchLibraryItemsByIds(db, [created.value.mangaId, missing]);
+    expect(items).toHaveLength(1);
+    expect(items[0]?.manga.canonicalTitle).toBe('In Library');
+    expect(items[0]?.manga.id).toBe(created.value.mangaId);
+    expect(await fetchLibraryItemsByIds(db, [])).toEqual([]);
   });
 });
 
