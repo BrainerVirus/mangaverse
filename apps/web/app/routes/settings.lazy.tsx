@@ -7,17 +7,28 @@ import {
 } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { activeLocale, subscribeLocale } from '@/i18n/runtime';
 import { useTheme } from '@/providers/theme-provider';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { readerSettingsQueryOptions } from '../queries/settings-query-options.js';
-import { SETTINGS_NAV_SECTIONS, SettingsIndexPage, formatReaderSetting } from '@/features/settings';
+import { SettingsIndexPage, formatReaderSetting, localizeSettingsNav } from '@/features/settings';
 
 export const Route = createLazyFileRoute('/settings')({
   component: SettingsRoute,
 });
 
 function SettingsRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedSettingsRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSettingsRoute() {
+  const { t, i18n } = useLingui();
   const navigate = useNavigate();
   // The matches on screen, not the URL: the URL moves when a navigation starts, and reading it
   // here swapped the hub for an empty outlet (a blank frame) until the next page committed.
@@ -44,17 +55,20 @@ function SettingsRoute() {
     enabled: dbStatus === 'ready' && db !== null,
   });
   const readerMode = readerQuery.data?.settings.readingMode;
-  const sections = SETTINGS_NAV_SECTIONS.map((section) => ({
+  const sections = localizeSettingsNav((descriptor) => i18n._(descriptor)).map((section) => ({
     ...section,
     items: section.items.map((item) => {
       if (item.to === '/theme') {
+        const theme = themeSettings.themeId;
         return {
           ...item,
-          value: `${themeSettings.themeId}, ${themeSettings.dark ? 'dark' : 'light'}`,
+          value: themeSettings.dark
+            ? t({ id: 'settings.nav.themeDark', message: `${theme}, dark` })
+            : t({ id: 'settings.nav.themeLight', message: `${theme}, light` }),
         };
       }
       if (item.to === '/settings/app') {
-        return { ...item, value: `Locale · ${locale}` };
+        return { ...item, value: t({ id: 'settings.nav.locale', message: `Locale · ${locale}` }) };
       }
       if (item.to === '/settings/reader' && readerMode !== undefined) {
         return { ...item, value: formatReaderSetting('readingMode', readerMode) };
@@ -74,7 +88,7 @@ function SettingsRoute() {
               to="/settings"
               className="w-fit text-sm text-foreground underline underline-offset-4 @settings-split/settings:hidden"
             >
-              All settings
+              {t({ id: 'settings.all', message: `All settings` })}
             </Link>
             <Outlet />
           </div>

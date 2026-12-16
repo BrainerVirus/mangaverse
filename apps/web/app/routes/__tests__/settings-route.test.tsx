@@ -38,7 +38,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
-vi.mock('@/i18n/runtime', () => ({
+vi.mock('@/i18n/runtime', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   activeLocale: () => mocks.locale,
   subscribeLocale: (cb: () => void) => {
     mocks.subscribe = cb;

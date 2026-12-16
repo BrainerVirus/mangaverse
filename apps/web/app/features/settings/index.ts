@@ -24,7 +24,7 @@ export {
 } from './desktop-dns.js';
 export { READER_SETTINGS_MUTATION_SCOPE, writeReaderSettings } from './change-reader-settings.js';
 export { settingsQueryKeys } from './query-keys.js';
-export { SETTINGS_NAV_SECTIONS } from './nav-sections.js';
+export { SETTINGS_NAV_SECTIONS, localizeSettingsNav } from './nav-sections.js';
 export type {
   AppSettings,
   AppSettingsPageData,

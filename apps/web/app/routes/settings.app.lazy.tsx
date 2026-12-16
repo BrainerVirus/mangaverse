@@ -1,5 +1,7 @@
 import { useRef } from 'react';
 import { createLazyFileRoute } from '@tanstack/react-router';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCoverCacheUsage } from '@app/cache';
 import type { PlatformDnsState } from '@app/platform';
@@ -39,6 +41,15 @@ type AppSettingsEdit = {
 };
 
 function SettingsAppRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedSettingsAppRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSettingsAppRoute() {
+  const { t } = useLingui();
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
@@ -62,7 +73,7 @@ function SettingsAppRoute() {
   });
 
   const saveMutation = useMutation({
-    meta: saveFeedback('Could not save settings.'),
+    meta: saveFeedback(t({ id: 'settings.saveFailed', message: `Could not save settings.` })),
     scope: APP_SETTINGS_MUTATION_SCOPE,
     mutationFn: async ({ settings, field }: AppSettingsEdit) => {
       const write = async () => {

@@ -2,16 +2,16 @@ import { useMemo } from 'react';
 import { createLazyFileRoute, Link, Outlet, useChildMatches } from '@tanstack/react-router';
 import { PageContainer, PageHeader, NavList, NavRow } from '@app/design-system';
 import { createAppInviteAdminTransport, useInviteList } from '@/features/invites';
-import { SETTINGS_NAV_SECTIONS } from '@/features/settings';
+import { SETTINGS_NAV_SECTIONS, localizeSettingsNav } from '@/features/settings';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createLazyFileRoute('/advanced')({
   component: AdvancedRoute,
 });
 
-const ADVANCED_TOOLS = SETTINGS_NAV_SECTIONS.filter((section) => section.title === 'Advanced')
-  .flatMap((section) => section.items)
-  .filter((item) => item.to !== '/advanced');
+const ADVANCED_SECTIONS = SETTINGS_NAV_SECTIONS.filter((section) => section.key === 'advanced');
 
 function AdvancedRoute() {
   // The matches on screen, not the URL: the URL moves when a navigation starts, and reading it
@@ -22,7 +22,11 @@ function AdvancedRoute() {
     return <Outlet />;
   }
 
-  return <AdvancedIndex />;
+  return (
+    <LocaleScope>
+      <AdvancedIndex />
+    </LocaleScope>
+  );
 }
 
 /**
@@ -44,7 +48,12 @@ function AdvancedIndex() {
     [db, dbStatus],
   );
   const invites = useInviteList(transport);
-  const tools = invites.data?.ok === true ? [...ADVANCED_TOOLS, INVITES_TOOL] : ADVANCED_TOOLS;
+  const { i18n } = useLingui();
+  // Batch 1 of S18 localizes the settings nav entries only; this page's own copy is batch 5.
+  const advancedTools = localizeSettingsNav((descriptor) => i18n._(descriptor), ADVANCED_SECTIONS)
+    .flatMap((section) => section.items)
+    .filter((item) => item.to !== '/advanced');
+  const tools = invites.data?.ok === true ? [...advancedTools, INVITES_TOOL] : advancedTools;
 
   return (
     <PageContainer variant="read">
