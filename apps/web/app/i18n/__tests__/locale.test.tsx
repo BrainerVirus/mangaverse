@@ -81,13 +81,37 @@ it('negotiates regional preferences and preserves the explicit fallback boundary
   expect(resolveLocale('pt-PT', [])).toBe('en');
   expect(resolveLocale('pt-PT', ['fr'])).toBe('en');
 
-  // zh-Hant/zh-TW/zh-HK never resolve to zh-Hans. zh-Hans is added in the next locale
-  // batch; until it is in SUPPORTED_LOCALES both script families fall back to English,
-  // and once present only zh-Hans/zh-CN/zh-SG map to it while Hant tags still do not.
+  // zh-Hans/zh-CN/zh-SG map to the Simplified catalog; zh-Hant/zh-TW/zh-HK/zh-MO never
+  // resolve to it. A bare `zh` is ambiguous between the script families, so it is skipped
+  // for the next browser preference or falls back to English.
+  expect(resolveLocale('system', ['zh-Hans', 'en'])).toBe('zh-Hans');
+  expect(resolveLocale('zh-Hans', ['es'])).toBe('zh-Hans');
+  expect(resolveLocale('zh-hans', [])).toBe('zh-Hans');
+  expect(resolveLocale('ZH-CN', ['es'])).toBe('zh-Hans');
+  expect(resolveLocale('system', ['zh-CN', 'en'])).toBe('zh-Hans');
+  expect(resolveLocale('system', ['zh-SG'])).toBe('zh-Hans');
   expect(resolveLocale('system', ['zh-Hant'])).toBe('en');
   expect(resolveLocale('system', ['zh-TW', 'de'])).toBe('de');
   expect(resolveLocale('system', ['zh-HK'])).toBe('en');
-  expect(resolveLocale('zh-Hans', ['es'])).toBe('en');
+  expect(resolveLocale('system', ['zh-MO'])).toBe('en');
+  expect(resolveLocale('system', ['zh'])).toBe('en');
+  expect(resolveLocale('system', ['zh', 'ja'])).toBe('ja');
+  expect(resolveLocale('zh-TW', [])).toBe('en');
+  expect(resolveLocale('zh-Hant', ['ja'])).toBe('en');
+
+  // Indonesian, Japanese and Korean resolve from their bare tags and unambiguous regions,
+  // including case-insensitive input.
+  expect(resolveLocale('system', ['id-ID'])).toBe('id');
+  expect(resolveLocale('system', ['id'])).toBe('id');
+  expect(resolveLocale('ID-id', [])).toBe('id');
+  expect(resolveLocale('system', ['ja-JP', 'en'])).toBe('ja');
+  expect(resolveLocale('system', ['ja'])).toBe('ja');
+  expect(resolveLocale('JA-jp', [])).toBe('ja');
+  expect(resolveLocale('system', ['ko-KR'])).toBe('ko');
+  expect(resolveLocale('system', ['ko'])).toBe('ko');
+  expect(resolveLocale('KO-kr', [])).toBe('ko');
+  expect(resolveLocale('system', ['id-ID', 'en'])).toBe('id');
+  expect(resolveLocale('system', ['zz-ZZ', 'ko-KR'])).toBe('ko');
 
   expect(cookieLocale('es')).toBe('es');
   expect(cookieLocale('pt-BR')).toBe('pt-BR');
@@ -95,11 +119,19 @@ it('negotiates regional preferences and preserves the explicit fallback boundary
   expect(cookieLocale('fr')).toBe('fr');
   expect(cookieLocale('de')).toBe('de');
   expect(cookieLocale('it')).toBe('it');
+  expect(cookieLocale('id')).toBe('id');
+  expect(cookieLocale('ja')).toBe('ja');
+  expect(cookieLocale('zh-Hans')).toBe('zh-Hans');
+  expect(cookieLocale('zh-hans')).toBe('zh-Hans');
+  expect(cookieLocale('ko')).toBe('ko');
   expect(cookieLocale('ar')).toBe('en');
+  expect(cookieLocale('zh-TW')).toBe('en');
   expect(cookieLocale('en-XA')).toBe('en');
   expect(cookieLocale(undefined)).toBe('en');
   expect(direction('ar-EG')).toBe('rtl');
   expect(direction('pt-BR')).toBe('ltr');
+  expect(direction('ja')).toBe('ltr');
+  expect(direction('zh-Hans')).toBe('ltr');
 });
 
 it('loads each added locale catalog and writes the resolved tag to document.lang and cookie', async () => {
@@ -108,6 +140,10 @@ it('loads each added locale catalog and writes the resolved tag to document.lang
     ['fr', 'Langue par défaut du système'],
     ['de', 'Systemstandard'],
     ['it', 'Predefinito del sistema'],
+    ['id', 'Bawaan sistem'],
+    ['ja', 'システムの既定'],
+    ['zh-Hans', '系统默认'],
+    ['ko', '시스템 기본값'],
   ] as const;
   // Built at runtime so the catalog extractor does not add a test source reference.
   const systemLabelId = ['locale', 'system'].join('.');
@@ -144,7 +180,97 @@ it('lists every supported locale in the picker with labels localized to the acti
     'Français',
     'Allemand',
     'Italien',
+    'Indonésien',
+    'Japonais',
+    'Chinois simplifié',
+    'Coréen',
   ]);
+});
+
+it('lists the batch-2 locales in the picker with labels localized to each new catalog', async () => {
+  const expected = [
+    [
+      'id',
+      [
+        'Bawaan sistem',
+        'Bahasa Inggris',
+        'Bahasa Spanyol',
+        'Bahasa Portugis (Brasil)',
+        'Bahasa Prancis',
+        'Bahasa Jerman',
+        'Bahasa Italia',
+        'Bahasa Indonesia',
+        'Bahasa Jepang',
+        'Bahasa Mandarin (Sederhana)',
+        'Bahasa Korea',
+      ],
+    ],
+    [
+      'ja',
+      [
+        'システムの既定',
+        '英語',
+        'スペイン語',
+        'ポルトガル語（ブラジル）',
+        'フランス語',
+        'ドイツ語',
+        'イタリア語',
+        'インドネシア語',
+        '日本語',
+        '中国語（簡体字）',
+        '韓国語',
+      ],
+    ],
+    [
+      'zh-Hans',
+      [
+        '系统默认',
+        '英语',
+        '西班牙语',
+        '葡萄牙语（巴西）',
+        '法语',
+        '德语',
+        '意大利语',
+        '印度尼西亚语',
+        '日语',
+        '简体中文',
+        '韩语',
+      ],
+    ],
+    [
+      'ko',
+      [
+        '시스템 기본값',
+        '영어',
+        '스페인어',
+        '포르투갈어(브라질)',
+        '프랑스어',
+        '독일어',
+        '이탈리아어',
+        '인도네시아어',
+        '일본어',
+        '중국어(간체)',
+        '한국어',
+      ],
+    ],
+  ] as const;
+  const noop = vi.fn<() => void>();
+  const user = userEvent.setup();
+  for (const [locale, optionNames] of expected) {
+    await activateLocale(locale);
+    render(
+      <AppSettingsPage
+        settings={{ ...getDefaultAppSettings(), locale }}
+        isLoading={false}
+        isError={false}
+        onChange={noop}
+      />,
+    );
+    await user.click(document.getElementById('locale')!);
+    const rendered = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(rendered).toEqual([...optionNames]);
+    cleanup();
+  }
 });
 
 it('follows browser changes only while system is selected', async () => {
@@ -267,7 +393,7 @@ it('switches pilot messages in place while retaining a pending code and its erro
   const noop = vi.fn<() => void>();
   const user = userEvent.setup();
   const client = new QueryClient();
-  const settings = { ...getDefaultAppSettings(), locale: 'ja' };
+  const settings = { ...getDefaultAppSettings(), locale: 'ar' };
   render(
     <QueryClientProvider client={client}>
       <LocaleBridge initial="en" />
@@ -304,7 +430,7 @@ it('switches pilot messages in place while retaining a pending code and its erro
   fireEvent.change(field, { target: { value: '123' } });
   expect(screen.getByText('2 changes waiting')).toBeVisible();
   const trigger = screen.getByRole('combobox', { name: 'Locale' });
-  expect(trigger).toHaveTextContent('ja (using English)');
+  expect(trigger).toHaveTextContent('ar (using English)');
   await user.click(trigger);
   await user.click(await screen.findByRole('option', { name: 'Spanish' }));
   expect(await screen.findByLabelText('Código de un solo uso')).toBe(field);
