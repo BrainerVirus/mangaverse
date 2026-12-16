@@ -298,11 +298,11 @@ test('Given active filters, When a view is saved, renamed, applied and deleted, 
   await addToLibrary(page);
 
   // With no filters active the save affordance is visible but disabled.
-  await expect(page.getByRole('button', { name: 'Save this view' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save view', exact: true })).toBeDisabled();
 
   await page.getByLabel('Search library').fill('Kuro');
   await expect(page).toHaveURL(/q=Kuro/);
-  const saveView = page.getByRole('button', { name: 'Save this view' });
+  const saveView = page.getByRole('button', { name: 'Save view', exact: true });
   await expect(saveView).toBeEnabled();
   await saveView.click();
 

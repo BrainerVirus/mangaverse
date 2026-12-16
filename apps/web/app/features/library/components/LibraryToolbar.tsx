@@ -334,13 +334,7 @@ function SaveViewButton({ filtersActive, onCreateSavedView, onOpen }: SaveViewBu
   const { t } = useLingui();
   if (onCreateSavedView === undefined) return null;
   return (
-    <Button
-      type="button"
-      variant="outline"
-      disabled={!filtersActive}
-      aria-label={t({ id: 'library.savedViews.saveTitle', message: 'Save this view' })}
-      onClick={onOpen}
-    >
+    <Button type="button" variant="outline" disabled={!filtersActive} onClick={onOpen}>
       <BookmarkPlus aria-hidden className="size-4" />
       {t({ id: 'library.savedViews.save', message: 'Save view' })}
     </Button>
