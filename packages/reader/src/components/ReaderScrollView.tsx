@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
+import type { CachedPageImageLabels } from '../ui/page-image-labels.js';
 import { PanelSketch, useStateReducer } from '@app/design-system';
 import { READER_NEXT_CHAPTER_THRESHOLD_DEFAULT_PERCENT } from '@app/shared';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
@@ -74,6 +75,8 @@ interface ReaderScrollViewProps {
    */
   readonly nextChapterThresholdPercent?: number;
   readonly onChapterEnd?: (() => void) | undefined;
+  /** Caller-supplied copy for the page images' failure states. */
+  readonly labels?: Partial<CachedPageImageLabels> | undefined;
 }
 
 /** Extra rows around the image window, so a scroll reveals rows before it lands. */
@@ -193,6 +196,7 @@ interface ScrollContentProps {
         durationMs: number;
       }) => void)
     | undefined;
+  readonly labels: Partial<CachedPageImageLabels> | undefined;
 }
 
 /** The virtualised rows and the tail spacer, inside the centred content column. */
@@ -219,6 +223,7 @@ function ScrollContent({
   onBack,
   onMeasured,
   onMetric,
+  labels,
 }: ScrollContentProps) {
   return (
     <div
@@ -252,6 +257,7 @@ function ScrollContent({
             displayMaxEdgePx={displayMaxEdgePx}
             onMeasured={onMeasured}
             onMetric={onMetric}
+            labels={labels}
           />
         );
       })}
@@ -296,6 +302,7 @@ const ScrollPageRow = memo(function ScrollPageRow({
   displayMaxEdgePx,
   onMeasured,
   onMetric,
+  labels,
 }: {
   readonly page: ReaderPage;
   readonly index: number;
@@ -328,6 +335,7 @@ const ScrollPageRow = memo(function ScrollPageRow({
         durationMs: number;
       }) => void)
     | undefined;
+  readonly labels: Partial<CachedPageImageLabels> | undefined;
 }) {
   const height = fit?.height ?? 0;
   const width = fit?.width ?? 0;
@@ -395,6 +403,7 @@ const ScrollPageRow = memo(function ScrollPageRow({
                     ? undefined
                     : (metric) => onMetric({ pageIndex: index, ...metric })
                 }
+                labels={labels}
               />
             ) : (
               <div className={`h-full w-full ${READER_PAGE_PLATE_CLASS}`} aria-hidden>
@@ -753,6 +762,7 @@ export function ReaderScrollView(props: ReaderScrollViewProps) {
     displayMaxEdgePx,
     onBack,
     onPageMetric,
+    labels,
   } = props;
 
   return (
@@ -789,6 +799,7 @@ export function ReaderScrollView(props: ReaderScrollViewProps) {
         onBack={onBack}
         onMeasured={reportMeasured}
         onMetric={onPageMetric}
+        labels={labels}
       />
     </div>
   );

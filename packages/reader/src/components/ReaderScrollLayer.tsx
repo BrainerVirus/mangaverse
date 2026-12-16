@@ -1,6 +1,7 @@
 import type { CoverCacheContextValue } from '@app/cache';
 import { READER_NEXT_CHAPTER_THRESHOLD_DEFAULT_PERCENT } from '@app/shared';
 import { ReaderScrollView, type ReaderScrollViewHandle } from './ReaderScrollView.js';
+import type { CachedPageImageLabels } from '../ui/page-image-labels.js';
 import { STRIP_TILE_AUTO_THRESHOLD_PX } from '../core/scroll-layout.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
@@ -23,6 +24,8 @@ export interface ReaderScrollLayerProps {
     durationMs: number;
   }) => void;
   readonly onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
+  /** Caller-supplied copy for the page images' failure states. */
+  readonly labels?: Partial<CachedPageImageLabels> | undefined;
 }
 
 /** The continuous vertical strip, configured from the reader engine settings. */
@@ -37,6 +40,7 @@ export function ReaderScrollLayer({
   onChapterEnd,
   onPageMetric,
   onPageMeasured,
+  labels,
 }: ReaderScrollLayerProps) {
   return (
     <ReaderScrollView
@@ -63,6 +67,7 @@ export function ReaderScrollLayer({
       onPageMetric={onPageMetric}
       onPageMeasured={onPageMeasured}
       onBack={onBack}
+      labels={labels}
       nextChapterThresholdPercent={
         data.engineSettings.nextChapterThresholdPercent ??
         READER_NEXT_CHAPTER_THRESHOLD_DEFAULT_PERCENT

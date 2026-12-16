@@ -1,6 +1,19 @@
 import * as React from 'react';
+import { withLabelDefaults } from './label-defaults.js';
 import { ChevronLeft } from 'lucide-react';
 import { cn, GlassSurface } from '@app/design-system';
+
+export interface ReaderBackPillLabels {
+  /** The round exit's accessible name. */
+  readonly closeReader: string;
+  /** The pill's accessible description. */
+  readonly closesReader: string;
+}
+
+export const DEFAULT_READER_BACK_PILL_LABELS: ReaderBackPillLabels = {
+  closeReader: 'Close reader',
+  closesReader: 'Closes the reader',
+};
 
 export interface ReaderBackPillProps extends Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -15,6 +28,8 @@ export interface ReaderBackPillProps extends Omit<
   compactLabel?: string | undefined;
   /** `round` is the chevron alone: the exit while the reader chrome is hidden. */
   variant?: 'pill' | 'round';
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ReaderBackPillLabels> | undefined;
 }
 
 /**
@@ -27,7 +42,8 @@ export interface ReaderBackPillProps extends Omit<
  * their colour.
  */
 const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
-  ({ label, compactLabel, variant = 'pill', ...props }, ref) => {
+  ({ label, compactLabel, variant = 'pill', labels, ...props }, ref) => {
+    const copy = withLabelDefaults(DEFAULT_READER_BACK_PILL_LABELS, labels);
     const round = variant === 'round' || label === undefined || label === '';
     const compact = compactLabel !== undefined && compactLabel !== '' && compactLabel !== label;
     const descriptionId = React.useId();
@@ -41,7 +57,7 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
           ref={ref}
           type="button"
           {...props}
-          aria-label={round ? 'Close reader' : undefined}
+          aria-label={round ? copy.closeReader : undefined}
           aria-describedby={round ? undefined : descriptionId}
           data-variant={round ? 'round' : 'pill'}
           className={cn(
@@ -64,7 +80,7 @@ const ReaderBackPill = React.forwardRef<HTMLButtonElement, ReaderBackPillProps>(
         </button>
         {round ? null : (
           <span id={descriptionId} className="sr-only">
-            Closes the reader
+            {copy.closesReader}
           </span>
         )}
       </GlassSurface>

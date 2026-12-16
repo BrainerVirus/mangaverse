@@ -14,6 +14,7 @@ import type {
   ReaderState,
 } from '../core/types.js';
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
+import type { CachedPageImageLabels } from '../ui/page-image-labels.js';
 import type { ReaderScrollViewHandle } from './ReaderScrollView.js';
 import { ReaderScrollLayer } from './ReaderScrollLayer.js';
 
@@ -49,6 +50,8 @@ export interface ReaderStageProps {
     durationMs: number;
   }) => void;
   readonly onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
+  /** Caller-supplied copy for the page images' failure states. */
+  readonly labels?: Partial<CachedPageImageLabels> | undefined;
 }
 
 /** The reading surface and its page layers. Chrome and sheets are siblings. */
@@ -77,6 +80,7 @@ export function ReaderStage({
   setPageTransitionLayer,
   onPageMetric,
   onPageMeasured,
+  labels,
 }: ReaderStageProps) {
   const isScrollMode = readerState.mode === 'scroll';
 
@@ -114,6 +118,7 @@ export function ReaderStage({
           onChapterEnd={onScrollChapterEnd}
           onPageMetric={onPageMetric}
           onPageMeasured={onPageMeasured}
+          labels={labels}
         />
       ) : (
         <ReaderPagedLayer
@@ -132,6 +137,7 @@ export function ReaderStage({
           onBack={onClose}
           onPageMetric={onPageMetric}
           onPageMeasured={onPageMeasured}
+          labels={labels}
         />
       )}
 

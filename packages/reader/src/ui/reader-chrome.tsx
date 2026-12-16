@@ -1,4 +1,5 @@
 import { forwardRef, useRef, useCallback, type ReactNode, type RefObject } from 'react';
+import { withLabelDefaults } from './label-defaults.js';
 import { useGSAP } from '@gsap/react';
 import {
   ChevronsLeft,
@@ -34,11 +35,69 @@ import {
   readerModePill,
   useReducedMotion,
 } from '@app/design-system/motion';
-import { ReaderProgressRail } from './reader-progress-rail.js';
-import { ReaderBackPill } from './reader-back-pill.js';
-import { compactReadingLabel, readingLabel } from './reading-label.js';
+import {
+  ReaderProgressRail,
+  DEFAULT_READER_PROGRESS_RAIL_LABELS,
+  type ReaderProgressRailLabels,
+} from './reader-progress-rail.js';
+import {
+  ReaderBackPill,
+  DEFAULT_READER_BACK_PILL_LABELS,
+  type ReaderBackPillLabels,
+} from './reader-back-pill.js';
+import {
+  compactReadingLabel,
+  readingLabel,
+  DEFAULT_CHAPTER_NUMBER_LABEL,
+  type ChapterNumberLabel,
+} from './reading-label.js';
 
 export type ReaderMode = 'single' | 'double' | 'scroll' | 'webtoon';
+
+export type ReaderChromeMode = Exclude<ReaderMode, 'webtoon'>;
+
+export interface ReaderChromeModeLabels {
+  readonly single: string;
+  readonly double: string;
+  readonly scroll: string;
+}
+
+export interface ReaderChromeLabels extends ReaderBackPillLabels, ReaderProgressRailLabels {
+  /** The toolbar's accessible name. */
+  readonly controls: string;
+  readonly previousChapter: string;
+  readonly settings: string;
+  readonly chapters: string;
+  readonly moreControls: string;
+  readonly keyboardShortcuts: string;
+  readonly maximize: string;
+  readonly nextChapter: string;
+  readonly previousPage: string;
+  readonly nextPage: string;
+  /** The mode switch's accessible group name. */
+  readonly pageLayout: string;
+  readonly modes: ReaderChromeModeLabels;
+  /** The compact reading label's chapter-number prefix. */
+  readonly chapterNumber: ChapterNumberLabel;
+}
+
+export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
+  ...DEFAULT_READER_BACK_PILL_LABELS,
+  ...DEFAULT_READER_PROGRESS_RAIL_LABELS,
+  controls: 'Reader controls',
+  previousChapter: 'Previous chapter',
+  settings: 'Settings',
+  chapters: 'Chapters',
+  moreControls: 'More reader controls',
+  keyboardShortcuts: 'Keyboard shortcuts',
+  maximize: 'Maximize',
+  nextChapter: 'Next chapter',
+  previousPage: 'Previous page',
+  nextPage: 'Next page',
+  pageLayout: 'Page layout',
+  modes: { single: 'Single', double: 'Double', scroll: 'Scroll' },
+  chapterNumber: DEFAULT_CHAPTER_NUMBER_LABEL,
+};
 
 export interface ReaderChromeProps {
   visible: boolean;
@@ -78,9 +137,11 @@ export interface ReaderChromeProps {
   chapterActionsButtonRef?: React.Ref<HTMLButtonElement>;
   onClose?: (() => void) | undefined;
   onChapterEnd?: (() => void) | undefined;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ReaderChromeLabels> | undefined;
 }
 
-export const readerModes: readonly { value: ReaderMode; label: string }[] = [
+export const readerModes: readonly { value: ReaderChromeMode; label: string }[] = [
   { value: 'single', label: 'Single' },
   { value: 'double', label: 'Double' },
   { value: 'scroll', label: 'Scroll' },
@@ -203,7 +264,9 @@ export function ReaderChrome({
   chapterActionsButtonRef,
   onClose,
   onChapterEnd,
+  labels,
 }: ReaderChromeProps) {
+  const copy = withLabelDefaults(DEFAULT_READER_CHROME_LABELS, labels);
   const ref = useRef<HTMLDivElement>(null);
   const modeBarRef = useRef<HTMLDivElement>(null);
   const modeHighlightRef = useRef<HTMLDivElement>(null);
@@ -225,7 +288,7 @@ export function ReaderChrome({
         visible ? 'pointer-events-auto' : 'pointer-events-none',
       )}
       role="toolbar"
-      aria-label="Reader controls"
+      aria-label={copy.controls}
       inert={!visible}
       aria-hidden={!visible}
     >
@@ -265,6 +328,7 @@ export function ReaderChrome({
             shortcuts={shortcuts}
             settingsButtonRef={settingsButtonRef}
             chapterActionsButtonRef={chapterActionsButtonRef}
+            labels={copy}
           />
           <ChromeRailRow
             currentPage={currentPage}
@@ -281,6 +345,7 @@ export function ReaderChrome({
             modeBarRef={modeBarRef}
             modeHighlightRef={modeHighlightRef}
             modeButtonRefs={modeButtonRefs}
+            labels={copy}
           />
         </div>
       </div>
@@ -307,6 +372,7 @@ interface ChromeTopRowProps {
   readonly shortcuts: readonly KeyboardShortcut[] | undefined;
   readonly settingsButtonRef: React.Ref<HTMLButtonElement> | undefined;
   readonly chapterActionsButtonRef: React.Ref<HTMLButtonElement> | undefined;
+  readonly labels: ReaderChromeLabels;
 }
 
 function ChromeTopRow({
@@ -328,6 +394,7 @@ function ChromeTopRow({
   shortcuts,
   settingsButtonRef,
   chapterActionsButtonRef,
+  labels: copy,
 }: ChromeTopRowProps) {
   return (
     <div
@@ -354,8 +421,9 @@ function ChromeTopRow({
           <div className={cn('contents', !visible && 'invisible')}>
             <ReaderBackPill
               label={readingLabel(seriesTitle, chapterTitle)}
-              compactLabel={compactReadingLabel(seriesTitle, chapterTitle)}
+              compactLabel={compactReadingLabel(seriesTitle, chapterTitle, copy.chapterNumber)}
               onClick={onClose}
+              labels={copy}
             />
           </div>
         ) : chapterTitle ? (
@@ -394,7 +462,7 @@ function ChromeTopRow({
         </div>
         {/* Phone row 2 (§7.6): previous chapter, settings, chapters, actions, next chapter. */}
         <StageIconButton
-          label="Previous chapter"
+          label={copy.previousChapter}
           action="prevChapter"
           shortcuts={shortcuts}
           className="md:hidden"
@@ -403,11 +471,11 @@ function ChromeTopRow({
         >
           <ChevronsLeft className="size-5" />
         </StageIconButton>
-        <StageIconButton label="Settings" onClick={onOpenSettings} ref={settingsButtonRef}>
+        <StageIconButton label={copy.settings} onClick={onOpenSettings} ref={settingsButtonRef}>
           <Settings className="size-5" />
         </StageIconButton>
         <StageIconButton
-          label="Chapters"
+          label={copy.chapters}
           className="md:hidden"
           disabled={!onClose}
           onClick={onClose}
@@ -416,7 +484,7 @@ function ChromeTopRow({
         </StageIconButton>
         {onOpenChapterActions ? (
           <StageIconButton
-            label="More reader controls"
+            label={copy.moreControls}
             hasPopup
             onClick={onOpenChapterActions}
             ref={chapterActionsButtonRef}
@@ -426,7 +494,7 @@ function ChromeTopRow({
         ) : null}
         {onOpenShortcuts ? (
           <StageIconButton
-            label="Keyboard shortcuts"
+            label={copy.keyboardShortcuts}
             hint="?"
             side="bottom"
             tooltipClassName="max-md:hidden"
@@ -438,7 +506,7 @@ function ChromeTopRow({
         ) : null}
         {onToggleFullscreen ? (
           <StageIconButton
-            label="Maximize"
+            label={copy.maximize}
             action="toggleFullscreen"
             shortcuts={shortcuts}
             side="bottom"
@@ -450,7 +518,7 @@ function ChromeTopRow({
           </StageIconButton>
         ) : null}
         <StageIconButton
-          label="Next chapter"
+          label={copy.nextChapter}
           action="nextChapter"
           shortcuts={shortcuts}
           className="md:hidden"
@@ -479,6 +547,7 @@ interface ChromeRailRowProps {
   readonly modeBarRef: RefObject<HTMLDivElement | null>;
   readonly modeHighlightRef: RefObject<HTMLDivElement | null>;
   readonly modeButtonRefs: RefObject<Record<string, HTMLButtonElement | null>>;
+  readonly labels: ReaderChromeLabels;
 }
 
 function ChromeRailRow({
@@ -496,6 +565,7 @@ function ChromeRailRow({
   modeBarRef,
   modeHighlightRef,
   modeButtonRefs,
+  labels: copy,
 }: ChromeRailRowProps) {
   const handlePrevious = useCallback(() => {
     if (currentPage > 1 && onPageChange) {
@@ -522,7 +592,7 @@ function ChromeRailRow({
         <GlassSurface level="stage" tone="reader" className="h-full w-full" />
       </div>
       <StageIconButton
-        label="Previous page"
+        label={copy.previousPage}
         action="prevPage"
         shortcuts={shortcuts}
         tooltipClassName="max-md:hidden"
@@ -542,7 +612,7 @@ function ChromeRailRow({
             data-testid="reader-mode-switcher"
           >
             <ToggleGroup
-              label="Page layout"
+              label={copy.pageLayout}
               value={mode}
               onChange={onModeChange}
               className="m-0 flex min-w-0 items-center"
@@ -570,7 +640,7 @@ function ChromeRailRow({
                     mode === m.value ? 'text-stage-selected-foreground' : 'text-stage-foreground',
                   )}
                 >
-                  {m.label}
+                  {copy.modes[m.value]}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -601,6 +671,7 @@ function ChromeRailRow({
           max={totalPages}
           onChange={(next) => onPageChange?.(next)}
           reducedMotion={reducedMotion}
+          labels={copy}
           {...(renderPagePreview !== undefined ? { renderPreview: renderPagePreview } : {})}
         />
         <span className="type-meta hidden text-stage-muted-foreground tabular-nums md:inline">
@@ -617,7 +688,7 @@ function ChromeRailRow({
       </div>
 
       <StageIconButton
-        label="Next page"
+        label={copy.nextPage}
         action="nextPage"
         shortcuts={shortcuts}
         tooltipClassName="max-md:hidden"

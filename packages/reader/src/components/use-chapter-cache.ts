@@ -7,7 +7,6 @@ import {
   prefetchChapterPages,
   type CoverCacheContextValue,
 } from '@app/cache';
-import { formatUnavailableOfflinePages } from '../core/offline-pages.js';
 import { createPreloadPlan } from '../core/preload.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { resolveScrollPreloadAhead } from '../core/scroll-layout.js';
@@ -167,10 +166,22 @@ export function useChapterPrefetch(
  * rest. Naming the missing ones is the difference between "readable offline"
  * and a truthful report of what the cache actually holds.
  */
+function formatOfflinePagesNote(missingPages: readonly number[]): string {
+  const plural = missingPages.length === 1;
+  const list =
+    missingPages.length === 1
+      ? String(missingPages[0])
+      : `${missingPages.slice(0, -1).join(', ')} and ${missingPages[missingPages.length - 1]}`;
+  return `Offline: ${plural ? 'page' : 'pages'} ${list} ${
+    plural ? 'is' : 'are'
+  } not saved locally.`;
+}
+
 export function useOfflinePagesNote(
   data: ReaderPageData | undefined,
   cacheContext: CoverCacheContextValue | null,
   isOffline: boolean,
+  formatOfflinePages: (missingPages: readonly number[]) => string = formatOfflinePagesNote,
 ): string | null {
   // Keyed by chapter so a note resolved for the previous chapter can never be
   // rendered for the next one while the lookup below is in flight.
@@ -193,19 +204,22 @@ export function useOfflinePagesNote(
       adapter: cacheContext.adapter,
     }).then((cached) => {
       if (cancelled) return;
+      const cachedIndexes = new Set(cached);
+      const missingPages = data.chapter.pages
+        .map((page) => page.index)
+        .filter((index) => !cachedIndexes.has(index))
+        .map((index) => index + 1)
+        .sort((left, right) => left - right);
       setOfflinePages({
         key,
-        note: formatUnavailableOfflinePages(
-          data.chapter.pages.map((page) => page.index),
-          cached,
-        ),
+        note: missingPages.length === 0 ? null : formatOfflinePages(missingPages),
       });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [cacheContext, data, isOffline]);
+  }, [cacheContext, data, formatOfflinePages, isOffline]);
 
   if (!isOffline || !data) return null;
   const key = `${data.providerId}:${data.mangaId}:${data.chapterId}`;

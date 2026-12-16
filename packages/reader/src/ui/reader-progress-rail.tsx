@@ -1,9 +1,22 @@
 import * as React from 'react';
+import { withLabelDefaults } from './label-defaults.js';
 import { cn, GlassSurface, useStateReducer } from '@app/design-system';
 import { DURATION, CSS_EASING } from '@app/design-system/motion';
 
 type ReaderProgressStyle = React.CSSProperties & {
   [variable: `--${string}`]: string | number | undefined;
+};
+
+export interface ReaderProgressRailLabels {
+  /** The slider's accessible name. */
+  readonly slider: string;
+  /** The slider's value text, such as "Page 3 of 20". */
+  readonly pageOf: (value: number, max: number) => string;
+}
+
+export const DEFAULT_READER_PROGRESS_RAIL_LABELS: ReaderProgressRailLabels = {
+  slider: 'Page slider',
+  pageOf: (value, max) => `Page ${value} of ${max}`,
 };
 
 export interface ReaderProgressRailProps {
@@ -18,7 +31,10 @@ export interface ReaderProgressRailProps {
   readonly renderPreview?: (value: number) => React.ReactNode;
   readonly reducedMotion?: boolean;
   readonly className?: string;
+  /** The slider's accessible name; wins over `labels.slider`. */
   readonly ariaLabel?: string;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  readonly labels?: Partial<ReaderProgressRailLabels> | undefined;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -69,8 +85,11 @@ export function ReaderProgressRail({
   renderPreview,
   reducedMotion = false,
   className,
-  ariaLabel = 'Page slider',
+  ariaLabel,
+  labels,
 }: ReaderProgressRailProps) {
+  const copy = withLabelDefaults(DEFAULT_READER_PROGRESS_RAIL_LABELS, labels);
+  const sliderLabel = ariaLabel ?? copy.slider;
   const trackRef = React.useRef<HTMLDivElement>(null);
   const [{ scrubbing, hovering, hoverValue, hoverX }, dispatchPointer] = useStateReducer(
     reduceRailPointer,
@@ -228,11 +247,11 @@ export function ReaderProgressRail({
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the scrubber is a custom widget (pointer capture, transform fill, hover preview); <input type="range"> would replace the whole track/thumb markup, its CSS and the E2E handles for no a11y gain (the ARIA slider contract below is already complete)
         role="slider"
         tabIndex={0}
-        aria-label={ariaLabel}
+        aria-label={sliderLabel}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-valuetext={`Page ${value} of ${max}`}
+        aria-valuetext={copy.pageOf(value, max)}
         className="relative h-11 w-full cursor-pointer touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
