@@ -1,5 +1,6 @@
 import { createLazyFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useLingui } from '@lingui/react/macro';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useStateReducer } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
@@ -37,6 +38,7 @@ import { createLibraryUpdateProviderResolver } from '../lib/library-update-provi
 import { subscribeToLocalChanges } from '../lib/local-db.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 export const Route = createLazyFileRoute('/library')({
   component: LibraryRoute,
@@ -85,7 +87,12 @@ function LibraryRoute() {
     select: (state) => state.location.state.__TSR_index ?? 0,
   });
   return (
-    <LibraryRouteContent key={historyIndex} initialViewState={libraryViewStateFromSearch(search)} />
+    <LocaleScope>
+      <LibraryRouteContent
+        key={historyIndex}
+        initialViewState={libraryViewStateFromSearch(search)}
+      />
+    </LocaleScope>
   );
 }
 
@@ -94,6 +101,7 @@ function LibraryRouteContent({
 }: {
   readonly initialViewState: LibraryViewState;
 }) {
+  const { t } = useLingui();
   const navigate = useNavigate({ from: '/library' });
   const queryClient = useQueryClient();
   const db = useLocalDb();
@@ -211,7 +219,9 @@ function LibraryRouteContent({
       (error: unknown) => {
         feedback.onFailure(error, {
           source: 'library.organize',
-          feedback: saveFeedback('Could not update your library.').feedback,
+          feedback: saveFeedback(
+            t({ id: 'library.updateError', message: 'Could not update your library.' }),
+          ).feedback,
         });
         throw error;
       },

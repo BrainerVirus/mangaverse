@@ -1,3 +1,6 @@
+import type { I18n } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import {
   useCallback,
   useRef,
@@ -49,6 +52,7 @@ import {
   FLIP_REFLOW_MAX_CHANGES,
 } from '@app/design-system/motion';
 import { formatters } from '@/i18n/formatters';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { Chapter, ChapterId, ChapterReadState, ProviderMappingId } from '@app/shared';
 import type {
   ChapterDownloadState,
@@ -89,18 +93,6 @@ export interface MangaChapterListProps {
   onMarkPreviousRead?: (chapterId: ChapterId) => Promise<void> | void;
   onDownloadCommand?: (chapterId: ChapterId, command: DownloadCommand) => void;
 }
-
-const SORT_OPTIONS: readonly { value: ChapterSort; label: string }[] = [
-  { value: 'number', label: 'Number' },
-  { value: 'latest', label: 'Latest' },
-  { value: 'unread', label: 'Unread first' },
-];
-
-const FILTER_OPTIONS: readonly { value: ChapterFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'unread', label: 'Unread' },
-  { value: 'read', label: 'Read' },
-];
 
 interface ChapterListRow {
   readonly key: Key;
@@ -173,76 +165,150 @@ interface ChapterRowContentProps {
   run: (action: () => Promise<void> | void) => void;
 }
 
+interface DownloadPresentationCommand {
+  readonly command: DownloadCommand;
+  readonly label: string;
+  /** A paused download resumes with Play; a failed page retry keeps RotateCcw. */
+  readonly resume?: boolean;
+}
+
 interface DownloadPresentation {
   readonly badge: {
     readonly label: string;
     readonly variant: 'secondary' | 'outline' | 'destructive';
   };
   readonly title: string;
-  readonly commands: readonly { readonly command: DownloadCommand; readonly label: string }[];
+  readonly commands: readonly DownloadPresentationCommand[];
 }
 
 /** One row's download badge and the actions that fit its status. */
 function downloadPresentation(
   download: ChapterDownloadState | undefined,
+  i18n: I18n,
 ): DownloadPresentation | undefined {
+  const cancelLabel = i18n._(msg({ id: 'sync.cancel', message: 'Cancel' }));
+  const removeLabel = i18n._(msg({ id: 'chapters.download.remove', message: 'Remove' }));
+  const completedPages = download?.completedPages ?? 0;
+  const pageCount = download?.pageCount ?? 0;
+  const failedPages = download?.failedPages ?? 0;
   if (download === undefined) {
     return {
-      badge: { label: 'Not downloaded', variant: 'outline' },
-      title: 'Download this chapter for offline reading',
-      commands: [{ command: 'download', label: 'Download' }],
+      badge: {
+        label: i18n._(msg({ id: 'chapters.download.notDownloaded', message: 'Not downloaded' })),
+        variant: 'outline',
+      },
+      title: i18n._(
+        msg({
+          id: 'chapters.download.offlineHint',
+          message: 'Download this chapter for offline reading',
+        }),
+      ),
+      commands: [
+        {
+          command: 'download',
+          label: i18n._(msg({ id: 'chapters.download.download', message: 'Download' })),
+        },
+      ],
     };
   }
   switch (download.status) {
     case 'queued':
       return {
-        badge: { label: 'Queued', variant: 'secondary' },
-        title: 'Waiting to download',
-        commands: [{ command: 'cancel', label: 'Cancel' }],
+        badge: {
+          label: i18n._(msg({ id: 'chapters.download.queued', message: 'Queued' })),
+          variant: 'secondary',
+        },
+        title: i18n._(msg({ id: 'chapters.download.waiting', message: 'Waiting to download' })),
+        commands: [{ command: 'cancel', label: cancelLabel }],
       };
     case 'downloading':
       return {
         badge: {
-          label: `Downloading ${download.completedPages}/${download.pageCount}`,
+          label: i18n._(
+            msg({
+              id: 'chapters.download.downloading',
+              comment: 'Completed pages over total pages for a running chapter download.',
+              message: `Downloading ${completedPages}/${pageCount}`,
+            }),
+          ),
           variant: 'secondary',
         },
-        title: 'Downloading this chapter',
-        commands: [{ command: 'cancel', label: 'Cancel' }],
+        title: i18n._(
+          msg({
+            id: 'chapters.download.downloadingTitle',
+            message: 'Downloading this chapter',
+          }),
+        ),
+        commands: [{ command: 'cancel', label: cancelLabel }],
       };
     case 'complete':
       return {
-        badge: { label: 'Offline', variant: 'secondary' },
-        title: 'Downloaded on this device',
-        commands: [{ command: 'remove', label: 'Remove' }],
+        badge: {
+          label: i18n._(msg({ id: 'chapters.download.offline', message: 'Offline' })),
+          variant: 'secondary',
+        },
+        title: i18n._(
+          msg({
+            id: 'chapters.download.downloadedTitle',
+            message: 'Downloaded on this device',
+          }),
+        ),
+        commands: [{ command: 'remove', label: removeLabel }],
       };
     case 'partial':
       return {
         badge: {
-          label: `Partial ${download.completedPages}/${download.pageCount}`,
+          label: i18n._(
+            msg({
+              id: 'chapters.download.partial',
+              comment: 'Completed pages over total pages for a partial chapter download.',
+              message: `Partial ${completedPages}/${pageCount}`,
+            }),
+          ),
           variant: 'outline',
         },
-        title: `${download.failedPages} page${download.failedPages === 1 ? '' : 's'} could not be downloaded`,
+        title: i18n._(
+          msg({
+            id: 'chapters.download.failedPages',
+            message: plural(failedPages, {
+              one: '# page could not be downloaded',
+              other: '# pages could not be downloaded',
+            }),
+          }),
+        ),
         commands: [
-          { command: 'retry', label: 'Retry' },
-          { command: 'remove', label: 'Remove' },
+          { command: 'retry', label: i18n._(msg({ id: 'sync.retry', message: 'Retry' })) },
+          { command: 'remove', label: removeLabel },
         ],
       };
     case 'cancelled':
       return {
-        badge: { label: 'Download paused', variant: 'outline' },
-        title: 'The download was stopped',
+        badge: {
+          label: i18n._(msg({ id: 'chapters.download.paused', message: 'Download paused' })),
+          variant: 'outline',
+        },
+        title: i18n._(
+          msg({ id: 'chapters.download.stopped', message: 'The download was stopped' }),
+        ),
         commands: [
-          { command: 'retry', label: 'Resume' },
-          { command: 'remove', label: 'Remove' },
+          {
+            command: 'retry',
+            label: i18n._(msg({ id: 'chapters.download.resume', message: 'Resume' })),
+            resume: true,
+          },
+          { command: 'remove', label: removeLabel },
         ],
       };
     case 'failed':
       return {
-        badge: { label: 'Download failed', variant: 'destructive' },
-        title: 'The download failed',
+        badge: {
+          label: i18n._(msg({ id: 'chapters.download.failed', message: 'Download failed' })),
+          variant: 'destructive',
+        },
+        title: i18n._(msg({ id: 'chapters.download.failedTitle', message: 'The download failed' })),
         commands: [
-          { command: 'retry', label: 'Retry' },
-          { command: 'remove', label: 'Remove' },
+          { command: 'retry', label: i18n._(msg({ id: 'sync.retry', message: 'Retry' })) },
+          { command: 'remove', label: removeLabel },
         ],
       };
   }
@@ -254,12 +320,20 @@ function chapterDateLabel(iso: string): string {
 }
 
 /** A bare provider volume number (`3`) reads as a volume; a labelled one is kept as given. */
-function volumeLabel(volume: string): string {
-  return /^\d+(\.\d+)?$/.test(volume.trim()) ? `Vol. ${volume.trim()}` : volume;
+function volumeLabel(volume: string, i18n: I18n): string {
+  const trimmed = volume.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return volume;
+  return i18n._(
+    msg({
+      id: 'chapters.volume',
+      comment: 'Volume shorthand before the volume number.',
+      message: `Vol. ${trimmed}`,
+    }),
+  );
 }
 
 /** The icon that says what a download command does; a paused download resumes with Play. */
-function downloadCommandIcon(command: DownloadCommand, label: string): ReactNode {
+function downloadCommandIcon(command: DownloadCommand, resume: boolean): ReactNode {
   switch (command) {
     case 'download':
       return <Download className="size-4" />;
@@ -268,7 +342,7 @@ function downloadCommandIcon(command: DownloadCommand, label: string): ReactNode
     case 'remove':
       return <Trash2 className="size-4" />;
     case 'retry':
-      return label === 'Resume' ? <Play className="size-4" /> : <RotateCcw className="size-4" />;
+      return resume ? <Play className="size-4" /> : <RotateCcw className="size-4" />;
   }
 }
 
@@ -298,11 +372,14 @@ function ChapterActions({
   onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
   run: (action: () => Promise<void> | void) => void;
 }) {
+  const { t } = useLingui();
   const actions: ActionMenuEntry[] = [];
   if (onSetChapterRead !== undefined) {
     actions.push({
       value: 'toggle-read',
-      label: isRead ? 'Mark unread' : 'Mark read',
+      label: isRead
+        ? t({ id: 'chapters.action.markUnread', message: 'Mark unread' })
+        : t({ id: 'chapters.action.markRead', message: 'Mark read' }),
       icon: isRead ? <Undo2 className="size-4" /> : <Check className="size-4" />,
       disabled: isPending,
     });
@@ -310,7 +387,10 @@ function ChapterActions({
   if (onMarkPreviousRead !== undefined && !isFirst) {
     actions.push({
       value: 'mark-previous-read',
-      label: 'Mark previous read',
+      label: t({
+        id: 'chapters.action.markPreviousRead',
+        message: 'Mark previous read',
+      }),
       icon: <CheckCheck className="size-4" />,
       disabled: isPending,
     });
@@ -321,7 +401,7 @@ function ChapterActions({
       actions.push({
         value: `download:${action.command}`,
         label: action.label,
-        icon: downloadCommandIcon(action.command, action.label),
+        icon: downloadCommandIcon(action.command, action.resume === true),
         disabled: isDownloadPending,
       });
     }
@@ -331,8 +411,16 @@ function ChapterActions({
   return (
     <ActionMenu
       items={actions}
-      label={`Chapter ${chapter.index} actions`}
-      description={`Actions for ${chapter.title}.`}
+      label={t({
+        id: 'chapters.actionsFor',
+        comment: 'Accessible name of a chapter row actions menu; chapter number follows.',
+        message: `Chapter ${chapter.index} actions`,
+      })}
+      description={t({
+        id: 'chapters.actionsForTitle',
+        comment: 'Chapter row actions menu description; chapter title follows.',
+        message: `Actions for ${chapter.title}.`,
+      })}
       onAction={(value) => {
         if (value === 'toggle-read') {
           if (onSetChapterRead !== undefined) run(() => onSetChapterRead(chapter.id, !isRead));
@@ -347,7 +435,11 @@ function ChapterActions({
           type="button"
           size="icon"
           variant="ghost"
-          aria-label={`More actions for chapter ${chapter.index}`}
+          aria-label={t({
+            id: 'chapters.moreActions',
+            comment: 'Chapter row overflow button accessible name; chapter number follows.',
+            message: `More actions for chapter ${chapter.index}`,
+          })}
           aria-describedby={`chapter-title-${chapter.id}`}
         >
           <MoreHorizontal aria-hidden className="size-4" />
@@ -371,13 +463,18 @@ function ChapterRowContent({
   onDownloadCommand,
   run,
 }: ChapterRowContentProps) {
-  const presentation = downloadPresentation(download);
+  const { t, i18n } = useLingui();
+  const presentation = downloadPresentation(download, i18n);
 
   return (
     <>
       <button
         type="button"
-        aria-label={`Open ${chapter.title}`}
+        aria-label={t({
+          id: 'chapters.open',
+          comment: 'Chapter row press button accessible name; chapter title follows.',
+          message: `Open ${chapter.title}`,
+        })}
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
         onClick={() => onOpenChapter(chapter.id)}
       >
@@ -394,22 +491,35 @@ function ChapterRowContent({
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {chapter.language !== undefined && chapter.language !== 'und' ? (
-              <Badge as="span" variant="outline" title="Content language">
+              <Badge
+                as="span"
+                variant="outline"
+                title={t({ id: 'chapters.contentLanguage', message: 'Content language' })}
+              >
                 {chapter.language}
               </Badge>
             ) : null}
-            {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume)}</span> : null}
+            {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume, i18n)}</span> : null}
             {chapter.publishedAt !== undefined ? (
               <time dateTime={chapter.publishedAt}>{chapterDateLabel(chapter.publishedAt)}</time>
             ) : null}
             {/* Read state is a word (and a check when read), never only a fill change. */}
             <Badge as="span" variant={isRead ? 'secondary' : 'outline'}>
               {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
-              {isRead ? 'Read' : 'Unread'}
+              {isRead
+                ? t({ id: 'chapters.read', message: 'Read' })
+                : t({ id: 'chapters.unread', message: 'Unread' })}
             </Badge>
             {chapter.pages.length > 0 ? (
-              <Badge as="span" variant="outline" title="Page URLs are cached on this device">
-                Pages cached
+              <Badge
+                as="span"
+                variant="outline"
+                title={t({
+                  id: 'chapters.pagesCachedTitle',
+                  message: 'Page URLs are cached on this device',
+                })}
+              >
+                {t({ id: 'chapters.pagesCached', message: 'Pages cached' })}
               </Badge>
             ) : null}
             {presentation !== undefined && download !== undefined ? (
@@ -446,11 +556,12 @@ function ChapterListEmpty({
   readonly loadError: string | undefined;
   onRetry: (() => void) | undefined;
 }) {
+  const { t } = useLingui();
   if (isLoading) return <LoadingState type="list" />;
   if (loadError !== undefined) {
     return (
       <ErrorState
-        title="Could not load chapters"
+        title={t({ id: 'chapters.loadError', message: 'Could not load chapters' })}
         message={loadError}
         {...(onRetry === undefined ? {} : { onRetry })}
       />
@@ -464,10 +575,22 @@ function isFirstVisibleChapter(chapters: readonly Chapter[], chapter: Chapter): 
 }
 
 /** The one-line state summary above the list. */
-function chapterSummaryText(isLoading: boolean, unreadCount: number, chapterCount: number): string {
-  if (isLoading && chapterCount === 0) return 'Loading chapters…';
-  if (unreadCount > 0) return `${unreadCount} unread`;
-  return chapterCount === 0 ? 'No chapters from this source yet.' : 'All chapters read.';
+function chapterSummaryText(
+  isLoading: boolean,
+  unreadCount: number,
+  chapterCount: number,
+  i18n: I18n,
+): string {
+  if (isLoading && chapterCount === 0) {
+    return i18n._(msg({ id: 'chapters.loading', message: 'Loading chapters…' }));
+  }
+  if (unreadCount > 0) {
+    const count = unreadCount;
+    return i18n._(msg({ id: 'library.unreadCount', message: `${count} unread` }));
+  }
+  return chapterCount === 0
+    ? i18n._(msg({ id: 'chapters.emptySource', message: 'No chapters from this source yet.' }))
+    : i18n._(msg({ id: 'chapters.allRead', message: 'All chapters read.' }));
 }
 
 interface LanguageNotice {
@@ -484,6 +607,7 @@ function languageNoticeFor(input: {
   readonly isLoading: boolean;
   readonly loadError: string | undefined;
   readonly mappingChapterCount: number;
+  readonly i18n: I18n;
 }): LanguageNotice | undefined {
   const show =
     input.contentNoMatch !== undefined ||
@@ -500,30 +624,76 @@ function languageNoticeFor(input: {
       ...(input.unknownLanguageCount > 0 ? ['und'] : []),
     ]),
   ];
+  const { i18n } = input;
   const unknownCount = input.unknownLanguageCount;
-  const unknownNoun = unknownCount === 1 ? 'chapter has' : 'chapters have';
   const unknownSentence =
-    unknownCount > 0 ? `${unknownCount} ${unknownNoun} unknown language (und).` : '';
+    unknownCount > 0
+      ? i18n._(
+          msg({
+            id: 'chapters.noMatch.unknownSentence',
+            message: plural(unknownCount, {
+              one: '# chapter has unknown language (und).',
+              other: '# chapters have unknown language (und).',
+            }),
+          }),
+        )
+      : '';
   const description = [
     unknownSentence,
     choices.length > 0
-      ? `This source offers: ${choices.join(', ')}.`
-      : 'This source does not declare any content languages.',
-    "Change the content languages in app settings or this source's settings to see chapters.",
+      ? i18n._(
+          msg({
+            id: 'chapters.noMatch.sourceOffers',
+            comment: 'Content language codes offered by the source.',
+            message: `This source offers: ${choices.join(', ')}.`,
+          }),
+        )
+      : i18n._(
+          msg({
+            id: 'chapters.noMatch.noDeclaredLanguages',
+            message: 'This source does not declare any content languages.',
+          }),
+        ),
+    i18n._(
+      msg({
+        id: 'chapters.noMatch.changeLanguages',
+        message:
+          "Change the content languages in app settings or this source's settings to see chapters.",
+      }),
+    ),
   ]
     .filter((part) => part.length > 0)
     .join(' ');
   const summary =
     unknownCount > 0 && input.contentNoMatch === undefined
-      ? `${unknownCount} ${unknownNoun} unknown language.`
-      : 'No chapters in the selected languages.';
+      ? i18n._(
+          msg({
+            id: 'chapters.noMatch.unknownSummary',
+            message: plural(unknownCount, {
+              one: '# chapter has unknown language.',
+              other: '# chapters have unknown language.',
+            }),
+          }),
+        )
+      : i18n._(
+          msg({
+            id: 'chapters.noMatch.summary',
+            message: 'No chapters in the selected languages.',
+          }),
+        );
   return { summary, description };
 }
 
 function ChapterLanguageNotice({ notice }: { readonly notice: LanguageNotice }) {
+  const { t } = useLingui();
   return (
     <Alert data-testid="chapter-no-match">
-      <AlertTitle>No chapters in your selected languages</AlertTitle>
+      <AlertTitle>
+        {t({
+          id: 'chapters.noMatch.title',
+          message: 'No chapters in your selected languages',
+        })}
+      </AlertTitle>
       <AlertDescription>{notice.description}</AlertDescription>
     </Alert>
   );
@@ -608,10 +778,11 @@ function ChapterRows({
   onDownloadCommand,
   run,
 }: ChapterRowsProps) {
+  const { t } = useLingui();
   return (
     <ol
       ref={containerRef}
-      aria-label="Chapters"
+      aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       data-virtualized={isVirtualized ? '' : undefined}
       className={cn(
         '@container overflow-hidden rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm',
@@ -675,18 +846,31 @@ function ChapterBody({
   onRetryLoad,
   ...rows
 }: ChapterBodyProps) {
+  const { t } = useLingui();
   if (chapterCount === 0) {
     return <ChapterListEmpty isLoading={isLoading} loadError={loadError} onRetry={onRetryLoad} />;
   }
   if (visibleCount === 0) {
     return (
-      <EmptyNote>{filter === 'unread' ? 'No unread chapters.' : 'No read chapters yet.'}</EmptyNote>
+      <EmptyNote>
+        {filter === 'unread'
+          ? t({ id: 'chapters.emptyUnread', message: 'No unread chapters.' })
+          : t({ id: 'chapters.emptyRead', message: 'No read chapters yet.' })}
+      </EmptyNote>
     );
   }
   return <ChapterRows {...rows} totalCount={visibleCount} />;
 }
 
-export function MangaChapterList({
+export function MangaChapterList(props: MangaChapterListProps) {
+  return (
+    <LocaleScope>
+      <LocalizedMangaChapterList {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMangaChapterList({
   chapters,
   readStates,
   downloads = [],
@@ -708,6 +892,7 @@ export function MangaChapterList({
   onMarkPreviousRead,
   onDownloadCommand,
 }: MangaChapterListProps) {
+  const { t, i18n } = useLingui();
   const [sort, setSort] = useStateReducer<ChapterSort, ChapterSort>((_, next) => next, 'number');
   const [filter, setFilter] = useStateReducer<ChapterFilter, ChapterFilter>(
     (_, next) => next,
@@ -731,6 +916,7 @@ export function MangaChapterList({
     isLoading,
     loadError,
     mappingChapterCount: mappingChapters.length,
+    i18n,
   });
   const lastReadChapter = chapters.find((chapter) => chapter.id === lastReadChapterId);
   const downloaded = new Map(downloads.map((state) => [state.chapterId, state]));
@@ -805,7 +991,12 @@ export function MangaChapterList({
   function run(action: () => Promise<void> | void): void {
     setError(undefined);
     void Promise.resolve(action()).catch((caught: unknown) => {
-      setError(userFailureMessage(caught, 'Could not update reading state.'));
+      setError(
+        userFailureMessage(
+          caught,
+          t({ id: 'chapters.updateError', message: 'Could not update reading state.' }),
+        ),
+      );
     });
   }
 
@@ -867,7 +1058,7 @@ export function MangaChapterList({
     readIds,
   }).flatMap((chapter) => {
     if (readIds.has(chapter.id)) return [];
-    const presentation = downloadPresentation(downloaded.get(chapter.id));
+    const presentation = downloadPresentation(downloaded.get(chapter.id), i18n);
     const command = presentation?.commands.find(
       (entry) => entry.command === 'download' || entry.command === 'retry',
     );
@@ -879,12 +1070,12 @@ export function MangaChapterList({
       : [
           {
             value: 'next-5-unread',
-            label: 'Next 5 unread',
+            label: t({ id: 'chapters.downloadMenu.next5', message: 'Next 5 unread' }),
             disabled: downloadableUnread.length === 0,
           },
           {
             value: 'all-unread',
-            label: 'All unread',
+            label: t({ id: 'chapters.downloadMenu.allUnread', message: 'All unread' }),
             disabled: downloadableUnread.length === 0,
           },
         ];
@@ -897,52 +1088,23 @@ export function MangaChapterList({
   }
 
   return (
-    <section aria-label="Chapters" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="type-heading">Chapters</h2>
-          <p className="text-sm text-muted-foreground" data-testid="chapter-summary">
-            {languageNotice?.summary ??
-              chapterSummaryText(isLoading, unreadCount, mappingChapters.length)}
-            {lastReadChapter !== undefined ? ` · Last read: ${lastReadChapter.title}` : null}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            label="Filter chapters"
-            value={filter}
-            options={FILTER_OPTIONS}
-            onChange={applyFilter}
-          />
-          <Select value={sort} onValueChange={(value) => applySort(value as ChapterSort)}>
-            <SelectTrigger aria-label="Sort chapters" className="w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {downloadMenuItems.length > 0 ? (
-            <ActionMenu
-              items={downloadMenuItems}
-              label="Download chapters"
-              description="Download unread chapters for offline reading."
-              onAction={runDownloadMenuAction}
-              trigger={
-                <Button type="button" variant="outline" size="sm" aria-label="Download chapters">
-                  <Download aria-hidden className="size-4" />
-                  Download…
-                </Button>
-              }
-            />
-          ) : null}
-        </div>
-      </div>
+    <section
+      aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
+      className="flex flex-col gap-4"
+    >
+      <ChapterListToolbar
+        languageNotice={languageNotice}
+        isLoading={isLoading}
+        unreadCount={unreadCount}
+        chapterCount={mappingChapters.length}
+        {...(lastReadChapter === undefined ? {} : { lastReadTitle: lastReadChapter.title })}
+        filter={filter}
+        sort={sort}
+        onFilterChange={applyFilter}
+        onSortChange={applySort}
+        downloadMenuItems={downloadMenuItems}
+        onDownloadMenuAction={runDownloadMenuAction}
+      />
 
       {error !== undefined ? (
         <p role="alert" className="text-sm text-destructive">
@@ -978,5 +1140,103 @@ export function MangaChapterList({
         />
       )}
     </section>
+  );
+}
+
+function ChapterListToolbar({
+  languageNotice,
+  isLoading,
+  unreadCount,
+  chapterCount,
+  lastReadTitle,
+  filter,
+  sort,
+  onFilterChange,
+  onSortChange,
+  downloadMenuItems,
+  onDownloadMenuAction,
+}: {
+  readonly languageNotice: LanguageNotice | undefined;
+  readonly isLoading: boolean;
+  readonly unreadCount: number;
+  readonly chapterCount: number;
+  readonly lastReadTitle?: string;
+  readonly filter: ChapterFilter;
+  readonly sort: ChapterSort;
+  readonly onFilterChange: (filter: ChapterFilter) => void;
+  readonly onSortChange: (sort: ChapterSort) => void;
+  readonly downloadMenuItems: readonly ActionMenuEntry[];
+  readonly onDownloadMenuAction: (action: string) => void;
+}) {
+  const { t, i18n } = useLingui();
+  const sortOptions: readonly { value: ChapterSort; label: string }[] = [
+    { value: 'number', label: t({ id: 'chapters.sort.number', message: 'Number' }) },
+    { value: 'latest', label: t({ id: 'chapters.sort.latest', message: 'Latest' }) },
+    { value: 'unread', label: t({ id: 'chapters.sort.unreadFirst', message: 'Unread first' }) },
+  ];
+  const filterOptions: readonly { value: ChapterFilter; label: string }[] = [
+    { value: 'all', label: t({ id: 'chapters.filter.all', message: 'All' }) },
+    { value: 'unread', label: t({ id: 'chapters.filter.unread', message: 'Unread' }) },
+    { value: 'read', label: t({ id: 'chapters.filter.read', message: 'Read' }) },
+  ];
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="type-heading">{t({ id: 'chapters.title', message: 'Chapters' })}</h2>
+        <p className="text-sm text-muted-foreground" data-testid="chapter-summary">
+          {languageNotice?.summary ??
+            chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}
+          {lastReadTitle === undefined
+            ? null
+            : ` · ${t({ id: 'chapters.lastRead', message: `Last read: ${lastReadTitle}` })}`}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          label={t({ id: 'chapters.filterLabel', message: 'Filter chapters' })}
+          value={filter}
+          options={filterOptions}
+          onChange={onFilterChange}
+        />
+        <Select value={sort} onValueChange={(value) => onSortChange(value as ChapterSort)}>
+          <SelectTrigger
+            aria-label={t({ id: 'chapters.sortLabel', message: 'Sort chapters' })}
+            className="w-36"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {sortOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {downloadMenuItems.length > 0 ? (
+          <ActionMenu
+            items={downloadMenuItems}
+            label={t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' })}
+            description={t({
+              id: 'chapters.downloadMenu.description',
+              message: 'Download unread chapters for offline reading.',
+            })}
+            onAction={onDownloadMenuAction}
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' })}
+              >
+                <Download aria-hidden className="size-4" />
+                {t({ id: 'chapters.downloadMenu.button', message: 'Download…' })}
+              </Button>
+            }
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }

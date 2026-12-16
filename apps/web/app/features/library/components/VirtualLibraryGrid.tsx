@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { memo, useCallback, useId, useMemo, useRef } from 'react';
 import { BROWSE_GRID_CLASSES, Checkbox, cn, useRovingGrid } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
@@ -10,7 +11,9 @@ import type {
   MangaId,
   MangaIdentity,
 } from '@app/shared';
-import { librarySourceLabel, libraryStatusLabel } from '@app/shared';
+import { librarySourceLabel } from '@app/shared';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { localizeLibraryStatus } from '../status-labels.js';
 import type { LibraryItem } from '../types.js';
 import {
   estimateRowHeight,
@@ -92,6 +95,7 @@ const LibraryCard = memo(function LibraryCard({
   onRovingKeyDown,
   onEnterSelectionMode,
 }: LibraryCardProps) {
+  const { t, i18n } = useLingui();
   const entryId = entry.id;
   const toggle = () => onToggleSelected?.(entryId);
   const checkboxId = useId();
@@ -110,7 +114,11 @@ const LibraryCard = memo(function LibraryCard({
         >
           <Checkbox
             id={checkboxId}
-            aria-label={`Select ${manga.canonicalTitle}`}
+            aria-label={t({
+              id: 'library.selectTitle',
+              comment: 'Selection checkbox accessible name; title follows.',
+              message: `Select ${manga.canonicalTitle}`,
+            })}
             checked={selected}
             onCheckedChange={toggle}
           />
@@ -126,7 +134,7 @@ const LibraryCard = memo(function LibraryCard({
           onKeyDown: (event) => onRovingKeyDown(index, event),
         }}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
-        statusLabel={libraryStatusLabel(entry.status)}
+        statusLabel={localizeLibraryStatus(i18n, entry.status)}
         {...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent })}
         showOverflow={!selectionMode}
         libraryItem
@@ -145,7 +153,15 @@ const LibraryCard = memo(function LibraryCard({
   );
 });
 
-export function VirtualLibraryGrid({
+export function VirtualLibraryGrid(props: VirtualLibraryGridProps) {
+  return (
+    <LocaleScope>
+      <LocalizedVirtualLibraryGrid {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedVirtualLibraryGrid({
   items,
   layout,
   onOpenManga,
@@ -156,6 +172,8 @@ export function VirtualLibraryGrid({
   onEnterSelectionMode,
   sourceLabels,
 }: VirtualLibraryGridProps) {
+  const { t } = useLingui();
+  const titlesLabel = t({ id: 'library.titlesRegion', message: 'Library titles' });
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
   const containerWidth = useContainerWidth(containerRef);
@@ -272,7 +290,7 @@ export function VirtualLibraryGrid({
             revealRef.current = node;
             virtualizerRef.current = virtualizer;
           }}
-          aria-label="Library titles"
+          aria-label={titlesLabel}
           className={
             layout === 'grid'
               ? BROWSE_GRID_CLASSES
@@ -295,7 +313,7 @@ export function VirtualLibraryGrid({
           revealRef.current = node;
           virtualizerRef.current = virtualizer;
         }}
-        aria-label="Library titles"
+        aria-label={titlesLabel}
       >
         <div
           style={{

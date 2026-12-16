@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
@@ -96,6 +97,7 @@ import { failureMessage } from '../lib/app-feedback.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 export const Route = createLazyFileRoute('/manga/$id')({
   component: MangaDetailRoute,
@@ -116,11 +118,6 @@ function resolveActiveMapping(
     manga.providerMappings[0]
   );
 }
-
-/** The chapter list shows a read-state failure inline by the row; a toast too would report it twice. */
-const READ_PROGRESS_FEEDBACK = {
-  feedback: { surface: 'inline', message: 'Could not update read progress.', saving: true },
-} as const;
 
 /** Retry for the local read, and for a source load that failed with nothing saved locally. */
 function detailLoadRetryProps(input: {
@@ -149,6 +146,7 @@ function readerLocation(chapterId: string) {
 function chapterWindowPropsFor(
   selection: ContentSelectionResolution | undefined,
   window: ChapterWindowState,
+  chaptersLoadMessage: string,
 ): ChapterWindowProps | undefined {
   if (selection === undefined) return undefined;
   const filteredByLanguage = selection.selection.kind === 'only';
@@ -169,7 +167,7 @@ function chapterWindowPropsFor(
     availableLanguages: selection.available,
     filteredByLanguage,
     ...(window.isLoading ? { isLoading: true } : {}),
-    ...(window.isError ? { error: 'Could not load chapters.' } : {}),
+    ...(window.isError ? { error: chaptersLoadMessage } : {}),
   };
 }
 
@@ -185,6 +183,7 @@ function useDetailChapterWindow(input: {
   readonly chapterWindowProps: ChapterWindowProps | undefined;
   readonly selectionScopeKey: string;
 } {
+  const { t } = useLingui();
   const activeProviderId =
     input.activeMapping === undefined ? undefined : String(input.activeMapping.providerId);
   const appSettingsQuery = useQuery({
@@ -221,15 +220,31 @@ function useDetailChapterWindow(input: {
           approvalRevision: input.activeProvider?.approvalRevision ?? 'missing',
           resolution: selection,
         });
-  return { chapterWindowProps: chapterWindowPropsFor(selection, window), selectionScopeKey };
+  return {
+    chapterWindowProps: chapterWindowPropsFor(
+      selection,
+      window,
+      t({ id: 'chapters.loadFailedMessage', message: 'Could not load chapters.' }),
+    ),
+    selectionScopeKey,
+  };
 }
 
 function MangaDetailRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedMangaDetailRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMangaDetailRoute() {
   return useMangaDetailRouteElement();
 }
 
 /** Route model + element; the component above only publishes the result. */
 function useMangaDetailRouteElement() {
+  const { t } = useLingui();
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -258,8 +273,19 @@ function useMangaDetailRouteElement() {
     ready && canRefreshMangaDetail(mangaId) && !hasLocalDetail && detailRefreshQuery.isFetching;
   const detailFailed =
     !hasLocalDetail && detailRefreshQuery.isError && !detailRefreshQuery.isFetching;
+  const providerRequestFailed = t({
+    id: 'detail.providerRequestFailed',
+    message: 'The provider request failed.',
+  });
   const loadRetry = detailLoadRetryProps({
-    sourceError: sourceLoadError(detailFailed, detailRefreshQuery.error),
+    sourceError: sourceLoadError(
+      detailFailed,
+      detailRefreshQuery.error,
+      t({
+        id: 'detail.sourceLoadError',
+        message: 'This title could not be loaded from its source. Try again.',
+      }),
+    ),
     retryLocal: () => (dbStatus === 'error' ? retryDb() : void localDetailQuery.refetch()),
     retrySource: () => {
       if (db === null) return;
@@ -307,7 +333,10 @@ function useMangaDetailRouteElement() {
     void action.catch((error: unknown) => {
       notify.failure({
         key: 'download-action',
-        message: failureMessage(error, 'Could not update the download.'),
+        message: failureMessage(
+          error,
+          t({ id: 'detail.downloadError', message: 'Could not update the download.' }),
+        ),
       });
     });
   }
@@ -383,7 +412,9 @@ function useMangaDetailRouteElement() {
   const organizeMutation = useMutation(createLibraryOrganizationMutationOptions(db, queryClient));
 
   const providerMutation = useMutation({
-    meta: saveFeedback('Could not update the source.'),
+    meta: saveFeedback(
+      t({ id: 'detail.sourceUpdateError', message: 'Could not update the source.' }),
+    ),
     mutationFn: (action: Parameters<typeof runProviderAction>[3]) =>
       runProviderAction(db, mangaId, data, action),
     // A detail/card refetch started before the write would otherwise land after
@@ -393,13 +424,24 @@ function useMangaDetailRouteElement() {
   });
 
   const coverMutation = useMutation({
-    meta: saveFeedback('Could not update the cover.'),
+    meta: saveFeedback(
+      t({ id: 'detail.coverUpdateError', message: 'Could not update the cover.' }),
+    ),
     mutationFn: (coverImageUrl: string | undefined) => runCoverAction(db, mangaId, coverImageUrl),
     onSettled: () => invalidateMangaCaches(queryClient),
   });
 
   const chapterMutation = useMutation({
-    meta: READ_PROGRESS_FEEDBACK,
+    meta: {
+      feedback: {
+        surface: 'inline',
+        message: t({
+          id: 'detail.readProgressError',
+          message: 'Could not update read progress.',
+        }),
+        saving: true,
+      },
+    },
     mutationFn: (action: Parameters<typeof runChapterAction>[2]) =>
       runChapterAction(db, mangaId, action),
     onSettled: () => invalidateMangaCaches(queryClient),
@@ -407,7 +449,9 @@ function useMangaDetailRouteElement() {
 
   const mergeMutation = useMutation({
     mutationFn: async (input: MergeDuplicateInput) => {
-      if (db === null) throw new Error('Local database is not ready.');
+      if (db === null) {
+        throw new Error(t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }));
+      }
       const result = await mergeMangaIdentities(db, input);
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
@@ -420,7 +464,9 @@ function useMangaDetailRouteElement() {
 
   const unmergeMutation = useMutation({
     mutationFn: async (mappingId: ProviderMappingId) => {
-      if (db === null) throw new Error('Local database is not ready.');
+      if (db === null) {
+        throw new Error(t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }));
+      }
       const result = await unmergeProviderMapping(db, { mangaId, mappingId });
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
@@ -431,7 +477,7 @@ function useMangaDetailRouteElement() {
     },
   });
 
-  const duplicatesError = queryErrorMessage(duplicatesQuery.error);
+  const duplicatesError = queryErrorMessage(duplicatesQuery.error, providerRequestFailed);
   const duplicatesState: DuplicateCandidatesState = {
     ...(duplicatesQuery.data === undefined ? {} : { items: duplicatesQuery.data }),
     isLoading: duplicatesQuery.isLoading,
@@ -439,7 +485,7 @@ function useMangaDetailRouteElement() {
     onRetry: () => void duplicatesQuery.refetch(),
   };
 
-  const chaptersError = queryErrorMessage(chapterHydrationQuery.error);
+  const chaptersError = queryErrorMessage(chapterHydrationQuery.error, providerRequestFailed);
   const isLibraryActionPending = anyActionPending([
     addMutation.isPending,
     removeMutation.isPending,
@@ -519,6 +565,7 @@ function useMangaDetailRouteElement() {
         canRelate: providerCapability(activeProvider, 'metadata.relatedTitles'),
         recommendations: recommendationsQuery,
         relatedTitles: relatedTitlesQuery,
+        fallbackMessage: providerRequestFailed,
       })}
       onOpenRelatedManga={(relatedMangaId) =>
         void navigate({ to: '/manga/$id', params: { id: relatedMangaId } })
@@ -526,7 +573,9 @@ function useMangaDetailRouteElement() {
       duplicates={duplicatesState}
       isMergePending={mergeMutation.isPending}
       loadMergePreview={(targetId, sourceId) => {
-        if (db === null) throw new Error('Local database is not ready.');
+        if (db === null) {
+          throw new Error(t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }));
+        }
         return previewMergeMangaIdentities(db, targetId, sourceId);
       }}
       onMerge={(input) => mergeMutation.mutateAsync(input).then(() => undefined)}
@@ -537,7 +586,9 @@ function useMangaDetailRouteElement() {
       }}
       isUnmergePending={unmergeMutation.isPending}
       loadUnmergePreview={(mappingId) => {
-        if (db === null) throw new Error('Local database is not ready.');
+        if (db === null) {
+          throw new Error(t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }));
+        }
         return previewUnmergeProviderMapping(db, mangaId, mappingId);
       }}
       onUnmerge={(mappingId) => unmergeMutation.mutateAsync(mappingId).then(() => undefined)}

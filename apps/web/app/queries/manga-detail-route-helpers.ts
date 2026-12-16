@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro';
 import type { AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
 import {
@@ -33,6 +34,7 @@ import {
   type ProviderMappingId,
   type ProviderSettingsValues,
 } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 import { failureMessage } from '../lib/app-feedback.js';
 import type { ProviderRelatedKind } from './provider-query-options.js';
 
@@ -73,7 +75,11 @@ export function invalidateIdentityMergeCaches(queryClient: QueryClient): void {
 }
 
 function requireDb(db: AppDrizzleDb | null): AppDrizzleDb {
-  if (db === null) throw new Error('Local database is not ready.');
+  if (db === null) {
+    throw new Error(
+      i18n._(msg({ id: 'detail.dbNotReady', message: 'Local database is not ready.' })),
+    );
+  }
   return db;
 }
 
@@ -225,9 +231,9 @@ export function chapterHydrationQueryKey(
   return ['manga-detail-chapters', mangaId, mapping?.id ?? 'none', selectionScopeKey];
 }
 
-export function queryErrorMessage(error: unknown): string | undefined {
+export function queryErrorMessage(error: unknown, fallbackMessage: string): string | undefined {
   if (error === null || error === undefined) return undefined;
-  return failureMessage(error, 'The provider request failed.');
+  return failureMessage(error, fallbackMessage);
 }
 
 /**
@@ -235,11 +241,15 @@ export function queryErrorMessage(error: unknown): string | undefined {
  * A source that says the title does not exist is the not-found page instead,
  * since retrying cannot help there.
  */
-export function sourceLoadError(failed: boolean, error: unknown): string | undefined {
+export function sourceLoadError(
+  failed: boolean,
+  error: unknown,
+  fallbackMessage: string,
+): string | undefined {
   if (!failed) return undefined;
   const failure = classifyAppError(error, {
     online: globalThis.navigator.onLine,
-    fallbackMessage: 'This title could not be loaded from its source. Try again.',
+    fallbackMessage,
   });
   return failure.code === 'not-found' ? undefined : failure.message;
 }
@@ -260,14 +270,17 @@ export interface RelatedQueryState {
   readonly refetch: () => unknown;
 }
 
-function toRelatedState(query: RelatedQueryState): MangaDetailRelatedState {
+function toRelatedState(
+  query: RelatedQueryState,
+  fallbackMessage: string,
+): MangaDetailRelatedState {
   return {
     ...(query.data === undefined ? {} : { items: query.data }),
     isLoading: query.isLoading,
     ...(query.error === null || query.error === undefined
       ? {}
       : {
-          error: failureMessage(query.error, 'The provider request failed.'),
+          error: failureMessage(query.error, fallbackMessage),
         }),
     onRetry: () => {
       void query.refetch();
@@ -280,13 +293,18 @@ export function pickRelatedProps(input: {
   readonly canRelate: boolean;
   readonly recommendations: RelatedQueryState;
   readonly relatedTitles: RelatedQueryState;
+  readonly fallbackMessage: string;
 }): {
   readonly recommendations?: MangaDetailRelatedState;
   readonly relatedTitles?: MangaDetailRelatedState;
 } {
   return {
-    ...(input.canRecommend ? { recommendations: toRelatedState(input.recommendations) } : {}),
-    ...(input.canRelate ? { relatedTitles: toRelatedState(input.relatedTitles) } : {}),
+    ...(input.canRecommend
+      ? { recommendations: toRelatedState(input.recommendations, input.fallbackMessage) }
+      : {}),
+    ...(input.canRelate
+      ? { relatedTitles: toRelatedState(input.relatedTitles, input.fallbackMessage) }
+      : {}),
   };
 }
 

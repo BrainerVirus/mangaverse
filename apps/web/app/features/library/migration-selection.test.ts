@@ -94,10 +94,11 @@ describe('collectLibraryMigrationSelection', () => {
     });
 
     expect(libraryMigrationSelectionError(selected(200), 200)).toBeNull();
-    expect(libraryMigrationSelectionError(selected(201), 200)).toContain(
-      'Select at most 200 titles',
-    );
-    expect(libraryMigrationSelectionError(selected(201), 200)).toContain('201 are selected');
+    expect(libraryMigrationSelectionError(selected(201), 200)).toEqual({
+      limit: 200,
+      selected: 201,
+    });
+    expect(libraryMigrationSelectionError(selected(1), 0)).toEqual({ limit: 0, selected: 1 });
     expect(libraryMigrationSelectionError(selected(201), undefined)).toBeNull();
   });
 });

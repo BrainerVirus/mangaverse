@@ -1,5 +1,9 @@
+import type { I18n } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useCallback, useId, useSyncExternalStore } from 'react';
 import { formatters } from '@/i18n/formatters';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Badge,
   Button,
@@ -42,31 +46,52 @@ export interface ContinueReadingSectionProps {
  * last accepted read event. One row tall, so the collection's first cover row stays visible
  * on a phone even with every shelf populated.
  */
-export function ContinueReadingSection({
+export function ContinueReadingSection(props: ContinueReadingSectionProps) {
+  return (
+    <LocaleScope>
+      <LocalizedContinueReadingSection {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedContinueReadingSection({
   items,
   onResume,
   showEmpty = false,
 }: ContinueReadingSectionProps) {
+  const { t } = useLingui();
   const headingId = useId();
   const controller = useRailController();
   if (items.length === 0 && !showEmpty) return null;
+  const heading = t({ id: 'library.upNext', message: 'Up next' });
 
   return (
-    <section aria-label="Up next" className="flex flex-col gap-3">
+    <section aria-label={heading} className="flex flex-col gap-3">
       <SectionHeader
-        title="Up next"
+        title={heading}
         id={headingId}
         action={
           <RailControls
             controller={controller}
-            previousLabel="Previous up next title"
-            nextLabel="Next up next title"
+            previousLabel={t({
+              id: 'library.upNext.previous',
+              comment: 'Rail control label; moves to the previous Up next card.',
+              message: 'Previous up next title',
+            })}
+            nextLabel={t({
+              id: 'library.upNext.next',
+              comment: 'Rail control label; moves to the next Up next card.',
+              message: 'Next up next title',
+            })}
           />
         }
       />
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nothing in progress yet. Open a chapter from your library to start.
+          {t({
+            id: 'library.upNext.empty',
+            message: 'Nothing in progress yet. Open a chapter from your library to start.',
+          })}
         </p>
       ) : (
         <Rail labelledBy={headingId} size="card" controller={controller}>
@@ -90,21 +115,39 @@ export interface RecentlyUpdatedSectionProps {
  * Titles with chapters past the last read one, newest persisted chapter first, as a rail of
  * cover cards. The per-title backlog detail lives on the title page and in the update digest.
  */
-export function RecentlyUpdatedSection({ items, onOpenManga }: RecentlyUpdatedSectionProps) {
+export function RecentlyUpdatedSection(props: RecentlyUpdatedSectionProps) {
+  return (
+    <LocaleScope>
+      <LocalizedRecentlyUpdatedSection {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedRecentlyUpdatedSection({ items, onOpenManga }: RecentlyUpdatedSectionProps) {
+  const { t } = useLingui();
   const headingId = useId();
   const controller = useRailController();
   if (items.length === 0) return null;
+  const heading = t({ id: 'library.recentlyUpdated', message: 'Recently updated' });
 
   return (
-    <section aria-label="Recently updated" className="flex flex-col gap-3">
+    <section aria-label={heading} className="flex flex-col gap-3">
       <SectionHeader
-        title="Recently updated"
+        title={heading}
         id={headingId}
         action={
           <RailControls
             controller={controller}
-            previousLabel="Previous recently updated title"
-            nextLabel="Next recently updated title"
+            previousLabel={t({
+              id: 'library.recentlyUpdated.previous',
+              comment: 'Rail control label; moves to the previous Recently updated card.',
+              message: 'Previous recently updated title',
+            })}
+            nextLabel={t({
+              id: 'library.recentlyUpdated.next',
+              comment: 'Rail control label; moves to the next Recently updated card.',
+              message: 'Next recently updated title',
+            })}
           />
         }
       />
@@ -161,36 +204,86 @@ export interface LibraryUpdatePanelProps {
 function failureSource(
   providerId: string | undefined,
   providerLabels: Readonly<Record<string, string>> | undefined,
+  i18n: I18n,
 ): string {
-  if (providerId === undefined) return 'No provider source';
+  if (providerId === undefined) {
+    return i18n._(msg({ id: 'library.updates.noProviderSource', message: 'No provider source' }));
+  }
   return providerDisplayName(providerId, providerLabels) ?? humanizeProviderId(providerId);
+}
+
+function updateStatusCount(
+  i18n: I18n,
+  status: 'queued' | 'running' | 'done' | 'failed' | 'skipped' | 'cancelled',
+  count: number,
+): string {
+  switch (status) {
+    case 'queued':
+      return i18n._(msg({ id: 'library.updates.count.queued', message: `${count} queued` }));
+    case 'running':
+      return i18n._(msg({ id: 'library.updates.count.running', message: `${count} running` }));
+    case 'done':
+      return i18n._(
+        msg({
+          id: 'library.updates.count.done',
+          message: plural(count, { one: '# done', other: '# done' }),
+        }),
+      );
+    case 'failed':
+      return i18n._(
+        msg({
+          id: 'library.updates.count.failed',
+          message: plural(count, { one: '# failed', other: '# failed' }),
+        }),
+      );
+    case 'skipped':
+      return i18n._(
+        msg({
+          id: 'library.updates.count.skipped',
+          message: plural(count, { one: '# skipped', other: '# skipped' }),
+        }),
+      );
+    case 'cancelled':
+      return i18n._(
+        msg({
+          id: 'library.updates.count.cancelled',
+          message: plural(count, { one: '# cancelled', other: '# cancelled' }),
+        }),
+      );
+  }
 }
 
 function isProblem(item: LibraryUpdateItem): boolean {
   return item.status === 'failed' || item.status === 'skipped';
 }
 
-function summarize(report: LibraryUpdateReport | undefined, running: boolean): string {
+function summarize(report: LibraryUpdateReport | undefined, running: boolean, i18n: I18n): string {
   if (running) {
     const items = report?.items ?? [];
-    const counts = [
-      ['queued', 'queued'],
-      ['running', 'running'],
-      ['done', 'done'],
-      ['failed', 'failed'],
-      ['skipped', 'skipped'],
-      ['cancelled', 'cancelled'],
-    ] as const;
+    const counts = ['queued', 'running', 'done', 'failed', 'skipped', 'cancelled'] as const;
     const parts = counts
-      .map(([status, label]) => ({
-        label,
+      .map((status) => ({
+        status,
         count: items.filter((item) => item.status === status).length,
       }))
       .filter((entry) => entry.count > 0)
-      .map((entry) => `${entry.count} ${entry.label}`);
-    return `Checking for updates… ${parts.length === 0 ? 'starting' : parts.join(' · ')}.`;
+      .map((entry) => updateStatusCount(i18n, entry.status, entry.count));
+    const summary =
+      parts.length === 0
+        ? i18n._(msg({ id: 'library.updates.starting', message: 'starting' }))
+        : parts.join(' · ');
+    return i18n._(
+      msg({ id: 'library.updates.checking', message: `Checking for updates… ${summary}.` }),
+    );
   }
-  if (report === undefined) return 'Check your providers for new chapters.';
+  if (report === undefined) {
+    return i18n._(
+      msg({
+        id: 'library.updates.hint',
+        message: 'Check your providers for new chapters.',
+      }),
+    );
+  }
 
   const checked = report.items.filter((item) => item.status === 'done').length;
   const newChapters = report.items.reduce((sum, item) => sum + item.newChapterCount, 0);
@@ -198,21 +291,63 @@ function summarize(report: LibraryUpdateReport | undefined, running: boolean): s
   const failed = report.items.filter((item) => item.status === 'failed').length;
   const skipped = report.items.filter((item) => item.status === 'skipped').length;
   const parts = [
-    `${checked} checked`,
-    newChapters === 1 ? '1 new chapter' : `${newChapters} new chapters`,
+    i18n._(
+      msg({
+        id: 'library.updates.checked',
+        message: plural(checked, { one: '# checked', other: '# checked' }),
+      }),
+    ),
+    i18n._(
+      msg({
+        id: 'library.updates.newChapters',
+        message: plural(newChapters, { one: '# new chapter', other: '# new chapters' }),
+      }),
+    ),
   ];
   if (updatedChapters > 0) {
-    parts.push(updatedChapters === 1 ? '1 updated chapter' : `${updatedChapters} updated chapters`);
+    parts.push(
+      i18n._(
+        msg({
+          id: 'library.updates.updatedChapters',
+          message: plural(updatedChapters, {
+            one: '# updated chapter',
+            other: '# updated chapters',
+          }),
+        }),
+      ),
+    );
   }
-  if (failed > 0) parts.push(`${failed} failed`);
-  if (skipped > 0) parts.push(`${skipped} skipped`);
-  return `${report.status === 'cancelled' ? 'Cancelled · ' : ''}${parts.join(' · ')}`;
+  if (failed > 0) {
+    parts.push(
+      i18n._(
+        msg({
+          id: 'library.updates.failedCount',
+          message: plural(failed, { one: '# failed', other: '# failed' }),
+        }),
+      ),
+    );
+  }
+  if (skipped > 0) {
+    parts.push(
+      i18n._(
+        msg({
+          id: 'library.updates.skippedCount',
+          message: plural(skipped, { one: '# skipped', other: '# skipped' }),
+        }),
+      ),
+    );
+  }
+  const summary = parts.join(' · ');
+  return report.status === 'cancelled'
+    ? `${i18n._(msg({ id: 'library.updates.cancelledLabel', message: 'Cancelled' }))} · ${summary}`
+    : summary;
 }
 
 /** "checked 2 hours ago" from the report's finish time; absent on a running or dateless report. */
 function checkedLabel(
   report: LibraryUpdateReport | undefined,
   running: boolean,
+  i18n: I18n,
 ): string | undefined {
   if (running || report?.finishedAt === undefined) return undefined;
   const finished = new Date(report.finishedAt);
@@ -225,7 +360,7 @@ function checkedLabel(
       : diffMinutes <= -60
         ? relative.format(Math.round(diffMinutes / 60), 'hour')
         : relative.format(diffMinutes, 'minute');
-  return `Checked ${formatted}`;
+  return i18n._(msg({ id: 'library.updates.checkedLabel', message: `Checked ${formatted}` }));
 }
 
 /** Below the `sm` breakpoint the digest collapses to one line; Tailwind's `sm` is 640px. */
@@ -264,24 +399,28 @@ function DigestBody({
   onOpenChapter,
   digestChapters,
 }: DigestBodyProps) {
+  const { t, i18n: active } = useLingui();
   const { report, status, onCheck, onCancel, onRetry, onClearReport } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
   const failed = problems.filter((item) => item.status === 'failed');
   const fresh = (report?.items ?? []).filter((item) => item.newChapterCount > 0);
-  const checked = checkedLabel(report, running);
+  const checked = checkedLabel(report, running, active);
 
   return (
     <>
       <div className="flex flex-col gap-1">
         <output aria-live="polite" className="block text-sm text-muted-foreground">
-          {summarize(report, running)}
+          {summarize(report, running, active)}
           {checked === undefined ? null : ` · ${checked}`}
         </output>
       </div>
 
       {fresh.length > 0 ? (
-        <ul aria-label="New chapters" className="flex flex-col divide-y divide-border">
+        <ul
+          aria-label={t({ id: 'library.updates.newChaptersList', message: 'New chapters' })}
+          className="flex flex-col divide-y divide-border"
+        >
           {fresh.map((item) => {
             const chapter = digestChapters?.get(item.entryId);
             return (
@@ -300,21 +439,39 @@ function DigestBody({
                   )}
                   <p className="truncate type-meta text-muted-foreground">
                     {chapter?.chapterTitle ??
-                      (item.newChapterCount === 1
-                        ? '1 new chapter'
-                        : `${item.newChapterCount} new chapters`)}
+                      t({
+                        id: 'library.updates.newChaptersCount',
+                        message: plural(item.newChapterCount, {
+                          one: '# new chapter',
+                          other: '# new chapters',
+                        }),
+                      })}
                   </p>
                 </div>
-                <Badge as="span">{item.newChapterCount} new</Badge>
+                <Badge as="span">
+                  {t({
+                    id: 'library.updates.newBadge',
+                    comment: 'Badge on a new-chapter digest row.',
+                    message: `${item.newChapterCount} new`,
+                  })}
+                </Badge>
                 {chapter !== undefined && onOpenChapter !== undefined ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="secondary"
-                    aria-label={`Read ${chapter.chapterTitle} of ${item.title}`}
+                    aria-label={t({
+                      id: 'library.updates.readChapterAria',
+                      comment: 'Read button accessible name; chapter title then manga title.',
+                      message: `Read ${chapter.chapterTitle} of ${item.title}`,
+                    })}
                     onClick={() => onOpenChapter(chapter.chapterId)}
                   >
-                    Read {chapter.chapterTitle}
+                    {t({
+                      id: 'library.updates.readChapter',
+                      comment: 'Read button label; chapter title follows.',
+                      message: `Read ${chapter.chapterTitle}`,
+                    })}
                   </Button>
                 ) : null}
               </li>
@@ -324,7 +481,10 @@ function DigestBody({
       ) : null}
 
       {problems.length > 0 ? (
-        <ul aria-label="Update failures" className="flex flex-col gap-2">
+        <ul
+          aria-label={t({ id: 'library.updates.failuresList', message: 'Update failures' })}
+          className="flex flex-col gap-2"
+        >
           {problems.map((item) => (
             <ListRow
               as="li"
@@ -336,8 +496,10 @@ function DigestBody({
               <div className="min-w-0 flex-1 basis-56">
                 <p className="truncate text-sm font-medium">{item.title}</p>
                 <p className="text-xs break-words text-muted-foreground">
-                  {failureSource(item.providerId, providerLabels)} ·{' '}
-                  {item.status === 'skipped' ? 'Skipped' : 'Failed'}
+                  {failureSource(item.providerId, providerLabels, active)} ·{' '}
+                  {item.status === 'skipped'
+                    ? t({ id: 'library.updates.skipped', message: 'Skipped' })
+                    : t({ id: 'library.updates.failed', message: 'Failed' })}
                   {item.reason === undefined ? '' : `: ${item.reason}`}
                 </p>
               </div>
@@ -349,7 +511,7 @@ function DigestBody({
                   disabled={running}
                   onClick={() => onRetry([item.entryId])}
                 >
-                  Retry
+                  {t({ id: 'sync.retry', message: 'Retry' })}
                 </Button>
               ) : null}
             </ListRow>
@@ -360,7 +522,7 @@ function DigestBody({
       <div className="flex flex-wrap items-center gap-2">
         {running ? (
           <Button type="button" size="sm" variant="outline" onClick={onCancel}>
-            Cancel updates
+            {t({ id: 'library.updates.cancel', message: 'Cancel updates' })}
           </Button>
         ) : null}
         {!running && failed.length > 0 ? (
@@ -370,17 +532,17 @@ function DigestBody({
             variant="outline"
             onClick={() => onRetry(failed.map((item) => item.entryId))}
           >
-            Retry failed
+            {t({ id: 'library.updates.retryFailed', message: 'Retry failed' })}
           </Button>
         ) : null}
         {!running && report !== undefined ? (
           <Button type="button" size="sm" variant="ghost" onClick={onClearReport}>
-            Clear report
+            {t({ id: 'library.updates.clearReport', message: 'Clear report' })}
           </Button>
         ) : null}
         <Button type="button" size="sm" onClick={onCheck} disabled={running || disabled}>
           <RefreshCw aria-hidden className="size-4" />
-          Check for updates
+          {t({ id: 'library.updates.check', message: 'Check for updates' })}
         </Button>
       </div>
     </>
@@ -392,7 +554,15 @@ function DigestBody({
  * ("3 new chapters · checked 2h ago · Review") that opens the same digest in a sheet, so the
  * collection's first cover row stays in the first viewport.
  */
-export function LibraryUpdatePanel({
+export function LibraryUpdatePanel(props: LibraryUpdatePanelProps) {
+  return (
+    <LocaleScope>
+      <LocalizedLibraryUpdatePanel {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLibraryUpdatePanel({
   updates,
   disabled = false,
   providerLabels,
@@ -400,6 +570,7 @@ export function LibraryUpdatePanel({
   onOpenChapter,
   digestChapters,
 }: LibraryUpdatePanelProps) {
+  const { t, i18n: active } = useLingui();
   const [reviewOpen, setReviewOpen] = useStateReducer(
     (_open: boolean, next: boolean) => next,
     false,
@@ -407,7 +578,8 @@ export function LibraryUpdatePanel({
   const phone = usePhonePresentation();
   const { report, status } = updates;
   const running = status === 'running';
-  const checked = checkedLabel(report, running);
+  const checked = checkedLabel(report, running, active);
+  const updatesLabel = t({ id: 'library.updates.title', message: 'Updates' });
   const body = (
     <DigestBody
       updates={updates}
@@ -422,8 +594,11 @@ export function LibraryUpdatePanel({
   if (!phone) {
     return (
       <Card>
-        <section aria-label="Library updates" className="flex flex-col gap-4 p-4">
-          <h2 className="type-heading">Updates</h2>
+        <section
+          aria-label={t({ id: 'library.updates.region', message: 'Library updates' })}
+          className="flex flex-col gap-4 p-4"
+        >
+          <h2 className="type-heading">{updatesLabel}</h2>
           {body}
         </section>
       </Card>
@@ -431,27 +606,27 @@ export function LibraryUpdatePanel({
   }
 
   return (
-    <section aria-label="Library updates">
+    <section aria-label={t({ id: 'library.updates.region', message: 'Library updates' })}>
       <button
         type="button"
         className="flex w-full items-center gap-2 rounded-control px-1 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onClick={() => setReviewOpen(true)}
       >
         <span className="min-w-0 flex-1 truncate type-meta text-muted-foreground">
-          {summarize(report, running)}
+          {summarize(report, running, active)}
           {checked === undefined ? null : ` · ${checked}`}
         </span>
         <span className="flex shrink-0 items-center gap-1 type-label">
-          Review
+          {t({ id: 'library.updates.review', message: 'Review' })}
           <ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" />
         </span>
       </button>
       <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
         <SheetContent side="bottom">
           <SheetHeader>
-            <SheetTitle>Updates</SheetTitle>
+            <SheetTitle>{updatesLabel}</SheetTitle>
             <SheetDescription>
-              {summarize(report, running)}
+              {summarize(report, running, active)}
               {checked === undefined ? null : ` · ${checked}`}
             </SheetDescription>
           </SheetHeader>

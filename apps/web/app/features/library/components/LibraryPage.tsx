@@ -1,4 +1,7 @@
+import { plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { EmptyState, ErrorState, PageContainer, PageHeader } from '@app/design-system';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -17,6 +20,7 @@ import type { LibraryOverviewData } from '../fetch-library-overview.js';
 import {
   collectLibraryMigrationSelection,
   libraryMigrationSelectionError,
+  type LibraryMigrationOverflow,
   type LibraryMigrationSelection,
 } from '../migration-selection.js';
 import { hasLibraryFilters } from '../view-state.js';
@@ -40,7 +44,7 @@ function handOffMigrationSelection(input: {
   readonly items: readonly LibraryItem[];
   readonly entryIds: readonly LibraryEntryId[];
   readonly limit: number | undefined;
-  readonly onError: (error: string | null) => void;
+  readonly onError: (error: LibraryMigrationOverflow | null) => void;
   readonly onMigrate: (selection: LibraryMigrationSelection) => void;
 }): void {
   const handoff = collectLibraryMigrationSelection(input.items, input.entryIds);
@@ -86,11 +90,6 @@ function collectProviders(items: readonly LibraryItem[]): ProviderId[] {
     for (const mapping of item.manga.providerMappings) providers.add(mapping.providerId);
   }
   return [...providers].sort((a, b) => formatters().collator.compare(a, b));
-}
-
-/** The count badge waits for the count: a placeholder page must not claim "0 titles". */
-function headerCount(isLoading: boolean, itemCount: number) {
-  return isLoading ? {} : { count: itemCount, countLabel: itemCount === 1 ? 'title' : 'titles' };
 }
 
 /** One swap from placeholders to content: the rows wait for the shelves' first load too. */
@@ -188,13 +187,17 @@ function LibraryStatus({
   onRetry,
   onClearFilters,
 }: LibraryStatusProps) {
+  const { t } = useLingui();
   // An empty-library message before the rows have loaded would be premature.
   if (isLoading) return <LibraryLoadingRegion layout={layout} updates={updates} />;
   if (isError) {
     return (
       <ErrorState
-        title="Could not load library"
-        message="Local data failed to load. Try again in a moment."
+        title={t({ id: 'library.loadError', message: 'Could not load library' })}
+        message={t({
+          id: 'library.localLoadError',
+          message: 'Local data failed to load. Try again in a moment.',
+        })}
         {...(onRetry === undefined ? {} : { onRetry })}
       />
     );
@@ -202,7 +205,13 @@ function LibraryStatus({
   if (itemCount > 0) return null;
   if (filtersActive) {
     return (
-      <EmptyState type="no-results" action={{ label: 'Clear filters', onClick: onClearFilters }} />
+      <EmptyState
+        type="no-results"
+        action={{
+          label: t({ id: 'library.clearFilters', message: 'Clear filters' }),
+          onClick: onClearFilters,
+        }}
+      />
     );
   }
   return (
@@ -210,7 +219,12 @@ function LibraryStatus({
       type="no-library"
       {...(onBrowse === undefined
         ? {}
-        : { action: { label: 'Browse providers', onClick: onBrowse } })}
+        : {
+            action: {
+              label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
+              onClick: onBrowse,
+            },
+          })}
     />
   );
 }
@@ -367,7 +381,7 @@ interface LibraryCollectionProps {
   readonly filtersActive: boolean;
   readonly selection: LibrarySelection;
   readonly categories: LibraryPageData['categories'];
-  readonly migrationError: string | null;
+  readonly migrationError: LibraryMigrationOverflow | null;
   readonly revealRef: RefObject<HTMLDivElement | null>;
   readonly onOpenManga: (mangaId: MangaId) => void;
   readonly onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
@@ -405,6 +419,7 @@ function LibraryCollection({
   sourceLabels,
   updates,
 }: LibraryCollectionProps) {
+  const { t } = useLingui();
   if (itemCount === 0 || regionLoading || isError) return null;
   return (
     <div
@@ -446,7 +461,18 @@ function LibraryCollection({
       />
       {migrationError !== null ? (
         <p role="alert" className="text-sm break-words text-destructive">
-          {migrationError}
+          {t({
+            id: 'library.migrationLimit',
+            message: plural(migrationError.limit, {
+              one: 'Select at most # title per migration batch;',
+              other: 'Select at most # titles per migration batch;',
+            }),
+          })}{' '}
+          {t({
+            id: 'library.migrationSelected',
+            comment: 'Follows the batch-limit sentence; selected count first.',
+            message: `${migrationError.selected} are selected. Narrow the selection and try again.`,
+          })}
         </p>
       ) : null}
       <VirtualLibraryGrid
@@ -469,7 +495,15 @@ function LibraryCollection({
   );
 }
 
-export function LibraryPage({
+export function LibraryPage(props: LibraryPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedLibraryPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLibraryPage({
   data,
   isLoading,
   isError,
@@ -489,13 +523,14 @@ export function LibraryPage({
   onOpenChapter,
   updates,
 }: LibraryPageProps) {
+  const { t } = useLingui();
   const { items, itemCount, categories, providers } = libraryViewOf(data);
   const regionLoading = isRegionLoading({ isLoading, isError, isOverviewLoading, itemCount });
   // The collection settles in where its skeleton stood (m11); the header never moves.
   const revealRef = useSkeletonReveal(regionLoading);
   const filtersActive = hasLibraryFilters(viewState.filter);
   const selection = useLibrarySelection(items);
-  const [migrationError, setMigrationError] = useState<string | null>(null);
+  const [migrationError, setMigrationError] = useState<LibraryMigrationOverflow | null>(null);
   const { clearSelection: clearSelectedIds } = selection;
   const clearSelection = useCallback(() => {
     clearSelectedIds();
@@ -527,11 +562,26 @@ export function LibraryPage({
 
   return (
     <PageContainer>
-      <section aria-label="Library" className="flex flex-col gap-6">
+      <section
+        aria-label={t({ id: 'library.title', message: 'Library' })}
+        className="flex flex-col gap-6"
+      >
         <PageHeader
-          title="Library"
-          description="Your saved manga, comics, and webtoons"
-          {...headerCount(isLoading, itemCount)}
+          title={t({ id: 'library.title', message: 'Library' })}
+          description={t({
+            id: 'library.description',
+            message: 'Your saved manga, comics, and webtoons',
+          })}
+          {...(isLoading
+            ? {}
+            : {
+                count: itemCount,
+                countLabel: t({
+                  id: 'library.countLabel',
+                  comment: 'Unit beside the library title total.',
+                  message: plural(itemCount, { one: 'title', other: 'titles' }),
+                }),
+              })}
           {...(!selection.selectionMode && (itemCount > 0 || isLoading)
             ? {
                 actions: (

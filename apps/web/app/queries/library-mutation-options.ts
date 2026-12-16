@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro';
 import type { AppDrizzleDb } from '@app/db';
 import {
   addMangaToLibrary,
@@ -14,13 +15,16 @@ import {
 } from '@/features/library';
 import type { LibraryEntryId, MangaId } from '@app/shared';
 import type { QueryClient } from '@tanstack/react-query';
+import { i18n } from '@/i18n/runtime';
 import { feedback } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { drainMangaRefreshQueue, enqueueMangaRefresh } from '../lib/manga-refresh-queue.js';
 
 function assertDb(db: AppDrizzleDb | null): asserts db is AppDrizzleDb {
   if (db === null) {
-    throw new Error('Local database is not ready.');
+    throw new Error(
+      i18n._(msg({ id: 'library.dbNotReady', message: 'Local database is not ready.' })),
+    );
   }
 }
 
@@ -34,7 +38,15 @@ export function createAddToLibraryMutationOptions(
   mangaId: MangaId,
 ) {
   return {
-    meta: saveFeedback('Could not add this title to your library.', 'Added to library'),
+    meta: saveFeedback(
+      i18n._(
+        msg({
+          id: 'library.addError',
+          message: 'Could not add this title to your library.',
+        }),
+      ),
+      i18n._(msg({ id: 'library.added', message: 'Added to library' })),
+    ),
     mutationFn: async (entryId: LibraryEntryId) => {
       assertDb(db);
       // Save first: the local entry is the durable outcome even when the
@@ -84,7 +96,14 @@ export function createRemoveFromLibraryMutationOptions(
   mangaId: MangaId,
 ) {
   return {
-    meta: saveFeedback('Could not remove this title from your library.'),
+    meta: saveFeedback(
+      i18n._(
+        msg({
+          id: 'library.removeError',
+          message: 'Could not remove this title from your library.',
+        }),
+      ),
+    ),
     mutationFn: async () => {
       assertDb(db);
       const result = await removeMangaFromLibrary(db, mangaId);
@@ -117,7 +136,9 @@ export function createToggleFavoriteMutationOptions(
   mangaId: MangaId,
 ) {
   return {
-    meta: saveFeedback('Could not update favorites.'),
+    meta: saveFeedback(
+      i18n._(msg({ id: 'library.favoriteError', message: 'Could not update favorites.' })),
+    ),
     mutationFn: async (favorite: boolean) => {
       assertDb(db);
       const result = await setMangaFavorite(db, mangaId, favorite);
@@ -147,7 +168,9 @@ export function createLibraryOrganizationMutationOptions(
   queryClient: QueryClient,
 ) {
   return {
-    meta: saveFeedback('Could not update your library.'),
+    meta: saveFeedback(
+      i18n._(msg({ id: 'library.updateError', message: 'Could not update your library.' })),
+    ),
     mutationFn: async (action: LibraryOrganizationAction): Promise<void> => {
       assertDb(db);
       const result = await applyLibraryOrganizationAction(db, action);
