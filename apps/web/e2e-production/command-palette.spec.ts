@@ -175,9 +175,10 @@ test('Given the palette opened from the sidebar, When it is driven by keyboard a
   const groups = await palette.getByRole('group').allTextContents();
   expect(groups[0]).toContain('Navigation');
   const highlighted = palette.locator('[data-slot="command-item"][data-highlighted]');
-  await expect(highlighted).toHaveText('Go to Discover');
+  await expect(highlighted).toContainText('Go to Discover');
+  await expect(highlighted.locator('[data-slot="kbd"]')).toHaveCount(2);
   await page.keyboard.press('ArrowDown');
-  await expect(highlighted).toHaveText('Go to Library');
+  await expect(highlighted).toContainText('Go to Library');
   await expect(search).toBeFocused();
 
   // Tab stays inside the palette.
@@ -509,4 +510,96 @@ test('Given the palette is open, When an agent searches and runs a command, Then
   await expect(page).toHaveURL(/\/backup/, { timeout: 20_000 });
   await expect(palette).toBeHidden();
   await expect(opener).toBeFocused();
+});
+
+test('Given a library title, When the palette searches for it, Then the local title result opens its detail page', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await expect(page.getByText('In library')).toBeVisible();
+  await waitForPingQuiet(page);
+
+  await page.goto('/library');
+  const palette = await openCommandPalette(page);
+  await page.getByLabel('Search commands').fill('kuro');
+  const titlesGroup = palette.getByRole('group').filter({ hasText: 'Library titles' });
+  const titleResult = titlesGroup.getByRole('option', { name: `Open ${TITLE}` });
+  await expect(titleResult).toBeVisible({ timeout: 20_000 });
+  await titleResult.click();
+  await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`), { timeout: 20_000 });
+  await expect(palette).toBeHidden();
+});
+
+test('Given the shell, When ? is pressed, Then the keyboard shortcuts dialog opens and Escape returns focus', async ({
+  page,
+  quickOnboarding,
+}) => {
+  const opener = page.getByRole('button', { name: 'Open command palette' });
+  await opener.focus();
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByText('Open command palette')).toBeVisible();
+  await expect(dialog.getByText('Go to Library')).toBeVisible();
+  await expect(dialog.locator('[data-slot="kbd"]').first()).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+test('Given the palette, When the shortcuts help command runs, Then the shortcuts dialog opens after it closes', async ({
+  page,
+  quickOnboarding,
+}) => {
+  const palette = await openCommandPalette(page);
+  await palette.getByLabel('Search commands').fill('keyboard shortcuts');
+  await page.keyboard.press('Enter');
+  await expect(palette).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeHidden();
+});
+
+test('Given the shell, When G then L is pressed, Then Library opens; / opens Search with its field focused', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.goto('/settings/reader');
+  await expect(page.getByRole('heading', { name: 'Reader settings' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.keyboard.press('g');
+  await page.keyboard.press('l');
+  await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
+
+  await page.keyboard.press('/');
+  await expect(page).toHaveURL(/\/search/, { timeout: 20_000 });
+  await expect(page.getByTestId('search-input')).toBeFocused({ timeout: 20_000 });
+});
+
+test('Given a palette command was just run, When the palette reopens, Then the target is listed first under Recent', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.goto('/settings/reader');
+  await expect(page.getByRole('heading', { name: 'Reader settings' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const first = await openCommandPalette(page);
+  await first.getByLabel('Search commands').fill('library');
+  await first.getByRole('option', { name: 'Go to Library' }).click();
+  await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
+  await expect(first).toBeHidden();
+
+  const second = await openCommandPalette(page);
+  const groups = second.getByRole('group');
+  await expect(groups.first()).toContainText('Recent');
+  await expect(groups.first().getByRole('option', { name: 'Go to Library' })).toBeVisible();
 });

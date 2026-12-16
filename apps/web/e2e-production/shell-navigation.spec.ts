@@ -105,7 +105,8 @@ test('Given the collapsed rail, When a rail link takes keyboard focus, Then its 
   await expect(tooltip).toHaveAttribute('data-side', 'right');
   // The trigger keeps its own name, and the tooltip is tied to it.
   const name = await trigger.getAttribute('aria-label');
-  await expect(tooltip).toHaveText(name ?? '');
+  await expect(tooltip).toContainText(name ?? '');
+  await expect(tooltip.locator('[data-slot="kbd"]')).toHaveCount(1);
   await expect(trigger).toHaveAccessibleName(name ?? '');
   const tooltipId = await tooltip.getAttribute('id');
   const refs = `${(await trigger.getAttribute('aria-labelledby')) ?? ''} ${(await trigger.getAttribute('aria-describedby')) ?? ''}`;
