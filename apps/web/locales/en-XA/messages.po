@@ -1803,3 +1803,278 @@ msgstr ""
 #: app/features/sync/components/SyncSettingsSection.tsx:87
 msgid "sync.upToDate"
 msgstr ""
+
+#. Suggestion to open the provider site in a browser; provider name first.
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:68
+msgid "checkConnection.browserTest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:185
+msgid "checkConnection.check"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:184
+msgid "checkConnection.checking"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:63
+msgid "checkConnection.dnsButton"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:57
+msgid "checkConnection.dnsSetting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:211
+msgid "checkConnection.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:91
+msgid "checkConnection.report.networkDown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:86
+msgid "checkConnection.report.offline"
+msgstr ""
+
+#. Only the provider probe failed; provider name follows.
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:96
+msgid "checkConnection.report.providerBlocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:107
+msgid "checkConnection.report.providerReachable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:102
+msgid "checkConnection.report.providerRefusing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:67
+msgid "checkConnection.vpn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:448
+msgid "discover.addToLibrary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1209
+msgid "discover.allProviders"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:479
+#: app/features/search/components/DiscoverPage.tsx:1263
+msgid "discover.allSectionsFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:553
+msgid "discover.backToDiscover"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1055
+msgid "discover.browseProviders"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:188
+msgid "discover.copied"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:181
+#: app/features/search/components/DiscoverPage.tsx:504
+#: app/features/search/components/DiscoverPage.tsx:626
+#: app/features/search/components/DiscoverPage.tsx:988
+msgid "discover.copyDetails"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:191
+msgid "discover.copyFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:869
+msgid "discover.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:319
+msgid "discover.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:447
+msgid "discover.inLibrary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:153
+#: app/routes/discover.lazy.tsx:382
+msgid "discover.libraryFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:386
+msgid "discover.libraryFailedMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:167
+msgid "discover.loadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:745
+msgid "discover.loadMoreFailed"
+msgstr ""
+
+#. Failure summary followed by the typed network cause.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:486
+msgid "discover.networkCause"
+msgstr ""
+
+#. Next-card control for one Discover section rail.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:251
+msgid "discover.nextSection"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:160
+msgid "discover.offline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:437
+msgid "discover.open"
+msgstr ""
+
+#. Previous-card control for one Discover section rail.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:246
+msgid "discover.previousSection"
+msgstr ""
+
+#. Provider name followed by the Discover feed load failure.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:494
+msgid "discover.providerLoadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1201
+msgid "discover.providers"
+msgstr ""
+
+#. Provider name, then the remaining rate-limit wait in seconds.
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:131
+msgid "discover.rateLimited"
+msgstr ""
+
+#. Accessible name of one section title grid.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:695
+msgid "discover.sectionGrid"
+msgstr ""
+
+#. Section title followed by its load failure.
+#. Section title followed by its load failure.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:289
+#: app/features/search/components/DiscoverPage.tsx:609
+msgid "discover.sectionLoadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:297
+#: app/features/search/components/DiscoverPage.tsx:616
+msgid "discover.sectionLoadFallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:242
+msgid "discover.seeAll"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:43
+msgid "discover.sessionExpired.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:39
+msgid "discover.sessionExpired.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:401
+msgid "discover.settingsFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:403
+msgid "discover.settingsFailedMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:33
+msgid "discover.signIn.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:51
+msgid "discover.signIn.region"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:29
+msgid "discover.signIn.title"
+msgstr ""
+
+#. Spotlight label followed by the section it draws from.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:414
+msgid "discover.spotlight"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:546
+msgid "discover.thisProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:864
+#: app/features/search/components/DiscoverPage.tsx:868
+msgid "discover.title"
+msgstr ""
+
+#. Unit beside the Discover title total.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:876
+msgid "discover.titlesLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1164
+msgid "discover.trending"
+msgstr ""

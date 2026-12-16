@@ -107,6 +107,16 @@ describe('Discover page composition', () => {
     expect(screen.getByRole('tablist', { name: 'Discover providers' })).toBeInTheDocument();
   });
 
+  it('picks the Spotlight by the stable section id, not its localized display title', () => {
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Tendencias', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+      ]),
+    });
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Tendencias');
+  });
+
   it('keeps the provider tab strip for a single provider (one tab, still named)', () => {
     renderPage();
     const tabs = screen.getAllByRole('tab');

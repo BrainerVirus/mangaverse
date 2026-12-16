@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Button, useStateReducer } from '@app/design-system';
 import {
   buildConnectionReport,
@@ -7,6 +8,7 @@ import {
 } from '@app/shared';
 import { useMemo } from 'react';
 
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { createAppPlatformAdapter } from '@/features/diagnostics/create-app-platform-adapter.js';
 
 export interface CheckConnectionProps {
@@ -40,22 +42,73 @@ function probeReducer(_state: ProbeState, event: ProbeEvent): ProbeState {
   }
 }
 
-function suggestionContent(
-  suggestion: ConnectionSuggestionKind,
-  providerName: string,
-  onOpenDns: (() => void) | undefined,
-) {
+function SuggestionContent({
+  suggestion,
+  providerName,
+  onOpenDns,
+}: {
+  readonly suggestion: ConnectionSuggestionKind;
+  readonly providerName: string;
+  readonly onOpenDns: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
   if (suggestion === 'dns') {
     return onOpenDns === undefined ? (
-      'Change the DNS resolver in Settings.'
+      t({
+        id: 'checkConnection.dnsSetting',
+        message: 'Change the DNS resolver in Settings.',
+      })
     ) : (
       <Button type="button" variant="outline" size="sm" onClick={onOpenDns}>
-        Change DNS resolver
+        {t({ id: 'checkConnection.dnsButton', message: 'Change DNS resolver' })}
       </Button>
     );
   }
-  if (suggestion === 'vpn') return 'Try a VPN.';
-  return `Open ${providerName} in your browser as a test.`;
+  if (suggestion === 'vpn') return t({ id: 'checkConnection.vpn', message: 'Try a VPN.' });
+  return t({
+    id: 'checkConnection.browserTest',
+    comment: 'Suggestion to open the provider site in a browser; provider name first.',
+    message: `Open ${providerName} in your browser as a test.`,
+  });
+}
+
+/** Localized report copy keyed by the report's stable kind, never its English text. */
+function ConnectionReportMessage({
+  report,
+  providerName,
+}: {
+  readonly report: ConnectionReport;
+  readonly providerName: string;
+}) {
+  const { t } = useLingui();
+  switch (report.kind) {
+    case 'offline':
+      return t({
+        id: 'checkConnection.report.offline',
+        message: "You're offline. Reconnect and try again.",
+      });
+    case 'network-down':
+      return t({
+        id: 'checkConnection.report.networkDown',
+        message: 'Your network may be down or blocking this app.',
+      });
+    case 'provider-blocked':
+      return t({
+        id: 'checkConnection.report.providerBlocked',
+        comment: 'Only the provider probe failed; provider name follows.',
+        message: `Only ${providerName} can't be reached. Your ISP or DNS may be blocking it.`,
+      });
+    case 'provider-refusing':
+      return t({
+        id: 'checkConnection.report.providerRefusing',
+        message: 'The site is refusing requests (blocked or rate-limited).',
+      });
+    case 'provider-reachable':
+      return t({
+        id: 'checkConnection.report.providerReachable',
+        message: 'The site answered. Try the search again.',
+      });
+  }
 }
 
 function reportFor(
@@ -73,12 +126,21 @@ function reportFor(
  * hedged paragraph and optional suggestions. It never changes DNS: the link only
  * opens the setting for the user to choose.
  */
-export function CheckConnection({
+export function CheckConnection(props: CheckConnectionProps) {
+  return (
+    <LocaleScope>
+      <LocalizedCheckConnection {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedCheckConnection({
   providerId,
   providerName,
   dnsAvailable,
   onOpenDns,
 }: CheckConnectionProps) {
+  const { t } = useLingui();
   const [state, dispatch] = useStateReducer<ProbeState, ProbeEvent>(probeReducer, { kind: 'idle' });
   const probe = useMemo(() => createAppPlatformAdapter().networkProbe, []);
 
@@ -118,16 +180,26 @@ export function CheckConnection({
         aria-busy={running}
         onClick={run}
       >
-        {running ? 'Checking…' : 'Check connection'}
+        {running
+          ? t({ id: 'checkConnection.checking', message: 'Checking…' })
+          : t({ id: 'checkConnection.check', message: 'Check connection' })}
       </Button>
 
       {state.kind === 'done' ? (
         <div className="flex flex-col gap-2" data-testid="check-connection-result">
-          <output className="text-sm text-muted-foreground">{state.report.message}</output>
+          <output className="text-sm text-muted-foreground">
+            <ConnectionReportMessage report={state.report} providerName={providerName} />
+          </output>
           {state.report.suggestions.length > 0 ? (
             <ul className="flex flex-col items-start gap-1 text-sm text-muted-foreground">
               {state.report.suggestions.map((suggestion) => (
-                <li key={suggestion}>{suggestionContent(suggestion, providerName, onOpenDns)}</li>
+                <li key={suggestion}>
+                  <SuggestionContent
+                    suggestion={suggestion}
+                    providerName={providerName}
+                    onOpenDns={onOpenDns}
+                  />
+                </li>
               ))}
             </ul>
           ) : null}
@@ -136,7 +208,7 @@ export function CheckConnection({
 
       {state.kind === 'failed' ? (
         <output className="text-sm text-muted-foreground">
-          Could not run the check. Try again.
+          {t({ id: 'checkConnection.failed', message: 'Could not run the check. Try again.' })}
         </output>
       ) : null}
     </div>

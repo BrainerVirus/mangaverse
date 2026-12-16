@@ -16,6 +16,8 @@ import { formatters } from '../formatters.js';
 import { cookieLocale, direction, LOCALE_COOKIE, resolveLocale } from '../locale.js';
 import { activateLocale, followLocale } from '../runtime.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
+import { DiscoverPage } from '@/features/search/components/DiscoverPage';
+import { toMangaId, toProviderMappingId, type MangaIdentity } from '@app/shared';
 
 vi.mock('@/providers/local-db-provider', () => ({
   useLocalDb: () => null,
@@ -84,6 +86,73 @@ it('renders the typed content-selection no-match warning from the Spanish catalo
   expect(screen.getByTestId('no-match')).toHaveTextContent('MangaDex ofrece: en, ja.');
   expect(screen.getByTestId('no-match')).toHaveTextContent(
     'El filtro temporal haw solo se aplica a esta búsqueda',
+  );
+});
+
+it('renders the Discover surface from the Spanish catalog', async () => {
+  await activateLocale('es');
+  const manga: MangaIdentity = {
+    id: toMangaId('m1'),
+    canonicalTitle: 'Uno',
+    alternativeTitles: [],
+    authors: [],
+    artists: [],
+    tags: [],
+    status: 'ongoing',
+    contentRating: 'safe',
+    providerMappings: [],
+    defaultProviderMappingId: toProviderMappingId('map-1'),
+    merged: false,
+  };
+  const noop = vi.fn<() => void>();
+  render(
+    <DiscoverPage
+      data={{
+        providers: [
+          {
+            providerId: 'p',
+            providerName: 'MangaDex',
+            sections: [
+              {
+                id: 'trending',
+                title: 'Tendencias',
+                capability: 'discovery.browse',
+                results: [manga],
+                status: 'ok',
+              },
+              {
+                id: 'popular',
+                title: 'Popular',
+                capability: 'discovery.popular',
+                results: [],
+                status: 'empty',
+              },
+            ],
+          },
+        ],
+      }}
+      selectedProviderId="p"
+      expandedSection={null}
+      isLoading={false}
+      onSelectProvider={noop}
+      onOpenManga={noop}
+      onSeeAllSection={noop}
+      onBackFromSection={noop}
+    />,
+  );
+  expect(screen.getByRole('region', { name: 'Descubrir' })).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      'Explora tendencias, populares, novedades y más de tus proveedores activados.',
+    ),
+  ).toBeVisible();
+  expect(screen.getByRole('tablist', { name: 'Proveedores de Descubrir' })).toBeInTheDocument();
+  expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Destacado · Tendencias');
+  expect(screen.getByRole('button', { name: 'Abrir' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Ver todo' })).toBeVisible();
+  expect(screen.getByTestId('discover-section-popular-empty')).toHaveTextContent(
+    'Todavía no hay nada aquí.',
   );
 });
 
