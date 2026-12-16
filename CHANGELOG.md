@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- complete Spanish translations for Backup & Restore, Migration, Diagnostics, the event log, the app notices (local save and database banners, update, install and data-import prompts), toasts and the shared error and empty states, with failure copy, network-cause phrases and restore/migration preview issues chosen by their stable codes instead of the English text
 - complete Spanish translations for the reader settings page, reader route and Storage downloads surface, with reader vocabulary (setting labels and descriptions, reading modes, layouts, fit names and shortcut actions) resolved through catalog descriptors keyed by stored values
 - complete Spanish translations for the library and manga detail surfaces (list, shelves, updates digest, bulk edit, categories, chapter rows, merge/split dialogs, cards and error fallbacks), with content-rating glyphs, related-title copy and paused-download icons keyed by stable values instead of English labels
 - complete Spanish translations for Discover and the Extensions web routes (feed states, connection check, provider session prompt, install/import/key/error fallbacks), with Spotlight matched by its stable section id instead of an English title
@@ -113,6 +114,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- a failed Migration target search no longer shows the provider's raw error text; the row shows the classified failure copy, keeping app-written reasons such as a missing or search-less provider
 - settings section headings are now valid, screen-reader-friendly markup with identical appearance
 - the current theme tile shows a proper Current badge, and theme previews no longer place block elements inside buttons
 - keyboard focus rings no longer paint a white halo on dark themes, switches are full-size touch targets, and two unused styles were removed
