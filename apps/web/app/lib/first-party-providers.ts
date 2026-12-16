@@ -37,14 +37,28 @@ function needsRefresh(existing: ExtensionInstallMetadata, bundled: ProviderManif
  *
  * Unlike community installs this needs no network fetch — the manifest ships
  * with the app — and it never re-enables a provider the user disabled: an
- * existing entry only gets its manifest content and version refreshed.
+ * existing entry only gets its manifest content and version refreshed. A
+ * provider the user explicitly uninstalled has durable intent recorded in the
+ * device lifecycle state and is skipped here, including across app upgrades.
  */
-export async function installFirstPartyProviders(db: AppDrizzleDb): Promise<void> {
+export async function installFirstPartyProviders(
+  db: AppDrizzleDb,
+  manifests: readonly ProviderManifest[] = FIRST_PARTY_MANIFESTS,
+): Promise<void> {
+  const { loadUninstallIntentProviderIds } = await import('@app/extensions/core');
+  const intents = await loadUninstallIntentProviderIds(db);
+  // An unreadable lifecycle store must not hide the bundled provider: the same
+  // fail-open posture the S15 seam keeps for non-recipe providers.
+  const uninstalled = intents.ok ? intents.value : new Set<string>();
   const installed = await listInstalledExtensions(db);
   const now = new Date().toISOString();
 
-  for (const manifest of FIRST_PARTY_MANIFESTS) {
-    const existing = installed.find((entry) => String(entry.manifest.id) === String(manifest.id));
+  for (const manifest of manifests) {
+    const providerId = String(manifest.id);
+    if (uninstalled.has(providerId)) {
+      continue;
+    }
+    const existing = installed.find((entry) => String(entry.manifest.id) === providerId);
 
     if (existing !== undefined && !needsRefresh(existing, manifest)) {
       continue;
@@ -59,7 +73,7 @@ export async function installFirstPartyProviders(db: AppDrizzleDb): Promise<void
             updatedAt: now,
           }
         : {
-            id: toExtensionInstallId(String(manifest.id)),
+            id: toExtensionInstallId(providerId),
             manifest,
             sourceUrl: manifest.source.url,
             installedVersion: manifest.version,
