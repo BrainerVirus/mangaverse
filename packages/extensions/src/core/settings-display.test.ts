@@ -41,15 +41,16 @@ describe('validateProviderSettings', () => {
 });
 
 describe('buildCapabilityDisplay', () => {
-  it('includes declared capabilities', () => {
+  it('includes declared capabilities as enum keys only', () => {
     const rows = buildCapabilityDisplay(manifest());
-    expect(rows.some((r) => r.key === 'auth.login')).toBe(true);
+    expect(rows.some((r) => r.key === 'auth.login' && r.enabled === true)).toBe(true);
+    expect(rows.every((r) => Object.keys(r).sort().join(',') === 'enabled,key')).toBe(true);
   });
 });
 
 describe('buildPermissionDisplay', () => {
-  it('maps permissions to labels', () => {
+  it('maps permissions to their enum keys', () => {
     const rows = buildPermissionDisplay(manifest());
-    expect(rows[0]?.label.length).toBeGreaterThan(0);
+    expect(rows).toEqual([{ key: 'network.http' }]);
   });
 });

@@ -15,6 +15,7 @@ import {
   ListRow,
 } from '@app/design-system';
 import type { ReactNode } from 'react';
+import type { ExtensionInstallWarning } from '@app/shared';
 import type {
   ExtensionInstallPreview,
   ExtensionInstallSession,
@@ -65,6 +66,8 @@ export interface InstallPreviewLabels {
   /** The localized mature-flag names joined for the warning sentence. */
   readonly matureContentBody: (flags: readonly string[]) => string;
   readonly reviewWarningsTitle: string;
+  /** Display message for one install warning, keyed by its message key/code. */
+  readonly warningText: (warning: ExtensionInstallWarning) => string;
 }
 
 function defaultChecksumStatus(status: ExtensionInstallPreview['checksumStatus']): string {
@@ -111,6 +114,7 @@ export const DEFAULT_INSTALL_PREVIEW_LABELS: InstallPreviewLabels = {
   matureContentBody: (flags) =>
     `This provider declares ${flags.join(', ')} content. Content from this provider may not be suitable for all readers.`,
   reviewWarningsTitle: 'Review warnings',
+  warningText: (warning) => warning.message,
 };
 
 export interface InstallProviderDialogLabels {
@@ -314,7 +318,7 @@ export function InstallPreviewPanel({
           <AlertDescription>
             <ul className="list-disc pl-5">
               {preview.warnings.map((warning) => (
-                <li key={warning.code}>{warning.message}</li>
+                <li key={warning.code}>{copy.warningText(warning)}</li>
               ))}
             </ul>
           </AlertDescription>

@@ -264,18 +264,34 @@ export function networkCausePhrase(cause: NetworkCause): string {
   return CAUSE_PHRASES[cause];
 }
 
+/** Localized labels/cause names for the redacted failure summary; defaults keep English. */
+export interface FailureSummaryCopy {
+  readonly causeLabel: string;
+  readonly codeLabel: string;
+  readonly statusLabel: string;
+  readonly unknownCause: string;
+  readonly causes: Readonly<Record<NetworkCause, string>>;
+}
+
 /**
  * A short line for a Copy details control: the cause, the classified code and a
  * status when the failure carried one. Built only from classified fields, so a
  * URL, token, errno or raw provider text cannot be copied through it.
  */
-export function redactedFailureSummary(failure: ClassifiedAppError): string {
+export function redactedFailureSummary(
+  failure: ClassifiedAppError,
+  copy?: FailureSummaryCopy,
+): string {
+  const causeName =
+    failure.networkCause === undefined
+      ? (copy?.unknownCause ?? 'unknown')
+      : (copy?.causes[failure.networkCause] ?? CAUSE_LABELS[failure.networkCause]);
   const parts = [
-    `Cause: ${failure.networkCause === undefined ? 'unknown' : CAUSE_LABELS[failure.networkCause]}`,
-    `Code: ${failure.code}`,
+    `${copy?.causeLabel ?? 'Cause'}: ${causeName}`,
+    `${copy?.codeLabel ?? 'Code'}: ${failure.code}`,
   ];
   const { status } = readSignals(failure.cause);
-  if (status !== undefined) parts.push(`Status: ${status}`);
+  if (status !== undefined) parts.push(`${copy?.statusLabel ?? 'Status'}: ${status}`);
   return parts.join(' · ');
 }
 

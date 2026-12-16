@@ -150,6 +150,7 @@ export function validateProviderSettings(
           code: 'extensions.core.settings.bad_rate_limit',
           message: `rateLimitOverrideRpm must be at most ${MAX_RATE_RPM}.`,
           providerId: manifest.id,
+          details: { reason: 'too_high', max: MAX_RATE_RPM },
         }),
       );
     }
