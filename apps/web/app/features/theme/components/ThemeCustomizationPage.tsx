@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
   AlertDescription,
@@ -16,6 +17,7 @@ import {
   PageHeader,
 } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
 import { THEME_PRESETS } from '../presets.js';
@@ -51,9 +53,10 @@ export interface ThemeCustomizationPageProps {
  * is a `<button>`, which only takes phrasing content.
  */
 function CurrentMark() {
+  const { t } = useLingui();
   return (
     <Badge as="span" size="meta" variant="outline">
-      Current
+      {t({ id: 'theme.gallery.current', message: 'Current' })}
     </Badge>
   );
 }
@@ -104,13 +107,14 @@ function ThemePresetCard({
   onSelect: () => void;
   onDuplicate?: () => void;
 }) {
+  const { t } = useLingui();
   const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
 
   return (
     <ThemeOption
       selected={selected}
       disabled={disabled}
-      label={`Select ${name} theme`}
+      label={t({ id: 'theme.gallery.select', message: `Select ${name} theme` })}
       onSelect={onSelect}
       actions={
         onDuplicate === undefined ? undefined : (
@@ -119,10 +123,13 @@ function ThemePresetCard({
               variant="outline"
               size="sm"
               disabled={disabled}
-              aria-label={`Duplicate ${name} theme`}
+              aria-label={t({
+                id: 'theme.gallery.duplicateLabel',
+                message: `Duplicate ${name} theme`,
+              })}
               onClick={onDuplicate}
             >
-              Duplicate
+              {t({ id: 'theme.editor.duplicate', message: 'Duplicate' })}
             </Button>
           </div>
         )
@@ -151,6 +158,9 @@ function CustomThemeCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useLingui();
+  const name = definition.name;
+  const basedOn = definition.basedOn;
   const preview = toThemePreviewDefinition(
     { themeId: definition.id, dark: previewDark },
     definition,
@@ -160,7 +170,7 @@ function CustomThemeCard({
     <ThemeOption
       selected={selected}
       disabled={disabled}
-      label={`Select ${definition.name} theme`}
+      label={t({ id: 'theme.gallery.select', message: `Select ${name} theme` })}
       onSelect={onSelect}
       actions={
         <div className="flex gap-2 px-1">
@@ -168,19 +178,25 @@ function CustomThemeCard({
             variant="outline"
             size="sm"
             disabled={disabled}
-            aria-label={`Edit ${definition.name} theme`}
+            aria-label={t({
+              id: 'theme.gallery.editLabel',
+              message: `Edit ${name} theme`,
+            })}
             onClick={onEdit}
           >
-            Edit
+            {t({ id: 'theme.gallery.edit', message: 'Edit' })}
           </Button>
           <Button
             variant="ghost"
             size="sm"
             disabled={disabled}
-            aria-label={`Delete ${definition.name} theme`}
+            aria-label={t({
+              id: 'theme.gallery.deleteLabel',
+              message: `Delete ${name} theme`,
+            })}
             onClick={onDelete}
           >
-            Delete
+            {t({ id: 'theme.gallery.delete', message: 'Delete' })}
           </Button>
         </div>
       }
@@ -190,9 +206,12 @@ function CustomThemeCard({
         name={definition.name}
         selected={selected}
         description={
-          definition.basedOn === undefined
-            ? 'Custom theme'
-            : `Custom theme · based on ${definition.basedOn}`
+          basedOn === undefined
+            ? t({ id: 'theme.gallery.custom', message: 'Custom theme' })
+            : t({
+                id: 'theme.gallery.customBasedOn',
+                message: `Custom theme · based on ${basedOn}`,
+              })
         }
       />
     </ThemeOption>
@@ -224,25 +243,42 @@ function CustomThemesSection({
   onDelete,
   onRetry,
 }: CustomThemesSectionProps) {
+  const { t } = useLingui();
   return (
-    <ThemeSection title="Your themes" description="Custom themes stored on this device.">
+    <ThemeSection
+      title={t({ id: 'theme.gallery.yourThemes', message: 'Your themes' })}
+      description={t({
+        id: 'theme.gallery.yourThemes.description',
+        message: 'Custom themes stored on this device.',
+      })}
+    >
       {areCustomThemesError ? (
         <Alert variant="destructive">
-          <AlertTitle>Could not load your themes</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'theme.gallery.loadCustomFailed', message: 'Could not load your themes' })}
+          </AlertTitle>
           <AlertDescription>
-            Your custom themes may be unavailable. Retry to load them again.
+            {t({
+              id: 'theme.gallery.loadCustomFailed.description',
+              message: 'Your custom themes may be unavailable. Retry to load them again.',
+            })}
           </AlertDescription>
           {onRetry === undefined ? null : (
             <Button size="sm" variant="outline" className="mt-3 text-foreground" onClick={onRetry}>
-              Retry
+              {t({ id: 'state.error.retry', message: 'Retry' })}
             </Button>
           )}
         </Alert>
       ) : areCustomThemesLoading ? (
-        <p className="type-body text-muted-foreground">Loading custom themes…</p>
+        <p className="type-body text-muted-foreground">
+          {t({ id: 'theme.gallery.loadingCustom', message: 'Loading custom themes…' })}
+        </p>
       ) : customThemes.length === 0 ? (
         <p className="type-body text-muted-foreground">
-          No custom themes yet. Duplicate a built-in theme to create one.
+          {t({
+            id: 'theme.gallery.emptyCustom',
+            message: 'No custom themes yet. Duplicate a built-in theme to create one.',
+          })}
         </p>
       ) : (
         <div className={THEME_GRID}>
@@ -279,22 +315,36 @@ function AppearanceSection({
   isSaving: boolean;
   onChange: (next: ThemeSettings) => void;
 }) {
+  const { t } = useLingui();
   const description = usesSystemAppearance
-    ? 'System preset follows your device preference automatically.'
+    ? t({
+        id: 'theme.gallery.appearance.system',
+        message: 'System preset follows your device preference automatically.',
+      })
     : appearanceLocked
-      ? 'This preset uses a fixed appearance mode.'
-      : 'Toggle dark surfaces for the selected preset.';
+      ? t({
+          id: 'theme.gallery.appearance.locked',
+          message: 'This preset uses a fixed appearance mode.',
+        })
+      : t({
+          id: 'theme.gallery.appearance.toggle',
+          message: 'Toggle dark surfaces for the selected preset.',
+        });
   // Instant toggle: it applies on tap and persists in the background, so it carries no
   // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles).
   return (
-    <SettingsSection title="Appearance">
+    <SettingsSection title={t({ id: 'settings.appearance', message: 'Appearance' })}>
       <DividedList>
-        <SettingRow as="li" label="Dark mode" description={description}>
+        <SettingRow
+          as="li"
+          label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
+          description={description}
+        >
           <Switch
             id="theme-dark-mode"
             checked={previewDark}
             disabled={isSaving || usesSystemAppearance || appearanceLocked}
-            aria-label="Dark mode"
+            aria-label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
             onClick={() => onChange({ ...settings, dark: !settings.dark })}
           />
         </SettingRow>
@@ -326,15 +376,28 @@ function ThemeSection({
 }
 
 function ThemeHeading() {
+  const { t } = useLingui();
   return (
     <PageHeader
-      title="Theme"
-      description="Choose a visual preset or one of your custom themes. Changes apply across the app and are saved locally."
+      title={t({ id: 'settings.nav.theme', message: 'Theme' })}
+      description={t({
+        id: 'theme.gallery.description',
+        message:
+          'Choose a visual preset or one of your custom themes. Changes apply across the app and are saved locally.',
+      })}
     />
   );
 }
 
-export function ThemeCustomizationPage({
+export function ThemeCustomizationPage(props: ThemeCustomizationPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedThemeCustomizationPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedThemeCustomizationPage({
   settings,
   isLoading,
   isError,
@@ -352,12 +415,14 @@ export function ThemeCustomizationPage({
   onDeleteCustomTheme,
   onRetryCustomThemes,
 }: ThemeCustomizationPageProps) {
+  const { t } = useLingui();
   const [pendingDelete, setPendingDelete] = useState<ThemeDefinition | null>(null);
+  const title = t({ id: 'settings.nav.theme', message: 'Theme' });
 
   if (isLoading) {
     return (
       <PageContainer variant="read" className="max-w-5xl">
-        <section aria-label="Theme" className="flex flex-col gap-6">
+        <section aria-label={title} className="flex flex-col gap-6">
           <ThemeHeading />
           <LoadingState type="sections" count={2} />
         </section>
@@ -368,10 +433,16 @@ export function ThemeCustomizationPage({
   if (isError || settings === undefined) {
     return (
       <PageContainer variant="read" className="max-w-5xl">
-        <section aria-label="Theme">
+        <section aria-label={title}>
           <ErrorState
-            title="Could not load theme settings"
-            message="Your local database may be unavailable. Try reloading the page."
+            title={t({
+              id: 'theme.gallery.loadFailed.title',
+              message: 'Could not load theme settings',
+            })}
+            message={t({
+              id: 'theme.editor.openFailed.description',
+              message: 'Your local database may be unavailable. Try reloading the page.',
+            })}
             {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
           />
         </section>
@@ -388,19 +459,23 @@ export function ThemeCustomizationPage({
 
   return (
     <PageContainer variant="read" className="max-w-5xl">
-      <section aria-label="Theme" className="flex flex-col gap-6">
+      <section aria-label={title} className="flex flex-col gap-6">
         <ThemeHeading />
 
         {themeNotice === null ? null : (
           <Alert variant="destructive">
-            <AlertTitle>Theme unavailable</AlertTitle>
+            <AlertTitle>
+              {t({ id: 'theme.gallery.unavailableTitle', message: 'Theme unavailable' })}
+            </AlertTitle>
             <p className="type-body">{themeNotice}</p>
           </Alert>
         )}
 
         {actionError === null ? null : (
           <Alert variant="destructive">
-            <AlertTitle>Could not update themes</AlertTitle>
+            <AlertTitle>
+              {t({ id: 'theme.gallery.updateFailed.title', message: 'Could not update themes' })}
+            </AlertTitle>
             <p className="type-body">{actionError}</p>
           </Alert>
         )}
@@ -415,8 +490,11 @@ export function ThemeCustomizationPage({
         />
 
         <ThemeSection
-          title="Built-in themes"
-          description="Duplicate a preset to start a custom theme."
+          title={t({ id: 'theme.gallery.builtInThemes', message: 'Built-in themes' })}
+          description={t({
+            id: 'theme.gallery.builtInThemes.description',
+            message: 'Duplicate a preset to start a custom theme.',
+          })}
         >
           <div className={THEME_GRID}>
             {THEME_PRESETS.map((preset) => (
