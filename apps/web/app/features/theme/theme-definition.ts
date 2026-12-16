@@ -23,7 +23,7 @@ import { isCssColor, normalizeCssColor } from './color.js';
  * never branch on validator text. `schema` is any other structural issue; it
  * keeps the validator's own message.
  */
-export type ThemeIssueCode =
+type ThemeIssueCode =
   | 'unknown-key'
   | 'css-color'
   | 'shadow'
