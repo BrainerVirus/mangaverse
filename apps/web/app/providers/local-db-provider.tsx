@@ -7,9 +7,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { msg } from '@lingui/core/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AppDrizzleDb } from '@app/db';
 import { loadDesktopDns, watchDesktopDns } from '@/features/settings';
+import { i18n } from '@/i18n/runtime';
 import { failureMessage } from '../lib/app-feedback.js';
 import { installFirstPartyProviders } from '../lib/first-party-providers.js';
 import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
@@ -57,7 +59,12 @@ const LocalDbContext = createContext<LocalDbContextValue>({
 });
 
 function formatDbError(error: unknown): string {
-  return failureMessage(error, 'The local library could not be opened.');
+  return failureMessage(
+    error,
+    i18n._(
+      msg({ id: 'notices.localDb.openFailed', message: 'The local library could not be opened.' }),
+    ),
+  );
 }
 
 function logDbInitFailure(error: unknown): void {

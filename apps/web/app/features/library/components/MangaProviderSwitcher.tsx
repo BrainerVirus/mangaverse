@@ -3,11 +3,11 @@ import { Badge, Button, DividedList, DividedRow, EmptyNote, ListRow } from '@app
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   humanizeProviderId,
-  networkCausePhrase,
   providerDisplayName,
   type MangaProviderMapping,
   type ProviderMappingId,
 } from '@app/shared';
+import { networkCauseText } from '../../../lib/failure-copy.js';
 import { useProviderUnreachableMap } from '../../../lib/provider-reachability.js';
 
 export interface MangaProviderSwitcherProps {
@@ -105,7 +105,7 @@ function LocalizedMangaProviderSwitcher({
                             id: 'detail.providers.unreachableAria',
                             comment:
                               'Accessible name of an unreachable provider output; provider name and cause phrase follow.',
-                            message: `${name} unreachable: ${networkCausePhrase(failure.cause)}`,
+                            message: `${name} unreachable: ${networkCauseText(failure.cause)}`,
                           })}
                         >
                           <Badge variant="destructive">
