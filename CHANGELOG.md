@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- complete Spanish translations for the reader settings page, reader route and Storage downloads surface, with reader vocabulary (setting labels and descriptions, reading modes, layouts, fit names and shortcut actions) resolved through catalog descriptors keyed by stored values
 - complete Spanish translations for the library and manga detail surfaces (list, shelves, updates digest, bulk edit, categories, chapter rows, merge/split dialogs, cards and error fallbacks), with content-rating glyphs, related-title copy and paused-download icons keyed by stable values instead of English labels
 - complete Spanish translations for Discover and the Extensions web routes (feed states, connection check, provider session prompt, install/import/key/error fallbacks), with Spotlight matched by its stable section id instead of an English title
 - complete Spanish translations for sign-in, onboarding and every settings screen, with an automated check that all languages stay in sync
