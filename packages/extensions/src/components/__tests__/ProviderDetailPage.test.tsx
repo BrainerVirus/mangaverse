@@ -374,3 +374,518 @@ describe('ProviderDetailPage activity, health and updates', () => {
     ).toBeInTheDocument();
   });
 });
+
+function renderDetail(overrides: Partial<Parameters<typeof ProviderDetailPage>[0]> = {}) {
+  const onToggleEnabled = vi.fn<(enabled: boolean) => void>();
+  const onSaveSettings = vi.fn<Parameters<typeof ProviderDetailPage>[0]['onSaveSettings']>();
+  const onRemove = vi.fn<() => void>();
+  const view = render(
+    <ProviderDetailPage
+      providerId="audit-provider"
+      data={data}
+      isLoading={false}
+      isError={false}
+      onToggleEnabled={onToggleEnabled}
+      onSaveSettings={onSaveSettings}
+      onRemove={onRemove}
+      {...overrides}
+    />,
+  );
+  return { ...view, onToggleEnabled, onSaveSettings, onRemove };
+}
+
+describe('ProviderDetailPage frame and state variants', () => {
+  it('Given a disabled unknown provider with warnings and a disabled capability, Then header, warnings and capability rows show its state', async () => {
+    const user = userEvent.setup({ delay: null });
+    const disabledData: ProviderDetailData = {
+      ...data,
+      provider: {
+        ...data.provider,
+        enabled: false,
+        health: 'unknown',
+        warnings: [
+          {
+            code: 'extensions.core.manifest.legacy',
+            message: 'This provider uses a legacy manifest.',
+            severity: 'warning',
+          },
+        ],
+        manifest: { ...manifest, languages: [] },
+      },
+      capabilities: [
+        { key: 'discovery.search', label: 'Search', enabled: false },
+        { key: 'metadata.details', label: 'Series details', enabled: true },
+      ],
+    };
+    const { onToggleEnabled } = renderDetail({ data: disabledData });
+
+    expect(screen.getByText('Disabled')).toBeVisible();
+    expect(screen.getByText('Unknown')).toBeVisible();
+    expect(screen.getByText('Provider warnings')).toBeVisible();
+    expect(screen.getByText('This provider uses a legacy manifest.')).toBeVisible();
+    expect(screen.getByText('—')).toBeVisible();
+    expect(screen.getByText('Series details')).toBeVisible();
+    expect(screen.getByText('Disabled: Search')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Enable provider' }));
+    expect(onToggleEnabled).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('Given an embedded detail without a back handler, Then no page container or back action renders', () => {
+    const { container } = renderDetail({ embedded: true });
+
+    expect(container.querySelector('[data-page-container]')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Provider details' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Back to extensions' })).not.toBeInTheDocument();
+  });
+
+  it('Given a standalone detail with a back handler, Then the read container wraps the region and Back invokes it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onBack = vi.fn<() => void>();
+    const { container } = renderDetail({ onBack });
+
+    expect(container.querySelector('[data-page-container="read"]')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to extensions' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given loading without a back handler, Then the frame keeps the region without a Back button', () => {
+    renderDetail({ isLoading: true, data: undefined });
+
+    expect(screen.getByRole('region', { name: 'Provider details' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Back to extensions' })).not.toBeInTheDocument();
+  });
+
+  it('Given an error with a retry handler, Then Retry is wired; without a handler the action is omitted', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRetryLoad = vi.fn<() => void>();
+    renderDetail({ isError: true, onRetryLoad });
+
+    expect(screen.getByText('Could not load provider')).toBeVisible();
+    expect(
+      screen.getByText('Provider details failed to load. Try again in a moment.'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryLoad).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    renderDetail({ isError: true });
+    expect(screen.getByText('Could not load provider')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('Given missing provider data without a back handler, Then not-found renders with no back action', () => {
+    const { container } = renderDetail({ data: null });
+
+    expect(container.textContent).toContain('Provider not found');
+    expect(screen.queryByRole('button', { name: 'Back to extensions' })).not.toBeInTheDocument();
+  });
+
+  it('Given a checksum-only provider, Then the overview shows its checksum without recipe-only rows', () => {
+    renderDetail({
+      data: {
+        ...data,
+        provider: { ...data.provider, checksum: 'b'.repeat(64) },
+      },
+    });
+
+    expect(screen.getByText('Checksum (integrity only)')).toBeVisible();
+    expect(screen.getByText('b'.repeat(64))).toBeVisible();
+    expect(screen.queryByText('Web access')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recipe')).not.toBeInTheDocument();
+  });
+
+  it('Given an unreachable provider, Then the header announces the classified unreachable cause', () => {
+    renderDetail({ unreachableCause: 'dns' });
+
+    const badge = screen.getByLabelText('Audit Provider unreachable: network or DNS');
+    expect(badge).toHaveTextContent('Unreachable');
+  });
+
+  it('Given app content selection and a no-match renderer, Then the settings form forwards both', () => {
+    const renderContentNoMatch = vi.fn<
+      NonNullable<Parameters<typeof ProviderDetailPage>[0]['renderContentNoMatch']>
+    >(({ available }) => <div data-testid="detail-no-match">{available.join(',')}</div>);
+    renderDetail({
+      data: {
+        ...data,
+        provider: {
+          ...data.provider,
+          manifest: {
+            ...manifest,
+            capabilities: { 'metadata.languages': true },
+            languages: ['ja'],
+          },
+        },
+      },
+      appContentSelection: { kind: 'only', tags: ['en'] },
+      renderContentNoMatch,
+    });
+
+    expect(screen.getByTestId('detail-no-match')).toHaveTextContent('ja');
+    expect(renderContentNoMatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: 'Audit Provider',
+        available: ['ja'],
+        source: 'app',
+      }),
+    );
+  });
+
+  it(
+    'Given an uninstall in flight, Then the confirmation stays open and locks both actions',
+    { timeout: 15_000 },
+    async () => {
+      const user = userEvent.setup({ delay: null });
+      const onRemove = vi.fn<() => void>();
+      const view = renderDetail({ onRemove });
+
+      await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+      expect(screen.getByRole('alertdialog')).toBeVisible();
+
+      view.rerender(
+        <ProviderDetailPage
+          providerId="audit-provider"
+          data={data}
+          isLoading={false}
+          isError={false}
+          onToggleEnabled={vi.fn<(enabled: boolean) => void>()}
+          onSaveSettings={vi.fn<() => void>()}
+          onRemove={onRemove}
+          isUpdating
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: 'Uninstalling…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('alertdialog')).toBeVisible();
+      expect(onRemove).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('ProviderDetailPage health, update and activity variants', () => {
+  it('Given a running health check with cancel and a network toggle, Then checking copy, Cancel and the switch report', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onCancel = vi.fn<() => void>();
+    const onIncludeNetworkChange = vi.fn<(enabled: boolean) => void>();
+    renderWithPanels({
+      health: {
+        report: null,
+        isChecking: true,
+        error: null,
+        canRunNetworkCheck: true,
+        includeNetwork: false,
+        onIncludeNetworkChange,
+        onRun: vi.fn<() => void>(),
+        onCancel,
+        lastCheckedAt: null,
+      },
+    });
+
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('switch', { name: /Include network check/ }));
+    expect(onIncludeNetworkChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('Given a failed health check without a network option, Then Retry copy, failure details and no switch render', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRun = vi.fn<() => void>();
+    renderWithPanels({
+      health: {
+        report: null,
+        isChecking: false,
+        error: 'Probe failed.',
+        canRunNetworkCheck: false,
+        includeNetwork: false,
+        onIncludeNetworkChange: vi.fn<(enabled: boolean) => void>(),
+        onRun,
+        lastCheckedAt: null,
+      },
+    });
+
+    const retry = screen.getByRole('button', { name: 'Retry health check' });
+    expect(retry).toBeEnabled();
+    expect(screen.getByText('Health check failed')).toBeVisible();
+    expect(screen.getByText('Probe failed.')).toBeVisible();
+    expect(screen.queryByRole('switch', { name: /Include network check/ })).not.toBeInTheDocument();
+    await user.click(retry);
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given an ok health report with fail, skipped and pass checks, Then each check state and reason shows', () => {
+    renderWithPanels({
+      health: {
+        report: {
+          providerId: 'audit-provider',
+          checkedAt: '2026-01-03T00:00:00.000Z',
+          status: 'ok',
+          checks: [
+            {
+              id: 'manifest',
+              label: 'Manifest',
+              status: 'fail',
+              reason: 'Manifest field missing.',
+            },
+            { id: 'network', label: 'Network', status: 'skipped' },
+            { id: 'policy', label: 'Policy', status: 'pass' },
+          ],
+          networkChecked: false,
+        },
+        isChecking: false,
+        error: null,
+        canRunNetworkCheck: true,
+        includeNetwork: false,
+        onIncludeNetworkChange: vi.fn<(enabled: boolean) => void>(),
+        onRun: vi.fn<() => void>(),
+        lastCheckedAt: '2026-01-03T00:00:00.000Z',
+      },
+    });
+
+    const results = screen.getByRole('status', { name: 'Health check results' });
+    expect(results).toHaveTextContent('ok');
+    expect(results).toHaveTextContent('fail');
+    expect(results).toHaveTextContent('skipped');
+    expect(results).toHaveTextContent('pass');
+    expect(results).toHaveTextContent('Manifest field missing.');
+
+    cleanup();
+    renderWithPanels({
+      health: {
+        report: {
+          providerId: 'audit-provider',
+          checkedAt: '2026-01-03T00:00:00.000Z',
+          status: 'broken',
+          checks: [{ id: 'manifest', label: 'Manifest', status: 'pass' }],
+          networkChecked: false,
+        },
+        isChecking: false,
+        error: null,
+        canRunNetworkCheck: true,
+        includeNetwork: false,
+        onIncludeNetworkChange: vi.fn<(enabled: boolean) => void>(),
+        onRun: vi.fn<() => void>(),
+        lastCheckedAt: '2026-01-03T00:00:00.000Z',
+      },
+    });
+    expect(screen.getByRole('status', { name: 'Health check results' })).toHaveTextContent(
+      'broken',
+    );
+  });
+
+  it('Given an update check error, Then Retry copy and failure details show and retrying reports', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onCheck = vi.fn<() => void>();
+    renderWithPanels(
+      {
+        update: {
+          check: null,
+          isChecking: false,
+          error: 'Fetch failed.',
+          onCheck,
+          onApply: vi.fn<() => void>(),
+          isApplying: false,
+        },
+      },
+      { ...data, provider: { ...data.provider, manifestUrl: 'https://example.com/provider.json' } },
+    );
+
+    const retry = screen.getByRole('button', { name: 'Retry update check' });
+    expect(screen.getByText('Update check failed')).toBeVisible();
+    expect(screen.getByText('Fetch failed.')).toBeVisible();
+    await user.click(retry);
+    expect(onCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a running update check and an older message-less check, Then checking and fallback copy render', () => {
+    const providerWithUrl: ProviderDetailData = {
+      ...data,
+      provider: { ...data.provider, manifestUrl: 'https://example.com/provider.json' },
+    };
+    renderWithPanels(
+      {
+        update: {
+          check: null,
+          isChecking: true,
+          error: null,
+          onCheck: vi.fn<() => void>(),
+          onApply: vi.fn<() => void>(),
+          isApplying: false,
+        },
+      },
+      providerWithUrl,
+    );
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+
+    cleanup();
+    renderWithPanels(
+      {
+        update: {
+          check: {
+            providerId: 'audit-provider',
+            status: 'up-to-date',
+            currentVersion: '1.0.0',
+            checkedAt: '2026-01-03T00:00:00.000Z',
+          },
+          isChecking: false,
+          error: null,
+          onCheck: vi.fn<() => void>(),
+          onApply: vi.fn<() => void>(),
+          isApplying: false,
+        },
+      },
+      providerWithUrl,
+    );
+    expect(screen.getByText('Update check: up-to-date.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Update to v/ })).not.toBeInTheDocument();
+  });
+
+  it('Given an update being applied, Then the confirmation shows Updating… and locks both actions', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onApply = vi.fn<() => void>();
+    const providerWithUrl: ProviderDetailData = {
+      ...data,
+      provider: { ...data.provider, manifestUrl: 'https://example.com/provider.json' },
+    };
+    renderWithPanels(
+      {
+        update: {
+          check: {
+            providerId: 'audit-provider',
+            status: 'available',
+            currentVersion: '1.0.0',
+            checkedAt: '2026-01-03T00:00:00.000Z',
+            remoteVersion: '1.2.0',
+            message: 'Update available: v1.2.0.',
+            remoteManifest: { ...manifest, version: '1.2.0' },
+          },
+          isChecking: false,
+          error: null,
+          onCheck: vi.fn<() => void>(),
+          onApply,
+          isApplying: true,
+        },
+      },
+      providerWithUrl,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Update to v1.2.0' }));
+    expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('Given warn and info activity logs, Then both level badges render and changing the filter reports', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onLevelChange = vi.fn<(level: 'all' | 'info' | 'warn' | 'error') => void>();
+    renderWithPanels({
+      activity: {
+        ...activity,
+        logs: [
+          {
+            id: 'log-warn',
+            providerId: 'audit-provider',
+            level: 'warn',
+            code: 'extensions.update_check.older',
+            message: 'The source is older than the installed version.',
+            details: null,
+            createdAt: '2026-01-02T12:00:00.000Z',
+          },
+          {
+            id: 'log-info',
+            providerId: 'audit-provider',
+            level: 'info',
+            code: 'extensions.update_check.up-to-date',
+            message: 'The provider is up to date.',
+            details: null,
+            createdAt: '2026-01-02T12:01:00.000Z',
+          },
+        ],
+        counts: { total: 2, info: 1, errors: 0, warnings: 1 },
+        onLevelChange,
+      },
+    });
+
+    expect(screen.getByText('warn')).toBeVisible();
+    expect(screen.getByText('info')).toBeVisible();
+    expect(screen.getByText('extensions.update_check.older')).toBeVisible();
+    expect(screen.getByText('The provider is up to date.')).toBeVisible();
+    await user.click(screen.getByLabelText('Filter activity by level'));
+    await user.click(await screen.findByRole('option', { name: 'Warnings' }));
+    expect(onLevelChange).toHaveBeenCalledExactlyOnceWith('warn');
+
+    await user.click(screen.getByLabelText('Filter activity by level'));
+    await user.click(await screen.findByRole('option', { name: 'Errors' }));
+    expect(onLevelChange).toHaveBeenLastCalledWith('error');
+  });
+
+  it('Given filtered activity with null logs and retained counts, Then no empty copy shows and Clear still reports', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClear = vi.fn<() => void>();
+    renderWithPanels({
+      activity: {
+        ...activity,
+        logs: null,
+        level: 'error',
+        counts: { total: 2, info: 1, errors: 1, warnings: 0 },
+        onClear,
+      },
+    });
+
+    expect(screen.queryByText(/No errors recorded for this provider\./)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export activity' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Clear activity' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given empty warn and info filters, Then the empty copy names each level', () => {
+    renderWithPanels({
+      activity: {
+        ...activity,
+        logs: [],
+        level: 'warn',
+        counts: { total: 0, info: 0, errors: 0, warnings: 0 },
+      },
+    });
+    expect(screen.getByText('No warnings recorded for this provider.')).toBeVisible();
+
+    cleanup();
+    renderWithPanels({
+      activity: {
+        ...activity,
+        logs: [],
+        level: 'info',
+        counts: { total: 0, info: 0, errors: 0, warnings: 0 },
+      },
+    });
+    expect(screen.getByText('No info recorded for this provider.')).toBeVisible();
+  });
+
+  it('Given activity loading, an activity error and a clearing state, Then each state renders its own copy', () => {
+    renderWithPanels({
+      activity: {
+        ...activity,
+        logs: null,
+        isLoading: true,
+        counts: { total: 0, info: 0, errors: 0, warnings: 0 },
+      },
+    });
+    expect(screen.queryByText('No activity recorded for this provider.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear activity' })).toBeDisabled();
+
+    cleanup();
+    renderWithPanels({
+      activity: { ...activity, logs: [], error: 'Could not load activity.' },
+    });
+    expect(screen.getByText('Could not load activity')).toBeVisible();
+    expect(screen.getByText('Could not load activity.')).toBeVisible();
+
+    cleanup();
+    renderWithPanels({
+      activity: { ...activity, isClearing: true },
+    });
+    expect(screen.getByRole('button', { name: 'Clearing…' })).toBeDisabled();
+  });
+});

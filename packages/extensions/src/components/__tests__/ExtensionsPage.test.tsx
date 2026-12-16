@@ -24,6 +24,9 @@ const INSTALLED: InstalledProviderSummary = {
 const WITH_PROVIDER = { providers: [INSTALLED], registries: [] };
 
 function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {}) {
+  const onOpenProvider = vi.fn<(providerId: string) => void>();
+  const onInstallProvider = vi.fn<() => void>();
+  const onInstallRecipe = vi.fn<() => void>();
   const onImportRegistry = vi.fn<() => void>();
   const onTrustPublisherKey = vi.fn<() => void>();
   const onExportExtensions = vi.fn<() => void>();
@@ -34,9 +37,9 @@ function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {
       selectedProviderId="demo"
       isLoading={false}
       isError={false}
-      onOpenProvider={() => {}}
-      onInstallProvider={() => {}}
-      onInstallRecipe={() => {}}
+      onOpenProvider={onOpenProvider}
+      onInstallProvider={onInstallProvider}
+      onInstallRecipe={onInstallRecipe}
       onImportRegistry={onImportRegistry}
       onTrustPublisherKey={onTrustPublisherKey}
       onExportExtensions={onExportExtensions}
@@ -44,7 +47,15 @@ function renderPage(overrides: Partial<Parameters<typeof ExtensionsPage>[0]> = {
       {...overrides}
     />,
   );
-  return { onImportRegistry, onTrustPublisherKey, onExportExtensions, onToggleEnabled };
+  return {
+    onOpenProvider,
+    onInstallProvider,
+    onInstallRecipe,
+    onImportRegistry,
+    onTrustPublisherKey,
+    onExportExtensions,
+    onToggleEnabled,
+  };
 }
 
 describe('ExtensionsPage registry actions', () => {
@@ -215,5 +226,89 @@ describe('ExtensionsPage registry actions', () => {
     const providers = screen.getByRole('navigation', { name: 'Installed providers' });
     expect(within(providers).getByText(/Recipe/)).toBeInTheDocument();
     expect(within(providers).getByText(/Unavailable on web/)).toBeInTheDocument();
+  });
+});
+
+describe('ExtensionsPage provider states and actions', () => {
+  it('Given a disabled degraded provider without languages, Then both panes show its state and every enable action reports it', async () => {
+    const user = userEvent.setup();
+    const { onOpenProvider, onToggleEnabled } = renderPage({
+      data: {
+        providers: [{ ...INSTALLED, enabled: false, health: 'degraded', languages: [] }],
+        registries: [],
+      },
+    });
+
+    const providers = screen.getByRole('navigation', { name: 'Installed providers' });
+    expect(within(providers).getByText(/Disabled/)).toBeInTheDocument();
+    expect(within(providers).getByText('Degraded')).toBeInTheDocument();
+    const rowSwitch = screen.getByRole('switch', { name: 'Enable Demo' });
+    expect(rowSwitch).toHaveAttribute('aria-checked', 'false');
+    await user.click(rowSwitch);
+    expect(onToggleEnabled).toHaveBeenCalledWith('demo', true);
+
+    const summary = screen.getByTestId('provider-detail-summary');
+    expect(within(summary).getByText('Disabled')).toBeInTheDocument();
+    expect(within(summary).getByText('Degraded')).toBeInTheDocument();
+    expect(within(summary).getByText('No languages declared')).toBeInTheDocument();
+    await user.click(within(summary).getByRole('button', { name: 'Enable provider' }));
+    expect(onToggleEnabled).toHaveBeenLastCalledWith('demo', true);
+    await user.click(
+      within(summary).getByRole('button', { name: 'Provider settings and operations' }),
+    );
+    expect(onOpenProvider).toHaveBeenCalledWith('demo');
+  });
+
+  it('Given a pending provider toggle, Then the row switch is locked', () => {
+    renderPage({ pendingProviderId: 'demo' });
+    expect(screen.getByRole('switch', { name: 'Disable Demo' })).toBeDisabled();
+  });
+
+  it('Given imported registries, Then a registry description is listed when present', () => {
+    renderPage({
+      data: {
+        providers: [INSTALLED],
+        registries: [
+          {
+            name: 'Main registry',
+            registryUrl: 'https://reg.example/index.json',
+            description: 'Reviewed community recipes.',
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByText('Reviewed community recipes.')).toBeInTheDocument();
+  });
+
+  it('Given the Add source menu, Then URL and recipe entries report their own actions', async () => {
+    const user = userEvent.setup();
+    const { onInstallProvider, onInstallRecipe } = renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Add source' }));
+    await user.click(screen.getByRole('menuitem', { name: 'From a URL' }));
+    expect(onInstallProvider).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Add source' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Install a recipe' }));
+    expect(onInstallRecipe).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a load error with a retry handler, Then retry is offered and wired', async () => {
+    const user = userEvent.setup();
+    const onRetryLoad = vi.fn<() => void>();
+    renderPage({ isError: true, onRetryLoad });
+
+    expect(screen.getByText('Could not load extensions')).toBeInTheDocument();
+    expect(screen.queryByTestId('extensions-master-detail')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a load error without a retry handler, Then the failure shows without a Retry action', () => {
+    renderPage({ isError: true });
+
+    expect(screen.getByText('Could not load extensions')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 });

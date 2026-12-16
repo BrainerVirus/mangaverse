@@ -215,4 +215,119 @@ describe('ProviderSettingsForm', () => {
     expect(screen.getByText('Settings not saved')).toBeInTheDocument();
     expect(screen.getByText('Provider settings.contentSelection: invalid')).toBeInTheDocument();
   });
+
+  it('Given a completed save, Then the saved confirmation is shown', () => {
+    renderForm({}, { isSaved: true });
+    expect(screen.getByText('Settings saved.')).toBeVisible();
+  });
+
+  it('Given only auth support, Then a stored session is explained and undeclared settings stay hidden', () => {
+    const authManifest: ProviderManifest = {
+      ...manifest,
+      capabilities: { 'auth.login': true },
+      capabilityDetails: [],
+      settingsSupport: {},
+    };
+    renderForm({ authStatePlaceholder: 'session' }, { manifest: authManifest });
+
+    expect(
+      screen.getByText('The provider reports an active session on this device.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Content languages')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Allow mature content')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Safe')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Included tags')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Region / locale')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Default sort')).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Rate limit override (requests per minute)'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('quality')).not.toBeInTheDocument();
+  });
+
+  it('Given auth support without a stored session, Then the sign-in placeholder explains the build limitation', () => {
+    const authManifest: ProviderManifest = {
+      ...manifest,
+      capabilities: { 'auth.login': true },
+      capabilityDetails: [],
+      settingsSupport: {},
+    };
+    renderForm({}, { manifest: authManifest });
+
+    expect(
+      screen.getByText(
+        'Provider sign-in is not available in this build. This placeholder is saved for when it is.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('Given saved region and sort values, Then selects change, clear and fall back to raw sort labels', async () => {
+    const user = userEvent.setup();
+    const regionManifest: ProviderManifest = {
+      ...manifest,
+      capabilities: { 'discovery.search': true },
+      capabilityDetails: [],
+      settingsSupport: {
+        regionLocales: ['en-US', 'ja-JP'],
+        defaultSorts: ['latest', 'relevance'],
+      },
+    };
+    const { onSave } = renderForm(
+      { regionLocale: 'ja-JP', defaultSort: 'relevance' },
+      { manifest: regionManifest },
+    );
+
+    expect(screen.getByLabelText('Default sort')).toHaveTextContent('relevance');
+    expect(screen.getByLabelText('Region / locale')).toHaveTextContent('ja-JP');
+
+    await user.click(screen.getByLabelText('Default sort'));
+    await user.click(await screen.findByRole('option', { name: 'Provider default' }));
+    await user.click(screen.getByLabelText('Region / locale'));
+    await user.click(await screen.findByRole('option', { name: 'en-US' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    expect(onSave).toHaveBeenLastCalledWith({ regionLocale: 'en-US' });
+
+    await user.click(screen.getByLabelText('Default sort'));
+    await user.click(await screen.findByRole('option', { name: 'Latest updates' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    expect(onSave).toHaveBeenLastCalledWith({
+      regionLocale: 'en-US',
+      defaultSort: 'latest',
+    });
+  });
+
+  it('Given the language select, Then all and inherit choices are saved without an explicit list', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderForm();
+
+    await user.click(screen.getByLabelText('Content languages'));
+    await user.click(await screen.findByRole('option', { name: 'All languages' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(onSave).toHaveBeenLastCalledWith({
+      contentSelection: { kind: 'all' },
+      nsfwAllowed: false,
+    });
+
+    await user.click(screen.getByLabelText('Content languages'));
+    await user.click(await screen.findByRole('option', { name: 'Use app setting' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(onSave).toHaveBeenLastCalledWith({ nsfwAllowed: false });
+  });
+
+  it('Given a rating filter, Then toggling it on saves it and toggling it off drops it', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderForm();
+
+    await user.click(screen.getByLabelText('Safe'));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contentRatingFilters: ['safe'] }),
+    );
+
+    await user.click(screen.getByLabelText('Safe'));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(onSave).toHaveBeenLastCalledWith({ nsfwAllowed: false });
+  });
 });
