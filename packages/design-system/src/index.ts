@@ -156,14 +156,18 @@ export { ThemePreview } from './components/theme-preview.js';
 
 export type { PageContainerProps } from './components/page-container.js';
 export type { PageHeaderProps } from './components/page-header.js';
-export type { EmptyStateProps } from './components/empty-state.js';
+export type { EmptyStateProps, EmptyStateType } from './components/empty-state.js';
 export type { DividedListProps, DividedRowProps } from './components/divided-list.js';
 export type { EmptyNoteProps } from './components/empty-note.js';
 export type { ExpandableTextProps } from './components/expandable-text.js';
 export type { ListRowProps } from './components/list-row.js';
 export type { StateFrameProps } from './components/state-frame.js';
 export type { LoadingStateProps } from './components/loading-state.js';
-export type { ErrorStateDetailsAction, ErrorStateProps } from './components/error-state.js';
+export type {
+  ErrorStateDetailsAction,
+  ErrorStateLabels,
+  ErrorStateProps,
+} from './components/error-state.js';
 export type { NotifyFailureInput } from './components/toast.js';
 export type { SettingsSectionProps } from './components/settings-section.js';
 export type { ThemeOptionProps } from './components/theme-option.js';

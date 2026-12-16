@@ -8,7 +8,7 @@ import { cn } from '../lib/cn.js';
 import { StateFrame } from './state-frame.js';
 import { Button } from './ui/button.js';
 
-type EmptyStateType =
+export type EmptyStateType =
   | 'no-library'
   | 'no-provider'
   | 'no-results'
@@ -21,6 +21,10 @@ type EmptyStateType =
 
 export interface EmptyStateProps {
   type: EmptyStateType;
+  /** Localised heading; falls back to the type's English default. */
+  title?: string;
+  /** Localised body; falls back to the type's English default. */
+  description?: string;
   action?: {
     label: string;
     onClick: () => void;
@@ -81,7 +85,7 @@ const emptyStateConfig: Record<
   },
 };
 
-export function EmptyState({ type, action }: EmptyStateProps) {
+export function EmptyState({ type, title, description, action }: EmptyStateProps) {
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const config = emptyStateConfig[type];
@@ -113,8 +117,10 @@ export function EmptyState({ type, action }: EmptyStateProps) {
           <div className="opacity-50">{config.icon}</div>
         </div>
       </div>
-      <h2 className="type-heading text-foreground">{config.title}</h2>
-      <p className="type-body mt-2 max-w-sm text-muted-foreground">{config.description}</p>
+      <h2 className="type-heading text-foreground">{title ?? config.title}</h2>
+      <p className="type-body mt-2 max-w-sm text-muted-foreground">
+        {description ?? config.description}
+      </p>
       {action && (
         <Button onClick={action.onClick} className="mt-6" variant="default">
           {action.label}

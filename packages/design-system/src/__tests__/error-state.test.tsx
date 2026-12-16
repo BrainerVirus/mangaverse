@@ -131,4 +131,23 @@ describe('ErrorState', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Couldn’t copy');
     expect(screen.getByText('Cause: dns · Code: provider-unavailable')).toBeInTheDocument();
   });
+
+  it('renders caller-supplied labels in place of the English defaults', () => {
+    render(
+      <ErrorState
+        title="Error"
+        message="Failed"
+        onRetry={vi.fn<() => void>()}
+        onBack={vi.fn<() => void>()}
+        detailsAction={{ label: 'Copiar detalles', onClick: vi.fn<() => void>(), status: 'failed' }}
+        labels={{ back: 'Volver', retry: 'Reintentar', copyFailed: 'No se pudo copiar' }}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No se pudo copiar');
+    expect(screen.queryByText('Retry')).not.toBeInTheDocument();
+    expect(screen.queryByText('Go Back')).not.toBeInTheDocument();
+  });
 });

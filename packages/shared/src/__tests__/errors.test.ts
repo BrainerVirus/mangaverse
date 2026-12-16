@@ -261,6 +261,21 @@ describe('classifyAppError copy and network causes', () => {
     ).toBe('This device is out of storage. Free some space and try again.');
   });
 
+  it('marks only its own generic copy as the default message', () => {
+    expect(classifyAppError(new Error('disk is full')).defaultMessage).toBe(true);
+    expect(
+      classifyAppError(new Error('disk is full'), { fallbackMessage: 'Could not save.' })
+        .defaultMessage,
+    ).toBe(true);
+    expect(
+      classifyAppError({ code: 'network.tls', status: 503 }, { online: true }).defaultMessage,
+    ).toBe(true);
+    expect(
+      classifyAppError(new Error('mystery'), { fallbackMessage: 'Could not save.' }).defaultMessage,
+    ).toBe(false);
+    expect(classifyAppError(new UserFacingError('Friendly copy.')).defaultMessage).toBe(false);
+  });
+
   it('returns an already-classified failure untouched, whatever the new context', () => {
     const first = classifyAppError(new Error('mystery'));
     expect(classifyAppError(first, { fallbackMessage: 'Other copy.', online: false })).toBe(first);

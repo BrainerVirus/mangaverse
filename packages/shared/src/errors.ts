@@ -43,6 +43,12 @@ export interface ClassifiedAppError extends AppError {
   readonly retryable: boolean;
   /** Present only when a typed network signal identified a cause. */
   readonly networkCause?: NetworkCause;
+  /**
+   * True when `message` is this module's English copy for `code`/`networkCause`
+   * rather than a caller's fallback or a `UserFacingError` message, so a UI
+   * layer can render its own translation keyed by those fields.
+   */
+  readonly defaultMessage: boolean;
 }
 
 export interface ClassifyAppErrorContext {
@@ -215,6 +221,7 @@ export function classifyAppError(
         (networkCause === undefined ? MESSAGES[kind] : NETWORK_CAUSE_MESSAGES[networkCause])),
     cause: error,
     retryable: kind !== 'not-found' && kind !== 'outcome-unknown',
+    defaultMessage: !isUserFacing && fallback === undefined,
     ...(networkCause !== undefined ? { networkCause } : {}),
     ...(signals.providerId !== undefined ? { providerId: signals.providerId } : {}),
   };
@@ -252,6 +259,7 @@ const CAUSE_PHRASES: Readonly<Record<NetworkCause, string>> = {
   unknown: 'the source did not respond',
 };
 
+/** English only; a surface with a message catalog maps `cause` to its own phrase. */
 export function networkCausePhrase(cause: NetworkCause): string {
   return CAUSE_PHRASES[cause];
 }

@@ -13,6 +13,20 @@ export interface ErrorStateDetailsAction {
   fallbackText?: string;
 }
 
+export interface ErrorStateLabels {
+  back: string;
+  retry: string;
+  copied: string;
+  copyFailed: string;
+}
+
+const DEFAULT_LABELS: ErrorStateLabels = {
+  back: 'Go Back',
+  retry: 'Retry',
+  copied: 'Copied',
+  copyFailed: 'Couldn’t copy',
+};
+
 export interface ErrorStateProps {
   title: string;
   message: string;
@@ -21,6 +35,8 @@ export interface ErrorStateProps {
   onBack?: () => void;
   /** A secondary action such as copying a redacted failure summary. */
   detailsAction?: ErrorStateDetailsAction;
+  /** Localised copy for the built-in controls; each key falls back to the English default. */
+  labels?: Partial<ErrorStateLabels>;
 }
 
 /**
@@ -35,7 +51,9 @@ export function ErrorState({
   onRetry,
   onBack,
   detailsAction,
+  labels,
 }: ErrorStateProps) {
+  const copy = { ...DEFAULT_LABELS, ...labels };
   return (
     <StateFrame padding="page" align="center">
       {/* §2.6: the theme's hero texture as an offset plate behind the alert, like a screentone
@@ -64,7 +82,7 @@ export function ErrorState({
               {onBack && (
                 <Button variant="outline" onClick={onBack}>
                   <ArrowLeft />
-                  Go Back
+                  {copy.back}
                 </Button>
               )}
               {detailsAction && (
@@ -75,11 +93,11 @@ export function ErrorState({
               {onRetry && (
                 <Button onClick={onRetry}>
                   <RefreshCw />
-                  Retry
+                  {copy.retry}
                 </Button>
               )}
-              {detailsAction?.status === 'copied' && <output>Copied</output>}
-              {detailsAction?.status === 'failed' && <output>Couldn’t copy</output>}
+              {detailsAction?.status === 'copied' && <output>{copy.copied}</output>}
+              {detailsAction?.status === 'failed' && <output>{copy.copyFailed}</output>}
               {detailsAction?.status === 'failed' && detailsAction.fallbackText !== undefined && (
                 <code className="type-body basis-full text-muted-foreground">
                   {detailsAction.fallbackText}
