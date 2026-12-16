@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { createReaderDataPorts } from '@/features/reader';
+import { createReaderDataPorts, LocalizedReaderScreen } from '@/features/reader';
 import {
   READER_SETTINGS_MUTATION_SCOPE,
   settingsQueryKeys,
@@ -22,7 +22,6 @@ import {
   type ReaderProgressEvent,
   type ReaderSettingsScope,
 } from '@app/reader/core';
-import { ReaderScreen } from '@app/reader/react';
 import { PageLocatorRefreshProvider } from '@app/cache';
 import { buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { toChapterId, type ChapterId } from '@app/shared';
@@ -289,7 +288,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   return (
     <>
       <PageLocatorRefreshProvider refresh={locatorRefresh}>
-        <ReaderScreen
+        <LocalizedReaderScreen
           key={chapterId}
           data={readerData ?? undefined}
           isLoading={dbStatus === 'loading' || isLoading}

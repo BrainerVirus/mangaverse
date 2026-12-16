@@ -7,12 +7,17 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import { withLabelDefaults } from '../ui/label-defaults.js';
 import { EmptyState, ErrorState, GlassSurface, useStateReducer } from '@app/design-system';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { useReducedMotion } from '@app/design-system/motion';
 import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
+import {
+  DEFAULT_CACHED_PAGE_IMAGE_LABELS,
+  type CachedPageImageLabels,
+} from '../ui/page-image-labels.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import {
   isPhoneViewportWidth,
@@ -21,11 +26,17 @@ import {
 } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { withPagedDirectionOnLeavingStrip } from '../core/reader-settings-change.js';
-import { ReaderOverlays } from './ReaderOverlays.js';
+import {
+  ReaderOverlays,
+  DEFAULT_READER_OVERLAYS_LABELS,
+  type ReaderOverlaysLabels,
+} from './ReaderOverlays.js';
 import {
   ReaderPendingStage,
   ReaderStageHeader,
+  DEFAULT_READER_PENDING_STAGE_LABELS,
   type ReaderPendingSession,
+  type ReaderPendingStageLabels,
 } from './ReaderPendingStage.js';
 import type { ReaderSettingsChangeHandler } from './reader-settings-sheet.js';
 import { ReaderStage } from './ReaderStage.js';
@@ -74,10 +85,70 @@ function resolveChromeMode(readerState: ReaderState): ChromeMode {
     : 'single';
 }
 
-const PAGED_DIRECTION_LABEL = {
-  rtl: 'right to left',
-  ltr: 'left to right',
-} as const;
+export interface ReaderScreenLabels
+  extends ReaderOverlaysLabels, ReaderPendingStageLabels, CachedPageImageLabels {
+  readonly errorLoadTitle: string;
+  readonly errorLoadLocalMessage: string;
+  readonly errorHydrationMessage: string;
+  readonly notFoundTitle: string;
+  readonly notFoundDescription: string;
+  readonly backToLibrary: string;
+  readonly offlineTitle: string;
+  readonly offlineMessage: string;
+  readonly emptyTitle: string;
+  readonly emptyDescription: string;
+  readonly markedRead: string;
+  readonly markedUnread: string;
+  readonly previousMarkedRead: string;
+  readonly updateReadStateFailed: string;
+  readonly pagedDirectionRtl: string;
+  readonly pagedDirectionLtr: string;
+  readonly layoutStartsPaged: (direction: string) => string;
+  readonly resetTitleSettingsStatus: string;
+  /** The offline note, with the missing 1-based page numbers in order. */
+  readonly offlinePages: (missingPages: readonly number[]) => string;
+}
+
+function formatPageNumberList(values: readonly number[]): string {
+  if (values.length === 0) return '';
+  if (values.length === 1) return String(values[0]);
+  return `${values.slice(0, -1).join(', ')} and ${values[values.length - 1]}`;
+}
+
+const defaultOfflinePagesNote = (missingPages: readonly number[]): string => {
+  const plural = missingPages.length === 1;
+  return `Offline: ${plural ? 'page' : 'pages'} ${formatPageNumberList(missingPages)} ${
+    plural ? 'is' : 'are'
+  } not saved locally.`;
+};
+
+export const DEFAULT_READER_SCREEN_LABELS: ReaderScreenLabels = {
+  ...DEFAULT_READER_OVERLAYS_LABELS,
+  ...DEFAULT_READER_PENDING_STAGE_LABELS,
+  ...DEFAULT_CACHED_PAGE_IMAGE_LABELS,
+  errorLoadTitle: 'Could not load chapter',
+  errorLoadLocalMessage: 'Local chapter data failed to load. Try again in a moment.',
+  errorHydrationMessage:
+    'The chapter is saved locally, but its pages could not be fetched from the provider.',
+  notFoundTitle: 'Chapter not found',
+  notFoundDescription:
+    'This chapter is not saved on this device. It may have been removed, or the link is wrong.',
+  backToLibrary: 'Back to library',
+  offlineTitle: 'You are offline',
+  offlineMessage: 'This chapter is not saved locally yet. Reconnect and retry.',
+  emptyTitle: 'No chapters available',
+  emptyDescription: "This manga doesn't have any chapters from this provider yet.",
+  markedRead: 'Chapter marked read',
+  markedUnread: 'Chapter marked unread',
+  previousMarkedRead: 'Previous chapters marked read',
+  updateReadStateFailed: 'Could not update read state. Try again.',
+  pagedDirectionRtl: 'right to left',
+  pagedDirectionLtr: 'left to right',
+  layoutStartsPaged: (direction) =>
+    `Page layout starts paged reading, ${direction}. Strip is still available in Reading mode.`,
+  resetTitleSettingsStatus: 'This title now uses your default settings.',
+  offlinePages: defaultOfflinePagesNote,
+};
 
 type ReaderGate =
   | 'loading'
@@ -111,6 +182,7 @@ function resolveEffectiveShortcuts(
 async function runReaderAction(
   action: (() => void | Promise<void>) | undefined,
   success: string,
+  failure: string,
   setStatus: (message: string) => void,
   onSuccess?: () => void,
 ): Promise<void> {
@@ -120,7 +192,7 @@ async function runReaderAction(
     onSuccess?.();
     setStatus(success);
   } catch {
-    setStatus('Could not update read state. Try again.');
+    setStatus(failure);
   }
 }
 function readerGateView({
@@ -132,6 +204,7 @@ function readerGateView({
   pendingSession,
   containerRef,
   reducedMotion,
+  labels,
 }: {
   readonly gate: Exclude<ReaderGate, null>;
   readonly title: string;
@@ -141,6 +214,7 @@ function readerGateView({
   readonly pendingSession: ReaderPendingSession | null;
   readonly containerRef: (node: HTMLDivElement | null) => void;
   readonly reducedMotion: boolean;
+  readonly labels: ReaderScreenLabels;
 }): ReactNode {
   switch (gate) {
     // Before the pages arrive the stage is already the reader's: once the local
@@ -155,13 +229,15 @@ function readerGateView({
           containerRef={containerRef}
           reducedMotion={reducedMotion}
           onClose={onClose}
+          labels={labels}
         />
       );
     case 'error':
       return (
         <ErrorState
-          title="Could not load chapter"
-          message="Local chapter data failed to load. Try again in a moment."
+          title={labels.errorLoadTitle}
+          message={labels.errorLoadLocalMessage}
+          labels={{ retry: labels.retry }}
           {...retryProps(onRetry)}
         />
       );
@@ -169,17 +245,25 @@ function readerGateView({
       return (
         <EmptyState
           type="chapter-not-found"
+          title={labels.notFoundTitle}
+          description={labels.notFoundDescription}
           {...(onClose === undefined
             ? {}
-            : { action: { label: 'Back to library', onClick: onClose } })}
+            : { action: { label: labels.backToLibrary, onClick: onClose } })}
         />
       );
     case 'hydration-error':
       return (
-        <ReaderHydrationErrorStage title={title} seriesTitle={seriesTitle} onClose={onClose}>
+        <ReaderHydrationErrorStage
+          title={title}
+          seriesTitle={seriesTitle}
+          onClose={onClose}
+          labels={labels}
+        >
           <ErrorState
-            title="Could not load chapter"
-            message="The chapter is saved locally, but its pages could not be fetched from the provider."
+            title={labels.errorLoadTitle}
+            message={labels.errorHydrationMessage}
+            labels={{ retry: labels.retry }}
             {...retryProps(onRetry)}
           />
         </ReaderHydrationErrorStage>
@@ -187,13 +271,20 @@ function readerGateView({
     case 'offline':
       return (
         <ErrorState
-          title="You are offline"
-          message="This chapter is not saved locally yet. Reconnect and retry."
+          title={labels.offlineTitle}
+          message={labels.offlineMessage}
+          labels={{ retry: labels.retry }}
           {...retryProps(onRetry)}
         />
       );
     case 'empty':
-      return <EmptyState type="no-chapters" />;
+      return (
+        <EmptyState
+          type="no-chapters"
+          title={labels.emptyTitle}
+          description={labels.emptyDescription}
+        />
+      );
     default:
       return null;
   }
@@ -282,6 +373,8 @@ export interface ReaderScreenProps {
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
   /** A page's natural size once its image decodes, from the paged layer or the strip. */
   onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ReaderScreenLabels> | undefined;
 }
 
 export function ReaderScreen(props: ReaderScreenProps) {
@@ -295,6 +388,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
     isOffline = false,
     onClose,
   } = props;
+  const copy = withLabelDefaults(DEFAULT_READER_SCREEN_LABELS, props.labels);
   const [chapterEndOpen, setChapterEndOpen] = useState(false);
   // With the transition screen off, the chapter end is a no-op: the reader
   // stays on the last page and the chapter buttons and shortcuts still work.
@@ -331,7 +425,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
         {/* The stages with a header row carry Close in it; the others float it below the title bar. */}
         {onClose && !GATES_WITH_HEADER.has(shownGate) ? (
           <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3">
-            <ReaderBackPill variant="round" onClick={onClose} />
+            <ReaderBackPill variant="round" onClick={onClose} labels={copy} />
           </div>
         ) : null}
         {readerGateView({
@@ -343,6 +437,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
           pendingSession: session,
           containerRef,
           reducedMotion,
+          labels: copy,
         })}
       </>
     );
@@ -363,6 +458,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
       chapterEndOpen={chapterEndOpen}
       onChapterEndOpenChange={setChapterEndOpen}
       onChapterEnd={handleChapterEnd}
+      labels={copy}
     />
   );
 }
@@ -381,6 +477,7 @@ type ReaderReadyProps = ReaderScreenProps & {
   readonly onChapterEndOpenChange: (open: boolean) => void;
   /** Offers the chapter transition, which honours the transition setting. */
   readonly onChapterEnd: () => void;
+  readonly labels: ReaderScreenLabels;
 };
 
 function ReaderReadyView({
@@ -409,6 +506,7 @@ function ReaderReadyView({
   onMarkRead,
   onMarkPreviousRead,
   onPageMeasured,
+  labels: copy,
 }: ReaderReadyProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chapterActionsOpen, setChapterActionsOpen] = useState(false);
@@ -456,7 +554,7 @@ function ReaderReadyView({
     openOnEnter: data.settings.fullscreenOnOpen,
     reducedMotion,
   });
-  const offlineNote = useOfflinePagesNote(data, cacheContext, isOffline);
+  const offlineNote = useOfflinePagesNote(data, cacheContext, isOffline, copy.offlinePages);
 
   const handlePageMetric = useReaderChapterTiming({ data, readerState, diagnostics });
 
@@ -515,26 +613,43 @@ function ReaderReadyView({
       onChangeSettings,
       onResetTitleSettings,
       setStatus,
+      pagedDirectionRtl: copy.pagedDirectionRtl,
+      pagedDirectionLtr: copy.pagedDirectionLtr,
+      layoutStartsPaged: copy.layoutStartsPaged,
+      resetTitleSettingsStatus: copy.resetTitleSettingsStatus,
     });
   const handleMarkRead = useCallback(
     (completed: boolean) =>
       runReaderAction(
         onMarkRead === undefined ? undefined : () => onMarkRead(completed),
-        completed ? 'Chapter marked read' : 'Chapter marked unread',
+        completed ? copy.markedRead : copy.markedUnread,
+        copy.updateReadStateFailed,
         setStatus,
         progress.cancelPendingCheckpoint,
       ),
-    [onMarkRead, progress.cancelPendingCheckpoint],
+    [
+      copy.markedRead,
+      copy.markedUnread,
+      copy.updateReadStateFailed,
+      onMarkRead,
+      progress.cancelPendingCheckpoint,
+    ],
   );
   const handleMarkPreviousRead = useCallback(
     () =>
       runReaderAction(
         onMarkPreviousRead,
-        'Previous chapters marked read',
+        copy.previousMarkedRead,
+        copy.updateReadStateFailed,
         setStatus,
         progress.cancelPendingCheckpoint,
       ),
-    [onMarkPreviousRead, progress.cancelPendingCheckpoint],
+    [
+      copy.previousMarkedRead,
+      copy.updateReadStateFailed,
+      onMarkPreviousRead,
+      progress.cancelPendingCheckpoint,
+    ],
   );
 
   const { visiblePages, fitInput } = resolveVisibleFit(data, readerState, viewport, chromeInsets);
@@ -572,6 +687,7 @@ function ReaderReadyView({
         setPageTransitionLayer={setPageTransitionLayer}
         onPageMetric={handlePageMetric}
         onPageMeasured={onPageMeasured}
+        labels={copy}
       />
 
       <OfflineNote note={offlineNote} />
@@ -602,7 +718,7 @@ function ReaderReadyView({
             : navigate({ type: 'goToPage', pageIndex: page - 1 })
         }
         renderPagePreview={(page) => (
-          <PagePreview data={data} page={page} cacheReady={cacheContext !== null} />
+          <PagePreview data={data} page={page} cacheReady={cacheContext !== null} labels={copy} />
         )}
         onModeChange={handleModeChange}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -623,6 +739,7 @@ function ReaderReadyView({
         onPreviousChapter={onPreviousChapter}
         onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
+        labels={copy}
       />
     </>
   );
@@ -674,12 +791,20 @@ function useReaderSettingsChange({
   onChangeSettings,
   onResetTitleSettings,
   setStatus,
+  pagedDirectionRtl,
+  pagedDirectionLtr,
+  layoutStartsPaged,
+  resetTitleSettingsStatus,
 }: {
   readonly data: ReaderPageData;
   readonly readerState: ReaderState;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
   readonly setStatus: (message: string) => void;
+  readonly pagedDirectionRtl: string;
+  readonly pagedDirectionLtr: string;
+  readonly layoutStartsPaged: (direction: string) => string;
+  readonly resetTitleSettingsStatus: string;
 }) {
   // The paged direction shown before the strip, kept only for this session:
   // leaving the strip through a layout choice returns to it (#224).
@@ -710,18 +835,26 @@ function useReaderSettingsChange({
       });
       onChangeSettings(next, scope);
       if (leavesStrip && (next.readingMode === 'rtl' || next.readingMode === 'ltr')) {
-        setStatus(
-          `Page layout starts paged reading, ${PAGED_DIRECTION_LABEL[next.readingMode]}. Strip is still available in Reading mode.`,
-        );
+        const direction = next.readingMode === 'rtl' ? pagedDirectionRtl : pagedDirectionLtr;
+        setStatus(layoutStartsPaged(direction));
       }
     },
-    [data.globalSettings, data.settings, onChangeSettings, setStatus, shownMode],
+    [
+      data.globalSettings,
+      data.settings,
+      layoutStartsPaged,
+      onChangeSettings,
+      pagedDirectionLtr,
+      pagedDirectionRtl,
+      setStatus,
+      shownMode,
+    ],
   );
   const handleResetTitleSettings = useCallback(() => {
     if (!onResetTitleSettings) return;
     onResetTitleSettings();
-    setStatus('This title now uses your default settings.');
-  }, [onResetTitleSettings, setStatus]);
+    setStatus(resetTitleSettingsStatus);
+  }, [onResetTitleSettings, resetTitleSettingsStatus, setStatus]);
   const handleModeChange = useCallback(
     (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
       handleChangeSettings(readingModeChangePatch(mode), 'title'),
@@ -774,10 +907,12 @@ function PagePreview({
   data,
   page,
   cacheReady,
+  labels,
 }: {
   data: ReaderPageData;
   page: number;
   cacheReady: boolean;
+  labels: ReaderScreenLabels;
 }) {
   const target = data.chapter.pages[page - 1];
   if (!target || !cacheReady) return <div className="h-24 w-16 bg-glass-plate" aria-hidden />;
@@ -792,6 +927,7 @@ function PagePreview({
       retention="read"
       // The scrubber preview shares the page's URL, so it uses the reader's cap.
       maxDisplayEdge={data.engineSettings.displayMaxEdgePx}
+      labels={labels}
     />
   );
 }
@@ -805,15 +941,22 @@ function ReaderHydrationErrorStage({
   seriesTitle,
   onClose,
   children,
+  labels,
 }: {
   readonly title: string;
   readonly seriesTitle: string | undefined;
   readonly onClose: (() => void) | undefined;
   readonly children: ReactNode;
+  readonly labels: ReaderScreenLabels;
 }) {
   return (
     <div className="flex h-full w-full flex-col bg-black" data-testid="reader-hydration-error">
-      <ReaderStageHeader title={title} seriesTitle={seriesTitle} onClose={onClose} />
+      <ReaderStageHeader
+        title={title}
+        seriesTitle={seriesTitle}
+        onClose={onClose}
+        labels={labels}
+      />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12">
         {children}
       </div>

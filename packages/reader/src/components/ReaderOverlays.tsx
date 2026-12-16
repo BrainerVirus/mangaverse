@@ -1,4 +1,5 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
+import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   Button,
   Dialog,
@@ -9,16 +10,66 @@ import {
   DialogTitle,
   GlassSurface,
 } from '@app/design-system';
-import { ReaderBackPill } from '../ui/reader-back-pill.js';
-import { ReaderChrome, readerModes } from '../ui/reader-chrome.js';
+import { ReaderBackPill, type ReaderBackPillLabels } from '../ui/reader-back-pill.js';
+import {
+  ReaderChrome,
+  readerModes,
+  DEFAULT_READER_CHROME_LABELS,
+  type ReaderChromeLabels,
+} from '../ui/reader-chrome.js';
 import type { KeyboardShortcut, ReaderSettings } from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import {
   ReaderDiagnosticsPanel,
   ReaderSettingsSheet,
+  DEFAULT_READER_DIAGNOSTICS_PANEL_LABELS,
+  DEFAULT_READER_SETTINGS_SHEET_LABELS,
+  type ReaderDiagnosticsPanelLabels,
+  type ReaderSettingsSheetLabels,
   type ReaderSettingsChangeHandler,
 } from './reader-settings-sheet.js';
-import { ReaderShortcutsDialog } from './reader-shortcuts-dialog.js';
+import {
+  ReaderShortcutsDialog,
+  DEFAULT_READER_SHORTCUTS_DIALOG_LABELS,
+  type ReaderShortcutsDialogLabels,
+} from './reader-shortcuts-dialog.js';
+
+export interface ReaderOverlaysLabels
+  extends
+    ReaderChromeLabels,
+    ReaderSettingsSheetLabels,
+    ReaderDiagnosticsPanelLabels,
+    ReaderShortcutsDialogLabels {
+  readonly chapterActionsTitle: string;
+  readonly markChapterRead: string;
+  readonly markChapterUnread: string;
+  readonly markPreviousChaptersRead: string;
+  readonly cancel: string;
+  readonly chapterComplete: string;
+  readonly readyForNextChapter: string;
+  readonly lastAvailableChapter: string;
+  readonly markReadAndClose: string;
+  readonly backToChapter: string;
+  readonly readNextChapter: string;
+}
+
+export const DEFAULT_READER_OVERLAYS_LABELS: ReaderOverlaysLabels = {
+  ...DEFAULT_READER_CHROME_LABELS,
+  ...DEFAULT_READER_SETTINGS_SHEET_LABELS,
+  ...DEFAULT_READER_DIAGNOSTICS_PANEL_LABELS,
+  ...DEFAULT_READER_SHORTCUTS_DIALOG_LABELS,
+  chapterActionsTitle: 'Chapter actions',
+  markChapterRead: 'Mark chapter read',
+  markChapterUnread: 'Mark chapter unread',
+  markPreviousChaptersRead: 'Mark previous chapters read',
+  cancel: 'Cancel',
+  chapterComplete: 'Chapter complete',
+  readyForNextChapter: 'Ready for the next chapter?',
+  lastAvailableChapter: 'You reached the last available chapter.',
+  markReadAndClose: 'Mark read & close',
+  backToChapter: 'Back to chapter',
+  readNextChapter: 'Read next chapter',
+};
 
 export interface ReaderOverlaysProps {
   readonly chapterTitle: string;
@@ -61,6 +112,8 @@ export interface ReaderOverlaysProps {
   readonly onPreviousChapter: (() => void) | undefined;
   readonly onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
   readonly onMarkPreviousRead: (() => void | Promise<void>) | undefined;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  readonly labels?: Partial<ReaderOverlaysLabels> | undefined;
 }
 
 /** Chrome, sheets and dialogs: everything that floats above the reading surface. */
@@ -103,12 +156,15 @@ export function ReaderOverlays({
   onPreviousChapter,
   onMarkRead,
   onMarkPreviousRead,
+  labels,
 }: ReaderOverlaysProps) {
+  const copy = withLabelDefaults(DEFAULT_READER_OVERLAYS_LABELS, labels);
   const chapterActionsButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <ReaderChrome
         visible={visible}
+        labels={copy}
         phoneLayout={phoneLayout}
         onClose={onClose}
         // With the transition screen off, the last page's Next has nowhere to go.
@@ -137,6 +193,7 @@ export function ReaderOverlays({
       />
 
       <ReaderSettingsSheet
+        labels={copy}
         open={settingsOpen}
         settings={settings}
         globalSettings={globalSettings}
@@ -151,6 +208,7 @@ export function ReaderOverlays({
         open={shortcutsOpen}
         shortcuts={shortcuts}
         onOpenChange={onShortcutsOpenChange}
+        labels={copy}
       />
       <ReaderStatus message={status} />
       <ChapterActions
@@ -161,6 +219,7 @@ export function ReaderOverlays({
         onMarkPreviousRead={onMarkPreviousRead}
         diagnostics={diagnostics}
         onClearDiagnostics={onClearDiagnostics}
+        labels={copy}
         compactControls={
           <CompactReaderActions
             mode={mode}
@@ -175,10 +234,11 @@ export function ReaderOverlays({
                   : undefined
             }
             onClose={() => onChapterActionsOpenChange(false)}
+            labels={copy}
           />
         }
       />
-      <HiddenReaderExit visible={visible} onClose={onClose} />
+      <HiddenReaderExit visible={visible} onClose={onClose} labels={copy} />
       {chapterEndOpen ? (
         <ChapterTransition
           onOpenChange={onChapterEndOpenChange}
@@ -186,6 +246,7 @@ export function ReaderOverlays({
           onPreviousChapter={onPreviousChapter}
           onClose={onClose}
           onMarkRead={onMarkRead}
+          labels={copy}
         />
       ) : null}
     </>
@@ -199,6 +260,7 @@ function CompactReaderActions({
   onPrevious,
   onNext,
   onClose,
+  labels: copy,
 }: {
   readonly mode: ReaderOverlaysProps['mode'];
   readonly onModeChange: ReaderOverlaysProps['onModeChange'];
@@ -206,6 +268,7 @@ function CompactReaderActions({
   readonly onPrevious: (() => void) | undefined;
   readonly onNext: (() => void) | undefined;
   readonly onClose: () => void;
+  readonly labels: ReaderOverlaysLabels;
 }) {
   const run = (action: (() => void) | undefined) => {
     onClose();
@@ -214,9 +277,9 @@ function CompactReaderActions({
   return (
     <div className="flex flex-col gap-4 md:hidden">
       <fieldset>
-        <legend className="mb-2 type-label">Page layout</legend>
+        <legend className="mb-2 type-label">{copy.pageLayout}</legend>
         <div className="flex flex-wrap gap-2">
-          {readerModes.map(({ value, label }) => (
+          {readerModes.map(({ value }) => (
             <Button
               key={value}
               variant={mode === value ? 'default' : 'ghost'}
@@ -228,7 +291,7 @@ function CompactReaderActions({
               aria-pressed={mode === value}
               onClick={() => run(() => onModeChange(value))}
             >
-              {label}
+              {copy.modes[value]}
             </Button>
           ))}
         </div>
@@ -240,7 +303,7 @@ function CompactReaderActions({
           disabled={!onPrevious}
           onClick={() => run(onPrevious)}
         >
-          Previous page
+          {copy.previousPage}
         </Button>
         <Button
           variant="ghost"
@@ -248,14 +311,14 @@ function CompactReaderActions({
           disabled={!onNext}
           onClick={() => run(onNext)}
         >
-          Next page
+          {copy.nextPage}
         </Button>
         <Button
           variant="ghost"
           className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
           onClick={() => run(onToggleFullscreen)}
         >
-          Maximize
+          {copy.maximize}
         </Button>
       </div>
     </div>
@@ -265,15 +328,17 @@ function CompactReaderActions({
 function HiddenReaderExit({
   visible,
   onClose,
+  labels,
 }: {
   visible: boolean;
   onClose: (() => void) | undefined;
+  labels: ReaderBackPillLabels;
 }) {
   if (visible || !onClose) return null;
   return (
     // Where the pending stage put it, below the desktop title bar.
     <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3">
-      <ReaderBackPill variant="round" onClick={onClose} />
+      <ReaderBackPill variant="round" onClick={onClose} labels={labels} />
     </div>
   );
 }
@@ -308,6 +373,7 @@ function ChapterActions({
   diagnostics,
   onClearDiagnostics,
   compactControls,
+  labels: copy,
 }: {
   open: boolean;
   trigger: RefObject<HTMLButtonElement | null>;
@@ -317,12 +383,13 @@ function ChapterActions({
   diagnostics: ReaderMetricsSnapshot | undefined;
   onClearDiagnostics: () => void;
   compactControls: ReactNode;
+  labels: ReaderOverlaysLabels;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent tone="reader" size="md" finalFocus={trigger}>
+      <DialogContent tone="reader" size="md" finalFocus={trigger} closeLabel={copy.close}>
         <DialogHeader>
-          <DialogTitle>Chapter actions</DialogTitle>
+          <DialogTitle>{copy.chapterActionsTitle}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           {compactControls}
@@ -336,7 +403,7 @@ function ChapterActions({
                   onOpenChange(false);
                 }}
               >
-                Mark chapter read
+                {copy.markChapterRead}
               </Button>
               <Button
                 variant="ghost"
@@ -346,7 +413,7 @@ function ChapterActions({
                   onOpenChange(false);
                 }}
               >
-                Mark chapter unread
+                {copy.markChapterUnread}
               </Button>
             </>
           ) : null}
@@ -359,18 +426,22 @@ function ChapterActions({
                 onOpenChange(false);
               }}
             >
-              Mark previous chapters read
+              {copy.markPreviousChaptersRead}
             </Button>
           ) : null}
           {diagnostics ? (
-            <ReaderDiagnosticsPanel diagnostics={diagnostics} onClear={onClearDiagnostics} />
+            <ReaderDiagnosticsPanel
+              diagnostics={diagnostics}
+              onClear={onClearDiagnostics}
+              labels={copy}
+            />
           ) : null}
           <Button
             variant="ghost"
             className="text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {copy.cancel}
           </Button>
         </div>
       </DialogContent>
@@ -384,23 +455,23 @@ function ChapterTransition({
   onPreviousChapter,
   onClose,
   onMarkRead,
+  labels: copy,
 }: {
   onOpenChange: (open: boolean) => void;
   onNextChapter: (() => void) | undefined;
   onPreviousChapter: (() => void) | undefined;
   onClose: (() => void) | undefined;
   onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
+  labels: ReaderOverlaysLabels;
 }) {
   const stageButton = 'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground';
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent tone="reader" size="sm">
+      <DialogContent tone="reader" size="sm" closeLabel={copy.close}>
         <DialogHeader>
-          <DialogTitle>Chapter complete</DialogTitle>
+          <DialogTitle>{copy.chapterComplete}</DialogTitle>
           <DialogDescription>
-            {onNextChapter
-              ? 'Ready for the next chapter?'
-              : 'You reached the last available chapter.'}
+            {onNextChapter ? copy.readyForNextChapter : copy.lastAvailableChapter}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -413,23 +484,23 @@ function ChapterTransition({
                 onOpenChange(false);
               }}
             >
-              Mark read &amp; close
+              {copy.markReadAndClose}
             </Button>
           ) : null}
           {onClose ? (
             <Button variant="ghost" className={stageButton} onClick={onClose}>
-              Close reader
+              {copy.closeReader}
             </Button>
           ) : null}
           <Button variant="ghost" className={stageButton} onClick={() => onOpenChange(false)}>
-            Back to chapter
+            {copy.backToChapter}
           </Button>
           {onPreviousChapter ? (
             <Button variant="ghost" className={stageButton} onClick={onPreviousChapter}>
-              Previous chapter
+              {copy.previousChapter}
             </Button>
           ) : null}
-          {onNextChapter ? <Button onClick={onNextChapter}>Read next chapter</Button> : null}
+          {onNextChapter ? <Button onClick={onNextChapter}>{copy.readNextChapter}</Button> : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

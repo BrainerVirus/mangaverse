@@ -2,6 +2,7 @@
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { CoverCacheContextValue } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
+import type { CachedPageImageLabels } from '../ui/page-image-labels.js';
 import { PanelSketch, useStateReducer } from '@app/design-system';
 import { resolvePageFit, type PageFitInput } from '../core/page-fit.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
@@ -37,6 +38,8 @@ export interface ReaderPagedLayerProps {
     durationMs: number;
   }) => void;
   readonly onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
+  /** Caller-supplied copy for the page images' failure states. */
+  readonly labels?: Partial<CachedPageImageLabels> | undefined;
 }
 
 /** The paged reading layer: fixed-fit boxes inside the pan/zoom transform. */
@@ -56,6 +59,7 @@ export function ReaderPagedLayer({
   onBack,
   onPageMetric,
   onPageMeasured,
+  labels,
 }: ReaderPagedLayerProps) {
   // A wide page alone in a double layout fills the spread as its two halves.
   const splitWide =
@@ -103,6 +107,7 @@ export function ReaderPagedLayer({
             onPageMeasured={onPageMeasured}
             onSkip={onSkip}
             onBack={onBack}
+            labels={labels}
           />
         ))}
       </div>
@@ -138,6 +143,7 @@ function ReaderPageBox({
   onPageMeasured,
   onSkip,
   onBack,
+  labels,
 }: {
   readonly page: ReaderPage;
   readonly data: ReaderPageData;
@@ -149,6 +155,7 @@ function ReaderPageBox({
   readonly onPageMeasured: ReaderPagedLayerProps['onPageMeasured'];
   readonly onSkip: () => void;
   readonly onBack: (() => void) | undefined;
+  readonly labels: Partial<CachedPageImageLabels> | undefined;
 }) {
   const [natural, setNatural] = useState<{ width: number; height: number } | undefined>(undefined);
   const [failed, setFailed] = useStateReducer<boolean, boolean>((_current, next) => next, false);
@@ -209,6 +216,7 @@ function ReaderPageBox({
       }}
       onSkip={onSkip}
       onBack={onBack}
+      labels={labels}
     />
   );
 

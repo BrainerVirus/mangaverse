@@ -4,6 +4,7 @@ import { fetchReaderPage } from './data/fetch-reader-page.js';
 import { persistReaderProgress } from './data/persist-reader-progress.js';
 
 export { persistReaderProgress } from './data/persist-reader-progress.js';
+export { LocalizedReaderScreen } from './components/LocalizedReaderScreen.js';
 
 export function createReaderDataPorts(db: LocalDataHandle): {
   readonly pageSource: PageSource;

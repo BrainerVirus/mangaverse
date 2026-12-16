@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   Button,
   Dialog,
@@ -57,11 +58,35 @@ function ShortcutGroup({
   );
 }
 
+export interface ReaderShortcutsDialogLabels {
+  readonly close: string;
+  readonly shortcutsTitle: string;
+  readonly shortcutsDescription: string;
+  readonly navigationGroup: string;
+  readonly chromeGroup: string;
+  readonly chapterGroup: string;
+  readonly shortcutsRow: string;
+  readonly shortcutActions: Readonly<Record<KeyboardShortcutAction, string>>;
+}
+
+export const DEFAULT_READER_SHORTCUTS_DIALOG_LABELS: ReaderShortcutsDialogLabels = {
+  close: 'Close',
+  shortcutsTitle: 'Keyboard shortcuts',
+  shortcutsDescription: 'Your configured reader keys. Press ? or Escape to close.',
+  navigationGroup: 'Navigation',
+  chromeGroup: 'Chrome',
+  chapterGroup: 'Chapter',
+  shortcutsRow: 'Keyboard shortcuts',
+  shortcutActions: KEYBOARD_SHORTCUT_ACTION_LABELS,
+};
+
 export interface ReaderShortcutsDialogProps {
   readonly open: boolean;
   /** The configured bindings (defaults filled in by the caller). */
   readonly shortcuts: readonly KeyboardShortcut[];
   readonly onOpenChange: (open: boolean) => void;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  readonly labels?: Partial<ReaderShortcutsDialogLabels> | undefined;
 }
 
 /**
@@ -72,35 +97,38 @@ export function ReaderShortcutsDialog({
   open,
   shortcuts,
   onOpenChange,
+  labels,
 }: ReaderShortcutsDialogProps) {
+  const copy = withLabelDefaults(DEFAULT_READER_SHORTCUTS_DIALOG_LABELS, labels);
   const row = (action: KeyboardShortcutAction): ShortcutRow => ({
-    label: KEYBOARD_SHORTCUT_ACTION_LABELS[action],
+    label: copy.shortcutActions[action],
     hint: configuredHint(shortcuts, action),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent tone="reader" size="md">
+      <DialogContent tone="reader" size="md" closeLabel={copy.close}>
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>
-            Your configured reader keys. Press ? or Escape to close.
-          </DialogDescription>
+          <DialogTitle>{copy.shortcutsTitle}</DialogTitle>
+          <DialogDescription>{copy.shortcutsDescription}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <ShortcutGroup
-            title="Navigation"
+            title={copy.navigationGroup}
             rows={[row('nextPage'), row('prevPage'), row('firstPage'), row('lastPage')]}
           />
           <ShortcutGroup
-            title="Chrome"
+            title={copy.chromeGroup}
             rows={[
               row('toggleChrome'),
               row('toggleFullscreen'),
-              { label: 'Keyboard shortcuts', hint: <Kbd tone="stage">?</Kbd> },
-              { label: 'Close', hint: <Kbd tone="stage">Esc</Kbd> },
+              { label: copy.shortcutsRow, hint: <Kbd tone="stage">?</Kbd> },
+              { label: copy.close, hint: <Kbd tone="stage">Esc</Kbd> },
             ]}
           />
-          <ShortcutGroup title="Chapter" rows={[row('nextChapter'), row('prevChapter')]} />
+          <ShortcutGroup
+            title={copy.chapterGroup}
+            rows={[row('nextChapter'), row('prevChapter')]}
+          />
         </DialogBody>
         <DialogFooter>
           <Button
@@ -108,7 +136,7 @@ export function ReaderShortcutsDialog({
             className={STAGE_DIALOG_BUTTON}
             onClick={() => onOpenChange(false)}
           >
-            Close
+            {copy.close}
           </Button>
         </DialogFooter>
       </DialogContent>

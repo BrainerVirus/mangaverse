@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { withLabelDefaults } from './label-defaults.js';
 import { Alert, AlertDescription, AlertTitle, Button, cn, StateFrame } from '@app/design-system';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
@@ -10,6 +11,11 @@ import {
   type ImageCacheFailure,
 } from '@app/cache';
 
+import {
+  DEFAULT_CACHED_PAGE_IMAGE_LABELS,
+  type CachedPageImageLabels,
+} from './page-image-labels.js';
+
 export interface CachedPageImageProps {
   readonly providerId: ProviderId | string;
   readonly mangaId: MangaId | string;
@@ -17,6 +23,8 @@ export interface CachedPageImageProps {
   readonly pageIndex: number;
   readonly remoteUrl: string;
   readonly alt?: string;
+  /** Caller-supplied failure copy; each key falls back to the English default. */
+  readonly labels?: Partial<CachedPageImageLabels> | undefined;
   readonly className?: string;
   /**
    * The look of the box while the page has no image yet, and any motion it
@@ -52,6 +60,7 @@ export function CachedPageImage({
   pageIndex,
   remoteUrl,
   alt = '',
+  labels,
   className,
   placeholderClassName = 'bg-muted/80',
   renderPlaceholder,
@@ -85,6 +94,7 @@ export function CachedPageImage({
         retry={retry}
         onSkip={onSkip}
         onBack={onBack}
+        labels={labels}
       />
     );
   }
@@ -135,6 +145,7 @@ function FailedPage({
   retry,
   onSkip,
   onBack,
+  labels,
 }: {
   readonly pageIndex: number;
   readonly className: string | undefined;
@@ -142,7 +153,9 @@ function FailedPage({
   readonly retry: () => void;
   readonly onSkip: (() => void) | undefined;
   readonly onBack: (() => void) | undefined;
+  readonly labels: Partial<CachedPageImageLabels> | undefined;
 }) {
+  const copy = withLabelDefaults(DEFAULT_CACHED_PAGE_IMAGE_LABELS, labels);
   if (failure !== undefined && isImageFormatFailureCode(failure.code)) {
     return (
       <div
@@ -156,19 +169,19 @@ function FailedPage({
       >
         <StateFrame padding="none" align="center">
           <Alert variant="destructive" density="compact">
-            <AlertTitle>This page can’t be displayed</AlertTitle>
-            <AlertDescription>{failure.message}</AlertDescription>
+            <AlertTitle>{copy.cannotDisplay}</AlertTitle>
+            <AlertDescription>{copy.formatFailure(failure.code)}</AlertDescription>
           </Alert>
         </StateFrame>
         <div className="flex flex-wrap gap-2">
           {onSkip ? (
             <Button variant="outline" onClick={onSkip}>
-              Skip page
+              {copy.skipPage}
             </Button>
           ) : null}
           {onBack ? (
             <Button variant="outline" onClick={onBack}>
-              Back
+              {copy.back}
             </Button>
           ) : null}
         </div>
@@ -184,17 +197,17 @@ function FailedPage({
       role="alert"
       onPointerUp={(event) => event.stopPropagation()}
     >
-      <p>Could not load page {pageIndex + 1}</p>
+      <p>{copy.loadFailed(pageIndex + 1)}</p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={retry}>Retry</Button>
+        <Button onClick={retry}>{copy.retry}</Button>
         {onSkip ? (
           <Button variant="outline" onClick={onSkip}>
-            Skip page
+            {copy.skipPage}
           </Button>
         ) : null}
         {onBack ? (
           <Button variant="outline" onClick={onBack}>
-            Back
+            {copy.back}
           </Button>
         ) : null}
       </div>

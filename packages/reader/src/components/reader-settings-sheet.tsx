@@ -1,4 +1,5 @@
 import { useId, useRef, type ReactNode, type RefObject } from 'react';
+import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   Button,
   Input,
@@ -34,6 +35,94 @@ export type ReaderSettingsChangeHandler = (
   scope: ReaderSettingsScope,
 ) => void;
 
+export interface ReaderSettingsSheetLabels {
+  readonly close: string;
+  readonly settingsTitle: string;
+  readonly settingsDescription: string;
+  readonly readingMode: string;
+  readonly pageLayout: string;
+  readonly fitMode: string;
+  readonly stripGap: string;
+  readonly backgroundColor: string;
+  readonly readingModes: Readonly<Record<ReaderSettings['readingMode'], string>>;
+  readonly pageLayouts: Readonly<Record<ReaderSettings['pageLayout'], string>>;
+  readonly fitModes: Readonly<Record<ReaderSettings['fitMode'], string>>;
+  readonly currentChoice: (choice: string) => string;
+  readonly scopeTitle: string;
+  readonly scopeGlobal: string;
+  readonly appliesTo: string;
+  readonly scopeTitleHelp: string;
+  readonly scopeGlobalHelp: string;
+  readonly resetTitleSettings: string;
+  readonly keyboardShortcuts: string;
+}
+
+export const DEFAULT_READER_SETTINGS_SHEET_LABELS: ReaderSettingsSheetLabels = {
+  close: 'Close',
+  settingsTitle: 'Reader settings',
+  settingsDescription: 'Quick choices for this title, on the reading stage.',
+  readingMode: READER_SETTING_PRESENTATION.readingMode.label,
+  pageLayout: READER_SETTING_PRESENTATION.pageLayout.label,
+  fitMode: READER_SETTING_PRESENTATION.fitMode.label,
+  stripGap: READER_SETTING_PRESENTATION.verticalGapPx.label,
+  backgroundColor: READER_SETTING_PRESENTATION.backgroundColor.label,
+  readingModes: READER_MODE_LABELS,
+  pageLayouts: READER_LAYOUT_LABELS,
+  fitModes: READER_FIT_LABELS,
+  currentChoice: (choice) => `Current choice: ${choice}`,
+  scopeTitle: 'This title',
+  scopeGlobal: 'All titles',
+  appliesTo: 'Applies to',
+  scopeTitleHelp: 'Changes apply to this title only.',
+  scopeGlobalHelp:
+    'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
+  resetTitleSettings: 'Reset title settings',
+  keyboardShortcuts: READER_SETTING_PRESENTATION.keyboardShortcuts.label,
+};
+
+export interface ReaderDiagnosticsPanelLabels {
+  readonly diagnosticsTitle: string;
+  readonly diagnosticsDescription: string;
+  readonly pagesLoaded: string;
+  readonly pageFailures: string;
+  readonly cacheHits: string;
+  readonly cacheMisses: string;
+  readonly lastPageLoad: string;
+  readonly slowestPageLoad: string;
+  readonly prefetchRuns: string;
+  readonly prefetchedPages: string;
+  readonly prefetchFailures: string;
+  readonly prefetchedBytes: string;
+  readonly lastPrefetch: string;
+  readonly recentEvents: string;
+  /** One event's page name, with the 1-based page number when known. */
+  readonly pageEvent: (pageNumber: number | undefined) => string;
+  readonly prefetchEvent: (pages: number) => string;
+  readonly eventStatuses: Readonly<Record<'loaded' | 'cached' | 'failed', string>>;
+  readonly clearDiagnostics: string;
+}
+
+export const DEFAULT_READER_DIAGNOSTICS_PANEL_LABELS: ReaderDiagnosticsPanelLabels = {
+  diagnosticsTitle: 'Reader diagnostics',
+  diagnosticsDescription: 'Page, cache, and prefetch timings for this reading session.',
+  pagesLoaded: 'Pages loaded',
+  pageFailures: 'Page failures',
+  cacheHits: 'Cache hits',
+  cacheMisses: 'Cache misses',
+  lastPageLoad: 'Last page load',
+  slowestPageLoad: 'Slowest page load',
+  prefetchRuns: 'Prefetch runs',
+  prefetchedPages: 'Prefetched pages',
+  prefetchFailures: 'Prefetch failures',
+  prefetchedBytes: 'Prefetched bytes',
+  lastPrefetch: 'Last prefetch',
+  recentEvents: 'Recent events',
+  pageEvent: (pageNumber) => `Page ${pageNumber ?? '?'}`,
+  prefetchEvent: (pages) => `Prefetch ${pages}`,
+  eventStatuses: { loaded: 'loaded', cached: 'cached', failed: 'failed' },
+  clearDiagnostics: 'Clear diagnostics',
+};
+
 export interface ReaderSettingsSheetProps {
   open: boolean;
   settings: ReaderSettings;
@@ -46,6 +135,8 @@ export interface ReaderSettingsSheetProps {
   moreSettingsLink?: ReactNode;
   /** Opens the `?` shortcuts help; the sheet closes first (top-layer stacking). */
   onOpenShortcuts?: (() => void) | undefined;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ReaderSettingsSheetLabels> | undefined;
 }
 
 function formatBytes(bytes: number): string {
@@ -54,24 +145,25 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-function choiceEntries<T extends string>(labels: Readonly<Record<T, string>>) {
-  const choices: (readonly [T, string])[] = [];
-  for (const key in labels) {
-    if (Object.hasOwn(labels, key)) choices.push([key, labels[key]]);
-  }
-  return choices;
-}
-
-const READING_MODE_CHOICES = choiceEntries(READER_MODE_LABELS);
-const PAGE_LAYOUT_CHOICES = choiceEntries(READER_LAYOUT_LABELS).filter(
-  ([choice]) => choice !== 'smartSpread',
-);
-const FIT_MODE_CHOICES = choiceEntries(READER_FIT_LABELS);
-
-const SCOPE_CHOICES = [
-  ['title', 'This title'],
-  ['global', 'All titles'],
-] as const;
+const READING_MODE_VALUES = [
+  'auto',
+  'rtl',
+  'ltr',
+  'vertical',
+] as const satisfies readonly ReaderSettings['readingMode'][];
+const PAGE_LAYOUT_VALUES = [
+  'auto',
+  'single',
+  'double',
+] as const satisfies readonly ReaderSettings['pageLayout'][];
+const FIT_MODE_VALUES = [
+  'auto',
+  'width',
+  'height',
+  'contain',
+  'cover',
+  'original',
+] as const satisfies readonly ReaderSettings['fitMode'][];
 
 /** One labelled row of toggle buttons; the pressed one is the saved value. */
 function ChoiceGroup<T extends string>({
@@ -183,7 +275,9 @@ export function ReaderSettingsSheet({
   settingsButtonRef,
   moreSettingsLink,
   onOpenShortcuts,
+  labels,
 }: ReaderSettingsSheetProps) {
+  const copy = withLabelDefaults(DEFAULT_READER_SETTINGS_SHEET_LABELS, labels);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRequestedRef = useRef(false);
   const reducedMotion = useReducedMotion();
@@ -219,7 +313,8 @@ export function ReaderSettingsSheet({
       <SheetContent
         ref={sheetRef}
         side="right"
-        aria-label="Reader settings"
+        aria-label={copy.settingsTitle}
+        closeLabel={copy.close}
         surface="reader"
         className="overflow-y-auto"
         onCloseAutoFocus={(event) => {
@@ -228,8 +323,8 @@ export function ReaderSettingsSheet({
         }}
       >
         <SheetHeader>
-          <SheetTitle>Reader settings</SheetTitle>
-          <SheetDescription>Quick choices for this title, on the reading stage.</SheetDescription>
+          <SheetTitle>{copy.settingsTitle}</SheetTitle>
+          <SheetDescription>{copy.settingsDescription}</SheetDescription>
         </SheetHeader>
         <QuickSettings
           settings={settings}
@@ -238,6 +333,7 @@ export function ReaderSettingsSheet({
           onResetTitleSettings={onResetTitleSettings}
           moreSettingsLink={moreSettingsLink}
           onOpenShortcuts={onOpenShortcuts}
+          labels={copy}
         />
       </SheetContent>
     </Sheet>
@@ -255,6 +351,7 @@ function QuickSettings({
   onResetTitleSettings,
   moreSettingsLink,
   onOpenShortcuts,
+  labels: copy,
 }: {
   readonly settings: ReaderSettings;
   readonly globalSettings: ReaderSettings;
@@ -262,6 +359,7 @@ function QuickSettings({
   readonly onResetTitleSettings: (() => void) | undefined;
   readonly moreSettingsLink: ReactNode;
   readonly onOpenShortcuts: (() => void) | undefined;
+  readonly labels: ReaderSettingsSheetLabels;
 }) {
   const [scope, setScope] = useStateReducer<ReaderSettingsScope, ReaderSettingsScope>(
     (_current, next) => next,
@@ -269,34 +367,45 @@ function QuickSettings({
   );
   const change = (patch: Partial<ReaderSettings>) => onChangeSettings?.(patch, scope);
   const selected = scope === 'title' ? settings : globalSettings;
+  const readingModeChoices = READING_MODE_VALUES.map(
+    (value) => [value, copy.readingModes[value]] as const,
+  );
+  const pageLayoutChoices = PAGE_LAYOUT_VALUES.map(
+    (value) => [value, copy.pageLayouts[value]] as const,
+  );
+  const fitModeChoices = FIT_MODE_VALUES.map((value) => [value, copy.fitModes[value]] as const);
+  const scopeChoices = [
+    ['title', copy.scopeTitle],
+    ['global', copy.scopeGlobal],
+  ] as const;
 
   return (
     <div className="mt-6 flex flex-col gap-6">
       <ChoiceGroup
-        label={READER_SETTING_PRESENTATION.readingMode.label}
-        choices={READING_MODE_CHOICES}
+        label={copy.readingMode}
+        choices={readingModeChoices}
         value={selected.readingMode}
         onChoose={(readingMode) => change({ readingMode })}
       />
       <ChoiceGroup
-        label={READER_SETTING_PRESENTATION.pageLayout.label}
-        choices={PAGE_LAYOUT_CHOICES}
+        label={copy.pageLayout}
+        choices={pageLayoutChoices}
         value={selected.pageLayout}
         currentText={
           selected.pageLayout === 'smartSpread'
-            ? `Current choice: ${READER_LAYOUT_LABELS.smartSpread}`
+            ? copy.currentChoice(copy.pageLayouts.smartSpread)
             : undefined
         }
         onChoose={(pageLayout) => change({ pageLayout })}
       />
       <ChoiceGroup
-        label={READER_SETTING_PRESENTATION.fitMode.label}
-        choices={FIT_MODE_CHOICES}
+        label={copy.fitMode}
+        choices={fitModeChoices}
         value={selected.fitMode}
         onChoose={(fitMode) => change({ fitMode })}
       />
       <SliderRow
-        label={READER_SETTING_PRESENTATION.verticalGapPx.label}
+        label={copy.stripGap}
         value={selected.verticalGapPx}
         min={0}
         max={READER_STRIP_GAP_MAX}
@@ -305,16 +414,19 @@ function QuickSettings({
         onChange={(verticalGapPx) => change({ verticalGapPx })}
       />
       <ColorRow
-        label={READER_SETTING_PRESENTATION.backgroundColor.label}
+        label={copy.backgroundColor}
         value={selected.backgroundColor}
         onChange={(backgroundColor) => change({ backgroundColor })}
       />
       <div className="flex flex-col gap-2">
-        <ChoiceGroup label="Applies to" choices={SCOPE_CHOICES} value={scope} onChoose={setScope} />
+        <ChoiceGroup
+          label={copy.appliesTo}
+          choices={scopeChoices}
+          value={scope}
+          onChoose={setScope}
+        />
         <p className="text-sm text-stage-muted-foreground">
-          {scope === 'title'
-            ? 'Changes apply to this title only.'
-            : 'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.'}
+          {scope === 'title' ? copy.scopeTitleHelp : copy.scopeGlobalHelp}
         </p>
         {/* Only the title is reset here; the defaults reset lives in More settings. */}
         {scope === 'title' && onResetTitleSettings ? (
@@ -324,7 +436,7 @@ function QuickSettings({
             className="self-start text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
             onClick={onResetTitleSettings}
           >
-            Reset title settings
+            {copy.resetTitleSettings}
           </Button>
         ) : null}
       </div>
@@ -336,7 +448,7 @@ function QuickSettings({
           aria-keyshortcuts="?"
           onClick={onOpenShortcuts}
         >
-          Keyboard shortcuts
+          {copy.keyboardShortcuts}
           <Kbd tone="stage">?</Kbd>
         </Button>
       ) : null}
@@ -348,35 +460,37 @@ function QuickSettings({
 export function ReaderDiagnosticsPanel({
   diagnostics,
   onClear,
+  labels,
 }: {
   diagnostics: ReaderMetricsSnapshot;
   onClear?: (() => void) | undefined;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ReaderDiagnosticsPanelLabels> | undefined;
 }) {
+  const copy = withLabelDefaults(DEFAULT_READER_DIAGNOSTICS_PANEL_LABELS, labels);
   const rows: readonly [string, string][] = [
-    ['Pages loaded', String(diagnostics.pageLoads)],
-    ['Page failures', String(diagnostics.pageFailures)],
-    ['Cache hits', String(diagnostics.cacheHits)],
-    ['Cache misses', String(diagnostics.cacheMisses)],
-    ['Last page load', `${diagnostics.lastLoadMs} ms`],
-    ['Slowest page load', `${diagnostics.maxLoadMs} ms`],
-    ['Prefetch runs', String(diagnostics.prefetchRuns)],
-    ['Prefetched pages', String(diagnostics.prefetchPages)],
-    ['Prefetch failures', String(diagnostics.prefetchFailures)],
-    ['Prefetched bytes', formatBytes(diagnostics.prefetchedBytes)],
-    ['Last prefetch', `${diagnostics.lastPrefetchMs} ms`],
+    [copy.pagesLoaded, String(diagnostics.pageLoads)],
+    [copy.pageFailures, String(diagnostics.pageFailures)],
+    [copy.cacheHits, String(diagnostics.cacheHits)],
+    [copy.cacheMisses, String(diagnostics.cacheMisses)],
+    [copy.lastPageLoad, `${diagnostics.lastLoadMs} ms`],
+    [copy.slowestPageLoad, `${diagnostics.maxLoadMs} ms`],
+    [copy.prefetchRuns, String(diagnostics.prefetchRuns)],
+    [copy.prefetchedPages, String(diagnostics.prefetchPages)],
+    [copy.prefetchFailures, String(diagnostics.prefetchFailures)],
+    [copy.prefetchedBytes, formatBytes(diagnostics.prefetchedBytes)],
+    [copy.lastPrefetch, `${diagnostics.lastPrefetchMs} ms`],
   ];
 
   return (
     <section
-      aria-label="Reader diagnostics"
+      aria-label={copy.diagnosticsTitle}
       data-testid="reader-diagnostics"
       className="flex flex-col gap-3"
     >
       <div>
-        <p className="text-sm font-medium text-stage-foreground">Reader diagnostics</p>
-        <p className="text-sm text-stage-muted-foreground">
-          Page, cache, and prefetch timings for this reading session.
-        </p>
+        <p className="text-sm font-medium text-stage-foreground">{copy.diagnosticsTitle}</p>
+        <p className="text-sm text-stage-muted-foreground">{copy.diagnosticsDescription}</p>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         {rows.map(([label, value]) => (
@@ -389,17 +503,17 @@ export function ReaderDiagnosticsPanel({
       {diagnostics.events.length > 0 ? (
         <ol
           className="scroll-fade-y max-h-40 flex flex-col gap-1 overflow-y-auto text-xs"
-          aria-label="Recent events"
+          aria-label={copy.recentEvents}
         >
           {diagnostics.events.slice(0, 6).map((event) => (
             <li key={event.id} className="flex justify-between gap-2">
               <span>
                 {event.kind === 'page'
-                  ? `Page ${event.pageIndex !== undefined ? event.pageIndex + 1 : '?'}`
-                  : `Prefetch ${event.pages ?? 0}`}
+                  ? copy.pageEvent(event.pageIndex === undefined ? undefined : event.pageIndex + 1)
+                  : copy.prefetchEvent(event.pages ?? 0)}
               </span>
               <span className="text-stage-muted-foreground tabular-nums">
-                {event.status} · {event.durationMs} ms
+                {copy.eventStatuses[event.status]} · {event.durationMs} ms
               </span>
             </li>
           ))}
@@ -412,7 +526,7 @@ export function ReaderDiagnosticsPanel({
           className="self-start text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
           onClick={onClear}
         >
-          Clear diagnostics
+          {copy.clearDiagnostics}
         </Button>
       ) : null}
     </section>

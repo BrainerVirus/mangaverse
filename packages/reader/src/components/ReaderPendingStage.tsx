@@ -1,7 +1,17 @@
 /* oxlint-disable shadcn/no-inline-styles -- the stage colour is the reader's own setting, a runtime value that cannot be a static class. */
+import { withLabelDefaults } from '../ui/label-defaults.js';
 import type { CSSProperties } from 'react';
-import { ReaderBackPill } from '../ui/reader-back-pill.js';
-import { compactReadingLabel, readingLabel } from '../ui/reading-label.js';
+import {
+  ReaderBackPill,
+  DEFAULT_READER_BACK_PILL_LABELS,
+  type ReaderBackPillLabels,
+} from '../ui/reader-back-pill.js';
+import {
+  compactReadingLabel,
+  readingLabel,
+  DEFAULT_CHAPTER_NUMBER_LABEL,
+  type ChapterNumberLabel,
+} from '../ui/reading-label.js';
 import { resolvePagedFitInput } from '../core/page-fit.js';
 import { pendingVisiblePages } from '../core/pending-pages.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
@@ -15,10 +25,28 @@ const PENDING_STAGE_TEST_IDS = {
   hydrating: 'reader-hydrating',
 } as const;
 
-const PENDING_STAGE_MESSAGES = {
-  loading: 'Loading chapter…',
-  hydrating: 'Loading chapter pages…',
-} as const;
+export interface ReaderStageHeaderLabels extends ReaderBackPillLabels {
+  /** The compact reading label's chapter-number prefix. */
+  readonly chapterNumber: ChapterNumberLabel;
+}
+
+const DEFAULT_READER_STAGE_HEADER_LABELS: ReaderStageHeaderLabels = {
+  ...DEFAULT_READER_BACK_PILL_LABELS,
+  chapterNumber: DEFAULT_CHAPTER_NUMBER_LABEL,
+};
+
+export interface ReaderPendingStageLabels extends ReaderStageHeaderLabels {
+  /** The screen-reader status for the empty loading stage. */
+  readonly pendingLoading: string;
+  /** The screen-reader status while provider pages hydrate. */
+  readonly pendingHydrating: string;
+}
+
+export const DEFAULT_READER_PENDING_STAGE_LABELS: ReaderPendingStageLabels = {
+  ...DEFAULT_READER_STAGE_HEADER_LABELS,
+  pendingLoading: 'Loading chapter…',
+  pendingHydrating: 'Loading chapter pages…',
+};
 
 /** The chapter's settings and session, known while its pages are still on their way. */
 export interface ReaderPendingSession {
@@ -43,13 +71,17 @@ export function ReaderPendingStage({
   containerRef,
   reducedMotion,
   onClose,
+  labels,
 }: {
   readonly kind: keyof typeof PENDING_STAGE_TEST_IDS;
   readonly session: ReaderPendingSession | null;
   readonly containerRef: (node: HTMLDivElement | null) => void;
   readonly reducedMotion: boolean;
   readonly onClose: (() => void) | undefined;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  readonly labels?: Partial<ReaderPendingStageLabels> | undefined;
 }) {
+  const copy = withLabelDefaults(DEFAULT_READER_PENDING_STAGE_LABELS, labels);
   const title = session?.data.chapter.title ?? '';
   const backgroundColor = session?.data.settings.backgroundColor;
   return (
@@ -76,8 +108,11 @@ export function ReaderPendingStage({
         seriesTitle={session?.data.seriesTitle}
         onClose={onClose}
         absolute
+        labels={copy}
       />
-      <output className="sr-only">{PENDING_STAGE_MESSAGES[kind]}</output>
+      <output className="sr-only">
+        {kind === 'hydrating' ? copy.pendingHydrating : copy.pendingLoading}
+      </output>
     </div>
   );
 }
@@ -93,13 +128,17 @@ export function ReaderStageHeader({
   seriesTitle,
   onClose,
   absolute = false,
+  labels,
 }: {
   readonly title: string;
   readonly seriesTitle?: string | undefined;
   readonly onClose: (() => void) | undefined;
   /** Float over the stage instead of taking a row of its own. */
   readonly absolute?: boolean;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  readonly labels?: Partial<ReaderStageHeaderLabels> | undefined;
 }) {
+  const copy = withLabelDefaults(DEFAULT_READER_STAGE_HEADER_LABELS, labels);
   const label = readingLabel(seriesTitle, title);
   if (label === undefined && onClose === undefined) return null;
   return (
@@ -116,8 +155,9 @@ export function ReaderStageHeader({
       ) : (
         <ReaderBackPill
           label={label}
-          compactLabel={compactReadingLabel(seriesTitle, title)}
+          compactLabel={compactReadingLabel(seriesTitle, title, copy.chapterNumber)}
           onClick={onClose}
+          labels={copy}
         />
       )}
     </div>
