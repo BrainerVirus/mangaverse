@@ -160,6 +160,9 @@ describe('settingsFromDraft', () => {
     expect(empty.ok).toBe(false);
     if (empty.ok) throw new Error('expected failure');
     expect(empty.error.code).toBe('extensions.core.settings.bad_languages');
+    expect(empty.error.message).toBe(
+      'Enter at least one language for a language list, or choose another language option.',
+    );
   });
 
   it('keeps an explicit nsfw off value and rating list', () => {
@@ -186,6 +189,7 @@ describe('settingsFromDraft', () => {
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
     expect(result.error.code).toBe('extensions.core.settings.bad_rate_limit');
+    expect(result.error.message).toBe('Rate limit must be a non-negative number.');
   });
 
   it('sends only fields the manifest declares', () => {

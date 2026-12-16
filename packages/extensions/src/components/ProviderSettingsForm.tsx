@@ -98,6 +98,11 @@ export interface ProviderSettingsFormLabels {
   readonly saveSettings: string;
   readonly sectionTitle: string;
   readonly sectionDescription: string;
+  /**
+   * Display copy for a draft validation error, keyed by its stable AppError
+   * code; `fallbackMessage` is the core English message for unknown codes.
+   */
+  readonly validationError: (code: string, fallbackMessage: string) => string;
 }
 
 export const DEFAULT_PROVIDER_SETTINGS_FORM_LABELS: ProviderSettingsFormLabels = {
@@ -152,6 +157,7 @@ export const DEFAULT_PROVIDER_SETTINGS_FORM_LABELS: ProviderSettingsFormLabels =
   sectionTitle: 'Provider settings',
   sectionDescription:
     'Only settings this provider declares are shown; saved values apply to the next provider request.',
+  validationError: (_code, fallbackMessage) => fallbackMessage,
 };
 
 type DraftUpdate = (patch: Partial<ProviderSettingsDraft>) => void;
@@ -638,7 +644,7 @@ export function ProviderSettingsForm({
   const submit = () => {
     const result = settingsFromDraft(draft, support);
     if (!result.ok) {
-      setLocalError(result.error.message);
+      setLocalError(copy.validationError(result.error.code, result.error.message));
       return;
     }
     setLocalError(null);

@@ -11571,3 +11571,13 @@ msgstr "Its publisher key has not been verified out of band on this device."
 #: app/features/extensions/extensions-labels.ts:208
 msgid "extensions.trustNotice.unverifiedTitle"
 msgstr "Unverified provider"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:398
+msgid "extensions.settingsForm.validation.badLanguages"
+msgstr "Enter at least one language for a language list, or choose another language option."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:402
+msgid "extensions.settingsForm.validation.badRateLimit"
+msgstr "Rate limit must be a non-negative number."

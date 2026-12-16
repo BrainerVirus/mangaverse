@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   getDefaultReaderSettings,
   toChapterPageId,
@@ -148,6 +148,7 @@ function buildData(pageCount = 5): ReaderPageData {
 
 function overlaysLabels() {
   return {
+    close: 'Cerrar',
     chapterActionsTitle: 'Acciones del capítulo',
     markChapterRead: 'Marcar capítulo como leído',
     markChapterUnread: 'Marcar capítulo como no leído',
@@ -211,7 +212,12 @@ describe('reader component label props', () => {
       expect(screen.getByRole('region', { name: group })).toBeInTheDocument();
     }
     expect(screen.getByText('Mostrar u ocultar controles')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Cerrar' }).length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getByRole('dialog', { name: 'Atajos de teclado' })
+        .querySelector('[data-dialog-close]')
+        ?.getAttribute('aria-label'),
+    ).toBe('Cerrar');
   });
 
   it('renders the diagnostics panel rows, statuses and events from labels', () => {
@@ -349,12 +355,16 @@ describe('reader component label props', () => {
         labels={overlaysLabels()}
       />,
     );
-    expect(screen.getByRole('dialog', { name: 'Acciones del capítulo' })).toBeInTheDocument();
+    const actionsDialog = screen.getByRole('dialog', { name: 'Acciones del capítulo' });
+    expect(actionsDialog).toBeInTheDocument();
+    expect(within(actionsDialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Marcar capítulo como leído' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Marcar capítulos anteriores como leídos' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Capítulo completado' })).toBeInTheDocument();
+    const transitionDialog = screen.getByRole('dialog', { name: 'Capítulo completado' });
+    expect(transitionDialog).toBeInTheDocument();
+    expect(within(transitionDialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('¿Listo para el capítulo siguiente?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leer capítulo siguiente' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Volver al capítulo' })).toBeInTheDocument();
@@ -484,5 +494,59 @@ describe('ReaderScreen label props', () => {
     await waitFor(() =>
       expect(screen.getByTestId('reader-offline-note')).toHaveTextContent('Falta la página 3'),
     );
+  });
+
+  it('keeps the English design-system defaults when no labels are supplied', () => {
+    const first = render(
+      <ReaderShortcutsDialog
+        open
+        shortcuts={defaultKeyboardShortcuts('ltr', 'default')}
+        onOpenChange={() => {}}
+      />,
+    );
+    expect(
+      screen
+        .getByRole('dialog', { name: 'Keyboard shortcuts' })
+        .querySelector('[data-dialog-close]')
+        ?.getAttribute('aria-label'),
+    ).toBe('Close');
+    first.unmount();
+
+    const second = render(
+      <ReaderSettingsSheet open settings={getDefaultReaderSettings()} onClose={() => {}} />,
+    );
+    expect(
+      within(screen.getByRole('dialog', { name: 'Reader settings' })).getByRole('button', {
+        name: 'Close',
+      }),
+    ).toBeInTheDocument();
+    second.unmount();
+
+    const third = render(
+      <ReaderScreen
+        data={undefined}
+        isLoading={false}
+        isError
+        chromeVisible={false}
+        onToggleChrome={() => {}}
+        onRetry={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    third.unmount();
+
+    render(
+      <ReaderScreen
+        data={buildData(0)}
+        isLoading={false}
+        isError={false}
+        chromeVisible={false}
+        onToggleChrome={() => {}}
+      />,
+    );
+    expect(screen.getByText('No chapters available')).toBeInTheDocument();
+    expect(
+      screen.getByText("This manga doesn't have any chapters from this provider yet."),
+    ).toBeInTheDocument();
   });
 });

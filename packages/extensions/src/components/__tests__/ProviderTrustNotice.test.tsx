@@ -150,8 +150,25 @@ describe('ProviderTrustNotice', () => {
     const dialog = await screen.findByTestId('provider-hold-dialog');
     expect(within(dialog).getByText('Put Edge on hold?')).toBeInTheDocument();
     expect(within(dialog).getByText(/does not lift\s+the hold/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Put on hold' }));
     expect(onHold).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the supplied close label on the hold confirmation', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <ProviderTrustNotice
+        trust={DECLINED}
+        providerName="Edge"
+        onHold={() => {}}
+        labels={{ close: 'Cerrar', putOnHold: 'Poner en espera' }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Poner en espera' }));
+    const dialog = await screen.findByTestId('provider-hold-dialog');
+    expect(within(dialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
   });
 
   it('after a decline keeps reinstall and hold but not keep', () => {

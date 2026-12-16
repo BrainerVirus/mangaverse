@@ -105,6 +105,9 @@ export interface ExtensionsPageLabels {
   readonly providerCount: (count: number) => string;
   readonly addSource: string;
   readonly addSourceDescription: string;
+  readonly retry: string;
+  readonly emptyNoProviderTitle: string;
+  readonly emptyNoProviderDescription: string;
   readonly fromUrl: string;
   readonly installRecipe: string;
   readonly importRegistry: string;
@@ -157,6 +160,9 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
   providerCount: (count) => (count === 1 ? '1 installed provider' : `${count} installed providers`),
   addSource: 'Add source',
   addSourceDescription: 'Choose how to add a trusted provider source or trust a publisher key.',
+  retry: 'Retry',
+  emptyNoProviderTitle: 'No provider installed',
+  emptyNoProviderDescription: 'Install a provider to start discovering and reading manga.',
   fromUrl: 'From a URL',
   installRecipe: 'Install a recipe',
   importRegistry: 'Import a registry',
@@ -568,6 +574,7 @@ function ExtensionsLoadError({
     <ErrorState
       title={labels.loadErrorTitle}
       message={labels.loadErrorMessage}
+      labels={{ retry: labels.retry }}
       {...(onRetryLoad === undefined ? {} : { onRetry: onRetryLoad })}
     />
   );
@@ -718,6 +725,8 @@ export function ExtensionsPage({
         {showEmptyState ? (
           <EmptyState
             type="no-provider"
+            title={copy.emptyNoProviderTitle}
+            description={copy.emptyNoProviderDescription}
             action={{ label: copy.installProvider, onClick: onInstallProvider }}
           />
         ) : null}

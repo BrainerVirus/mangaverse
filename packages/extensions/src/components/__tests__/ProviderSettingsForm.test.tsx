@@ -124,6 +124,64 @@ describe('ProviderSettingsForm', () => {
     expect(screen.getByText('Rate limit must be a non-negative number.')).toBeInTheDocument();
   });
 
+  it('Given an empty selected-language list, Then the default English validation copy is unchanged', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderForm();
+
+    await user.click(screen.getByLabelText('Content languages'));
+    await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'Enter at least one language for a language list, or choose another language option.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('Given localized validation copy, Then both draft validation errors render by code', async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    const { onSave } = renderForm(
+      {},
+      {
+        labels: {
+          validationError: (code, fallbackMessage) => {
+            seen.push(code);
+            if (code === 'extensions.core.settings.bad_languages') {
+              return 'Introduce al menos un idioma o elige otra opción de idioma.';
+            }
+            if (code === 'extensions.core.settings.bad_rate_limit') {
+              return 'El límite de peticiones debe ser un número no negativo.';
+            }
+            return fallbackMessage;
+          },
+        },
+      },
+    );
+
+    await user.type(screen.getByLabelText('Rate limit override (requests per minute)'), '-1');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(seen).toEqual(['extensions.core.settings.bad_rate_limit']);
+    expect(
+      screen.getByText('El límite de peticiones debe ser un número no negativo.'),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText('Content languages'));
+    await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(seen).toEqual([
+      'extensions.core.settings.bad_rate_limit',
+      'extensions.core.settings.bad_languages',
+    ]);
+    expect(
+      screen.getByText('Introduce al menos un idioma o elige otra opción de idioma.'),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('Given saved settings, Then the draft is prefilled and can be reset', async () => {
     const user = userEvent.setup();
     renderForm({ contentSelection: { kind: 'only', tags: ['en', 'ja'] } });

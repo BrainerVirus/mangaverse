@@ -17,6 +17,27 @@ import type {
   RegistryImportDialogLabels,
 } from '@app/extensions';
 
+// Shared design-system chrome copy; these ids already exist in the catalog.
+const CLOSE = msg({ id: 'chrome.close', message: 'Close' });
+const RETRY = msg({ id: 'state.error.retry', message: 'Retry' });
+const EMPTY_NO_PROVIDER_TITLE = msg({
+  id: 'state.empty.noProvider.title',
+  message: 'No provider installed',
+});
+const EMPTY_NO_PROVIDER_DESCRIPTION = msg({
+  id: 'state.empty.noProvider.description',
+  message: 'Install a provider to start discovering and reading manga.',
+});
+const EMPTY_PROVIDER_NOT_FOUND_TITLE = msg({
+  id: 'state.empty.providerNotFound.title',
+  message: 'Provider not found',
+});
+const EMPTY_PROVIDER_NOT_FOUND_DESCRIPTION = msg({
+  id: 'state.empty.providerNotFound.description',
+  message:
+    'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+});
+
 /**
  * Extensions package copy as catalog descriptors. `@app/extensions` keeps its
  * English defaults and has no Lingui dependency; the web wrappers resolve this
@@ -373,6 +394,14 @@ const D = {
     message: 'Settings not saved',
   }),
   settingsSaved: msg({ id: 'extensions.settingsForm.saved', message: 'Settings saved.' }),
+  settingsValidationBadLanguages: msg({
+    id: 'extensions.settingsForm.validation.badLanguages',
+    message: 'Enter at least one language for a language list, or choose another language option.',
+  }),
+  settingsValidationBadRateLimit: msg({
+    id: 'extensions.settingsForm.validation.badRateLimit',
+    message: 'Rate limit must be a non-negative number.',
+  }),
   settingsResetToDefaults: msg({
     id: 'extensions.settingsForm.resetToDefaults',
     message: 'Reset to defaults',
@@ -1298,6 +1327,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     holdDialogTitle: (providerName) => tv(D.trustNoticeHoldDialogTitle, { providerName }),
     holdDialogBody: (canReinstall) =>
       t(canReinstall ? D.trustNoticeHoldDialogBodyReinstall : D.trustNoticeHoldDialogBodyKeep),
+    close: t(CLOSE),
   };
 
   const settingsForm: ProviderSettingsFormLabels = {
@@ -1348,6 +1378,15 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     saveSettings: t(D.settingsSave),
     sectionTitle: t(D.settingsSectionTitle),
     sectionDescription: t(D.settingsSectionDescription),
+    validationError: (code, fallbackMessage) => {
+      if (code === 'extensions.core.settings.bad_languages') {
+        return t(D.settingsValidationBadLanguages);
+      }
+      if (code === 'extensions.core.settings.bad_rate_limit') {
+        return t(D.settingsValidationBadRateLimit);
+      }
+      return fallbackMessage;
+    },
   };
 
   const page: ExtensionsPageLabels = {
@@ -1390,6 +1429,9 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
       count === 1 ? tv(D.pageProviderCountOne, { count }) : tv(D.pageProviderCountOther, { count }),
     addSource: t(D.pageAddSource),
     addSourceDescription: t(D.pageAddSourceDescription),
+    retry: t(RETRY),
+    emptyNoProviderTitle: t(EMPTY_NO_PROVIDER_TITLE),
+    emptyNoProviderDescription: t(EMPTY_NO_PROVIDER_DESCRIPTION),
     fromUrl: t(D.pageFromUrl),
     installRecipe: t(D.pageInstallRecipe),
     importRegistry: t(D.pageImportRegistry),
@@ -1509,6 +1551,10 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     installed: t(D.detailInstalled),
     loadErrorTitle: t(D.detailLoadErrorTitle),
     loadErrorMessage: t(D.detailLoadErrorMessage),
+    retry: t(RETRY),
+    providerNotFoundTitle: t(EMPTY_PROVIDER_NOT_FOUND_TITLE),
+    providerNotFoundDescription: t(EMPTY_PROVIDER_NOT_FOUND_DESCRIPTION),
+    close: t(CLOSE),
     capabilitiesTitle: t(D.capabilities),
     capabilitiesDescription: t(D.detailCapabilitiesDescription),
     noEnabledCapabilities: t(D.detailNoEnabledCapabilities),
@@ -1567,6 +1613,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     preview: installPreview,
     title: t(D.installTitle),
     description: t(D.installDescription),
+    close: t(CLOSE),
     manifestUrl: t(D.manifestUrl),
     installFailedTitle: t(D.installFailedTitle),
     cancel: t(D.cancel),
@@ -1581,6 +1628,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     installRecipeTitle: t(D.recipeInstallTitle),
     reviewUpdateTitle: t(D.recipeReviewUpdateTitle),
     description: t(D.recipeDescription),
+    close: t(CLOSE),
     recipeJson: t(D.recipeJson),
     recipeFile: t(D.recipeFile),
     recipeUrl: t(D.recipeUrl),
@@ -1644,6 +1692,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     keyTrust,
     title: t(D.registryTitle),
     description: t(D.registryDescription),
+    close: t(CLOSE),
     importFailedTitle: t(D.registryImportFailed),
     fileReadFailedTitle: t(D.registryFileReadFailed),
     fileReadError: t(D.registryFileReadError),
@@ -1690,6 +1739,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     keyTrust,
     title: t(D.manualKeyTitle),
     description: t(D.manualKeyDescription),
+    close: t(CLOSE),
     done: t(D.manualKeyDone),
     cancel: t(D.cancel),
     computing: t(D.manualKeyComputing),

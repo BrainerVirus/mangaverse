@@ -11571,3 +11571,13 @@ msgstr ""
 #: app/features/extensions/extensions-labels.ts:208
 msgid "extensions.trustNotice.unverifiedTitle"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:398
+msgid "extensions.settingsForm.validation.badLanguages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:402
+msgid "extensions.settingsForm.validation.badRateLimit"
+msgstr ""

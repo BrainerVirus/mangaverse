@@ -42,6 +42,7 @@ export interface RecipeInstallDialogLabels {
   readonly installRecipeTitle: string;
   readonly reviewUpdateTitle: string;
   readonly description: string;
+  readonly close: string;
   readonly recipeJson: string;
   readonly recipeFile: string;
   readonly recipeUrl: string;
@@ -108,6 +109,7 @@ export const DEFAULT_RECIPE_INSTALL_DIALOG_LABELS: RecipeInstallDialogLabels = {
   contentFlags: DEFAULT_CONTENT_FLAGS_GRID_LABELS,
   installRecipeTitle: 'Install recipe',
   reviewUpdateTitle: 'Review recipe update',
+  close: 'Close',
   description:
     'A recipe is validated data, never code. Review its name, source, version, domains, languages, content flags, capabilities and checksum before anything is installed.',
   recipeJson: 'Recipe JSON',
@@ -606,7 +608,7 @@ export function RecipeInstallDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
-      <DialogContent size="lg" data-testid="recipe-install-dialog">
+      <DialogContent size="lg" data-testid="recipe-install-dialog" closeLabel={copy.close}>
         <DialogHeader>
           <DialogTitle>{isUpdate ? copy.reviewUpdateTitle : copy.installRecipeTitle}</DialogTitle>
           <DialogDescription>{copy.description}</DialogDescription>

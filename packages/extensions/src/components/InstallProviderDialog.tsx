@@ -117,6 +117,7 @@ export interface InstallProviderDialogLabels {
   readonly preview: InstallPreviewLabels;
   readonly title: string;
   readonly description: string;
+  readonly close: string;
   readonly manifestUrl: string;
   readonly installFailedTitle: string;
   readonly cancel: string;
@@ -130,6 +131,7 @@ export const DEFAULT_INSTALL_PROVIDER_DIALOG_LABELS: InstallProviderDialogLabels
   title: 'Install provider',
   description:
     'Enter a manifest URL to review capabilities, permissions, and content flags before installing.',
+  close: 'Close',
   manifestUrl: 'Manifest URL',
   installFailedTitle: 'Install failed',
   cancel: 'Cancel',
@@ -344,7 +346,7 @@ export function InstallProviderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
-      <DialogContent size="lg" data-testid="install-provider-dialog">
+      <DialogContent size="lg" data-testid="install-provider-dialog" closeLabel={copy.close}>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription>{copy.description}</DialogDescription>

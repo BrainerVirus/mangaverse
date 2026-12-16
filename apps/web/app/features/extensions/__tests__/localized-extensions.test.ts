@@ -88,3 +88,82 @@ it('Given bare, aliased or multi-line imports, Then the guard reports them', () 
   ).toEqual([]);
   expect(EXTENSIONS_NAMESPACE_IMPORT.test(text)).toBe(true);
 });
+
+const EXTENSIONS_COMPONENTS = fileURLToPath(
+  new URL('../../../../../../packages/extensions/src/components', import.meta.url),
+);
+
+function componentSources(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : componentSources(path);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+
+/** Every opening JSX tag of `name`, matching braces so arrow props do not end it early. */
+function openingTags(text: string, name: string): string[] {
+  const tags: string[] = [];
+  const start = new RegExp(`<${name}\\b`, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = start.exec(text)) !== null) {
+    let index = start.lastIndex;
+    let depth = 0;
+    let quote: string | null = null;
+    for (; index < text.length; index += 1) {
+      const char = text[index];
+      if (quote !== null) {
+        if (char === '\\') index += 1;
+        else if (char === quote) quote = null;
+        continue;
+      }
+      if (char === "'" || char === '"' || char === '`') quote = char;
+      else if (char === '{') depth += 1;
+      else if (char === '}') depth -= 1;
+      else if (char === '>' && depth === 0) {
+        index += 1;
+        break;
+      }
+    }
+    tags.push(text.slice(match.index, index));
+  }
+  return tags;
+}
+
+function chromeOffenders(path: string, text: string): string[] {
+  const offenders: string[] = [];
+  for (const tag of openingTags(text, 'DialogContent')) {
+    if (!/\bcloseLabel=/.test(tag)) offenders.push(`${path}: DialogContent without closeLabel`);
+  }
+  for (const tag of openingTags(text, 'ErrorState')) {
+    if (!/labels=\{\{\s*retry:/.test(tag)) {
+      offenders.push(`${path}: ErrorState without labels.retry`);
+    }
+  }
+  for (const tag of openingTags(text, 'EmptyState')) {
+    if (!/\btitle=/.test(tag) || !/\bdescription=/.test(tag)) {
+      offenders.push(`${path}: EmptyState without title/description`);
+    }
+  }
+  return offenders;
+}
+
+it('threads localized chrome labels into every package design-system state and dialog', () => {
+  const offenders = componentSources(EXTENSIONS_COMPONENTS).flatMap((absolute) =>
+    chromeOffenders(relative(EXTENSIONS_COMPONENTS, absolute), readFileSync(absolute, 'utf8')),
+  );
+  expect(offenders).toEqual([]);
+});
+
+it('Given a package component omitting chrome labels, Then the chrome guard reports it', () => {
+  const text = [
+    '<DialogContent size="sm">',
+    '<ErrorState title="x" message="y" />',
+    '<EmptyState type="no-provider" />',
+  ].join('\n');
+  expect(chromeOffenders('Example.tsx', text)).toEqual([
+    'Example.tsx: DialogContent without closeLabel',
+    'Example.tsx: ErrorState without labels.retry',
+    'Example.tsx: EmptyState without title/description',
+  ]);
+});

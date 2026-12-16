@@ -23,6 +23,24 @@ describe('extensions package label seam catalogs', () => {
     const en = extensionsPackageLabels(i18n);
     expect(en.page.providerCount(1)).toBe('1 installed provider');
     expect(en.page.providerCount(3)).toBe('3 installed providers');
+    expect(en.page.capabilityCount(1)).toBe('1 declared');
+    expect(en.page.capabilityCount(2)).toBe('2 declared');
+    expect(en.page.retry).toBe('Retry');
+    expect(en.page.emptyNoProviderTitle).toBe('No provider installed');
+    expect(en.page.emptyNoProviderDescription).toBe(
+      'Install a provider to start discovering and reading manga.',
+    );
+    expect(en.detail.retry).toBe('Retry');
+    expect(en.detail.close).toBe('Close');
+    expect(en.detail.providerNotFoundTitle).toBe('Provider not found');
+    expect(en.detail.providerNotFoundDescription).toBe(
+      'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+    );
+    expect(en.trustNotice.close).toBe('Close');
+    expect(en.install.close).toBe('Close');
+    expect(en.recipe.close).toBe('Close');
+    expect(en.registry.close).toBe('Close');
+    expect(en.manualKey.close).toBe('Close');
     expect(en.page.unreachable('dns')).toBe('Unreachable: network or DNS');
     expect(en.page.toggleProvider('Demo', true)).toBe('Disable Demo');
     expect(en.page.health.broken).toBe('Broken');
@@ -44,6 +62,15 @@ describe('extensions package label seam catalogs', () => {
     expect(en.settingsForm.defaultSortLabel('latest')).toBe('Latest updates');
     expect(en.settingsForm.defaultSortLabel('custom')).toBe('custom');
     expect(en.settingsForm.ratings.safe).toBe('Safe');
+    expect(en.settingsForm.ratings.suggestive).toBe('Suggestive');
+    expect(
+      en.settingsForm.validationError('extensions.core.settings.bad_languages', 'Fallback.'),
+    ).toBe('Enter at least one language for a language list, or choose another language option.');
+    expect(
+      en.settingsForm.validationError('extensions.core.settings.bad_rate_limit', 'Fallback.'),
+    ).toBe('Rate limit must be a non-negative number.');
+    expect(en.settingsForm.validationError('unknown.code', 'Fallback.')).toBe('Fallback.');
+    expect(en.recipe.contentFlagChange('suggestive', false, true)).toBe('suggestive: no → yes');
     expect(en.keyTrust.status('first-use', false)).toBe('Not yet trusted');
     expect(en.keyTrust.rotationFrom('old')).toBe('Signed rotation from key old.');
     expect(en.trustNotice.unsignedHeldBody(true)).toContain(
@@ -72,6 +99,24 @@ describe('extensions package label seam catalogs', () => {
     const es = extensionsPackageLabels(i18n);
     expect(es.page.providerCount(1)).toBe('1 proveedor instalado');
     expect(es.page.providerCount(3)).toBe('3 proveedores instalados');
+    expect(es.page.capabilityCount(1)).toBe('1 declarada');
+    expect(es.page.capabilityCount(2)).toBe('2 declaradas');
+    expect(es.page.retry).toBe('Reintentar');
+    expect(es.page.emptyNoProviderTitle).toBe('No hay ningún proveedor instalado');
+    expect(es.page.emptyNoProviderDescription).toBe(
+      'Instala un proveedor para empezar a descubrir y leer manga.',
+    );
+    expect(es.detail.retry).toBe('Reintentar');
+    expect(es.detail.close).toBe('Cerrar');
+    expect(es.detail.providerNotFoundTitle).toBe('Proveedor no encontrado');
+    expect(es.detail.providerNotFoundDescription).toBe(
+      'Este proveedor no está instalado en este dispositivo. Puede que se haya eliminado o que el enlace sea incorrecto.',
+    );
+    expect(es.trustNotice.close).toBe('Cerrar');
+    expect(es.install.close).toBe('Cerrar');
+    expect(es.recipe.close).toBe('Cerrar');
+    expect(es.registry.close).toBe('Cerrar');
+    expect(es.manualKey.close).toBe('Cerrar');
     expect(es.page.unreachable('dns')).toBe('Inalcanzable: red o DNS');
     expect(es.page.toggleProvider('Demo', true)).toBe('Desactivar Demo');
     expect(es.page.health.broken).toBe('Roto');
@@ -94,6 +139,15 @@ describe('extensions package label seam catalogs', () => {
     );
     expect(es.settingsForm.defaultSortLabel('latest')).toBe('Últimas actualizaciones');
     expect(es.settingsForm.ratings.safe).toBe('Seguro');
+    expect(es.settingsForm.ratings.suggestive).toBe('Sugerente');
+    expect(es.contentFlags.suggestive).toBe('Sugerente');
+    expect(
+      es.settingsForm.validationError('extensions.core.settings.bad_languages', 'Fallback.'),
+    ).toBe('Introduce al menos un idioma para una lista de idiomas o elige otra opción de idioma.');
+    expect(
+      es.settingsForm.validationError('extensions.core.settings.bad_rate_limit', 'Fallback.'),
+    ).toBe('El límite de peticiones debe ser un número no negativo.');
+    expect(es.settingsForm.validationError('unknown.code', 'Fallback.')).toBe('Fallback.');
     expect(es.keyTrust.heading).toBe('Verificación de la clave del editor');
     expect(es.keyTrust.status('first-use', true)).toBe('Primer uso (sin verificar)');
     expect(es.keyTrust.rotationFrom('old')).toBe('Rotación firmada desde la clave old.');
@@ -105,7 +159,7 @@ describe('extensions package label seam catalogs', () => {
     expect(es.recipe.signatureText('verified', 'key-1', 2, 'trusted-custom')).toBe(
       'Verificada Ed25519 (clave key-1, revisión 2) · clave personalizada de confianza por canal externo',
     );
-    expect(es.recipe.contentFlagChange('suggestive', false, true)).toBe('sugestivo: no → sí');
+    expect(es.recipe.contentFlagChange('suggestive', false, true)).toBe('sugerente: no → sí');
     expect(es.registry.signedEntry('pub', 'key-1', '2', true)).toBe(
       'Firmado · pub · clave key-1 · rev 2 · clave sin verificar',
     );
@@ -178,6 +232,7 @@ describe('extensions package label seam catalogs', () => {
     expect(screen.getAllByText('Roto').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Integrada').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Inalcanzable: red o DNS').length).toBeGreaterThan(0);
+    expect(screen.getByText('2 declaradas')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Desactivar Demo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Añadir fuente' })).toBeInTheDocument();
     unmount();
@@ -255,5 +310,93 @@ describe('extensions package label seam catalogs', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Ajustes del proveedor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar ajustes' })).toBeInTheDocument();
+  });
+
+  it('renders the Spanish plural count, empty state and retry chrome in the localized mounts', async () => {
+    await activateLocale('es');
+    const provider: InstalledProviderSummary = {
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      enabled: true,
+      health: 'ok',
+      capabilityCount: 1,
+      languages: ['en'],
+      sourceUrl: 'https://demo.example',
+      isRecipe: false,
+      recipeWebBlocked: false,
+      trust: {
+        trustClass: 'official-bundled',
+        decision: null,
+        needsDecision: false,
+        heldByDefault: false,
+        refused: null,
+        canReinstall: false,
+        canDecline: false,
+        canHold: false,
+      },
+    };
+    const first = render(
+      <LocaleScope>
+        <LocalizedExtensionsPage
+          data={{ providers: [provider], registries: [] }}
+          isLoading={false}
+          isError={false}
+          selectedProviderId="demo"
+          providerFailures={{}}
+          onOpenProvider={() => {}}
+          onInstallProvider={() => {}}
+          onInstallRecipe={() => {}}
+          onImportRegistry={() => {}}
+          onTrustPublisherKey={() => {}}
+          onExportExtensions={() => {}}
+          onToggleEnabled={() => {}}
+        />
+      </LocaleScope>,
+    );
+    expect(screen.getByText('1 declarada')).toBeInTheDocument();
+    expect(screen.queryByText('1 declaradas')).toBeNull();
+    first.unmount();
+
+    const empty = render(
+      <LocaleScope>
+        <LocalizedExtensionsPage
+          data={{ providers: [], registries: [] }}
+          isLoading={false}
+          isError={false}
+          onOpenProvider={() => {}}
+          onInstallProvider={() => {}}
+          onInstallRecipe={() => {}}
+          onImportRegistry={() => {}}
+          onTrustPublisherKey={() => {}}
+          onExportExtensions={() => {}}
+          onToggleEnabled={() => {}}
+        />
+      </LocaleScope>,
+    );
+    expect(screen.getByText('No hay ningún proveedor instalado')).toBeInTheDocument();
+    expect(
+      screen.getByText('Instala un proveedor para empezar a descubrir y leer manga.'),
+    ).toBeInTheDocument();
+    empty.unmount();
+
+    render(
+      <LocaleScope>
+        <LocalizedExtensionsPage
+          data={undefined}
+          isLoading={false}
+          isError
+          onRetryLoad={() => {}}
+          onOpenProvider={() => {}}
+          onInstallProvider={() => {}}
+          onInstallRecipe={() => {}}
+          onImportRegistry={() => {}}
+          onTrustPublisherKey={() => {}}
+          onExportExtensions={() => {}}
+          onToggleEnabled={() => {}}
+        />
+      </LocaleScope>,
+    );
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
   });
 });
