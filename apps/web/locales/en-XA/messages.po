@@ -9871,3 +9871,1703 @@ msgstr ""
 #: app/features/reader/reader-labels.ts:129
 msgid "reader.transition.title"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:677
+msgid "extensions.detail.activityDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:657
+msgid "extensions.detail.activityEmpty.all"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:669
+msgid "extensions.detail.activityEmpty.error"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:661
+msgid "extensions.detail.activityEmpty.info"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:665
+msgid "extensions.detail.activityEmpty.warn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:694
+msgid "extensions.detail.activityEntries"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:690
+msgid "extensions.detail.activityLoadFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:673
+msgid "extensions.detail.activityTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:506
+msgid "extensions.detail.backToExtensions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:725
+msgid "extensions.detail.capabilitiesDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:577
+msgid "extensions.detail.checkForUpdates"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:497
+msgid "extensions.detail.checkStatus.degraded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:496
+msgid "extensions.detail.checkStatus.fail"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:495
+msgid "extensions.detail.checkStatus.pass"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:498
+msgid "extensions.detail.checkStatus.skipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:539
+msgid "extensions.detail.checking"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:703
+msgid "extensions.detail.checksumIntegrityOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:686
+msgid "extensions.detail.clearActivity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:685
+msgid "extensions.detail.clearing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:745
+msgid "extensions.detail.contentFlagAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:741
+msgid "extensions.detail.contentFlagsDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:699
+msgid "extensions.detail.desktopAppOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:733
+msgid "extensions.detail.disabledCapabilities"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:681
+msgid "extensions.detail.exportActivity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:647
+msgid "extensions.detail.filterAllLevels"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:643
+msgid "extensions.detail.filterByLevel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:656
+msgid "extensions.detail.filterErrors"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:651
+msgid "extensions.detail.filterInfo"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:652
+msgid "extensions.detail.filterWarnings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:534
+msgid "extensions.detail.healthCheckDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:560
+msgid "extensions.detail.healthCheckFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:564
+msgid "extensions.detail.healthCheckResults"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:530
+msgid "extensions.detail.healthCheckTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:548
+msgid "extensions.detail.includeNetworkCheck"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:716
+msgid "extensions.detail.installed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:556
+msgid "extensions.detail.lastCheck"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:721
+msgid "extensions.detail.loadErrorMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:717
+msgid "extensions.detail.loadErrorTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:501
+msgid "extensions.detail.logLevel.error"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:499
+msgid "extensions.detail.logLevel.info"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:500
+msgid "extensions.detail.logLevel.warn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:729
+msgid "extensions.detail.noEnabledCapabilities"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:552
+msgid "extensions.detail.noHealthCheckYet"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:585
+msgid "extensions.detail.noManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:625
+msgid "extensions.detail.noUpdateCheckYet"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:568
+msgid "extensions.detail.overall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:712
+msgid "extensions.detail.overviewDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:711
+msgid "extensions.detail.overviewTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:737
+msgid "extensions.detail.permissionsDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:502
+msgid "extensions.detail.providerDetails"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:707
+msgid "extensions.detail.providerWarningsTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:494
+msgid "extensions.detail.reportStatus.broken"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:493
+msgid "extensions.detail.reportStatus.degraded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:492
+msgid "extensions.detail.reportStatus.ok"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:540
+msgid "extensions.detail.retryHealthCheck"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:573
+msgid "extensions.detail.retryUpdateCheck"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:544
+msgid "extensions.detail.runHealthCheck"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:529
+msgid "extensions.detail.uninstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:519
+msgid "extensions.detail.uninstallBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:525
+msgid "extensions.detail.uninstallProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:515
+msgid "extensions.detail.uninstallTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:524
+msgid "extensions.detail.uninstalling"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:511
+msgid "extensions.detail.unreachableAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:510
+msgid "extensions.detail.unreachableBadge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:593
+msgid "extensions.detail.updateCheck.available"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:617
+msgid "extensions.detail.updateCheck.cancelled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:621
+msgid "extensions.detail.updateCheck.generic"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:609
+msgid "extensions.detail.updateCheck.invalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:613
+msgid "extensions.detail.updateCheck.networkError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:605
+msgid "extensions.detail.updateCheck.noManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:601
+msgid "extensions.detail.updateCheck.older"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:597
+msgid "extensions.detail.updateCheck.upToDate"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:589
+msgid "extensions.detail.updateCheckFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:633
+msgid "extensions.detail.updateConfirmBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:629
+msgid "extensions.detail.updateConfirmTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:639
+msgid "extensions.detail.updateProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:581
+msgid "extensions.detail.updateToVersion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:569
+msgid "extensions.detail.updatesDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:638
+msgid "extensions.detail.updating"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:698
+msgid "extensions.detail.webAccess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:75
+msgid "extensions.flags.no"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:71
+msgid "extensions.flags.nsfw"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:72
+msgid "extensions.flags.suggestive"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:73
+msgid "extensions.flags.violence"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:74
+msgid "extensions.flags.yes"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:799
+msgid "extensions.installDialog.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:808
+msgid "extensions.installDialog.fetching"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:804
+msgid "extensions.installDialog.installFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:809
+msgid "extensions.installDialog.reviewManifest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:798
+msgid "extensions.installDialog.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:751
+msgid "extensions.installPreview.capabilityLimitations"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:759
+msgid "extensions.installPreview.checksum"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:764
+msgid "extensions.installPreview.checksum.notProvided"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:760
+msgid "extensions.installPreview.checksum.presentUnverified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:789
+msgid "extensions.installPreview.matureContentBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:785
+msgid "extensions.installPreview.matureContentTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:755
+msgid "extensions.installPreview.noNetworkAccess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:794
+msgid "extensions.installPreview.reviewWarningsTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:780
+msgid "extensions.installPreview.signature.unverifiedKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:772
+msgid "extensions.installPreview.signature.unverifiedNotProvided"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:768
+msgid "extensions.installPreview.signature.unverifiedPresent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:776
+msgid "extensions.installPreview.signature.verified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:784
+msgid "extensions.installPreview.unknownKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:133
+msgid "extensions.keyTrust.compareBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:129
+msgid "extensions.keyTrust.compareTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:100
+msgid "extensions.keyTrust.description.firstUseRecorded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:105
+msgid "extensions.keyTrust.description.firstUseUnrecorded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:115
+msgid "extensions.keyTrust.description.official"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:110
+msgid "extensions.keyTrust.description.pinned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:96
+msgid "extensions.keyTrust.description.trusted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:120
+msgid "extensions.keyTrust.fingerprint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:78
+msgid "extensions.keyTrust.heading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:119
+msgid "extensions.keyTrust.keyId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:124
+msgid "extensions.keyTrust.rotation"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:125
+msgid "extensions.keyTrust.rotationFrom"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:83
+msgid "extensions.keyTrust.status.firstUseRecorded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:87
+msgid "extensions.keyTrust.status.firstUseUnrecorded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:95
+msgid "extensions.keyTrust.status.official"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:91
+msgid "extensions.keyTrust.status.pinned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:82
+msgid "extensions.keyTrust.status.trusted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:138
+msgid "extensions.keyTrust.trustKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:139
+msgid "extensions.keyTrust.trustKeyHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1057
+msgid "extensions.manualKeyDialog.computing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1051
+msgid "extensions.manualKeyDialog.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1056
+msgid "extensions.manualKeyDialog.done"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1128
+msgid "extensions.manualKeyDialog.enteredFingerprint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1112
+msgid "extensions.manualKeyDialog.errorTitle.fallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1100
+msgid "extensions.manualKeyDialog.errorTitle.fingerprintMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1108
+msgid "extensions.manualKeyDialog.errorTitle.keyConflict"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1096
+msgid "extensions.manualKeyDialog.errorTitle.keyRevoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1092
+msgid "extensions.manualKeyDialog.errorTitle.keySubstitution"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1104
+msgid "extensions.manualKeyDialog.errorTitle.publisherKeyInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1071
+msgid "extensions.manualKeyDialog.keyIdPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1087
+msgid "extensions.manualKeyDialog.officialKeyBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1083
+msgid "extensions.manualKeyDialog.officialKeyTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1075
+msgid "extensions.manualKeyDialog.publicKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1079
+msgid "extensions.manualKeyDialog.publicKeyPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1063
+msgid "extensions.manualKeyDialog.publisherId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1067
+msgid "extensions.manualKeyDialog.publisherPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1124
+msgid "extensions.manualKeyDialog.savedFingerprint.confirmed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1116
+msgid "extensions.manualKeyDialog.savedFingerprint.official"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1120
+msgid "extensions.manualKeyDialog.savedFingerprint.pinned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1058
+msgid "extensions.manualKeyDialog.showFingerprint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1062
+msgid "extensions.manualKeyDialog.startOver"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1047
+msgid "extensions.manualKeyDialog.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:456
+msgid "extensions.page.addSource"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:457
+msgid "extensions.page.addSourceDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:418
+msgid "extensions.page.capabilityCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:464
+msgid "extensions.page.chooseProviderPrompt"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:435
+msgid "extensions.page.exportExtensions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:404
+msgid "extensions.page.exportFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:405
+msgid "extensions.page.exportedWithWarnings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:434
+msgid "extensions.page.exporting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:476
+msgid "extensions.page.extensionsTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:461
+msgid "extensions.page.fromUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:409
+msgid "extensions.page.importFinishedWithWarnings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:463
+msgid "extensions.page.importRegistry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:439
+msgid "extensions.page.importedRegistries"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:481
+msgid "extensions.page.installProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:462
+msgid "extensions.page.installRecipe"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:472
+msgid "extensions.page.loadErrorMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:468
+msgid "extensions.page.loadErrorTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:422
+msgid "extensions.page.noLanguagesDeclared"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:448
+msgid "extensions.page.providerCount.one"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:452
+msgid "extensions.page.providerCount.other"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:430
+msgid "extensions.page.providerDetailsHint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:426
+msgid "extensions.page.providerSettingsAndOperations"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:485
+msgid "extensions.page.recipeSuffix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:413
+msgid "extensions.page.recipeUnavailableOnWeb"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:443
+msgid "extensions.page.registriesDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:417
+msgid "extensions.page.sourceUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:477
+msgid "extensions.page.thirdPartyWarning"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:396
+msgid "extensions.page.toggleProvider.disable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:400
+msgid "extensions.page.toggleProvider.enable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:486
+msgid "extensions.page.unavailableOnWebSuffix"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:392
+msgid "extensions.page.unreachable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:834
+msgid "extensions.recipeDialog.applyUpdate"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:833
+msgid "extensions.recipeDialog.applying"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:893
+msgid "extensions.recipeDialog.capabilitiesAdded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:897
+msgid "extensions.recipeDialog.capabilitiesRemoved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:852
+msgid "extensions.recipeDialog.checksum"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:913
+msgid "extensions.recipeDialog.contentFlagChange"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:909
+msgid "extensions.recipeDialog.contentFlagsChanged"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:823
+msgid "extensions.recipeDialog.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:885
+msgid "extensions.recipeDialog.domainsAdded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:881
+msgid "extensions.recipeDialog.domainsChangedBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:877
+msgid "extensions.recipeDialog.domainsChangedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:889
+msgid "extensions.recipeDialog.domainsRemoved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:917
+msgid "extensions.recipeDialog.flag.nsfw"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:918
+msgid "extensions.recipeDialog.flag.suggestive"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:922
+msgid "extensions.recipeDialog.flag.violence"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:815
+msgid "extensions.recipeDialog.installRecipeTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:901
+msgid "extensions.recipeDialog.languagesAdded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:905
+msgid "extensions.recipeDialog.languagesRemoved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:848
+msgid "extensions.recipeDialog.manualUpdates"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:925
+msgid "extensions.recipeDialog.noVisibleChanges"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:829
+msgid "extensions.recipeDialog.recipeFile"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:828
+msgid "extensions.recipeDialog.recipeJson"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:835
+msgid "extensions.recipeDialog.recipeRejectedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:830
+msgid "extensions.recipeDialog.recipeUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:843
+msgid "extensions.recipeDialog.reinstallBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:839
+msgid "extensions.recipeDialog.reinstallTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:832
+msgid "extensions.recipeDialog.reviewRecipe"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:819
+msgid "extensions.recipeDialog.reviewUpdateTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:831
+msgid "extensions.recipeDialog.reviewing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:868
+msgid "extensions.recipeDialog.signature.trustedCustom"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:860
+msgid "extensions.recipeDialog.signature.unverified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:872
+msgid "extensions.recipeDialog.signature.unverifiedKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:864
+msgid "extensions.recipeDialog.signature.verified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:924
+msgid "extensions.recipeDialog.value.no"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:923
+msgid "extensions.recipeDialog.value.yes"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:856
+msgid "extensions.recipeDialog.wasVersion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1032
+msgid "extensions.registryDialog.checking"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:996
+msgid "extensions.registryDialog.checkingManifests"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1000
+msgid "extensions.registryDialog.checkingManifestsBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:935
+msgid "extensions.registryDialog.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1024
+msgid "extensions.registryDialog.disabledAfterImport"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1020
+msgid "extensions.registryDialog.enabledAfterImport"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:956
+msgid "extensions.registryDialog.fileLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:948
+msgid "extensions.registryDialog.fileReadError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:944
+msgid "extensions.registryDialog.fileReadFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1041
+msgid "extensions.registryDialog.importExtensions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:940
+msgid "extensions.registryDialog.importFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1037
+msgid "extensions.registryDialog.importRegistry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:952
+msgid "extensions.registryDialog.jsonLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1012
+msgid "extensions.registryDialog.manifestsReadyBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1033
+msgid "extensions.registryDialog.previewButton"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:966
+msgid "extensions.registryDialog.providerEntryCount.one"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:970
+msgid "extensions.registryDialog.providerEntryCount.other"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1004
+msgid "extensions.registryDialog.providerInstallCount.one"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1008
+msgid "extensions.registryDialog.providerInstallCount.other"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1016
+msgid "extensions.registryDialog.registriesToSave"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:962
+msgid "extensions.registryDialog.registryFallbackName"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:990
+msgid "extensions.registryDialog.registryOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:991
+msgid "extensions.registryDialog.registryOnlyBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:974
+msgid "extensions.registryDialog.signedEntry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:978
+msgid "extensions.registryDialog.signedEntryUnverified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:958
+msgid "extensions.registryDialog.skippedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:931
+msgid "extensions.registryDialog.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:982
+msgid "extensions.registryDialog.unverifiedSignature"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:986
+msgid "extensions.registryDialog.unverifiedUnsigned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:1028
+msgid "extensions.registryDialog.updatesFromTo"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:957
+msgid "extensions.registryDialog.urlLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:260
+msgid "extensions.settingsForm.allLanguages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:291
+msgid "extensions.settingsForm.allowMatureContent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:295
+msgid "extensions.settingsForm.allowMatureContentDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:358
+msgid "extensions.settingsForm.authentication"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:366
+msgid "extensions.settingsForm.authenticationPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:362
+msgid "extensions.settingsForm.authenticationSession"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:243
+msgid "extensions.settingsForm.contentLanguages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:247
+msgid "extensions.settingsForm.contentLanguagesDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:272
+msgid "extensions.settingsForm.contentRatings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:331
+msgid "extensions.settingsForm.defaultSort"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:332
+msgid "extensions.settingsForm.defaultSortDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:311
+msgid "extensions.settingsForm.excludedTags"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:315
+msgid "extensions.settingsForm.excludedTagsDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:319
+msgid "extensions.settingsForm.excludedTagsPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:299
+msgid "extensions.settingsForm.includedTags"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:303
+msgid "extensions.settingsForm.includedTagsDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:307
+msgid "extensions.settingsForm.includedTagsPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:371
+msgid "extensions.settingsForm.notSavedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:239
+msgid "extensions.settingsForm.providerDefault"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:342
+msgid "extensions.settingsForm.providerOptions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:346
+msgid "extensions.settingsForm.rateLimit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:350
+msgid "extensions.settingsForm.rateLimitDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:354
+msgid "extensions.settingsForm.rateLimitDescriptionWithDefault"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:287
+msgid "extensions.settingsForm.rating.explicit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:286
+msgid "extensions.settingsForm.rating.mature"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:281
+msgid "extensions.settingsForm.rating.safe"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:282
+msgid "extensions.settingsForm.rating.suggestive"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:276
+msgid "extensions.settingsForm.ratingsDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:323
+msgid "extensions.settingsForm.regionLocale"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:327
+msgid "extensions.settingsForm.regionLocaleDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:376
+msgid "extensions.settingsForm.resetToDefaults"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:380
+msgid "extensions.settingsForm.saveSettings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:375
+msgid "extensions.settingsForm.saved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:385
+msgid "extensions.settingsForm.sectionDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:381
+msgid "extensions.settingsForm.sectionTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:256
+msgid "extensions.settingsForm.selectedLanguages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:264
+msgid "extensions.settingsForm.selectedLanguagesDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:268
+msgid "extensions.settingsForm.selectedLanguagesPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:337
+msgid "extensions.settingsForm.sort.latest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:341
+msgid "extensions.settingsForm.sort.popular"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:252
+msgid "extensions.settingsForm.useAppSetting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:29
+msgid "extensions.shared.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:33
+msgid "extensions.shared.capabilities"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:57
+msgid "extensions.shared.confirmInstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:34
+msgid "extensions.shared.contentFlags"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:49
+msgid "extensions.shared.disableProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:48
+msgid "extensions.shared.disabled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:50
+msgid "extensions.shared.enableProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:47
+msgid "extensions.shared.enabled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:67
+msgid "extensions.shared.health.broken"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:66
+msgid "extensions.shared.health.degraded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:65
+msgid "extensions.shared.health.ok"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:68
+msgid "extensions.shared.health.unknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:41
+msgid "extensions.shared.installedProviders"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:32
+msgid "extensions.shared.languages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:56
+msgid "extensions.shared.load"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:55
+msgid "extensions.shared.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:54
+msgid "extensions.shared.manifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:39
+msgid "extensions.shared.networkDomains"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:35
+msgid "extensions.shared.noneDeclared"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:62
+msgid "extensions.shared.official"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:38
+msgid "extensions.shared.permissions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:45
+msgid "extensions.shared.platforms"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:31
+msgid "extensions.shared.publisher"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:46
+msgid "extensions.shared.recipe"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:37
+msgid "extensions.shared.signature"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:36
+msgid "extensions.shared.source"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:58
+msgid "extensions.shared.trustPublisherKey"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:40
+msgid "extensions.shared.unknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:52
+msgid "extensions.shared.unverified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:53
+msgid "extensions.shared.updates"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:30
+msgid "extensions.shared.version"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:51
+msgid "extensions.shared.viewSource"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:147
+msgid "extensions.trustBadge.builtIn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:146
+msgid "extensions.trustBadge.held"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:145
+msgid "extensions.trustBadge.revoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:182
+msgid "extensions.trustNotice.heldBody.keep"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:177
+msgid "extensions.trustNotice.heldBody.reinstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:173
+msgid "extensions.trustNotice.heldTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:232
+msgid "extensions.trustNotice.holdDialogBody.keep"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:227
+msgid "extensions.trustNotice.holdDialogBody.reinstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:223
+msgid "extensions.trustNotice.holdDialogTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:221
+msgid "extensions.trustNotice.keepAsIs"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:204
+msgid "extensions.trustNotice.keptUnverifiedBody.keep"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:199
+msgid "extensions.trustNotice.keptUnverifiedBody.reinstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:195
+msgid "extensions.trustNotice.keptUnverifiedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:222
+msgid "extensions.trustNotice.putOnHold"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:217
+msgid "extensions.trustNotice.reinstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:154
+msgid "extensions.trustNotice.revokedBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:150
+msgid "extensions.trustNotice.revokedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:168
+msgid "extensions.trustNotice.unsignedHeldBody.keep"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:163
+msgid "extensions.trustNotice.unsignedHeldBody.reinstall"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:159
+msgid "extensions.trustNotice.unsignedHeldTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:187
+msgid "extensions.trustNotice.unsignedReason"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:212
+msgid "extensions.trustNotice.unverifiedBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:191
+msgid "extensions.trustNotice.unverifiedKeyReason"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:208
+msgid "extensions.trustNotice.unverifiedTitle"
+msgstr ""

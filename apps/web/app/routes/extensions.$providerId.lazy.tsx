@@ -6,7 +6,6 @@ import {
   extensionsQueryKeys,
   fetchProviderDetail,
   holdUnverifiedProvider,
-  ProviderDetailPage,
   removeProvider,
   setProviderEnabled,
   updateProviderSettings,
@@ -16,6 +15,7 @@ import type { ProviderSettingsValues } from '@app/shared';
 import { getDefaultAppSettings, hasProviderCapability } from '@app/shared';
 import { useState } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { LocalizedProviderDetailPage } from '@/features/extensions';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -273,7 +273,7 @@ function ProviderDetailRouteContent() {
   });
 
   return (
-    <ProviderDetailPage
+    <LocalizedProviderDetailPage
       embedded
       providerId={providerId}
       data={data}
