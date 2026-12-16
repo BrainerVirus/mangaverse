@@ -55,6 +55,31 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
   expect(params.getAll('contentRating[]')).not.toContain('erotica');
 });
 
+test('Given Spanish, When provider settings validation fails, Then the catalog copy is shown', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await switchToSpanish(page);
+  await page.goto('/extensions');
+  const providerRow = page
+    .getByRole('navigation', { name: 'Proveedores instalados' })
+    .getByRole('button', { name: /MangaDex/ });
+  await expect(providerRow).toBeVisible({ timeout: 20_000 });
+  await providerRow.click();
+  await expect(page.getByRole('region', { name: 'Detalles del proveedor' })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await page.getByRole('combobox', { name: 'Idiomas de contenido' }).click();
+  await page.getByRole('option', { name: 'Idiomas seleccionados' }).click();
+  await page.getByRole('button', { name: 'Guardar ajustes' }).click();
+  await expect(
+    page.getByText(
+      'Introduce al menos un idioma para una lista de idiomas o elige otra opción de idioma.',
+    ),
+  ).toBeVisible();
+});
+
 test('Given provider settings with a no-match language override, Then the inline preview warns before save, save still succeeds, and the available-languages fix clears it', async ({
   page,
   quickOnboarding,
@@ -148,6 +173,7 @@ test('Given Spanish, When a registry document is previewed and imported, Then re
 
   const dialog = page.getByRole('dialog', { name: 'Importar registro o extensiones' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeVisible();
   await expect(dialog).toContainText('Todo se previsualiza antes de guardar nada');
   await dialog.getByLabel('JSON de registro o extensiones').fill(
     JSON.stringify({
