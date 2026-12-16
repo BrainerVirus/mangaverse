@@ -14,7 +14,7 @@ import {
 
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import type { ExtensionCoreDependencies } from './confirm-install.js';
-import { forgetInstallLifecycle } from './install-lifecycle.js';
+import { forgetInstallLifecycle, isBundledCodeInstall } from './install-lifecycle.js';
 import { validateManifestInstallPolicy } from './install-policy.js';
 import { checkInstalledRecipe } from './recipe-install.js';
 
@@ -143,7 +143,11 @@ export async function uninstallInstalledProvider(
   }
   await deleteInstalledExtension(deps.db, id);
   // Decline/hold and key provenance belong to the row; uninstall forgets them.
-  await forgetInstallLifecycle(deps.db, id);
+  // A bundled first-party provider also records uninstall intent so startup
+  // seeding cannot resurrect it; non-bundled providers keep no intent.
+  await forgetInstallLifecycle(deps.db, id, {
+    bundled: isBundledCodeInstall(cur.value),
+  });
   await recordExtensionLog(deps.db, {
     providerId: id,
     level: 'info',
