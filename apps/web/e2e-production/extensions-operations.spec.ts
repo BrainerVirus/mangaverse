@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import { test } from './helpers.js';
+import { switchToSpanish, test } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -215,5 +215,97 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
       timeout: 20_000,
     });
     await expectNoHorizontalOverflow(page);
+  });
+});
+
+test('Given Spanish, When a provider is installed and operated, Then extension copy renders from the Spanish catalog', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await switchToSpanish(page);
+  const remote = { ...baseManifest };
+  await page.route('https://manifest.audit.test/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(remote),
+    }),
+  );
+
+  await page.goto('/extensions?install=1');
+  const dialog = page.getByRole('dialog', { name: 'Instalar proveedor' });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await expect(dialog).toContainText(
+    'Introduce una URL de manifiesto para revisar capacidades, permisos y marcadores de contenido antes de instalar.',
+  );
+  await dialog.getByLabel('URL del manifiesto').fill(MANIFEST_URL);
+  await dialog.getByRole('button', { name: 'Revisar manifiesto' }).click();
+  await expect(dialog.getByText('Ops Audit Provider')).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByText('Versión')).toBeVisible();
+  await expect(
+    dialog.getByTestId('install-provider-body').getByText('Marcadores de contenido'),
+  ).toBeVisible();
+  await expect(dialog.getByTestId('install-provider-body').getByText('Sugerente')).toBeVisible();
+  await expect(
+    dialog.getByTestId('install-provider-body').getByText('Sin acceso a la red'),
+  ).toBeVisible();
+  await expect(dialog.getByTestId('install-signature')).toHaveText(
+    'Sin verificar (no proporcionada)',
+  );
+  await dialog.getByRole('button', { name: 'Confirmar instalación' }).click();
+  await expect(dialog).not.toBeVisible({ timeout: 20_000 });
+
+  await page.goto('/extensions');
+  const nav = page.getByRole('navigation', { name: 'Proveedores instalados' });
+  await expect(nav.getByRole('button', { name: /Ops Audit Provider/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  await nav.getByRole('button', { name: /Ops Audit Provider/ }).click();
+  const region = page.getByRole('region', { name: 'Detalles del proveedor' });
+  await expect(region).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Desactivar proveedor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Volver a extensiones' })).toBeVisible();
+
+  // Health check: Spanish status labels, check statuses and last-check line.
+  await page.getByRole('button', { name: 'Ejecutar comprobación de estado' }).click();
+  const health = page.getByRole('status', { name: 'Resultados de la comprobación de estado' });
+  await expect(health).toBeVisible({ timeout: 20_000 });
+  await expect(health).toContainText('General');
+  await expect(health).toContainText('roto');
+  await expect(health).toContainText('fallido');
+  await expect(page.getByText(/Última comprobación:/)).toBeVisible();
+
+  // Update check: Spanish status copy and confirmation dialog.
+  await page.getByRole('button', { name: 'Buscar actualizaciones' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'El proveedor está actualizado en v1.0.0.' }),
+  ).toBeVisible({ timeout: 20_000 });
+  remote.version = '2.0.0';
+  await page.getByRole('button', { name: 'Buscar actualizaciones' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Actualización disponible: v2.0.0.' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Actualizar a v2.0.0' }).click();
+  const confirm = page.getByRole('dialog', {
+    name: '¿Actualizar Ops Audit Provider a v2.0.0?',
+  });
+  await expect(confirm).toContainText(
+    'El estado activado y los ajustes guardados se mantienen tal cual.',
+  );
+  await confirm.getByRole('button', { name: 'Actualizar proveedor' }).click();
+  await expect(confirm).not.toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('v2.0.0 · ops-audit')).toBeVisible({ timeout: 20_000 });
+
+  // Activity: Spanish filter, level labels and empty state.
+  await page.getByLabel('Filtrar actividad por nivel').click();
+  await page.getByRole('option', { name: 'Errores' }).click();
+  await expect(page.getByText('extensions.health.broken')).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Filtrar actividad por nivel').click();
+  await page.getByRole('option', { name: 'Todos los niveles' }).click();
+  await page.getByRole('button', { name: 'Limpiar actividad' }).click();
+  await expect(page.getByText('No hay actividad registrada para este proveedor.')).toBeVisible({
+    timeout: 20_000,
   });
 });
