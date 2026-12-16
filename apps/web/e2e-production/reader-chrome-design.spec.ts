@@ -297,3 +297,56 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('Given Spanish, When the reader opens, Then the chrome, shortcuts help and quick settings render from the Spanish catalog', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await stubCapableHardware(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Switch the app language through the settings UI, then open a chapter.
+  await page.goto('/settings/app');
+  const locale = page.getByRole('combobox', { name: 'Locale' });
+  await expect(locale).toBeVisible({ timeout: 30_000 });
+  await locale.click();
+  await page.getByRole('option', { name: 'Spanish' }).click();
+  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
+
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.keyboard.press('h');
+  const toolbar = page.getByRole('toolbar', { name: 'Controles del lector' });
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Ajustes', exact: true })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Más controles del lector' })).toBeVisible();
+  await expect(
+    toolbar.getByRole('button', { name: /^(Individual|Doble|Tira)$/, pressed: true }),
+  ).toHaveCount(1);
+
+  // Shortcuts help in Spanish.
+  await page.keyboard.press('?');
+  const help = page.getByRole('dialog', { name: 'Atajos de teclado' });
+  await expect(help).toBeVisible();
+  await expect(help.getByRole('region', { name: 'Navegación' })).toBeVisible();
+  await expect(help.getByRole('region', { name: 'Controles' })).toBeVisible();
+  await expect(help.getByRole('region', { name: 'Capítulo' })).toBeVisible();
+  await expect(help.getByText('Mostrar u ocultar controles')).toBeVisible();
+  await expect(help.getByText('Página siguiente')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+
+  // Quick settings sheet in Spanish.
+  await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText('Opciones rápidas para este título');
+  await expect(sheet.getByRole('button', { name: 'Este título', pressed: true })).toBeVisible();
+  await expect(sheet.getByText('Modo de lectura')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'De derecha a izquierda' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Atajos de teclado/ })).toBeVisible();
+});

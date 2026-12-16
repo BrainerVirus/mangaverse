@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- complete Spanish translations for the reader package's chrome, progress rail, back pill, quick settings sheet, chapter actions and transition, diagnostics panel, shortcuts help, loading/error/offline/empty gates and page-image failure states, with the web wrapper providing catalog labels and the package keeping its English defaults
 - complete Spanish translations for Search's filters, sort, tags, saved searches and provider notices, the shell navigation and command palette, Updates, Invites, the web loading, error and not-found pages, the theme gallery, and the design system page, with language names, command sections and failed-nav toasts resolved from stable codes or locale-aware formatters instead of English text
 - complete Spanish translations for the theme editor (guided and advanced panels, contrast checks, JSON diagnostics and hints, export, delete confirmation) and the shared dialog, sheet, combobox, rail, show-more, file picker, tag field and tab-overflow controls, with theme validation hints chosen by stable issue codes instead of the validator's English text
 - complete Spanish translations for Backup & Restore, Migration, Diagnostics, the event log, the app notices (local save and database banners, update, install and data-import prompts), toasts and the shared error and empty states, with failure copy, network-cause phrases and restore/migration preview issues chosen by their stable codes instead of the English text
