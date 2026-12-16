@@ -436,7 +436,7 @@ export function GuidedAppearancePanel({
               }),
             ),
             disabled,
-            onChange: (target) => onChange(withTextContrast(draft, appearance, target)),
+            onChange: (ratio) => onChange(withTextContrast(draft, appearance, ratio)),
           })}
           {attention.length === 0 ? (
             <p className="text-sm text-muted-foreground">

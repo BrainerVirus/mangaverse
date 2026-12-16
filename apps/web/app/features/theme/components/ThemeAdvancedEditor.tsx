@@ -198,7 +198,7 @@ function TokenEditor({ draft, disabled = false, onChange }: ThemeEditorPanelProp
         return t({ id: 'theme.advanced.group.borders', message: 'Borders' });
       case 'Status':
         return t({ id: 'theme.advanced.group.status', message: 'Status' });
-      case 'Reader':
+      default:
         return t({ id: 'theme.advanced.group.reader', message: 'Reader' });
     }
   };

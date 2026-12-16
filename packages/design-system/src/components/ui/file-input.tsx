@@ -148,7 +148,7 @@ function reasonText(reason: FileInputRejectionReason): string {
       return reason.limit === undefined
         ? 'only one file at a time'
         : `more than ${reason.limit} files`;
-    case 'other':
+    default:
       return reason.code;
   }
 }

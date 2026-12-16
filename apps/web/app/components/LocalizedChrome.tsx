@@ -241,7 +241,7 @@ function LocalizedFileInput({ listLabel, labels, ...props }: ComponentProps<type
               message: plural(limit, { other: 'more than # files' }),
             });
       }
-      case 'other':
+      default:
         // An SDK reason this list does not know yet keeps its code, as the English default does.
         return rejection.code;
     }

@@ -40,12 +40,11 @@ export interface ThemeValidationIssue extends ThemeDefinitionIssue {
   readonly subject?: string | undefined;
 }
 
-const ISSUE_CODES: ReadonlySet<string> = new Set<ThemeIssueCode>([
-  'css-color',
-  'shadow',
-  'radius',
-  'edge-width',
-]);
+const TAGGED_CODES: readonly ThemeIssueCode[] = ['css-color', 'shadow', 'radius', 'edge-width'];
+
+function isTaggedCode(value: unknown): value is ThemeIssueCode {
+  return TAGGED_CODES.some((code) => code === value);
+}
 
 function refineIssue(code: ThemeIssueCode, message: string) {
   return { message, params: { themeIssue: code } };
@@ -158,8 +157,7 @@ export function validateThemeDefinition(input: unknown): ThemeDefinitionValidati
       }));
     }
     const tagged: unknown = issue.code === 'custom' ? issue.params?.['themeIssue'] : undefined;
-    const code =
-      typeof tagged === 'string' && ISSUE_CODES.has(tagged) ? (tagged as ThemeIssueCode) : 'schema';
+    const code = isTaggedCode(tagged) ? tagged : 'schema';
     return [{ path: toIssuePath(issue.path), message: issue.message, code }];
   });
   const first = issues[0];
