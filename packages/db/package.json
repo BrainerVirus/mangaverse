@@ -50,7 +50,8 @@
     "./migrations/0011_sync_outbox.sql": "./migrations/0011_sync_outbox.sql",
     "./migrations/0012_sync_device_tiebreak.sql": "./migrations/0012_sync_device_tiebreak.sql",
     "./migrations/0013_chapter_release_identity.sql": "./migrations/0013_chapter_release_identity.sql",
-    "./migrations/0014_chapter_page_locator_expiry.sql": "./migrations/0014_chapter_page_locator_expiry.sql"
+    "./migrations/0014_chapter_page_locator_expiry.sql": "./migrations/0014_chapter_page_locator_expiry.sql",
+    "./migrations/0015_library_views.sql": "./migrations/0015_library_views.sql"
   },
   "scripts": {
     "clean": "rm -rf dist",

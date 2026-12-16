@@ -288,3 +288,87 @@ test('Given a phone viewport, When categories are organized, Then the toolbar wr
   await expect(page.getByRole('radio', { name: 'Mobile shelf', exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test('Given active filters, When a view is saved, renamed, applied and deleted, Then the chip persists across a reload', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await addToLibrary(page);
+
+  // With no filters active the save affordance is visible but disabled.
+  await expect(page.getByRole('button', { name: 'Save view', exact: true })).toBeDisabled();
+
+  await page.getByLabel('Search library').fill('Kuro');
+  await expect(page).toHaveURL(/q=Kuro/);
+  const saveView = page.getByRole('button', { name: 'Save view', exact: true });
+  await expect(saveView).toBeEnabled();
+  await saveView.click();
+
+  const saveDialog = page.getByRole('dialog', { name: 'Save this view' });
+  await expect(saveDialog).toBeVisible();
+  await saveDialog.getByLabel('View name').fill('Kuro shelf');
+  await saveDialog.getByRole('button', { name: 'Save view' }).click();
+  await expect(saveDialog).toBeHidden();
+
+  const views = page.getByRole('radiogroup', { name: 'Saved views' });
+  const chip = views.getByRole('radio', { name: 'Kuro shelf', exact: true });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute('aria-checked', 'true');
+
+  // Clearing the search drops the active state without deleting the view.
+  await page.getByLabel('Search library').fill('');
+  await expect(page).not.toHaveURL(/q=Kuro/);
+  await expect(chip).toHaveAttribute('aria-checked', 'false');
+
+  await waitForPingQuiet(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
+
+  // The saved view persisted in SQLite and applies its stored filter on click.
+  const reloadedChip = page
+    .getByRole('radiogroup', { name: 'Saved views' })
+    .getByRole('radio', { name: 'Kuro shelf', exact: true });
+  await expect(reloadedChip).toBeVisible({ timeout: 20_000 });
+  await reloadedChip.click();
+  await expect(page).toHaveURL(/q=Kuro/);
+  await expect(page.getByLabel('Search library')).toHaveValue('Kuro');
+  await expect(reloadedChip).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-library-card]')).toHaveCount(1);
+
+  // Rename and delete live in the saved-views manager; deletion confirms in an alertdialog.
+  await page.getByRole('button', { name: 'Manage saved views' }).click();
+  const manager = page.getByRole('dialog', { name: 'Manage saved views' });
+  await expect(manager).toBeVisible();
+  await manager.getByRole('button', { name: 'Rename Kuro shelf' }).click();
+  const renameInput = manager.getByRole('textbox', { name: 'Rename Kuro shelf' });
+  await renameInput.fill('My Kuro');
+  await manager.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(manager.getByText('My Kuro')).toBeVisible();
+  await manager.getByRole('button', { name: 'Done', exact: true }).click();
+
+  const renamedChip = page
+    .getByRole('radiogroup', { name: 'Saved views' })
+    .getByRole('radio', { name: 'My Kuro', exact: true });
+  await expect(renamedChip).toBeVisible();
+
+  await waitForPingQuiet(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Manage saved views' }).click();
+  const managerAgain = page.getByRole('dialog', { name: 'Manage saved views' });
+  await expect(managerAgain.getByText('My Kuro')).toBeVisible();
+  await managerAgain.getByRole('button', { name: 'Delete My Kuro' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete “My Kuro”?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete view' }).click();
+  await expect(managerAgain.getByText('My Kuro')).toHaveCount(0);
+  await managerAgain.getByRole('button', { name: 'Done', exact: true }).click();
+
+  await expect(page.getByRole('radiogroup', { name: 'Saved views' })).toHaveCount(0);
+  await waitForPingQuiet(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('radiogroup', { name: 'Saved views' })).toHaveCount(0);
+});

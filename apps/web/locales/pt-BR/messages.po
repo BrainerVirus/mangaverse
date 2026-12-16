@@ -44,6 +44,11 @@ msgstr "Isso substituirá sua biblioteca atual, categorias e links de categorias
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.savedViews"
+msgstr "As visualizações salvas são substituídas quando o backup as inclui; backups antigos mantêm as visualizações salvas locais."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.title"
 msgstr "Substituir dados locais?"
 
@@ -91,6 +96,11 @@ msgstr "Histórico de migração"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "História de leitura"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.savedViews"
+msgstr "Visualizações salvas"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -186,6 +196,11 @@ msgstr "Categorias e links"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "Provedores e configurações"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.savedViews"
+msgstr "Visualizações salvas"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -331,6 +346,11 @@ msgstr "Um mangá atualmente na biblioteca local não está presente na lista da
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryResumeChapterDropped"
 msgstr "O capítulo de resumo da entrada da biblioteca não é mantido por este backup mais antigo; o ponteiro de continuação é apagado na restauração."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.libraryViewsReplaced"
+msgstr "Restaurar este backup substituiria as visualizações salvas locais pela cópia do backup."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -5871,6 +5891,7 @@ msgid "feedback.saved"
 msgstr "Salvo"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "Salvando…"
@@ -6316,6 +6337,7 @@ msgstr "As categorias são locais para este dispositivo. As categorias fixadas f
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 msgid "library.categories.done"
 msgstr "Concluído"
 
@@ -6375,6 +6397,7 @@ msgstr "Renomear {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.categories.save"
 msgstr "Salvar"
@@ -6671,6 +6694,119 @@ msgstr "Não foi possível remover este título da sua biblioteca."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.removeFromSelected"
 msgstr "Remover dos selecionados"
+
+#. Delete button accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteAria"
+msgstr "Excluir {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteConfirm"
+msgstr "Excluir visualização"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteDescription"
+msgstr "Isso remove a visualização salva deste dispositivo. Seus títulos da biblioteca permanecem onde estão."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteError"
+msgstr "Não foi possível excluir a visualização."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deletePending"
+msgstr "Excluindo…"
+
+#. View name between curly quotes; removes the saved view.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteTitle"
+msgstr "Excluir “{0}”?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.empty"
+msgstr "Ainda não há visualizações salvas."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.emptyName"
+msgstr "O nome da visualização não pode ficar vazio."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.groupLabel"
+msgstr "Visualizações salvas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manage"
+msgstr "Gerenciar visualizações salvas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageAria"
+msgstr "Gerenciar visualizações salvas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageButton"
+msgstr "Visualizações salvas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageDescription"
+msgstr "As visualizações salvas filtram sua biblioteca por uma combinação salva de filtros. Elas ficam neste dispositivo e são incluídas nos backups."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.nameLabel"
+msgstr "Nome da visualização"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.namePlaceholder"
+msgstr "Favoritos, Lendo…"
+
+#. Rename button accessible name; view name follows.
+#. Rename input accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.rename"
+msgstr "Renomear {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.renameError"
+msgstr "Não foi possível renomear a visualização."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.save"
+msgstr "Salvar visualização"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveDescription"
+msgstr "Salve os filtros atuais da biblioteca como uma visualização. As visualizações ficam neste dispositivo e são incluídas nos backups."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveError"
+msgstr "Não foi possível salvar a visualização."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveTitle"
+msgstr "Salvar esta visualização"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -11016,6 +11152,7 @@ msgstr "Conta"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

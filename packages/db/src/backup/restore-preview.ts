@@ -6,6 +6,7 @@ import {
   chapterReadState,
   chapters,
   libraryEntries,
+  libraryViews,
   mangaIdentities,
   mangaProviderMappings,
   migrationHistory,
@@ -32,6 +33,7 @@ export interface RestorePreviewCounts {
   readonly chapterReadStates: number;
   readonly readingHistory: number;
   readonly migrationHistory: number;
+  readonly libraryViews: number;
 }
 
 const EMPTY_COUNTS: RestorePreviewCounts = {
@@ -42,6 +44,7 @@ const EMPTY_COUNTS: RestorePreviewCounts = {
   chapterReadStates: 0,
   readingHistory: 0,
   migrationHistory: 0,
+  libraryViews: 0,
 };
 
 export interface RestorePreviewReport {
@@ -610,6 +613,7 @@ export async function previewBackupRestore(
     .select({ id: migrationHistory.id })
     .from(migrationHistory)
     .all().length;
+  const localLibraryViewCount = db.select({ id: libraryViews.id }).from(libraryViews).all().length;
 
   const localChapterCount = db.select({ id: chapters.id }).from(chapters).all().length;
   const counts: RestorePreviewCounts = {
@@ -620,6 +624,7 @@ export async function previewBackupRestore(
     chapterReadStates: doc.chapterReadStates?.length ?? 0,
     readingHistory: doc.readingHistory?.length ?? 0,
     migrationHistory: doc.migrationHistory?.length ?? 0,
+    libraryViews: doc.savedViews?.length ?? 0,
   };
 
   if (doc.categories !== undefined) {
@@ -655,6 +660,14 @@ export async function previewBackupRestore(
       message: 'Restoring this backup would replace local migration history with the backup copy.',
       severity: 'info',
       details: { localCount: localMigrationCount, backupCount: counts.migrationHistory },
+    });
+  }
+  if (doc.savedViews !== undefined && localLibraryViewCount > counts.libraryViews) {
+    add(previewIssues, {
+      code: 'restore.destructive.library_views_replaced',
+      message: 'Restoring this backup would replace local saved views with the backup copy.',
+      severity: 'info',
+      details: { localCount: localLibraryViewCount, backupCount: counts.libraryViews },
     });
   }
   if (doc.chapters !== undefined && localChapterCount > counts.chapters) {

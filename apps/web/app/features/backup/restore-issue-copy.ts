@@ -173,6 +173,10 @@ const ISSUE_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
     id: 'backup.issue.chaptersReplaced',
     message: 'Restoring this backup would replace local chapter metadata with the backup copy.',
   }),
+  'restore.destructive.library_views_replaced': msg({
+    id: 'backup.issue.libraryViewsReplaced',
+    message: 'Restoring this backup would replace local saved views with the backup copy.',
+  }),
   'restore.legacy_sections_preserved': msg({
     id: 'backup.issue.legacySectionsPreserved',
     message:

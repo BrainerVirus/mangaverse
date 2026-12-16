@@ -22,6 +22,7 @@ import { chapters, providerSettings } from '../schema.js';
 import { listMangaIdentities } from '../repositories/identities.js';
 import { listInstalledExtensions } from '../repositories/extensions.js';
 import { listLibraryCategories, listLibraryEntries } from '../repositories/library.js';
+import { listLibraryViews } from '../repositories/library-views.js';
 import { listMigrationHistory } from '../repositories/migration-history.js';
 import { listChapterReadStates, listReadingHistory } from '../repositories/read-state.js';
 import { getAppSettings, getReaderSettings, getThemeSettings } from '../repositories/settings.js';
@@ -43,6 +44,7 @@ export async function exportBackupDocumentV1(
     chapterReadStates,
     readingHistory,
     migrationHistory,
+    savedViews,
   ] = await Promise.all([
     listLibraryEntries(db),
     listMangaIdentities(db),
@@ -55,6 +57,7 @@ export async function exportBackupDocumentV1(
     listChapterReadStates(db),
     listReadingHistory(db),
     listMigrationHistory(db, undefined),
+    listLibraryViews(db),
   ]);
 
   const normalizedReaderSettings = validateReaderSettings(readerSettings);
@@ -155,5 +158,6 @@ export async function exportBackupDocumentV1(
           : {}),
       }),
     ),
+    savedViews,
   };
 }

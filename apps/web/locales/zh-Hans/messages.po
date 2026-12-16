@@ -44,6 +44,11 @@ msgstr "此操作将替换当前书库、分类与分类链接、章节进度、
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.savedViews"
+msgstr "当备份包含已保存视图时，它们会被替换；旧版备份会保留本地的已保存视图。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.title"
 msgstr "替换本地数据？"
 
@@ -91,6 +96,11 @@ msgstr "迁移历史"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "阅读历史"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.savedViews"
+msgstr "已保存视图"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -186,6 +196,11 @@ msgstr "分类与链接"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "提供方与设置"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.savedViews"
+msgstr "已保存视图"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -331,6 +346,11 @@ msgstr "当前位于本地书库中的漫画不在备份书库列表中。"
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryResumeChapterDropped"
 msgstr "此旧备份不保留书库条目的继续阅读章节；恢复时会清除继续阅读指针。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.libraryViewsReplaced"
+msgstr "恢复此备份将用备份副本替换本地的已保存视图。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -5871,6 +5891,7 @@ msgid "feedback.saved"
 msgstr "已保存"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "正在保存…"
@@ -6316,6 +6337,7 @@ msgstr "分类仅保存在此设备上。置顶分类会保留在书库筛选器
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 msgid "library.categories.done"
 msgstr "完成"
 
@@ -6375,6 +6397,7 @@ msgstr "重命名 {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.categories.save"
 msgstr "保存"
@@ -6671,6 +6694,119 @@ msgstr "无法从书库移除此作品。"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.removeFromSelected"
 msgstr "从所选移除"
+
+#. Delete button accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteAria"
+msgstr "删除 {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteConfirm"
+msgstr "删除视图"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteDescription"
+msgstr "这会从此设备移除已保存视图。你的库中标题会保持不变。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteError"
+msgstr "无法删除视图。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deletePending"
+msgstr "正在删除…"
+
+#. View name between curly quotes; removes the saved view.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteTitle"
+msgstr "删除“{0}”？"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.empty"
+msgstr "还没有已保存视图。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.emptyName"
+msgstr "视图名称不能为空。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.groupLabel"
+msgstr "已保存视图"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manage"
+msgstr "管理已保存视图"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageAria"
+msgstr "管理已保存视图"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageButton"
+msgstr "已保存视图"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageDescription"
+msgstr "已保存视图按保存的筛选条件组合筛选你的库。它们仅保存在此设备上，并包含在备份中。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.nameLabel"
+msgstr "视图名称"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.namePlaceholder"
+msgstr "收藏、在读…"
+
+#. Rename button accessible name; view name follows.
+#. Rename input accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.rename"
+msgstr "重命名 {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.renameError"
+msgstr "无法重命名视图。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.save"
+msgstr "保存视图"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveDescription"
+msgstr "将当前库筛选条件保存为视图。视图保留在此设备上，并包含在备份中。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveError"
+msgstr "无法保存视图。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveTitle"
+msgstr "保存此视图"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -11016,6 +11152,7 @@ msgstr "账户"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

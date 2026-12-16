@@ -22,6 +22,7 @@ export async function previewBackupImport(
         chapterReadStates: 0,
         readingHistory: 0,
         migrationHistory: 0,
+        libraryViews: 0,
       },
     };
   }

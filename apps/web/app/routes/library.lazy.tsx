@@ -7,9 +7,13 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
   clearLibraryUpdateReport,
+  createSavedLibraryView,
+  deleteSavedLibraryView,
   editEntriesOptimistically,
+  fetchLibrarySavedViews,
   LibraryPage,
   libraryQueryKeys,
+  renameSavedLibraryView,
   runLibraryUpdateQueue,
   useLibraryList,
   type LibraryMigrationSelection,
@@ -21,7 +25,14 @@ import {
   libraryViewStateFromSearch,
 } from '../lib/library-route-search.js';
 import { MIGRATION_BATCH_LIMIT } from '@/features/migration/index.js';
-import type { ChapterId, LibraryEntryId, LibraryViewState, MangaId } from '@app/shared';
+import type {
+  ChapterId,
+  LibraryEntryId,
+  LibraryFilter,
+  LibraryViewId,
+  LibraryViewState,
+  MangaId,
+} from '@app/shared';
 import {
   libraryOverviewQueryOptions,
   libraryUpdateReportQueryOptions,
@@ -64,6 +75,26 @@ async function runLibraryUpdates(
   } finally {
     void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
   }
+}
+
+type SavedViewCommand =
+  | {
+      readonly type: 'create';
+      readonly input: { readonly name: string; readonly filter: LibraryFilter };
+    }
+  | { readonly type: 'rename'; readonly id: LibraryViewId; readonly name: string }
+  | { readonly type: 'delete'; readonly id: LibraryViewId };
+
+async function runSavedViewCommand(
+  db: LocalDataHandle | null,
+  queryClient: QueryClient,
+  command: SavedViewCommand,
+): Promise<void> {
+  if (db === null) throw new Error('Local database is not ready.');
+  if (command.type === 'create') await createSavedLibraryView(db, command.input);
+  else if (command.type === 'rename') await renameSavedLibraryView(db, command.id, command.name);
+  else await deleteSavedLibraryView(db, command.id);
+  await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.savedViews() });
 }
 
 /**
@@ -156,35 +187,45 @@ function LibraryRouteContent({
     [navigate],
   );
 
+  const dbReady = dbStatus === 'ready' && db !== null;
   const { data, isLoading, isError, items, hasMore, loadMore } = useLibraryList(
-    dbStatus === 'ready' ? db : null,
+    dbReady ? db : null,
     viewState,
     subscribeToLocalChanges,
   );
   const overview = useQuery({
     ...libraryOverviewQueryOptions(db!, viewState.filter),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
   const isOverviewLoading = useOverviewFirstLoad(overview.isPending);
   const savedReport = useQuery({
     ...libraryUpdateReportQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
   const appSettings = useQuery({
     ...appSettingsQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
   const explicitContent = appSettings.data?.settings.explicitContent ?? false;
   const providerInfo = useQuery({
     queryKey: extensionsQueryKeys.ui(),
     queryFn: () => fetchProviderUiInfo(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
   const sourceLabels = useMemo(() => {
     const labels: Record<string, string> = {};
     for (const provider of providerInfo.data ?? []) labels[provider.id] = provider.name;
     return labels;
   }, [providerInfo.data]);
+
+  const savedViews = useQuery({
+    queryKey: libraryQueryKeys.savedViews(),
+    queryFn: () => fetchLibrarySavedViews(db!),
+    enabled: dbReady,
+    staleTime: 0,
+  });
+  const runSavedView = (command: SavedViewCommand): Promise<void> =>
+    runSavedViewCommand(db, queryClient, command);
 
   const runCheck = useCallback(
     async (entryIds?: readonly LibraryEntryId[]) => {
@@ -268,6 +309,10 @@ function LibraryRouteContent({
       onMigrate={migrateSelection}
       migrationBatchLimit={MIGRATION_BATCH_LIMIT}
       sourceLabels={sourceLabels}
+      savedViews={savedViews.data ?? []}
+      onCreateSavedView={(input) => runSavedView({ type: 'create', input })}
+      onRenameSavedView={(id, name) => runSavedView({ type: 'rename', id, name })}
+      onDeleteSavedView={(id) => runSavedView({ type: 'delete', id })}
       onBrowse={() => void navigate({ to: '/extensions' })}
       {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
     />

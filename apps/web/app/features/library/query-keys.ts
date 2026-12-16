@@ -6,6 +6,7 @@ export const libraryQueryKeys = {
   detail: (mangaId: MangaId) => [...libraryQueryKeys.all, 'detail', mangaId] as const,
   recent: (limit: number) => [...libraryQueryKeys.all, 'recent', limit] as const,
   overview: (filter: LibraryFilter) => [...libraryQueryKeys.all, 'overview', filter] as const,
+  savedViews: () => [...libraryQueryKeys.all, 'saved-views'] as const,
   updateReport: () => [...libraryQueryKeys.all, 'update-report'] as const,
   /** Local duplicate detection, outside `all` so a merge refreshes it explicitly. */
   duplicates: (mangaId: MangaId) => ['manga-duplicates', mangaId] as const,

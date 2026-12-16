@@ -52,6 +52,7 @@ const chapterPageLocatorExpirySql = readFileSync(
   `${migrationsRoot}/0014_chapter_page_locator_expiry.sql`,
   'utf8',
 );
+const libraryViewsSql = readFileSync(`${migrationsRoot}/0015_library_views.sql`, 'utf8');
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -129,6 +130,11 @@ const migrationFiles = [
     tag: '0014_chapter_page_locator_expiry',
     sql: chapterPageLocatorExpirySql,
     hash: 'ced8c8f46714427c6f9aa5999b0f461a5fbc558582f78b687e26830e2953b231',
+  },
+  {
+    tag: '0015_library_views',
+    sql: libraryViewsSql,
+    hash: 'c0bded566cebfb8608b09c2f993ff688605821658190533cda48a0c8f2842a89',
   },
 ];
 
@@ -467,7 +473,7 @@ describe('0013 chapter release identity', () => {
 });
 
 describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', () => {
-  it('Given a 0014 database, When the pre-S8 bundled runner opens it, Then it applies nothing and the schema is unchanged', async () => {
+  it('Given a 0015 database, When the pre-S8 bundled runner opens it, Then it applies nothing and the schema is unchanged', async () => {
     const SQL = await initSqlJs();
     const raw = new SQL.Database();
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
@@ -481,7 +487,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(15);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(16);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -555,6 +561,72 @@ describe('0014 chapter page locator expiry', () => {
     // Running the migration again changes nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
     expect(singleValue(raw, 'SELECT COUNT(*) FROM chapter_pages')).toBe(2);
+    raw.close();
+  });
+});
+
+describe('0015 library views', () => {
+  it('Given a 0014 profile, When migrated, Then library_views is added and existing rows survive', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    // A profile stopped at 0014, with an existing category and library row.
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 15) },
+      migrationFiles.slice(0, 15),
+    );
+    raw.run("INSERT INTO categories (id, name) VALUES ('cat-1', 'Fantasy')");
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('manga-1', 'Legacy', 'ongoing', 'safe', 0, 'map-1')`,
+    );
+    raw.run(
+      `INSERT INTO library_entries (id, manga_id, favorite, status, unread_count)
+       VALUES ('entry-1', 'manga-1', 1, 'reading', 0)`,
+    );
+    expect(
+      singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'library_views'"),
+    ).toBe(0);
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    expect(
+      singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'library_views'"),
+    ).toBe(1);
+    expect(singleValue(raw, 'SELECT name FROM categories WHERE id = ?', ['cat-1'])).toBe('Fantasy');
+    expect(singleValue(raw, 'SELECT favorite FROM library_entries WHERE id = ?', ['entry-1'])).toBe(
+      1,
+    );
+    expect(
+      ids(
+        raw,
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'library_views_%'",
+      ),
+    ).toEqual(['library_views_name_uidx']);
+
+    raw.run(
+      `INSERT INTO library_views (id, name, filter_json, sort_index, created_at, updated_at)
+       VALUES ('view-1', 'Reading', '{"version":1,"filter":{"statuses":["reading"]}}', 0,
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+    expect(singleValue(raw, 'SELECT name FROM library_views WHERE id = ?', ['view-1'])).toBe(
+      'Reading',
+    );
+    // Case-insensitive duplicate names are refused at the database boundary too.
+    expect(() =>
+      raw.run(
+        `INSERT INTO library_views (id, name, filter_json, sort_index, created_at, updated_at)
+         VALUES ('view-2', 'reading', '{"version":1,"filter":{}}', 1,
+                 '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      ),
+    ).toThrow(/UNIQUE constraint failed/);
+
+    // A second run applies nothing and keeps the rows.
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM library_views')).toBe(1);
+    expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
+    expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();
   });
 });

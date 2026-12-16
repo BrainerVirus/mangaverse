@@ -439,6 +439,15 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   removeLibraryEntriesFromCategories: z.tuple([ids, ids]),
   setLibraryEntriesStatus: z.tuple([ids, libraryStatus]),
   setLibraryEntriesFavorite: z.tuple([ids, flag]),
+  listLibraryViews: z.tuple([]),
+  createLibraryView: z.tuple([
+    z.object({
+      name: text,
+      filter: libraryQuery.shape.filter.unwrap(),
+    }),
+  ]),
+  renameLibraryView: z.tuple([id, z.object({ name: text })]),
+  deleteLibraryView: z.tuple([id]),
   getLibraryEntry: z.tuple([id]),
   getLibraryEntryForManga: z.tuple([id]),
   updateLibraryEntryReadingProgress: z.tuple([

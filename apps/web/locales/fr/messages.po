@@ -44,6 +44,11 @@ msgstr "Cela remplacera votre bibliothèque actuelle, vos catégories et liens d
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.savedViews"
+msgstr "Les vues enregistrées sont remplacées lorsque la sauvegarde les contient ; les anciennes sauvegardes conservent les vues enregistrées locales."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.title"
 msgstr "Remplacer les données locales ?"
 
@@ -91,6 +96,11 @@ msgstr "Histoire des migrations"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "Lire l’histoire"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.savedViews"
+msgstr "Vues enregistrées"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -186,6 +196,11 @@ msgstr "Catégories et liens"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "Fournisseurs et paramètres"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.savedViews"
+msgstr "Vues enregistrées"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -331,6 +346,11 @@ msgstr "Un manga actuellement dans la bibliothèque locale n’est pas présent 
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryResumeChapterDropped"
 msgstr "Le chapitre de reprise de l’entrée de bibliothèque n’est pas conservé par cette ancienne sauvegarde ; le pointeur de reprise est effacé lors de la restauration."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.libraryViewsReplaced"
+msgstr "La restauration de cette sauvegarde remplacerait les vues enregistrées locales par la copie de sauvegarde."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -5871,6 +5891,7 @@ msgid "feedback.saved"
 msgstr "Enregistré"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "Sauvegarde…"
@@ -6316,6 +6337,7 @@ msgstr "Les catégories sont locales sur cet appareil. Les catégories épinglé
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 msgid "library.categories.done"
 msgstr "Terminé"
 
@@ -6375,6 +6397,7 @@ msgstr "Renommer {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.categories.save"
 msgstr "Enregistrer"
@@ -6671,6 +6694,119 @@ msgstr "Impossible de supprimer ce titre de votre bibliothèque."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.removeFromSelected"
 msgstr "Supprimer de la sélection"
+
+#. Delete button accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteAria"
+msgstr "Supprimer {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteConfirm"
+msgstr "Supprimer la vue"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteDescription"
+msgstr "Cela retire la vue enregistrée de cet appareil. Vos titres de la bibliothèque restent inchangés."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteError"
+msgstr "Impossible de supprimer la vue."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deletePending"
+msgstr "Suppression…"
+
+#. View name between curly quotes; removes the saved view.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteTitle"
+msgstr "Supprimer « {0} » ?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.empty"
+msgstr "Aucune vue enregistrée pour le moment."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.emptyName"
+msgstr "Le nom de la vue ne peut pas être vide."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.groupLabel"
+msgstr "Vues enregistrées"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manage"
+msgstr "Gérer les vues enregistrées"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageAria"
+msgstr "Gérer les vues enregistrées"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageButton"
+msgstr "Vues enregistrées"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageDescription"
+msgstr "Les vues enregistrées filtrent votre bibliothèque selon une combinaison de filtres enregistrée. Elles sont locales à cet appareil et incluses dans les sauvegardes."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.nameLabel"
+msgstr "Nom de la vue"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.namePlaceholder"
+msgstr "Favoris, En cours…"
+
+#. Rename button accessible name; view name follows.
+#. Rename input accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.rename"
+msgstr "Renommer {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.renameError"
+msgstr "Impossible de renommer la vue."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.save"
+msgstr "Enregistrer la vue"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveDescription"
+msgstr "Enregistrez les filtres actuels de la bibliothèque sous forme de vue. Les vues restent sur cet appareil et sont incluses dans les sauvegardes."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveError"
+msgstr "Impossible d’enregistrer la vue."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveTitle"
+msgstr "Enregistrer cette vue"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -11016,6 +11152,7 @@ msgstr "Compte"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

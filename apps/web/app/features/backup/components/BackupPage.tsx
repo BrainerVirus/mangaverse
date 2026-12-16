@@ -196,6 +196,11 @@ function RestorePreviewPanel({ preview }: { preview: RestorePreviewReport }) {
       label: t({ id: 'backup.count.migrationHistory', message: 'Migration history' }),
       value: counts.migrationHistory,
     },
+    {
+      key: 'libraryViews',
+      label: t({ id: 'backup.count.savedViews', message: 'Saved views' }),
+      value: counts.libraryViews,
+    },
   ];
 
   return (
@@ -260,6 +265,7 @@ const INCLUDED_SECTIONS = [
   msg({ id: 'backup.count.chapterProgress', message: 'Chapter progress' }),
   msg({ id: 'backup.count.readingHistory', message: 'Reading history' }),
   msg({ id: 'backup.count.migrationHistory', message: 'Migration history' }),
+  msg({ id: 'backup.included.savedViews', message: 'Saved views' }),
   msg({ id: 'backup.included.providers', message: 'Providers and settings' }),
 ] as const;
 
@@ -574,6 +580,11 @@ function LocalizedBackupPage({
                   id: 'backup.confirm.description',
                   message:
                     'This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed provider records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically.',
+                })}{' '}
+                {t({
+                  id: 'backup.confirm.savedViews',
+                  message:
+                    'Saved views are replaced when the backup includes them; older backups keep local saved views.',
                 })}
               </DialogDescription>
             </DialogHeader>

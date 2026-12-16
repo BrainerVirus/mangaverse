@@ -103,7 +103,19 @@ export {
   optimisticallySetMangaFavorite,
 } from './optimistic-library-cache.js';
 export { libraryQueryKeys } from './query-keys.js';
-export { DEFAULT_LIBRARY_VIEW_STATE, hasLibraryFilters, withLibraryLayout } from './view-state.js';
+export {
+  DEFAULT_LIBRARY_VIEW_STATE,
+  cloneLibraryFilter,
+  hasLibraryFilters,
+  libraryFiltersEqual,
+  withLibraryLayout,
+} from './view-state.js';
+export {
+  createSavedLibraryView,
+  deleteSavedLibraryView,
+  fetchLibrarySavedViews,
+  renameSavedLibraryView,
+} from './saved-views.js';
 export type {
   ChapterWindowProps,
   LibraryItem,

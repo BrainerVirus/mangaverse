@@ -85,6 +85,9 @@ const CHAPTER_RELEASE_IDENTITY_MIGRATION_HASH =
 const CHAPTER_PAGE_LOCATOR_EXPIRY_MIGRATION_HASH =
   'ced8c8f46714427c6f9aa5999b0f461a5fbc558582f78b687e26830e2953b231';
 
+const LIBRARY_VIEWS_MIGRATION_HASH =
+  'c0bded566cebfb8608b09c2f993ff688605821658190533cda48a0c8f2842a89';
+
 export interface BundledMigrations {
   readonly journal: BundledMigrationJournal;
   readonly files: readonly BundledMigrationFile[];
@@ -108,6 +111,7 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     { default: syncDeviceTiebreakMigrationSql },
     { default: chapterReleaseIdentityMigrationSql },
     { default: chapterPageLocatorExpiryMigrationSql },
+    { default: libraryViewsMigrationSql },
     { default: migrationJournal },
   ] = await Promise.all([
     import('@app/db/migrations/0000_initial.sql?raw'),
@@ -125,6 +129,7 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     import('@app/db/migrations/0012_sync_device_tiebreak.sql?raw'),
     import('@app/db/migrations/0013_chapter_release_identity.sql?raw'),
     import('@app/db/migrations/0014_chapter_page_locator_expiry.sql?raw'),
+    import('@app/db/migrations/0015_library_views.sql?raw'),
     import('@app/db/migrations/meta/_journal.json'),
   ]);
 
@@ -189,6 +194,11 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
         tag: '0014_chapter_page_locator_expiry',
         sql: chapterPageLocatorExpiryMigrationSql,
         hash: CHAPTER_PAGE_LOCATOR_EXPIRY_MIGRATION_HASH,
+      },
+      {
+        tag: '0015_library_views',
+        sql: libraryViewsMigrationSql,
+        hash: LIBRARY_VIEWS_MIGRATION_HASH,
       },
     ],
   };

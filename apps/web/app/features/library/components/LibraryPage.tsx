@@ -11,6 +11,8 @@ import {
   type LibraryEntryId,
   type LibraryFilter,
   type LibraryLayoutMode,
+  type LibrarySavedView,
+  type LibraryViewId,
   type LibraryViewState,
   type MangaId,
   type MangaIdentity,
@@ -38,6 +40,7 @@ import {
 import { VirtualLibraryGrid } from './VirtualLibraryGrid.js';
 
 const NOOP_ORGANIZE = async (): Promise<void> => {};
+const EMPTY_SAVED_VIEWS: readonly LibrarySavedView[] = [];
 const NOOP_MIGRATE = (): void => {};
 
 /** Validates the batch, then hands it off; a rejected batch reports instead of navigating. */
@@ -83,6 +86,14 @@ export interface LibraryPageProps {
   isOverviewLoading?: boolean;
   onOpenChapter?: (chapterId: ChapterId) => void;
   updates?: LibraryUpdatesControl;
+  /** Saved local-only library views shown as chips in the category row. */
+  savedViews?: readonly LibrarySavedView[];
+  onCreateSavedView?: (input: {
+    readonly name: string;
+    readonly filter: LibraryFilter;
+  }) => Promise<void>;
+  onRenameSavedView?: (id: LibraryViewId, name: string) => Promise<void>;
+  onDeleteSavedView?: (id: LibraryViewId) => Promise<void>;
 }
 
 function collectProviders(items: readonly LibraryItem[]): ProviderId[] {
@@ -337,6 +348,12 @@ interface LibraryToolbarRegionProps {
   readonly onFilterChange: (filter: LibraryFilter) => void;
   readonly onOrganize?: ((action: LibraryOrganizationAction) => Promise<void>) | undefined;
   readonly sourceLabels?: Readonly<Record<string, string>> | undefined;
+  readonly savedViews: readonly LibrarySavedView[];
+  readonly onCreateSavedView:
+    | ((input: { readonly name: string; readonly filter: LibraryFilter }) => Promise<void>)
+    | undefined;
+  readonly onRenameSavedView: ((id: LibraryViewId, name: string) => Promise<void>) | undefined;
+  readonly onDeleteSavedView: ((id: LibraryViewId) => Promise<void>) | undefined;
 }
 
 /**
@@ -354,6 +371,10 @@ function LibraryToolbarRegion({
   onFilterChange,
   onOrganize,
   sourceLabels,
+  savedViews,
+  onCreateSavedView,
+  onRenameSavedView,
+  onDeleteSavedView,
 }: LibraryToolbarRegionProps) {
   const showToolbar = isLoading || itemCount > 0 || filtersActive;
   if (!showToolbar) return null;
@@ -366,6 +387,10 @@ function LibraryToolbarRegion({
       onFilterChange={onFilterChange}
       {...(onOrganize === undefined ? {} : { onOrganize })}
       {...(sourceLabels === undefined ? {} : { providerLabels: sourceLabels })}
+      savedViews={savedViews}
+      {...(onCreateSavedView === undefined ? {} : { onCreateSavedView })}
+      {...(onRenameSavedView === undefined ? {} : { onRenameSavedView })}
+      {...(onDeleteSavedView === undefined ? {} : { onDeleteSavedView })}
     />
   );
 }
@@ -523,6 +548,10 @@ function LocalizedLibraryPage({
   isOverviewLoading = false,
   onOpenChapter,
   updates,
+  savedViews = EMPTY_SAVED_VIEWS,
+  onCreateSavedView,
+  onRenameSavedView,
+  onDeleteSavedView,
 }: LibraryPageProps) {
   const { t } = useLingui();
   const { items, itemCount, categories, providers } = libraryViewOf(data);
@@ -603,6 +632,10 @@ function LocalizedLibraryPage({
           onFilterChange={handleFilterChange}
           {...(onOrganize === undefined ? {} : { onOrganize })}
           {...(sourceLabels === undefined ? {} : { sourceLabels })}
+          savedViews={savedViews}
+          onCreateSavedView={onCreateSavedView}
+          onRenameSavedView={onRenameSavedView}
+          onDeleteSavedView={onDeleteSavedView}
         />
 
         <LibraryStatus
