@@ -745,3 +745,221 @@ msgstr "Dispositivos con sesión iniciada"
 #: app/features/sync/components/SyncDevicesPanel.tsx:162
 msgid "sync.devices.unnamed"
 msgstr "Dispositivo sin nombre"
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:27
+msgid "entry.discover"
+msgstr "Explorar Descubrir"
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:24
+msgid "entry.library"
+msgstr "Abrir tu biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:158
+msgid "landing.back"
+msgstr "Volver a la bienvenida"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:111
+msgid "landing.highlights"
+msgstr "Lo más destacado de MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:117
+msgid "landing.localFirst"
+msgstr "Local ante todo: tu biblioteca se queda en este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:126
+msgid "landing.offline"
+msgstr "Funciona sin conexión"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:43
+msgid "landing.openFailed"
+msgstr "No se pudo abrir tu biblioteca para iniciar sesión."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:53
+msgid "landing.opening"
+msgstr "Abriendo el inicio de sesión…"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:132
+msgid "landing.private"
+msgstr "Privado: leer no requiere cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:105
+msgid "landing.promise"
+msgstr "Lee manga, cómics y webtoons. Tu biblioteca se queda en este dispositivo salvo que decidas sincronizarla."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:46
+msgid "landing.retry"
+msgstr "Reintentar"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:141
+msgid "landing.signIn"
+msgstr "Iniciar sesión"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:172
+msgid "landing.signInInvited"
+msgstr "Iniciar sesión si tienes invitación"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:151
+#: app/features/landing/LandingPage.tsx:165
+msgid "landing.startLocal"
+msgstr "Empezar a leer en local"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:217
+#: app/features/onboarding/components/OnboardingPage.tsx:227
+msgid "setup.dark"
+msgstr "Apariencia oscura"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:220
+msgid "setup.darkHelp"
+msgstr "Usa superficies oscuras para leer con menos deslumbramiento."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:340
+msgid "setup.direction"
+msgstr "Dirección de lectura"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:360
+msgid "setup.layout"
+msgstr "Disposición de páginas"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:366
+msgid "setup.layout.auto"
+msgstr "Automático (doble página en horizontal)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:369
+msgid "setup.layout.double"
+msgstr "Doble página"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:368
+msgid "setup.layout.single"
+msgstr "Página única"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:372
+msgid "setup.layout.smart"
+msgstr "Doble página inteligente"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:346
+msgid "setup.mode.auto"
+msgstr "Automático (según cada título)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:348
+msgid "setup.mode.ltr"
+msgstr "De izquierda a derecha"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:349
+msgid "setup.mode.rtl"
+msgstr "De derecha a izquierda (manga)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:352
+msgid "setup.mode.vertical"
+msgstr "Vertical (webtoon)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:235
+msgid "setup.preset"
+msgstr "Tema predefinido"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:241
+msgid "setup.presets"
+msgstr "Temas predefinidos"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:330
+msgid "setup.readingHelp"
+msgstr "Elige la dirección y la disposición de páginas predeterminadas. Podrás ajustarlas para cada título desde el lector."
+
+#. Accessible name of a theme preset tile; name is the preset name.
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:254
+msgid "setup.selectPreset"
+msgstr "Seleccionar el tema {name}"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:203
+msgid "setup.themeHelp"
+msgstr "Elige un tema predefinido y una apariencia. Puedes personalizarlo más en los ajustes de Tema."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:200
+msgid "setup.themeTitle"
+msgstr "Elige tu estilo"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:34
+msgid "welcome.content"
+msgstr "Tú eliges los idiomas y los filtros de contenido. Los proveedores pueden mostrar contenido para adultos si lo activas."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:33
+msgid "welcome.contentTitle"
+msgstr "Responsabilidad sobre el contenido"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:65
+msgid "welcome.highlights"
+msgstr "Lo más destacado de la configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:56
+msgid "welcome.intro"
+msgstr "Un lector tranquilo y local para manga, cómics y webtoons. Tu biblioteca vive primero en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:16
+msgid "welcome.local"
+msgstr "Las entradas de la biblioteca, el progreso y los ajustes se quedan en tu dispositivo. Más adelante podría haber sincronización opcional en la nube."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:15
+msgid "welcome.localTitle"
+msgstr "Almacenamiento local"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:25
+msgid "welcome.safety"
+msgstr "Los proveedores solo se instalan después de que los revises y confirmes."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:24
+msgid "welcome.safetyTitle"
+msgstr "Extensiones seguras"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:43
+msgid "welcome.skip"
+msgstr "Esta configuración es opcional. Puedes retomarla o repetirla más tarde desde Ajustes."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:42
+msgid "welcome.skipTitle"
+msgstr "Omítelo cuando quieras"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:53
+msgid "welcome.title"
+msgstr "Te damos la bienvenida a MangaVerse"

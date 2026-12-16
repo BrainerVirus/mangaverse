@@ -65,20 +65,6 @@ interface OnboardingPageProps {
   onFinish: () => void;
 }
 
-const READING_MODE_OPTIONS = [
-  { value: 'auto', label: 'Auto (detect per title)' },
-  { value: 'ltr', label: 'Left to right' },
-  { value: 'rtl', label: 'Right to left (manga)' },
-  { value: 'vertical', label: 'Vertical (webtoon)' },
-] as const;
-
-const PAGE_LAYOUT_OPTIONS = [
-  { value: 'auto', label: 'Auto (spreads in landscape)' },
-  { value: 'single', label: 'Single page' },
-  { value: 'double', label: 'Double page' },
-  { value: 'smartSpread', label: 'Smart spread' },
-] as const;
-
 /** A single canonical language code (`en`, `es-419`), or null so the field announces it. */
 function normalizeLanguage(fragment: string): string | null {
   return normalizeLanguageTag(fragment) ?? null;
@@ -114,6 +100,7 @@ function ContentLanguagesField({
   disabled: boolean | undefined;
   onChange: (next: ContentSelection) => void;
 }) {
+  const { t } = useLingui();
   const rejectedLanguages = useRejectedLanguages();
   const languages = selection.kind === 'only' ? selection.tags : [];
   const committed = languages.join(', ');
@@ -152,12 +139,15 @@ function ContentLanguagesField({
     <div className="flex flex-col gap-3">
       <SettingsSelectField
         id="onboarding-content-language-mode"
-        label="Content language scope"
+        label={t({ id: 'settings.contentScope', message: `Content language scope` })}
         value={selection.kind}
         {...(disabled !== undefined ? { disabled } : {})}
         options={[
-          { value: 'only', label: 'Selected languages' },
-          { value: 'all', label: 'All languages' },
+          {
+            value: 'only',
+            label: t({ id: 'settings.contentScopeOnly', message: `Selected languages` }),
+          },
+          { value: 'all', label: t({ id: 'settings.contentScopeAll', message: `All languages` }) },
         ]}
         onChange={(kind) => {
           if (kind === selection.kind) return;
@@ -200,35 +190,41 @@ function ThemeStep({
   disabled?: boolean;
   onChange: (next: ThemeSettings) => void;
 }) {
+  const { t } = useLingui();
   const previewDark = resolveEffectiveDark(settings);
 
   return (
     <>
       <header className="flex flex-col gap-2">
         <h1 id="onboarding-step-theme" className="type-title text-foreground">
-          Choose your look
+          {t({ id: 'setup.themeTitle', message: `Choose your look` })}
         </h1>
         <p className="type-body text-muted-foreground">
-          Pick a theme preset and appearance. You can customize further in Theme settings.
+          {t({
+            id: 'setup.themeHelp',
+            message: `Pick a theme preset and appearance. You can customize further in Theme settings.`,
+          })}
         </p>
       </header>
 
       <section className="flex flex-col gap-3" aria-labelledby="onboarding-appearance-heading">
         <h2 id="onboarding-appearance-heading" className="type-heading text-foreground">
-          Appearance
+          {t({ id: 'settings.appearance', message: `Appearance` })}
         </h2>
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="onboarding-dark-mode">Dark appearance</Label>
+            <Label htmlFor="onboarding-dark-mode">
+              {t({ id: 'setup.dark', message: `Dark appearance` })}
+            </Label>
             <p className="type-body text-muted-foreground">
-              Use dark surfaces for low-glare reading.
+              {t({ id: 'setup.darkHelp', message: `Use dark surfaces for low-glare reading.` })}
             </p>
           </div>
           <Switch
             id="onboarding-dark-mode"
             checked={settings.dark}
             disabled={disabled}
-            aria-label="Dark appearance"
+            aria-label={t({ id: 'setup.dark', message: `Dark appearance` })}
             onCheckedChange={(dark) => onChange({ ...settings, dark })}
           />
         </div>
@@ -236,13 +232,17 @@ function ThemeStep({
 
       <section className="flex flex-col gap-3" aria-labelledby="onboarding-presets-heading">
         <h2 id="onboarding-presets-heading" className="type-heading text-foreground">
-          Theme preset
+          {t({ id: 'setup.preset', message: `Theme preset` })}
         </h2>
         {/* Two columns from the phone up: one preview per row filled a 390px screen per
             preset and pushed the footer four screens down. */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Theme presets">
+        <div
+          className="grid grid-cols-2 gap-3 sm:gap-4"
+          aria-label={t({ id: 'setup.presets', message: `Theme presets` })}
+        >
           {ONBOARDING_THEME_PRESET_IDS.map((presetId) => {
             const preset = getThemePreset(presetId);
+            const name = preset.name;
             const selected = settings.themeId === presetId;
             const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
 
@@ -251,7 +251,11 @@ function ThemeStep({
                 key={presetId}
                 selected={selected}
                 disabled={disabled}
-                label={`Select ${preset.name} theme`}
+                label={t({
+                  id: 'setup.selectPreset',
+                  comment: 'Accessible name of a theme preset tile; name is the preset name.',
+                  message: `Select ${name} theme`,
+                })}
                 onSelect={() => onChange({ ...settings, themeId: presetId })}
               >
                 <ThemePreview theme={preview} />
@@ -323,27 +327,51 @@ function ReadingStep({
           {t({ id: 'setup.reading', message: `Reading defaults` })}
         </h1>
         <p className="type-body text-muted-foreground">
-          Set the default direction and page layout. Per-title overrides remain available in the
-          reader.
+          {t({
+            id: 'setup.readingHelp',
+            message: `Set the default direction and page layout. Per-title overrides remain available in the reader.`,
+          })}
         </p>
       </header>
 
       <div className="flex flex-col gap-6">
         <SettingsSelectField
           id="onboarding-reading-mode"
-          label="Reading direction"
+          label={t({ id: 'setup.direction', message: `Reading direction` })}
           value={settings.readingMode}
           disabled={disabled === true}
-          options={READING_MODE_OPTIONS}
+          options={[
+            {
+              value: 'auto',
+              label: t({ id: 'setup.mode.auto', message: `Auto (detect per title)` }),
+            },
+            { value: 'ltr', label: t({ id: 'setup.mode.ltr', message: `Left to right` }) },
+            { value: 'rtl', label: t({ id: 'setup.mode.rtl', message: `Right to left (manga)` }) },
+            {
+              value: 'vertical',
+              label: t({ id: 'setup.mode.vertical', message: `Vertical (webtoon)` }),
+            },
+          ]}
           onChange={(value) => onChange({ readingMode: value as ReaderSettings['readingMode'] })}
         />
 
         <SettingsSelectField
           id="onboarding-page-layout"
-          label="Page layout"
+          label={t({ id: 'setup.layout', message: `Page layout` })}
           value={settings.pageLayout}
           disabled={disabled === true}
-          options={PAGE_LAYOUT_OPTIONS}
+          options={[
+            {
+              value: 'auto',
+              label: t({ id: 'setup.layout.auto', message: `Auto (spreads in landscape)` }),
+            },
+            { value: 'single', label: t({ id: 'setup.layout.single', message: `Single page` }) },
+            { value: 'double', label: t({ id: 'setup.layout.double', message: `Double page` }) },
+            {
+              value: 'smartSpread',
+              label: t({ id: 'setup.layout.smart', message: `Smart spread` }),
+            },
+          ]}
           onChange={(value) => onChange({ pageLayout: value as ReaderSettings['pageLayout'] })}
         />
       </div>

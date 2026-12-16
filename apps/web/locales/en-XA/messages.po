@@ -745,3 +745,221 @@ msgstr ""
 #: app/features/sync/components/SyncDevicesPanel.tsx:162
 msgid "sync.devices.unnamed"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:27
+msgid "entry.discover"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:24
+msgid "entry.library"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:158
+msgid "landing.back"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:111
+msgid "landing.highlights"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:117
+msgid "landing.localFirst"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:126
+msgid "landing.offline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:43
+msgid "landing.openFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:53
+msgid "landing.opening"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:132
+msgid "landing.private"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:105
+msgid "landing.promise"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:46
+msgid "landing.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:141
+msgid "landing.signIn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:172
+msgid "landing.signInInvited"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:151
+#: app/features/landing/LandingPage.tsx:165
+msgid "landing.startLocal"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:217
+#: app/features/onboarding/components/OnboardingPage.tsx:227
+msgid "setup.dark"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:220
+msgid "setup.darkHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:340
+msgid "setup.direction"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:360
+msgid "setup.layout"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:366
+msgid "setup.layout.auto"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:369
+msgid "setup.layout.double"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:368
+msgid "setup.layout.single"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:372
+msgid "setup.layout.smart"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:346
+msgid "setup.mode.auto"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:348
+msgid "setup.mode.ltr"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:349
+msgid "setup.mode.rtl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:352
+msgid "setup.mode.vertical"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:235
+msgid "setup.preset"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:241
+msgid "setup.presets"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:330
+msgid "setup.readingHelp"
+msgstr ""
+
+#. Accessible name of a theme preset tile; name is the preset name.
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:254
+msgid "setup.selectPreset"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:203
+msgid "setup.themeHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:200
+msgid "setup.themeTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:34
+msgid "welcome.content"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:33
+msgid "welcome.contentTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:65
+msgid "welcome.highlights"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:56
+msgid "welcome.intro"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:16
+msgid "welcome.local"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:15
+msgid "welcome.localTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:25
+msgid "welcome.safety"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:24
+msgid "welcome.safetyTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:43
+msgid "welcome.skip"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:42
+msgid "welcome.skipTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:53
+msgid "welcome.title"
+msgstr ""

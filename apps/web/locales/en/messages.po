@@ -745,3 +745,221 @@ msgstr "Onboarding progress"
 #: app/features/sync/components/SignInForm.tsx:134
 msgid "signin.emailInvalid"
 msgstr "Enter a valid email address, like name@example.com."
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:27
+msgid "entry.discover"
+msgstr "Browse Discover"
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:24
+msgid "entry.library"
+msgstr "Open your library"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:158
+msgid "landing.back"
+msgstr "Back to welcome"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:111
+msgid "landing.highlights"
+msgstr "MangaVerse highlights"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:117
+msgid "landing.localFirst"
+msgstr "Local-first — your library stays on this device"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:126
+msgid "landing.offline"
+msgstr "Works offline"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:43
+msgid "landing.openFailed"
+msgstr "Couldn’t open your library to sign in."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:53
+msgid "landing.opening"
+msgstr "Opening sign-in…"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:132
+msgid "landing.private"
+msgstr "Private — reading needs no account"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:105
+msgid "landing.promise"
+msgstr "Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:46
+msgid "landing.retry"
+msgstr "Try again"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:141
+msgid "landing.signIn"
+msgstr "Sign in"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:172
+msgid "landing.signInInvited"
+msgstr "Sign in if invited"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:151
+#: app/features/landing/LandingPage.tsx:165
+msgid "landing.startLocal"
+msgstr "Start reading locally"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:217
+#: app/features/onboarding/components/OnboardingPage.tsx:227
+msgid "setup.dark"
+msgstr "Dark appearance"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:220
+msgid "setup.darkHelp"
+msgstr "Use dark surfaces for low-glare reading."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:340
+msgid "setup.direction"
+msgstr "Reading direction"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:360
+msgid "setup.layout"
+msgstr "Page layout"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:366
+msgid "setup.layout.auto"
+msgstr "Auto (spreads in landscape)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:369
+msgid "setup.layout.double"
+msgstr "Double page"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:368
+msgid "setup.layout.single"
+msgstr "Single page"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:372
+msgid "setup.layout.smart"
+msgstr "Smart spread"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:346
+msgid "setup.mode.auto"
+msgstr "Auto (detect per title)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:348
+msgid "setup.mode.ltr"
+msgstr "Left to right"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:349
+msgid "setup.mode.rtl"
+msgstr "Right to left (manga)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:352
+msgid "setup.mode.vertical"
+msgstr "Vertical (webtoon)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:235
+msgid "setup.preset"
+msgstr "Theme preset"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:241
+msgid "setup.presets"
+msgstr "Theme presets"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:330
+msgid "setup.readingHelp"
+msgstr "Set the default direction and page layout. Per-title overrides remain available in the reader."
+
+#. Accessible name of a theme preset tile; name is the preset name.
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:254
+msgid "setup.selectPreset"
+msgstr "Select {name} theme"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:203
+msgid "setup.themeHelp"
+msgstr "Pick a theme preset and appearance. You can customize further in Theme settings."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:200
+msgid "setup.themeTitle"
+msgstr "Choose your look"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:34
+msgid "welcome.content"
+msgstr "You choose language and content filters. Providers may expose mature content when enabled."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:33
+msgid "welcome.contentTitle"
+msgstr "Content responsibility"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:65
+msgid "welcome.highlights"
+msgstr "Onboarding highlights"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:56
+msgid "welcome.intro"
+msgstr "A calm, local-first reader for manga, comics, and webtoons. Your library lives on this device first."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:16
+msgid "welcome.local"
+msgstr "Library entries, progress, and settings stay on your device. Optional cloud sync may come later."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:15
+msgid "welcome.localTitle"
+msgstr "Local-first storage"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:25
+msgid "welcome.safety"
+msgstr "Providers install only after you review and confirm them."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:24
+msgid "welcome.safetyTitle"
+msgstr "Extension safety"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:43
+msgid "welcome.skip"
+msgstr "This setup is optional. You can resume or replay it later from Settings."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:42
+msgid "welcome.skipTitle"
+msgstr "Skip anytime"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:53
+msgid "welcome.title"
+msgstr "Welcome to MangaVerse"
