@@ -9,7 +9,9 @@ import {
   type PublisherKeyTrustInfo,
   type RecipeInstallReview,
 } from '@app/extensions';
+import { msg } from '@lingui/core/macro';
 import { useMutation, type QueryClient } from '@tanstack/react-query';
+import { i18n } from '@/i18n/runtime';
 import { searchQueryKeys } from '@/features/search';
 import { actionFailureMessage } from './app-feedback.js';
 import { flushLocalDb } from './local-db.js';
@@ -53,7 +55,9 @@ export function useRecipeInstall(
   const prepare = useMutation({
     mutationFn: async (input: RecipePrepareInput): Promise<RecipeInstallReview> => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          i18n._(msg({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' })),
+        );
       }
       if (input.kind === 'url') {
         const result = await prepareRecipeInstallFromUrl(
@@ -75,7 +79,9 @@ export function useRecipeInstall(
   const trust = useMutation({
     mutationFn: async (key: PublisherKeyTrustInfo): Promise<PublisherKeyTrustInfo> => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          i18n._(msg({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' })),
+        );
       }
       const result = await trustCustomPublisherKey(db, { key });
       if (!result.ok) throw result.error;
@@ -91,7 +97,9 @@ export function useRecipeInstall(
   const confirm = useMutation({
     mutationFn: async (review: RecipeInstallReview): Promise<void> => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          i18n._(msg({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' })),
+        );
       }
       if (reinstallProviderId !== undefined) {
         const target = checkReinstallReview(review, reinstallProviderId);
@@ -114,11 +122,32 @@ export function useRecipeInstall(
 
   const error =
     prepare.error !== null
-      ? actionFailureMessage(prepare.error, 'Could not review the recipe.')
+      ? actionFailureMessage(
+          prepare.error,
+          i18n._(
+            msg({ id: 'extensions.error.reviewRecipe', message: 'Could not review the recipe.' }),
+          ),
+        )
       : confirm.error !== null
-        ? actionFailureMessage(confirm.error, 'Could not install the recipe.')
+        ? actionFailureMessage(
+            confirm.error,
+            i18n._(
+              msg({
+                id: 'extensions.error.installRecipe',
+                message: 'Could not install the recipe.',
+              }),
+            ),
+          )
         : trust.error !== null
-          ? actionFailureMessage(trust.error, 'Could not verify the publisher key.')
+          ? actionFailureMessage(
+              trust.error,
+              i18n._(
+                msg({
+                  id: 'extensions.error.verifyPublisherKey',
+                  message: 'Could not verify the publisher key.',
+                }),
+              ),
+            )
           : null;
 
   return {

@@ -8,7 +8,9 @@ import {
   type PublisherKeyTrustInfo,
 } from '@app/extensions';
 import { createAppError, type AppError } from '@app/shared';
+import { msg } from '@lingui/core/macro';
 import { useMutation, type QueryClient } from '@tanstack/react-query';
+import { i18n } from '@/i18n/runtime';
 import { actionFailureMessage } from './app-feedback.js';
 import { flushLocalDb } from './local-db.js';
 
@@ -64,7 +66,9 @@ export function useManualPublisherKey(
   const trustMutation = useMutation({
     mutationFn: async (preview: ManualPublisherKeyPreview): Promise<PublisherKeyTrustInfo> => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          i18n._(msg({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' })),
+        );
       }
       const result = await trustManualPublisherKey(db, {
         input: preview.input,
@@ -82,11 +86,27 @@ export function useManualPublisherKey(
   const previewFailure =
     previewMutation.error === null
       ? null
-      : asAppError(previewMutation.error, 'Could not verify the publisher key.');
+      : asAppError(
+          previewMutation.error,
+          i18n._(
+            msg({
+              id: 'extensions.error.verifyPublisherKey',
+              message: 'Could not verify the publisher key.',
+            }),
+          ),
+        );
   const trustFailure =
     trustMutation.error === null
       ? null
-      : asAppError(trustMutation.error, 'Could not trust the publisher key.');
+      : asAppError(
+          trustMutation.error,
+          i18n._(
+            msg({
+              id: 'extensions.error.trustPublisherKey',
+              message: 'Could not trust the publisher key.',
+            }),
+          ),
+        );
 
   return {
     preview: previewMutation.data ?? null,

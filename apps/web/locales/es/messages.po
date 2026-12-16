@@ -1803,3 +1803,384 @@ msgstr "Sincronizado. Subidos: {pushed}; descargados: {pulled}."
 #: app/features/sync/components/SyncSettingsSection.tsx:87
 msgid "sync.upToDate"
 msgstr "Ya está todo al día."
+
+#. Suggestion to open the provider site in a browser; provider name first.
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:68
+msgid "checkConnection.browserTest"
+msgstr "Abre {providerName} en tu navegador como prueba."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:185
+msgid "checkConnection.check"
+msgstr "Comprobar conexión"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:184
+msgid "checkConnection.checking"
+msgstr "Comprobando…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:63
+msgid "checkConnection.dnsButton"
+msgstr "Cambiar el resolvedor DNS"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:57
+msgid "checkConnection.dnsSetting"
+msgstr "Cambia el resolvedor DNS en Ajustes."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:211
+msgid "checkConnection.failed"
+msgstr "No se pudo realizar la comprobación. Vuelve a intentarlo."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:91
+msgid "checkConnection.report.networkDown"
+msgstr "Es posible que tu red esté caída o bloquee esta aplicación."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:86
+msgid "checkConnection.report.offline"
+msgstr "Estás sin conexión. Vuelve a conectarte e inténtalo de nuevo."
+
+#. Only the provider probe failed; provider name follows.
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:96
+msgid "checkConnection.report.providerBlocked"
+msgstr "Solo no se puede conectar con {providerName}. Es posible que tu proveedor de internet o tu DNS lo esté bloqueando."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:107
+msgid "checkConnection.report.providerReachable"
+msgstr "El sitio respondió. Vuelve a intentar la búsqueda."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:102
+msgid "checkConnection.report.providerRefusing"
+msgstr "El sitio rechaza las solicitudes (bloqueado o con límite de peticiones)."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/CheckConnection.tsx:67
+msgid "checkConnection.vpn"
+msgstr "Prueba con una VPN."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:448
+msgid "discover.addToLibrary"
+msgstr "Añadir a la biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1209
+msgid "discover.allProviders"
+msgstr "Todos los proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:479
+#: app/features/search/components/DiscoverPage.tsx:1263
+msgid "discover.allSectionsFailed"
+msgstr "No se pudo cargar ninguna sección de este proveedor. Vuelve a intentarlo."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:553
+msgid "discover.backToDiscover"
+msgstr "Volver a Descubrir"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1055
+msgid "discover.browseProviders"
+msgstr "Explorar proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:188
+msgid "discover.copied"
+msgstr "Copiado"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:181
+#: app/features/search/components/DiscoverPage.tsx:504
+#: app/features/search/components/DiscoverPage.tsx:626
+#: app/features/search/components/DiscoverPage.tsx:988
+msgid "discover.copyDetails"
+msgstr "Copiar detalles"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:191
+msgid "discover.copyFailed"
+msgstr "No se pudo copiar"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:869
+msgid "discover.description"
+msgstr "Explora tendencias, populares, novedades y más de tus proveedores activados."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:319
+msgid "discover.empty"
+msgstr "Todavía no hay nada aquí."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:447
+msgid "discover.inLibrary"
+msgstr "En la biblioteca"
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:153
+#: app/routes/discover.lazy.tsx:382
+msgid "discover.libraryFailed"
+msgstr "No se pudo abrir tu biblioteca"
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:386
+msgid "discover.libraryFailedMessage"
+msgstr "No se pudo abrir la biblioteca local. Vuelve a intentarlo."
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:167
+msgid "discover.loadFailed"
+msgstr "No se pudo cargar el contenido de Descubrir"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:745
+msgid "discover.loadMoreFailed"
+msgstr "No se pudo cargar más"
+
+#. Failure summary followed by the typed network cause.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:486
+msgid "discover.networkCause"
+msgstr "{summary} · Red: {networkCause}"
+
+#. Next-card control for one Discover section rail.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:251
+msgid "discover.nextSection"
+msgstr "Siguiente: {sectionTitle}"
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:160
+msgid "discover.offline"
+msgstr "Estás sin conexión"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:437
+msgid "discover.open"
+msgstr "Abrir"
+
+#. Previous-card control for one Discover section rail.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:246
+msgid "discover.previousSection"
+msgstr "Anterior: {sectionTitle}"
+
+#. Provider name followed by the Discover feed load failure.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:494
+msgid "discover.providerLoadFailed"
+msgstr "No se pudo cargar Descubrir de {providerName}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1201
+msgid "discover.providers"
+msgstr "Proveedores de Descubrir"
+
+#. Provider name, then the remaining rate-limit wait in seconds.
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:131
+msgid "discover.rateLimited"
+msgstr "{providerName} está limitando las solicitudes. Vuelve a intentarlo en {seconds} s."
+
+#. Accessible name of one section title grid.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:695
+msgid "discover.sectionGrid"
+msgstr "Títulos de {sectionTitle}"
+
+#. Section title followed by its load failure.
+#. Section title followed by its load failure.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:289
+#: app/features/search/components/DiscoverPage.tsx:609
+msgid "discover.sectionLoadFailed"
+msgstr "No se pudo cargar {sectionTitle}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:297
+#: app/features/search/components/DiscoverPage.tsx:616
+msgid "discover.sectionLoadFallback"
+msgstr "No se pudo cargar esta sección. Vuelve a intentarlo en un momento."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:242
+msgid "discover.seeAll"
+msgstr "Ver todo"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:43
+msgid "discover.sessionExpired.body"
+msgstr "Inicia sesión de nuevo para seguir explorando títulos de proveedores."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:39
+msgid "discover.sessionExpired.title"
+msgstr "Tu sesión ha finalizado"
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:401
+msgid "discover.settingsFailed"
+msgstr "No se pudieron leer los ajustes"
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:403
+msgid "discover.settingsFailedMessage"
+msgstr "Descubrir solo muestra contenido seguro. Vuelve a intentarlo para cargar tus preferencias de contenido."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:33
+msgid "discover.signIn.body"
+msgstr "Los títulos de los proveedores requieren una cuenta. Tu biblioteca se queda en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:51
+msgid "discover.signIn.region"
+msgstr "Inicio de sesión en proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SignInPrompt.tsx:29
+msgid "discover.signIn.title"
+msgstr "Inicia sesión para explorar proveedores"
+
+#. Spotlight label followed by the section it draws from.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:414
+msgid "discover.spotlight"
+msgstr "Destacado · {sectionTitle}"
+
+#. js-lingui-explicit-id
+#: app/routes/discover.lazy.tsx:546
+msgid "discover.thisProvider"
+msgstr "Este proveedor"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:864
+#: app/features/search/components/DiscoverPage.tsx:868
+msgid "discover.title"
+msgstr "Descubrir"
+
+#. Unit beside the Discover title total.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:876
+msgid "discover.titlesLabel"
+msgstr "títulos"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx:1164
+msgid "discover.trending"
+msgstr "Tendencias"
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:70
+#: app/lib/use-recipe-install.ts:59
+#: app/lib/use-recipe-install.ts:83
+#: app/lib/use-recipe-install.ts:101
+#: app/routes/extensions.$providerId.lazy.tsx:107
+#: app/routes/extensions.$providerId.lazy.tsx:149
+#: app/routes/extensions.$providerId.lazy.tsx:176
+#: app/routes/extensions.$providerId.lazy.tsx:203
+#: app/routes/extensions.$providerId.lazy.tsx:247
+#: app/routes/extensions.lazy.tsx:205
+#: app/routes/extensions.lazy.tsx:234
+#: app/routes/extensions.lazy.tsx:293
+#: app/routes/extensions.lazy.tsx:418
+#: app/routes/extensions.lazy.tsx:719
+#: app/routes/extensions.lazy.tsx:760
+msgid "extensions.error.dbNotReady"
+msgstr "La base de datos aún no está lista."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:439
+msgid "extensions.error.export"
+msgstr "No se pudieron exportar las extensiones instaladas."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:314
+msgid "extensions.error.importExtensions"
+msgstr "No se pudieron importar las extensiones."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:224
+msgid "extensions.error.importRegistry"
+msgstr "No se pudo importar el registro."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:710
+#: app/routes/extensions.lazy.tsx:742
+msgid "extensions.error.installProvider"
+msgstr "No se pudo instalar este proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/use-recipe-install.ts:135
+msgid "extensions.error.installRecipe"
+msgstr "No se pudo instalar la receta."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:153
+msgid "extensions.error.loadDocument"
+msgstr "No se pudo cargar el documento."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:239
+msgid "extensions.error.removeProvider"
+msgstr "No se pudo eliminar el proveedor."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:111
+msgid "extensions.error.reviewExport"
+msgstr "No se pudieron revisar los proveedores exportados."
+
+#. js-lingui-explicit-id
+#: app/lib/use-recipe-install.ts:128
+msgid "extensions.error.reviewRecipe"
+msgstr "No se pudo revisar la receta."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:195
+#: app/routes/extensions.$providerId.lazy.tsx:226
+msgid "extensions.error.saveSettings"
+msgstr "No se pudo guardar la configuración del proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:104
+msgid "extensions.error.trustPublisherKey"
+msgstr "No se pudo confiar en la clave del publicador."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:99
+#: app/routes/extensions.lazy.tsx:752
+msgid "extensions.error.updateProvider"
+msgstr "No se pudo actualizar el proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/use-manual-publisher-key.ts:92
+#: app/lib/use-recipe-install.ts:142
+#: app/routes/extensions.lazy.tsx:281
+msgid "extensions.error.verifyPublisherKey"
+msgstr "No se pudo verificar la clave del publicador."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:193
+#: app/routes/extensions.lazy.tsx:252
+#: app/routes/extensions.lazy.tsx:268
+msgid "extensions.error.verifySignatures"
+msgstr "No se pudieron verificar las firmas del registro."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.lazy.tsx:342
+msgid "extensions.import.invalidJson"
+msgstr "El JSON importado no es un JSON válido."
+
+#. js-lingui-explicit-id
+#: app/routes/extensions.$providerId.lazy.tsx:199
+msgid "extensions.settings.saved"
+msgstr "Ajustes guardados"

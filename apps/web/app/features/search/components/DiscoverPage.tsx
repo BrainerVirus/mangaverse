@@ -1,4 +1,5 @@
 import { useRef, type ReactNode, type Ref } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { AlertTriangle } from 'lucide-react';
 import {
   Alert,
@@ -34,6 +35,7 @@ import {
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { getMangaCoverUrl } from '@app/shared';
 import type { AppErrorKind, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
@@ -156,6 +158,7 @@ function SectionFailureActions({
   providerName: string | undefined;
 }) {
   const { status, copy } = useCopyDetails(onCopyDetails);
+  const { t } = useLingui();
   const canCheck =
     renderCheckConnection !== undefined && providerId !== undefined && providerName !== undefined;
   if (
@@ -170,19 +173,23 @@ function SectionFailureActions({
     <div className="flex flex-wrap items-center gap-2">
       {onRetry !== undefined ? (
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {t({ id: 'sync.retry', message: 'Retry' })}
         </Button>
       ) : null}
       {onCopyDetails !== undefined && details !== undefined ? (
         <Button type="button" variant="outline" size="sm" onClick={() => copy(details)}>
-          Copy details
+          {t({ id: 'discover.copyDetails', message: 'Copy details' })}
         </Button>
       ) : null}
       {renderCheckConnection !== undefined && providerId !== undefined && providerName !== undefined
         ? renderCheckConnection(providerId, providerName)
         : null}
-      {status === 'copied' ? <output>Copied</output> : null}
-      {status === 'failed' ? <output>Couldn’t copy</output> : null}
+      {status === 'copied' ? (
+        <output>{t({ id: 'discover.copied', message: 'Copied' })}</output>
+      ) : null}
+      {status === 'failed' ? (
+        <output>{t({ id: 'discover.copyFailed', message: 'Couldn’t copy' })}</output>
+      ) : null}
     </div>
   );
 }
@@ -210,8 +217,10 @@ function DiscoverSectionPreview({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const { t } = useLingui();
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
   const railController = useRailController();
+  const sectionTitle = section.title;
   // The cards take the skeleton's slots at full opacity: a reveal from nothing left a frame where
   // neither the skeleton nor the cards painted, and the page background flashed through on phones.
 
@@ -230,12 +239,20 @@ function DiscoverSectionPreview({
                 data-testid={`discover-section-${section.id}-see-all`}
                 onClick={onSeeAll}
               >
-                See all
+                {t({ id: 'discover.seeAll', message: 'See all' })}
               </Button>
               <RailControls
                 controller={railController}
-                previousLabel={`Previous ${section.title}`}
-                nextLabel={`Next ${section.title}`}
+                previousLabel={t({
+                  id: 'discover.previousSection',
+                  comment: 'Previous-card control for one Discover section rail.',
+                  message: `Previous ${sectionTitle}`,
+                })}
+                nextLabel={t({
+                  id: 'discover.nextSection',
+                  comment: 'Next-card control for one Discover section rail.',
+                  message: `Next ${sectionTitle}`,
+                })}
               />
             </>
           ) : undefined
@@ -268,9 +285,19 @@ function DiscoverSectionPreview({
         >
           <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
           <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-            <p className="type-label break-words text-foreground">{section.title} couldn’t load</p>
+            <p className="type-label break-words text-foreground">
+              {t({
+                id: 'discover.sectionLoadFailed',
+                comment: 'Section title followed by its load failure.',
+                message: `${sectionTitle} couldn’t load`,
+              })}
+            </p>
             <p className="type-meta break-words text-muted-foreground">
-              {section.error?.message ?? 'This section could not load. Try again in a moment.'}
+              {section.error?.message ??
+                t({
+                  id: 'discover.sectionLoadFallback',
+                  message: 'This section could not load. Try again in a moment.',
+                })}
             </p>
           </div>
           <SectionFailureActions
@@ -289,7 +316,7 @@ function DiscoverSectionPreview({
           className="type-body text-muted-foreground"
           data-testid={`discover-section-${section.id}-empty`}
         >
-          Nothing here yet.
+          {t({ id: 'discover.empty', message: 'Nothing here yet.' })}
         </p>
       ) : null}
 
@@ -353,6 +380,7 @@ function DiscoverSpotlight({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   inLibrary: boolean;
 }) {
+  const { t } = useLingui();
   if (manga === undefined) return null;
   const coverUrl = getMangaCoverUrl(manga);
   const synopsis = manga.description?.trim();
@@ -382,7 +410,13 @@ function DiscoverSpotlight({
           )}
         </div>
         <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
-          <span className="type-meta text-muted-foreground">Spotlight · {sectionTitle}</span>
+          <span className="type-meta text-muted-foreground">
+            {t({
+              id: 'discover.spotlight',
+              comment: 'Spotlight label followed by the section it draws from.',
+              message: `Spotlight · ${sectionTitle}`,
+            })}
+          </span>
           <CardTitle level={2} className="break-words">
             {manga.canonicalTitle}
           </CardTitle>
@@ -400,7 +434,7 @@ function DiscoverSpotlight({
           ) : null}
           <div className="mt-auto flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" onClick={() => onOpenManga(manga.id)}>
-              Open
+              {t({ id: 'discover.open', message: 'Open' })}
             </Button>
             <Button
               type="button"
@@ -409,7 +443,9 @@ function DiscoverSpotlight({
               disabled={inLibrary}
               onClick={() => onResultAction?.(manga, 'add-to-library')}
             >
-              {inLibrary ? 'In library' : 'Add to library'}
+              {inLibrary
+                ? t({ id: 'discover.inLibrary', message: 'In library' })
+                : t({ id: 'discover.addToLibrary', message: 'Add to library' })}
             </Button>
           </div>
         </div>
@@ -435,21 +471,37 @@ function DiscoverAllSectionsFailure({
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
+  const { t } = useLingui();
   const { status, copy } = useCopyDetails(onCopyDetails);
+  const providerName = provider.providerName;
+  const summary =
+    message ??
+    t({
+      id: 'discover.allSectionsFailed',
+      message: 'Every section from this provider failed to load. Try again.',
+    });
+  const report =
+    networkCause === undefined
+      ? summary
+      : t({
+          id: 'discover.networkCause',
+          comment: 'Failure summary followed by the typed network cause.',
+          message: `${summary} · Network: ${networkCause}`,
+        });
   return (
     <div role="alert" data-testid="discover-all-sections-error">
       <ErrorState
-        title={`${provider.providerName} couldn’t load Discover`}
-        message={
-          networkCause === undefined
-            ? (message ?? 'Every section from this provider failed to load. Try again.')
-            : `${message ?? 'Every section from this provider failed to load.'} · Network: ${networkCause}`
-        }
+        title={t({
+          id: 'discover.providerLoadFailed',
+          comment: 'Provider name followed by the Discover feed load failure.',
+          message: `${providerName} couldn’t load Discover`,
+        })}
+        message={report}
         {...(onRetry !== undefined ? { onRetry } : {})}
         {...(onCopyDetails !== undefined && details !== undefined
           ? {
               detailsAction: {
-                label: 'Copy details',
+                label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
                 onClick: () => copy(details),
                 status,
                 fallbackText: details,
@@ -491,13 +543,14 @@ function DiscoverExpandedSectionView({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const { t } = useLingui();
   const hasInitialFailure = state.error !== undefined && state.results.length === 0;
 
   return (
     <div className="flex flex-col gap-4" data-testid="discover-expanded-section">
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="ghost" size="sm" onClick={onBackFromSection}>
-          Back to discover
+          {t({ id: 'discover.backToDiscover', message: 'Back to discover' })}
         </Button>
         <h2 className="type-heading min-w-0 break-words text-foreground">{state.title}</h2>
       </div>
@@ -545,20 +598,32 @@ function ExpandedFailure({
   onCopyDetails?: (text: string) => Promise<boolean>;
   renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
+  const { t } = useLingui();
   const { status, copy } = useCopyDetails(onCopyDetails);
   const details = state.error?.details;
+  const sectionTitle = state.title;
 
   return (
     <div role="alert">
       <ErrorState
-        title={`${state.title} couldn’t load`}
-        message={state.error?.message ?? 'This section could not load. Try again in a moment.'}
+        title={t({
+          id: 'discover.sectionLoadFailed',
+          comment: 'Section title followed by its load failure.',
+          message: `${sectionTitle} couldn’t load`,
+        })}
+        message={
+          state.error?.message ??
+          t({
+            id: 'discover.sectionLoadFallback',
+            message: 'This section could not load. Try again in a moment.',
+          })
+        }
         onRetry={onRetry}
         onBack={onBack}
         {...(onCopyDetails !== undefined && details !== undefined
           ? {
               detailsAction: {
-                label: 'Copy details',
+                label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
                 onClick: () => copy(details),
                 status,
                 fallbackText: details,
@@ -596,7 +661,9 @@ function ExpandedResults({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const { t } = useLingui();
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const sectionTitle = state.title;
   const canLoadMore =
     state.hasNextPage &&
     !state.isFetchingNextPage &&
@@ -623,7 +690,14 @@ function ExpandedResults({
         results={state.results}
         onOpenManga={onOpenManga}
         roving
-        gridProps={{ role: 'grid', 'aria-label': `${state.title} titles` }}
+        gridProps={{
+          role: 'grid',
+          'aria-label': t({
+            id: 'discover.sectionGrid',
+            comment: 'Accessible name of one section title grid.',
+            message: `${sectionTitle} titles`,
+          }),
+        }}
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
@@ -655,6 +729,7 @@ function LoadMoreFailure({
   providerName: string;
   renderCheckConnection?: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
+  const { t } = useLingui();
   return (
     <ListRow
       tone="warning"
@@ -666,12 +741,14 @@ function LoadMoreFailure({
     >
       <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-        <p className="type-label text-foreground">Couldn’t load more</p>
+        <p className="type-label text-foreground">
+          {t({ id: 'discover.loadMoreFailed', message: 'Couldn’t load more' })}
+        </p>
         <p className="type-meta break-words text-muted-foreground">{message}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {t({ id: 'sync.retry', message: 'Retry' })}
         </Button>
         {renderCheckConnection !== undefined
           ? renderCheckConnection(providerId, providerName)
@@ -724,7 +801,15 @@ function DiscoverLoading() {
   );
 }
 
-export function DiscoverPage({
+export function DiscoverPage(props: DiscoverPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedDiscoverPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedDiscoverPage({
   data,
   selectedProviderId,
   expandedSection,
@@ -752,6 +837,7 @@ export function DiscoverPage({
   renderCheckConnection,
   dnsSuggestion,
 }: DiscoverPageProps) {
+  const { t } = useLingui();
   const providers = data?.providers ?? [];
   const activeProviderId = selectedProviderId ?? providers[0]?.providerId ?? null;
   const activeProvider = providers.find((provider) => provider.providerId === activeProviderId);
@@ -774,11 +860,26 @@ export function DiscoverPage({
 
   return (
     <PageContainer>
-      <section aria-label="Discover" className="flex flex-col gap-4">
+      <section
+        aria-label={t({ id: 'discover.title', message: 'Discover' })}
+        className="flex flex-col gap-4"
+      >
         <PageHeader
-          title="Discover"
-          description="Browse trending, popular, latest and more from your enabled providers."
-          {...(showCount ? { count: totalTitles, countLabel: 'titles' } : {})}
+          title={t({ id: 'discover.title', message: 'Discover' })}
+          description={t({
+            id: 'discover.description',
+            message: 'Browse trending, popular, latest and more from your enabled providers.',
+          })}
+          {...(showCount
+            ? {
+                count: totalTitles,
+                countLabel: t({
+                  id: 'discover.titlesLabel',
+                  comment: 'Unit beside the Discover title total.',
+                  message: 'titles',
+                }),
+              }
+            : {})}
         />
         {sessionGated ? (
           <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
@@ -869,6 +970,7 @@ function DiscoverFailureSurface({
   activeProviderName: string | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
+  const { t } = useLingui();
   const { status, copy } = useCopyDetails(onCopyDetails);
   if (failure === undefined) return null;
   const details = failure.details;
@@ -883,7 +985,7 @@ function DiscoverFailureSurface({
         {...(onCopyDetails !== undefined && details !== undefined
           ? {
               detailsAction: {
-                label: 'Copy details',
+                label: t({ id: 'discover.copyDetails', message: 'Copy details' }),
                 onClick: () => copy(details),
                 status,
                 fallbackText: details,
@@ -910,6 +1012,7 @@ function DiscoverSettingsSurface({
   settingsFailure: DiscoverPageFailure | undefined;
   onRetrySettings: (() => void) | undefined;
 }) {
+  const { t } = useLingui();
   if (settingsFailure === undefined) return null;
   return (
     <Alert data-testid="discover-settings-error" aria-live="polite">
@@ -924,7 +1027,7 @@ function DiscoverSettingsSurface({
             className="mt-3"
             onClick={onRetrySettings}
           >
-            Retry
+            {t({ id: 'sync.retry', message: 'Retry' })}
           </Button>
         ) : null}
       </AlertDescription>
@@ -941,12 +1044,18 @@ function DiscoverHintSurface({
   showProviderHint: boolean;
   onBrowseProviders: (() => void) | undefined;
 }) {
+  const { t } = useLingui();
   if (failure !== undefined || !showProviderHint) return null;
   return (
     <EmptyState
       type="no-results"
       {...(onBrowseProviders !== undefined
-        ? { action: { label: 'Browse providers', onClick: onBrowseProviders } }
+        ? {
+            action: {
+              label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
+              onClick: onBrowseProviders,
+            },
+          }
         : {})}
     />
   );
@@ -1045,13 +1154,14 @@ function DiscoverRailSections({
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
-  const trendingSection = provider.sections.find((section) => /trending/i.test(section.title));
+  const { t } = useLingui();
+  const trendingSection = provider.sections.find((section) => section.id === 'trending');
   const spotlightManga = trendingSection?.results[0];
   return (
     <>
       <DiscoverSpotlight
         manga={spotlightManga}
-        sectionTitle={trendingSection?.title ?? 'Trending'}
+        sectionTitle={trendingSection?.title ?? t({ id: 'discover.trending', message: 'Trending' })}
         onOpenManga={onOpenManga}
         {...(onResultAction === undefined ? {} : { onResultAction })}
         inLibrary={
@@ -1085,15 +1195,19 @@ function DiscoverProviderTabs({
   providers: readonly DiscoverProviderFeed[];
   onSelectProvider: (providerId: string) => void;
 }) {
+  const { t } = useLingui();
   return (
     <TabsList
-      aria-label="Discover providers"
+      aria-label={t({ id: 'discover.providers', message: 'Discover providers' })}
       overflow="scroll"
       className="h-11"
       renderOverflow={({ buttonProps }) => (
         <Menu>
           <MenuTrigger {...buttonProps} />
-          <MenuContent align="end" aria-label="All providers">
+          <MenuContent
+            align="end"
+            aria-label={t({ id: 'discover.allProviders', message: 'All providers' })}
+          >
             {providers.map((provider) => (
               <MenuItem
                 key={provider.providerId}
@@ -1140,12 +1254,16 @@ function DiscoverAllSectionsFailurePanel({
       : () => {
           for (const section of failedSections) onRetrySection(section.id);
         };
+  const { t } = useLingui();
   return (
     <DiscoverAllSectionsFailure
       provider={provider}
       message={
         sharedSectionFailureValue(failedSections, (section) => section.error?.message) ??
-        'Every section from this provider failed to load. Try again.'
+        t({
+          id: 'discover.allSectionsFailed',
+          message: 'Every section from this provider failed to load. Try again.',
+        })
       }
       details={sharedSectionFailureValue(failedSections, (section) => section.error?.details)}
       networkCause={sharedSectionFailureValue(

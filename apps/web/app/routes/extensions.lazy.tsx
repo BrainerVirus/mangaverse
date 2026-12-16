@@ -1,5 +1,6 @@
 import { createLazyFileRoute, Outlet, useChildMatches, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
   ExtensionImportPreview,
@@ -51,8 +52,10 @@ import {
   syncProviderNetworkAllowlistReported,
 } from '../lib/provider-allowlist-sync.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
   const [url, setUrl] = useState('');
@@ -102,7 +105,15 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
     },
     onError: (cause) => {
       setPreparation(null);
-      setError(actionFailureMessage(cause, 'Could not review the exported providers.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({
+            id: 'extensions.error.reviewExport',
+            message: 'Could not review the exported providers.',
+          }),
+        ),
+      );
     },
   });
 
@@ -136,7 +147,12 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       setPreview(null);
       setPreparation(null);
       document.current = undefined;
-      setError(actionFailureMessage(cause, 'Could not load the document.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({ id: 'extensions.error.loadDocument', message: 'Could not load the document.' }),
+        ),
+      );
     },
   });
 
@@ -171,14 +187,24 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       setPreview(null);
       setPreparation(null);
       document.current = undefined;
-      setError(actionFailureMessage(cause, 'Could not verify the registry signatures.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({
+            id: 'extensions.error.verifySignatures',
+            message: 'Could not verify the registry signatures.',
+          }),
+        ),
+      );
     },
   });
 
   const importRegistryMutation = useMutation({
     mutationFn: async () => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const result = await importExtensionRegistry({ document: document.current }, { db });
       if (!result.ok) {
@@ -194,7 +220,12 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
     },
     onError: (cause) => {
-      setError(actionFailureMessage(cause, 'Could not import the registry.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({ id: 'extensions.error.importRegistry', message: 'Could not import the registry.' }),
+        ),
+      );
     },
   });
 
@@ -202,7 +233,9 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
   const trustKeyMutation = useMutation({
     mutationFn: async (key: PublisherKeyTrustInfo): Promise<PublisherKeyTrustInfo> => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const result = await trustCustomPublisherKey(db, { key });
       if (!result.ok) {
@@ -218,7 +251,13 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
         (result) => {
           if (!result.ok) {
             setError(
-              actionFailureMessage(result.error, 'Could not verify the registry signatures.'),
+              actionFailureMessage(
+                result.error,
+                t({
+                  id: 'extensions.error.verifySignatures',
+                  message: 'Could not verify the registry signatures.',
+                }),
+              ),
             );
             return;
           }
@@ -227,19 +266,37 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
           setError(null);
         },
         (cause: unknown) => {
-          setError(actionFailureMessage(cause, 'Could not verify the registry signatures.'));
+          setError(
+            actionFailureMessage(
+              cause,
+              t({
+                id: 'extensions.error.verifySignatures',
+                message: 'Could not verify the registry signatures.',
+              }),
+            ),
+          );
         },
       );
     },
     onError: (cause) => {
-      setError(actionFailureMessage(cause, 'Could not verify the publisher key.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({
+            id: 'extensions.error.verifyPublisherKey',
+            message: 'Could not verify the publisher key.',
+          }),
+        ),
+      );
     },
   });
 
   const importExtensionsMutation = useMutation({
     mutationFn: async (nextPreparation: ExtensionListImportPreparation) => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const result = await confirmExtensionImport(nextPreparation, { db });
       if (!result.ok) {
@@ -257,7 +314,15 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
     },
     onError: (cause) => {
-      setError(actionFailureMessage(cause, 'Could not import the extensions.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({
+            id: 'extensions.error.importExtensions',
+            message: 'Could not import the extensions.',
+          }),
+        ),
+      );
     },
   });
 
@@ -283,7 +348,9 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       setPreview(null);
       setPreparation(null);
       document.current = undefined;
-      setError('Import JSON is not valid JSON.');
+      setError(
+        t({ id: 'extensions.import.invalidJson', message: 'Import JSON is not valid JSON.' }),
+      );
       return;
     }
     const result = parseExtensionImportDocument(parsed);
@@ -353,12 +420,15 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
 }
 
 function useExtensionExport(db: LocalDataHandle | null) {
+  const { t } = useLingui();
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const mutation = useMutation({
     mutationFn: async (): Promise<ExtensionRegistryExport> => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       const result = await exportExtensionRegistryData({ db });
       if (!result.ok) {
@@ -376,7 +446,15 @@ function useExtensionExport(db: LocalDataHandle | null) {
     },
     onError: (cause) => {
       setWarnings([]);
-      setError(actionFailureMessage(cause, 'Could not export installed extensions.'));
+      setError(
+        actionFailureMessage(
+          cause,
+          t({
+            id: 'extensions.error.export',
+            message: 'Could not export installed extensions.',
+          }),
+        ),
+      );
     },
   });
 
@@ -570,7 +648,70 @@ function useInstallContentNoMatchNotices(input: {
   };
 }
 
+/** Enable/disable one provider: revocation boundary, durability flush, then cache refresh. */
+function useProviderEnabledToggle(
+  db: LocalDataHandle | null,
+  queryClient: QueryClient,
+  setPendingProviderId: (providerId: string | undefined) => void,
+) {
+  const { t } = useLingui();
+  return useMutation({
+    meta: {
+      feedback: {
+        surface: 'toast',
+        message: t({
+          id: 'extensions.error.updateProvider',
+          message: 'Could not update the provider.',
+        }),
+      },
+    },
+    mutationFn: async ({ providerId, enabled }: { providerId: string; enabled: boolean }) => {
+      if (db === null) {
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
+      }
+      setPendingProviderId(providerId);
+      const commit = async () => {
+        const result = await setProviderEnabled(db, providerId, enabled);
+        if (!result.ok) {
+          throw result.error;
+        }
+        // Durability point: the user must not be able to navigate away and lose
+        // the disable to the coalesced flush window — a lost disable silently
+        // resumes remote provider calls.
+        await flushLocalDb();
+      };
+      if (enabled) {
+        await commit();
+        // Main grants access only from a snapshot; a failed one fails the enable.
+        await syncProviderNetworkAllowlist(db);
+      } else {
+        // Main loses access before the disable commits, or the disable fails.
+        await revokeProviderNetworkAccess(providerId, commit);
+      }
+      // Detail/page id lookups consult the recipe binding's enabled state, so a
+      // toggle must be reflected before the next refresh or reader open.
+      await refreshRecipeProviderBindings(db);
+    },
+    onSettled: () => {
+      setPendingProviderId(undefined);
+      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+    },
+  });
+}
+
 function ExtensionsRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedExtensionsRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedExtensionsRoute() {
+  const { t } = useLingui();
   const navigate = useNavigate({ from: '/extensions' });
   const search = Route.useSearch();
   const { hasProviderDetail, detailProviderId } = useProviderDetailRoute();
@@ -584,6 +725,7 @@ function ExtensionsRoute() {
   const [pendingProviderId, setPendingProviderId] = useState<string | undefined>(undefined);
   const registry = useRegistryImport(db, queryClient);
   const exporter = useExtensionExport(db);
+  const toggleEnabledMutation = useProviderEnabledToggle(db, queryClient, setPendingProviderId);
   const unreachable = useProviderUnreachableMap();
   const providerFailures = useMemo(
     () =>
@@ -630,14 +772,24 @@ function ExtensionsRoute() {
       }
     },
     onError: (error: Error) => {
-      setInstallError(actionFailureMessage(error, 'Could not install this provider.'));
+      setInstallError(
+        actionFailureMessage(
+          error,
+          t({
+            id: 'extensions.error.installProvider',
+            message: 'Could not install this provider.',
+          }),
+        ),
+      );
     },
   });
 
   const confirmInstallMutation = useMutation({
     mutationFn: async (session: ExtensionInstallSession) => {
       if (db === null) {
-        throw new Error('Database is not ready.');
+        throw new Error(
+          t({ id: 'extensions.error.dbNotReady', message: 'Database is not ready.' }),
+        );
       }
       // `confirmProviderInstall` performs the confirm transition itself; pre-transitioning
       // the session to 'installing' made it reject its own input.
@@ -657,43 +809,15 @@ function ExtensionsRoute() {
       void navigate({ search: {} });
     },
     onError: (error: Error) => {
-      setInstallError(actionFailureMessage(error, 'Could not install this provider.'));
-    },
-  });
-
-  const toggleEnabledMutation = useMutation({
-    meta: { feedback: { surface: 'toast', message: 'Could not update the provider.' } },
-    mutationFn: async ({ providerId, enabled }: { providerId: string; enabled: boolean }) => {
-      if (db === null) {
-        throw new Error('Database is not ready.');
-      }
-      setPendingProviderId(providerId);
-      const commit = async () => {
-        const result = await setProviderEnabled(db, providerId, enabled);
-        if (!result.ok) {
-          throw result.error;
-        }
-        // Durability point: the user must not be able to navigate away and lose
-        // the disable to the coalesced flush window — a lost disable silently
-        // resumes remote provider calls.
-        await flushLocalDb();
-      };
-      if (enabled) {
-        await commit();
-        // Main grants access only from a snapshot; a failed one fails the enable.
-        await syncProviderNetworkAllowlist(db);
-      } else {
-        // Main loses access before the disable commits, or the disable fails.
-        await revokeProviderNetworkAccess(providerId, commit);
-      }
-      // Detail/page id lookups consult the recipe binding's enabled state, so a
-      // toggle must be reflected before the next refresh or reader open.
-      await refreshRecipeProviderBindings(db);
-    },
-    onSettled: () => {
-      setPendingProviderId(undefined);
-      void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
+      setInstallError(
+        actionFailureMessage(
+          error,
+          t({
+            id: 'extensions.error.installProvider',
+            message: 'Could not install this provider.',
+          }),
+        ),
+      );
     },
   });
 

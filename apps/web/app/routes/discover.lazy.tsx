@@ -1,5 +1,8 @@
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
+import type { I18n } from '@lingui/core';
 import { useCallback, useMemo } from 'react';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure } from '../lib/provider-failure.js';
@@ -43,6 +46,7 @@ import {
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked } from '../lib/navigation-history.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 type ExpandedSection = { providerId: string; sectionId: string };
 
@@ -55,6 +59,14 @@ type ExpandedSectionMeta = {
 export const Route = createLazyFileRoute('/discover')({
   component: DiscoverRoute,
 });
+
+function DiscoverRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedDiscoverRoute />
+    </LocaleScope>
+  );
+}
 
 function toExpandedSection(
   provider: string | undefined,
@@ -105,12 +117,23 @@ function retryAfterMsOf(error: unknown): number | undefined {
  * the shared classifier, so offline, database and provider failures never share
  * one static sentence.
  */
-function describeSectionFailure(error: unknown, providerName: string): DiscoverSectionFailure {
+function describeSectionFailure(
+  error: unknown,
+  providerName: string,
+  i18n: I18n,
+): DiscoverSectionFailure {
   const failure = describeProviderFailure(error);
   const retryAfterMs = retryAfterMsOf(error);
+  const seconds = Math.ceil((retryAfterMs ?? 0) / 1000);
   const message =
     failure.kind === 'rate-limited' && retryAfterMs !== undefined
-      ? `${providerName} is limiting requests. Try again in ${Math.ceil(retryAfterMs / 1000)}s.`
+      ? i18n._(
+          msg({
+            id: 'discover.rateLimited',
+            comment: 'Provider name, then the remaining rate-limit wait in seconds.',
+            message: `${providerName} is limiting requests. Try again in ${seconds}s.`,
+          }),
+        )
       : failure.message;
   return {
     kind: failure.kind,
@@ -122,26 +145,26 @@ function describeSectionFailure(error: unknown, providerName: string): DiscoverS
   };
 }
 
-function describePageFailure(error: unknown): DiscoverPageFailure {
+function describePageFailure(error: unknown, i18n: I18n): DiscoverPageFailure {
   const failure = describeProviderFailure(error);
   if (failure.kind === 'database') {
     return {
       kind: 'database',
-      title: 'Could not open your library',
+      title: i18n._(msg({ id: 'discover.libraryFailed', message: 'Could not open your library' })),
       message: failure.message,
     };
   }
   if (failure.kind === 'offline') {
     return {
       kind: 'provider',
-      title: "You're offline",
+      title: i18n._(msg({ id: 'discover.offline', message: "You're offline" })),
       message: failure.message,
       details: failure.details,
     };
   }
   return {
     kind: 'provider',
-    title: 'Could not load discover feed',
+    title: i18n._(msg({ id: 'discover.loadFailed', message: 'Could not load discover feed' })),
     message: failure.message,
     details: failure.details,
   };
@@ -193,6 +216,7 @@ function useExpandedSection(
   explicitContent: boolean,
   selectionScopeKey: string,
 ) {
+  const { i18n } = useLingui();
   const query = useInfiniteQuery({
     queryKey: expandedSectionQueryKey(expandedSection, explicitContent, selectionScopeKey),
     queryFn: ({ pageParam, signal }) =>
@@ -228,11 +252,11 @@ function useExpandedSection(
 
   const error =
     query.isError && results.length === 0
-      ? describeSectionFailure(query.error, providerName)
+      ? describeSectionFailure(query.error, providerName, i18n)
       : undefined;
 
   const nextPageError = query.isFetchNextPageError
-    ? describeSectionFailure(query.error, providerName)
+    ? describeSectionFailure(query.error, providerName, i18n)
     : undefined;
 
   // A failed next page retries only that page; a failed first page starts over.
@@ -298,6 +322,7 @@ function buildDiscoverData(
   providers: readonly DiscoverProviderDescriptor[] | undefined,
   activeProviderId: string | null,
   sectionQueries: readonly DiscoverSectionQuery[],
+  i18n: I18n,
 ): DiscoverPageData | undefined {
   if (providers === undefined) return undefined;
   return {
@@ -313,7 +338,7 @@ function buildDiscoverData(
         providerId: provider.providerId,
         providerName: provider.providerName,
         sections: provider.sections.map((section, index) =>
-          toDiscoverSection(provider.providerName, section, sectionQueries[index]),
+          toDiscoverSection(provider.providerName, section, sectionQueries[index], i18n),
         ),
       };
     }),
@@ -324,6 +349,7 @@ function toDiscoverSection(
   providerName: string,
   section: DiscoverProviderDescriptor['sections'][number],
   query: DiscoverSectionQuery | undefined,
+  i18n: I18n,
 ): DiscoverPageData['providers'][number]['sections'][number] {
   if (query === undefined || query.isPending) {
     return { ...section, results: [], status: 'loading' };
@@ -333,7 +359,7 @@ function toDiscoverSection(
       ...section,
       results: [],
       status: 'error',
-      error: describeSectionFailure(query.error, providerName),
+      error: describeSectionFailure(query.error, providerName, i18n),
     };
   }
   const results = query.data?.results ?? [];
@@ -348,24 +374,38 @@ function resolveDiscoverFailure(
   dbStatus: LocalDbStatus,
   dbError: string | null,
   providersError: unknown,
+  i18n: I18n,
 ): DiscoverPageFailure | undefined {
   if (dbStatus === 'error') {
     return {
       kind: 'database',
-      title: 'Could not open your library',
-      message: dbError ?? 'The local library could not be opened. Try again.',
+      title: i18n._(msg({ id: 'discover.libraryFailed', message: 'Could not open your library' })),
+      message:
+        dbError ??
+        i18n._(
+          msg({
+            id: 'discover.libraryFailedMessage',
+            message: 'The local library could not be opened. Try again.',
+          }),
+        ),
     };
   }
-  if (providersError !== undefined) return describePageFailure(providersError);
+  if (providersError !== undefined) return describePageFailure(providersError, i18n);
   return undefined;
 }
 
-function resolveSettingsFailure(isError: boolean): DiscoverPageFailure | undefined {
+function resolveSettingsFailure(isError: boolean, i18n: I18n): DiscoverPageFailure | undefined {
   if (!isError) return undefined;
   return {
     kind: 'settings',
-    title: 'Settings could not be read',
-    message: 'Discover is showing safe content only. Try again to load your content preferences.',
+    title: i18n._(msg({ id: 'discover.settingsFailed', message: 'Settings could not be read' })),
+    message: i18n._(
+      msg({
+        id: 'discover.settingsFailedMessage',
+        message:
+          'Discover is showing safe content only. Try again to load your content preferences.',
+      }),
+    ),
   };
 }
 
@@ -498,11 +538,13 @@ function useDiscoverActiveProvider(
 ) {
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
+  const { t, i18n } = useLingui();
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
   const activeSections = activeProvider?.sections ?? [];
-  const activeProviderName = activeProvider?.providerName ?? 'This provider';
+  const activeProviderName =
+    activeProvider?.providerName ?? t({ id: 'discover.thisProvider', message: 'This provider' });
 
   const selectionScopeKey = activeProvider?.selectionScopeKey ?? 'unresolved';
   const sectionQueries = useQueries({
@@ -519,7 +561,7 @@ function useDiscoverActiveProvider(
   });
 
   const data = providerEnabled
-    ? buildDiscoverData(providersData, activeProviderId, sectionQueries)
+    ? buildDiscoverData(providersData, activeProviderId, sectionQueries, i18n)
     : undefined;
 
   return {
@@ -608,7 +650,8 @@ function isDiscoverFetching(
   );
 }
 
-function DiscoverRoute() {
+function LocalizedDiscoverRoute() {
+  const { i18n } = useLingui();
   const navigate = useNavigate({ from: '/discover' });
   const router = useRouter();
   const search = Route.useSearch();
@@ -623,8 +666,8 @@ function DiscoverRoute() {
   });
   const feed = useDiscoverFeed(db, dbStatus, search.provider, search.section);
 
-  const failure = resolveDiscoverFailure(dbStatus, dbError, feed.providersError);
-  const settingsFailure = resolveSettingsFailure(feed.appSettingsQuery.isError);
+  const failure = resolveDiscoverFailure(dbStatus, dbError, feed.providersError, i18n);
+  const settingsFailure = resolveSettingsFailure(feed.appSettingsQuery.isError, i18n);
 
   const typedSessionFailure = deriveDiscoverSessionFailure(
     feed.providersQuery.error,

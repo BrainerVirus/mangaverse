@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- complete Spanish translations for Discover and the Extensions web routes (feed states, connection check, provider session prompt, install/import/key/error fallbacks), with Spotlight matched by its stable section id instead of an English title
 - complete Spanish translations for sign-in, onboarding and every settings screen, with an automated check that all languages stay in sync
 - users can manually enter a custom publisher's public key (publisher ID, key ID, base64url 32-byte Ed25519 public key), preview its grouped fingerprint computed by the same core derivation before anything is recorded, and explicitly trust it out of band; the dialog refuses private key material, unknown fields, substitutions with both fingerprints shown, and revoked keys, treats official-root keys as a no-op, and keeps trust device-only
 - custom signed registries now record a first-import publisher key fingerprint on this device and keep it pinned for continuity, show a grouped fingerprint for explicit out-of-band verification kept separate from import/install confirmation, refuse key substitution and revoked keys (including revoked rotation-chain keys), and follow signed key rotations without a second prompt; official root keys stay pre-trusted and unsigned manual recipes stay unverified without recording trust
