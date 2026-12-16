@@ -33,19 +33,125 @@ import {
   type ProviderSettingsDraft,
   type ProviderSettingsSupportView,
 } from '../settings-draft.js';
+import { withLabelDefaults } from './label-defaults.js';
 
 const DEFAULT_SELECT_VALUE = '__provider-default__';
 
-const CONTENT_RATING_OPTIONS: readonly { value: ContentRating; label: string }[] = [
-  { value: 'safe', label: 'Safe' },
-  { value: 'suggestive', label: 'Suggestive' },
-  { value: 'mature', label: 'Mature' },
-  { value: 'explicit', label: 'Explicit' },
+export type ContentRatingOption = 'safe' | 'suggestive' | 'mature' | 'explicit';
+
+const CONTENT_RATING_OPTIONS: readonly {
+  value: ContentRatingOption;
+  label: ContentRatingOption;
+}[] = [
+  { value: 'safe', label: 'safe' },
+  { value: 'suggestive', label: 'suggestive' },
+  { value: 'mature', label: 'mature' },
+  { value: 'explicit', label: 'explicit' },
 ];
 
 const DEFAULT_SORT_LABELS: Readonly<Record<string, string>> = {
   latest: 'Latest updates',
   popular: 'Popular',
+};
+
+function defaultSortLabel(sort: string): string {
+  return DEFAULT_SORT_LABELS[sort] ?? sort;
+}
+
+export interface ProviderSettingsFormLabels {
+  readonly providerDefault: string;
+  readonly contentLanguages: string;
+  readonly contentLanguagesDescription: string;
+  readonly useAppSetting: string;
+  readonly selectedLanguages: string;
+  readonly allLanguages: string;
+  readonly selectedLanguagesDescription: string;
+  readonly selectedLanguagesPlaceholder: string;
+  readonly contentRatings: string;
+  readonly ratingsDescription: string;
+  readonly ratings: Readonly<Record<ContentRatingOption, string>>;
+  readonly allowMatureContent: string;
+  readonly allowMatureContentDescription: string;
+  readonly includedTags: string;
+  readonly includedTagsDescription: string;
+  readonly includedTagsPlaceholder: string;
+  readonly excludedTags: string;
+  readonly excludedTagsDescription: string;
+  readonly excludedTagsPlaceholder: string;
+  readonly regionLocale: string;
+  readonly regionLocaleDescription: string;
+  readonly defaultSort: string;
+  readonly defaultSortDescription: string;
+  /** Display name for a provider sort code; unknown codes stay verbatim. */
+  readonly defaultSortLabel: (sort: string) => string;
+  readonly providerOptions: string;
+  readonly rateLimit: string;
+  readonly rateLimitDescription: string;
+  /** The provider manifest's default requests-per-minute limit. */
+  readonly rateLimitDescriptionWithDefault: (requestsPerMinute: number) => string;
+  readonly authentication: string;
+  readonly authenticationSession: string;
+  readonly authenticationPlaceholder: string;
+  readonly settingsNotSavedTitle: string;
+  readonly settingsSaved: string;
+  readonly resetToDefaults: string;
+  readonly saveSettings: string;
+  readonly sectionTitle: string;
+  readonly sectionDescription: string;
+}
+
+export const DEFAULT_PROVIDER_SETTINGS_FORM_LABELS: ProviderSettingsFormLabels = {
+  providerDefault: 'Provider default',
+  contentLanguages: 'Content languages',
+  contentLanguagesDescription:
+    'Inherit follows the app setting. A list requests only those translations; all accepts every translation the provider publishes.',
+  useAppSetting: 'Use app setting',
+  selectedLanguages: 'Selected languages',
+  allLanguages: 'All languages',
+  selectedLanguagesDescription:
+    "Comma-separated language codes for this provider's chapters and translations.",
+  selectedLanguagesPlaceholder: 'en, ja',
+  contentRatings: 'Content ratings',
+  ratingsDescription:
+    'Leave every rating off to use the provider default. Turning NSFW off in app settings still limits results to safe and suggestive.',
+  ratings: {
+    safe: 'Safe',
+    suggestive: 'Suggestive',
+    mature: 'Mature',
+    explicit: 'Explicit',
+  },
+  allowMatureContent: 'Allow mature content',
+  allowMatureContentDescription:
+    "Request the provider's mature ratings when the app also allows explicit content.",
+  includedTags: 'Included tags',
+  includedTagsDescription:
+    'Comma-separated tag identifiers the provider understands. Empty includes every tag.',
+  includedTagsPlaceholder: 'tag-id-a, tag-id-b',
+  excludedTags: 'Excluded tags',
+  excludedTagsDescription: "Comma-separated tag identifiers to hide from this provider's results.",
+  excludedTagsPlaceholder: 'tag-id-a, tag-id-b',
+  regionLocale: 'Region / locale',
+  regionLocaleDescription: "Preferred region for this provider's catalog.",
+  defaultSort: 'Default sort',
+  defaultSortDescription:
+    'How search results are ordered before any filters. Browse sections keep their own order.',
+  defaultSortLabel,
+  providerOptions: 'Provider options',
+  rateLimit: 'Rate limit override (requests per minute)',
+  rateLimitDescription: 'Requests allowed per minute. Empty uses the provider default.',
+  rateLimitDescriptionWithDefault: (requestsPerMinute) =>
+    `Requests allowed per minute. Empty uses the provider default of ${requestsPerMinute}.`,
+  authentication: 'Authentication',
+  authenticationSession: 'The provider reports an active session on this device.',
+  authenticationPlaceholder:
+    'Provider sign-in is not available in this build. This placeholder is saved for when it is.',
+  settingsNotSavedTitle: 'Settings not saved',
+  settingsSaved: 'Settings saved.',
+  resetToDefaults: 'Reset to defaults',
+  saveSettings: 'Save settings',
+  sectionTitle: 'Provider settings',
+  sectionDescription:
+    'Only settings this provider declares are shown; saved values apply to the next provider request.',
 };
 
 type DraftUpdate = (patch: Partial<ProviderSettingsDraft>) => void;
@@ -82,6 +188,7 @@ function SettingSelectRow({
   description,
   value,
   options,
+  providerDefault,
   onChange,
 }: {
   id: string;
@@ -89,6 +196,7 @@ function SettingSelectRow({
   description: string;
   value: string;
   options: readonly { value: string; label: string }[];
+  providerDefault: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -104,7 +212,7 @@ function SettingSelectRow({
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            <SelectItem value={DEFAULT_SELECT_VALUE}>Provider default</SelectItem>
+            <SelectItem value={DEFAULT_SELECT_VALUE}>{providerDefault}</SelectItem>
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
@@ -155,10 +263,12 @@ function isContentSelectionMode(value: string): value is ContentSelectionMode {
 function LanguagesField({
   mode,
   languages,
+  labels,
   onChange,
 }: {
   mode: ContentSelectionMode;
   languages: string;
+  labels: ProviderSettingsFormLabels;
   onChange: (
     patch: Partial<Pick<ProviderSettingsDraft, 'contentSelection' | 'contentLanguages'>>,
   ) => void;
@@ -166,25 +276,22 @@ function LanguagesField({
   return (
     <div className="grid gap-3">
       <div className="grid gap-2">
-        <Label htmlFor="provider-content-selection">Content languages</Label>
-        <p className="text-sm text-muted-foreground">
-          Inherit follows the app setting. A list requests only those translations; all accepts
-          every translation the provider publishes.
-        </p>
+        <Label htmlFor="provider-content-selection">{labels.contentLanguages}</Label>
+        <p className="text-sm text-muted-foreground">{labels.contentLanguagesDescription}</p>
         <Select
           value={mode}
           onValueChange={(value) => {
             if (isContentSelectionMode(value)) onChange({ contentSelection: value });
           }}
         >
-          <SelectTrigger id="provider-content-selection" aria-label="Content languages">
+          <SelectTrigger id="provider-content-selection" aria-label={labels.contentLanguages}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="inherit">Use app setting</SelectItem>
-              <SelectItem value="only">Selected languages</SelectItem>
-              <SelectItem value="all">All languages</SelectItem>
+              <SelectItem value="inherit">{labels.useAppSetting}</SelectItem>
+              <SelectItem value="only">{labels.selectedLanguages}</SelectItem>
+              <SelectItem value="all">{labels.allLanguages}</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -192,9 +299,9 @@ function LanguagesField({
       {mode === 'only' ? (
         <TextListField
           id="provider-preferred-languages"
-          label="Selected languages"
-          description="Comma-separated language codes for this provider's chapters and translations."
-          placeholder="en, ja"
+          label={labels.selectedLanguages}
+          description={labels.selectedLanguagesDescription}
+          placeholder={labels.selectedLanguagesPlaceholder}
           value={languages}
           onChange={(contentLanguages) => onChange({ contentLanguages })}
         />
@@ -205,26 +312,25 @@ function LanguagesField({
 
 function RatingsField({
   selected,
+  labels,
   onToggle,
 }: {
   selected: readonly ContentRating[];
+  labels: ProviderSettingsFormLabels;
   onToggle: (rating: ContentRating, checked: boolean) => void;
 }) {
   return (
     <fieldset className="grid gap-3">
-      <legend className="text-sm font-medium">Content ratings</legend>
-      <p className="text-sm text-muted-foreground">
-        Leave every rating off to use the provider default. Turning NSFW off in app settings still
-        limits results to safe and suggestive.
-      </p>
+      <legend className="text-sm font-medium">{labels.contentRatings}</legend>
+      <p className="text-sm text-muted-foreground">{labels.ratingsDescription}</p>
       {CONTENT_RATING_OPTIONS.map((option) => (
         <div key={option.value} className="flex items-center justify-between gap-4">
           <Label htmlFor={`provider-rating-${option.value}`} className="text-sm">
-            {option.label}
+            {labels.ratings[option.label]}
           </Label>
           <Switch
             id={`provider-rating-${option.value}`}
-            aria-label={option.label}
+            aria-label={labels.ratings[option.label]}
             checked={selected.includes(option.value)}
             onCheckedChange={(checked) => onToggle(option.value, checked)}
           />
@@ -234,14 +340,18 @@ function RatingsField({
   );
 }
 
-function AuthPlaceholder({ state }: { state: ProviderSettingsValues['authStatePlaceholder'] }) {
+function AuthPlaceholder({
+  state,
+  labels,
+}: {
+  state: ProviderSettingsValues['authStatePlaceholder'];
+  labels: ProviderSettingsFormLabels;
+}) {
   return (
     <div className="grid gap-1">
-      <p className="text-sm font-medium">Authentication</p>
+      <p className="text-sm font-medium">{labels.authentication}</p>
       <p className="text-sm text-muted-foreground">
-        {state === 'session'
-          ? 'The provider reports an active session on this device.'
-          : 'Provider sign-in is not available in this build. This placeholder is saved for when it is.'}
+        {state === 'session' ? labels.authenticationSession : labels.authenticationPlaceholder}
       </p>
     </div>
   );
@@ -251,41 +361,45 @@ function SettingsFeedback({
   localError,
   errorMessage,
   isSaved,
+  labels,
 }: {
   localError: string | null;
   errorMessage: string | null;
   isSaved: boolean;
+  labels: ProviderSettingsFormLabels;
 }) {
   if (localError !== null || errorMessage !== null) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Settings not saved</AlertTitle>
+        <AlertTitle>{labels.settingsNotSavedTitle}</AlertTitle>
         <AlertDescription>{localError ?? errorMessage}</AlertDescription>
       </Alert>
     );
   }
   if (isSaved) {
-    return <output className="block text-sm text-muted-foreground">Settings saved.</output>;
+    return <output className="block text-sm text-muted-foreground">{labels.settingsSaved}</output>;
   }
   return null;
 }
 
 function SettingsActions({
   isSaving,
+  labels,
   onReset,
   onSubmit,
 }: {
   isSaving: boolean;
+  labels: ProviderSettingsFormLabels;
   onReset: () => void;
   onSubmit: () => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" disabled={isSaving} onClick={onReset}>
-        Reset to defaults
+        {labels.resetToDefaults}
       </Button>
       <Button type="button" disabled={isSaving} onClick={onSubmit}>
-        Save settings
+        {labels.saveSettings}
       </Button>
     </div>
   );
@@ -294,12 +408,14 @@ function SettingsActions({
 function OptionalFields({
   support,
   draft,
+  labels,
   update,
   onToggleRating,
   contentNoMatchNotice,
 }: {
   support: ProviderSettingsSupportView;
   draft: ProviderSettingsDraft;
+  labels: ProviderSettingsFormLabels;
   update: DraftUpdate;
   onToggleRating: (rating: ContentRating, checked: boolean) => void;
   contentNoMatchNotice?: ReactNode;
@@ -311,6 +427,7 @@ function OptionalFields({
           <LanguagesField
             mode={draft.contentSelection}
             languages={draft.contentLanguages}
+            labels={labels}
             onChange={update}
           />
           {contentNoMatchNotice}
@@ -319,30 +436,34 @@ function OptionalFields({
       {support.nsfw ? (
         <SettingToggleRow
           id="provider-nsfw-allowed"
-          label="Allow mature content"
-          description="Request the provider's mature ratings when the app also allows explicit content."
+          label={labels.allowMatureContent}
+          description={labels.allowMatureContentDescription}
           checked={draft.nsfwAllowed}
           onCheckedChange={(checked) => update({ nsfwAllowed: checked })}
         />
       ) : null}
       {support.ratings ? (
-        <RatingsField selected={draft.contentRatingFilters} onToggle={onToggleRating} />
+        <RatingsField
+          selected={draft.contentRatingFilters}
+          labels={labels}
+          onToggle={onToggleRating}
+        />
       ) : null}
       {support.tags ? (
         <>
           <TextListField
             id="provider-included-tags"
-            label="Included tags"
-            description="Comma-separated tag identifiers the provider understands. Empty includes every tag."
-            placeholder="tag-id-a, tag-id-b"
+            label={labels.includedTags}
+            description={labels.includedTagsDescription}
+            placeholder={labels.includedTagsPlaceholder}
             value={draft.includedTags}
             onChange={(value) => update({ includedTags: value })}
           />
           <TextListField
             id="provider-excluded-tags"
-            label="Excluded tags"
-            description="Comma-separated tag identifiers to hide from this provider's results."
-            placeholder="tag-id-a, tag-id-b"
+            label={labels.excludedTags}
+            description={labels.excludedTagsDescription}
+            placeholder={labels.excludedTagsPlaceholder}
             value={draft.excludedTags}
             onChange={(value) => update({ excludedTags: value })}
           />
@@ -351,23 +472,25 @@ function OptionalFields({
       {support.regionLocales.length > 0 ? (
         <SettingSelectRow
           id="provider-region-locale"
-          label="Region / locale"
-          description="Preferred region for this provider's catalog."
+          label={labels.regionLocale}
+          description={labels.regionLocaleDescription}
           value={draft.regionLocale}
           options={support.regionLocales.map((locale) => ({ value: locale, label: locale }))}
+          providerDefault={labels.providerDefault}
           onChange={(value) => update({ regionLocale: value })}
         />
       ) : null}
       {support.defaultSorts.length > 0 ? (
         <SettingSelectRow
           id="provider-default-sort"
-          label="Default sort"
-          description="How search results are ordered before any filters. Browse sections keep their own order."
+          label={labels.defaultSort}
+          description={labels.defaultSortDescription}
           value={draft.defaultSort}
           options={support.defaultSorts.map((sort) => ({
             value: sort,
-            label: DEFAULT_SORT_LABELS[sort] ?? sort,
+            label: labels.defaultSortLabel(sort),
           }))}
+          providerDefault={labels.providerDefault}
           onChange={(value) => update({ defaultSort: value })}
         />
       ) : null}
@@ -379,11 +502,13 @@ function AdvancedFields({
   manifest,
   support,
   draft,
+  labels,
   update,
 }: {
   manifest: ProviderManifest;
   support: ProviderSettingsSupportView;
   draft: ProviderSettingsDraft;
+  labels: ProviderSettingsFormLabels;
   update: DraftUpdate;
 }) {
   const rateLimitDefault = manifest.capabilityDetails?.find(
@@ -393,7 +518,7 @@ function AdvancedFields({
     <>
       {support.providerOptionKeys.length > 0 ? (
         <fieldset className="grid gap-4">
-          <legend className="text-sm font-medium">Provider options</legend>
+          <legend className="text-sm font-medium">{labels.providerOptions}</legend>
           {support.providerOptionKeys.map((key) => (
             <div key={key} className="grid gap-2">
               <Label htmlFor={`provider-option-${key}`}>{key}</Label>
@@ -412,11 +537,11 @@ function AdvancedFields({
       ) : null}
       {support.rateLimit ? (
         <div className="grid gap-2">
-          <Label htmlFor="provider-rate-limit">Rate limit override (requests per minute)</Label>
+          <Label htmlFor="provider-rate-limit">{labels.rateLimit}</Label>
           <p className="text-sm text-muted-foreground">
             {rateLimitDefault === undefined
-              ? 'Requests allowed per minute. Empty uses the provider default.'
-              : `Requests allowed per minute. Empty uses the provider default of ${rateLimitDefault}.`}
+              ? labels.rateLimitDescription
+              : labels.rateLimitDescriptionWithDefault(rateLimitDefault)}
           </p>
           <Input
             id="provider-rate-limit"
@@ -432,6 +557,7 @@ function AdvancedFields({
       {support.auth ? (
         <AuthPlaceholder
           state={draft.authStatePlaceholder === '' ? undefined : draft.authStatePlaceholder}
+          labels={labels}
         />
       ) : null}
     </>
@@ -454,6 +580,8 @@ export interface ProviderSettingsFormProps {
     readonly source: 'app' | 'provider';
     readonly onUseAvailable: () => void;
   }) => ReactNode;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ProviderSettingsFormLabels> | undefined;
 }
 
 export function ProviderSettingsForm({
@@ -465,7 +593,9 @@ export function ProviderSettingsForm({
   onSave,
   appContentSelection = ALL_CONTENT_LANGUAGES,
   renderContentNoMatch,
+  labels,
 }: ProviderSettingsFormProps) {
+  const copy = withLabelDefaults(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS, labels);
   const support = providerSettingsSupport(manifest);
   const [draft, setDraft] = useState<ProviderSettingsDraft>(() => draftFromSettings(settings));
   const [localError, setLocalError] = useState<string | null>(null);
@@ -516,22 +646,32 @@ export function ProviderSettingsForm({
   };
 
   return (
-    <SettingsSection
-      title="Provider settings"
-      description="Only settings this provider declares are shown; saved values apply to the next provider request."
-    >
+    <SettingsSection title={copy.sectionTitle} description={copy.sectionDescription}>
       <div className="flex flex-col gap-6" data-testid="provider-settings-form">
         <OptionalFields
           support={support}
           draft={draft}
+          labels={copy}
           update={update}
           onToggleRating={toggleRating}
           {...(contentNoMatchNotice === null ? {} : { contentNoMatchNotice })}
         />
-        <AdvancedFields manifest={manifest} support={support} draft={draft} update={update} />
-        <SettingsFeedback localError={localError} errorMessage={errorMessage} isSaved={isSaved} />
+        <AdvancedFields
+          manifest={manifest}
+          support={support}
+          draft={draft}
+          labels={copy}
+          update={update}
+        />
+        <SettingsFeedback
+          localError={localError}
+          errorMessage={errorMessage}
+          isSaved={isSaved}
+          labels={copy}
+        />
         <SettingsActions
           isSaving={isSaving}
+          labels={copy}
           onReset={() => {
             setDraft((current) => ({
               ...emptyProviderSettingsDraft(),
