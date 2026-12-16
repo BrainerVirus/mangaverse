@@ -1,6 +1,31 @@
-export { ExtensionsPage, type ExtensionsPageProps } from './components/ExtensionsPage.js';
+export {
+  ExtensionsPage,
+  DEFAULT_EXTENSIONS_PAGE_LABELS,
+  type ExtensionsPageLabels,
+  type ExtensionsPageProps,
+} from './components/ExtensionsPage.js';
+export {
+  ContentFlagsGrid,
+  DEFAULT_CONTENT_FLAGS_GRID_LABELS,
+  type ContentFlagsGridLabels,
+} from './components/ContentFlagsGrid.js';
+export {
+  KeyTrustPrompt,
+  DEFAULT_KEY_TRUST_PROMPT_LABELS,
+  type KeyTrustPromptLabels,
+} from './components/KeyTrustPrompt.js';
+export {
+  ProviderTrustBadge,
+  ProviderTrustNotice,
+  DEFAULT_PROVIDER_TRUST_BADGE_LABELS,
+  DEFAULT_PROVIDER_TRUST_NOTICE_LABELS,
+  type ProviderTrustBadgeLabels,
+  type ProviderTrustNoticeLabels,
+} from './components/ProviderTrustNotice.js';
 export {
   ProviderDetailPage,
+  DEFAULT_PROVIDER_DETAIL_PAGE_LABELS,
+  type ProviderDetailPageLabels,
   type ProviderDetailPageProps,
   type ProviderActivityState,
   type ProviderHealthState,
@@ -9,22 +34,36 @@ export {
 } from './components/ProviderDetailPage.js';
 export {
   ProviderSettingsForm,
+  DEFAULT_PROVIDER_SETTINGS_FORM_LABELS,
+  type ContentRatingOption,
+  type ProviderSettingsFormLabels,
   type ProviderSettingsFormProps,
 } from './components/ProviderSettingsForm.js';
 export {
   RegistryImportDialog,
+  DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS,
+  type RegistryImportDialogLabels,
   type RegistryImportDialogProps,
 } from './components/RegistryImportDialog.js';
 export {
   InstallProviderDialog,
+  DEFAULT_INSTALL_PREVIEW_LABELS,
+  DEFAULT_INSTALL_PROVIDER_DIALOG_LABELS,
+  type InstallPreviewLabels,
+  type InstallProviderDialogLabels,
   type InstallProviderDialogProps,
 } from './components/InstallProviderDialog.js';
 export {
   RecipeInstallDialog,
+  DEFAULT_RECIPE_INSTALL_DIALOG_LABELS,
+  type RecipeContentFlag,
+  type RecipeInstallDialogLabels,
   type RecipeInstallDialogProps,
 } from './components/RecipeInstallDialog.js';
 export {
   ManualPublisherKeyDialog,
+  DEFAULT_MANUAL_PUBLISHER_KEY_DIALOG_LABELS,
+  type ManualPublisherKeyDialogLabels,
   type ManualPublisherKeyDialogProps,
 } from './components/ManualPublisherKeyDialog.js';
 export { fetchExtensionsPage, demoInstallMetadata } from './fetch-extensions-page.js';
