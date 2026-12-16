@@ -1,12 +1,21 @@
 import { useLingui } from '@lingui/react/macro';
-import { resolveLocale } from './locale.js';
+import { resolveLocale, SUPPORTED_LOCALES, type SupportedLocale } from './locale.js';
 
 export function useLocaleOptions(value: string | undefined) {
   const { t } = useLingui();
+  // Labels follow the active UI language, matching the existing locale.en/locale.es
+  // catalog pattern: every catalog localizes all language names into its own language.
+  const labels: Record<SupportedLocale, string> = {
+    en: t({ id: 'locale.en', message: 'English' }),
+    es: t({ id: 'locale.es', message: 'Spanish' }),
+    'pt-BR': t({ id: 'locale.pt-BR', message: 'Portuguese (Brazil)' }),
+    fr: t({ id: 'locale.fr', message: 'French' }),
+    de: t({ id: 'locale.de', message: 'German' }),
+    it: t({ id: 'locale.it', message: 'Italian' }),
+  };
   const options = [
     { value: 'system', label: t({ id: 'locale.system', message: 'System default' }) },
-    { value: 'en', label: t({ id: 'locale.en', message: 'English' }) },
-    { value: 'es', label: t({ id: 'locale.es', message: 'Spanish' }) },
+    ...SUPPORTED_LOCALES.map((locale) => ({ value: locale, label: labels[locale] })),
   ];
   if (value && !options.some((option) => option.value === value)) {
     const language = options.find((option) => option.value === resolveLocale(value, []))?.label;

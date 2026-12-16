@@ -3,7 +3,7 @@ import { formatter } from '@lingui/format-po';
 
 export default defineConfig({
   sourceLocale: 'en',
-  locales: ['en', 'es', 'en-XA'],
+  locales: ['en', 'es', 'pt-BR', 'fr', 'de', 'it', 'en-XA'],
   pseudoLocale: { locale: 'en-XA', prepend: '⟦', append: '⟧', extend: 0.4, extendCharacter: '~' },
   fallbackLocales: { default: 'en' },
   orderBy: 'messageId',

@@ -13,8 +13,14 @@ import { SignInForm } from '@/features/sync/components/SignInForm';
 import { SyncStatusPanel } from '@/features/sync/components/SyncStatusPanel';
 import { EMPTY_SYNC_OVERVIEW } from '@/features/sync/status';
 import { formatters } from '../formatters.js';
-import { cookieLocale, direction, LOCALE_COOKIE, resolveLocale } from '../locale.js';
-import { activateLocale, followLocale } from '../runtime.js';
+import {
+  cookieLocale,
+  direction,
+  LOCALE_COOKIE,
+  resolveLocale,
+  SUPPORTED_LOCALES,
+} from '../locale.js';
+import { activateLocale, followLocale, i18n } from '../runtime.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { MangaCard } from '@/components/manga/manga-card.js';
 import { DiscoverPage } from '@/features/search/components/DiscoverPage';
@@ -51,13 +57,94 @@ afterEach(async () => {
 });
 
 it('negotiates regional preferences and preserves the explicit fallback boundary', () => {
-  expect(resolveLocale('system', ['ja', 'es-MX', 'en'])).toBe('es');
+  // Exact tags win, and every supported locale maps to its canonical tag.
+  expect(resolveLocale('pt-BR', ['es'])).toBe('pt-BR');
+  expect(resolveLocale('pt-br', ['es'])).toBe('pt-BR');
+  for (const locale of SUPPORTED_LOCALES) expect(resolveLocale(locale, [])).toBe(locale);
+
+  // Region and script subtags resolve to an unambiguous single supported variant.
+  expect(resolveLocale('system', ['ru', 'es-MX', 'en'])).toBe('es');
   expect(resolveLocale('system', [])).toBe('en');
   expect(resolveLocale('es-419', ['en'])).toBe('es');
+  expect(resolveLocale('system', ['fr-CA', 'en'])).toBe('fr');
+  expect(resolveLocale('system', ['de-AT'])).toBe('de');
+  expect(resolveLocale('system', ['it-IT'])).toBe('it');
+  expect(resolveLocale('system', ['en-GB'])).toBe('en');
+
+  // Portuguese: bare `pt` picks the only Portuguese catalog (pt-BR), but an explicit
+  // European/other-region preference is not silently served Brazilian Portuguese; it
+  // falls through to the next browser preference and an explicit unsupported selection
+  // falls back to English.
+  expect(resolveLocale('system', ['pt'])).toBe('pt-BR');
+  expect(resolveLocale('system', ['pt-PT', 'fr-CA'])).toBe('fr');
+  expect(resolveLocale('system', ['pt-AO', 'es'])).toBe('es');
+  expect(resolveLocale('pt-PT', [])).toBe('en');
+  expect(resolveLocale('pt-PT', ['fr'])).toBe('en');
+
+  // zh-Hant/zh-TW/zh-HK never resolve to zh-Hans. zh-Hans is added in the next locale
+  // batch; until it is in SUPPORTED_LOCALES both script families fall back to English,
+  // and once present only zh-Hans/zh-CN/zh-SG map to it while Hant tags still do not.
+  expect(resolveLocale('system', ['zh-Hant'])).toBe('en');
+  expect(resolveLocale('system', ['zh-TW', 'de'])).toBe('de');
+  expect(resolveLocale('system', ['zh-HK'])).toBe('en');
   expect(resolveLocale('zh-Hans', ['es'])).toBe('en');
+
   expect(cookieLocale('es')).toBe('es');
+  expect(cookieLocale('pt-BR')).toBe('pt-BR');
+  expect(cookieLocale('pt-br')).toBe('pt-BR');
+  expect(cookieLocale('fr')).toBe('fr');
+  expect(cookieLocale('de')).toBe('de');
+  expect(cookieLocale('it')).toBe('it');
   expect(cookieLocale('ar')).toBe('en');
+  expect(cookieLocale('en-XA')).toBe('en');
+  expect(cookieLocale(undefined)).toBe('en');
   expect(direction('ar-EG')).toBe('rtl');
+  expect(direction('pt-BR')).toBe('ltr');
+});
+
+it('loads each added locale catalog and writes the resolved tag to document.lang and cookie', async () => {
+  const expected = [
+    ['pt-BR', 'Padrão do sistema'],
+    ['fr', 'Langue par défaut du système'],
+    ['de', 'Systemstandard'],
+    ['it', 'Predefinito del sistema'],
+  ] as const;
+  // Built at runtime so the catalog extractor does not add a test source reference.
+  const systemLabelId = ['locale', 'system'].join('.');
+  for (const [locale, systemLabel] of expected) {
+    await activateLocale(locale);
+    expect(document.documentElement.lang).toBe(locale);
+    expect(document.cookie).toContain(`${LOCALE_COOKIE}=${locale}`);
+    expect(i18n._(systemLabelId)).toBe(systemLabel);
+  }
+});
+
+it('lists every supported locale in the picker with labels localized to the active catalog', async () => {
+  await activateLocale('fr');
+  const noop = vi.fn<() => void>();
+  const user = userEvent.setup();
+  render(
+    <AppSettingsPage
+      settings={{ ...getDefaultAppSettings(), locale: 'fr' }}
+      isLoading={false}
+      isError={false}
+      onChange={noop}
+    />,
+  );
+  const trigger = document.getElementById('locale');
+  expect(trigger).not.toBeNull();
+  expect(trigger).toHaveTextContent('Français');
+  await user.click(trigger!);
+  const optionNames = (await screen.findAllByRole('option')).map((option) => option.textContent);
+  expect(optionNames).toEqual([
+    'Langue par défaut du système',
+    'Anglais',
+    'Espagnol',
+    'Portugais (Brésil)',
+    'Français',
+    'Allemand',
+    'Italien',
+  ]);
 });
 
 it('follows browser changes only while system is selected', async () => {
