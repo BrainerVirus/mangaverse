@@ -2,6 +2,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { getDefaultReaderSettings, type ReaderSettings } from '@app/shared';
 import { KeyboardShortcutsEditor } from '../ReaderSettingsPage.js';
 
@@ -61,16 +62,21 @@ describe('KeyboardShortcutsEditor', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('Given the Tab key, Then it stays reserved for focus movement', () => {
+  it('Given capture and Tab, Then focus moves on without preventing it or recording an error', async () => {
+    const user = userEvent.setup();
     const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
     render(<KeyboardShortcutsEditor settings={settings()} onChange={onChange} />);
 
     const next = screen.getByRole('button', { name: 'Change shortcut for Next page' });
-    fireEvent.click(next);
-    fireEvent.keyDown(next, { key: 'Tab' });
+    await user.click(next);
+    expect(next).toHaveTextContent('Press keys…');
+    await user.tab();
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Tab is reserved');
+    expect(next).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Change shortcut for Previous page' })).toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
+    expect(next).toHaveTextContent('→');
   });
 
   it('Given saved bindings, When reset, Then the empty list falls back to direction-aware defaults', () => {
@@ -134,6 +140,69 @@ describe('KeyboardShortcutsEditor modifiers and capture branches', () => {
     const bindings = onChange.mock.calls[0]?.[0].keyboardShortcuts ?? [];
     expect(bindings).toHaveLength(2);
     expect(bindings.find((binding) => binding.action === 'nextPage')?.key).toBe('j');
+  });
+
+  it('ignores modifier-only presses, dead keys, repeats and composition while still capturing', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    render(<KeyboardShortcutsEditor settings={settings()} onChange={onChange} />);
+    const next = screen.getByRole('button', { name: 'Change shortcut for Next page' });
+    fireEvent.click(next);
+
+    const keyEvent = (
+      key: string,
+      properties: { isComposing?: boolean; repeat?: boolean; keyCode?: number } = {},
+    ) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      for (const [property, value] of Object.entries(properties)) {
+        Object.defineProperty(event, property, { value });
+      }
+      fireEvent(next, event);
+    };
+
+    for (const key of [
+      'Shift',
+      'Control',
+      'Alt',
+      'Meta',
+      'AltGraph',
+      'CapsLock',
+      'OS',
+      'Fn',
+      'NumLock',
+      'ScrollLock',
+      'Dead',
+      'Process',
+      'Unidentified',
+    ]) {
+      keyEvent(key);
+    }
+    keyEvent('k', { isComposing: true });
+    keyEvent('k', { keyCode: 229 });
+    keyEvent('k', { repeat: true });
+
+    expect(next).toHaveTextContent('Press keys…');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('records Shift+K after a standalone Shift press', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    render(<KeyboardShortcutsEditor settings={settings()} onChange={onChange} />);
+    const next = screen.getByRole('button', { name: 'Change shortcut for Next page' });
+    fireEvent.click(next);
+
+    fireEvent.keyDown(next, { key: 'Shift', shiftKey: true });
+    expect(next).toHaveTextContent('Press keys…');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(next, { key: 'K', shiftKey: true });
+    const bindings = onChange.mock.calls[0]?.[0].keyboardShortcuts ?? [];
+    expect(bindings.find((binding) => binding.action === 'nextPage')).toMatchObject({
+      key: 'k',
+      modifiers: ['Shift'],
+    });
+    expect(next).not.toHaveTextContent('Press keys…');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('adds a binding for an action not present in saved bindings', () => {

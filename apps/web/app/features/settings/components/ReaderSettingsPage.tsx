@@ -34,6 +34,8 @@ import {
   defaultKeyboardShortcuts,
   findKeyboardShortcutConflict,
   formatKeyboardShortcut,
+  isImeComposingEvent,
+  isModifierOnlyShortcutKey,
   isReservedShortcutKey,
   normalizeKeyboardShortcut,
   type KeyboardShortcut,
@@ -191,6 +193,21 @@ function LocalizedKeyboardShortcutsEditor({
       setError(null);
       return;
     }
+    // Tab belongs to focus movement, as the help text promises: never trap it.
+    if (event.key === 'Tab') {
+      setCapturing(null);
+      setError(null);
+      return;
+    }
+    // Keep waiting for the main key: modifier presses, dead keys, repeats and
+    // IME composition are not a candidate binding and must not show an error.
+    if (
+      event.repeat ||
+      isImeComposingEvent(event.nativeEvent) ||
+      isModifierOnlyShortcutKey(event.key) ||
+      event.key === 'Dead'
+    )
+      return;
     event.preventDefault();
     event.stopPropagation();
     if (isReservedShortcutKey(event.key)) {
