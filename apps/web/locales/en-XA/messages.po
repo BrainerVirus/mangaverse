@@ -4976,3 +4976,1991 @@ msgstr ""
 #: app/features/storage/components/StoragePage.tsx:431
 msgid "storage.yes"
 msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.alreadyRestoredCount
+#: app/features/migration/components/MigrationPage.tsx:922
+msgid "migration.undone.alreadyRestored"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.skippedCount
+#: app/features/migration/components/MigrationPage.tsx:930
+msgid "migration.undone.skipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1151
+msgid "migration.handoff.showing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: requestedMangaIds.length
+#: app/features/migration/components/MigrationPage.tsx:1208
+msgid "migration.handoff.unavailableBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.infoCount
+#: app/features/backup/components/BackupPage.tsx:226
+msgid "backup.noteCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: requestedMangaIds.length
+#: app/features/migration/components/MigrationPage.tsx:1166
+msgid "migration.handoff.selectionOnSource"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: requestedMangaIds.length
+#: app/features/migration/components/MigrationPage.tsx:1175
+msgid "migration.handoff.selection"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: skippedRequestedIds.length
+#: app/features/migration/components/MigrationPage.tsx:1241
+msgid "migration.handoff.skippedBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.warningCount
+#: app/features/backup/components/BackupPage.tsx:213
+msgid "backup.warningCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.selectedCount
+#. placeholder {1}: summary.totalCount
+#. placeholder {2}: summary.matchedCount
+#. placeholder {3}: summary.blockedCount
+#: app/features/migration/components/MigrationPage.tsx:656
+msgid "migration.candidates.summary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: applyReport.appliedCount
+#. placeholder {1}: applyReport.skippedCount
+#: app/features/migration/components/MigrationPage.tsx:994
+msgid "migration.report.summary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.appliedCount
+#. placeholder {1}: summary.skippedCount
+#: app/features/migration/components/MigrationPage.tsx:235
+msgid "migration.preview.summary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.restoredCount
+#: app/features/migration/components/MigrationPage.tsx:915
+msgid "migration.undone.restored"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: readyItems.length
+#. placeholder {1}: blockedItems.length
+#: app/features/migration/components/MigrationPage.tsx:769
+msgid "migration.summary.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:153
+msgid "backup.restoreTitles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:170
+msgid "migration.matchPercent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:60
+msgid "diagnostics.events.durationMs"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:22
+msgid "backup.issue.remoteCollision"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:129
+msgid "backup.issue.libraryRemoved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:33
+msgid "notices.update.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:142
+msgid "backup.issue.recipeNotRestored"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:386
+msgid "diagnostics.about.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:301
+msgid "diagnostics.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:412
+msgid "migration.badge.active"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:78
+msgid "notices.install.iosTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:90
+#: app/components/InstallGuidance.tsx:111
+msgid "notices.install.addToHome"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:24
+msgid "diagnostics.events.filter.all"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:125
+msgid "backup.issue.identityTitleConflict"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:394
+msgid "diagnostics.about.app"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:387
+msgid "diagnostics.about.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1020
+msgid "migration.status.applied"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1068
+msgid "migration.history.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:874
+msgid "migration.applying"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:101
+msgid "diagnostics.platform.arch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:779
+msgid "migration.summary.backupTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:270
+msgid "backup.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:367
+#: app/features/backup/components/BackupPage.tsx:408
+msgid "backup.aria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:14
+msgid "backup.issue.duplicateRemoteMapping"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:55
+msgid "backup.issue.libraryDuplicatesMerged"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:73
+msgid "backup.issue.duplicateReadState"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:27
+msgid "backup.issue.duplicateCategory"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:31
+msgid "backup.issue.duplicateChapter"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:113
+msgid "backup.issue.duplicateMigrationHistory"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:18
+msgid "backup.issue.duplicateMappingId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:93
+msgid "backup.issue.duplicateReadingHistory"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:35
+msgid "backup.issue.duplicateChapterRelease"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:235
+msgid "backup.contentsAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/parse-backup-file.ts:17
+msgid "backup.error.invalidJson"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:121
+msgid "backup.issue.missingInstalledProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:147
+msgid "backup.issue.providerNotInstalled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:211
+msgid "backup.issue.settingRefused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:225
+#: app/features/migration/components/MigrationPage.tsx:417
+msgid "migration.badge.blocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:816
+msgid "migration.summary.blockedAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: blockedItems.length
+#: app/features/migration/components/MigrationPage.tsx:819
+msgid "migration.summary.blocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:220
+msgid "diagnostics.database.brokenExtensions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:139
+msgid "diagnostics.storage.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:616
+msgid "migration.candidates.downloadsBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:45
+msgid "error.cause.dns"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:870
+msgid "migration.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:595
+msgid "backup.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:208
+msgid "backup.cannotRestore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:325
+msgid "backup.cannotRestoreThis"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:415
+msgid "diagnostics.capabilities.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:224
+msgid "diagnostics.database.categories"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:172
+#: app/features/backup/components/BackupPage.tsx:494
+msgid "backup.count.categories"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:113
+msgid "migration.preserved.categories"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:260
+msgid "backup.included.categories"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:177
+msgid "backup.count.categoryLinks"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:86
+msgid "state.empty.chapterNotFound.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:187
+#: app/features/backup/components/BackupPage.tsx:261
+#: app/features/backup/components/BackupPage.tsx:497
+msgid "backup.count.chapterProgress"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:47
+msgid "backup.issue.readStateRequiresChapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:81
+msgid "backup.issue.readStateChapterMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:77
+msgid "backup.issue.readStateChapterMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:85
+msgid "backup.issue.readStateMissingIdentity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:89
+msgid "backup.issue.readStateMappingMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:39
+msgid "backup.issue.chapterMissingIdentity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:43
+msgid "backup.issue.chapterMappingMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:182
+msgid "backup.count.chapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:34
+msgid "notices.install.stepAdd"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:519
+msgid "backup.import.choose"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:302
+msgid "migration.providers.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:524
+msgid "backup.import.chosen"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:120
+msgid "diagnostics.events.clear"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:701
+msgid "migration.clearPreview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:547
+msgid "backup.clearPreview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1297
+msgid "migration.handoff.clear"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:119
+msgid "diagnostics.platform.configured"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:875
+msgid "migration.confirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:359
+msgid "backup.confirmRestore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:724
+msgid "migration.review.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:35
+msgid "state.error.copied"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:373
+msgid "diagnostics.copied"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:307
+msgid "diagnostics.copyReport"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:378
+msgid "diagnostics.copyFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx:144
+msgid "backup.error.export"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:95
+msgid "rendererImport.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:369
+msgid "backup.loadFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:313
+msgid "diagnostics.loadFailedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:98
+msgid "notices.localDb.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/use-migration-controller.ts:303
+msgid "migration.error.preview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx:79
+msgid "backup.error.read"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/use-migration-controller.ts:389
+msgid "migration.error.rollback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:36
+msgid "state.error.copyFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:292
+msgid "backup.exportFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:174
+msgid "diagnostics.database.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:110
+msgid "state.empty.noBackups.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:468
+msgid "backup.export.create"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:467
+msgid "backup.export.creating"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:183
+msgid "diagnostics.database.unavailableTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:407
+msgid "migration.badge.default"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:152
+msgid "backup.issue.defaultMappingChange"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:639
+msgid "migration.candidates.deselectAll"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:256
+msgid "diagnostics.service.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:300
+msgid "diagnostics.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1050
+msgid "migration.dismiss"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:134
+msgid "backup.dismiss"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:457
+msgid "backup.export.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:610
+msgid "migration.candidates.downloadsTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:123
+msgid "migration.notMigrated.files"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:33
+msgid "migration.issue.sourceChapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:520
+msgid "backup.import.hint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:216
+msgid "diagnostics.database.enabledExtensions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:87
+msgid "diagnostics.platform.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:46
+msgid "migration.severity.error"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:225
+msgid "backup.severity.error"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:25
+msgid "diagnostics.events.filter.errors"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:100
+#: app/features/diagnostics/components/EventLogSection.tsx:104
+msgid "diagnostics.events.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:56
+msgid "migration.band.exact"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:456
+msgid "backup.export.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:117
+msgid "diagnostics.events.export"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:109
+msgid "rendererImport.export"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:271
+msgid "backup.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:76
+msgid "rendererImport.exported"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:108
+msgid "rendererImport.exporting"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:236
+msgid "diagnostics.database.extensionErrors"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:232
+msgid "diagnostics.database.extensionLogs"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:114
+msgid "migration.preserved.library"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:416
+msgid "diagnostics.capabilities.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:125
+msgid "diagnostics.events.filterAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:146
+msgid "notices.install.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:406
+msgid "diagnostics.about.generated"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:33
+msgid "state.error.back"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:651
+msgid "migration.candidates.hideBlocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:57
+msgid "migration.band.high"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:267
+msgid "diagnostics.service.host"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:509
+msgid "backup.import.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:441
+msgid "migration.candidate.include"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:428
+msgid "migration.candidate.includeAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:482
+msgid "backup.included.value"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:48
+msgid "migration.severity.info"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:227
+msgid "backup.severity.info"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:153
+msgid "notices.install.install"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:58
+msgid "state.empty.noProvider.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:143
+msgid "notices.install.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:209
+msgid "diagnostics.database.installedExtensions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1276
+msgid "migration.handoff.invalidTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:487
+#: app/features/backup/components/BackupPage.tsx:488
+msgid "backup.lastExport"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:47
+msgid "notices.update.later"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:201
+msgid "diagnostics.database.libraryEntries"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:167
+#: app/features/backup/components/BackupPage.tsx:259
+#: app/features/backup/components/BackupPage.tsx:491
+msgid "backup.count.libraryEntries"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:195
+msgid "backup.issue.categoryMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:201
+msgid "backup.issue.categoryLinkSkipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:60
+msgid "backup.issue.libraryMissingIdentity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:64
+msgid "backup.issue.libraryChapterMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:68
+msgid "backup.issue.libraryResumeChapterDropped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1161
+msgid "migration.handoff.selectionTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:601
+msgid "migration.candidates.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:173
+msgid "diagnostics.database.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1484
+msgid "migration.unavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:370
+msgid "backup.loadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:314
+msgid "diagnostics.loadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:255
+msgid "diagnostics.service.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:186
+msgid "diagnostics.database.unavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:59
+msgid "migration.band.low"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:205
+msgid "diagnostics.database.mangaIdentities"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:17
+msgid "migration.issue.mangaMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:78
+msgid "state.empty.mangaNotFound.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:58
+msgid "migration.band.medium"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:134
+#: app/features/migration/components/MigrationPage.tsx:1439
+msgid "migration.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:991
+msgid "migration.report.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:664
+msgid "migration.candidates.aria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:782
+msgid "migration.summary.backupBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1005
+msgid "migration.report.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/use-migration-controller.ts:356
+msgid "migration.error.apply"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1078
+msgid "migration.history.aria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:197
+#: app/features/backup/components/BackupPage.tsx:263
+msgid "backup.count.migrationHistory"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:117
+msgid "backup.issue.migrationMissingIdentity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:231
+msgid "migration.preview.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:247
+msgid "migration.preview.itemsAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:985
+msgid "migration.report.aria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1013
+msgid "migration.report.itemsAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1483
+msgid "migration.unavailableTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:911
+msgid "migration.undone.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:135
+msgid "migration.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1138
+msgid "migration.handoff.multipleTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:251
+msgid "diagnostics.notApplicable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:64
+msgid "error.phrase.dns"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:45
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:53
+msgid "diagnostics.no"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:109
+msgid "state.empty.noBackups.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:102
+msgid "state.empty.noChapters.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:82
+msgid "backup.noConflicts"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:145
+msgid "diagnostics.events.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:626
+msgid "migration.candidates.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:211
+msgid "migration.search.noMatches"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1075
+msgid "migration.history.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:57
+msgid "state.empty.noProvider.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:64
+msgid "state.empty.noResults.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:239
+msgid "migration.preview.none"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:120
+msgid "diagnostics.platform.notConfigured"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:892
+msgid "migration.summary.notEligible"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:857
+msgid "migration.summary.notMigrated"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:851
+msgid "migration.summary.notMigratedAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:93
+#: app/components/InstallGuidance.tsx:156
+msgid "notices.install.notNow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/summarize-migration.ts:57
+msgid "migration.undone.notRestored"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:788
+msgid "migration.summary.openBackup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:38
+msgid "notices.install.stepOpen"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:162
+msgid "diagnostics.storage.persisted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:86
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:95
+msgid "diagnostics.platform.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:66
+msgid "diagnostics.capabilities.aria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:271
+msgid "diagnostics.service.port"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:842
+msgid "migration.summary.preserved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:839
+msgid "migration.summary.preservedAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:697
+msgid "migration.preview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:696
+msgid "migration.previewing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:94
+msgid "state.empty.providerNotFound.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:228
+msgid "diagnostics.database.providerSettings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:128
+msgid "migration.notMigrated.urls"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:301
+msgid "migration.providers.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:500
+msgid "backup.providers"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:264
+msgid "backup.included.providers"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:154
+msgid "diagnostics.storage.quota"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:119
+msgid "migration.preserved.reader"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:32
+msgid "diagnostics.events.filter.readerTiming"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:99
+msgid "notices.localDb.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:192
+#: app/features/backup/components/BackupPage.tsx:262
+msgid "backup.count.readingHistory"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:101
+msgid "backup.issue.historyChapterMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:97
+msgid "backup.issue.historyChapterMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:105
+msgid "backup.issue.historyMissingIdentity"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:109
+msgid "backup.issue.historyMappingMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:51
+msgid "backup.issue.historyRequiresChapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:112
+msgid "migration.preserved.progress"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:257
+msgid "migration.badge.ready"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:80
+#: app/features/backup/components/BackupPage.tsx:324
+msgid "backup.ready"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:63
+msgid "notices.persistence.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:105
+msgid "diagnostics.events.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1067
+msgid "migration.history.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:306
+msgid "diagnostics.refresh"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:358
+msgid "diagnostics.refreshing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:103
+msgid "notices.localDb.reopen"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:571
+msgid "backup.confirm.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:327
+msgid "backup.restoreGroup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:316
+msgid "backup.actionsAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:334
+msgid "backup.restoreBackup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:123
+msgid "backup.restoreComplete"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:142
+#: app/features/backup/components/BackupPage.tsx:584
+msgid "backup.restoreFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx:126
+msgid "backup.error.restore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:92
+msgid "backup.issuesAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:133
+msgid "backup.issue.themesRemoved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:156
+msgid "backup.issue.categoriesRemoved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:172
+msgid "backup.issue.chaptersReplaced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:160
+msgid "backup.issue.readStateReplaced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:168
+msgid "backup.issue.migrationHistoryReplaced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:164
+msgid "backup.issue.readingHistoryReplaced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:354
+msgid "backup.restoring"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/app-feedback.ts:34
+msgid "feedback.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:202
+msgid "migration.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:296
+msgid "backup.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:34
+msgid "state.error.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:67
+msgid "notices.persistence.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:112
+msgid "rendererImport.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:356
+msgid "backup.retryRestore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:723
+msgid "migration.review.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:735
+msgid "migration.review.apply"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:766
+msgid "migration.summary.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:263
+msgid "diagnostics.service.running"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:402
+msgid "diagnostics.about.runtime"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/app-feedback.ts:38
+msgid "feedback.saved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:62
+msgid "notices.persistence.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/app-feedback.ts:37
+msgid "feedback.saving"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:458
+msgid "migration.candidate.searchPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:453
+msgid "migration.candidate.searchOn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:602
+msgid "migration.candidates.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:71
+msgid "state.empty.searchPrompt.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:190
+msgid "migration.search.searching"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:510
+msgid "backup.import.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:520
+msgid "migration.candidate.targetIdPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:636
+msgid "migration.candidates.selectAll"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:316
+msgid "migration.providers.selectSource"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:342
+msgid "migration.providers.selectTarget"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:503
+msgid "migration.badge.selected"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:794
+msgid "migration.summary.selectedAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: readyItems.length
+#: app/features/migration/components/MigrationPage.tsx:797
+msgid "migration.summary.selected"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1201
+msgid "migration.handoff.unavailableTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1021
+msgid "migration.status.skipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1105
+msgid "migration.handoff.skippedAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:28
+msgid "diagnostics.events.filter.slowCalls"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:82
+msgid "notices.install.iosBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1237
+msgid "migration.handoff.skippedTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:35
+msgid "error.kind.unexpected"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:13
+msgid "migration.issue.sameProvider"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: candidate.sourceProviderMangaId
+#: app/features/migration/components/MigrationPage.tsx:445
+msgid "migration.candidate.sourceId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:297
+msgid "migration.providers.source"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:124
+msgid "migration.notMigrated.providerData"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:51
+msgid "state.empty.noLibrary.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: index + 1
+#: app/components/InstallGuidance.tsx:128
+msgid "notices.install.step"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:138
+msgid "diagnostics.storage.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:146
+msgid "diagnostics.storage.unavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:31
+msgid "notices.install.stepShare"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:475
+msgid "migration.candidate.matchesAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:298
+msgid "migration.providers.target"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:514
+msgid "migration.candidate.targetId"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:25
+msgid "migration.issue.targetCollision"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:29
+msgid "migration.issue.targetExists"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/search-migration-targets.ts:20
+msgid "migration.search.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:462
+msgid "migration.candidate.searchAria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:434
+msgid "rendererImport.error.pointers"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:337
+msgid "rendererImport.error.blobs"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:59
+msgid "error.phrase.refused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:38
+msgid "error.cause.refused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:307
+msgid "rendererImport.error.marker"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/providers/local-db-provider.tsx:65
+msgid "notices.localDb.openFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/local-db.ts:178
+msgid "notices.localDb.reopenFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:26
+msgid "error.kind.database"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:30
+msgid "error.kind.outcomeUnknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/local-db.ts:194
+msgid "notices.localDb.restarted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/local-db.ts:441
+msgid "notices.persistence.saveUnfinished"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:408
+msgid "rendererImport.error.database"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:74
+msgid "error.phrase.blocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:23
+msgid "rendererImport.exportFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:615
+msgid "rendererImport.error.windowOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:37
+msgid "notices.update.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:68
+msgid "error.phrase.tls"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:52
+msgid "error.cause.tls"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1375
+msgid "migration.handoff.selectedSource"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:75
+msgid "error.phrase.unknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:54
+msgid "error.cause.server"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:17
+msgid "error.kind.rateLimited"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:69
+msgid "error.phrase.rateLimited"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:13
+msgid "error.kind.providerUnavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:73
+msgid "error.phrase.server"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:65
+msgid "error.phrase.timeout"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:49
+msgid "error.cause.timeout"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:359
+msgid "rendererImport.error.coversRead"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:388
+msgid "rendererImport.error.coversVerify"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1465
+msgid "migration.targetFallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1289
+msgid "migration.handoff.invalidBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:464
+msgid "rendererImport.error.record"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:176
+msgid "backup.issue.legacySectionsPreserved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:246
+msgid "backup.legacyNote"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: sourceNames.join(', ')
+#: app/features/migration/components/MigrationPage.tsx:1145
+msgid "migration.handoff.multipleBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:87
+msgid "state.empty.chapterNotFound.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:22
+msgid "error.kind.storageFull"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1285
+msgid "migration.handoff.tooManyBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1281
+msgid "migration.handoff.tooManyUnknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:103
+msgid "state.empty.noChapters.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:55
+msgid "error.cause.blocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:95
+msgid "state.empty.providerNotFound.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:137
+msgid "backup.issue.legacyUnverifiedReference"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:21
+msgid "migration.issue.sourceMappingMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:79
+msgid "state.empty.mangaNotFound.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:574
+msgid "backup.confirm.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:114
+msgid "notices.install.sheetDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1272
+msgid "migration.handoff.tooManyTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:115
+msgid "migration.preserved.tracking"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:65
+msgid "state.empty.noResults.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:72
+msgid "state.empty.searchPrompt.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1043
+msgid "migration.undo.window"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1039
+msgid "migration.undo.action"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:952
+msgid "migration.undo.unavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1038
+msgid "migration.undo.undoing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:134
+msgid "diagnostics.storage.unknownSize"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:44
+msgid "notices.update.now"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:158
+msgid "diagnostics.storage.usage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:116
+msgid "diagnostics.platform.userData"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:207
+msgid "backup.valid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:398
+msgid "diagnostics.about.version"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:47
+msgid "migration.severity.warning"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:226
+msgid "backup.severity.warning"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:21
+msgid "error.kind.notFound"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:477
+msgid "backup.included.aria"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:44
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:52
+msgid "diagnostics.yes"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:63
+msgid "error.phrase.offline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:12
+msgid "error.kind.offline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:50
+msgid "state.empty.noLibrary.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:127
+msgid "backup.restoreCompleteBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:98
+msgid "rendererImport.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/migration-query-options.ts:67
+msgid "migration.search.noSearch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/migration-query-options.ts:56
+msgid "migration.search.notInstalled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/migration-query-options.ts:134
+msgid "migration.search.noTarget"
+msgstr ""
