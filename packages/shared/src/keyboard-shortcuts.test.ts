@@ -3,6 +3,8 @@ import {
   defaultKeyboardShortcuts,
   findKeyboardShortcutConflict,
   formatKeyboardShortcut,
+  isImeComposingEvent,
+  isModifierOnlyShortcutKey,
   isReservedShortcutKey,
   keyboardEventMatches,
   normalizeKeyboardShortcut,
@@ -40,6 +42,31 @@ describe('keyboard shortcut helpers', () => {
     expect(isReservedShortcutKey('Escape')).toBe(true);
     expect(isReservedShortcutKey('Tab')).toBe(true);
     expect(isReservedShortcutKey('ArrowRight')).toBe(false);
+  });
+
+  it('detects every IME composition shape and modifier-only keys', () => {
+    expect(isImeComposingEvent({ key: 'ArrowRight', isComposing: true })).toBe(true);
+    expect(isImeComposingEvent({ key: 'ArrowRight', keyCode: 229 })).toBe(true);
+    expect(isImeComposingEvent({ key: 'Process' })).toBe(true);
+    expect(isImeComposingEvent({ key: 'Unidentified' })).toBe(true);
+    expect(isImeComposingEvent({ key: 'ArrowRight' })).toBe(false);
+
+    for (const key of [
+      'Shift',
+      'Control',
+      'Alt',
+      'Meta',
+      'AltGraph',
+      'CapsLock',
+      'OS',
+      'Fn',
+      'NumLock',
+      'ScrollLock',
+    ]) {
+      expect(isModifierOnlyShortcutKey(key)).toBe(true);
+    }
+    expect(isModifierOnlyShortcutKey('k')).toBe(false);
+    expect(isModifierOnlyShortcutKey('ArrowRight')).toBe(false);
   });
 
   it('formats arrows and named keys for the editor', () => {

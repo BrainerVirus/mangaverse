@@ -1,5 +1,11 @@
 import { useEffect } from 'react';
 import { useLayoutStore, detectDeviceLayout } from '../stores/useLayoutStore.js';
+import { useCommandPaletteStore } from '../stores/useCommandPaletteStore.js';
+import {
+  isModalDialogOpen,
+  isShellShortcutContextBlocked,
+  isSidebarToggleShortcut,
+} from '../lib/shell-shortcuts.js';
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
 import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
@@ -26,10 +32,18 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: Cmd/Ctrl+B is a window-level shortcut; binding it to a focused element would drop it whenever focus sits outside the shell.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'b') {
-        e.preventDefault();
-        toggleSidebar();
-      }
+      if (!isSidebarToggleShortcut(e)) return;
+      if (
+        isShellShortcutContextBlocked({
+          paletteOpen: useCommandPaletteStore.getState().isOpen,
+          navSheetOpen: useLayoutStore.getState().navSheetOpen,
+          modalOpen: isModalDialogOpen(),
+          target: e.target,
+        })
+      )
+        return;
+      e.preventDefault();
+      toggleSidebar();
     };
 
     window.addEventListener('keydown', handleKeyDown);

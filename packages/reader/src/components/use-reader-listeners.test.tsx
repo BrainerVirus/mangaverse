@@ -90,15 +90,19 @@ function unmount({ root, container }: { root: Root; container: HTMLElement }) {
   container.remove();
 }
 
-function press(
-  key: string,
-  target: EventTarget = window,
-  modifiers: { shiftKey?: boolean; ctrlKey?: boolean } = {},
-) {
+function press(key: string, target: EventTarget = window, init: KeyboardEventInit = {}) {
   act(() => {
     target.dispatchEvent(
-      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }),
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
     );
+  });
+}
+
+function pressWithKeyCode(key: string, keyCode: number) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'keyCode', { value: keyCode });
+  act(() => {
+    window.dispatchEvent(event);
   });
 }
 
@@ -156,6 +160,48 @@ describe('useReaderKeyboard', () => {
     press('ArrowRight', dialog);
     expect(modal.actions).toEqual([]);
     unmount(modal);
+  });
+
+  it('Given an open alertdialog, When a key or Escape is pressed, Then the reader ignores it', () => {
+    const onClose = vi.fn<() => void>();
+    const modal = mount({ onClose });
+    const alertdialog = document.createElement('div');
+    alertdialog.setAttribute('role', 'alertdialog');
+    alertdialog.setAttribute('aria-modal', 'true');
+    modal.container.append(alertdialog);
+    press('ArrowRight', alertdialog);
+    press('Escape', alertdialog);
+    expect(modal.actions).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    unmount(modal);
+  });
+
+  it('Given IME composition, When keys arrive, Then navigation and Escape are ignored', () => {
+    const onClose = vi.fn<() => void>();
+    const mounted = mount({ onClose });
+
+    press('ArrowRight', window, { isComposing: true });
+    press('Escape', window, { isComposing: true });
+    press('Process');
+    press('Unidentified');
+    pressWithKeyCode('ArrowRight', 229);
+    pressWithKeyCode('Escape', 229);
+
+    expect(mounted.actions).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    unmount(mounted);
+  });
+
+  it('Given a non-modal focused field, When Escape is pressed, Then the reader still closes while arrows stay put', () => {
+    const onClose = vi.fn<() => void>();
+    const mounted = mount({ onClose });
+    const field = document.createElement('input');
+    mounted.container.append(field);
+    press('ArrowRight', field);
+    expect(mounted.actions).toEqual([]);
+    press('Escape', field);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount(mounted);
   });
 
   it('Given a shortcuts action, When ? is pressed, Then the help opens instead of paging', () => {

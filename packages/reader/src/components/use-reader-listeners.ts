@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isImeComposingEvent } from '@app/shared';
 import { resolveKeyboardAction, resolveWheelAction } from '../core/navigation.js';
 import {
   computeScrollTargetTop,
@@ -51,8 +52,19 @@ export function useReaderKeyboard({
     const pageCount = sessionInput?.chapter.pageCount ?? 0;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (disabled || event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      // Composition wins over every reader key, Escape included: Escape cancels
+      // the IME candidate, and navigation keys belong to the composition.
+      if (isImeComposingEvent(event)) return;
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
+        )
+      )
+        return;
       const target = event.target instanceof Element ? event.target : null;
+      // Escape is the reader's leave key even when a non-modal control is focused;
+      // in-reader text and select controls only exist inside modal sheets, which
+      // the modal guard above already leaves to the dialog.
       if (event.key === 'Escape' && onClose) {
         event.preventDefault();
         onClose();

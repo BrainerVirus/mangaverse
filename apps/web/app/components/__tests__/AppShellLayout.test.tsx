@@ -1,6 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { act, cleanup, render } from '@testing-library/react';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { ThemeProvider } from '@/providers/theme-provider.js';
 
 Object.defineProperty(globalThis, 'localStorage', {
@@ -32,6 +34,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 vi.mock('@app/design-system/motion', () => ({
   useReducedMotion: () => false,
   routeEnter: vi.fn<(...args: unknown[]) => unknown>(),
+  pillGlide: vi.fn<(...args: unknown[]) => unknown>(),
+  withThemeSwitchGuard: (_root: HTMLElement, apply: () => void) => apply(),
 }));
 
 vi.mock('@gsap/react', () => ({
@@ -61,13 +65,37 @@ function renderWithProviders(ui: React.ReactElement) {
   return renderToString(<ThemeProvider>{ui}</ThemeProvider>);
 }
 
+function dispatchShellKey(
+  key: string,
+  options: KeyboardEventInit & { readonly target?: EventTarget; readonly keyCode?: number } = {},
+) {
+  const { target = window, keyCode, ...init } = options;
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  if (keyCode !== undefined) Object.defineProperty(event, 'keyCode', { value: keyCode });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
 describe('AppShellLayout', () => {
   beforeEach(() => {
     useLayoutStore.setState({
       deviceLayout: 'desktop',
       sidebarOpen: true,
       sidebarExpanded: false,
+      navSheetOpen: false,
     });
+    useCommandPaletteStore.setState({ isOpen: false, query: '' });
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   it('renders sidebar and content on desktop', async () => {
@@ -113,5 +141,109 @@ describe('AppShellLayout', () => {
       </AppShellLayout>,
     );
     expect(html).toContain('Content');
+  });
+
+  it('toggles the sidebar on Cmd/Ctrl+B and CapsLock B, preventing default only when handled', async () => {
+    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
+    render(
+      <ThemeProvider>
+        <AppShellLayout>
+          <div>Content</div>
+        </AppShellLayout>
+      </ThemeProvider>,
+    );
+
+    const mac = dispatchShellKey('b', { metaKey: true });
+    expect(mac.defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+
+    const windows = dispatchShellKey('b', { ctrlKey: true });
+    expect(windows.defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+
+    const capsLock = dispatchShellKey('B', { metaKey: true });
+    expect(capsLock.defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+  });
+
+  it('ignores Cmd/Ctrl+B with extra modifiers, repeats, composition or a typing target', async () => {
+    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
+    render(
+      <ThemeProvider>
+        <AppShellLayout>
+          <div>Content</div>
+        </AppShellLayout>
+      </ThemeProvider>,
+    );
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+
+    const ignored = [
+      dispatchShellKey('b'),
+      dispatchShellKey('b', { metaKey: true, altKey: true }),
+      dispatchShellKey('b', { metaKey: true, shiftKey: true }),
+      dispatchShellKey('b', { ctrlKey: true, shiftKey: true }),
+      dispatchShellKey('b', { metaKey: true, repeat: true }),
+      dispatchShellKey('b', { metaKey: true, isComposing: true }),
+      dispatchShellKey('b', { metaKey: true, keyCode: 229 }),
+      dispatchShellKey('Process', { metaKey: true }),
+      dispatchShellKey('b', { metaKey: true, target: input }),
+    ];
+    expect(ignored.every((event) => !event.defaultPrevented)).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+    input.remove();
+
+    const alreadyPrevented = new KeyboardEvent('keydown', {
+      key: 'b',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    alreadyPrevented.preventDefault();
+    act(() => {
+      window.dispatchEvent(alreadyPrevented);
+    });
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+  });
+
+  it('ignores Cmd/Ctrl+B while the palette, nav sheet or a modal dialog or alertdialog is open', async () => {
+    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
+    render(
+      <ThemeProvider>
+        <AppShellLayout>
+          <div>Content</div>
+        </AppShellLayout>
+      </ThemeProvider>,
+    );
+
+    act(() => {
+      useCommandPaletteStore.setState({ isOpen: true });
+    });
+    const palette = dispatchShellKey('b', { metaKey: true });
+    act(() => {
+      useCommandPaletteStore.setState({ isOpen: false });
+    });
+
+    act(() => {
+      useLayoutStore.setState({ navSheetOpen: true });
+    });
+    const navSheet = dispatchShellKey('b', { metaKey: true });
+    act(() => {
+      useLayoutStore.setState({ navSheetOpen: false });
+    });
+
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+    const dialog = dispatchShellKey('b', { metaKey: true });
+    modal.setAttribute('role', 'alertdialog');
+    const alertdialog = dispatchShellKey('b', { metaKey: true });
+    modal.remove();
+
+    expect([palette, navSheet, dialog, alertdialog].every((event) => !event.defaultPrevented)).toBe(
+      true,
+    );
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
   });
 });
