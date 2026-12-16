@@ -7023,8 +7023,23 @@ msgstr "French"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
+msgid "locale.id"
+msgstr "Indonesian"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
 msgid "locale.it"
 msgstr "Italian"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.ja"
+msgstr "Japanese"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.ko"
+msgstr "Korean"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -7040,6 +7055,11 @@ msgstr "Not language codes, not added: {codes}. Use codes like en or pt-BR."
 #: app/i18n/options.ts
 msgid "locale.system"
 msgstr "System default"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.zh-Hans"
+msgstr "Chinese (Simplified)"
 
 #. Accessible name of the card actions menu; title follows.
 #. js-lingui-explicit-id

@@ -120,13 +120,19 @@ const CATALOG_LOADERS: Record<
   fr: () => import('../../../locales/fr/messages.po'),
   de: () => import('../../../locales/de/messages.po'),
   it: () => import('../../../locales/it/messages.po'),
+  id: () => import('../../../locales/id/messages.po'),
+  ja: () => import('../../../locales/ja/messages.po'),
+  'zh-Hans': () => import('../../../locales/zh-Hans/messages.po'),
+  ko: () => import('../../../locales/ko/messages.po'),
 };
 
 const en = readCatalog('en');
 const pseudo = readCatalog('en-XA');
-// Spanish predates this slice and uses verb-first phrasing for two plural messages; its
-// existing text stays append-only, so the strict leading-count guard covers every locale
-// added or wired in this slice (plus the source catalog itself).
+// Spanish predates this batch and uses verb-first phrasing for two plural messages; its
+// existing text stays append-only, so the strict leading-count guard covers the source and
+// every batch-1/batch-2 locale (pt-BR, fr, de, it, id, ja, zh-Hans, ko). The new catalogs
+// keep the source's `one` branch beside `other` so every leading-count selector stays aligned
+// even where Intl only selects `other` (id, ja, zh-Hans, ko).
 const STRICT_LEADING_COUNT_LOCALES = SUPPORTED_LOCALES.filter((locale) => locale !== 'es');
 
 describe('catalog parity', () => {

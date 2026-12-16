@@ -12,6 +12,10 @@ export function useLocaleOptions(value: string | undefined) {
     fr: t({ id: 'locale.fr', message: 'French' }),
     de: t({ id: 'locale.de', message: 'German' }),
     it: t({ id: 'locale.it', message: 'Italian' }),
+    id: t({ id: 'locale.id', message: 'Indonesian' }),
+    ja: t({ id: 'locale.ja', message: 'Japanese' }),
+    'zh-Hans': t({ id: 'locale.zh-Hans', message: 'Chinese (Simplified)' }),
+    ko: t({ id: 'locale.ko', message: 'Korean' }),
   };
   const options = [
     { value: 'system', label: t({ id: 'locale.system', message: 'System default' }) },

@@ -7023,7 +7023,22 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
+msgid "locale.id"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
 msgid "locale.it"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.ja"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.ko"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7039,6 +7054,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
 msgid "locale.system"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.zh-Hans"
 msgstr ""
 
 #. Accessible name of the card actions menu; title follows.
