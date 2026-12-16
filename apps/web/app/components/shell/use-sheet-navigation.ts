@@ -1,5 +1,8 @@
 import { useCallback, useRef } from 'react';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { useNavigate, useRouter } from '@tanstack/react-router';
+import { i18n } from '@/i18n/runtime';
 import { feedback } from '../../lib/app-feedback.js';
 import type { NavItem } from './nav-items.js';
 
@@ -12,7 +15,7 @@ const SHEET_EXIT_FALLBACK_MS = 400;
 /** A sheet link's destination, its label, and the path it was picked on. */
 interface PendingPick {
   readonly to: string;
-  readonly label: string;
+  readonly label: MessageDescriptor;
   readonly from: string;
 }
 
@@ -57,9 +60,13 @@ export function useSheetNavigation(
   // retry is the user's own press, so a failure never loops.
   const routeTo = (pick: PendingPick) => {
     navigate({ to: pick.to }).catch((error: unknown) => {
+      const label = i18n._(pick.label);
       feedback.onFailure(error, {
         source,
-        feedback: { surface: 'toast', message: `Could not open ${pick.label}.` },
+        feedback: {
+          surface: 'toast',
+          message: i18n._(msg({ id: 'nav.openFailed', message: `Could not open ${label}.` })),
+        },
         onRetry: () => routeTo(pick),
       });
     });

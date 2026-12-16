@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Moon, PanelLeftOpen, Sun } from 'lucide-react';
 import {
@@ -10,6 +11,7 @@ import {
   cn,
 } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';
@@ -31,6 +33,15 @@ const RAIL_PILL_CLASS = 'flex h-8 w-12 shrink-0 items-center justify-center roun
  * on desktop (`DesktopSidebar`); `sidebarOpen` (Cmd/Ctrl+B) hides it like the desktop rail.
  */
 export function TabletRail() {
+  return (
+    <LocaleScope>
+      <LocalizedTabletRail />
+    </LocaleScope>
+  );
+}
+
+function LocalizedTabletRail() {
+  const { t, i18n } = useLingui();
   const sidebarOpen = useLayoutStore((s) => s.sidebarOpen);
   const navSheetOpen = useLayoutStore((s) => s.navSheetOpen);
   const setNavSheetOpen = useLayoutStore((s) => s.setNavSheetOpen);
@@ -56,12 +67,12 @@ export function TabletRail() {
         className="relative z-40 hidden h-full w-18 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground tablet:flex desktop:hidden"
       >
         <div className="flex flex-col items-center gap-1 px-2 pt-3">
-          <Tooltip content="Expand navigation">
+          <Tooltip content={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Expand navigation"
+              aria-label={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}
               aria-haspopup="dialog"
               aria-expanded={navSheetOpen}
               onClick={() => changeOpen(true)}
@@ -69,12 +80,12 @@ export function TabletRail() {
               <PanelLeftOpen />
             </Button>
           </Tooltip>
-          <Tooltip content="Command palette (⌘K)">
+          <Tooltip content={t({ id: 'nav.commandPaletteHint', message: 'Command palette (⌘K)' })}>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Open command palette"
+              aria-label={t({ id: 'nav.openCommandPalette', message: 'Open command palette' })}
               onClick={openCommandPalette}
             >
               <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-control border border-sidebar-border bg-sidebar-accent px-1 font-mono type-micro text-sidebar-accent-foreground">
@@ -83,7 +94,10 @@ export function TabletRail() {
             </Button>
           </Tooltip>
         </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col px-0.5 py-3">
+        <nav
+          aria-label={t({ id: 'nav.main', message: 'Main' })}
+          className="flex flex-1 flex-col px-0.5 py-3"
+        >
           <ul ref={containerRef} className="relative flex flex-col gap-1">
             {/* The single current pill (m3): it glides to the active item's box. */}
             <span
@@ -93,7 +107,8 @@ export function TabletRail() {
               className="pointer-events-none absolute top-0 left-0 rounded-badge edge bg-primary-soft"
             />
             {railItems.map((item, index) => {
-              const { label, to, icon: Icon } = item;
+              const { to, icon: Icon } = item;
+              const label = i18n._(item.label);
               const active = isNavActive(currentPath, item);
               return (
                 <li key={to} className="relative">
@@ -129,12 +144,14 @@ export function TabletRail() {
         <SheetContent side="left">
           <SheetHeader>
             <SheetTitle>MangaVerse</SheetTitle>
-            <SheetDescription>Every destination in the app.</SheetDescription>
+            <SheetDescription>
+              {t({ id: 'nav.sheet.description', message: 'Every destination in the app.' })}
+            </SheetDescription>
           </SheetHeader>
           {sidebarNavGroups.map((group) => (
-            <div key={group.label} className="flex flex-col gap-1">
+            <div key={group.label.id ?? group.label.message} className="flex flex-col gap-1">
               <p aria-hidden="true" className="type-micro uppercase text-muted-foreground">
-                {group.label}
+                {i18n._(group.label)}
               </p>
               <SheetNavLinks
                 items={group.items}
@@ -154,7 +171,9 @@ export function TabletRail() {
               <span suppressHydrationWarning className="inline-flex shrink-0">
                 {theme === 'light' ? <Moon className="size-5" /> : <Sun className="size-5" />}
               </span>
-              {theme === 'light' ? 'Dark mode' : 'Light mode'}
+              {theme === 'light'
+                ? t({ id: 'nav.theme.dark', message: 'Dark mode' })
+                : t({ id: 'nav.theme.light', message: 'Light mode' })}
             </button>
           </div>
         </SheetContent>

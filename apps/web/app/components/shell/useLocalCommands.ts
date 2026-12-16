@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
@@ -11,6 +12,7 @@ import { recentLibraryQueryOptions } from '../../queries/library-query-options.j
 import { useLocalDb, useLocalDbStatus } from '../../providers/local-db-provider.js';
 import type { Command } from './CommandRegistry.js';
 import { readerSessionState } from '../../lib/navigation-history.js';
+import { i18n } from '@/i18n/runtime';
 
 /** A palette group longer than the palette itself stops being a shortcut. */
 const PROVIDER_COMMAND_LIMIT = 5;
@@ -28,7 +30,12 @@ export function buildRecentCommands(
       : [
           {
             id: 'recent-continue',
-            label: `Continue reading ${latest.manga.canonicalTitle}`,
+            label: i18n._(
+              msg({
+                id: 'command.continueReading',
+                message: `Continue reading ${latest.manga.canonicalTitle}`,
+              }),
+            ),
             section: 'Recent',
             keywords: ['continue', 'reading', 'resume', 'last', 'recent'],
             handler: () => openChapter(latestChapterId),
@@ -39,7 +46,7 @@ export function buildRecentCommands(
     ...continueReading,
     ...items.map((item): Command => ({
       id: `recent-manga:${item.manga.id}`,
-      label: `Open ${item.manga.canonicalTitle}`,
+      label: i18n._(msg({ id: 'command.open', message: `Open ${item.manga.canonicalTitle}` })),
       section: 'Recent',
       keywords: ['recent', 'read', 'library', 'manga', 'open'],
       handler: () => openManga(item.manga.id),
@@ -53,7 +60,7 @@ export function buildProviderCommands(
 ): Command[] {
   return providers.slice(0, PROVIDER_COMMAND_LIMIT).map((provider): Command => ({
     id: `provider:${provider.id}`,
-    label: `Open ${provider.name}`,
+    label: i18n._(msg({ id: 'command.open', message: `Open ${provider.name}` })),
     section: 'Extensions',
     keywords: ['provider', 'extension', 'source', 'open'],
     handler: () => openProvider(provider.id),

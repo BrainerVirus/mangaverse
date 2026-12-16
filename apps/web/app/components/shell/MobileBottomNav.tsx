@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Menu } from 'lucide-react';
 import {
@@ -10,6 +11,7 @@ import {
   cn,
 } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
 import { usePillGlide } from './use-pill-glide.js';
@@ -29,6 +31,15 @@ const TAB_INDICATOR_CLASS = 'flex h-7 w-12 shrink-0 items-center justify-center 
 
 /** The phone's bottom tab bar and its "More" sheet; below the tablet class only (DESIGN.md §6). */
 export function MobileBottomNav() {
+  return (
+    <LocaleScope>
+      <LocalizedMobileBottomNav />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMobileBottomNav() {
+  const { t, i18n } = useLingui();
   const [sheetOpen, setSheetOpen] = useState(false);
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
@@ -42,8 +53,13 @@ export function MobileBottomNav() {
       <Sheet open={sheetOpen} onOpenChange={changeOpen} onOpenChangeComplete={onOpenChangeComplete}>
         <SheetContent side="bottom">
           <SheetHeader>
-            <SheetTitle>More</SheetTitle>
-            <SheetDescription>Navigate to secondary MangaVerse tools.</SheetDescription>
+            <SheetTitle>{t({ id: 'library.more', message: 'More' })}</SheetTitle>
+            <SheetDescription>
+              {t({
+                id: 'nav.more.description',
+                message: 'Navigate to secondary MangaVerse tools.',
+              })}
+            </SheetDescription>
           </SheetHeader>
           {/* The sheet's panel already spaces its children 16px apart; a wrapper
               margin on top of that doubled the gap under the header. */}
@@ -70,7 +86,11 @@ export function MobileBottomNav() {
         data-mobile-bottom-nav=""
         className="absolute bottom-0 left-0 right-0 z-40 min-h-14 tablet:hidden"
       >
-        <nav ref={dropPickOnUnmount} aria-label="Primary" className="h-full safe-area-bottom">
+        <nav
+          ref={dropPickOnUnmount}
+          aria-label={t({ id: 'nav.primary', message: 'Primary' })}
+          className="h-full safe-area-bottom"
+        >
           {/* Equal-width tabs: five `flex-1 basis-0` items share the bar, so the
               longest label truncates instead of pushing the row past 320px. The
               single pill behind the cells glides to the current tab (m3). */}
@@ -82,7 +102,8 @@ export function MobileBottomNav() {
               className="pointer-events-none absolute top-0 left-0 rounded-badge edge bg-accent"
             />
             {mobileTabs.map((item, index) => {
-              const { label, to, icon: Icon } = item;
+              const { to, icon: Icon } = item;
+              const label = i18n._(item.label);
               const isActive = isNavActive(currentPath, item);
               return (
                 <Link
@@ -118,14 +139,16 @@ export function MobileBottomNav() {
 
             <button
               type="button"
-              aria-label="Open navigation menu"
+              aria-label={t({ id: 'nav.openMenu', message: 'Open navigation menu' })}
               className="relative flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta text-glass-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={() => changeOpen(true)}
             >
               <span aria-hidden="true" className={TAB_INDICATOR_CLASS}>
                 <Menu className="size-5" />
               </span>
-              <span className="max-w-full truncate">More</span>
+              <span className="max-w-full truncate">
+                {t({ id: 'library.more', message: 'More' })}
+              </span>
             </button>
           </div>
         </nav>
