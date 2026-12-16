@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   ExtensionImportPreview,
@@ -337,5 +337,158 @@ describe('RegistryImportDialog', () => {
       'Unverified (unsigned)',
     );
     expect(screen.queryByTestId('registry-entry-verified')).not.toBeInTheDocument();
+  });
+});
+
+describe('RegistryImportDialog preview states', () => {
+  it('Given a preview without registry metadata or entries, Then it labels the registry generically and shows zero entries', () => {
+    renderDialog({
+      preview: { ...preview, registries: [], entries: [], warnings: [] },
+    });
+
+    const panel = screen.getByTestId('registry-import-preview');
+    expect(within(panel).getByText('Registry')).toBeInTheDocument();
+    expect(panel).toHaveTextContent('0 provider entries');
+    expect(panel).not.toHaveTextContent('https://reg.example/index.json');
+    expect(within(panel).queryByText('A')).not.toBeInTheDocument();
+  });
+
+  it('Given several registry entries, Then plural count and an unverified-descriptor entry are shown', () => {
+    const descriptor: NonNullable<ExtensionImportPreview['entries'][number]['descriptor']> = {
+      formatVersion: 2,
+      descriptorType: 'recipe',
+      registryId: 'custom',
+      publisherId: 'custom-publisher',
+      providerId: 'signed-recipe',
+      version: '1.0.0',
+      revision: 1,
+      keyId: 'custom-key-1',
+      digest: 'a'.repeat(64),
+      artifactLocator: 'https://signed.example/recipe.json',
+      declaredDomains: ['api.example.com'],
+      permissions: ['network.http'],
+      operations: ['search'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      signature: 'A'.repeat(86),
+    };
+    renderDialog({
+      preview: {
+        ...preview,
+        entries: [
+          { name: 'Plain', manifestUrl: 'https://plain.example/manifest.json' },
+          {
+            name: 'Signed candidate',
+            manifestUrl: 'https://signed.example/manifest.json',
+            descriptor,
+          },
+        ],
+        warnings: [],
+      },
+    });
+
+    expect(screen.getByText('2 provider entries')).toBeInTheDocument();
+    expect(screen.getByText('Plain')).toBeInTheDocument();
+    expect(screen.getByText('Signed candidate')).toBeInTheDocument();
+    expect(screen.getByText('Unverified (unsigned)')).toBeInTheDocument();
+    expect(screen.getByText('Unverified (signature not verified)')).toBeInTheDocument();
+  });
+
+  it('Given an extension list while manifests are still being checked, Then the waiting copy shows and confirm is disabled', () => {
+    renderDialog({ preview: extensionPreview, preparation: null });
+
+    const panel = screen.getByTestId('extension-list-import-preview');
+    expect(within(panel).getByText('Checking provider manifests…')).toBeInTheDocument();
+    expect(
+      within(panel).getByText('Fetching and validating each manifest before anything is saved.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import extensions' })).toBeDisabled();
+  });
+
+  it('Given a loading extension list confirmation, Then the button reports checking', () => {
+    renderDialog({ preview: extensionPreview, preparation, isLoading: true });
+
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+  });
+
+  it('Given a loading registry confirmation, Then the import button stays disabled with its stable label', () => {
+    renderDialog({ preview, isLoading: true });
+
+    expect(screen.getByRole('button', { name: 'Import registry' })).toBeDisabled();
+  });
+
+  it('Given an extension list with registries, a disabled entry, a manual session and deduped warnings, Then every row detail shows', () => {
+    const previewWithRegistry: ExtensionImportPreview = {
+      ...extensionPreview,
+      registries: [{ name: 'Main', registryUrl: 'https://reg.example/index.json' }],
+      warnings: [{ code: 'dup', message: 'Entry 1 is invalid.', severity: 'warning' }],
+    };
+    renderDialog({
+      preview: previewWithRegistry,
+      preparation: {
+        registries: [],
+        sessions: [
+          {
+            entry: { name: 'Manual Entry', enabled: false },
+            session: { step: 'awaitingConfirmation', warnings: [] },
+          },
+        ],
+        warnings: [
+          { code: 'dup', message: 'Entry 1 is invalid.', severity: 'warning' },
+          { code: 'unique', message: 'Skipped one.', severity: 'warning' },
+        ],
+      },
+    });
+
+    const panel = screen.getByTestId('extension-list-import-preview');
+    expect(panel).toHaveTextContent('1 provider to install');
+    expect(panel).toHaveTextContent('Registries to save: Main');
+    expect(within(panel).getByText('Disabled after import')).toBeInTheDocument();
+    expect(within(panel).getByText('Manual Entry')).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent('Updates');
+    expect(within(panel).getAllByText('Entry 1 is invalid.')).toHaveLength(1);
+    expect(within(panel).getByText('Skipped one.')).toBeInTheDocument();
+  });
+});
+
+describe('RegistryImportDialog file input', () => {
+  it('Given an unreadable file, Then the error shows; a readable file clears it and reports the text', async () => {
+    const user = userEvent.setup();
+    const { onJsonTextChange } = renderDialog();
+    const input = screen.getByLabelText('JSON file');
+
+    const badFile = new File(['ignored'], 'bad.json', { type: 'application/json' });
+    Object.defineProperty(badFile, 'text', {
+      value: () => Promise.reject(new Error('unreadable')),
+    });
+    await user.upload(input, badFile);
+
+    await vi.waitFor(() => {
+      expect(screen.getByText('Could not read file')).toBeInTheDocument();
+    });
+    expect(screen.getByText('The selected file could not be read as text.')).toBeInTheDocument();
+    expect(onJsonTextChange).not.toHaveBeenCalled();
+
+    const goodFile = new File(['{"name":"Main"}'], 'good.json', { type: 'application/json' });
+    Object.defineProperty(goodFile, 'text', {
+      value: () => Promise.resolve('{"name":"Main"}'),
+    });
+    await user.upload(input, goodFile);
+
+    await vi.waitFor(() => {
+      expect(onJsonTextChange).toHaveBeenCalledWith('{"name":"Main"}');
+    });
+    expect(screen.queryByText('Could not read file')).not.toBeInTheDocument();
+  });
+
+  it('Given an empty file selection, Then no read is attempted and no error shows', () => {
+    const { onJsonTextChange } = renderDialog();
+    const input = screen.getByLabelText('JSON file');
+    Object.defineProperty(input, 'files', { value: [], configurable: true });
+
+    fireEvent.change(input);
+
+    expect(onJsonTextChange).not.toHaveBeenCalled();
+    expect(screen.queryByText('Could not read file')).not.toBeInTheDocument();
   });
 });

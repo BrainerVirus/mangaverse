@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ProviderContentFlags, ProviderManifest } from '@app/shared';
 import type {
   ExtensionInstallPreview,
@@ -204,5 +205,187 @@ describe('InstallProviderDialog consent metadata', () => {
     screen.getByRole('button', { name: 'Trust this key' }).click();
     expect(onTrustKey).toHaveBeenCalledExactlyOnceWith(CUSTOM_FIRST_USE_KEY_TRUST);
     expect(onConfirmInstall).not.toHaveBeenCalled();
+  });
+});
+
+describe('InstallProviderDialog review states', () => {
+  it('Given an unverified signature and minimal metadata, Then the review labels every empty or unverified field', () => {
+    renderDialog({
+      providerName: 'Audit Provider',
+      providerId: 'audit-provider',
+      version: '1.0.0',
+      sourceUrl: 'https://example.com/provider',
+      domains: [],
+      platforms: [],
+      capabilities: {},
+      capabilityLimitations: ['Pagination is not supported.'],
+      permissions: [],
+      languages: [],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      checksumStatus: 'present_unverified',
+      signatureStatus: 'present_unverified',
+      warnings: [
+        {
+          code: 'extensions.core.review.source',
+          message: 'Review this source before installing.',
+          severity: 'warning',
+        },
+      ],
+    });
+
+    const dialog = screen.getByTestId('install-provider-dialog');
+    expect(within(dialog).getByText('Unknown')).toBeInTheDocument();
+    expect(within(dialog).getByText('—')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('None declared')).toHaveLength(2);
+    expect(within(dialog).getByText('Pagination is not supported.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Present (unverified)')).toBeInTheDocument();
+    expect(screen.getByTestId('install-signature')).toHaveTextContent('Unverified (present)');
+    expect(within(dialog).getByText('Review warnings')).toBeInTheDocument();
+    expect(within(dialog).getByText('Review this source before installing.')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Manifest URL')).toHaveLength(1);
+  });
+
+  it('Given a verified signature without a key id, Then the signature names an unknown key', () => {
+    renderDialog({
+      ...preview({ nsfw: false, suggestive: false, violence: false }),
+      signatureStatus: 'verified',
+      signaturePublisher: 'mangaverse',
+      signatureRevision: 1,
+    });
+
+    expect(screen.getByTestId('install-signature')).toHaveTextContent(
+      'Verified (Ed25519, unknown key)',
+    );
+  });
+
+  it('Given custom key trust without a trust handler, Then the prompt is informational only', () => {
+    const onConfirmInstall = vi.fn<() => void>();
+    render(
+      <InstallProviderDialog
+        open
+        onOpenChange={vi.fn<(open: boolean) => void>()}
+        manifestUrl="https://example.com/manifest.json"
+        onManifestUrlChange={vi.fn<(value: string) => void>()}
+        session={session({
+          ...preview({ nsfw: false, suggestive: false, violence: false }),
+          signatureStatus: 'verified',
+          signatureKeyId: 'custom-key-1',
+          signatureKeyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+        })}
+        isLoading={false}
+        errorMessage={null}
+        onFetchManifest={vi.fn<() => void>()}
+        onConfirmInstall={onConfirmInstall}
+        onCancel={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.getByTestId('key-trust-prompt')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Trust this key' })).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Confirm install' }).click();
+    expect(onConfirmInstall).toHaveBeenCalledOnce();
+  });
+});
+
+describe('InstallProviderDialog manifest fetch flow', () => {
+  const baseProps = {
+    open: true,
+    onOpenChange: vi.fn<(open: boolean) => void>(),
+    onManifestUrlChange: vi.fn<(value: string) => void>(),
+    session: null,
+    errorMessage: null as string | null,
+  };
+
+  it('Given an empty URL, Then Review manifest stays disabled and typing reports the change', async () => {
+    const user = userEvent.setup();
+    const onFetchManifest = vi.fn<() => void>();
+    const onCancel = vi.fn<() => void>();
+    const onManifestUrlChange = vi.fn<(value: string) => void>();
+    render(
+      <InstallProviderDialog
+        {...baseProps}
+        manifestUrl="   "
+        onManifestUrlChange={onManifestUrlChange}
+        onFetchManifest={onFetchManifest}
+        onConfirmInstall={vi.fn<() => void>()}
+        onCancel={onCancel}
+        isLoading={false}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Review manifest' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Manifest URL'), 'x');
+    expect(onManifestUrlChange).toHaveBeenCalledWith('x');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onFetchManifest).not.toHaveBeenCalled();
+  });
+
+  it('Given a manifest URL and no session, Then Review manifest requests the fetch', async () => {
+    const user = userEvent.setup();
+    const onFetchManifest = vi.fn<() => void>();
+    render(
+      <InstallProviderDialog
+        {...baseProps}
+        manifestUrl="https://example.com/manifest.json"
+        onFetchManifest={onFetchManifest}
+        onConfirmInstall={vi.fn<() => void>()}
+        onCancel={vi.fn<() => void>()}
+        isLoading={false}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Review manifest' }));
+    expect(onFetchManifest).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a failed fetch, Then the error is shown while loading locks the input and buttons', async () => {
+    const { rerender } = render(
+      <InstallProviderDialog
+        {...baseProps}
+        manifestUrl="https://example.com/manifest.json"
+        onFetchManifest={vi.fn<() => void>()}
+        onConfirmInstall={vi.fn<() => void>()}
+        onCancel={vi.fn<() => void>()}
+        isLoading={false}
+        errorMessage="Manifest URL is invalid."
+      />,
+    );
+
+    expect(screen.getByText('Install failed')).toBeInTheDocument();
+    expect(screen.getByText('Manifest URL is invalid.')).toBeInTheDocument();
+
+    rerender(
+      <InstallProviderDialog
+        {...baseProps}
+        manifestUrl="https://example.com/manifest.json"
+        onFetchManifest={vi.fn<() => void>()}
+        onConfirmInstall={vi.fn<() => void>()}
+        onCancel={vi.fn<() => void>()}
+        isLoading
+        errorMessage={null}
+      />,
+    );
+
+    expect(screen.getByLabelText('Manifest URL')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Fetching…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  it('Given an installing session, Then the input and Cancel stay locked', () => {
+    render(
+      <InstallProviderDialog
+        {...baseProps}
+        session={{ step: 'installing', warnings: [] }}
+        manifestUrl="https://example.com/manifest.json"
+        onFetchManifest={vi.fn<() => void>()}
+        onConfirmInstall={vi.fn<() => void>()}
+        onCancel={vi.fn<() => void>()}
+        isLoading={false}
+      />,
+    );
+
+    expect(screen.getByLabelText('Manifest URL')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 });

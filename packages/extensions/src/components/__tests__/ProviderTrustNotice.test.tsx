@@ -211,6 +211,64 @@ describe('ProviderTrustNotice', () => {
     ]);
   });
 
+  it('a user-held provider without a reinstall path names only Keep as the exit', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onDecline = vi.fn<() => void>();
+    render(
+      <ProviderTrustNotice
+        trust={{ ...HELD, canReinstall: false }}
+        providerName="Edge"
+        onDecline={onDecline}
+      />,
+    );
+
+    expect(screen.getByText('Provider on hold')).toBeInTheDocument();
+    expect(
+      screen.getByText(/You put it on hold, so new provider calls are refused until you keep it\./),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Reinstall from a signed source' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Keep as is' }));
+    expect(onDecline).toHaveBeenCalledTimes(1);
+  });
+
+  it('a declined key without a reinstall path explains the remaining hold exit and its confirmation copy', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onHold = vi.fn<() => void>();
+    render(
+      <ProviderTrustNotice
+        trust={{ ...DECLINED, canReinstall: false }}
+        providerName="Edge"
+        onHold={onHold}
+      />,
+    );
+
+    expect(screen.getByText('Kept as unverified')).toBeInTheDocument();
+    expect(
+      screen.getByText(/You chose to keep it as it is\. You can still put it on hold\./),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Reinstall from a signed source' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Put on hold' }));
+    const dialog = await screen.findByTestId('provider-hold-dialog');
+    expect(within(dialog).getByText(/until you keep it\./)).toBeVisible();
+    expect(within(dialog).queryByText(/reinstall/)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Put on hold' }));
+    expect(onHold).toHaveBeenCalledTimes(1);
+  });
+
+  it('a notice with no offered action still explains the state without an empty action row', () => {
+    renderNotice({
+      ...DECLINED,
+      canReinstall: false,
+      canDecline: false,
+      canHold: false,
+    });
+
+    const notice = screen.getByTestId('provider-trust-notice');
+    expect(within(notice).getByText('Kept as unverified')).toBeInTheDocument();
+    expect(within(notice).queryAllByRole('button')).toHaveLength(0);
+  });
+
   it('renders nothing for the bundled provider or a verified recipe', () => {
     renderNotice(BUNDLED);
     renderNotice(TRUSTED);

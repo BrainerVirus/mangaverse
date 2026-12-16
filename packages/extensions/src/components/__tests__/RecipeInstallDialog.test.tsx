@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { RecipeInstallDialog } from '../RecipeInstallDialog.js';
@@ -306,5 +306,158 @@ describe('RecipeInstallDialog', () => {
       },
     });
     expect(screen.queryByTestId('key-trust-prompt')).not.toBeInTheDocument();
+  });
+
+  it('Given empty permissions, languages and capabilities, Then the review labels each absent list', () => {
+    renderDialog({
+      review: { ...REVIEW, permissions: [], languages: [], capabilities: [], domains: [] },
+    });
+
+    const dialog = screen.getByTestId('recipe-install-dialog');
+    expect(dialog).toHaveTextContent('None declared');
+    expect(screen.getAllByText('—')).toHaveLength(2);
+  });
+
+  it('Given an update touching every compared field, Then the diff lists all changes and content flag transitions', () => {
+    const richUpdate: RecipeInstallReview = {
+      ...UPDATE,
+      update: {
+        changed: true,
+        version: { from: '1.0.0', to: '1.1.0' },
+        domainsAdded: ['new.example'],
+        domainsRemoved: ['old.example'],
+        capabilitiesAdded: ['search'],
+        capabilitiesRemoved: ['latest'],
+        languagesAdded: ['ja'],
+        languagesRemoved: ['fr'],
+        contentFlagChanges: [
+          { flag: 'nsfw', from: true, to: false },
+          { flag: 'violence', from: false, to: true },
+        ],
+        domainChange: true,
+      },
+    };
+    renderDialog({ review: richUpdate });
+
+    const diff = screen.getByTestId('recipe-update-diff');
+    expect(diff).toHaveTextContent('Network domains changed');
+    for (const label of [
+      'Version',
+      'Domains added',
+      'Domains removed',
+      'Capabilities added',
+      'Capabilities removed',
+      'Languages added',
+      'Languages removed',
+      'Content flags changed',
+    ]) {
+      expect(diff).toHaveTextContent(label);
+    }
+    expect(diff).toHaveTextContent('new.example');
+    expect(diff).toHaveTextContent('old.example');
+    expect(diff).toHaveTextContent('search');
+    expect(diff).toHaveTextContent('latest');
+    expect(diff).toHaveTextContent('ja');
+    expect(diff).toHaveTextContent('fr');
+    expect(diff).toHaveTextContent('nsfw: yes → no; violence: no → yes');
+  });
+
+  it('Given an update with no user-visible changes, Then the diff says confirming still replaces the document', () => {
+    renderDialog({
+      review: {
+        ...UPDATE,
+        update: {
+          changed: false,
+          version: null,
+          domainsAdded: [],
+          domainsRemoved: [],
+          capabilitiesAdded: [],
+          capabilitiesRemoved: [],
+          languagesAdded: [],
+          languagesRemoved: [],
+          contentFlagChanges: [],
+          domainChange: false,
+        },
+      },
+    });
+
+    const diff = screen.getByTestId('recipe-update-diff');
+    expect(diff).not.toHaveTextContent('Network domains changed');
+    expect(diff).not.toHaveTextContent('Domains added');
+    expect(diff).toHaveTextContent(
+      'No user-visible changes. Confirming still replaces the stored document.',
+    );
+  });
+
+  it('Given a trusted key that does not match the review, Then the review keeps showing its own key trust', () => {
+    renderDialog({
+      review: {
+        ...REVIEW,
+        authenticity: {
+          status: 'verified',
+          registryId: 'official',
+          publisherId: 'custom-publisher',
+          keyId: 'custom-key-1',
+          revision: 1,
+          keyTrust: CUSTOM_FIRST_USE_KEY_TRUST,
+        },
+      },
+      trustedKey: { ...CUSTOM_TRUSTED_KEY_TRUST, fingerprint: 'other-fingerprint' },
+    });
+
+    expect(screen.getByTestId('key-trust-status')).toHaveTextContent('First use (unverified)');
+    expect(screen.getByTestId('key-trust-fingerprint')).toHaveTextContent(
+      'dBGr IDHr iRri GJrs BWMU 8Q',
+    );
+    expect(screen.getByTestId('recipe-signature')).toHaveTextContent('publisher key unverified');
+  });
+});
+
+describe('RecipeInstallDialog input and footer states', () => {
+  it('Given the recipe URL field, When Load is pressed, Then the trimmed URL reaches the handler', async () => {
+    const user = userEvent.setup();
+    const onReviewUrl = vi.fn<(url: string) => void>();
+    const onCancel = vi.fn<() => void>();
+    renderDialog({ onReviewUrl, onCancel });
+
+    await user.type(screen.getByLabelText('Recipe URL'), '  https://example.com/recipe.json  ');
+    await user.click(screen.getByRole('button', { name: 'Load' }));
+
+    expect(onReviewUrl).toHaveBeenCalledExactlyOnceWith('https://example.com/recipe.json');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a chosen recipe file, Then the file reaches the handler; an empty selection does nothing', async () => {
+    const user = userEvent.setup();
+    const onReviewFile = vi.fn<(file: File) => void>();
+    renderDialog({ onReviewFile });
+
+    const input = screen.getByLabelText('Recipe file');
+    const file = new File(['{"schemaVersion":1}'], 'recipe.json', { type: 'application/json' });
+    await user.upload(input, file);
+    expect(onReviewFile).toHaveBeenCalledExactlyOnceWith(file);
+
+    onReviewFile.mockClear();
+    Object.defineProperty(input, 'files', { value: [], configurable: true });
+    fireEvent.change(input);
+    expect(onReviewFile).not.toHaveBeenCalled();
+  });
+
+  it('Given a loading review request, Then the inputs and actions lock with reviewing copy', () => {
+    renderDialog({ isLoading: true });
+
+    expect(screen.getByRole('button', { name: 'Reviewing…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load' })).toBeDisabled();
+    expect(screen.getByLabelText('Recipe file')).toBeDisabled();
+    expect(screen.getByLabelText('Recipe URL')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  it('Given a review being applied, Then the confirmation locks with applying copy', () => {
+    renderDialog({ review: UPDATE, isLoading: true });
+
+    expect(screen.getByRole('button', { name: 'Applying…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 });
