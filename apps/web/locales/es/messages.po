@@ -1640,3 +1640,166 @@ msgstr "No se pudieron guardar los ajustes."
 #: app/features/settings/components/SettingsIndexPage.tsx:59
 msgid "settings.sections"
 msgstr "Secciones de ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:64
+#: app/features/sync/components/SyncConfirmDialogs.tsx:115
+#: app/features/sync/components/UploadPreviewDialog.tsx:131
+msgid "sync.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:51
+msgid "sync.deleteDialog.body"
+msgstr "Esto elimina del servidor los metadatos de tu biblioteca sincronizada y tu progreso de lectura. Los demás dispositivos dejan de sincronizar y te preguntarán antes de hacer nada. La biblioteca de este dispositivo no se elimina."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:69
+msgid "sync.deleteDialog.confirm"
+msgstr "Eliminar datos sincronizados"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:68
+msgid "sync.deleteDialog.deleting"
+msgstr "Eliminando…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:48
+msgid "sync.deleteDialog.title"
+msgstr "¿Eliminar tus datos sincronizados?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:77
+msgid "sync.preview.anotherAccount"
+msgstr "otra cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:100
+msgid "sync.preview.body"
+msgstr "Estas filas se añadirán a {email}. Las imágenes de las páginas y el historial de lectura se quedan en este dispositivo. La persona responsable del proyecto puede leer los datos que se sincronizan."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:150
+msgid "sync.preview.connecting"
+msgstr "Conectando…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:31
+msgid "sync.preview.empty"
+msgstr "Todavía no hay nada en este dispositivo. Puedes subir una biblioteca más tarde desde Ajustes."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:136
+msgid "sync.preview.keepLocal"
+msgstr "Mantener solo en local"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:135
+msgid "sync.preview.keepUnsynced"
+msgstr "Mantener sin sincronizar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:96
+msgid "sync.preview.other"
+msgstr "Este dispositivo se usó por última vez con {previous}. El estado de sincronización es propio de cada cuenta, así que elige qué pasa con la biblioteca de este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:91
+msgid "sync.preview.otherTitle"
+msgstr "Iniciar sesión con otra cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:111
+msgid "sync.preview.removeHelp"
+msgstr "Al eliminar los datos locales se borran de este dispositivo los cambios pendientes y el historial de sincronización de la cuenta anterior. La biblioteca se mantiene."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:41
+msgid "sync.preview.rows"
+msgstr "Filas que se subirán"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:92
+msgid "sync.preview.title"
+msgstr "¿Subir la biblioteca de este dispositivo?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:151
+msgid "sync.preview.upload"
+msgstr "Subir a {email}"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:107
+msgid "sync.removeDialog.body"
+msgstr "Esto elimina los cambios pendientes y el historial de sincronización de la cuenta en este dispositivo. Tu biblioteca en este dispositivo se mantiene y los datos de otras cuentas no se tocan."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:104
+msgid "sync.removeDialog.title"
+msgstr "¿Eliminar los datos locales?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:44
+msgid "sync.rows.app"
+msgstr "Ajustes de la aplicación"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:38
+msgid "sync.rows.categories"
+msgstr "Categorías"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:37
+msgid "sync.rows.library"
+msgstr "Entradas de la biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:36
+msgid "sync.rows.mappings"
+msgstr "Enlaces a proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:39
+msgid "sync.rows.memberships"
+msgstr "Asignaciones a categorías"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:40
+msgid "sync.rows.progress"
+msgstr "Progreso de lectura"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:45
+msgid "sync.rows.providers"
+msgstr "Ajustes de proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:41
+msgid "sync.rows.reader"
+msgstr "Ajustes del lector"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:42
+msgid "sync.rows.theme"
+msgstr "Ajustes del tema"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:43
+msgid "sync.rows.themes"
+msgstr "Temas personalizados"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:35
+msgid "sync.rows.titles"
+msgstr "Títulos"
+
+#. Counts of records sent to and received from the account.
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:89
+msgid "sync.synced"
+msgstr "Sincronizado. Subidos: {pushed}; descargados: {pulled}."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:87
+msgid "sync.upToDate"
+msgstr "Ya está todo al día."

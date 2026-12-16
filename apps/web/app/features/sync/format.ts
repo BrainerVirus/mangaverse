@@ -1,11 +1,16 @@
+import { msg } from '@lingui/core/macro';
 import { formatters } from '@/i18n/formatters';
+import { i18n } from '@/i18n/runtime';
 import type { SyncLocalCounts } from '@/data/sync-repository';
 
 /** A short, stable status line: "Never", "Just now", "12 minutes ago", or a date. */
 export function formatLastSync(
   iso: string | null,
   now = Date.now(),
-  labels = { never: 'Never', justNow: 'Just now' },
+  labels = {
+    never: i18n._(msg({ id: 'sync.never', message: `Never` })),
+    justNow: i18n._(msg({ id: 'sync.justNow', message: `Just now` })),
+  },
 ): string {
   if (iso === null || iso.length === 0) return labels.never;
   const time = Date.parse(iso);
@@ -26,17 +31,18 @@ export interface UploadRow {
 
 /** The preview's per-collection rows, in the order they would be sent. */
 export function uploadRows(counts: SyncLocalCounts): readonly UploadRow[] {
-  return [
-    { label: 'Titles', count: counts.identities },
-    { label: 'Provider links', count: counts.mappings },
-    { label: 'Library entries', count: counts.libraryEntries },
-    { label: 'Categories', count: counts.categories },
-    { label: 'Category links', count: counts.memberships },
-    { label: 'Reading progress', count: counts.chapterReadStates },
-    { label: 'Reader settings', count: counts.readerPreferences },
-    { label: 'Theme settings', count: counts.themePreferences },
-    { label: 'Custom themes', count: counts.themes },
-    { label: 'App settings', count: counts.appSettings },
-    { label: 'Provider settings', count: counts.providerSettings },
-  ];
+  const rows = [
+    [msg({ id: 'sync.rows.titles', message: `Titles` }), counts.identities],
+    [msg({ id: 'sync.rows.mappings', message: `Provider links` }), counts.mappings],
+    [msg({ id: 'sync.rows.library', message: `Library entries` }), counts.libraryEntries],
+    [msg({ id: 'sync.rows.categories', message: `Categories` }), counts.categories],
+    [msg({ id: 'sync.rows.memberships', message: `Category links` }), counts.memberships],
+    [msg({ id: 'sync.rows.progress', message: `Reading progress` }), counts.chapterReadStates],
+    [msg({ id: 'sync.rows.reader', message: `Reader settings` }), counts.readerPreferences],
+    [msg({ id: 'sync.rows.theme', message: `Theme settings` }), counts.themePreferences],
+    [msg({ id: 'sync.rows.themes', message: `Custom themes` }), counts.themes],
+    [msg({ id: 'sync.rows.app', message: `App settings` }), counts.appSettings],
+    [msg({ id: 'sync.rows.providers', message: `Provider settings` }), counts.providerSettings],
+  ] as const;
+  return rows.map(([label, count]) => ({ label: i18n._(label), count }));
 }

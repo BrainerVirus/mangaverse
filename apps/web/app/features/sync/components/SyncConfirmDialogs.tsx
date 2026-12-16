@@ -1,3 +1,5 @@
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   Dialog,
@@ -17,13 +19,22 @@ export interface SyncDeleteDialogProps {
 }
 
 /** Confirms the destructive server-side delete (spec S9); local data stays. */
-export function SyncDeleteDialog({
+export function SyncDeleteDialog(props: SyncDeleteDialogProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSyncDeleteDialog {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSyncDeleteDialog({
   open,
   isDeleting,
   error,
   onCancel,
   onConfirm,
 }: SyncDeleteDialogProps) {
+  const { t } = useLingui();
   return (
     <Dialog
       open={open}
@@ -33,11 +44,14 @@ export function SyncDeleteDialog({
     >
       <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
-          <DialogTitle>Delete my sync data?</DialogTitle>
+          <DialogTitle>
+            {t({ id: 'sync.deleteDialog.title', message: `Delete my sync data?` })}
+          </DialogTitle>
           <DialogDescription>
-            This deletes your synced library metadata and reading progress from the server. Other
-            devices stop syncing and ask before doing anything. This device’s library is not
-            deleted.
+            {t({
+              id: 'sync.deleteDialog.body',
+              message: `This deletes your synced library metadata and reading progress from the server. Other devices stop syncing and ask before doing anything. This device’s library is not deleted.`,
+            })}
           </DialogDescription>
         </DialogHeader>
         {error !== null ? (
@@ -47,10 +61,12 @@ export function SyncDeleteDialog({
         ) : null}
         <DialogFooter>
           <Button variant="outline" disabled={isDeleting} onClick={onCancel}>
-            Cancel
+            {t({ id: 'sync.cancel', message: `Cancel` })}
           </Button>
           <Button variant="destructive" disabled={isDeleting} onClick={onConfirm}>
-            {isDeleting ? 'Deleting…' : 'Delete sync data'}
+            {isDeleting
+              ? t({ id: 'sync.deleteDialog.deleting', message: `Deleting…` })
+              : t({ id: 'sync.deleteDialog.confirm', message: `Delete sync data` })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -65,7 +81,16 @@ export interface SyncRemoveDialogProps {
 }
 
 /** Confirms clearing this device's account bookkeeping; the library is not removed. */
-export function SyncRemoveDialog({ open, onCancel, onConfirm }: SyncRemoveDialogProps) {
+export function SyncRemoveDialog(props: SyncRemoveDialogProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSyncRemoveDialog {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSyncRemoveDialog({ open, onCancel, onConfirm }: SyncRemoveDialogProps) {
+  const { t } = useLingui();
   return (
     <Dialog
       open={open}
@@ -75,18 +100,22 @@ export function SyncRemoveDialog({ open, onCancel, onConfirm }: SyncRemoveDialog
     >
       <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
-          <DialogTitle>Remove local data?</DialogTitle>
+          <DialogTitle>
+            {t({ id: 'sync.removeDialog.title', message: `Remove local data?` })}
+          </DialogTitle>
           <DialogDescription>
-            This removes this device’s pending changes and sync history for the account. Your
-            library on this device stays, and another account’s data is not touched.
+            {t({
+              id: 'sync.removeDialog.body',
+              message: `This removes this device’s pending changes and sync history for the account. Your library on this device stays, and another account’s data is not touched.`,
+            })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            {t({ id: 'sync.cancel', message: `Cancel` })}
           </Button>
           <Button variant="destructive" onClick={onConfirm}>
-            Remove local data
+            {t({ id: 'sync.remove', message: `Remove local data` })}
           </Button>
         </DialogFooter>
       </DialogContent>

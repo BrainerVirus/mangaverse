@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { i18n } from '@/i18n/runtime';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { Button, SettingsSection, useStateReducer } from '@app/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -80,9 +82,16 @@ function signInErrorMessage(
 function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
   if (outcome === undefined) return null;
   if (outcome.kind === 'synced') {
-    return outcome.pushed === 0 && outcome.pulled === 0
-      ? 'Already up to date.'
-      : `Synced: ${outcome.pushed} uploaded, ${outcome.pulled} downloaded.`;
+    const { pushed, pulled } = outcome;
+    return pushed === 0 && pulled === 0
+      ? i18n._(msg({ id: 'sync.upToDate', message: `Already up to date.` }))
+      : i18n._(
+          msg({
+            id: 'sync.synced',
+            comment: 'Counts of records sent to and received from the account.',
+            message: `Synced: ${pushed} uploaded, ${pulled} downloaded.`,
+          }),
+        );
   }
   if (outcome.kind === 'signed-out' || outcome.kind === 'failed') return outcome.message;
   return null;
@@ -140,12 +149,13 @@ function UnavailableSection({
   readonly onRetry?: () => void;
   readonly retryLabel?: string;
 }) {
+  const { t } = useLingui();
   return (
     <SyncFrame surface={surface}>
       <p className="type-body text-muted-foreground">{message}</p>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          {retryLabel ?? 'Retry'}
+          {retryLabel ?? t({ id: 'sync.retry', message: `Retry` })}
         </Button>
       ) : null}
     </SyncFrame>

@@ -1,3 +1,5 @@
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   Dialog,
@@ -21,16 +23,23 @@ export interface UploadPreviewDialogProps {
 }
 
 function CountsList({ pending }: { readonly pending: PendingSignIn }) {
+  const { t } = useLingui();
   const rows = uploadRows(pending.counts).filter((row) => row.count > 0);
   if (rows.length === 0) {
     return (
       <p className="type-body text-muted-foreground">
-        Nothing on this device yet. You can upload a library later from Settings.
+        {t({
+          id: 'sync.preview.empty',
+          message: `Nothing on this device yet. You can upload a library later from Settings.`,
+        })}
       </p>
     );
   }
   return (
-    <DividedList as="dl" aria-label="Rows that will upload">
+    <DividedList
+      as="dl"
+      aria-label={t({ id: 'sync.preview.rows', message: `Rows that will upload` })}
+    >
       {rows.map((row) => (
         <DividedRow key={row.label} as="div">
           <dt className="text-muted-foreground">{row.label}</dt>
@@ -46,15 +55,26 @@ function CountsList({ pending }: { readonly pending: PendingSignIn }) {
  * the account yet: the dialog is the confirmation, and every branch is an explicit user
  * choice (spec S9 and the lifecycle rules).
  */
-export function UploadPreviewDialog({
+export function UploadPreviewDialog(props: UploadPreviewDialogProps) {
+  return (
+    <LocaleScope>
+      <LocalizedUploadPreviewDialog {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedUploadPreviewDialog({
   pending,
   isSubmitting,
   error,
   onCancel,
   onChoose,
 }: UploadPreviewDialogProps) {
+  const { t } = useLingui();
   const secondAccount = pending.mode === 'second-account';
   const email = pending.email;
+  const previous =
+    pending.previousEmail ?? t({ id: 'sync.preview.anotherAccount', message: `another account` });
 
   return (
     <Dialog
@@ -67,12 +87,20 @@ export function UploadPreviewDialog({
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>
-            {secondAccount ? 'Sign in with a different account' : 'Upload this device’s library?'}
+            {secondAccount
+              ? t({ id: 'sync.preview.otherTitle', message: `Sign in with a different account` })
+              : t({ id: 'sync.preview.title', message: `Upload this device’s library?` })}
           </DialogTitle>
           <DialogDescription>
             {secondAccount
-              ? `This device was last used with ${pending.previousEmail ?? 'another account'}. Sync state is per account, so choose what happens to the library on this device.`
-              : `These rows will be added to ${email}. Page images and reading history stay on this device. The project owner can read what syncs.`}
+              ? t({
+                  id: 'sync.preview.other',
+                  message: `This device was last used with ${previous}. Sync state is per account, so choose what happens to the library on this device.`,
+                })
+              : t({
+                  id: 'sync.preview.body',
+                  message: `These rows will be added to ${email}. Page images and reading history stay on this device. The project owner can read what syncs.`,
+                })}
           </DialogDescription>
         </DialogHeader>
 
@@ -80,8 +108,10 @@ export function UploadPreviewDialog({
 
         {secondAccount ? (
           <p className="type-body text-muted-foreground">
-            Removing local data clears the previous account’s pending changes and sync history from
-            this device. The library stays.
+            {t({
+              id: 'sync.preview.removeHelp',
+              message: `Removing local data clears the previous account’s pending changes and sync history from this device. The library stays.`,
+            })}
           </p>
         ) : null}
 
@@ -98,10 +128,12 @@ export function UploadPreviewDialog({
         <div className="contain-inline-size">
           <DialogFooter>
             <Button variant="ghost" disabled={isSubmitting} onClick={onCancel}>
-              Cancel
+              {t({ id: 'sync.cancel', message: `Cancel` })}
             </Button>
             <Button variant="outline" disabled={isSubmitting} onClick={() => onChoose('keep')}>
-              {secondAccount ? 'Keep unsynced' : 'Keep local only'}
+              {secondAccount
+                ? t({ id: 'sync.preview.keepUnsynced', message: `Keep unsynced` })
+                : t({ id: 'sync.preview.keepLocal', message: `Keep local only` })}
             </Button>
             {secondAccount ? (
               <Button
@@ -109,12 +141,14 @@ export function UploadPreviewDialog({
                 disabled={isSubmitting}
                 onClick={() => onChoose('remove-previous')}
               >
-                Remove local data
+                {t({ id: 'sync.remove', message: `Remove local data` })}
               </Button>
             ) : null}
             <Button disabled={isSubmitting} onClick={() => onChoose('upload')}>
               <span className="min-w-0 truncate">
-                {isSubmitting ? 'Connecting…' : `Upload to ${email}`}
+                {isSubmitting
+                  ? t({ id: 'sync.preview.connecting', message: `Connecting…` })
+                  : t({ id: 'sync.preview.upload', message: `Upload to ${email}` })}
               </span>
             </Button>
           </DialogFooter>
