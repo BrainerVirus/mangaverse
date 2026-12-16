@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -18,6 +19,7 @@ import { rememberAccountResumeTarget, takeAccountResumeTarget } from '../lib/acc
 import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { subscribeSyncSessionChanged } from '../lib/sync-session-signal.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 /**
  * The static SPA build is used twice: for the Electron renderer, where the `done` routing
@@ -52,8 +54,20 @@ function accountGateRequired(): boolean {
  */
 function LoadingSurface() {
   return (
-    <output aria-label="Loading page" className="block min-h-full">
-      <span className="sr-only">Loading…</span>
+    <LocaleScope>
+      <LocalizedLoadingSurface />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLoadingSurface() {
+  const { t } = useLingui();
+  return (
+    <output
+      aria-label={t({ id: 'status.loadingPage', message: 'Loading page' })}
+      className="block min-h-full"
+    >
+      <span className="sr-only">{t({ id: 'library.paginator.loading', message: 'Loading…' })}</span>
     </output>
   );
 }

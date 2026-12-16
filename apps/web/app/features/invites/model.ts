@@ -1,3 +1,7 @@
+import type { I18n, MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { i18n as runtimeI18n } from '@/i18n/runtime';
+
 /**
  * The owner's invite list as the browser sees it (contract: `docs/invite-admin.md`).
  *
@@ -38,12 +42,17 @@ export type InviteAdminErrorCode =
   | 'upstream'
   | 'network';
 
-export const STATUS_LABEL: Record<InviteeStatus, string> = {
-  active: 'Active',
-  invited: 'Invited',
-  disabled: 'Disabled',
-  no_marker: 'No sync access',
+const STATUS_LABEL_DESCRIPTORS: Record<InviteeStatus, MessageDescriptor> = {
+  active: msg({ id: 'sync.devices.active', message: 'Active' }),
+  invited: msg({ id: 'invites.status.invited', message: 'Invited' }),
+  disabled: msg({ id: 'invites.status.disabled', message: 'Disabled' }),
+  no_marker: msg({ id: 'invites.status.noSync', message: 'No sync access' }),
 };
+
+/** The plain status word for one invitee row, in the active catalog. */
+export function inviteStatusLabel(status: InviteeStatus, i18n: I18n = runtimeI18n): string {
+  return i18n._(STATUS_LABEL_DESCRIPTORS[status]);
+}
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -58,57 +67,122 @@ export function normalizeEmail(raw: string): string | null {
  * Plain copy for every failure. Each names the problem and the next step, and none
  * repeats an address, a code or a server message.
  */
-export function inviteErrorMessage(code: InviteAdminErrorCode): string {
-  switch (code) {
-    case 'invalid_email':
-      return 'Enter a valid email address, like reader@example.com.';
-    case 'invalid_request':
-      return 'The server did not accept that request. Reload the page and try again.';
-    case 'not_found':
-      return 'That account no longer exists. Reload the page to refresh the list.';
-    case 'disabled':
-      return 'This account is disabled. Enable it before sending a code.';
-    case 'not_disabled':
-      return 'This account is not disabled. Reload the page to refresh the list.';
-    case 'self':
-      return 'You cannot disable or remove your own account.';
-    case 'confirmation_required':
-      return 'Type the account’s email exactly to confirm.';
-    case 'rate_limited':
-      return 'The email service is limiting sign-in codes. Try again later.';
-    case 'not_configured':
-      return 'Sending sign-in codes is not configured on this server.';
-    case 'upstream':
-      return 'The server could not finish that. Nothing was changed on this page; try again.';
-    case 'network':
-      return 'Could not reach the server. Check your connection and try again.';
-  }
+const INVITE_ERROR_DESCRIPTORS: Record<InviteAdminErrorCode, MessageDescriptor> = {
+  invalid_email: msg({
+    id: 'invites.error.invalidEmail',
+    message: 'Enter a valid email address, like reader@example.com.',
+  }),
+  invalid_request: msg({
+    id: 'invites.error.invalidRequest',
+    message: 'The server did not accept that request. Reload the page and try again.',
+  }),
+  not_found: msg({
+    id: 'invites.error.notFound',
+    message: 'That account no longer exists. Reload the page to refresh the list.',
+  }),
+  disabled: msg({
+    id: 'invites.error.disabled',
+    message: 'This account is disabled. Enable it before sending a code.',
+  }),
+  not_disabled: msg({
+    id: 'invites.error.notDisabled',
+    message: 'This account is not disabled. Reload the page to refresh the list.',
+  }),
+  self: msg({
+    id: 'invites.error.self',
+    message: 'You cannot disable or remove your own account.',
+  }),
+  confirmation_required: msg({
+    id: 'invites.error.confirmationRequired',
+    message: 'Type the account’s email exactly to confirm.',
+  }),
+  rate_limited: msg({
+    id: 'invites.error.rateLimited',
+    message: 'The email service is limiting sign-in codes. Try again later.',
+  }),
+  not_configured: msg({
+    id: 'invites.error.notConfigured',
+    message: 'Sending sign-in codes is not configured on this server.',
+  }),
+  upstream: msg({
+    id: 'invites.error.upstream',
+    message: 'The server could not finish that. Nothing was changed on this page; try again.',
+  }),
+  network: msg({
+    id: 'invites.error.network',
+    message: 'Could not reach the server. Check your connection and try again.',
+  }),
+};
+
+/**
+ * Plain copy for every failure. Each names the problem and the next step, and none
+ * repeats an address, a code or a server message.
+ */
+export function inviteErrorMessage(code: InviteAdminErrorCode, i18n: I18n = runtimeI18n): string {
+  return i18n._(INVITE_ERROR_DESCRIPTORS[code]);
 }
 
 /** The success line for an invite, by what happened to the sign-in code. */
-export function inviteSentMessage(email: string, codeRequest: CodeRequestOutcome): string {
+export function inviteSentMessage(
+  email: string,
+  codeRequest: CodeRequestOutcome,
+  i18n: I18n = runtimeI18n,
+): string {
   switch (codeRequest) {
     case 'sent':
-      return `Invited ${email}. A sign-in code is on its way.`;
+      return i18n._(
+        msg({
+          id: 'invites.sent.sent',
+          message: `Invited ${email}. A sign-in code is on its way.`,
+        }),
+      );
     case 'rate_limited':
-      return `Invited ${email}, but the email service is limiting codes. Use Resend later.`;
+      return i18n._(
+        msg({
+          id: 'invites.sent.rateLimited',
+          message: `Invited ${email}, but the email service is limiting codes. Use Resend later.`,
+        }),
+      );
     case 'not_configured':
-      return `Invited ${email}. Sending codes is not configured, so no email was sent.`;
+      return i18n._(
+        msg({
+          id: 'invites.sent.notConfigured',
+          message: `Invited ${email}. Sending codes is not configured, so no email was sent.`,
+        }),
+      );
     case 'skipped':
-      return `Invited ${email}. No code was sent.`;
+      return i18n._(
+        msg({ id: 'invites.sent.skipped', message: `Invited ${email}. No code was sent.` }),
+      );
   }
 }
 
 /** The success line for a resend. */
-export function resendMessage(email: string, codeRequest: CodeRequestOutcome): string {
+export function resendMessage(
+  email: string,
+  codeRequest: CodeRequestOutcome,
+  i18n: I18n = runtimeI18n,
+): string {
   switch (codeRequest) {
     case 'sent':
-      return `Sent a new sign-in code to ${email}.`;
+      return i18n._(
+        msg({ id: 'invites.resend.sent', message: `Sent a new sign-in code to ${email}.` }),
+      );
     case 'rate_limited':
-      return 'The email service is limiting sign-in codes. Try again later.';
+      return i18n._(
+        msg({
+          id: 'invites.error.rateLimited',
+          message: 'The email service is limiting sign-in codes. Try again later.',
+        }),
+      );
     case 'not_configured':
-      return 'Sending sign-in codes is not configured on this server.';
+      return i18n._(
+        msg({
+          id: 'invites.error.notConfigured',
+          message: 'Sending sign-in codes is not configured on this server.',
+        }),
+      );
     case 'skipped':
-      return 'No code was sent.';
+      return i18n._(msg({ id: 'invites.resend.skipped', message: 'No code was sent.' }));
   }
 }

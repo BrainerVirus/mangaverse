@@ -1,4 +1,7 @@
 import { useRef, type FormEvent } from 'react';
+import type { I18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -21,9 +24,9 @@ import {
 import {
   inviteErrorMessage,
   inviteSentMessage,
+  inviteStatusLabel,
   normalizeEmail,
   resendMessage,
-  STATUS_LABEL,
   type Invitee,
   type InviteeList,
   type InviteAdminErrorCode,
@@ -38,6 +41,7 @@ import {
 } from '../invitee-list.js';
 import type { InviteAdminResult, InviteAdminTransport } from '../transport.js';
 import { RevokeDialog, type RevokeAction } from './RevokeDialog.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 export interface InvitesPanelProps {
   /** `null` while the local database (which holds the session) is still opening. */
@@ -101,23 +105,48 @@ function panelReducer(state: PanelState, event: PanelEvent): PanelState {
 
 const INITIAL_STATE: PanelState = { busy: null, notice: null, dialog: null };
 
-function failureText(code: InviteAdminErrorCode | 'unavailable'): string {
+function failureText(code: InviteAdminErrorCode | 'unavailable', i18n: I18n): string {
   return code === 'unavailable'
-    ? 'Your session ended. Sign in again, then reload this page.'
-    : inviteErrorMessage(code);
+    ? i18n._(
+        msg({
+          id: 'invites.sessionEnded',
+          message: 'Your session ended. Sign in again, then reload this page.',
+        }),
+      )
+    : inviteErrorMessage(code, i18n);
 }
 
-const REVOKED_NOTICE: Record<RevokeAction, (email: string) => string> = {
-  disable: (email) => `Disabled ${email}. Their synced library is kept.`,
-  remove: (email) => `Removed ${email} and deleted their synced data.`,
-};
+function revokedNotice(action: RevokeAction, email: string, i18n: I18n): string {
+  return action === 'disable'
+    ? i18n._(
+        msg({
+          id: 'invites.notice.disabled',
+          message: `Disabled ${email}. Their synced library is kept.`,
+        }),
+      )
+    : i18n._(
+        msg({
+          id: 'invites.notice.removed',
+          message: `Removed ${email} and deleted their synced data.`,
+        }),
+      );
+}
 
 /**
  * The owner's Advanced > Invites page. Every visitor who is not the owner (signed out,
  * another account, a server without the endpoint) sees the same "not available" note and
  * no controls; the list endpoint answers them all with the same 404.
  */
-export function InvitesPanel({ transport }: InvitesPanelProps) {
+export function InvitesPanel(props: InvitesPanelProps) {
+  return (
+    <LocaleScope>
+      <LocalizedInvitesPanel {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedInvitesPanel({ transport }: InvitesPanelProps) {
+  const { t, i18n } = useLingui();
   const queryClient = useQueryClient();
   const queryKey = useInviteListKey();
   const list = useInviteList(transport);
@@ -126,13 +155,20 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
   const inFlight = useRef(false);
 
   const result = list.data;
+  const title = t({ id: 'invites.title', message: 'Invites' });
   const header = (
-    <PageHeader title="Invites" description="Invite people by email and manage their access." />
+    <PageHeader
+      title={title}
+      description={t({
+        id: 'invites.description',
+        message: 'Invite people by email and manage their access.',
+      })}
+    />
   );
 
   if (transport === null || result === undefined) {
     return (
-      <section aria-label="Invites" aria-busy="true" className="flex flex-col gap-6">
+      <section aria-label={title} aria-busy="true" className="flex flex-col gap-6">
         {header}
         <InvitesSkeleton />
       </section>
@@ -141,21 +177,27 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
 
   if (!result.ok && result.code === 'unavailable') {
     return (
-      <section aria-label="Invites" className="flex flex-col gap-6">
+      <section aria-label={title} className="flex flex-col gap-6">
         {header}
-        <EmptyNote>This page isn’t available.</EmptyNote>
+        <EmptyNote>
+          {t({ id: 'invites.unavailable', message: 'This page isn’t available.' })}
+        </EmptyNote>
       </section>
     );
   }
 
   if (!result.ok) {
+    const reason = failureText(result.code, i18n);
     return (
-      <section aria-label="Invites" className="flex flex-col gap-6">
+      <section aria-label={title} className="flex flex-col gap-6">
         {header}
         <StateFrame padding="compact">
           <div className="flex flex-col items-center gap-3">
             <p className="text-sm text-muted-foreground" role="alert">
-              Couldn’t load the invite list. {failureText(result.code)}
+              {t({
+                id: 'invites.loadFailed',
+                message: `Couldn’t load the invite list. ${reason}`,
+              })}
             </p>
             <Button
               variant="outline"
@@ -164,7 +206,9 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
                 void list.refetch();
               }}
             >
-              {list.isFetching ? 'Retrying…' : 'Retry'}
+              {list.isFetching
+                ? t({ id: 'invites.retrying', message: 'Retrying…' })
+                : t({ id: 'state.error.retry', message: 'Retry' })}
             </Button>
           </div>
         </StateFrame>
@@ -199,14 +243,20 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
     if (email === null) {
       dispatch({
         type: 'finish',
-        notice: { tone: 'error', text: inviteErrorMessage('invalid_email') },
+        notice: { tone: 'error', text: inviteErrorMessage('invalid_email', i18n) },
       });
       return;
     }
     if (selfEmail !== null && email === selfEmail.toLowerCase()) {
       dispatch({
         type: 'finish',
-        notice: { tone: 'error', text: 'That’s your own account. It doesn’t need an invite.' },
+        notice: {
+          tone: 'error',
+          text: t({
+            id: 'invites.error.ownAccount',
+            message: 'That’s your own account. It doesn’t need an invite.',
+          }),
+        },
       });
       return;
     }
@@ -218,8 +268,14 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
           tone: 'error',
           text:
             existing.status === 'disabled'
-              ? `${email} is disabled. Enable it before sending a code.`
-              : `${email} is already invited. Use Resend on its row to send a new code.`,
+              ? t({
+                  id: 'invites.error.disabledExisting',
+                  message: `${email} is disabled. Enable it before sending a code.`,
+                })
+              : t({
+                  id: 'invites.error.alreadyInvited',
+                  message: `${email} is already invited. Use Resend on its row to send a new code.`,
+                }),
         },
       });
       return;
@@ -228,14 +284,20 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
     void admin.invite(email).then((outcome) => {
       inFlight.current = false;
       if (!outcome.ok) {
-        dispatch({ type: 'finish', notice: { tone: 'error', text: failureText(outcome.code) } });
+        dispatch({
+          type: 'finish',
+          notice: { tone: 'error', text: failureText(outcome.code, i18n) },
+        });
         return;
       }
       update((current) => withInvited(current, outcome.value.userId, email));
       form.reset();
       dispatch({
         type: 'finish',
-        notice: { tone: 'success', text: inviteSentMessage(email, outcome.value.codeRequest) },
+        notice: {
+          tone: 'success',
+          text: inviteSentMessage(email, outcome.value.codeRequest, i18n),
+        },
       });
     });
   }
@@ -249,9 +311,9 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
         notice: outcome.ok
           ? {
               tone: outcome.value.codeRequest === 'sent' ? 'success' : 'error',
-              text: resendMessage(row.email, outcome.value.codeRequest),
+              text: resendMessage(row.email, outcome.value.codeRequest, i18n),
             }
-          : { tone: 'error', text: failureText(outcome.code) },
+          : { tone: 'error', text: failureText(outcome.code, i18n) },
       });
     });
   }
@@ -265,8 +327,14 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
       dispatch({
         type: 'finish',
         notice: outcome.ok
-          ? { tone: 'success', text: `Enabled ${row.email}. They can sign in and sync again.` }
-          : { tone: 'error', text: failureText(outcome.code) },
+          ? {
+              tone: 'success',
+              text: t({
+                id: 'invites.notice.enabled',
+                message: `Enabled ${row.email}. They can sign in and sync again.`,
+              }),
+            }
+          : { tone: 'error', text: failureText(outcome.code, i18n) },
       });
     });
   }
@@ -276,14 +344,14 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
     const done = (outcome: InviteAdminResult<unknown>, apply: () => void) => {
       inFlight.current = false;
       if (!outcome.ok) {
-        dispatch({ type: 'dialog-failed', error: failureText(outcome.code) });
+        dispatch({ type: 'dialog-failed', error: failureText(outcome.code, i18n) });
         return;
       }
       apply();
       dispatch({ type: 'close-dialog' });
       dispatch({
         type: 'finish',
-        notice: { tone: 'success', text: REVOKED_NOTICE[dialog.action](dialog.email) },
+        notice: { tone: 'success', text: revokedNotice(dialog.action, dialog.email, i18n) },
       });
     };
     if (dialog.action === 'disable') {
@@ -308,78 +376,24 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
   const anyBusy = busy !== null;
 
   return (
-    <section aria-label="Invites" className="flex flex-col gap-6">
+    <section aria-label={title} className="flex flex-col gap-6">
       {header}
-      <Card>
-        <CardHeader>
-          <CardTitle level={2} size="heading">
-            Invite someone
-          </CardTitle>
-          <CardDescription>
-            They get an email with a sign-in code. Accounts exist only by invitation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <form className="flex flex-col gap-2" noValidate onSubmit={submitInvite}>
-            <Label htmlFor="invite-email">Email address</Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                id="invite-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="reader@example.com"
-                disabled={busy?.kind === 'invite'}
-                className="min-w-0 flex-1 basis-56"
-              />
-              <Button type="submit" disabled={anyBusy}>
-                {busy?.kind === 'invite' ? 'Sending invite…' : 'Send invite'}
-              </Button>
-            </div>
-          </form>
-          <output
-            aria-live="polite"
-            className={
-              state.notice?.tone === 'error'
-                ? 'block min-h-5 text-sm text-destructive'
-                : 'block min-h-5 text-sm text-muted-foreground'
-            }
-          >
-            {state.notice?.text ?? ''}
-          </output>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle level={2} size="heading">
-            Invited accounts
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {invitees.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No one has been invited yet.</p>
-          ) : (
-            <DividedList aria-label="Invited accounts">
-              {invitees.map((row) => (
-                <InviteeRow
-                  key={row.userId}
-                  row={row}
-                  isSelf={row.userId === selfId}
-                  busy={busy}
-                  onResend={() => resend(row)}
-                  onEnable={() => enable(row)}
-                  onDisable={() => openDialog('disable', row)}
-                  onRemove={() => openDialog('remove', row)}
-                />
-              ))}
-            </DividedList>
-          )}
-        </CardContent>
-      </Card>
-
+      <InviteCreateCard
+        busy={busy}
+        anyBusy={anyBusy}
+        notice={state.notice}
+        onSubmit={submitInvite}
+      />
+      <InvitedAccountsCard
+        invitees={invitees}
+        selfId={selfId}
+        i18n={i18n}
+        busy={busy}
+        onResend={resend}
+        onEnable={enable}
+        onDisable={(row) => openDialog('disable', row)}
+        onRemove={(row) => openDialog('remove', row)}
+      />
       {state.dialog !== null ? (
         <RevokeDialog
           action={state.dialog.action}
@@ -398,10 +412,131 @@ export function InvitesPanel({ transport }: InvitesPanelProps) {
   );
 }
 
+function InviteCreateCard({
+  busy,
+  anyBusy,
+  notice,
+  onSubmit,
+}: {
+  readonly busy: Busy;
+  readonly anyBusy: boolean;
+  readonly notice: Notice | null;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle level={2} size="heading">
+          {t({ id: 'invites.inviteSomeone', message: 'Invite someone' })}
+        </CardTitle>
+        <CardDescription>
+          {t({
+            id: 'invites.inviteSomeone.description',
+            message: 'They get an email with a sign-in code. Accounts exist only by invitation.',
+          })}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <form className="flex flex-col gap-2" noValidate onSubmit={onSubmit}>
+          <Label htmlFor="invite-email">
+            {t({ id: 'invites.email', message: 'Email address' })}
+          </Label>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              id="invite-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="reader@example.com"
+              disabled={busy?.kind === 'invite'}
+              className="min-w-0 flex-1 basis-56"
+            />
+            <Button type="submit" disabled={anyBusy}>
+              {busy?.kind === 'invite'
+                ? t({ id: 'invites.sendingInvite', message: 'Sending invite…' })
+                : t({ id: 'invites.sendInvite', message: 'Send invite' })}
+            </Button>
+          </div>
+        </form>
+        <output
+          aria-live="polite"
+          className={
+            notice?.tone === 'error'
+              ? 'block min-h-5 text-sm text-destructive'
+              : 'block min-h-5 text-sm text-muted-foreground'
+          }
+        >
+          {notice?.text ?? ''}
+        </output>
+      </CardContent>
+    </Card>
+  );
+}
+
+function InvitedAccountsCard({
+  invitees,
+  selfId,
+  i18n,
+  busy,
+  onResend,
+  onEnable,
+  onDisable,
+  onRemove,
+}: {
+  readonly invitees: readonly Invitee[];
+  readonly selfId: string | null;
+  readonly i18n: I18n;
+  readonly busy: Busy;
+  onResend: (row: Invitee) => void;
+  onEnable: (row: Invitee) => void;
+  onDisable: (row: Invitee) => void;
+  onRemove: (row: Invitee) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle level={2} size="heading">
+          {t({ id: 'invites.invitedAccounts', message: 'Invited accounts' })}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {invitees.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t({ id: 'invites.empty', message: 'No one has been invited yet.' })}
+          </p>
+        ) : (
+          <DividedList
+            aria-label={t({ id: 'invites.invitedAccounts', message: 'Invited accounts' })}
+          >
+            {invitees.map((row) => (
+              <InviteeRow
+                key={row.userId}
+                row={row}
+                isSelf={row.userId === selfId}
+                i18n={i18n}
+                busy={busy}
+                onResend={() => onResend(row)}
+                onEnable={() => onEnable(row)}
+                onDisable={() => onDisable(row)}
+                onRemove={() => onRemove(row)}
+              />
+            ))}
+          </DividedList>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 interface InviteeRowProps {
   readonly row: Invitee;
   readonly isSelf: boolean;
   readonly busy: Busy;
+  readonly i18n: I18n;
   onResend: () => void;
   onEnable: () => void;
   onDisable: () => void;
@@ -412,11 +547,13 @@ function InviteeRow({
   row,
   isSelf,
   busy,
+  i18n,
   onResend,
   onEnable,
   onDisable,
   onRemove,
 }: InviteeRowProps) {
+  const { t } = useLingui();
   const working = busy?.kind === 'row' && busy.userId === row.userId ? busy.action : null;
   const disabled = busy !== null;
   return (
@@ -425,11 +562,11 @@ function InviteeRow({
         <span className="text-sm font-medium break-all">{row.email}</span>
         <div className="flex flex-wrap gap-2">
           <Badge size="meta" variant={row.status === 'disabled' ? 'destructive' : 'outline'}>
-            {STATUS_LABEL[row.status]}
+            {inviteStatusLabel(row.status, i18n)}
           </Badge>
           {isSelf ? (
             <Badge size="meta" variant="secondary">
-              You
+              {t({ id: 'invites.you', message: 'You' })}
             </Badge>
           ) : null}
         </div>
@@ -438,20 +575,24 @@ function InviteeRow({
         <div className="flex flex-wrap gap-2">
           {row.status === 'disabled' ? (
             <Button size="sm" variant="outline" disabled={disabled} onClick={onEnable}>
-              {working === 'enable' ? 'Enabling…' : 'Enable'}
+              {working === 'enable'
+                ? t({ id: 'invites.enabling', message: 'Enabling…' })
+                : t({ id: 'invites.enable', message: 'Enable' })}
             </Button>
           ) : (
             <>
               <Button size="sm" variant="outline" disabled={disabled} onClick={onResend}>
-                {working === 'resend' ? 'Sending…' : 'Resend code'}
+                {working === 'resend'
+                  ? t({ id: 'signin.sending', message: 'Sending…' })
+                  : t({ id: 'signin.resend', message: 'Resend code' })}
               </Button>
               <Button size="sm" variant="outline" disabled={disabled} onClick={onDisable}>
-                Disable
+                {t({ id: 'invites.disable', message: 'Disable' })}
               </Button>
             </>
           )}
           <Button size="sm" variant="ghost" disabled={disabled} onClick={onRemove}>
-            Remove
+            {t({ id: 'invites.remove', message: 'Remove' })}
           </Button>
         </div>
       )}

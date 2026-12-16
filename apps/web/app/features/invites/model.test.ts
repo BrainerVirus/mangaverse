@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   inviteErrorMessage,
   inviteSentMessage,
+  inviteStatusLabel,
   normalizeEmail,
   resendMessage,
-  STATUS_LABEL,
   type InviteAdminErrorCode,
+  type InviteeStatus,
 } from './model.js';
 
 describe('normalizeEmail', () => {
@@ -90,7 +91,10 @@ describe('invite and resend success messages', () => {
   });
 
   it('status labels are the plain words the list shows', () => {
-    expect(STATUS_LABEL).toEqual({
+    const statuses: InviteeStatus[] = ['active', 'invited', 'disabled', 'no_marker'];
+    expect(
+      Object.fromEntries(statuses.map((status) => [status, inviteStatusLabel(status)])),
+    ).toEqual({
       active: 'Active',
       invited: 'Invited',
       disabled: 'Disabled',

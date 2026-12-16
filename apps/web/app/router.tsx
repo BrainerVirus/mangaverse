@@ -1,8 +1,10 @@
+import { useLingui } from '@lingui/react/macro';
 import { createRouter } from '@tanstack/react-router';
 import type { PlatformCapabilities } from '@app/platform';
 import { routeTree } from './routeTree.gen';
 import { NotFoundPage, RouteErrorPage } from './components/StatusPages.js';
 import { feedback } from './lib/app-feedback.js';
+import { LocaleScope } from './i18n/LocaleScope.js';
 
 interface RouterContext {
   platformDetectFn?: () => PlatformCapabilities;
@@ -16,8 +18,20 @@ interface RouterContext {
  */
 function RoutePending() {
   return (
-    <output aria-label="Loading page" className="block min-h-full">
-      <span className="sr-only">Loading…</span>
+    <LocaleScope>
+      <LocalizedRoutePending />
+    </LocaleScope>
+  );
+}
+
+function LocalizedRoutePending() {
+  const { t } = useLingui();
+  return (
+    <output
+      aria-label={t({ id: 'status.loadingPage', message: 'Loading page' })}
+      className="block min-h-full"
+    >
+      <span className="sr-only">{t({ id: 'library.paginator.loading', message: 'Loading…' })}</span>
     </output>
   );
 }

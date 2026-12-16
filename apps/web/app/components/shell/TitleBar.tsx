@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { UpdatePill } from './update-pill.js';
 import type { PlatformUpdateState, PlatformWindowChrome } from '@app/platform';
 
@@ -35,9 +37,18 @@ export interface TitleBarViewProps {
  * once a restart is waiting (a click restarts and installs; main queues it while a chapter is
  * open and the pill then reads "Restart queued"), and a pill that takes no click while it installs.
  */
-export function TitleBarView({ chrome, update, onOpenUpdates, onInstall }: TitleBarViewProps) {
+export function TitleBarView(props: TitleBarViewProps) {
+  return (
+    <LocaleScope>
+      <LocalizedTitleBarView {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedTitleBarView({ chrome, update, onOpenUpdates, onInstall }: TitleBarViewProps) {
+  const { i18n } = useLingui();
   if (chrome === null || chrome.fullScreen) return null;
-  const action = titleBarUpdate(update);
+  const action = titleBarUpdate(update, i18n);
   const clicks = { settings: onOpenUpdates, install: onInstall, none: undefined };
   return (
     <div data-title-bar data-platform={chrome.platform} className="title-bar">
