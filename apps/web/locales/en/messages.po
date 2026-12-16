@@ -4116,3 +4116,863 @@ msgstr "Remove from library"
 #: app/features/search/components/VirtualSearchGrid.tsx:64
 msgid "searchGrid.label"
 msgstr "Search results"
+
+#. js-lingui-explicit-id
+#: app/features/downloads/download-engine.ts:412
+msgid "downloads.chapterNotFound"
+msgstr "Chapter not found."
+
+#. js-lingui-explicit-id
+#: app/features/downloads/notices.ts:24
+msgid "downloads.manageStorage"
+msgstr "Manage storage"
+
+#. js-lingui-explicit-id
+#: app/features/downloads/download-engine.ts:419
+msgid "downloads.noProvider"
+msgstr "This chapter has no provider to download from."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: chapterTitle ?? download.chapterId
+#: app/features/downloads/notices.ts:18
+msgid "downloads.storageFull"
+msgstr "The device is out of storage, so “{0}” stopped downloading. Pages already saved were kept."
+
+#. js-lingui-explicit-id
+#: app/routes/reader.$chapterId.lazy.tsx:165
+msgid "reader.route.dbNotReady"
+msgstr "Local database is not ready."
+
+#. js-lingui-explicit-id
+#: app/routes/reader.$chapterId.lazy.tsx:328
+msgid "reader.route.moreSettings"
+msgstr "More settings"
+
+#. js-lingui-explicit-id
+#: app/routes/reader.$chapterId.lazy.tsx:155
+msgid "reader.route.writeFailed"
+msgstr "Your latest reading changes could not be saved."
+
+#. js-lingui-explicit-id
+#: app/routes/settings.reader.lazy.tsx:118
+#: app/routes/settings.reader.lazy.tsx:154
+msgid "readerSettings.dbNotReady"
+msgstr "Local database is not ready."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:141
+msgid "readerSettings.setting.backgroundColor.description"
+msgstr "Color behind the page, independent of the app theme."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:22
+msgid "readerSettings.setting.backgroundColor.label"
+msgstr "Background color"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:177
+msgid "readerSettings.setting.chromeVisibility.description"
+msgstr "Choose when the reader controls are visible."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:49
+msgid "readerSettings.setting.chromeVisibility.label"
+msgstr "Reader chrome"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:205
+msgid "readerSettings.setting.dataSaver.description"
+msgstr "Load only the page being read. Switch this on manually."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:71
+msgid "readerSettings.setting.dataSaver.label"
+msgstr "Data saver"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:257
+msgid "readerSettings.setting.diagnosticsEnabled.description"
+msgstr "Measure this reading session; see the results under Chapter actions."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:114
+msgid "readerSettings.setting.diagnosticsEnabled.label"
+msgstr "Reader diagnostics"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:213
+msgid "readerSettings.setting.displayDownscale.description"
+msgstr "Saves memory, not data. Stored pages keep their original bytes."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:76
+msgid "readerSettings.setting.displayDownscale.label"
+msgstr "Display downscale"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:245
+msgid "readerSettings.setting.doubleTapZoom.description"
+msgstr "Zoom level after a double tap."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:108
+msgid "readerSettings.setting.doubleTapZoom.label"
+msgstr "Double-tap zoom"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:133
+msgid "readerSettings.setting.fitMode.description"
+msgstr "Auto fits the screen when paged and the width in strips."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:20
+msgid "readerSettings.setting.fitMode.label"
+msgstr "Page fit"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:193
+msgid "readerSettings.setting.fullscreenOnOpen.description"
+msgstr "Open chapters in fullscreen when supported."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:62
+msgid "readerSettings.setting.fullscreenOnOpen.label"
+msgstr "Fullscreen on open"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:237
+msgid "readerSettings.setting.gestureSensitivity.description"
+msgstr "Adjust the sensitivity of reader gestures."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:100
+msgid "readerSettings.setting.gestureSensitivity.label"
+msgstr "Gesture sensitivity"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:233
+msgid "readerSettings.setting.imageSmoothing.description"
+msgstr "Smooth image pixels when scaling pages."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:96
+msgid "readerSettings.setting.imageSmoothing.label"
+msgstr "Image smoothing"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:189
+msgid "readerSettings.setting.keepScreenOn.description"
+msgstr "Keep the display awake while reading when supported."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:61
+msgid "readerSettings.setting.keepScreenOn.label"
+msgstr "Keep screen on"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:169
+msgid "readerSettings.setting.keyboardShortcuts.description"
+msgstr "Customize the standard reader key bindings."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:41
+msgid "readerSettings.setting.keyboardShortcuts.label"
+msgstr "Keyboard shortcuts"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:221
+msgid "readerSettings.setting.longStripOptimization.description"
+msgstr "Optimize very tall pages in continuous strips."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:84
+msgid "readerSettings.setting.longStripOptimization.label"
+msgstr "Long-strip optimization"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:217
+msgid "readerSettings.setting.lowMemoryMode.description"
+msgstr "Reduce reader resource use on constrained devices."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:80
+msgid "readerSettings.setting.lowMemoryMode.label"
+msgstr "Low-memory mode"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:153
+msgid "readerSettings.setting.maxStripWidthPercent.description"
+msgstr "Auto uses full width on phones and about 70% on wide screens."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:31
+msgid "readerSettings.setting.maxStripWidthPercent.label"
+msgstr "Max strip width"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:253
+msgid "readerSettings.setting.maxZoom.description"
+msgstr "Highest available zoom level."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:113
+msgid "readerSettings.setting.maxZoom.label"
+msgstr "Maximum zoom"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:249
+msgid "readerSettings.setting.minZoom.description"
+msgstr "Lowest available zoom level."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:112
+msgid "readerSettings.setting.minZoom.label"
+msgstr "Minimum zoom"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:161
+msgid "readerSettings.setting.navigationDirection.description"
+msgstr "Invert the forward and back directions of the reader controls."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:36
+msgid "readerSettings.setting.navigationDirection.label"
+msgstr "Navigation direction"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:229
+msgid "readerSettings.setting.nextChapterThresholdPercent.description"
+msgstr "How far past the strip to scroll before offering the next chapter."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:92
+msgid "readerSettings.setting.nextChapterThresholdPercent.label"
+msgstr "Next-chapter threshold"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:129
+msgid "readerSettings.setting.pageLayout.description"
+msgstr "Auto uses spreads in landscape and single pages in portrait."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:19
+msgid "readerSettings.setting.pageLayout.label"
+msgstr "Page layout"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:173
+msgid "readerSettings.setting.pageTransition.description"
+msgstr "Animate page turns only when reduced motion is off."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:45
+msgid "readerSettings.setting.pageTransition.label"
+msgstr "Page transition"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:241
+msgid "readerSettings.setting.pinchSensitivity.description"
+msgstr "Adjust how quickly pinching zooms the page."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:104
+msgid "readerSettings.setting.pinchSensitivity.label"
+msgstr "Pinch sensitivity"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:209
+msgid "readerSettings.setting.prefetchBudgetBytes.description"
+msgstr "Maximum new bytes to download ahead per chapter."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:72
+msgid "readerSettings.setting.prefetchBudgetBytes.label"
+msgstr "Prefetch budget"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:197
+msgid "readerSettings.setting.preloadAhead.description"
+msgstr "Number of pages to warm ahead of the current page."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:66
+msgid "readerSettings.setting.preloadAhead.label"
+msgstr "Preload ahead"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:201
+msgid "readerSettings.setting.preloadBehind.description"
+msgstr "Number of pages to keep warm behind the current page."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:67
+msgid "readerSettings.setting.preloadBehind.label"
+msgstr "Preload behind"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:125
+msgid "readerSettings.setting.readingMode.description"
+msgstr "Auto uses the title choice, page shape, provider tags, then the global default."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:18
+msgid "readerSettings.setting.readingMode.label"
+msgstr "Reading mode"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:185
+msgid "readerSettings.setting.showChapterTransition.description"
+msgstr "Offer the next chapter at the end of the current one."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:57
+msgid "readerSettings.setting.showChapterTransition.label"
+msgstr "Chapter transition screen"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:181
+msgid "readerSettings.setting.showPageNumber.description"
+msgstr "Show the current and total pages in the reader controls."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:53
+msgid "readerSettings.setting.showPageNumber.label"
+msgstr "Show page number"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:145
+msgid "readerSettings.setting.spreadOffset.description"
+msgstr "Show the cover alone or pair from the first page."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:26
+msgid "readerSettings.setting.spreadOffset.label"
+msgstr "Spread offset"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:261
+msgid "readerSettings.setting.tapZoneDebugOverlay.description"
+msgstr "Show the active tap zones over the page."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:118
+msgid "readerSettings.setting.tapZoneDebugOverlay.label"
+msgstr "Tap zone overlay"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:157
+msgid "readerSettings.setting.tapZoneLayout.description"
+msgstr "Choose which areas of the reader respond to a tap."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:35
+msgid "readerSettings.setting.tapZoneLayout.label"
+msgstr "Tap zones"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:225
+msgid "readerSettings.setting.tilingThreshold.description"
+msgstr "Split tall strip pages into smaller display tiles."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:88
+msgid "readerSettings.setting.tilingThreshold.label"
+msgstr "Tall-page tiling threshold"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:137
+msgid "readerSettings.setting.verticalGapPx.description"
+msgstr "Space between pages in a continuous strip."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:21
+msgid "readerSettings.setting.verticalGapPx.label"
+msgstr "Strip gap"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:165
+msgid "readerSettings.setting.wheelBehavior.description"
+msgstr "Choose what the mouse wheel does in the reader."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:40
+msgid "readerSettings.setting.wheelBehavior.label"
+msgstr "Mouse wheel"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:149
+msgid "readerSettings.setting.widePageMode.description"
+msgstr "Show a landscape page alone or split it across the spread."
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:30
+msgid "readerSettings.setting.widePageMode.label"
+msgstr "Wide pages"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:282
+msgid "readerSettings.vocabulary.fit.auto"
+msgstr "Auto"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:285
+msgid "readerSettings.vocabulary.fit.contain"
+msgstr "Fit screen"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:286
+msgid "readerSettings.vocabulary.fit.cover"
+msgstr "Fill screen"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:284
+msgid "readerSettings.vocabulary.fit.height"
+msgstr "Fit height"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:287
+msgid "readerSettings.vocabulary.fit.original"
+msgstr "Original size"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:283
+msgid "readerSettings.vocabulary.fit.width"
+msgstr "Fit width"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:275
+msgid "readerSettings.vocabulary.layout.auto"
+msgstr "Auto"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:277
+msgid "readerSettings.vocabulary.layout.double"
+msgstr "Double page"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:276
+msgid "readerSettings.vocabulary.layout.single"
+msgstr "Single page"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:278
+msgid "readerSettings.vocabulary.layout.smartSpread"
+msgstr "Smart spread"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:268
+msgid "readerSettings.vocabulary.mode.auto"
+msgstr "Auto"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:270
+msgid "readerSettings.vocabulary.mode.ltr"
+msgstr "Left to right"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:269
+msgid "readerSettings.vocabulary.mode.rtl"
+msgstr "Right to left"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:271
+msgid "readerSettings.vocabulary.mode.vertical"
+msgstr "Strip"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:296
+msgid "readerSettings.vocabulary.shortcutAction.firstPage"
+msgstr "First page"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:300
+msgid "readerSettings.vocabulary.shortcutAction.lastPage"
+msgstr "Last page"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:301
+msgid "readerSettings.vocabulary.shortcutAction.nextChapter"
+msgstr "Next chapter"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:291
+msgid "readerSettings.vocabulary.shortcutAction.nextPage"
+msgstr "Next page"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:305
+msgid "readerSettings.vocabulary.shortcutAction.prevChapter"
+msgstr "Previous chapter"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:292
+msgid "readerSettings.vocabulary.shortcutAction.prevPage"
+msgstr "Previous page"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:309
+msgid "readerSettings.vocabulary.shortcutAction.toggleChrome"
+msgstr "Show or hide controls"
+
+#. js-lingui-explicit-id
+#: app/features/settings/reader-vocabulary.ts:313
+msgid "readerSettings.vocabulary.shortcutAction.toggleFullscreen"
+msgstr "Toggle fullscreen"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:121
+msgid "storage.actionFailedTitle"
+msgstr "Action failed"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:405
+msgid "storage.browser.description"
+msgstr "Quota and usage reported by the active platform adapter."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:404
+msgid "storage.browser.title"
+msgstr "Browser storage"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:485
+msgid "storage.cache.byProvider"
+msgstr "Cache entries by provider"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:458
+msgid "storage.cache.description"
+msgstr "Local records of cached chapters and images. Clearing this does not remove library entries or downloads."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:499
+msgid "storage.cache.empty"
+msgstr "No provider cache metadata stored yet."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:465
+msgid "storage.cache.entries"
+msgstr "Cache entries"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:469
+msgid "storage.cache.imageData"
+msgstr "Cached image data"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:477
+msgid "storage.cache.protectedDownloads"
+msgstr "Protected downloads"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:473
+msgid "storage.cache.reclaimable"
+msgstr "Reclaimable cache"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:457
+msgid "storage.cache.title"
+msgstr "Provider cache"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:188
+msgid "storage.clear.clearing"
+msgstr "Clearing…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.failedCount
+#: app/routes/storage.lazy.tsx:88
+msgid "storage.clear.failureClause"
+msgstr "{0, plural, one {, but # could not be cleared because their cached images could not be deleted. They were kept so you can retry.} other {, but # could not be cleared because their cached images could not be deleted. They were kept so you can retry.}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:141
+msgid "storage.clear.providerCache.description"
+msgstr "Removes cached chapter metadata and cached image data from local storage. Downloads are kept, along with your library, reading progress, and installed providers."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:140
+msgid "storage.clear.providerCache.label"
+msgstr "Clear provider cache"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.clearedCount
+#: app/routes/storage.lazy.tsx:70
+msgid "storage.clear.providerCacheFailureLead"
+msgstr "{0, plural, one {Cleared # cache entries} other {Cleared # cache entries}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.clearedCount
+#: app/routes/storage.lazy.tsx:34
+msgid "storage.clear.providerCacheSuccess"
+msgstr "{0, plural, one {Cleared # cache entries.} other {Cleared # cache entries.}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.reclaimedBlobs
+#: app/routes/storage.lazy.tsx:55
+msgid "storage.clear.reclaimed"
+msgstr "{0, plural, one { Reclaimed # orphaned cached images.} other { Reclaimed # orphaned cached images.}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:148
+msgid "storage.clear.searchHistory.description"
+msgstr "Removes recent search queries from local history. Saved searches are kept."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:147
+msgid "storage.clear.searchHistory.label"
+msgstr "Clear search history"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.clearedCount
+#: app/routes/storage.lazy.tsx:79
+msgid "storage.clear.searchHistoryFailureLead"
+msgstr "{0, plural, one {Cleared # search history entries} other {Cleared # search history entries}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.clearedCount
+#: app/routes/storage.lazy.tsx:43
+msgid "storage.clear.searchHistorySuccess"
+msgstr "{0, plural, one {Cleared # search history entries.} other {Cleared # search history entries.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:148
+msgid "storage.clearFailed"
+msgstr "Could not clear storage data."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:328
+msgid "storage.description"
+msgstr "Review local storage usage and clear safe cache data without touching your library or reading progress."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:112
+#: app/features/storage/components/StoragePage.tsx:126
+msgid "storage.dismiss"
+msgstr "Dismiss"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: result.removedPages
+#: app/routes/storage.lazy.tsx:195
+msgid "storage.downloadRemoved"
+msgstr "{0, plural, one {Removed the download: # page freed.} other {Removed the download: # pages freed.}}"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:227
+msgid "storage.downloadResumed"
+msgstr "Resuming the download."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:59
+msgid "storage.downloadStatus.cancelled"
+msgstr "Paused"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:56
+msgid "storage.downloadStatus.complete"
+msgstr "Downloaded"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:55
+msgid "storage.downloadStatus.downloading"
+msgstr "Downloading"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:57
+msgid "storage.downloadStatus.failed"
+msgstr "Failed"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.failedPages
+#: app/features/storage/components/StoragePage.tsx:72
+msgid "storage.downloadStatus.failedPages"
+msgstr "{0, plural, one {# page missing} other {# pages missing}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:58
+msgid "storage.downloadStatus.partial"
+msgstr "Partial"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:54
+msgid "storage.downloadStatus.queued"
+msgstr "Queued"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:223
+#: app/features/storage/components/StoragePage.tsx:241
+msgid "storage.downloads.chapters"
+msgstr "Downloaded chapters"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:216
+msgid "storage.downloads.description"
+msgstr "Chapters saved for offline reading. Downloads are never removed automatically, even when the cache limit is reached."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:289
+msgid "storage.downloads.empty"
+msgstr "No downloads yet. Download a chapter from its title to read it offline."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.title
+#: app/features/storage/components/StoragePage.tsx:275
+msgid "storage.downloads.removeAria"
+msgstr "Remove download: {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.title
+#: app/features/storage/components/StoragePage.tsx:261
+msgid "storage.downloads.retryAria"
+msgstr "Retry download: {0}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:227
+msgid "storage.downloads.size"
+msgstr "Download size"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:215
+msgid "storage.downloads.title"
+msgstr "Downloads"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:186
+msgid "storage.downloadsNotReady"
+msgstr "Downloads are not ready."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:412
+msgid "storage.estimatesUnavailable"
+msgstr "Storage estimates are not available on this runtime."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:356
+msgid "storage.loadErrorHelp"
+msgstr "Local database or platform storage information is unavailable. Try reloading the page."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:355
+msgid "storage.loadErrorTitle"
+msgstr "Could not load storage details"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:432
+msgid "storage.no"
+msgstr "no"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:172
+msgid "storage.persistGranted"
+msgstr "Persistent storage granted."
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:173
+msgid "storage.persistNotGranted"
+msgstr "Persistent storage was not granted."
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:156
+msgid "storage.persistRequestFailed"
+msgstr "Could not request persistent storage."
+
+#. js-lingui-explicit-id
+#: app/features/storage/clear-storage-data.ts:77
+msgid "storage.persistUnsupported"
+msgstr "Persistent storage is not available on this runtime."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:428
+msgid "storage.persisted"
+msgstr "Persisted"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:420
+msgid "storage.quota"
+msgstr "Quota"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:341
+#: app/features/storage/components/StoragePage.tsx:392
+msgid "storage.refresh"
+msgstr "Refresh storage"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:391
+msgid "storage.refreshing"
+msgstr "Refreshing…"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:210
+msgid "storage.removeDownloadFailed"
+msgstr "Could not remove the download."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:447
+msgid "storage.requestPersist"
+msgstr "Request persistent storage"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:446
+msgid "storage.requestingPersist"
+msgstr "Requesting…"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx:235
+msgid "storage.resumeDownloadFailed"
+msgstr "Could not resume the download."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:526
+msgid "storage.search.description"
+msgstr "Recent queries and saved searches stored locally."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:533
+msgid "storage.search.history"
+msgstr "Search history"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:537
+msgid "storage.search.saved"
+msgstr "Saved searches"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:525
+msgid "storage.search.title"
+msgstr "Search data"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:327
+msgid "storage.title"
+msgstr "Storage"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:372
+msgid "storage.unavailableHelp"
+msgstr "No storage summary was generated."
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:371
+msgid "storage.unavailableTitle"
+msgstr "Storage unavailable"
+
+#. js-lingui-explicit-id
+#: app/features/storage/format-storage-bytes.ts:6
+msgid "storage.unknownSize"
+msgstr "unknown"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:108
+msgid "storage.updatedTitle"
+msgstr "Storage updated"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:424
+msgid "storage.usage"
+msgstr "Usage"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx:431
+msgid "storage.yes"
+msgstr "yes"
