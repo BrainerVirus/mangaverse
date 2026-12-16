@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   appSettings: { settings: { explicitContent: false } } as unknown,
   providerInfoFn: vi.fn<() => Promise<unknown>>(),
   providerInfo: [{ id: 'prov-a', name: 'Provider A' }] as unknown,
+  savedViewsFn: vi.fn<() => Promise<unknown>>(),
   organizeMutationFn: vi.fn<(...args: never[]) => Promise<void>>(),
   runSourceActionResult: false,
   runLibraryUpdateQueue: vi.fn<(...args: never[]) => Promise<void>>(),
@@ -74,6 +75,7 @@ vi.mock('@/features/library', async (importOriginal) => {
       mocks.runLibraryUpdateQueue(...(args as never[])),
     clearLibraryUpdateReport: (...args: unknown[]) =>
       mocks.clearLibraryUpdateReport(...(args as never[])),
+    fetchLibrarySavedViews: () => mocks.savedViewsFn(),
   };
 });
 
@@ -185,6 +187,7 @@ beforeEach(() => {
   mocks.appSettingsFn.mockImplementation(async () => mocks.appSettings);
   mocks.providerInfo = [{ id: 'prov-a', name: 'Provider A' }];
   mocks.providerInfoFn.mockImplementation(async () => mocks.providerInfo);
+  mocks.savedViewsFn.mockResolvedValue([]);
   mocks.organizeMutationFn.mockResolvedValue(undefined);
   mocks.runSourceActionResult = false;
   mocks.runLibraryUpdateQueue.mockResolvedValue(undefined);

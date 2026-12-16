@@ -7,9 +7,13 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
   clearLibraryUpdateReport,
+  createSavedLibraryView,
+  deleteSavedLibraryView,
   editEntriesOptimistically,
+  fetchLibrarySavedViews,
   LibraryPage,
   libraryQueryKeys,
+  renameSavedLibraryView,
   runLibraryUpdateQueue,
   useLibraryList,
   type LibraryMigrationSelection,
@@ -21,7 +25,14 @@ import {
   libraryViewStateFromSearch,
 } from '../lib/library-route-search.js';
 import { MIGRATION_BATCH_LIMIT } from '@/features/migration/index.js';
-import type { ChapterId, LibraryEntryId, LibraryViewState, MangaId } from '@app/shared';
+import type {
+  ChapterId,
+  LibraryEntryId,
+  LibraryFilter,
+  LibraryViewId,
+  LibraryViewState,
+  MangaId,
+} from '@app/shared';
 import {
   libraryOverviewQueryOptions,
   libraryUpdateReportQueryOptions,
@@ -186,6 +197,32 @@ function LibraryRouteContent({
     return labels;
   }, [providerInfo.data]);
 
+  const savedViews = useQuery({
+    queryKey: libraryQueryKeys.savedViews(),
+    queryFn: () => fetchLibrarySavedViews(db!),
+    enabled: dbStatus === 'ready' && db !== null,
+    staleTime: 0,
+  });
+
+  const createSavedView = async (input: {
+    readonly name: string;
+    readonly filter: LibraryFilter;
+  }): Promise<void> => {
+    if (db === null) throw new Error('Local database is not ready.');
+    await createSavedLibraryView(db, input);
+    await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.savedViews() });
+  };
+  const renameSavedView = async (id: LibraryViewId, name: string): Promise<void> => {
+    if (db === null) throw new Error('Local database is not ready.');
+    await renameSavedLibraryView(db, id, name);
+    await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.savedViews() });
+  };
+  const deleteSavedView = async (id: LibraryViewId): Promise<void> => {
+    if (db === null) throw new Error('Local database is not ready.');
+    await deleteSavedLibraryView(db, id);
+    await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.savedViews() });
+  };
+
   const runCheck = useCallback(
     async (entryIds?: readonly LibraryEntryId[]) => {
       if (db === null || abortRef.current !== null) return;
@@ -268,6 +305,10 @@ function LibraryRouteContent({
       onMigrate={migrateSelection}
       migrationBatchLimit={MIGRATION_BATCH_LIMIT}
       sourceLabels={sourceLabels}
+      savedViews={savedViews.data ?? []}
+      onCreateSavedView={createSavedView}
+      onRenameSavedView={renameSavedView}
+      onDeleteSavedView={deleteSavedView}
       onBrowse={() => void navigate({ to: '/extensions' })}
       {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
     />

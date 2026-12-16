@@ -6,9 +6,11 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import type {
   LibraryCategory,
   LibraryFilter,
+  LibrarySavedView,
   LibrarySort,
   LibrarySortDirection,
   LibrarySortKey,
+  LibraryViewId,
   LibraryViewState,
   ProviderId,
 } from '@app/shared';
@@ -42,6 +44,7 @@ import {
 import { SheetContent, Select } from '@/components/LocalizedChrome';
 import {
   ArrowUpDown,
+  BookmarkPlus,
   Grid3x3,
   List,
   Pin,
@@ -52,10 +55,16 @@ import {
   X,
 } from 'lucide-react';
 import type { LibraryLayoutMode } from '@app/shared';
-import { DEFAULT_LIBRARY_VIEW_STATE, hasLibraryFilters } from '../view-state.js';
+import {
+  DEFAULT_LIBRARY_VIEW_STATE,
+  cloneLibraryFilter,
+  hasLibraryFilters,
+  libraryFiltersEqual,
+} from '../view-state.js';
 import type { LibraryOrganizationAction } from '../types.js';
 import { LIBRARY_STATUS_ENTRIES } from '../status-labels.js';
 import { CategoryManagerDialog } from './CategoryManagerDialog.js';
+import { ManageSavedViewsDialog, SaveViewDialog, SavedViewChips } from './SavedViews.js';
 
 export interface LibraryToolbarProps {
   viewState: LibraryViewState;
@@ -66,6 +75,15 @@ export interface LibraryToolbarProps {
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
   /** Registered provider names keyed by provider id; an unregistered id reads humanized. */
   providerLabels?: Readonly<Record<string, string>>;
+  /** Saved local-only library views shown as chips in the category row. */
+  savedViews?: readonly LibrarySavedView[];
+  /** Saves the current filter predicate under a user-chosen name. */
+  onCreateSavedView?: (input: {
+    readonly name: string;
+    readonly filter: LibraryFilter;
+  }) => Promise<void>;
+  onRenameSavedView?: (id: LibraryViewId, name: string) => Promise<void>;
+  onDeleteSavedView?: (id: LibraryViewId) => Promise<void>;
 }
 
 const layoutOptions: { mode: LibraryLayoutMode; label: MessageDescriptor; icon: typeof Grid3x3 }[] =
@@ -149,6 +167,7 @@ const SORT_OPTIONS: {
 
 /** Select sentinel for "no filter"; provider ids and statuses never use it. */
 const ALL_OPTION = '__all__';
+const EMPTY_SAVED_VIEWS: readonly LibrarySavedView[] = [];
 
 function sortValue(sort: LibrarySort): string {
   const match = SORT_OPTIONS.find(
@@ -165,6 +184,8 @@ type LibraryFilterPatch = {
 interface OverlayState {
   filtersOpen: boolean;
   categoryManagerOpen: boolean;
+  saveViewOpen: boolean;
+  manageViewsOpen: boolean;
 }
 
 const overlayReducer = (state: OverlayState, patch: Partial<OverlayState>): OverlayState => ({
@@ -416,29 +437,56 @@ function LocalizedLibraryToolbar({
   onFilterChange,
   onOrganize,
   providerLabels,
+  savedViews = EMPTY_SAVED_VIEWS,
+  onCreateSavedView,
+  onRenameSavedView,
+  onDeleteSavedView,
 }: LibraryToolbarProps) {
   const { t, i18n } = useLingui();
-  const [{ filtersOpen, categoryManagerOpen }, setOverlay] = useStateReducer(overlayReducer, {
-    filtersOpen: false,
-    categoryManagerOpen: false,
-  });
+  const [{ filtersOpen, categoryManagerOpen, saveViewOpen, manageViewsOpen }, setOverlay] =
+    useStateReducer(overlayReducer, {
+      filtersOpen: false,
+      categoryManagerOpen: false,
+      saveViewOpen: false,
+      manageViewsOpen: false,
+    });
   const activeFilterCount = countActiveFilters(viewState);
+  const filtersActive = hasLibraryFilters(viewState.filter);
+  const activeSavedViewId = savedViews.find((view) =>
+    libraryFiltersEqual(view.filter, viewState.filter),
+  )?.id;
   const changeFilter = (patch: LibraryFilterPatch): void =>
     onFilterChange(mergeFilter(viewState.filter, patch));
   const manageCategories =
     onOrganize === undefined ? undefined : () => setOverlay({ categoryManagerOpen: true });
+  const manageSavedViews =
+    onRenameSavedView !== undefined && onDeleteSavedView !== undefined
+      ? () => setOverlay({ manageViewsOpen: true })
+      : undefined;
 
   return (
     <>
-      {categories.length > 0 ? (
-        <CategoryTabs
-          categories={categories}
-          activeCategoryId={viewState.filter.categoryIds?.[0]}
-          onSelect={(categoryId) =>
-            changeFilter({ categoryIds: categoryId === undefined ? undefined : [categoryId] })
-          }
-          onManage={manageCategories}
-        />
+      {categories.length > 0 || savedViews.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {categories.length > 0 ? (
+            <CategoryTabs
+              categories={categories}
+              activeCategoryId={viewState.filter.categoryIds?.[0]}
+              onSelect={(categoryId) =>
+                changeFilter({ categoryIds: categoryId === undefined ? undefined : [categoryId] })
+              }
+              onManage={manageCategories}
+            />
+          ) : null}
+          {savedViews.length > 0 ? (
+            <SavedViewChips
+              views={savedViews}
+              activeId={activeSavedViewId}
+              onSelect={(view) => onFilterChange(cloneLibraryFilter(view.filter))}
+              onManage={manageSavedViews}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <GlassSurface
@@ -482,6 +530,17 @@ function LocalizedLibraryToolbar({
               </>
             ) : null}
           </Button>
+          {onCreateSavedView !== undefined ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!filtersActive}
+              onClick={() => setOverlay({ saveViewOpen: true })}
+            >
+              <BookmarkPlus aria-hidden className="size-4" />
+              {t({ id: 'library.savedViews.save', message: 'Save view' })}
+            </Button>
+          ) : null}
           <SegmentedControl
             label={t({ id: 'library.layoutLabel', message: 'Library layout' })}
             value={viewState.layout}
@@ -549,6 +608,24 @@ function LocalizedLibraryToolbar({
           categories={categories}
           onOpenChange={(open) => setOverlay({ categoryManagerOpen: open })}
           onOrganize={onOrganize}
+        />
+      ) : null}
+
+      {onCreateSavedView !== undefined ? (
+        <SaveViewDialog
+          open={saveViewOpen}
+          onOpenChange={(open) => setOverlay({ saveViewOpen: open })}
+          onSave={(name) => onCreateSavedView({ name, filter: viewState.filter })}
+        />
+      ) : null}
+
+      {onRenameSavedView !== undefined && onDeleteSavedView !== undefined ? (
+        <ManageSavedViewsDialog
+          open={manageViewsOpen}
+          views={savedViews}
+          onOpenChange={(open) => setOverlay({ manageViewsOpen: open })}
+          onRename={onRenameSavedView}
+          onDelete={onDeleteSavedView}
         />
       ) : null}
     </>

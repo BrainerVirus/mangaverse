@@ -44,6 +44,11 @@ msgstr "현재 라이브러리, 카테고리 및 카테고리 링크, 챕터 진
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.savedViews"
+msgstr "백업에 저장된 보기가 포함되어 있으면 교체되며, 이전 백업은 기기의 저장된 보기를 유지합니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.title"
 msgstr "로컬 데이터를 교체할까요?"
 
@@ -91,6 +96,11 @@ msgstr "마이그레이션 기록"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "읽기 기록"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.savedViews"
+msgstr "저장된 보기"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -186,6 +196,11 @@ msgstr "카테고리 및 링크"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "제공자 및 설정"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.savedViews"
+msgstr "저장된 보기"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -331,6 +346,11 @@ msgstr "현재 로컬 라이브러리에 있는 만화가 백업 라이브러리
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryResumeChapterDropped"
 msgstr "이 오래된 백업은 라이브러리 항목의 이어 읽기 챕터를 유지하지 않습니다. 복원 시 이어 읽기 포인터가 지워집니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.libraryViewsReplaced"
+msgstr "이 백업을 복원하면 기기의 저장된 보기가 백업 사본으로 교체됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -5871,6 +5891,7 @@ msgid "feedback.saved"
 msgstr "저장됨"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "저장 중…"
@@ -6316,6 +6337,7 @@ msgstr "카테고리는 이 기기에 로컬입니다. 고정된 카테고리는
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 msgid "library.categories.done"
 msgstr "완료"
 
@@ -6375,6 +6397,7 @@ msgstr "{0} 이름 변경"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.categories.save"
 msgstr "저장"
@@ -6671,6 +6694,119 @@ msgstr "이 작품을 라이브러리에서 제거할 수 없습니다."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.removeFromSelected"
 msgstr "선택 항목에서 제거"
+
+#. Delete button accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteAria"
+msgstr "{0} 삭제"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteConfirm"
+msgstr "보기 삭제"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteDescription"
+msgstr "이 기기에서 저장된 보기를 제거합니다. 라이브러리의 제목은 그대로 유지됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteError"
+msgstr "보기를 삭제할 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deletePending"
+msgstr "삭제 중…"
+
+#. View name between curly quotes; removes the saved view.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteTitle"
+msgstr "“{0}”을(를) 삭제할까요?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.empty"
+msgstr "저장된 보기가 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.emptyName"
+msgstr "보기 이름은 비워 둘 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.groupLabel"
+msgstr "저장된 보기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manage"
+msgstr "저장된 보기 관리"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageAria"
+msgstr "저장된 보기 관리"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageButton"
+msgstr "저장된 보기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageDescription"
+msgstr "저장된 보기는 저장한 필터 조합으로 라이브러리를 필터링합니다. 이 기기에만 저장되며 백업에 포함됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.nameLabel"
+msgstr "보기 이름"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.namePlaceholder"
+msgstr "즐겨찾기, 읽는 중…"
+
+#. Rename button accessible name; view name follows.
+#. Rename input accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.rename"
+msgstr "{0} 이름 바꾸기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.renameError"
+msgstr "보기 이름을 바꿀 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.save"
+msgstr "보기 저장"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveDescription"
+msgstr "현재 라이브러리 필터를 보기로 저장합니다. 보기는 이 기기에 남아 있으며 백업에 포함됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveError"
+msgstr "보기를 저장할 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveTitle"
+msgstr "이 보기 저장"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -11016,6 +11152,7 @@ msgstr "계정"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

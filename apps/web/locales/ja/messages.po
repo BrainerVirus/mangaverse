@@ -44,6 +44,11 @@ msgstr "現在のライブラリ、カテゴリとカテゴリリンク、チャ
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.savedViews"
+msgstr "バックアップに保存済みビューが含まれている場合、置き換えられます。古いバックアップではローカルの保存済みビューが保持されます。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.title"
 msgstr "ローカルデータを置き換えますか？"
 
@@ -91,6 +96,11 @@ msgstr "移行履歴"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "閲覧履歴"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.savedViews"
+msgstr "保存済みビュー"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -186,6 +196,11 @@ msgstr "カテゴリとリンク"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "プロバイダーと設定"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.savedViews"
+msgstr "保存済みビュー"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -331,6 +346,11 @@ msgstr "現在ローカルライブラリにある漫画が、バックアップ
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryResumeChapterDropped"
 msgstr "ライブラリの項目の再開チャプターがこの古いバックアップには含まれていません。復元時に再開位置はクリアされます。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.libraryViewsReplaced"
+msgstr "このバックアップを復元すると、ローカルの保存済みビューがバックアップの内容に置き換えられます。"
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -5871,6 +5891,7 @@ msgid "feedback.saved"
 msgstr "保存しました"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "保存中…"
@@ -6316,6 +6337,7 @@ msgstr "カテゴリはこのデバイスにローカルです。ピン留めさ
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 msgid "library.categories.done"
 msgstr "完了"
 
@@ -6375,6 +6397,7 @@ msgstr "{0} の名前を変更"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/CategoryManagerDialog.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.categories.save"
 msgstr "保存"
@@ -6671,6 +6694,119 @@ msgstr "この作品をライブラリから削除できませんでした。"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.removeFromSelected"
 msgstr "選択項目から削除"
+
+#. Delete button accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteAria"
+msgstr "{0} を削除"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteConfirm"
+msgstr "ビューを削除"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteDescription"
+msgstr "このデバイスから保存済みビューを削除します。ライブラリのタイトルはそのまま残ります。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteError"
+msgstr "ビューを削除できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deletePending"
+msgstr "削除中…"
+
+#. View name between curly quotes; removes the saved view.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.deleteTitle"
+msgstr "「{0}」を削除しますか？"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.empty"
+msgstr "保存済みビューはまだありません。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.emptyName"
+msgstr "ビュー名を空にすることはできません。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.groupLabel"
+msgstr "保存済みビュー"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manage"
+msgstr "保存済みビューを管理"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageAria"
+msgstr "保存済みビューを管理"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageButton"
+msgstr "保存済みビュー"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.manageDescription"
+msgstr "保存済みビューは、保存したフィルターの組み合わせでライブラリを絞り込みます。このデバイス専用で、バックアップに含まれます。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.nameLabel"
+msgstr "ビュー名"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.namePlaceholder"
+msgstr "お気に入り、読書中…"
+
+#. Rename button accessible name; view name follows.
+#. Rename input accessible name; view name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: view.name
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.rename"
+msgstr "{0} の名前を変更"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.renameError"
+msgstr "ビューの名前を変更できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.save"
+msgstr "ビューを保存"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveDescription"
+msgstr "現在のライブラリフィルターをビューとして保存します。ビューはこのデバイスに保存され、バックアップに含まれます。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveError"
+msgstr "ビューを保存できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/SavedViews.tsx
+msgid "library.savedViews.saveTitle"
+msgstr "このビューを保存"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -11016,6 +11152,7 @@ msgstr "アカウント"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
+#: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx
