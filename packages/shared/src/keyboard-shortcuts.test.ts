@@ -3,6 +3,7 @@ import {
   defaultKeyboardShortcuts,
   findKeyboardShortcutConflict,
   formatKeyboardShortcut,
+  isImeComposingEvent,
   isReservedShortcutKey,
   keyboardEventMatches,
   normalizeKeyboardShortcut,
@@ -40,6 +41,14 @@ describe('keyboard shortcut helpers', () => {
     expect(isReservedShortcutKey('Escape')).toBe(true);
     expect(isReservedShortcutKey('Tab')).toBe(true);
     expect(isReservedShortcutKey('ArrowRight')).toBe(false);
+  });
+
+  it('detects every IME composition shape', () => {
+    expect(isImeComposingEvent({ key: 'ArrowRight', isComposing: true })).toBe(true);
+    expect(isImeComposingEvent({ key: 'ArrowRight', keyCode: 229 })).toBe(true);
+    expect(isImeComposingEvent({ key: 'Process' })).toBe(true);
+    expect(isImeComposingEvent({ key: 'Unidentified' })).toBe(true);
+    expect(isImeComposingEvent({ key: 'ArrowRight' })).toBe(false);
   });
 
   it('formats arrows and named keys for the editor', () => {

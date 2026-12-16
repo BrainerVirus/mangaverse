@@ -32,6 +32,23 @@ export const KEYBOARD_SHORTCUT_MODIFIERS = ['Control', 'Alt', 'Shift', 'Meta'] a
 /** Keys the reader owns for modal exit or focus movement; binding them would trap the user. */
 const RESERVED_KEYS: readonly string[] = ['Escape', 'Tab'];
 
+/**
+ * True while an IME owns the key. Browsers report composition differently:
+ * `isComposing`, legacy keyCode 229, and the `Process` / `Unidentified` keys.
+ */
+export function isImeComposingEvent(event: {
+  readonly isComposing?: boolean | undefined;
+  readonly keyCode?: number | undefined;
+  readonly key: string;
+}): boolean {
+  return (
+    event.isComposing === true ||
+    event.keyCode === 229 ||
+    event.key === 'Process' ||
+    event.key === 'Unidentified'
+  );
+}
+
 /** KeyboardEvent.key for space is a single space; store it by name. */
 export function normalizeShortcutKey(key: string): string {
   if (key === ' ') return 'Space';
