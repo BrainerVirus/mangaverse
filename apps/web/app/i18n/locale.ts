@@ -5,7 +5,18 @@ export const LOCALE_COOKIE = 'mv-locale';
  * these. Adding a locale means adding it here, to lingui config, to the runtime loader
  * and to the picker labels — the resolution and parity tests read this list.
  */
-export const SUPPORTED_LOCALES = ['en', 'es', 'pt-BR', 'fr', 'de', 'it'] as const;
+export const SUPPORTED_LOCALES = [
+  'en',
+  'es',
+  'pt-BR',
+  'fr',
+  'de',
+  'it',
+  'id',
+  'ja',
+  'zh-Hans',
+  'ko',
+] as const;
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 export type Locale = SupportedLocale | 'en-XA';

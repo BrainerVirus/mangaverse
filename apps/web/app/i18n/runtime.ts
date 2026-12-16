@@ -35,6 +35,10 @@ const CATALOG_LOADERS: Record<SupportedLocale, () => Promise<{ messages: Message
   fr: () => import('../../locales/fr/messages.po'),
   de: () => import('../../locales/de/messages.po'),
   it: () => import('../../locales/it/messages.po'),
+  id: () => import('../../locales/id/messages.po'),
+  ja: () => import('../../locales/ja/messages.po'),
+  'zh-Hans': () => import('../../locales/zh-Hans/messages.po'),
+  ko: () => import('../../locales/ko/messages.po'),
 };
 
 async function catalog(locale: Locale) {
