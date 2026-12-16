@@ -9465,3 +9465,409 @@ msgstr "Your session ended. Sign in again, then reload this page."
 #: app/features/theme/components/ThemeCustomizationPage.tsx:249
 msgid "theme.gallery.yourThemes"
 msgstr "Your themes"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:128
+msgid "reader.actions.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:124
+msgid "reader.actions.markPreviousRead"
+msgstr "Mark previous chapters read"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:122
+msgid "reader.actions.markRead"
+msgstr "Mark chapter read"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:123
+msgid "reader.actions.markUnread"
+msgstr "Mark chapter unread"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:121
+msgid "reader.actions.title"
+msgstr "Chapter actions"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:250
+msgid "reader.chapterNumber"
+msgstr "Ch. {number}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:44
+msgid "reader.chrome.chapters"
+msgstr "Chapters"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:42
+msgid "reader.chrome.controls"
+msgstr "Reader controls"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:49
+msgid "reader.chrome.maximize"
+msgstr "Maximize"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:51
+msgid "reader.chrome.mode.double"
+msgstr "Double"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:52
+msgid "reader.chrome.mode.scroll"
+msgstr "Scroll"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:50
+msgid "reader.chrome.mode.single"
+msgstr "Single"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:45
+msgid "reader.chrome.moreControls"
+msgstr "More reader controls"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:43
+msgid "reader.chrome.settings"
+msgstr "Settings"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:53
+msgid "reader.closeReader"
+msgstr "Close reader"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:54
+msgid "reader.closesReader"
+msgstr "Closes the reader"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:85
+msgid "reader.diagnostics.cacheHits"
+msgstr "Cache hits"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:86
+msgid "reader.diagnostics.cacheMisses"
+msgstr "Cache misses"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:110
+msgid "reader.diagnostics.clear"
+msgstr "Clear diagnostics"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:79
+msgid "reader.diagnostics.description"
+msgstr "Page, cache, and prefetch timings for this reading session."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:108
+msgid "reader.diagnostics.eventStatus.cached"
+msgstr "cached"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:109
+msgid "reader.diagnostics.eventStatus.failed"
+msgstr "failed"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:107
+msgid "reader.diagnostics.eventStatus.loaded"
+msgstr "loaded"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:87
+msgid "reader.diagnostics.lastPageLoad"
+msgstr "Last page load"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:105
+msgid "reader.diagnostics.lastPrefetch"
+msgstr "Last prefetch"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: pageNumber ?? '?'
+#: app/features/reader/reader-labels.ts:309
+msgid "reader.diagnostics.pageEvent"
+msgstr "Page {0}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:84
+msgid "reader.diagnostics.pageFailures"
+msgstr "Page failures"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:83
+msgid "reader.diagnostics.pagesLoaded"
+msgstr "Pages loaded"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:315
+msgid "reader.diagnostics.prefetchEvent"
+msgstr "Prefetch {pages}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:97
+msgid "reader.diagnostics.prefetchFailures"
+msgstr "Prefetch failures"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:92
+msgid "reader.diagnostics.prefetchRuns"
+msgstr "Prefetch runs"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:101
+msgid "reader.diagnostics.prefetchedBytes"
+msgstr "Prefetched bytes"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:93
+msgid "reader.diagnostics.prefetchedPages"
+msgstr "Prefetched pages"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:106
+msgid "reader.diagnostics.recentEvents"
+msgstr "Recent events"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:88
+msgid "reader.diagnostics.slowestPageLoad"
+msgstr "Slowest page load"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:78
+msgid "reader.diagnostics.title"
+msgstr "Reader diagnostics"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:152
+msgid "reader.gate.error.hydrationMessage"
+msgstr "The chapter is saved locally, but its pages could not be fetched from the provider."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:148
+msgid "reader.gate.error.localMessage"
+msgstr "Local chapter data failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:147
+msgid "reader.gate.error.title"
+msgstr "Could not load chapter"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:157
+msgid "reader.gate.offline.message"
+msgstr "This chapter is not saved locally yet. Reconnect and retry."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:156
+msgid "reader.gate.offline.title"
+msgstr "You are offline"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:201
+msgid "reader.offline.and"
+msgstr "and"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:375
+msgid "reader.offline.pageMany"
+msgstr "Offline: pages {list} are not saved locally."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:369
+msgid "reader.offline.pageOne"
+msgstr "Offline: page {list} is not saved locally."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:184
+msgid "reader.pageImage.back"
+msgstr "Back"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:185
+msgid "reader.pageImage.cannotDisplay"
+msgstr "This page can’t be displayed"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:197
+msgid "reader.pageImage.format.mismatch"
+msgstr "This image doesn't match the type its source declared."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:193
+msgid "reader.pageImage.format.unrecognized"
+msgstr "This image isn't in a format MangaVerse can display."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:189
+msgid "reader.pageImage.format.unsupported"
+msgstr "This image uses a format this device can't display."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:383
+msgid "reader.pageImage.loadFailed"
+msgstr "Could not load page {pageNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:183
+msgid "reader.pageImage.skipPage"
+msgstr "Skip page"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:57
+msgid "reader.pending.hydrating"
+msgstr "Loading chapter pages…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:56
+msgid "reader.pending.loading"
+msgstr "Loading chapter…"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:255
+msgid "reader.progress.pageOf"
+msgstr "Page {value} of {max}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:55
+msgid "reader.progress.slider"
+msgstr "Page slider"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:64
+msgid "reader.settings.appliesTo"
+msgstr "Applies to"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:286
+msgid "reader.settings.currentChoice"
+msgstr "Current choice: {choice}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:58
+msgid "reader.settings.description"
+msgstr "Quick choices for this title, on the reading stage."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:74
+msgid "reader.settings.resetTitleSettings"
+msgstr "Reset title settings"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:63
+msgid "reader.settings.scope.global"
+msgstr "All titles"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:62
+msgid "reader.settings.scope.title"
+msgstr "This title"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:69
+msgid "reader.settings.scopeGlobalHelp"
+msgstr "Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:65
+msgid "reader.settings.scopeTitleHelp"
+msgstr "Changes apply to this title only."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:114
+msgid "reader.shortcuts.description"
+msgstr "Your configured reader keys. Press ? or Escape to close."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:120
+msgid "reader.shortcuts.group.chapter"
+msgstr "Chapter"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:119
+msgid "reader.shortcuts.group.chrome"
+msgstr "Chrome"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:118
+msgid "reader.shortcuts.group.navigation"
+msgstr "Navigation"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:358
+msgid "reader.status.layoutStartsPaged"
+msgstr "Page layout starts paged reading, {direction}. Strip is still available in Reading mode."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:161
+msgid "reader.status.markedRead"
+msgstr "Chapter marked read"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:162
+msgid "reader.status.markedUnread"
+msgstr "Chapter marked unread"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:175
+msgid "reader.status.pagedDirection.ltr"
+msgstr "left to right"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:171
+msgid "reader.status.pagedDirection.rtl"
+msgstr "right to left"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:163
+msgid "reader.status.previousMarkedRead"
+msgstr "Previous chapters marked read"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:179
+msgid "reader.status.resetTitleSettings"
+msgstr "This title now uses your default settings."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:167
+msgid "reader.status.updateReadStateFailed"
+msgstr "Could not update read state. Try again."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:142
+msgid "reader.transition.backToChapter"
+msgstr "Back to chapter"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:134
+msgid "reader.transition.lastChapter"
+msgstr "You reached the last available chapter."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:138
+msgid "reader.transition.markReadAndClose"
+msgstr "Mark read & close"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:143
+msgid "reader.transition.readNextChapter"
+msgstr "Read next chapter"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:130
+msgid "reader.transition.ready"
+msgstr "Ready for the next chapter?"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts:129
+msgid "reader.transition.title"
+msgstr "Chapter complete"
