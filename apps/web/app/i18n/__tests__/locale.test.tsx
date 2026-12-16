@@ -16,8 +16,22 @@ import { formatters } from '../formatters.js';
 import { cookieLocale, direction, LOCALE_COOKIE, resolveLocale } from '../locale.js';
 import { activateLocale, followLocale } from '../runtime.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
+import { MangaCard } from '@/components/manga/manga-card.js';
 import { DiscoverPage } from '@/features/search/components/DiscoverPage';
-import { toMangaId, toProviderMappingId, type MangaIdentity } from '@app/shared';
+import {
+  DEFAULT_LIBRARY_VIEW_STATE,
+  LibraryPage,
+  MangaChapterList,
+  MangaDetailPage,
+  MangaRelatedTitles,
+} from '@/features/library';
+import {
+  toChapterId,
+  toLibraryEntryId,
+  toMangaId,
+  toProviderMappingId,
+  type MangaIdentity,
+} from '@app/shared';
 
 vi.mock('@/providers/local-db-provider', () => ({
   useLocalDb: () => null,
@@ -246,4 +260,171 @@ it('localizes the onboarding language step and switches it in place', async () =
   await user.click(await screen.findByRole('option', { name: 'Spanish' }));
   expect(await screen.findByRole('heading', { name: 'Idioma y contenido' })).toBeVisible();
   expect(screen.getByText('Permitir contenido explícito')).toBeVisible();
+});
+
+it('renders the library surface from the Spanish catalog', async () => {
+  await activateLocale('es');
+  const manga: MangaIdentity = {
+    id: toMangaId('m1'),
+    canonicalTitle: 'Uno',
+    alternativeTitles: [],
+    authors: [],
+    artists: [],
+    tags: [],
+    status: 'ongoing',
+    contentRating: 'safe',
+    providerMappings: [],
+    defaultProviderMappingId: toProviderMappingId('map-1'),
+    merged: false,
+  };
+  const noop = vi.fn<() => void>();
+  render(
+    <LibraryPage
+      data={{
+        items: [
+          {
+            manga,
+            entry: {
+              id: toLibraryEntryId('entry-1'),
+              mangaId: manga.id,
+              favorite: false,
+              categoryIds: [],
+              status: 'reading',
+              unreadCount: 2,
+            },
+          },
+        ],
+        total: 1,
+        categories: [],
+        viewState: DEFAULT_LIBRARY_VIEW_STATE,
+      }}
+      isLoading={false}
+      isError={false}
+      viewState={DEFAULT_LIBRARY_VIEW_STATE}
+      onViewStateChange={noop}
+      onOpenManga={noop}
+    />,
+  );
+  expect(screen.getByRole('region', { name: 'Biblioteca' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Biblioteca' })).toBeVisible();
+  expect(screen.getByText('Tu manga, cómics y webtoons guardados')).toBeVisible();
+  expect(screen.getByText('1 título')).toBeVisible();
+  const search = screen.getByRole('searchbox', { name: 'Buscar en la biblioteca' });
+  expect(search).toHaveAttribute('placeholder', 'Buscar en la biblioteca…');
+  expect(screen.getByRole('radiogroup', { name: 'Diseño de la biblioteca' })).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Cuadrícula' })).toBeChecked();
+  expect(screen.getByRole('button', { name: 'Ordenar biblioteca' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Títulos de la biblioteca' })).toBeVisible();
+  expect(screen.getByText('Leyendo')).toBeVisible();
+  expect(screen.getByText('2 sin leer')).toBeVisible();
+});
+
+it('renders the detail surface from the Spanish catalog', async () => {
+  await activateLocale('es');
+  const manga: MangaIdentity = {
+    id: toMangaId('m1'),
+    canonicalTitle: 'Uno',
+    alternativeTitles: [],
+    authors: [],
+    artists: [],
+    tags: [],
+    status: 'ongoing',
+    contentRating: 'explicit',
+    providerMappings: [],
+    defaultProviderMappingId: toProviderMappingId('map-1'),
+    merged: false,
+  };
+  render(
+    <MangaDetailPage
+      mangaId={manga.id}
+      data={{
+        manga,
+        chapters: [],
+        libraryEntry: undefined,
+        continueChapterId: undefined,
+      }}
+      isLoading={false}
+      isError={false}
+      onOpenChapter={() => {}}
+      onAddToLibrary={() => {}}
+    />,
+  );
+  expect(screen.getByRole('region', { name: 'Detalles del manga' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Capítulos' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Acerca de' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Fuentes' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Relacionados' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
+  expect(screen.getByText('Explícito')).toBeVisible();
+});
+
+it('keys the content-rating caution glyph by the stored rating under Spanish copy', async () => {
+  await activateLocale('es');
+  const manga: MangaIdentity = {
+    id: toMangaId('m1'),
+    canonicalTitle: 'Uno',
+    alternativeTitles: [],
+    authors: [],
+    artists: [],
+    tags: [],
+    status: 'ongoing',
+    contentRating: 'explicit',
+    providerMappings: [],
+    defaultProviderMappingId: toProviderMappingId('map-1'),
+    merged: false,
+  };
+  const { container } = render(<MangaCard manga={manga} />);
+  expect(screen.getByText('Explícito')).toBeVisible();
+  expect(container.querySelector('.lucide-shield-alert')).not.toBeNull();
+  expect(container.querySelector('.lucide-eye-off')).toBeNull();
+});
+
+it('derives related-title copy from the stable kind under Spanish copy', async () => {
+  await activateLocale('es');
+  const noop = vi.fn<() => void>();
+  const { rerender } = render(
+    <MangaRelatedTitles kind="recommendations" items={[]} onOpenManga={noop} />,
+  );
+  expect(screen.getByRole('heading', { name: 'Recomendaciones' })).toBeVisible();
+  expect(screen.getByText('No hay recomendaciones de este proveedor.')).toBeVisible();
+  rerender(<MangaRelatedTitles kind="related" error="Fallo del proveedor." onOpenManga={noop} />);
+  expect(screen.getByRole('heading', { name: 'Títulos relacionados' })).toBeVisible();
+  expect(screen.getByText('No se pudieron cargar los títulos relacionados')).toBeVisible();
+});
+
+it('keeps the resume play glyph on a paused download under Spanish copy', async () => {
+  await activateLocale('es');
+  const user = userEvent.setup({ delay: null });
+  const mangaId = toMangaId('m1');
+  const mappingId = toProviderMappingId('map-1');
+  const chapterId = toChapterId('c1');
+  render(
+    <MangaChapterList
+      chapters={[
+        {
+          id: chapterId,
+          mangaId,
+          providerMappingId: mappingId,
+          title: 'Chapter 1',
+          index: 1,
+          pages: [],
+        },
+      ]}
+      downloads={[
+        {
+          chapterId,
+          status: 'cancelled',
+          pageCount: 2,
+          completedPages: 1,
+          failedPages: 0,
+        },
+      ]}
+      mappingId={mappingId}
+      onOpenChapter={() => {}}
+      onDownloadCommand={() => {}}
+    />,
+  );
+  await user.click(screen.getByRole('button', { name: 'Más acciones para el capítulo 1' }));
+  const resume = await screen.findByRole('menuitem', { name: 'Reanudar' });
+  expect(resume.querySelector('.lucide-play')).not.toBeNull();
 });
