@@ -3,7 +3,6 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
 import {
   Button,
-  ErrorState,
   Label,
   Progress,
   Select,
@@ -20,6 +19,7 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import {
   normalizeLanguageTag,
   resolveContentSelection,

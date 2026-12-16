@@ -3,7 +3,8 @@ import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
-import { EmptyState, ErrorState, PageContainer, PageHeader } from '@app/design-system';
+import { PageContainer, PageHeader } from '@app/design-system';
+import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import {
   type ChapterId,

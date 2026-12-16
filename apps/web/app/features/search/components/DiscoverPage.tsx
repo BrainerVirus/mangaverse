@@ -10,8 +10,6 @@ import {
   CardContent,
   CardTitle,
   Badge,
-  EmptyState,
-  ErrorState,
   ListRow,
   LoadingState,
   Menu,
@@ -32,6 +30,7 @@ import {
   TabsTrigger,
   useRailController,
 } from '@app/design-system';
+import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';

@@ -12,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ErrorState,
   LoadingState,
   ListRow,
   Select,
@@ -22,6 +21,7 @@ import {
   SelectValue,
   SettingsSection,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import {
   humanizeProviderId,

@@ -13,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ErrorState,
   DividedList,
   DividedRow,
   LoadingState,
@@ -21,6 +20,7 @@ import {
   PageContainer,
   PageHeader,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import { formatCacheBytes } from '@app/cache';
 import { DownloadSelectionNotice } from '@/components/DownloadSelectionNotice.js';
 import { LocaleScope } from '@/i18n/LocaleScope';

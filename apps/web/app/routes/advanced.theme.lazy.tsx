@@ -11,7 +11,8 @@ import {
   validateThemeDefinition,
   type ThemeEditorError,
 } from '@/features/theme';
-import { ErrorState, PageContainer } from '@app/design-system';
+import { PageContainer } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ThemeDefinition, ThemeDefinitionIssue, ThemeSettings } from '@app/shared';
 

@@ -5,7 +5,6 @@ import { useRef, type ReactNode } from 'react';
 import {
   DividedList,
   DividedRow,
-  ErrorState,
   Input,
   Label,
   LoadingState,
@@ -25,6 +24,7 @@ import {
   TokenInput,
   useStateReducer,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import {
   MAX_IMAGE_CACHE_LIMIT_BYTES,
   MIN_IMAGE_CACHE_LIMIT_BYTES,

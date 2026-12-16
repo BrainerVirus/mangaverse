@@ -30,9 +30,7 @@ import {
   Button,
   ActionMenu,
   type ActionMenuEntry,
-  EmptyState,
   EmptyNote,
-  ErrorState,
   LoadingState,
   SegmentedControl,
   Select,
@@ -43,6 +41,7 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import {
   captureFlipReflow,

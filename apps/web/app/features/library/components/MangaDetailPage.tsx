@@ -16,9 +16,7 @@ import {
   CoverGlow,
   FactList,
   Fact as DesignFact,
-  EmptyState,
   ExpandableText,
-  ErrorState,
   LoadingState,
   Skeleton,
   Select,
@@ -34,6 +32,7 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import { useCoverMorph, useSkeletonReveal } from '@app/design-system/motion';
 import {
