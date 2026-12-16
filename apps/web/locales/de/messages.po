@@ -7023,8 +7023,23 @@ msgstr "Französisch"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
+msgid "locale.id"
+msgstr "Indonesisch"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
 msgid "locale.it"
 msgstr "Italienisch"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.ja"
+msgstr "Japanisch"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.ko"
+msgstr "Koreanisch"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -7040,6 +7055,11 @@ msgstr "Keine Sprachcodes, nicht hinzugefügt: {codes}. Verwenden Sie Codes wie 
 #: app/i18n/options.ts
 msgid "locale.system"
 msgstr "Systemstandard"
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.zh-Hans"
+msgstr "Vereinfachtes Chinesisch"
 
 #. Accessible name of the card actions menu; title follows.
 #. js-lingui-explicit-id
