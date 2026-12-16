@@ -1,6 +1,8 @@
 import { createLazyFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useSyncExternalStore } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { buttonSizes, buttonVariants, cn } from '@app/design-system';
 import {
   fetchReaderSettings,
@@ -53,6 +55,7 @@ function viewportOrientation(): ReaderViewport['orientation'] {
 
 function BackToChapterLink({ chapter, flush }: { chapter: string; flush: () => void }) {
   const { history } = useRouter();
+  const { t } = useLingui();
   return (
     <Link
       to="/reader/$chapterId"
@@ -66,7 +69,7 @@ function BackToChapterLink({ chapter, flush }: { chapter: string; flush: () => v
         if (goBackIfMarked(history, 'reader-settings')) event.preventDefault();
       }}
     >
-      Back to chapter
+      {t({ id: 'readerSettings.backToChapter', message: `Back to chapter` })}
     </Link>
   );
 }
@@ -74,11 +77,13 @@ function BackToChapterLink({ chapter, flush }: { chapter: string; flush: () => v
 function SettingsReaderRoute() {
   const { title, chapter } = Route.useSearch();
   return (
-    <SettingsReaderSession
-      key={title === undefined ? 'global' : `title:${title}`}
-      title={title}
-      chapter={chapter}
-    />
+    <LocaleScope>
+      <SettingsReaderSession
+        key={title === undefined ? 'global' : `title:${title}`}
+        title={title}
+        chapter={chapter}
+      />
+    </LocaleScope>
   );
 }
 
@@ -93,6 +98,7 @@ function SettingsReaderSession({
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const retryLocalDb = useLocalDbRetry();
+  const { t } = useLingui();
   const isTitleScoped = title !== undefined;
   const orientation = useSyncExternalStore(
     subscribeToViewport,
@@ -136,7 +142,7 @@ function SettingsReaderSession({
   });
 
   const writeMutation = useMutation({
-    meta: saveFeedback('Could not save settings.'),
+    meta: saveFeedback(t({ id: 'settings.saveFailed', message: `Could not save settings.` })),
     scope: { id: READER_SETTINGS_MUTATION_SCOPE },
     mutationFn: async ({ input }: ReaderSettingsWrite) => {
       if (db === null) throw new Error('Local database is not ready.');

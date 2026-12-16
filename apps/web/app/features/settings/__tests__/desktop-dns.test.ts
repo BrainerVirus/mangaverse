@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { i18n } from '@/i18n/runtime';
 import { err, ok, type AppResult } from '@app/shared';
 import type { PlatformDns, PlatformDnsState } from '@app/platform';
 
@@ -177,7 +178,7 @@ describe('watchDesktopDns', () => {
     expect(mocks.notifyFailure).toHaveBeenCalledTimes(1);
     expect(mocks.notifyFailure).toHaveBeenCalledWith({
       key: 'desktop-dns.fallback',
-      message: DNS_FALLBACK_MESSAGE,
+      message: i18n._(DNS_FALLBACK_MESSAGE),
     });
 
     // Same fallback again: still fallen back, no repeated alarm.
@@ -252,11 +253,11 @@ describe('watchDesktopDns', () => {
 
 describe('desktop dns copy', () => {
   it('fallback and privacy notices name the consequence in plain terms', () => {
-    expect(DNS_FALLBACK_MESSAGE).toBe(
+    expect(i18n._(DNS_FALLBACK_MESSAGE)).toBe(
       'The selected DNS resolver could not be reached. The app is using system DNS for this session.',
     );
-    expect(DNS_PRIVACY_NOTICE).toContain('bypass DNS-level filtering');
-    expect(DNS_PRIVACY_NOTICE).toContain('does not help with IP-level or SNI blocks');
+    expect(i18n._(DNS_PRIVACY_NOTICE)).toContain('bypass DNS-level filtering');
+    expect(i18n._(DNS_PRIVACY_NOTICE)).toContain('does not help with IP-level or SNI blocks');
     expect([...DNS_STATE_KEY]).toEqual(['desktop-dns']);
   });
 });

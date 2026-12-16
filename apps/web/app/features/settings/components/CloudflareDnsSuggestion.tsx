@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
 import { Button, notify } from '@app/design-system';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { PlatformDnsTarget } from '@app/platform';
 import type { DnsResolver } from '@app/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,17 +10,28 @@ import { fetchAppSettings } from '../fetch-app-settings.js';
 import { settingsQueryKeys } from '../query-keys.js';
 import { saveAppSettings } from '../save-app-settings.js';
 
-export function CloudflareDnsSuggestion({
-  db,
-  resolver,
-  target,
-  onRetry,
-}: {
+interface CloudflareDnsSuggestionProps {
   db: LocalDataHandle | null;
   resolver: DnsResolver | undefined;
   target: PlatformDnsTarget | undefined;
   onRetry: () => void;
-}) {
+}
+
+export function CloudflareDnsSuggestion(props: CloudflareDnsSuggestionProps) {
+  return (
+    <LocaleScope>
+      <LocalizedCloudflareDnsSuggestion {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedCloudflareDnsSuggestion({
+  db,
+  resolver,
+  target,
+  onRetry,
+}: CloudflareDnsSuggestionProps) {
+  const { t } = useLingui();
   const queryClient = useQueryClient();
   const dns = desktopDns();
   const trial = useMutation({
@@ -49,7 +62,12 @@ export function CloudflareDnsSuggestion({
     },
     onSuccess(result) {
       if (result !== 'saved') return;
-      notify.success('The source hostname resolved with Cloudflare. Cloudflare DNS was saved.');
+      notify.success(
+        t({
+          id: 'dns.trial.saved',
+          message: `The source hostname resolved with Cloudflare. Cloudflare DNS was saved.`,
+        }),
+      );
       void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.app() });
       onRetry();
     },
@@ -65,21 +83,31 @@ export function CloudflareDnsSuggestion({
   }
 
   const message = trial.isPending
-    ? 'Checking the source hostname with Cloudflare…'
+    ? t({ id: 'dns.trial.checking', message: `Checking the source hostname with Cloudflare…` })
     : trial.data === 'not-resolved'
-      ? 'Cloudflare could not resolve the source. Your previous DNS setting was kept.'
+      ? t({
+          id: 'dns.trial.unresolved',
+          message: `Cloudflare could not resolve the source. Your previous DNS setting was kept.`,
+        })
       : trial.data === 'changed'
-        ? 'DNS changed during the test. Your current setting was kept.'
+        ? t({
+            id: 'dns.trial.changed',
+            message: `DNS changed during the test. Your current setting was kept.`,
+          })
         : trial.isError
-          ? 'Could not save Cloudflare DNS. Your previous DNS setting was kept.'
+          ? t({
+              id: 'dns.trial.failed',
+              message: `Could not save Cloudflare DNS. Your previous DNS setting was kept.`,
+            })
           : null;
 
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-sm text-muted-foreground">
-        Cloudflare will receive this lookup. If it succeeds, the app will use Cloudflare for DNS
-        instead of your current resolver. This can bypass DNS-level filters such as parental
-        controls and corporate DNS. It won’t help with IP-level or SNI blocks.
+        {t({
+          id: 'dns.trial.notice',
+          message: `Cloudflare will receive this lookup. If it succeeds, the app will use Cloudflare for DNS instead of your current resolver. This can bypass DNS-level filters such as parental controls and corporate DNS. It won’t help with IP-level or SNI blocks.`,
+        })}
       </p>
       <Button
         type="button"
@@ -88,7 +116,7 @@ export function CloudflareDnsSuggestion({
         disabled={trial.isPending}
         onClick={() => trial.mutate({ handle: db, source: target })}
       >
-        Try Cloudflare DNS
+        {t({ id: 'dns.trial.try', message: `Try Cloudflare DNS` })}
       </Button>
       <output className="text-sm text-muted-foreground">{message}</output>
     </div>

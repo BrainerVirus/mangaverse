@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { useGSAP } from '@gsap/react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { HardDrive, ShieldCheck, WifiOff } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   useLocalDbRetry,
   useLocalDbStatus,
 } from '../../providers/local-db-provider.js';
+import { LocaleScope } from '../../i18n/LocaleScope.js';
 
 const indexRoute = getRouteApi('/');
 const SyncSettingsSection = lazy(() =>
@@ -32,25 +34,39 @@ function InvitedSignIn() {
   const db = useLocalDb();
   const status = useLocalDbStatus();
   const retry = useLocalDbRetry();
+  const { t } = useLingui();
 
   if (status === 'error') {
     return (
       <div className="flex flex-col gap-2">
-        <p role="alert">Couldn’t open your library to sign in.</p>
+        <p role="alert">
+          {t({ id: 'landing.openFailed', message: `Couldn’t open your library to sign in.` })}
+        </p>
         <Button type="button" onClick={retry} variant="outline" size="lg" className="self-start">
-          Try again
+          {t({ id: 'landing.retry', message: `Try again` })}
         </Button>
       </div>
     );
   }
   return (
-    <Suspense fallback={<output>Opening sign-in…</output>}>
+    <Suspense
+      fallback={<output>{t({ id: 'landing.opening', message: `Opening sign-in…` })}</output>}
+    >
       <SyncSettingsSection db={db} dbReady={status === 'ready'} surface="plain" />
     </Suspense>
   );
 }
 
 export function LandingPage() {
+  return (
+    <LocaleScope>
+      <LocalizedLandingPage />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLandingPage() {
+  const { t } = useLingui();
   const signingIn = indexRoute.useSearch({ select: (search) => search.signIn === true });
   // Kept across the sign-in toggle: the gate hands this back after verification,
   // so a visitor sent here from a deep link returns to it.
@@ -86,24 +102,34 @@ export function LandingPage() {
             {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
             <h1 className="type-display-xl text-foreground">MangaVerse</h1>
             <p className="type-body text-muted-foreground">
-              Read manga, comics and webtoons. Your library stays on this device unless you choose
-              to sync it.
+              {t({
+                id: 'landing.promise',
+                message: `Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it.`,
+              })}
             </p>
-            <ul aria-label="MangaVerse highlights" className="flex flex-col gap-2">
+            <ul
+              aria-label={t({ id: 'landing.highlights', message: `MangaVerse highlights` })}
+              className="flex flex-col gap-2"
+            >
               <li className="flex items-center gap-2">
                 <HardDrive className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="type-body text-foreground">
-                  Local-first — your library stays on this device
+                  {t({
+                    id: 'landing.localFirst',
+                    message: `Local-first — your library stays on this device`,
+                  })}
                 </span>
               </li>
               <li className="flex items-center gap-2">
                 <WifiOff className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="type-body text-foreground">Works offline</span>
+                <span className="type-body text-foreground">
+                  {t({ id: 'landing.offline', message: `Works offline` })}
+                </span>
               </li>
               <li className="flex items-center gap-2">
                 <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="type-body text-foreground">
-                  Private — reading needs no account
+                  {t({ id: 'landing.private', message: `Private — reading needs no account` })}
                 </span>
               </li>
             </ul>
@@ -112,7 +138,7 @@ export function LandingPage() {
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle level={2}>Sign in</CardTitle>
+                  <CardTitle level={2}>{t({ id: 'landing.signIn', message: `Sign in` })}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <InvitedSignIn />
@@ -122,28 +148,28 @@ export function LandingPage() {
                   reachable as quiet, content-width links instead of two full-width bars. */}
               <div className="flex flex-wrap gap-2">
                 <Link to="/onboarding" className={cn(buttonVariants.outline, buttonSizes.default)}>
-                  Start reading locally
+                  {t({ id: 'landing.startLocal', message: `Start reading locally` })}
                 </Link>
                 <Link
                   to="/"
                   search={{ signIn: undefined, redirect }}
                   className={cn(buttonVariants.ghost, buttonSizes.default)}
                 >
-                  Back to welcome
+                  {t({ id: 'landing.back', message: `Back to welcome` })}
                 </Link>
               </div>
             </>
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link to="/onboarding" className={cn(buttonVariants.default, buttonSizes.lg)}>
-                Start reading locally
+                {t({ id: 'landing.startLocal', message: `Start reading locally` })}
               </Link>
               <Link
                 to="/"
                 search={{ signIn: true, redirect }}
                 className={cn(buttonVariants.outline, buttonSizes.lg)}
               >
-                Sign in if invited
+                {t({ id: 'landing.signInInvited', message: `Sign in if invited` })}
               </Link>
             </div>
           )}

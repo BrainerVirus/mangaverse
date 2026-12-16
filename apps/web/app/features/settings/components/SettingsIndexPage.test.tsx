@@ -4,8 +4,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SETTINGS_NAV_SECTIONS } from '../nav-sections.js';
+import { i18n } from '@/i18n/runtime';
+import { localizeSettingsNav } from '../nav-sections.js';
 import { SettingsIndexPage } from './SettingsIndexPage.js';
+
+const SETTINGS_NAV_SECTIONS = localizeSettingsNav((descriptor) => i18n._(descriptor));
 
 describe('SettingsIndexPage', () => {
   // The shell owns the main landmark, so the page is a named section.

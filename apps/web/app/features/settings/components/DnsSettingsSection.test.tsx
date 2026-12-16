@@ -9,6 +9,7 @@ import type { PlatformDnsState } from '@app/platform';
 import type { DnsSettings } from '@app/shared';
 import { DnsSettingsSection } from './DnsSettingsSection.js';
 import { DNS_FALLBACK_MESSAGE, DNS_PRIVACY_NOTICE } from '../desktop-dns.js';
+import { i18n } from '@/i18n/runtime';
 
 const SAVED: DnsSettings = { dnsResolver: 'system', dnsCustomUrl: '' };
 
@@ -46,7 +47,7 @@ describe('DnsSettingsSection status line', () => {
   it('shows the privacy notice and no status before any state arrives', () => {
     renderSection();
 
-    expect(screen.getByText(DNS_PRIVACY_NOTICE)).toBeVisible();
+    expect(screen.getByText(i18n._(DNS_PRIVACY_NOTICE))).toBeVisible();
     expect(applyButton()).toBeDisabled();
     expect(screen.queryByText(/Active DNS resolver/)).toBeNull();
   });
@@ -60,7 +61,7 @@ describe('DnsSettingsSection status line', () => {
   it('reports the system-fallback notice while the fallback is in use', () => {
     renderSection({ state: { resolver: 'quad9', usingSystemFallback: true } });
 
-    expect(screen.getByText(DNS_FALLBACK_MESSAGE)).toBeVisible();
+    expect(screen.getByText(i18n._(DNS_FALLBACK_MESSAGE))).toBeVisible();
   });
 
   it('the applying status wins over the fallback notice while saving', () => {
@@ -70,7 +71,7 @@ describe('DnsSettingsSection status line', () => {
     });
 
     expect(screen.getByText('Applying DNS resolver…')).toBeVisible();
-    expect(screen.queryByText(DNS_FALLBACK_MESSAGE)).toBeNull();
+    expect(screen.queryByText(i18n._(DNS_FALLBACK_MESSAGE))).toBeNull();
     expect(screen.getByRole('combobox', { name: 'DNS resolver' })).toBeDisabled();
     expect(applyButton()).toBeDisabled();
   });

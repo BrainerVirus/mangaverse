@@ -1,6 +1,8 @@
 import { NavList, NavRow, PageContainer, PageHeader } from '@app/design-system';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 export interface SettingsNavItem {
   readonly label: string;
@@ -19,27 +21,42 @@ export interface SettingsIndexPageProps {
   onNavigate: (to: string) => void;
 }
 
-export function SettingsIndexPage({
+export function SettingsIndexPage(props: SettingsIndexPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSettingsIndexPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSettingsIndexPage({
   sections,
   currentPath,
   detail,
   onNavigate,
 }: SettingsIndexPageProps) {
+  const { t } = useLingui();
   const split = detail !== undefined;
   return (
     <PageContainer variant="wide">
-      <section aria-label="Settings" className="@container/settings flex flex-col gap-4">
+      <section
+        aria-label={t({ id: 'settings.hub', message: `Settings` })}
+        className="@container/settings flex flex-col gap-4"
+      >
         {/* Split view: the leaf page owns the heading; the hub header would paint a second one. */}
         {split ? null : (
           <PageHeader
-            title="Settings"
-            description="Manage app behavior, reading defaults, and data."
+            title={t({ id: 'settings.hub', message: `Settings` })}
+            description={t({
+              id: 'settings.hubHelp',
+              message: `Manage app behavior, reading defaults, and data.`,
+            })}
           />
         )}
 
         <div className={split ? 'flex gap-6' : ''}>
           <nav
-            aria-label="Settings sections"
+            aria-label={t({ id: 'settings.sections', message: `Settings sections` })}
             className={
               split
                 ? 'hidden w-70 shrink-0 flex-col gap-4 @settings-split/settings:flex'
@@ -56,6 +73,7 @@ export function SettingsIndexPage({
                 <NavList>
                   {section.items.map((item) => {
                     const Icon = item.icon;
+                    const { label, value } = item;
                     return (
                       <NavRow
                         key={item.to}
@@ -66,7 +84,12 @@ export function SettingsIndexPage({
                         render={
                           <button
                             type="button"
-                            aria-label={`${item.label}, ${item.value}`}
+                            aria-label={t({
+                              id: 'settings.nav.row',
+                              comment:
+                                'Accessible name of a settings hub row: its label, then its current value.',
+                              message: `${label}, ${value}`,
+                            })}
                             onClick={() => onNavigate(item.to)}
                           />
                         }

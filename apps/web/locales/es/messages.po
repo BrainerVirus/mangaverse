@@ -68,11 +68,6 @@ msgid "setup.back"
 msgstr "Atrás"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:457
-msgid "settings.preferredHelp"
-msgstr "Códigos de idioma ISO separados por comas. Se usan para ordenar los resultados al buscar y explorar."
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx:362
 msgid "settings.content"
 msgstr "Contenido"
@@ -296,11 +291,6 @@ msgstr "Las imágenes de las páginas y el historial de lectura se quedan en est
 #: app/features/onboarding/components/OnboardingPage.tsx:354
 msgid "setup.preferred"
 msgstr "Idiomas de contenido preferidos"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:448
-msgid "settings.preferred"
-msgstr "Idiomas preferidos"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx:412
@@ -660,3 +650,1156 @@ msgstr "No se pudo guardar tu elección para este proveedor."
 #: app/routes/extensions.$providerId.lazy.tsx:160
 msgid "extensions.trust.holdFailed"
 msgstr "No se pudo poner este proveedor en espera."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:632
+msgid "setup.progressbar"
+msgstr "Progreso de la configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:134
+msgid "signin.emailInvalid"
+msgstr "Introduce una dirección de correo válida, como nombre@ejemplo.com."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:177
+msgid "sync.devices.active"
+msgstr "Activo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:193
+msgid "sync.devices.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:190
+msgid "sync.devices.confirm"
+msgstr "Confirmar revocación"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:166
+msgid "sync.devices.current"
+msgstr "esta sesión"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:144
+msgid "sync.devices.empty"
+msgstr "Todavía no hay sesiones registradas. Este dispositivo se registrará en su próxima sincronización correcta."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:154
+msgid "sync.devices.group"
+msgstr "Sesiones en un mismo dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:68
+msgid "sync.devices.hint"
+msgstr "Revocar una sesión le impide usar la sincronización y los servicios de MangaVerse, tanto con su inicio de sesión actual como con uno renovado. No borra las descargas de ese dispositivo, no revoca tu correo electrónico ni elimina tu cuenta. Si una bandeja de entrada está comprometida, desactiva la cuenta."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:136
+msgid "sync.devices.loading"
+msgstr "Cargando dispositivos con sesión iniciada…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:230
+msgid "sync.devices.placeholder"
+msgstr "p. ej., Portátil del salón"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:223
+msgid "sync.devices.rename"
+msgstr "Ponle nombre a este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:201
+msgid "sync.devices.revoke"
+msgstr "Revocar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:178
+msgid "sync.devices.revoked"
+msgstr "Revocado"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:237
+msgid "sync.devices.save"
+msgstr "Guardar nombre"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:76
+msgid "sync.devices.show"
+msgstr "Mostrar dispositivos con sesión iniciada"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:163
+msgid "sync.devices.this"
+msgstr "Este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:65
+msgid "sync.devices.title"
+msgstr "Dispositivos con sesión iniciada"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:162
+msgid "sync.devices.unnamed"
+msgstr "Dispositivo sin nombre"
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:27
+msgid "entry.discover"
+msgstr "Explorar Descubrir"
+
+#. js-lingui-explicit-id
+#: app/features/landing/AppEntryPage.tsx:24
+msgid "entry.library"
+msgstr "Abrir tu biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:158
+msgid "landing.back"
+msgstr "Volver a la bienvenida"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:111
+msgid "landing.highlights"
+msgstr "Lo más destacado de MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:117
+msgid "landing.localFirst"
+msgstr "Local ante todo: tu biblioteca se queda en este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:126
+msgid "landing.offline"
+msgstr "Funciona sin conexión"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:43
+msgid "landing.openFailed"
+msgstr "No se pudo abrir tu biblioteca para iniciar sesión."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:53
+msgid "landing.opening"
+msgstr "Abriendo el inicio de sesión…"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:132
+msgid "landing.private"
+msgstr "Privado: leer no requiere cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:105
+msgid "landing.promise"
+msgstr "Lee manga, cómics y webtoons. Tu biblioteca se queda en este dispositivo salvo que decidas sincronizarla."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:46
+msgid "landing.retry"
+msgstr "Reintentar"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:141
+msgid "landing.signIn"
+msgstr "Iniciar sesión"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:172
+msgid "landing.signInInvited"
+msgstr "Iniciar sesión si tienes invitación"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx:151
+#: app/features/landing/LandingPage.tsx:165
+msgid "landing.startLocal"
+msgstr "Empezar a leer en local"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:217
+#: app/features/onboarding/components/OnboardingPage.tsx:227
+msgid "setup.dark"
+msgstr "Apariencia oscura"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:220
+msgid "setup.darkHelp"
+msgstr "Usa superficies oscuras para leer con menos deslumbramiento."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:340
+msgid "setup.direction"
+msgstr "Dirección de lectura"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:360
+msgid "setup.layout"
+msgstr "Disposición de páginas"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:366
+msgid "setup.layout.auto"
+msgstr "Automático (doble página en horizontal)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:369
+msgid "setup.layout.double"
+msgstr "Doble página"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:368
+msgid "setup.layout.single"
+msgstr "Página única"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:372
+msgid "setup.layout.smart"
+msgstr "Doble página inteligente"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:346
+msgid "setup.mode.auto"
+msgstr "Automático (según cada título)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:348
+msgid "setup.mode.ltr"
+msgstr "De izquierda a derecha"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:349
+msgid "setup.mode.rtl"
+msgstr "De derecha a izquierda (manga)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:352
+msgid "setup.mode.vertical"
+msgstr "Vertical (webtoon)"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:235
+msgid "setup.preset"
+msgstr "Tema predefinido"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:241
+msgid "setup.presets"
+msgstr "Temas predefinidos"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:330
+msgid "setup.readingHelp"
+msgstr "Elige la dirección y la disposición de páginas predeterminadas. Podrás ajustarlas para cada título desde el lector."
+
+#. Accessible name of a theme preset tile; name is the preset name.
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:254
+msgid "setup.selectPreset"
+msgstr "Seleccionar el tema {name}"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:203
+msgid "setup.themeHelp"
+msgstr "Elige un tema predefinido y una apariencia. Puedes personalizarlo más en los ajustes de Tema."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:200
+msgid "setup.themeTitle"
+msgstr "Elige tu estilo"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:34
+msgid "welcome.content"
+msgstr "Tú eliges los idiomas y los filtros de contenido. Los proveedores pueden mostrar contenido para adultos si lo activas."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:33
+msgid "welcome.contentTitle"
+msgstr "Responsabilidad sobre el contenido"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:65
+msgid "welcome.highlights"
+msgstr "Lo más destacado de la configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:56
+msgid "welcome.intro"
+msgstr "Un lector tranquilo y local para manga, cómics y webtoons. Tu biblioteca vive primero en este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:16
+msgid "welcome.local"
+msgstr "Las entradas de la biblioteca, el progreso y los ajustes se quedan en tu dispositivo. Más adelante podría haber sincronización opcional en la nube."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:15
+msgid "welcome.localTitle"
+msgstr "Almacenamiento local"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:25
+msgid "welcome.safety"
+msgstr "Los proveedores solo se instalan después de que los revises y confirmes."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:24
+msgid "welcome.safetyTitle"
+msgstr "Extensiones seguras"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:43
+msgid "welcome.skip"
+msgstr "Esta configuración es opcional. Puedes retomarla o repetirla más tarde desde Ajustes."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:42
+msgid "welcome.skipTitle"
+msgstr "Omítelo cuando quieras"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx:53
+msgid "welcome.title"
+msgstr "Te damos la bienvenida a MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:74
+msgid "dns.active"
+msgstr "Resolvedor DNS activo: {resolver}."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:176
+msgid "dns.apply"
+msgstr "Aplicar resolvedor DNS"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-dns.ts:31
+msgid "dns.applyFailed"
+msgstr "No se pudo aplicar el ajuste de DNS guardado."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:70
+msgid "dns.applying"
+msgstr "Aplicando el resolvedor DNS…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:43
+msgid "dns.custom"
+msgstr "Personalizado"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:153
+msgid "dns.customUrl"
+msgstr "URL personalizada de DNS sobre HTTPS"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-dns.ts:12
+msgid "dns.fallback"
+msgstr "No se pudo conectar con el resolvedor DNS seleccionado. La aplicación usa el DNS del sistema durante esta sesión."
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-dns.ts:45
+msgid "dns.loadFailed"
+msgstr "No se pudo leer el ajuste de DNS guardado."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:113
+msgid "dns.network"
+msgstr "Red"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-dns.ts:16
+msgid "dns.privacy"
+msgstr "Si eliges otro resolvedor, las consultas DNS de esta aplicación se envían a la empresa u operador que selecciones. Esto puede saltarse el filtrado a nivel de DNS, como el control parental o el DNS corporativo. No sirve contra bloqueos por IP ni por SNI."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:124
+msgid "dns.resolver"
+msgstr "Resolvedor DNS"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/DnsSettingsSection.tsx:39
+msgid "dns.system"
+msgstr "Predeterminado del sistema"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:93
+msgid "dns.trial.changed"
+msgstr "El DNS cambió durante la prueba. Se mantuvo tu ajuste actual."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:86
+msgid "dns.trial.checking"
+msgstr "Comprobando el nombre de host de la fuente con Cloudflare…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:98
+msgid "dns.trial.failed"
+msgstr "No se pudo guardar el DNS de Cloudflare. Se mantuvo tu ajuste de DNS anterior."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:107
+msgid "dns.trial.notice"
+msgstr "Cloudflare recibirá esta consulta. Si funciona, la aplicación usará Cloudflare como DNS en lugar de tu resolvedor actual. Esto puede saltarse filtros a nivel de DNS, como el control parental o el DNS corporativo. No sirve contra bloqueos por IP ni por SNI."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:66
+msgid "dns.trial.saved"
+msgstr "La fuente se resolvió con Cloudflare. Se guardó el DNS de Cloudflare."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:119
+msgid "dns.trial.try"
+msgstr "Probar el DNS de Cloudflare"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/CloudflareDnsSuggestion.tsx:88
+msgid "dns.trial.unresolved"
+msgstr "Cloudflare no pudo resolver la fuente. Se mantuvo tu ajuste de DNS anterior."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:152
+msgid "readerSettings.auto"
+msgstr "Automático"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.reader.lazy.tsx:72
+msgid "readerSettings.backToChapter"
+msgstr "Volver al capítulo"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:209
+msgid "readerSettings.budget.custom"
+msgstr "{size} MB (personalizado)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:127
+msgid "readerSettings.budget.default"
+msgstr "250 MB (predeterminado)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:123
+msgid "readerSettings.budget.unlimited"
+msgstr "Sin límite"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:115
+msgid "readerSettings.chrome.always"
+msgstr "Siempre visibles"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:114
+msgid "readerSettings.chrome.auto"
+msgstr "Ocultar automáticamente"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:116
+msgid "readerSettings.chrome.hidden"
+msgstr "Ocultos"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:105
+msgid "readerSettings.direction.default"
+msgstr "Predeterminada"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:106
+msgid "readerSettings.direction.inverted"
+msgstr "Invertida"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:157
+msgid "readerSettings.downscale.auto"
+msgstr "Automático (lado largo de {autoEdge} px)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:584
+msgid "readerSettings.effective"
+msgstr "Efectivo:"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:303
+msgid "readerSettings.globalHelp"
+msgstr "Modo de lectura, disposición, gestos y preferencias de visualización predeterminados."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:578
+msgid "readerSettings.inherits"
+msgstr "Hereda el valor global"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:643
+msgid "readerSettings.loadError"
+msgstr "No se pudieron cargar los ajustes del lector"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:644
+msgid "readerSettings.loadErrorHelp"
+msgstr "No se pudieron cargar las preferencias locales del lector. Vuelve a intentarlo en unos instantes."
+
+#. Effective reading mode, then why it was chosen (title override, page shape…).
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:395
+msgid "readerSettings.modeWithSource"
+msgstr "{mode} ({source})"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:353
+msgid "readerSettings.noteChapter"
+msgstr "Los valores efectivos corresponden al capítulo que abriste."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:344
+msgid "readerSettings.noteGlobal"
+msgstr "Los cambios que hagas aquí actualizan los valores predeterminados sin modificar los ajustes de cada título."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:349
+msgid "readerSettings.noteNoChapter"
+msgstr "Abre Más ajustes desde un capítulo para ver cómo influyen sus páginas en el modo automático."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:343
+msgid "readerSettings.noteTitle"
+msgstr "Los cambios que hagas aquí solo se aplican a este título."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:161
+#: app/features/settings/components/reader-setting-controls.ts:196
+msgid "readerSettings.off"
+msgstr "Desactivado"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:195
+msgid "readerSettings.on"
+msgstr "Activado"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:574
+msgid "readerSettings.override"
+msgstr "Ajuste del título:"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:85
+msgid "readerSettings.pages"
+msgstr "{value, plural, one {# página} other {# páginas}}"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:388
+msgid "readerSettings.perChapter"
+msgstr "Se decide en cada capítulo"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:420
+msgid "readerSettings.reducedMotion"
+msgstr "Ninguna (movimiento reducido)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:323
+msgid "readerSettings.resetGlobal"
+msgstr "Restablecer ajustes globales"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:320
+msgid "readerSettings.resetting"
+msgstr "Restableciendo…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:322
+msgid "readerSettings.resetTitle"
+msgstr "Restablecer ajustes del título"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:416
+msgid "readerSettings.saverOff"
+msgstr "Desactivado (ahorro de datos)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:412
+msgid "readerSettings.saverPages"
+msgstr "0 páginas (ahorro de datos)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:119
+msgid "readerSettings.section.advanced"
+msgstr "Avanzado"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:120
+msgid "readerSettings.section.advancedHelp"
+msgstr "Opciones menos habituales de renderizado, gestos y diagnóstico."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:103
+msgid "readerSettings.section.behavior"
+msgstr "Comportamiento"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:104
+msgid "readerSettings.section.behaviorHelp"
+msgstr "Controles del lector, transiciones, pantalla y pantalla completa."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:95
+msgid "readerSettings.section.display"
+msgstr "Visualización"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:96
+msgid "readerSettings.section.displayHelp"
+msgstr "Ajuste de página, fondo, ancho de la tira y números de página."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:87
+msgid "readerSettings.section.navigation"
+msgstr "Navegación"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:88
+msgid "readerSettings.section.navigationHelp"
+msgstr "Zonas táctiles, rueda del ratón y atajos de teclado."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:111
+msgid "readerSettings.section.performance"
+msgstr "Rendimiento"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:112
+msgid "readerSettings.section.performanceHelp"
+msgstr "Precarga, memoria y uso de la red."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:79
+msgid "readerSettings.section.reading"
+msgstr "Lectura"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:80
+msgid "readerSettings.section.readingHelp"
+msgstr "Dirección, disposición de páginas y alineación de la doble página."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:240
+msgid "readerSettings.shortcuts.change"
+msgstr "Cambiar el atajo de {actionLabel}"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:212
+msgid "readerSettings.shortcuts.conflict"
+msgstr "{shortcut} ya se usa para {action}."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:200
+msgid "readerSettings.shortcuts.custom"
+msgstr "Atajos personalizados"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:265
+msgid "readerSettings.shortcuts.help"
+msgstr "Pulsa Cambiar y, después, la combinación de teclas. Escape sigue cerrando el lector y Tab sigue moviendo el foco."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:255
+msgid "readerSettings.shortcuts.press"
+msgstr "Pulsa las teclas…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:195
+msgid "readerSettings.shortcuts.reserved"
+msgstr "La tecla {key} está reservada por el lector."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:276
+msgid "readerSettings.shortcuts.reset"
+msgstr "Restablecer valores predeterminados"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:199
+msgid "readerSettings.shortcuts.standard"
+msgstr "Estándar"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:258
+msgid "readerSettings.shortcuts.unset"
+msgstr "Sin asignar"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:366
+msgid "readerSettings.source.fallback"
+msgstr "valor de respaldo"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:365
+msgid "readerSettings.source.global"
+msgstr "valor global predeterminado"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:364
+msgid "readerSettings.source.metadata"
+msgstr "etiquetas del proveedor"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:363
+msgid "readerSettings.source.pageShape"
+msgstr "forma de las páginas"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:362
+msgid "readerSettings.source.title"
+msgstr "ajuste del título"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:167
+msgid "readerSettings.spread.cover"
+msgstr "Portada sola"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:168
+msgid "readerSettings.spread.offset"
+msgstr "Desplazar una página"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:568
+msgid "readerSettings.storedGlobal"
+msgstr "Global guardado:"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:181
+msgid "readerSettings.stripAuto"
+msgstr "100 % (automático)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:101
+msgid "readerSettings.tapZones.grid"
+msgstr "Cuadrícula"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:99
+msgid "readerSettings.tapZones.leftRight"
+msgstr "Izquierda / derecha"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:100
+msgid "readerSettings.tapZones.lShaped"
+msgstr "En forma de L"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:296
+#: app/features/settings/components/ReaderSettingsPage.tsx:617
+msgid "readerSettings.title"
+msgstr "Ajustes del lector"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:299
+msgid "readerSettings.titleHelp"
+msgstr "Modo de lectura, disposición, gestos y preferencias de visualización de este título."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:110
+msgid "readerSettings.transition.fade"
+msgstr "Fundido"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:109
+msgid "readerSettings.transition.none"
+msgstr "Ninguna"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:111
+msgid "readerSettings.transition.slide"
+msgstr "Deslizamiento"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:382
+msgid "readerSettings.unusedPaged"
+msgstr "No se usa en la lectura por páginas"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:385
+msgid "readerSettings.unusedSingle"
+msgstr "No se usa con página única"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:379
+msgid "readerSettings.unusedStrip"
+msgstr "No se usa en tira continua"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ReaderSettingsPage.tsx:563
+msgid "readerSettings.values"
+msgstr "Valores de {label}"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:144
+msgid "readerSettings.wheel.none"
+msgstr "Desactivada"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:142
+msgid "readerSettings.wheel.scroll"
+msgstr "Pasar páginas"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:143
+msgid "readerSettings.wheel.zoom"
+msgstr "Zoom"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:172
+msgid "readerSettings.wide.isolate"
+msgstr "Aislar (una página)"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/reader-setting-controls.ts:173
+msgid "readerSettings.wide.split"
+msgstr "Dividir entre las dos páginas"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx:91
+msgid "settings.all"
+msgstr "Todos los ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/SettingsIndexPage.tsx:43
+#: app/features/settings/components/SettingsIndexPage.tsx:49
+msgid "settings.hub"
+msgstr "Ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/SettingsIndexPage.tsx:50
+msgid "settings.hubHelp"
+msgstr "Gestiona el comportamiento de la aplicación, las preferencias de lectura y los datos."
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:110
+#: app/features/settings/nav-sections.ts:113
+msgid "settings.nav.advanced"
+msgstr "Avanzado"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:114
+msgid "settings.nav.advancedHint"
+msgstr "Herramientas avanzadas y diagnóstico"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:41
+msgid "settings.nav.app"
+msgstr "Aplicación"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:42
+msgid "settings.nav.appHint"
+msgstr "Preferencias de contenido, almacenamiento e idioma"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:83
+msgid "settings.nav.backup"
+msgstr "Copia de seguridad y restauración"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:84
+msgid "settings.nav.backupHint"
+msgstr "Copia de seguridad y restauración locales"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:71
+msgid "settings.nav.data"
+msgstr "Datos"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:125
+msgid "settings.nav.diagnostics"
+msgstr "Diagnóstico"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:126
+msgid "settings.nav.diagnosticsHint"
+msgstr "Comprobaciones de estado y solución de problemas"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:74
+msgid "settings.nav.extensions"
+msgstr "Extensiones"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:75
+msgid "settings.nav.extensionsHint"
+msgstr "Fuentes instaladas y ajustes de proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:38
+msgid "settings.nav.general"
+msgstr "General"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx:71
+msgid "settings.nav.locale"
+msgstr "Idioma · {locale}"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:134
+msgid "settings.nav.migration"
+msgstr "Migración"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:135
+msgid "settings.nav.migrationHint"
+msgstr "Mueve títulos entre proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:101
+msgid "settings.nav.onboarding"
+msgstr "Configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:102
+msgid "settings.nav.onboardingHint"
+msgstr "Repite la configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:50
+msgid "settings.nav.reader"
+msgstr "Lector"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:51
+msgid "settings.nav.readerHint"
+msgstr "Por páginas, de derecha a izquierda"
+
+#. Accessible name of a settings hub row: its label, then its current value.
+#. js-lingui-explicit-id
+#: app/features/settings/components/SettingsIndexPage.tsx:87
+msgid "settings.nav.row"
+msgstr "{label}, {value}"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:89
+msgid "settings.nav.storage"
+msgstr "Almacenamiento"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:90
+msgid "settings.nav.storageHint"
+msgstr "Uso y controles de la caché"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:98
+msgid "settings.nav.support"
+msgstr "Ayuda"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:56
+msgid "settings.nav.theme"
+msgstr "Tema"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx:66
+msgid "settings.nav.themeDark"
+msgstr "{theme}, oscuro"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:119
+msgid "settings.nav.themeEditor"
+msgstr "Editor de temas"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:120
+msgid "settings.nav.themeEditorHint"
+msgstr "Crea temas personalizados"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:57
+msgid "settings.nav.themeHint"
+msgstr "Hanko Pop, claro"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx:67
+msgid "settings.nav.themeLight"
+msgstr "{theme}, claro"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:62
+msgid "settings.nav.updates"
+msgstr "Actualizaciones"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts:63
+msgid "settings.nav.updatesHint"
+msgstr "Buscar actualizaciones"
+
+#. js-lingui-explicit-id
+#: app/routes/settings.app.lazy.tsx:76
+#: app/routes/settings.reader.lazy.tsx:145
+msgid "settings.saveFailed"
+msgstr "No se pudieron guardar los ajustes."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/SettingsIndexPage.tsx:59
+msgid "settings.sections"
+msgstr "Secciones de ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:64
+#: app/features/sync/components/SyncConfirmDialogs.tsx:115
+#: app/features/sync/components/UploadPreviewDialog.tsx:131
+msgid "sync.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:51
+msgid "sync.deleteDialog.body"
+msgstr "Esto elimina del servidor los metadatos de tu biblioteca sincronizada y tu progreso de lectura. Los demás dispositivos dejan de sincronizar y te preguntarán antes de hacer nada. La biblioteca de este dispositivo no se elimina."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:69
+msgid "sync.deleteDialog.confirm"
+msgstr "Eliminar datos sincronizados"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:68
+msgid "sync.deleteDialog.deleting"
+msgstr "Eliminando…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:48
+msgid "sync.deleteDialog.title"
+msgstr "¿Eliminar tus datos sincronizados?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:77
+msgid "sync.preview.anotherAccount"
+msgstr "otra cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:100
+msgid "sync.preview.body"
+msgstr "Estas filas se añadirán a {email}. Las imágenes de las páginas y el historial de lectura se quedan en este dispositivo. La persona responsable del proyecto puede leer los datos que se sincronizan."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:150
+msgid "sync.preview.connecting"
+msgstr "Conectando…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:31
+msgid "sync.preview.empty"
+msgstr "Todavía no hay nada en este dispositivo. Puedes subir una biblioteca más tarde desde Ajustes."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:136
+msgid "sync.preview.keepLocal"
+msgstr "Mantener solo en local"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:135
+msgid "sync.preview.keepUnsynced"
+msgstr "Mantener sin sincronizar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:96
+msgid "sync.preview.other"
+msgstr "Este dispositivo se usó por última vez con {previous}. El estado de sincronización es propio de cada cuenta, así que elige qué pasa con la biblioteca de este dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:91
+msgid "sync.preview.otherTitle"
+msgstr "Iniciar sesión con otra cuenta"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:111
+msgid "sync.preview.removeHelp"
+msgstr "Al eliminar los datos locales se borran de este dispositivo los cambios pendientes y el historial de sincronización de la cuenta anterior. La biblioteca se mantiene."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:41
+msgid "sync.preview.rows"
+msgstr "Filas que se subirán"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:92
+msgid "sync.preview.title"
+msgstr "¿Subir la biblioteca de este dispositivo?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/UploadPreviewDialog.tsx:151
+msgid "sync.preview.upload"
+msgstr "Subir a {email}"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:107
+msgid "sync.removeDialog.body"
+msgstr "Esto elimina los cambios pendientes y el historial de sincronización de la cuenta en este dispositivo. Tu biblioteca en este dispositivo se mantiene y los datos de otras cuentas no se tocan."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncConfirmDialogs.tsx:104
+msgid "sync.removeDialog.title"
+msgstr "¿Eliminar los datos locales?"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:44
+msgid "sync.rows.app"
+msgstr "Ajustes de la aplicación"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:38
+msgid "sync.rows.categories"
+msgstr "Categorías"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:37
+msgid "sync.rows.library"
+msgstr "Entradas de la biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:36
+msgid "sync.rows.mappings"
+msgstr "Enlaces a proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:39
+msgid "sync.rows.memberships"
+msgstr "Asignaciones a categorías"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:40
+msgid "sync.rows.progress"
+msgstr "Progreso de lectura"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:45
+msgid "sync.rows.providers"
+msgstr "Ajustes de proveedores"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:41
+msgid "sync.rows.reader"
+msgstr "Ajustes del lector"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:42
+msgid "sync.rows.theme"
+msgstr "Ajustes del tema"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:43
+msgid "sync.rows.themes"
+msgstr "Temas personalizados"
+
+#. js-lingui-explicit-id
+#: app/features/sync/format.ts:35
+msgid "sync.rows.titles"
+msgstr "Títulos"
+
+#. Counts of records sent to and received from the account.
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:89
+msgid "sync.synced"
+msgstr "Sincronizado. Subidos: {pushed}; descargados: {pulled}."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncSettingsSection.tsx:87
+msgid "sync.upToDate"
+msgstr "Ya está todo al día."
