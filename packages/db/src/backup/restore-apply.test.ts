@@ -6,7 +6,12 @@ import {
   validateBackupDocument,
   type BackupDocumentV5,
 } from '@app/shared';
-import { applyBackupRestore, exportBackupDocumentV1 } from '../index.js';
+import {
+  applyBackupRestore,
+  exportBackupDocumentV1,
+  createLibraryView,
+  listLibraryViews,
+} from '../index.js';
 import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.js';
 
 const METADATA = { createdAt: '2026-12-15T00:00:00.000Z', appVersion: 'test' };
@@ -447,5 +452,115 @@ describe('backup restore apply reader settings round-trip', () => {
     )[0]?.values[0];
     expect(JSON.parse(String(stored?.[0]))).toEqual(getDefaultReaderSettings());
     expect(stored?.[1]).not.toBe('2026-01-01T00:00:00.000Z');
+  });
+});
+
+describe('saved library views backup round-trip (owner decision O8d)', () => {
+  it('exports saved views, restores identical rows into a fresh profile and keeps them through preview', async () => {
+    const source = await createSqlJsHarness();
+    const created = await createLibraryView(source.db, {
+      name: 'Reading favorites',
+      filter: {
+        query: 'kur',
+        categoryIds: ['cat-1' as never],
+        statuses: ['reading'],
+        favoritesOnly: true,
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const trimmed = await createLibraryView(source.db, {
+      name: 'Completed',
+      filter: { statuses: ['completed'] },
+    });
+    expect(trimmed.ok).toBe(true);
+
+    const sourceRows = await listLibraryViews(source.db);
+    expect(sourceRows.map((view) => view.name)).toEqual(['Reading favorites', 'Completed']);
+
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    expect(doc.schemaVersion).toBe(5);
+    expect(doc.savedViews).toEqual(sourceRows);
+
+    const target = await createSqlJsHarness();
+    const restored = await applyBackupRestore(target.db, doc);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) throw new Error(restored.error.message);
+
+    const restoredRows = await listLibraryViews(target.db);
+    expect(restoredRows).toEqual(sourceRows);
+    expect(restored.value.savedViews).toEqual(sourceRows);
+  });
+
+  it('restores an older backup without savedViews cleanly, leaving zero views on a fresh profile', async () => {
+    const source = await createSqlJsHarness();
+    await createLibraryView(source.db, { name: 'Reading', filter: { statuses: ['reading'] } });
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    const legacy = structuredClone(doc) as unknown as Record<string, unknown>;
+    delete legacy['savedViews'];
+
+    // Same document as an old v5 export: validates and restores onto a fresh profile.
+    const target = await createSqlJsHarness();
+    const restored = await applyBackupRestore(target.db, legacy);
+    expect(restored.ok).toBe(true);
+    expect(await listLibraryViews(target.db)).toEqual([]);
+
+    // And as a frozen v4-style legacy document (no v5-only fields).
+    const v4 = toLegacyDocument(doc, 4);
+    delete v4['savedViews'];
+    const legacyTarget = await createSqlJsHarness();
+    const restoredV4 = await applyBackupRestore(legacyTarget.db, v4);
+    expect(restoredV4.ok).toBe(true);
+    expect(await listLibraryViews(legacyTarget.db)).toEqual([]);
+  });
+
+  it('replaces local saved views when the backup carries the section and keeps them when it is absent', async () => {
+    const source = await createSqlJsHarness();
+    await createLibraryView(source.db, { name: 'From backup', filter: { favoritesOnly: true } });
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+
+    const target = await createSqlJsHarness();
+    await createLibraryView(target.db, { name: 'Local only', filter: { statuses: ['reading'] } });
+
+    // A new backup (section present, even empty) replaces the local views.
+    const empty = structuredClone(doc) as unknown as Record<string, unknown>;
+    empty['savedViews'] = [];
+    expect((await applyBackupRestore(target.db, empty)).ok).toBe(true);
+    expect(await listLibraryViews(target.db)).toEqual([]);
+
+    // An older backup without the section keeps whatever is local.
+    await createLibraryView(target.db, { name: 'Kept local', filter: { favoritesOnly: true } });
+    const legacy = structuredClone(doc) as unknown as Record<string, unknown>;
+    delete legacy['savedViews'];
+    expect((await applyBackupRestore(target.db, legacy)).ok).toBe(true);
+    expect((await listLibraryViews(target.db)).map((view) => view.name)).toEqual(['Kept local']);
+  });
+
+  it('rejects a malformed saved-view predicate on import with a typed error and changes nothing', async () => {
+    const source = await createSqlJsHarness();
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    const malformed = structuredClone(doc) as unknown as {
+      savedViews: { id: string; name: string; filter: Record<string, unknown>; position: number }[];
+    };
+    malformed.savedViews.push({
+      id: 'bad-view',
+      name: 'Bad',
+      filter: { sort: 'title' },
+      position: 0,
+    });
+    const validation = validateBackupDocument(malformed);
+    expect(validation.ok).toBe(false);
+    if (validation.ok) return;
+    expect(validation.error.code).toBe('backup.invalid');
+    expect(validation.issues.map((issue) => issue.path)).toContain('savedViews.0.filter');
+
+    const target = await createSqlJsHarness();
+    await createLibraryView(target.db, { name: 'Existing', filter: { statuses: ['reading'] } });
+    const before = await listLibraryViews(target.db);
+    expect(await applyBackupRestore(target.db, malformed)).toMatchObject({
+      ok: false,
+      error: { code: 'backup.invalid' },
+    });
+    expect(await listLibraryViews(target.db)).toEqual(before);
   });
 });

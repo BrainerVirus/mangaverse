@@ -8,10 +8,12 @@ import type {
   BackupReadingHistoryEntry,
   ChapterReadState,
   LibraryCategory,
+  LibrarySavedView,
   MangaIdentity,
 } from '@app/shared';
 import {
   APP_SETTINGS_STORAGE_KEY,
+  LIBRARY_VIEW_PREDICATE_VERSION,
   createAppError,
   dedupeBackupLibrary,
   err,
@@ -31,6 +33,7 @@ import {
   chapters,
   libraryCategoryMemberships,
   libraryEntries,
+  libraryViews,
   mangaIdentities,
   mangaPeople,
   mangaProviderMappings,
@@ -199,6 +202,24 @@ function insertCategorySync(tx: AppDrizzleDb, category: LibraryCategory): void {
       ...(category.sortIndex !== undefined ? { sortIndex: category.sortIndex } : {}),
       ...(category.createdAt !== undefined ? { createdAt: category.createdAt } : {}),
       ...(category.updatedAt !== undefined ? { updatedAt: category.updatedAt } : {}),
+    })
+    .run();
+}
+
+function insertLibraryViewSync(tx: AppDrizzleDb, view: LibrarySavedView, now: string): void {
+  const createdAt = view.createdAt ?? now;
+  const updatedAt = view.updatedAt ?? createdAt;
+  tx.insert(libraryViews)
+    .values({
+      id: view.id,
+      name: view.name,
+      filterJson: JSON.stringify({
+        version: LIBRARY_VIEW_PREDICATE_VERSION,
+        filter: view.filter,
+      }),
+      sortIndex: view.position,
+      createdAt,
+      updatedAt,
     })
     .run();
 }
@@ -524,6 +545,11 @@ export async function applyBackupRestore(
       if (doc.categories !== undefined) {
         tx.delete(categories).run();
       }
+      // Older backups carry no saved-view section: keep local saved views, as with categories.
+      const restoreSavedViews = doc.savedViews !== undefined;
+      if (restoreSavedViews) {
+        tx.delete(libraryViews).run();
+      }
 
       // Progress for a chapter the restore drops must not survive: an orphan
       // read-state row makes the next v4 export fail its own preview.
@@ -543,6 +569,12 @@ export async function applyBackupRestore(
       }
       for (const category of doc.categories ?? []) {
         insertCategorySync(tx, category);
+      }
+      if (restoreSavedViews) {
+        const now = new Date().toISOString();
+        for (const view of doc.savedViews ?? []) {
+          insertLibraryViewSync(tx, view, now);
+        }
       }
       for (const entry of library) {
         insertLibraryEntrySync(tx, entry);

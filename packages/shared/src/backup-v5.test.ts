@@ -544,3 +544,84 @@ describe('malformed v5 matrix', () => {
     expect(twice.value).toEqual(once.value satisfies BackupDocumentV5);
   });
 });
+
+describe('saved views in v5 backups (W4.3)', () => {
+  const savedView = {
+    id: 'view-1',
+    name: 'Reading favorites',
+    filter: { statuses: ['reading'], favoritesOnly: true },
+    position: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('keeps v5 compatible without the optional savedViews section and canonicalizes it when present', () => {
+    const legacyV5 = validV5();
+    expect(legacyV5).not.toHaveProperty('savedViews');
+    const legacyRes = validateBackupDocument(legacyV5);
+    expect(legacyRes.ok).toBe(true);
+    if (!legacyRes.ok) return;
+    expect(legacyRes.value.savedViews).toBeUndefined();
+
+    const doc = validV5();
+    doc['savedViews'] = [
+      {
+        ...savedView,
+        name: '  Reading favorites  ',
+        filter: { statuses: ['reading'], query: '  ' },
+      },
+    ];
+    const res = validateBackupDocument(doc);
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error(res.error.message);
+    expect(res.value.savedViews).toEqual([
+      {
+        id: 'view-1',
+        name: 'Reading favorites',
+        filter: { statuses: ['reading'] },
+        position: 0,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    // Validating the canonical value again is stable.
+    const again = validateBackupDocument(res.value);
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.value).toEqual(res.value);
+  });
+
+  it.each([
+    ['unknown filter field', { filter: { sort: 'title' } }, 'savedViews.0.filter'],
+    ['invalid filter shape', { filter: { statuses: ['archived'] } }, 'savedViews.0.filter'],
+    ['blank name', { name: '   ' }, 'savedViews.0.name'],
+    ['overlong name', { name: 'x'.repeat(65) }, 'savedViews.0.name'],
+    ['negative position', { position: -1 }, 'savedViews.0.position'],
+  ])('rejects a saved view with %s', (_label, patch, path) => {
+    const doc = validV5();
+    doc['savedViews'] = [{ ...savedView, ...patch }];
+    const res = validateBackupDocument(doc);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.code).toBe('backup.invalid');
+    expect(res.issues.map((issue) => issue.path)).toContain(path);
+  });
+
+  it('rejects duplicate saved view ids and names typed', () => {
+    const dupId = validV5();
+    dupId['savedViews'] = [savedView, { ...savedView, name: 'Other', position: 1 }];
+    const idRes = validateBackupDocument(dupId);
+    expect(idRes.ok).toBe(false);
+    if (!idRes.ok) expect(idRes.issues.map((issue) => issue.path)).toContain('savedViews.1.id');
+
+    const dupName = validV5();
+    dupName['savedViews'] = [
+      savedView,
+      { ...savedView, id: 'view-2', name: 'reading favorites', position: 1 },
+    ];
+    const nameRes = validateBackupDocument(dupName);
+    expect(nameRes.ok).toBe(false);
+    if (!nameRes.ok)
+      expect(nameRes.issues.map((issue) => issue.path)).toContain('savedViews.1.name');
+  });
+});

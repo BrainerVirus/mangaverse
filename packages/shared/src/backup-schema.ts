@@ -9,6 +9,7 @@ import {
 } from './app-settings.js';
 import type { BackupDocumentV5, BackupRefusedSetting, BackupValidationIssue } from './backup.js';
 import type { ProviderContentSelection } from './content-selection.js';
+import { validateLibraryFilter, validateLibraryViewName } from './library-views.js';
 import {
   legacyContentSelection,
   parseProviderContentSelection,
@@ -511,6 +512,57 @@ const sourceReferenceSchema = z.strictObject({
   hasRecipe: z.boolean().exactOptional(),
 });
 
+const backupLibraryFilterSchema = z.unknown().transform((value, ctx) => {
+  const result = validateLibraryFilter(value);
+  if (!result.ok) {
+    ctx.addIssue({ code: 'custom', message: result.error.message });
+    return z.NEVER;
+  }
+  return result.value;
+});
+
+const backupLibraryViewNameSchema = z.unknown().transform((value, ctx) => {
+  const result = validateLibraryViewName(value);
+  if (!result.ok) {
+    ctx.addIssue({ code: 'custom', message: result.error.message });
+    return z.NEVER;
+  }
+  return result.value;
+});
+
+const backupLibraryViewSchema = z.object({
+  id: nonEmptyString,
+  name: backupLibraryViewNameSchema,
+  filter: backupLibraryFilterSchema,
+  position: z.number().int().nonnegative(),
+  createdAt: optionalText,
+  updatedAt: optionalText,
+});
+
+const backupLibraryViewsSchema = z.array(backupLibraryViewSchema).superRefine((views, ctx) => {
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  for (const [index, view] of views.entries()) {
+    if (seenIds.has(view.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index, 'id'],
+        message: `Duplicate saved view id "${view.id}".`,
+      });
+    }
+    seenIds.add(view.id);
+    const name = view.name.toLowerCase();
+    if (seenNames.has(name)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index, 'name'],
+        message: `Duplicate saved view name "${view.name}".`,
+      });
+    }
+    seenNames.add(name);
+  }
+});
+
 const backupDocumentV5Schema = z.object({
   schemaVersion: z.literal(5),
   metadata: z.object({
@@ -531,6 +583,7 @@ const backupDocumentV5Schema = z.object({
   chapterReadStates: z.array(chapterReadStateSchema).exactOptional(),
   readingHistory: z.array(readingHistorySchema).exactOptional(),
   migrationHistory: z.array(migrationHistorySchema).exactOptional(),
+  savedViews: backupLibraryViewsSchema.exactOptional(),
 });
 
 export interface BackupParseOutcome {

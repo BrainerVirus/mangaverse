@@ -21,6 +21,7 @@ const preview = {
     chapterReadStates: 0,
     readingHistory: 0,
     migrationHistory: 0,
+    libraryViews: 0,
   },
 } as unknown as RestorePreviewReport;
 

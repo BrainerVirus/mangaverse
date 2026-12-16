@@ -10,6 +10,7 @@ import type { ChapterId, ChapterReadState } from './chapter.js';
 import type { ProviderContentSelection } from './content-selection.js';
 import type { ExtensionSourceReference } from './extension-install.js';
 import type { CategoryId, LibraryCategory, LibraryEntry, LibraryEntryId } from './library.js';
+import type { LibrarySavedView } from './library-views.js';
 import type { MangaId, MangaIdentity, ProviderId, ProviderMappingId } from './manga.js';
 import { isPlainObject } from './object.js';
 import type { ReaderSettings } from './reader-settings.js';
@@ -22,7 +23,10 @@ export const BACKUP_SCHEMA_VERSION = 5 as const;
  * chapter metadata, chapter read state, reading history and migration history,
  * v4 predates typed chapter languages/release identity, content selections,
  * provider overrides and source references; all are readable through the
- * canonical v5 adapter, and new exports write v5.
+ * canonical v5 adapter, and new exports write v5. Saved library views (W4.3)
+ * add an optional `savedViews` section inside v5: older v5 files omit it and
+ * restore cleanly, and older readers drop the unknown optional key, so no
+ * schema bump is needed. `savedViews` is set on every new export.
  */
 export const SUPPORTED_BACKUP_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
 
@@ -131,6 +135,12 @@ export interface BackupDocumentV5 {
   readonly readingHistory?: readonly BackupReadingHistoryEntry[];
   /** Absent in v1-v3 backups; older restores keep local migration history. */
   readonly migrationHistory?: readonly BackupMigrationHistoryEntry[];
+  /**
+   * Saved library views (W4.3/Q7, owner decision O8d). Optional for older v4/v5
+   * files: when absent the restore keeps local saved views; new exports always
+   * set the array (possibly empty) and restore replaces the local views with it.
+   */
+  readonly savedViews?: readonly LibrarySavedView[];
 }
 
 /** Historical name kept for callers; validation always returns the newest canonical model. */

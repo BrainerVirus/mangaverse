@@ -205,6 +205,7 @@ describe('/backup restore and /settings/app freshness', () => {
         chapterReadStates: 0,
         readingHistory: 0,
         migrationHistory: 0,
+        libraryViews: 0,
       },
     });
     mocks.applyBackupImport.mockReset();

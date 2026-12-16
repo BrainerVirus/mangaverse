@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { toCategoryId, toProviderId } from '@app/shared';
+import { SYNC_COLLECTIONS, toCategoryId, toProviderId } from '@app/shared';
+import { SYNCED_TABLES } from '../data-host-protocol.js';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
   createLibraryView,
@@ -204,5 +205,8 @@ describe('library views repository', () => {
     expect(countPendingOutbox(db, ACCOUNT)).toBe(0);
     expect(raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0]).toBe(0);
     expect(raw.exec('SELECT COUNT(*) FROM sync_pending')[0]?.values[0]?.[0]).toBe(0);
+    // The sync contract and host change-capture table list exclude library views.
+    expect([...SYNC_COLLECTIONS]).not.toContain('library_views');
+    expect(Object.keys(SYNCED_TABLES)).not.toContain('library_views');
   });
 });
