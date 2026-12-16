@@ -1,6 +1,8 @@
 import { createLazyFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { createReaderDataPorts } from '@/features/reader';
 import {
   READER_SETTINGS_MUTATION_SCOPE,
@@ -44,8 +46,6 @@ export const Route = createLazyFileRoute('/reader/$chapterId')({
   component: ReaderRoute,
 });
 
-const WRITE_FAILED = 'Your latest reading changes could not be saved.';
-
 type ReaderSettingsSave = {
   readonly input: ChangeReaderSettingsInput;
   readonly revision: number;
@@ -53,7 +53,11 @@ type ReaderSettingsSave = {
 
 function ReaderRoute() {
   const { chapterId: chapterIdParam } = Route.useParams();
-  return <ReaderRouteSession key={chapterIdParam} chapterIdParam={chapterIdParam} />;
+  return (
+    <LocaleScope>
+      <ReaderRouteSession key={chapterIdParam} chapterIdParam={chapterIdParam} />
+    </LocaleScope>
+  );
 }
 
 /** Fills a locally empty chapter from its provider, then refreshes the local read. */
@@ -110,6 +114,7 @@ function useChapterHydration({
 }
 
 function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
+  const { t } = useLingui();
   const chapterId = toChapterId(chapterIdParam);
   const queryClient = useQueryClient();
   const db = useLocalDb();
@@ -147,17 +152,25 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
   // edit must not invalidate the query and pull the older durable row back over
   // the newer optimistic value; the newest write invalidates instead.
   const writeRevision = useRef(0);
+  const writeFailed = t({
+    id: 'reader.route.writeFailed',
+    message: 'Your latest reading changes could not be saved.',
+  });
 
   const { mutate: saveSettings } = useMutation({
     scope: { id: READER_SETTINGS_MUTATION_SCOPE },
     mutationFn: async (write: ReaderSettingsSave) => {
-      if (!db) throw new Error('Local database is not ready.');
+      if (!db) {
+        throw new Error(
+          t({ id: 'reader.route.dbNotReady', message: 'Local database is not ready.' }),
+        );
+      }
       await writeReaderSettings(db, write.input);
     },
     onError: (error) => {
       // The reader has no shell banner above it; report through the same sink.
       feedback.log(error, 'reader settings');
-      reportPersistenceError(failureMessage(error, WRITE_FAILED));
+      reportPersistenceError(failureMessage(error, writeFailed));
     },
     onSettled: (_data, _error, write) => {
       // A newer edit owns the cache; its own write will invalidate.
@@ -240,11 +253,11 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         // persistence-error sink, which the reader overlays with the banner.
         (error: unknown) => {
           feedback.log(error, 'reader progress');
-          reportPersistenceError(failureMessage(error, WRITE_FAILED));
+          reportPersistenceError(failureMessage(error, writeFailed));
         },
       );
     },
-    [ports, queryClient, reportPersistenceError],
+    [ports, queryClient, reportPersistenceError, writeFailed],
   );
 
   const handleRetry = useCallback(() => {
@@ -312,7 +325,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
                   }
                 }}
               >
-                More settings
+                {t({ id: 'reader.route.moreSettings', message: 'More settings' })}
               </Link>
             ) : undefined
           }
