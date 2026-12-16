@@ -1,6 +1,12 @@
-import { setupI18n } from '@lingui/core';
+import { setupI18n, type Messages } from '@lingui/core';
 import { messages } from '../../locales/en/messages.po';
-import { direction, LOCALE_COOKIE, resolveLocale, type Locale } from './locale.js';
+import {
+  direction,
+  LOCALE_COOKIE,
+  resolveLocale,
+  type Locale,
+  type SupportedLocale,
+} from './locale.js';
 
 // Only browser activation mutates this instance. Server renders always have the
 // inline fallback; no request writes a visitor's settings into shared state.
@@ -20,10 +26,23 @@ export function subscribeLocale(callback: () => void): () => void {
   };
 }
 
+// One lazy dynamic import per real locale keeps every non-English catalog in its own
+// chunk; the source catalog is already inlined as the fallback.
+const CATALOG_LOADERS: Record<SupportedLocale, () => Promise<{ messages: Messages }>> = {
+  en: async () => ({ messages }),
+  es: () => import('../../locales/es/messages.po'),
+  'pt-BR': () => import('../../locales/pt-BR/messages.po'),
+  fr: () => import('../../locales/fr/messages.po'),
+  de: () => import('../../locales/de/messages.po'),
+  it: () => import('../../locales/it/messages.po'),
+};
+
 async function catalog(locale: Locale) {
-  if (locale === 'es') return import('../../locales/es/messages.po');
-  if (locale === 'en-XA' && import.meta.env.DEV) return import('../../locales/en-XA/messages.po');
-  return { messages };
+  if (locale === 'en-XA') {
+    if (import.meta.env.DEV) return import('../../locales/en-XA/messages.po');
+    return { messages };
+  }
+  return CATALOG_LOADERS[locale]();
 }
 
 let revision = 0;

@@ -6998,6 +6998,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
+msgid "locale.de"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
 msgid "locale.en"
 msgstr ""
 
@@ -7009,6 +7014,21 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
 msgid "locale.fallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.fr"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.it"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/i18n/options.ts
+msgid "locale.pt-BR"
 msgstr ""
 
 #. js-lingui-explicit-id

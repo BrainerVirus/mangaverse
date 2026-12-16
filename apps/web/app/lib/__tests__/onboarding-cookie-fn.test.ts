@@ -46,8 +46,13 @@ describe('readLocaleServer', () => {
     expect(readLocaleServer()).toBe('en');
   });
 
+  it('a stored new locale resolves to its canonical tag', () => {
+    mocks.cookies.set(LOCALE_COOKIE, 'pt-BR');
+    expect(readLocaleServer()).toBe('pt-BR');
+  });
+
   it('an unknown stored locale falls back to English', () => {
-    mocks.cookies.set(LOCALE_COOKIE, 'fr');
+    mocks.cookies.set(LOCALE_COOKIE, 'ar');
     expect(readLocaleServer()).toBe('en');
   });
 
